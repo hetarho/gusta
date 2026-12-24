@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.5
+
+Released: 2026-12-24.
+
+- An upgrade of the hyper server finds a version published moments ago. The install step asks the npm registry again and no longer trusts a cached package list, which had ended the upgrade in the step install.
+- A move that restarts the server (a promotion or a return to the previous version) waits up to 10 minutes while the lobby is answering, and the upgrade progress line says so. This holds for an upgrade started by the button too.
+- A lobby or room turn that a restart cut off shows as cut off with its reason after the next start, where it stayed as working. The prod service unit ends the agents of lobby turns when the server stops; a server gets this unit when a promotion writes the unit file again.
+- External access: a trusted device can give a temporary, limited session to a device outside the private network, under a host name of your own. It is off until you connect a host name in Settings or with `gusta hyper external connect`. A session needs a one-time 8-digit code and an approval on the trusted device, covers only the projects you choose, and ends after its length (30 minutes to 8 hours) or 15 minutes without an action. The steps and limits are in `docs/hyper-setup.md`.
+- The website and both READMEs name four places to use GUSTA: skills in other CLIs, the VS Code extension, the terminal UI and hyper.
+- These changes passed the full test suite. The upgrade changes did not run on a real server.
+
 ## 0.25.4
 
 Released: 2026-12-23.
