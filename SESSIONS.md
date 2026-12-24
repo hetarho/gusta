@@ -312,6 +312,7 @@ gusta-kind: sessions
 - 261224 parked T253: T253: review findings remain after 2 fix rounds (P2 T297 · commit 66b445dfd49205e44689d1aad73f4b6818cf9a36); decide how to proceed
 - 261224 suggest ARCH-13: 끝나지 않는 백그라운드 작업(예: 개발 서버)을 띄운 Claude 턴은 이제 Stop을 누를 때까지 열려 있고 답변도 그때 저장된다(T294). 답변이 나올 때마다 대화 기록에 먼저 저장하는 것을 검토하기
 - 261224 decided T254 T257 HYPER-33: 신뢰 기기의 새 대화가 방의 외부 표시를 끝내던 것 → 선택: T257 전까지 어떤 새 대화도 표시를 끝내지 않는다. 대안: 지금처럼 끝낸다. 이유: 표시된 대화가 이제 새 대화 옆에서 계속 일하므로 끝내면 밖에서 입력한 글이 항상 허용으로 관리자 권한에 닿는다. T257이 끝내는 조건을 넣기 전에 반영하면 표시가 남아 매번 카드로 묻는다
+- 261224 suggest T257 HYPER-18: 권한 요청의 끝을 알리는 tell은 방 전체가 idle이 되는 rooms 이벤트에서만 다시 시도한다. 방의 다른 대화가 일하면 그 대화가 비어도 늦어지므로 대화별 상태(conversations 이벤트)를 듣게 한다. rooms.flag·send·tell은 마지막 인자로 대화 id를 받는다
 
 ## unlanded
 | id | tag | branch | commit | at |
