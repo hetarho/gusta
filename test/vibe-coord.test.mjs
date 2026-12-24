@@ -707,7 +707,7 @@ test('커밋이 없는 git 저장소: beat·log·inbox·claim은 조정 브랜�
   assert.deepEqual([(await sessions(root)).active, (await vibeStatus({ targetRoot: root, tag: 'cd34' })).unlanded.map((row) => row.id)], [[], ['T001']])
 })
 
-test('커밋이 없는 git 저장소에 git 사용자 정보가 없으면 조정 쓰기는 원인을 말하고 멈춘다', async (t) => {
+test('커밋이 없는 git 저장소에 git 사용자 정보가 없으면 조정 쓰기는 멈추고, CLI는 GUSTA로 기록한다', async (t) => {
   const { root, state } = await unborn(t)
   // No identity anywhere Git may look: empty local values, and nothing guessed from the machine.
   for (const [key, value] of [['user.name', ''], ['user.email', ''], ['user.useConfigOnly', 'true']]) await git(root, 'config', key, value)
@@ -721,8 +721,10 @@ test('커밋이 없는 git 저장소에 git 사용자 정보가 없으면 조정
   // Nothing was written anywhere: no branch, and STATE did not take the line instead.
   assert.equal(await git(root, 'for-each-ref', 'refs/heads/gusta'), '')
   assert.equal(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), state)
-  const cliRun = await execute(process.execPath, [cli, 'vibe', 'log', '--target', root, '--text', 'start', '--json']).catch((error) => error)
-  assert.equal(cliRun.code, 1); assert.match(JSON.parse(cliRun.stdout).error, /Git 사용자 정보/)
+  const cliRun = await execute(process.execPath, [cli, 'vibe', 'log', '--target', root, '--text', 'start', '--json'])
+  assert.equal(JSON.parse(cliRun.stdout).ok, true)
+  // Git accepts the empty address configured above, so the name is all it lacks.
+  assert.equal(await git(root, 'log', '-1', '--format=%an', 'gusta'), 'GUSTA')
 })
 
 test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 누가 왜인지 싣는다', async (t) => {

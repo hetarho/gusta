@@ -6,6 +6,7 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { accountEnvironment, accounts, DEFAULT_ACCOUNT, projectSignInPlace, sharedSignIn } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { IDENTITY_VARIABLES } from './git-identity.mjs'
 import { hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { INSTALL } from './hyper-prepare.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
@@ -64,9 +65,14 @@ export function projectLauncher({ users, env, shared }) {
     // The command that runs `tool` in `cwd`. `values` are the variables of this turn. The caller spawns it with
     // pipes, calls `stop` to end the tool and `release` when it has ended.
     async prepare({ tool, account = DEFAULT_ACCOUNT, args, cwd, values }) {
+      // What Git lacks for the project user in this folder (ARCH-25), asked each turn: a later setting takes over.
+      const identity = await users.invoke('./git-identity.mjs', 'identityEnvironment', cwd)
+        .catch(error => { process.emitWarning(`The Git author of ${cwd} could not be checked: ${error.message}`); return {} })
+      // The answer is project data: nothing but the author variables is taken from it.
+      const author = IDENTITY_VARIABLES.filter(name => typeof identity?.[name] === 'string').map(name => [name, identity[name]])
       const environment = {
         ...Object.fromEntries(kept), HOME: users.project.home, PATH: await users.path(),
-        ...signIn(tool, account, users.project, shared), ...values,
+        ...signIn(tool, account, users.project, shared), ...Object.fromEntries(author), ...values,
       }
       const id = randomBytes(8).toString('hex'), unit = `gusta-room-${id}.service`, file = path.join(folder, id)
       const release = () => rmSync(file, { force: true })
