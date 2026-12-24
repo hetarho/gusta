@@ -245,6 +245,7 @@ gusta-kind: sessions
 - 261224 decided T191: T191 runs on codex/gpt-6.1-terra@high instead of claude/sonnet@high: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261224 suggest ARCH-4: A session that takes a finished task back out of its branch cannot release its unlanded row: no vibe command does it and every other session is refused the task. Add an owner command that names the task and the reason.
 - 261224 suggest T214: vibe ab bench fails with ENOENT on its log file when no session, setup or server ran in the comparison before it: benchRun (src/vibe-ab.mjs) opens the log without creating the comparison's runtime folder. Found in T214, outside its finding. Recommendation: create the folder first, as headless does
+- 261224 decided T205: With --solo the ready line is this session alone (its candidate holds nobody else), and a later ready session is left out too, so overlap never blocks. Alternative: earliest ready time of all ready sessions, which would skip the overlap check for sessions begun before this one was ready.
 
 ## unlanded
 | id | tag | branch | commit | at |
