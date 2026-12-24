@@ -161,7 +161,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
         const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, models, blocked: [...blocks, ...signedOut] }).chosen
         const chosen = pick(blocked)
-        limited = chosen ? null : pick([])
+        // First a tool that a limit holds for some models only: the owner can go on with another of them.
+        limited = chosen ? null : pick(blocked.filter(({ family }) => !family)) ?? pick([])
         return chosen
       })
       if (!route && limited) {
