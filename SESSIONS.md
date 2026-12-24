@@ -11,7 +11,7 @@ gusta-kind: sessions
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:07Z | T184 | gusta-session-start-orchmdl-b71e0fbd | 21f0bbac8351 | 16bf53420d944c0b85f876f1 |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:18Z | - | gusta-session-start-hyui-997f0843 | d65698a09486 | b85ac88296c521a51610dc11 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:18Z | T208 | gusta-session-start-exidle-96ec2622 | 4ddc0b4769cc | 6921799436381c1786188bad |
-| pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:16Z | T180 | gusta-session-start-pushntf-5dac41b4 | 0965cc251938 | bbb5aae87a3219fd98019aec |
+| pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:19Z | - | gusta-session-start-pushntf-5dac41b4 | 5356a320bcb1 | bbb5aae87a3219fd98019aec |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -242,8 +242,10 @@ gusta-kind: sessions
 | T189 | hyui | gusta-session-start-hyui-997f0843 | 936b81dd1e6e | 2026-12-24T06:08Z |
 | T190 | hyui | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | 2026-12-24T06:13Z |
 | T207 | exidle | gusta-session-start-exidle-96ec2622 | 72ed3b5364ff | 2026-12-24T06:17Z |
+| T180 | pushntf | gusta-session-start-pushntf-5dac41b4 | 5356a320bcb1 | 2026-12-24T06:19Z |
 
 ## log
+- 261224 T180 done
 - 261224 T207 done
 - 261224 T207 T208 T209 published: HYPER r19, ARCH r25 (r24 was taken by another session)
 - 261224 sketch gate-plan-flow: ARCH-26..28 → T201-T206, published on main 1d380992
@@ -263,4 +265,3 @@ gusta-kind: sessions
 - 261224 T182 done
 - 261224 sketch hyper-ui-polish start
 - 261224 release: include ready artwork and bilingual setup instructions with verified chat and VPS guide
-- 261224 T179 done
