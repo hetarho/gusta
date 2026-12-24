@@ -9,8 +9,8 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T05:25Z | - | gusta-session-start-chatux-648df014 | f2fc871bcaf8 | 906e3629db95376deb55d8a0 |
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:07Z | T184 | gusta-session-start-orchmdl-b71e0fbd | 21f0bbac8351 | 16bf53420d944c0b85f876f1 |
-| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:13Z | - | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | b85ac88296c521a51610dc11 |
-| exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:12Z | - | gusta-session-start-exidle-96ec2622 | da843eaec821 | 6921799436381c1786188bad |
+| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:18Z | - | gusta-session-start-hyui-997f0843 | d65698a09486 | b85ac88296c521a51610dc11 |
+| exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:18Z | T208 | gusta-session-start-exidle-96ec2622 | 4ddc0b4769cc | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:16Z | T180 | gusta-session-start-pushntf-5dac41b4 | 0965cc251938 | bbb5aae87a3219fd98019aec |
 
 ## inbox
@@ -234,14 +234,18 @@ gusta-kind: sessions
 - 261224 decided ARCH-22 T208: 외부 페이지는 소유자의 누름·키 입력을 서버에 언제 알리나? → 처음은 바로, 그 뒤는 10초에 한 번, 마지막 조작은 늦어도 10초 안에(화면이 숨으면 바로) 알린다. 이유: 지금은 60초 안의 다음 조작을 버려 마지막 사용보다 최대 1분 일찍 끊긴다. 결과로 종료가 최대 10초 늦을 수 있다. 대안: 조작마다 전송(요청이 많음), 조작 시각을 함께 전송(정확하지만 복잡). 사용으로 세는 조작은 지금 구분 그대로라 마우스 휠로 읽기만 하는 것은 세지 않는다.
 - 261224 decided HYPER-31 T209: 외부 세션의 끝을 어떻게 보여 주나? → 종료 시각 대신 "마지막 사용 후 30분이 지나면 끝납니다"처럼 규칙으로 보여 주고, 신뢰 기기 목록에는 시작 시각과 이 규칙을 둔다. 이유: 쓸 때마다 끝이 밀려 시각 표시는 곧 틀린다. 대안: 시각을 계속 갱신(주기적 조회나 이벤트가 늘어남).
 - 261224 decided HYPER-34: 열린 턴 없이 엔진이 실패하면(방을 여는 중 등) 기기 알림을 보낼까? → 보내지 않고 로비 알림만 남긴다 (대안: 모든 엔진 실패에 보낸다). 이유: HYPER-34는 방의 턴이 실패할 때만 정했다. 알림은 절전 중인 휴대폰에도 바로 닿도록 긴급도 high로 보낸다
+- 261224 decided T208: T208 full hyper check is assigned to the shared final gate; this unit runs affected deterministic tests and type checking (alternative: repeat the full suite here). This avoids duplicate integration work.
 
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T189 | hyui | gusta-session-start-hyui-997f0843 | 936b81dd1e6e | 2026-12-24T06:08Z |
 | T190 | hyui | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | 2026-12-24T06:13Z |
+| T207 | exidle | gusta-session-start-exidle-96ec2622 | 72ed3b5364ff | 2026-12-24T06:17Z |
 
 ## log
+- 261224 T207 done
+- 261224 T207 T208 T209 published: HYPER r19, ARCH r25 (r24 was taken by another session)
 - 261224 sketch gate-plan-flow: ARCH-26..28 → T201-T206, published on main 1d380992
 - 261224 gusta-create-task HYPER r18..r19 ARCH r23..r24 → T207 T208 T209
 - 261224 gusta-update-ssot HYPER ARCH start
@@ -260,5 +264,3 @@ gusta-kind: sessions
 - 261224 sketch hyper-ui-polish start
 - 261224 release: include ready artwork and bilingual setup instructions with verified chat and VPS guide
 - 261224 T179 done
-- 261224 gusta-create-task HYPER ARCH: T179-T182 push notifications and Git author fallback
-- 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
