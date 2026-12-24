@@ -53,7 +53,8 @@ function connectChat({ vscode, cli, protocol, folder, provider, model, access, l
           ? t(' If it stays old after updating, the install terminal names the older gusta on PATH and how to remove it.', ' 업데이트해도 그대로면 설치 터미널에 PATH에서 앞서는 이전 gusta와 지우는 명령이 나옵니다.') : ''), 'outdated')
       }
       greeted = true
-      write(protocol.chatFrame({ type: 'open', cwd, provider, model, access, conversation, language: language?.value }))
+      write(protocol.chatFrame({ type: 'open', cwd, provider, model, access, conversation, language: language?.value,
+        accepts: ['choices', 'passed'] }))
     } else if (event.type === 'fatal') fail(event.text)
     else if (event.type === 'ready' && greeted && !ready) {
       if (model && event.model !== model) return fail(t('Could not apply the selected model. ', '선택한 모델을 적용할 수 없습니다. ') + help())
