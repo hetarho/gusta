@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-gateflow
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:2026-12-24T18:21:30.448Z | push:-
 
 ## done
 - task T205: completed · claude/opus@medium (a3a70f72477c)
@@ -42,6 +42,21 @@ gusta-kind: report
 - task T245: completed · claude[default]/opus@medium (d9c868bf8ab9)
 - task T246: continue · codex/gpt-6.1-terra@high (cd924eea5e7d)
 - task T246: continue · codex/gpt-6.1-terra@high (9d8577d2468b)
+- planning T246: completed · codex/gpt-6.1-terra@high (c787ae72dea3)
+- task T246: completed · codex/gpt-6.1-terra@high (ef8e7b7e594a)
+- task T320: completed · claude[default]/opus@high (5dde73d221d4)
+- task T247: completed · claude[default]/opus@medium (9ae458f7b8dc)
+- task T329: completed · claude[default]/opus@high (7babd2b0648e)
+- task T317: completed · claude[default]/sonnet@high (eddc16dc51ab)
+- task T318: completed · claude[default]/sonnet@high (5c63ff6e6a7b)
+- task T319: completed · claude[default]/sonnet@high (4a32d2d1181d)
+- task T267: completed · claude[default]/sonnet@medium (4297cc3d01f4)
+- task T248: continue · uncommitted work → refs/gusta/units/gateflow/1aef9d77-16 · claude[default]/sonnet@high (9721421b0e22)
+- task T248: completed · claude[default]/sonnet@high (d63c6f32a571)
+- task T333: completed · claude[default]/opus@high (d0a954a7a35b)
+- task T266: completed · claude[default]/sonnet@medium (07d8cec01d37)
+- task T334: completed · claude[default]/opus@high (626461d50a21)
+- task T206: completed · claude[default]/sonnet@medium (61fe78eaddc6)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -284,6 +299,21 @@ gusta-kind: report
 - 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
 - 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
 - 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
+- 261224 decided T246: Split remaining legacy-claim removal: first preserve planning-fence coverage on the closing API, then remove the finish cohort path, then remove the unused claim and its remaining tests; downstream work waits for the last task (alternative: one large removal unit, which has exceeded two unit cuts).
+- 261224 decided ARCH-30: T247 needs vibe status to record a merged pull request, but src/vibe.mjs was not in its touches. Chosen: add that file to the touches and call the new settlement there, in the full status with fetch alone (alternative: hide a write inside the read-only mergedWork of integration-closing.mjs). A pull request step that fails keeps the verified gate, and the result of an opened one stays waiting-pr so that the run tells the owner to merge.
+- 261224 decided T259: 외부 페이지는 닫힌 로비 탭과 새 대화를 어떻게 아나? → 닫힌 탭은 아무 이벤트도 보내지 않고 목록이나 404로 알게 하며, 새 대화 요청은 204 대신 그 대화의 기록을 답한다. 저장된 턴의 도구 이름은 뺀다 (대안: 닫힘 이벤트 전송, 204 유지, 도구 이름 표시). 이유: 닫힌 로비 대화는 아무것도 보이지 않는다는 HYPER-32와, 여러 대화 중 어느 것이 새로 생겼는지 알아야 하는 T265
+- 261224 decided T317: T317: the closing API has no land-base-moved reply for a claim that lost to a planning publication. Chosen: the test asserts one refused write and the retry on the moved base inside the same call (alternative: add the reply to the closing, a product change outside this test task).
+- 261224 decided T260: T260 완료기준 3의 "이전 버전 파일의 바이트 유지"에 rights.json도 드는가 → 예외로 적었다. 첫 시작이 표시에 속한 대화(commanded)를 더하고 이전 키와 값은 그대로다(T257). 이전 버전은 그 파일을 계속 읽는다 (alt: 별도 파일로 옮겨 rights.json을 쓰지 않기)
+- 261224 decided T261: 답을 받지 못한 새 대화 요청을 되돌리나 → 10초 뒤나 다시 연결된 뒤에 같은 요청을 다시 보낸다. 서버가 열린 빈 대화를 돌려주므로 두 번 보내도 안전하고, 메시지는 ID가 생긴 뒤 한 번만 간다 (alt: 되돌리고 적은 글을 입력칸에 남기기)
+- 261224 decided T319: T319: does removing the old claim also drop the handling of gates it left in the shared record? Kept: an old-style gate is still built from its members heads, frozen and finishable (alternative: drop it, which strands a record an older GUSTA version wrote).
+- 261224 decided HYPER-39 T262: 탭 줄의 키보드와 끊김: 화살표는 초점만 옮기고 누를 때 대화가 바뀐다, 닫기는 Delete 또는 닫기 버튼. 새 대화 버튼은 작업 중에는 흐려지지 않고 연결이 끊겼거나 dev일 때만 흐려진다 (alt: 화살표로 바로 전환 | 항상 진하게). 이유: 대화를 보이면 읽음으로 표시되므로 지나가기만 해도 읽음이 되는 것을 막고, 끊겼을 때는 서버가 새 대화를 받을 수 없다
+- 261224 decided T248: T248: a task with no declared files (touches -) goes after tasks known to share nothing with live work, and keeps the usual order when none is known free (alt: rank it ahead of known overlaps)
+- 261224 decided T263: 대화 한 장을 못 읽을 때의 다시 시도 → 저장소가 10초마다 다시 읽는다고 문구로 알리고 버튼은 두지 않는다. 목록과 이전 메시지 실패에는 다시 시도 버튼이 있다 (alt: store에 재요청을 더해 버튼 제공). 외부 세션의 지난 대화 버튼은 T265에서 켠다
+- 261224 decided T264: 완료기준에 필요한 파일이 touches에 없었다 → store·rights·Chat·push·strings를 touches에 더해 구현했다 (대안: touches 밖은 남기고 완료기준 미충족으로 두기). 방 표시 안내 문장은 HYPER-33의 닫기 조건대로 고쳤다
+- 261224 decided HYPER-32: T265: docs/hyper-setup.md 외부 접속에 진행(Progress) 화면을 적을까? → 아직 없어 보고서까지만 적었다. 화면이 생기는 T328 뒤에 영문·국문 문장에 진행을 더해야 한다 (대안: 미리 적기). 이유: 없는 기능을 문서가 말하지 않게 한다. T327·T328의 touches에는 이 문서가 없다
+- 261224 decided HYPER-38 T321: 고른 도구가 아직 돌지 않은 대화의 상태(tool)에 무엇을 적나 → 선택: 고른 도구. 바로 그 도구의 모델 목록과 모델 선택이 나오고, 엔진이 앞 도구로 돌고 있어도 선택을 덮지 않는다. 도구와 그 도구의 모델은 한 요청으로 함께 고를 수 있다. 대안: 턴이 끝날 때까지 돌고 있는 도구를 적는다(다음 턴 전에는 새 도구의 모델을 못 고른다)
+- 261224 decided T333: T333: does the task STATE next names go before a task free of overlap? Chosen: no, next only ranks tasks inside the overlap order, as ARCH-27 says (free first, else the usual order); a repair of the running loop and a resumed task keep precedence. Why: closing a task and planning write the same line, so the two cannot be told apart, and T248 acceptance 2 read literally undoes acceptance 1. Alternative: mark planned next lines and let only those win.
+- 261224 decided T206: T206: acceptance search and tests needed two files outside touches (gusta-start/SKILL.md, test/skill-rules.test.mjs). Chosen: add them to touches and edit them (alternative: leave stale phaseGates text and a failing test).
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -356,16 +386,31 @@ gusta-kind: report
 - phase gate 5 805de677: pass (-)
 - review T249 (unit 18): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T314
 - shared integration: unregistered-sessions (-); full verification is not repeated automatically.
-- time: 2h29m — implementation 2h13m/18 (model 1h09m, task checks 1h04m), gate 0m, CI 0m, host 16m, phase gates 24m/5 (beside units); slowest T243 20m; input 31.2M tokens, cache read 92%
-- task checks: 86 runs, 1h04m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` avg 74s ×2 — suggested for the batch gate (inbox)
 - review T244 (unit 1): changes_requested by claude[default]/sonnet@max, 2 findings → T316
 - review T316 (unit 3): approved by claude[default]/opus@high, 1 findings
 - review T245 (unit 4): approved by claude[default]/sonnet@max, 5 findings
 - phase gate 1 02a9400b: pass (-)
+- review T246 (unit 8): changes_requested by claude[default]/sonnet@high, 3 findings → T320
+- review T320 (unit 9): approved by claude[default]/opus@high, 1 findings
+- review T247 (unit 10): approved by claude[default]/sonnet@max, 4 findings
+- phase gate 2 6fdb2406: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-91e41d42-461e-4f9b-a6ef-f2e56ef700a0.log)
+- review T329 (unit 11): approved by claude[default]/opus@high, 1 findings
+- review T317 (unit 12): approved by claude[default]/sonnet@high, 1 findings
+- review T318 (unit 13): approved by claude[default]/sonnet@high, 1 findings
+- phase gate 3 ed2c4e00: pass (-)
+- review T319 (unit 14): approved by claude[default]/sonnet@high, 1 findings
+- review T267 (unit 15): approved by claude[default]/haiku@max, 2 findings
+- phase gate 4 9721421b: flaky (-)
+- review T248 (unit 17): changes_requested by claude[default]/sonnet@high, 1 findings → T333
+- review T333 (unit 18): approved by claude[default]/opus@high, 1 findings
+- review T266 (unit 19): changes_requested by claude[default]/haiku@max, 2 findings → T334
+- review T334 (unit 20): approved by claude[default]/opus@high
+- review T206 (unit 21): approved by claude[default]/haiku@max, 2 findings
+- phase gate 5 4f0f40e8: pass (-)
+- time: 3h28m — implementation 2h30m/20 (model 2h15m, task checks 15m), planning 3m/1 (model 3m, task checks 0m), gate 0m, CI 0m, host 55m, phase gates 38m/5 (beside units); slowest T248 38m; input 30.0M tokens, cache read 93%
+- task checks: 33 runs, 15m
 
 ## next
-- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- priority task: T314
-- landing waits: unregistered-sessions — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
-- session branch on origin: gusta-session-start-gateflow-79bae76b at 7f88fd2e48f4240fa9c58ac8712ebd340767e65c
+- session branch on origin: gusta-session-start-gateflow-79bae76b at a13fc90ea421f9f6bd8e46c8048fa86df0e93d93
