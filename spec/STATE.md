@@ -60,13 +60,13 @@ gusta-registered: true
 | T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
 | T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
 | T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
-| T211 | Fix review findings of T191 | ARCH | - | todo |
-| T212 | Fix review findings of T193 | ARCH | - | todo |
-| T213 | Fix phase 1 gate failure | ARCH | - | todo |
-| T214 | Fix review findings of T194 | ARCH | - | todo |
-| T215 | Fix review findings of T195 | ARCH | - | todo |
-| T216 | Fix review findings of T196 | ARCH | - | todo |
-| T217 | Fix review findings of T197 | ARCH | - | todo |
+| T227 | Fix review findings of T191 | ARCH | - | todo |
+| T228 | Fix review findings of T193 | ARCH | - | todo |
+| T229 | Fix phase 1 gate failure | ARCH | - | todo |
+| T230 | Fix review findings of T194 | ARCH | - | todo |
+| T231 | Fix review findings of T195 | ARCH | - | todo |
+| T232 | Fix review findings of T196 | ARCH | - | todo |
+| T233 | Fix review findings of T197 | ARCH | - | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 
 ## work
@@ -81,12 +81,12 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T217
-- gusta-implement-task T216
-- gusta-implement-task T215
-- gusta-implement-task T214
-- gusta-implement-task T213
-- gusta-implement-task T212
-- gusta-implement-task T211
+- gusta-implement-task T233
+- gusta-implement-task T232
+- gusta-implement-task T231
+- gusta-implement-task T230
+- gusta-implement-task T229
+- gusta-implement-task T228
+- gusta-implement-task T227
 - gusta-implement-task T184 T201 T207
 - gusta-implement-task T179 T182
