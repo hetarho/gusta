@@ -49,7 +49,6 @@ gusta-registered: true
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T255 | Give every further conversation of a room a workspace of its own | ARCH HYPER | T254 | todo |
 | T256 | Send the question of a work run to the conversation that started it | ARCH HYPER | T255 | todo |
 | T269 | Send an account event to the conversation it came from | ARCH HYPER | T256 | todo |
 | T257 | Show a rights request in its conversation and keep the external mark strict | ARCH HYPER | T256 | todo |
@@ -94,6 +93,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T255
+- gusta-implement-task T256
 - gusta-implement-task T201 T205
 - gusta-implement-task T294
