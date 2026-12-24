@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import { git as runGit } from './workspace.mjs'
-import { openIntegration, newGate, releaseGone, releaseQuiet, gateQuiet, gateSilent, gateExpired, gateObserving, replaceWaiting, executorGone, stillWorks, wait } from './integration-gate.mjs'
+import { openIntegration, newGate, releaseGone, releaseQuiet, gateQuiet, gateSilent, gateExpired, gateObserving, replaceWaiting, executorGone, stillWorks, pulledCommits, wait } from './integration-gate.mjs'
 import { openIntegrationBranch, OUTSIDE_KINDS, MERGE_ATTEMPTS } from './integration-branch.mjs'
 import { mergeTree } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
@@ -50,11 +50,12 @@ const sessionsOf = (state, { land, owner = null }) => Object.values(state.partic
 // The commits the shared record calls landed, newest first: what landed, then the tip of the integration
 // branch it was made of. With push: false they are on the land of the device that closed and on no other
 // one. A landing that --no-push still holds back is not one of them: only its own device can publish it.
+// A squash merge of a pull request leaves the checked commit out of land's history; bridge joins them.
 export const landedCommits = (state) => state.history.filter((entry) => entry.phase === 'landed' && (!entry.held || entry.published))
-  .flatMap((entry) => [entry.landed ?? entry.candidate, entry.closing?.tip]).filter(Boolean)
+  .flatMap((entry) => [entry.landed ?? entry.candidate, entry.bridge, entry.candidate, entry.closing?.tip]).filter(Boolean)
 
-// The commits of tip that neither land, as this clone knows it, nor the shared record holds, merges
-// left out: { held, times }. Nothing is fetched.
+// The commits of tip that neither land, as this clone knows it, nor the shared record holds as landed or
+// in the open pull request, merges left out: { held, times }. Nothing is fetched.
 async function missing({ root, remote, branches }, state, tip, git) {
   const sha = async (name) => (await git(root, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], [1, 128]))?.trim() || null
   const shas = async (names) => (await Promise.all(names.map(sha))).filter(Boolean)
@@ -62,7 +63,7 @@ async function missing({ root, remote, branches }, state, tip, git) {
   const lands = remote ? await shas([`refs/remotes/${remote}/${branches.land}`]) : []
   if (!lands.length || !branches.push && branches.via !== 'pr') lands.push(...await shas([`refs/heads/${branches.land}`]))
   if (!lands.length) return { held: [], times: [] }
-  const held = [...new Set([...lands, ...await shas(landedCommits(state))])]
+  const held = [...new Set([...lands, ...await shas([...landedCommits(state), ...pulledCommits(state)])])]
   return { held, times: (await git(root, ['log', '--no-merges', '--format=%cI', tip, '--not', ...held])).split('\n').filter(Boolean) }
 }
 export const holdsUnlanded = async (context, state, tip, { git = runGit } = {}) => (await missing(context, state, tip, git)).times.length > 0
@@ -74,8 +75,9 @@ async function goesPast(root, git, gate, tip) {
   return Boolean((await git(root, ['rev-list', '--no-merges', '--full-history', '--max-count=1', tip, '--not', ...known, '--', ':(top,exclude)spec/'])).trim())
 }
 // Whether the next closing takes the place of this gate: it waits for an observation, and work it lacks
-// is merged at tip. One without closing holds nothing that is merged. now: milliseconds.
-const givesWay = async (root, git, gate, tip, now, isAlive) => gate?.phase === 'waiting-agent' && !gateObserving(gate, now, isAlive) && (!gate.closing || await goesPast(root, git, gate, tip))
+// is merged at tip. One without closing holds nothing that is merged, also when it waits for its own
+// pull request: that merge arrives with land. now: milliseconds.
+const givesWay = async (root, git, gate, tip, now, isAlive) => gate?.phase === 'verified' && gate.via === 'pr' && !gate.closing || gate?.phase === 'waiting-agent' && !gateObserving(gate, now, isAlive) && (!gate.closing || await goesPast(root, git, gate, tip))
 
 // The merged work land lacks, for a status, or null: { branch, tasks, commits, since, sessions, closing }.
 // since: the time of its oldest commit. closing: the gate somebody still answers for. It reads the
@@ -131,18 +133,23 @@ export function openClosing(context, store, injected = {}) {
   // The claim of this very process, when the answer to its write never arrived.
   const unanswered = (gate, id) => gate.closing && gate.ownerId === id && gate.phase === 'preparing' && gate.executor.host === os.hostname() && gate.executor.pid === process.pid
 
-  // { gate } fixed on the merged work, or { nothing: true } when land holds all of it, here or by the record.
+  // { gate } fixed on the merged work, or { nothing: true } when land holds all of it, here or by the
+  // record, or the open pull request does (pull).
   // waiting: the gate there gives way to this one.
   async function claim(state, at, merged, { id, tag, deadline, waiting = false }) {
     const { branch, tip, base, upstream } = merged
     if (state.planning?.phase === 'publishing') return wait('planning-in-progress', { planning: state.planning })
     const landed = [base, upstream, ...landedCommits(state)]
     if (await heldBy(tip, landed)) return { nothing: true }
+    const pulled = pulledCommits(state)
+    if (await heldBy(tip, pulled)) return { nothing: true, pull: state.pull }
     const cohort = []
     for (const entry of await sessions(state, merged)) {
       if (['landed', 'withdrawn'].includes(entry.status)) continue
       // Its last merge is part of this candidate and not on land yet: the checks of that work come along.
-      const { merged: last } = entry, due = Boolean(last) && await heldBy(last.head, [tip]) && !await heldBy(last.head, landed)
+      const { merged: last } = entry, due = Boolean(last) && await heldBy(last.head, [tip]) && !await heldBy(last.head, [...landed, ...pulled])
+      // What the open pull request holds was checked and observed there, and lands with it.
+      if (!due && await heldBy(entry.head, pulled)) continue
       // The registered head can be older than that merge or the same, so what the merge recorded joins it.
       if (await heldBy(entry.head, [tip, base, upstream])) cohort.push(due ? { ...entry, agentChecks: restated(last.agentChecks, entry.agentChecks) } : entry)
       // It went on after the merge: its newer head and what it recorded since belong to a later closing.

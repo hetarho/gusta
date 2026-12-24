@@ -93,6 +93,11 @@ export const stillWorks = (entry, at) => ['working', 'ready'].includes(entry.sta
 // candidate is made of the cohort's heads.
 export const newGate = ({ cohort, ...gate }) => ({ ...gate, executor: { host: os.hostname(), pid: process.pid }, phase: 'preparing',
   signal: gate.at, cohort: cohort.map(({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication }) => ({ id, tag, host, device, branch, head, agentChecks, verificationCommands, publication })), candidate: null, checks: [], agentChecks: [], rounds: [] })
+// The pull request of the closings (land-via: pr) while it is open: { branch, pr, base, since, heads, gate }.
+// heads: every checked commit pushed to it, newest first, each { candidate, tip } with the tip of the
+// integration branch it was made of. gate: the newest closing, its cohort that of all of them.
+// These commits are checked and need no closing, but land has them only once the owner merges.
+export const pulledCommits = (state) => (state.pull?.heads ?? []).flatMap(({ candidate, tip }) => [candidate, tip])
 // The members of a gate whose head is still the one that landed. A session that goes on during a
 // closing keeps its record: landed would say it stopped working.
 function landMembers(state, gate, landed, at) {
@@ -587,7 +592,10 @@ export async function openIntegration(context, injected = {}) {
     const candidateBranch = `integration/${token}`
     await git(root, ['worktree', 'add', '--quiet', '-b', candidateBranch, directory, gate.base])
     try {
-      for (const head of [...gate.upstream ? [gate.upstream] : [], ...gate.closing ? [gate.closing.tip] : gate.cohort.map((entry) => entry.head)]) if (!await ancestor(head, (await git(directory, ['rev-parse', 'HEAD'])).trim())) await mergeCheckout(directory, context.runtime, ['--no-edit', '--quiet'], head)
+      // An open pull request moves forward only to a commit that holds what it has.
+      const pulled = gate.closing && current.state.pull
+      if (pulled) await fetchMissing(pulled.heads[0].candidate, pulled.branch)
+      for (const head of [...gate.upstream ? [gate.upstream] : [], ...gate.closing ? [gate.closing.tip] : gate.cohort.map((entry) => entry.head), ...pulled ? [pulled.heads[0].candidate] : []]) if (!await ancestor(head, (await git(directory, ['rev-parse', 'HEAD'])).trim())) await mergeCheckout(directory, context.runtime, ['--no-edit', '--quiet'], head)
       const prepared = await injected.prepareCandidate?.(directory, gate)
       const head = (await git(directory, ['rev-parse', 'HEAD'])).trim()
       const saved = await mutateGate(token, (entry, state, at) => { entry.signal = at.now; if (entry.phase !== 'preparing') return wait('integration-phase-changed'); entry.candidate = head; entry.path = directory; entry.branch = candidateBranch; entry.phase = 'checking'; if (prepared) entry.version = prepared; return { gate: entry } })
@@ -934,6 +942,82 @@ export async function openIntegration(context, injected = {}) {
     }
     return { ...last, nextAction: `Land kept moving while the held landing was published. Run vibe integration finish again; do not force-push.` }
   }
+  // The commit is here, fetched from one of these branches when it was not.
+  const fetchMissing = async (commit, ...branches) => {
+    for (const name of branches) if (name && shared && !await sha(commit)) await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${name}`]).catch(() => {})
+    return Boolean(await sha(commit))
+  }
+  // A verified closing hands its candidate to the pull request on branch and gives its gate back.
+  // moves: the pull request was open before. Refused when it ended in the meantime.
+  async function handToPull({ token, candidate: expected, branch: pullBranch, pr, moves }) {
+    return mutateGate(token, (gate, state, at) => {
+      if (gate.phase !== 'verified' || gate.candidate !== expected) return wait('candidate-not-verified')
+      const { pull } = state
+      if (moves ? pull?.branch !== pullBranch : pull) return wait('pull-request-changed')
+      const cohort = [...(pull?.gate.cohort ?? []).filter(({ id }) => !gate.cohort.some((entry) => entry.id === id)), ...gate.cohort]
+      state.pull = { branch: pullBranch, pr, base: pull?.base ?? gate.base, since: pull?.since ?? at.now, heads: [{ candidate: expected, tip: gate.closing.tip }, ...(pull?.heads ?? []).filter((head) => head.candidate !== expected)], gate: { ...gate, cohort } }
+      state.gate = null
+      return { gate, pull: state.pull }
+    })
+  }
+  // The commit of land that holds the content of a checked commit without its history (a squash or
+  // rebase merge), or null: merging the checked commit into it changes nothing. Newest first.
+  const PULL_SCAN = 50
+  async function contentOnLand(commit, base, tip) {
+    for (const line of (await git(root, ['log', '--first-parent', `--max-count=${PULL_SCAN}`, '--format=%H %T', `${base}..${tip}`])).split('\n').filter(Boolean)) {
+      const [onLand, tree] = line.split(' ')
+      if ((await (injected.mergeTree ?? mergeTree)(root, context.runtime, onLand, commit)).tree === tree) return onLand
+    }
+    return null
+  }
+  // What became of the open pull request: { none }, { open: pull }, { closed: pull } or
+  // { landed: { pull, head, commit, direct } } with the commit of land that has the head. direct: with
+  // its history. host(pull): what the Git host says, { state, commit, head }, or null when it cannot tell.
+  async function inspectPull(host = async () => null) {
+    const current = await read()
+    if (!current.ok) return current
+    const { pull } = current.state
+    if (!pull) return { ok: true, value: { none: true } }
+    const { land } = pull.gate
+    try {
+      const tip = await remoteLand(land)
+      if (tip && !await fetchMissing(tip, land)) return wait('land-base-unavailable', { land })
+      const heads = []
+      for (const head of pull.heads) if (await fetchMissing(head.candidate, pull.branch, context.branches.integration)) heads.push(head)
+      for (const head of heads) if (tip && await ancestor(head.candidate, tip)) return { ok: true, value: { landed: { pull, head, commit: tip, direct: true } } }
+      const seen = await host(pull).catch(() => null)
+      if (seen?.state === 'OPEN') return { ok: true, value: { open: pull } }
+      if (tip && await sha(pull.base)) for (const head of heads) {
+        const commit = await contentOnLand(head.candidate, pull.base, tip)
+        if (commit) return { ok: true, value: { landed: { pull, head, commit, direct: false } } }
+      }
+      // Merged with other changes, such as a conflict the owner resolved there: the host knows the commit.
+      if (seen?.state === 'MERGED' && tip && await sha(seen.commit) && await ancestor(seen.commit, tip)) return { ok: true, value: { landed: { pull, head: pull.heads.find(({ candidate }) => candidate === seen.head) ?? pull.heads[0], commit: seen.commit, direct: false } } }
+      return { ok: true, value: seen?.state === 'CLOSED' ? { closed: pull } : { open: pull } }
+    } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
+  }
+  // The pull request is over. landed (inspectPull's): its work is on land; bridge: the commit that joins
+  // both histories. Without landed the owner closed it, and its work is merged but not on land again.
+  // A newer head pushed after the merge stays unlanded too.
+  async function endPull({ branch: pullBranch, landed = null, bridge = null }) {
+    return transaction(async (state, at) => {
+      const { pull } = state
+      if (pull?.branch !== pullBranch) return { unchanged: true }
+      delete state.pull
+      const { gate } = pull
+      if (!landed) {
+        state.history = [{ ...gate, phase: 'closed', reason: 'pull-request-closed', pr: pull.pr, at: at.now }, ...state.history].slice(0, 20)
+        return { closed: true }
+      }
+      const { head, commit } = landed, cohort = []
+      for (const member of gate.cohort) if (await sha(member.head) && await ancestor(member.head, head.candidate)) cohort.push(member)
+      const entry = { ...gate, candidate: head.candidate, closing: { ...gate.closing, tip: head.tip }, cohort, phase: 'landed', landed: commit, ...(bridge ? { bridge } : {}), pr: pull.pr, at: at.now }
+      landMembers(state, entry, commit, at.now)
+      state.history = [entry, ...state.history].slice(0, 20)
+      return { gate: entry, landed: commit }
+    })
+  }
+  // The pull request of a session outside the integration branch: its gate waits, and a closing takes its place.
   async function settleMergedPR(token) {
     const current = await read()
     if (!current.ok) return current
@@ -1003,11 +1087,11 @@ export async function openIntegration(context, injected = {}) {
     })
   }
   const participantId = async (tag, sessionBranch = context.branch) => participantKey({ owner: await ownerId(), tag, branch: sessionBranch })
-  return { branch, ref, scope: shared ? 'remote' : 'clone', ownerId, participantId, landBase, read, transaction, register, ready, close, end, withdraw, claim, candidate, checked, repair, signal, abandon, accept, propose, approve, noteRunner, observing, adopt, complete, publishHeld, settleMergedPR, settleContained, publishPlanning, remoteLand }
+  return { branch, ref, scope: shared ? 'remote' : 'clone', ownerId, participantId, landBase, read, transaction, register, ready, close, end, withdraw, claim, candidate, checked, repair, signal, abandon, accept, propose, approve, noteRunner, observing, adopt, complete, publishHeld, handToPull, inspectPull, endPull, settleMergedPR, settleContained, publishPlanning, remoteLand }
 }
 
 // What a person must do about the shared gate, first in every status: a gate waiting on acceptance
-// nobody is running, a failed gate and merged work nobody closes. Each item
+// nobody is running, a failed gate, an open pull request and merged work nobody closes. Each item
 // carries the commands to paste; nothing here is inferred from elapsed time except overdue.
 // merged: mergedWork's answer. When nobody closes it, the owner does, with finish (finishCommand).
 export function integrationAttention(state, { now = Date.now(), merged = null, finish = 'vibe integration finish' } = {}) {
@@ -1029,6 +1113,10 @@ export function integrationAttention(state, { now = Date.now(), merged = null, f
       failed: (gate.checks ?? []).filter((entry) => !entry.ok).map((entry) => `${entry.command ?? 'check'}${entry.failure ? ` (${entry.failure === 'timeout' ? 'test timeouts only' : entry.failure})` : ''}`).slice(0, 5), ...(gate.error ? { error: String(gate.error).slice(0, 300) } : {}),
       commands: overdue(gate) ? ['vibe integration finish --tag <tag>    # the deadline passed: this releases the gate and claims a fresh candidate']
         : [`vibe integration repair --token ${gate.token} --target <candidate worktree>    # after a fix commit there`, `vibe integration abandon --token ${gate.token}    # this cohort cannot fix it`] })
+  }
+  if (state?.pull) {
+    const { pr, branch, since, heads: [{ candidate }], gate: { land, cohort } } = state.pull
+    items.push({ kind: 'pull-request-open', pr, branch, land, candidate, since, sessions: cohort.map(({ tag, host }) => `${tag}@${host}`), commands: [`gh pr view ${pr ?? branch}    # checked and not on ${land} yet: you merge or close it on the Git host`] })
   }
   if (merged && !merged.sessions.length && !merged.closing) {
     const { branch, tasks, commits, since } = merged

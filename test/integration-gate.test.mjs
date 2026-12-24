@@ -742,3 +742,24 @@ test('a session row without a participant record is judged by its start minute, 
   await aaaa.store.transaction((state) => { state.gate = null; delete state.participants[record.id].since })
   assert.equal((await aaaa.claim(7, { active: [busy] })).reason, 'unregistered-sessions')
 })
+
+test('when the pull request was merged before its newest commit arrived, only the older one is landed', async (t) => {
+  const { contexts: [context] } = await setup(t), { root } = context
+  const store = await openIntegration({ ...context, branches: { ...context.branches, via: 'pr' } })
+  const { participant: id } = await store.register({ tag: 'aaaa' }), first = await git(root, 'rev-parse', 'HEAD'), base = await git(root, 'rev-parse', 'delivery')
+  const verified = (token, candidate) => store.transaction((state) => { state.gate = { token, owner: 'aaaa', ownerId: id, via: 'pr', land: 'delivery', base, phase: 'verified', candidate, closing: { branch: 'delivery-next', tip: candidate }, cohort: [{ id, tag: 'aaaa', head: candidate }], checks: [], agentChecks: [], rounds: [] } })
+  await verified('one', first)
+  const hand = (token, candidate, moves) => store.handToPull({ token, candidate, branch: 'integration/one', pr: 'https://example.invalid/pull/1', moves })
+  assert.equal((await hand('one', first, true)).reason, 'pull-request-changed')
+  assert.equal((await hand('one', first, false)).ok, true)
+  await writeFile(path.join(root, 'newer.js'), 'export {}\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'newer')
+  const second = await git(root, 'rev-parse', 'HEAD')
+  await store.register({ tag: 'aaaa' }); await verified('two', second)
+  assert.equal((await hand('two', second, true)).ok, true)
+  await git(root, 'push', '-q', 'origin', `${first}:refs/heads/delivery`)
+  const { landed } = (await store.inspectPull(async () => assert.fail('land answers alone'))).value
+  assert.deepEqual([landed.head.candidate, landed.commit, landed.direct], [first, first, true])
+  await store.endPull({ branch: 'integration/one', landed })
+  const { state } = await store.read()
+  assert.deepEqual([state.pull, state.history[0].candidate, state.history[0].closing.tip, state.participants[id].status], [undefined, first, first, 'working'])
+})
