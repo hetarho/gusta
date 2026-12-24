@@ -21,6 +21,7 @@ gusta-kind: report
 - task T293: completed · claude[default]/opus@high (438812d654a8)
 - task T297: completed · claude[default]/opus@high (66b445dfd492)
 - task T254: completed · claude[default]/opus@high (d7a75a63fe82)
+- task T300: completed · claude[default]/opus@high (9f64f2490875)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -248,6 +249,9 @@ gusta-kind: report
 - 261224 decided T242 ARCH-30: T242: how a run that ends with an unfinished task closes, and which finishes keep the old cohort. Chosen: the run lands what it merged before when nobody else works, and the open task stays on its own branch (alternative: land nothing until the task is done, which leaves finished work with nobody to close it). --solo and improvement sessions keep the old claim until T246, because they stay outside the integration branch. A last session that changed nothing itself also closes the merged work of others.
 - 261224 decided T297: T293 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T293의 근거(소스, 테스트 249개)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없다. T253 → T293 → T297로 같은 일이 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록)을 먼저 채택하기를 권한다
 - 261224 decided T254 T257 HYPER-33: 신뢰 기기의 새 대화가 방의 외부 표시를 끝내던 것 → 선택: T257 전까지 어떤 새 대화도 표시를 끝내지 않는다. 대안: 지금처럼 끝낸다. 이유: 표시된 대화가 이제 새 대화 옆에서 계속 일하므로 끝내면 밖에서 입력한 글이 항상 허용으로 관리자 권한에 닿는다. T257이 끝내는 조건을 넣기 전에 반영하면 표시가 남아 매번 카드로 묻는다
+- 261224 decided T299: T294 리뷰가 샌드박스 오류로 diff를 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체와 호출부를 직접 검토하고 관련 테스트를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 지적에 구체적 결함이 없고 되돌릴 수 있음
+- 261224 decided T301: T299 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T294 소스 diff와 테스트 265개를 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided ARCH-13: 턴 한도(24,000자)에 걸려 대기 중인 메시지 뒤에 온 짧은 메시지 → 선택: 보낸 순서를 지켜 함께 대기하고, 앞의 긴 메시지를 철회하면 바로 전달(T295). 대안: 짧은 메시지를 먼저 전달. 이유: ARCH-13이 앞선 대기 메시지를 순서대로 전달한 뒤에 전달하라고 정했다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -270,6 +274,9 @@ gusta-kind: report
 - 261224 parked T252: T252: review findings remain after 2 fix rounds (P2 T291 review evidence); decide how to proceed
 - 261224 parked T241: T241: review findings remain after 2 fix rounds (P2 T292 — commit 85b97cb2cedafb5ae2879e9dc134ca8d86932faf); decide how to proceed
 - 261224 parked T253: T253: review findings remain after 2 fix rounds (P2 T297 · commit 66b445dfd49205e44689d1aad73f4b6818cf9a36); decide how to proceed
+- 261224 parked T294: T294: review findings remain after 2 fix rounds (P2 T301 · 검토 근거); decide how to proceed
+- 261224 parked T242: T242: review findings remain after 2 fix rounds (P2 T298 — commit 93de5b85139eb1ad2e80e92e2634721c74cfdd6c); decide how to proceed
+- 261224 parked T295: T295: review findings remain after 2 fix rounds (P2 T303 review evidence); decide how to proceed
 
 ## checks
 - review T250 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 5 findings → T271
@@ -289,6 +296,8 @@ gusta-kind: report
 - review T293 (unit 8): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T297
 - review T297 (unit 9): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T254 (unit 10): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T300
+- phase gate 3 b41d8cab: pass (-)
+- review T300 (unit 11): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T304
 
 ## next
 - continue remaining work
