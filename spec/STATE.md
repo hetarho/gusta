@@ -69,6 +69,7 @@ gusta-registered: true
 | T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
 | T219 | Fix review findings of T203 | ARCH | - | todo |
 | T234 | Fix review findings of T218 | ARCH | - | todo |
+| T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
