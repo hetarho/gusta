@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.25.8
+
+Released: 2026-12-24.
+
+- In Hyper, a message you send stands in the conversation at once, marked "Sending", and you can write the next one right away. Messages reach the server in the order you sent them. If the server refuses one, it returns to the input box with its photos and the reason. If the connection drops, GUSTA checks after reconnecting whether the message arrived. One that did not arrive returns to the input box and is not sent again by itself.
+- Other presses in Hyper answer at once too. Stop shows "Stopping", a waiting message you take back is gone, and a new conversation or a Yammy run closes its sheet and shows the result. Buttons that answer a request, or change accounts, access, memory or the version, show "In progress" until the server confirms. When one fails, the earlier state is back with the reason.
+- Room notices open in a panel from the top of the lobby, in place of the bottom sheet. Unread notices are a stack of cards: swipe a card away, press the button or use the left and right arrow keys to mark it read and see the next. The All tab lists every notice by day. Each device remembers what was read on it.
+- In a room, the Yammy button stands on its own line above the input box and says why when it cannot be pressed. The plan shows its count and a progress bar. Times read in hours, minutes and seconds.
+- Sheets in Hyper rise and leave smoothly, and buttons respond while pressed. With the reduced-motion setting of the device, they only fade or change at once.
+- Stopping a run no longer changes the Git author of later commits. When the stopped project had no author, GUSTA used its own for that project and kept it for other projects of the same server, and for an author you set afterwards. Hyper on Linux with its two users was not affected.
+- These changes passed the full test suite together. None of them was looked at in a browser or on a phone.
+
 ## 0.25.7
 
 Released: 2026-12-24.

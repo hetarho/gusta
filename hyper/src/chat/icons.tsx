@@ -33,3 +33,5 @@ export const NewConversationIcon = () => (
     <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" />
   </Icon>
 );
+
+export const SparkIcon = () => <Icon><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" /></Icon>;

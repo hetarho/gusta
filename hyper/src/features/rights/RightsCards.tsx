@@ -3,6 +3,7 @@ import { automatic, WORDS_LENGTH, type RightsAnswer, type RightsRequest } from '
 import type { Answer } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
 import { kindName } from './kinds';
+import { PendingButton } from '../../ui/PendingButton';
 
 export type AnswerRights = (project: string, id: string, answer: RightsAnswer, words?: string) => Promise<Answer>;
 
@@ -14,18 +15,18 @@ function Card({ lang, request, online, answer }: {
   const { id, project, kind, reason, state } = request;
   const [words, setWords] = useState('');
   // Stays set once the server took the answer, until the request's new state arrives.
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<RightsAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const disabled = !online || sent;
+  const disabled = !online || sent !== null;
   const detail = state === 'refused' ? request.words : state === 'done' || state === 'failed' ? request.result : '';
 
   async function send(choice: RightsAnswer) {
     if (!answer) return;
-    setSent(true);
+    setSent(choice);
     setError(null);
     const reply = await answer(project, id, choice, choice === 'refuse' ? words.trim() : undefined);
     if (reply.ok) return;
-    setSent(false);
+    setSent(null);
     setError(reply.refusal || t(lang, 'actionFailed'));
   }
 
@@ -42,11 +43,11 @@ function Card({ lang, request, online, answer }: {
           </label>
           {error !== null && <p className="error" role="alert">{error}</p>}
           <div className="chat-actions">
-            <button type="button" className="primary" disabled={disabled} onClick={() => void send('once')}>
+            <PendingButton lang={lang} pending={sent === 'once'} type="button" className="primary" disabled={disabled} onClick={() => void send('once')}>
               {t(lang, 'allowOnce')}
-            </button>
-            <button type="button" disabled={disabled} onClick={() => void send('always')}>{t(lang, 'allowAlways')}</button>
-            <button type="button" disabled={disabled} onClick={() => void send('refuse')}>{t(lang, 'refuse')}</button>
+            </PendingButton>
+            <PendingButton lang={lang} pending={sent === 'always'} type="button" disabled={disabled} onClick={() => void send('always')}>{t(lang, 'allowAlways')}</PendingButton>
+            <PendingButton lang={lang} pending={sent === 'refuse'} type="button" disabled={disabled} onClick={() => void send('refuse')}>{t(lang, 'refuse')}</PendingButton>
           </div>
         </>
       ) : (

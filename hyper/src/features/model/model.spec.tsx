@@ -145,6 +145,21 @@ it('follows a change of another device, a move to another tool and a new convers
   expect(line()!.textContent).toBe('Idle · Automatic');
 });
 
+it('leaves the last model with the old conversation before the server answers a new one', async () => {
+  const { app } = await open();
+  await app.open(roomView);
+  await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
+  await answer('model-large');
+  let refuse!: (error: unknown) => void;
+  app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+  await press(app.host.querySelector<HTMLElement>('[aria-label="New conversation"]')!);
+  await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Start')!);
+  expect(line()!.textContent).toBe('Idle · Automatic');
+  // A refused one brings the conversation back, and its model with it.
+  await act(async () => refuse(new HttpError(409, null)));
+  expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
+});
+
 it('reads the choice again after a reconnection', async () => {
   const { app, answers } = await open();
   await app.open(roomView);

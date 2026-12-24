@@ -208,3 +208,21 @@ it('disables the form and the disconnect control while the connection is lost', 
   await app.click('Cancel');
   expect(app.button('Disconnect')!.disabled).toBe(true);
 });
+
+it('keeps connection in progress until refusal, preserving the name but clearing the token', async () => {
+  app = await open();
+  await app.click('Connect a domain');
+  await app.type('base', 'preview.example.com');
+  await app.type('token', 'temporary');
+  let reject!: (error: Error) => void;
+  app.post.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await app.click('Connect');
+  const pending = app.dialog()!.querySelector<HTMLButtonElement>('[aria-busy="true"]')!;
+  expect(pending.disabled).toBe(true);
+  expect(pending.textContent).toContain('In progress');
+  expect(app.field('base').value).toBe('preview.example.com');
+  expect(app.field('token').value).toBe('');
+  await act(async () => reject(new HttpError(400, { error: 'Not accepted.' })));
+  expect(app.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Not accepted.');
+  expect(app.field('base').value).toBe('preview.example.com');
+});

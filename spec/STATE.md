@@ -41,17 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
-| T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
-| T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
-| T192 | Remember on the device which notices were read | HYPER | - | todo |
-| T193 | Open the room notices in a panel from the top with an unread and an all tab | HYPER | T190 T192 | todo |
-| T194 | Move unread notices away from a stack of cards | HYPER | T193 | todo |
-| T195 | Show a sent message at once and take it back when it fails | ARCH HYPER | - | todo |
-| T196 | Show Stop and taking a message back at once | ARCH HYPER | T189 T195 | todo |
-| T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
-| T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
-| T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
@@ -101,9 +90,5 @@ gusta-registered: true
 ## next
 - gusta-implement-task T274
 - gusta-implement-task T191
-- gusta-implement-task T179 T182 T184
-- gusta-implement-task T189
-- gusta-implement-task T190
-- gusta-implement-task T184
-- gusta-implement-task T179 T182
 - gusta-implement-task T250
+- gusta-implement-task T201 T205

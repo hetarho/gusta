@@ -76,3 +76,20 @@ it('disables delete while the connection is lost, also in the open question', as
   expect(view.button('Delete')!.disabled).toBe(true);
   expect([...view.dialog()!.querySelectorAll('button')].map(({ disabled }) => disabled)).toEqual([false, true]);
 });
+
+it('dims the entry and keeps it until deletion is confirmed or refused', async () => {
+  const view = await open({ entries: [fact] });
+  let reject!: (error: Error) => void;
+  view.del.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await view.click('Delete');
+  await view.answer('Delete');
+  const row = group('Memory').querySelector('li')!;
+  expect(row.classList.contains('opacity-50')).toBe(true);
+  expect(titles('Memory')).toEqual(['Server name']);
+  const pending = view.dialog()!.querySelector<HTMLButtonElement>('[aria-busy="true"]')!;
+  expect(pending.disabled).toBe(true);
+  expect(pending.textContent).toContain('In progress');
+  await act(async () => reject(new HttpError(500, { error: 'Entry is locked.' })));
+  expect(row.classList.contains('opacity-50')).toBe(false);
+  expect(view.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Entry is locked.');
+});

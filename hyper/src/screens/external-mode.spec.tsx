@@ -24,7 +24,7 @@ async function openPage({ lobby = false, language = 'en', storage }: {
     projects: [{ id: project.id, name: project.name }] };
   app = await mount({ storage, answers: {
     '/api/session': session,
-    '/api/notices': [{ id: 9, stream: 'lobby', kind: 'notice', data: { kind: 'done', summary: 'The build passed.',
+    '/api/notices': [{ id: 1, stream: 'lobby', kind: 'notice', data: { kind: 'done', summary: 'The build passed.',
       project, links: { report: 'spec/reports/261223-a.md' } } }],
     // An external answer has no always-allowed list.
     [rights]: { requests: [{ id: 'r1', project: project.id, kind: 'system-package', reason: 'Needs a package.',
@@ -75,11 +75,18 @@ it.each([true, false])('keeps the lobby read-only, its conversation readable: %s
   }
   expect(app.host.querySelector('textarea, input, .composer, .message-list button')).toBeNull();
   // Back and the notice line are all there is to press.
-  expect(buttons()).toEqual(['Back to rooms', 'Room notices (1)']);
-  await app.click('Room notices (1)');
-  const sheet = document.querySelector('[role="dialog"]')!;
-  expect(sheet.textContent).toContain('The build passed.');
-  expect([...sheet.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open room', 'Report', 'Close']);
+  expect(buttons()).toEqual(['Back to rooms', 'Past notices']);
+  await app.click('Past notices');
+  const panel = document.querySelector('[role="dialog"]')!;
+  expect(panel.textContent).toContain('The build passed.');
+  await press(panel.querySelector('.notice-row'));
+  expect([...panel.querySelectorAll('.notice-links button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
+  // One that arrives in the session is unread, as on a trusted device.
+  await press(panel.querySelector('[aria-label="Close"]'));
+  // The stored notice has the first event id.
+  await app.emit({ stream: 'lobby', kind: 'rooms', data: null });
+  await app.emit({ stream: 'lobby', kind: 'notice', data: { kind: 'question', summary: 'Which one?', project } });
+  expect(buttons()).toContain('1 Room notices');
 });
 
 it('keeps a room in scope with its commands and no setting', async () => {
@@ -95,7 +102,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   const line = app.host.querySelector('.conversation-heading p')!;
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
-  for (const name of ['Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
+  for (const name of ['Start Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
     'Chat', 'Previews', 'Report']) expect(buttons(), name).toContain(name);
   expect(app.host.querySelector('textarea')).not.toBeNull();
   expect(app.host.querySelector('input[type="file"]')).not.toBeNull();
@@ -107,7 +114,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   expect(app.host.querySelector('[role="alert"], .always-allowed')).toBeNull();
 
   // Yammy asks the room for no setting: every scope is offered, the narrowest and shortest chosen.
-  await app.click('Yammy');
+  await app.click('Start Yammy');
   expect(app.post).not.toHaveBeenCalled();
   expect(document.querySelectorAll('[role="dialog"] input[type="radio"]')).toHaveLength(9);
   await pressIn('Start');
