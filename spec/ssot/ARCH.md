@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r27 | Development and verification rules for the GUSTA kit.
+> r28 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -67,7 +67,11 @@ gusta-first: [1, 3, 5]
     - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
     - The turn's messages are saved together in the order sent, with everything the session answered to them.
     - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
-  - A message waits when it cannot be passed: the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, or a proposal is open. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+  - A message waits only when it cannot be passed: the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+    - No other state of a turn makes a message wait. ← the owner talks with the coordinator whenever the tool can take the message
+    - A session that has answered and stays open for work it started in the background still takes a message. The message is passed to it, or the turn ends at that answer and the message starts the next turn at once.
+    - A message sent while the turn starts is passed when the session is ready. A message sent while the turn closes starts the next turn at once.
+    - A message that waits does not hold a later one: the later message is passed when it can be, after the waiting ones were passed in the order sent.
   - The mark on the message tells the owner which of the two happened.
   - Stopping the turn keeps the waiting messages. They are delivered after the stop.
   - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
@@ -262,6 +266,7 @@ gusta-first: [1, 3, 5]
   - `push: false`: the landing moves land on the device that closed and nowhere else. The other devices get the landed commit through the integration branch, and their land follows once the owner pushes it. ← limit: the owner publishes land by hand there
 
 ## chg
+- r28 261224 ARCH-13✎ A message could wait while the session stayed open after its answer, while the turn started or closed, or behind another waiting message → it waits only when the tool takes no input, in a Yammy or local command turn, while a proposal is open or past 24,000 characters in one turn.
 - r27 261224 ARCH-5✎ ARCH-26✎ ARCH-27✎ ARCH-28✎ ARCH-30+ Sessions meet in a final check that waits for those begun earlier → each finished task is merged into one integration branch, a session ends at once, the last one checks, repairs and lands. Full check every few tasks → only at the closing. `--solo` → `--now`. Unobserved check: its session held out → landing held, nobody waits.
 - r26 261224 ARCH-28✎ Publishing planning archives a task on land → land shows it done only once its code landed. A task one side opened again after the common ancestor archived it: unstated → stays open. Two differing archives: unstated → merged or reported as a conflict.
 - r25 261224 ARCH-22✎ When the external page reports the owner's actions unstated → at once, then at most every 10 seconds, the last one always.
