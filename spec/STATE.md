@@ -69,7 +69,6 @@ gusta-registered: true
 | T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
 | T318 | Remove the cohort path from finish | ARCH | T317 | todo |
 | T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
-| T320 | Fix review findings of T246 | ARCH | - | doing@261224.gateflow |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -83,7 +82,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T320
 - gusta-implement-task T247
 - gusta-implement-task T314
 - gusta-implement-task T248
