@@ -119,13 +119,15 @@ export async function startCommit(context, tip, head, injected = {}) {
   } catch (error) { return { start: head, conflicts: [], error: detail(error) } }
 }
 
+// Sessions that work beside the integration branch until the owner picks their result.
+export const OUTSIDE_KINDS = ['self-improve', 'self-improve-remote']
 // Why this checkout's work is no part of the integration branch, or null. A project branch is nobody's
 // session, and a Yammy candidate or an improvement pull request stays outside until the owner picks it.
 export async function outsideIntegration({ workspace, branches, branch, yammy }) {
   if (!branches.integration) return 'no-integration-branch'
   if (!branch || [branches.land, branches.landTarget, branches.integration, branches.deploy, branches.plan, branches.coord, `${branches.coord}-integration`].includes(branch)) return 'not-a-session-branch'
   const kind = await readFile(path.join(workspace.git.gitDir, 'gusta-session.json'), 'utf8').then((text) => JSON.parse(text).kind, () => null)
-  return yammy || ['self-improve', 'self-improve-remote'].includes(kind) ? 'outside-until-picked' : null
+  return yammy || OUTSIDE_KINDS.includes(kind) ? 'outside-until-picked' : null
 }
 
 // How a review that asked for a change is written down: its repair task's file name, and the owner's
