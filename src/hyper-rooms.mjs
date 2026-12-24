@@ -86,7 +86,7 @@ export function create(context) {
   function closeCut() {
     const cut = closeCutTurns(journal, stream => stream.startsWith('room:')).map(stream => stream.slice(5))
     if (!cut.length) return
-    const shown = new Map(journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').map(({ data }) => [data.id, data]))
+    const shown = new Map(journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => [data.id, data]))
     for (const id of cut) {
       const last = shown.get(id)
       if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '' })
