@@ -18,6 +18,7 @@ gusta-kind: report
 - task T215: completed · claude (f39a66033a1a)
 - task T188: completed · claude/opus@medium (62f173a7874e)
 - task T216: completed · claude (f366205dfaf6)
+- task T217: completed · claude (6de57fd7b3ce)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -219,6 +220,7 @@ gusta-kind: report
 - 261224 parked HYPER-37: T190 반영 뒤 소유자 확인: 휴대폰에서 새 대화·Yammy·설정 시트를 열고 닫을 때 부드러운지, 버튼을 누를 때 반응이 보이는지 확인한다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked HYPER-29: T193 반영 뒤 소유자 확인: 휴대폰에서 알림 패널이 위에서 부드럽게 내려오고 올라가는지, 손잡이를 위로 밀면 닫히는지, 작은 화면과 가장 큰 글자에서 잘리는 곳이 없는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked HYPER-37: T194 반영 뒤 소유자 확인: 휴대폰에서 알림 카드를 양쪽으로 밀어 넘길 때 부드러운지, 페이지 뒤로 가기가 일어나지 않는지, 긴 카드 안에서 세로로 잘 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261224 parked T188: T188: review findings remain after 2 fix rounds (P2 T217 · src/hyper-lobby.mjs:217–220); decide how to proceed
 
 ## checks
 - review T184 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T201
@@ -234,6 +236,7 @@ gusta-kind: report
 - phase gate 2 905f0901: pass (-)
 - review T188 (unit 12): changes_requested by codex/gpt-6.1-terra@max, 3 findings → T216
 - review T216 (unit 13): changes_requested by codex, 2 findings → T217
+- review T217 (unit 14): changes_requested by codex, 2 findings → parked
 
 ## next
 - continue remaining work
