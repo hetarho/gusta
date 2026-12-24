@@ -35,7 +35,7 @@ export async function vibeSession(options = {}, { unborn = false, state: stateTe
   const yammy = yammyBranch(workspace.git.branch)
   if (yammy) {
     const coord = `gusta-${workspace.git.branch.replaceAll('/', '-')}`
-    if ([branches.land, branches.plan, branches.deploy, branches.coord, `${branches.coord}-integration`].includes(coord)) fail('Yammy 조정 브랜치가 프로젝트 브랜치와 겹칩니다.')
+    if ([branches.land, branches.integration, branches.plan, branches.deploy, branches.coord, `${branches.coord}-integration`].includes(coord)) fail('Yammy 조정 브랜치가 프로젝트 브랜치와 겹칩니다.')
     Object.assign(branches, { coord, coordPush: false, pushTarget: null })
   }
   const target = branches.pushTarget

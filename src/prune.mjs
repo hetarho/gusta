@@ -167,10 +167,12 @@ export async function pruneWork(options = {}) {
   const context = await repository(options)
   if (!(await readSetting({ root: context.cwd }, 'prune-branches'))) return { skipped: 'prune-branches: false' }
   context.coord = await readSetting({ root: context.cwd }, 'coord')
+  const integration = (await vibeSession({ targetRoot: context.cwd })).branches.integration
   const state = await readRuntime(context.root)
   const result = { cleaned: [], pruned: [], kept: [], closed: [] }
   for (const group of Object.values(state.groups)) {
     if (options.work && group.id !== options.work) continue
+    if (integration && group.branch === integration) { result.kept.push({ work: group.id, path: group.path, reason: '통합 브랜치라 정리하지 않습니다.' }); continue }
     if (options.groups && group.status === 'pruned' && group.remoteLeft) {
       const copy = await dropRemote(context, state, group.id, group.prunedTip ?? null)
       result.pruned.push(...copy.pruned)
@@ -180,6 +182,7 @@ export async function pruneWork(options = {}) {
     if (group.status !== 'active') continue
     for (const attempt of Object.values(state.attempts)) {
       if (attempt.group !== group.id || activeAttempt(attempt) || attempt.operation || attempt.status === 'failed') continue
+      if (integration && attempt.branch === integration) { result.kept.push({ attempt: attempt.id, path: attempt.workspace, reason: '통합 브랜치라 정리하지 않습니다.' }); continue }
       // A cleaned attempt is revisited only for what an older cleanup left behind.
       const leftovers = (attempt.preservedCandidates ?? []).length || (attempt.managed && attempt.branch && !(attempt.prunedRefs ?? []).includes(attempt.branch))
       let current = attempt
@@ -230,7 +233,7 @@ export async function pruneWork(options = {}) {
 async function pruneWip(context, tag) {
   const { root, remote, target } = context
   const pruned = [], kept = []
-  if (`wip/${tag}` === context.branches.coord) return { pruned, kept: [{ ref: `wip/${tag}`, reason: '조정 브랜치라 정리하지 않습니다.' }] }
+  if ([context.branches.coord, context.branches.integration].includes(`wip/${tag}`)) return { pruned, kept: [{ ref: `wip/${tag}`, reason: '보호 브랜치라 정리하지 않습니다.' }] }
   // The session's row: on the coordination branch, or in STATE's old active table while a project still has it.
   const sessions = (await coordView(context, { fetch: false })).doc.active
   if (sessions.some((row) => row.tag === tag)) return { pruned, kept: [{ ref: `wip/${tag}`, reason: '이 tag의 active 행이 남아 있습니다(beat --end 전).' }] }
@@ -284,6 +287,7 @@ async function pruneSessions(context, held, activity) {
   if (!(await commitOf(root, landRef))) return { pruned, kept, tags }
   for (const tree of context.workspace.git.worktrees) {
     if (!tree.path || !tree.branch?.startsWith('gusta-session-') || path.resolve(tree.path) === path.resolve(root)) continue
+    if (tree.branch === context.branches.integration) { kept.push({ path: tree.path, branch: tree.branch, reason: '통합 브랜치라 정리하지 않습니다.' }); continue }
     const gitDir = (await git(tree.path, ['rev-parse', '--absolute-git-dir'], [128]).catch(() => null))?.trim()
     const tag = gitDir ? JSON.parse(await readFile(path.join(gitDir, 'gusta-session.json'), 'utf8').catch(() => '{}')).tag ?? null : null
     const reason = !(await exists(tree.path)) ? null
@@ -352,7 +356,7 @@ async function pruneSketches(context) {
     if (active.has(branch)) kept.push({ ref: branch, reason: `활성 태스크 ${active.get(branch).join(' ')}가 ref로 인용합니다.` })
     else if (!done.has(branch)) kept.push({ ref: branch, reason: '아직 이 시안을 ref로 인용한 태스크가 없습니다.' })
   }
-  const gone = [...done.keys()].filter((branch) => !active.has(branch))
+  const gone = [...done.keys()].filter((branch) => !active.has(branch) && branch !== context.branches.integration)
   if (!gone.length) return { pruned, kept }
   const onRemote = remote ? new Set(((await git(root, ['ls-remote', '--heads', remote, ...gone.map((branch) => `refs/heads/${branch}`)], [2, 128])) ?? '')
     .split('\n').map((line) => line.split('\t')[1]?.slice('refs/heads/'.length)).filter(Boolean)) : new Set()

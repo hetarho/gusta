@@ -18,7 +18,7 @@ export function workCopyRefusal(context) {
   const { branch, branches } = context
   if (!context.remote) return { pushed: false, reason: 'no-remote' }
   if (!(branches.sessionPush ?? (branches.push || branches.via === 'pr'))) return { pushed: false, reason: 'push-disabled' }
-  const protectedRefs = [branches.land, branches.landTarget, branches.deploy, branches.plan, branches.coord, `${branches.coord}-integration`]
+  const protectedRefs = [branches.land, branches.landTarget, branches.integration, branches.deploy, branches.plan, branches.coord, `${branches.coord}-integration`]
   return !branch || protectedRefs.includes(branch) ? { pushed: false, reason: 'not-a-session-branch', branch: branch ?? null } : null
 }
 
