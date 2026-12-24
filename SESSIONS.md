@@ -308,6 +308,7 @@ gusta-kind: sessions
 - 261224 decided T253: 대화별 도구 경로와 새 탭 id를 어떻게 두나 → 마지막 턴의 도구는 대화마다 따로 두고(모델 선택에 따라 달라진다), 서버가 만든 탭 id는 openConversation의 keepId로 그대로 쓴다. 모델을 바꾸면 자기 선택이 없던 다른 대화에는 그때까지의 값을 고정한다 (alt: 도구 경로를 로비 전체가 공유 / 엔진이 새 id를 만들고 탭을 옮기기)
 - 261224 decided T293: T253 리뷰가 샌드박스 오류로 diff를 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 테스트 249개를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 지적에 구체적 결함이 없고 되돌릴 수 있음
 - 261224 decided T242 ARCH-30: T242: how a run that ends with an unfinished task closes, and which finishes keep the old cohort. Chosen: the run lands what it merged before when nobody else works, and the open task stays on its own branch (alternative: land nothing until the task is done, which leaves finished work with nobody to close it). --solo and improvement sessions keep the old claim until T246, because they stay outside the integration branch. A last session that changed nothing itself also closes the merged work of others.
+- 261224 decided T297: T293 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T293의 근거(소스, 테스트 249개)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없다. T253 → T293 → T297로 같은 일이 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록)을 먼저 채택하기를 권한다
 
 ## unlanded
 | id | tag | branch | commit | at |
