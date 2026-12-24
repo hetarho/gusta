@@ -1034,7 +1034,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     acceptMessage(stream, entry.id);
   }
 
-  function push(view: View, message: Omit<Outgoing, 'id' | 'state'>, patch: Partial<State>) {
+  function addToOutbox(view: View, message: Omit<Outgoing, 'id' | 'state'>, patch: Partial<State>) {
     const { stream } = view;
     const entry: Outgoing = { ...message, id: ++nextMessage, state: 'queued' };
     const result = new Promise<boolean>((resolve) => deliveries.set(entry.id, { view, resolve }));
@@ -1049,7 +1049,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { stream } = view;
     if (!canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'conversation')) return Promise.resolve(false);
     // The entry's id is the next one.
-    return push(view, { text: '', photos: [], origin: 'conversation' }, {
+    return addToOutbox(view, { text: '', photos: [], origin: 'conversation' }, {
       fresh: { ...state.fresh, [stream]: nextMessage + 1 }, conversationErrors: without(state.conversationErrors, stream),
     });
   }
@@ -1065,7 +1065,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (canPost()) set({ messageErrors: { ...state.messageErrors, [stream]: reason } });
       return Promise.resolve(false);
     }
-    return push(view, message, message.origin === 'draft' ? {
+    return addToOutbox(view, message, message.origin === 'draft' ? {
       ...draftPatch(stream, { text: '', photos: [] }),
       imageIssues: { ...state.imageIssues, [stream]: undefined },
     } : {});
