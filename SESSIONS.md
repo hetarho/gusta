@@ -238,6 +238,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-15: ARCH-15 후속: 기본 정책에서 vibe loop --provider와 work run 도구 고정은 카탈로그를 읽지 않아 run: 없는 단위가 아직 도구 기본 설정으로 돈다(src/vibe-loop.mjs·src/work-runner.mjs의 loadCatalog). docs/autopilot.md와 src/vibe-cli.mjs 도움말의 옛 기본값 설명도 고쳐야 한다. 추천: 태스크 하나로 묶어 고친다.
 - 261224 decided T201: 병합 기준점에 이미 보관된 태스크가 한쪽에만 열려 있으면 어떻게 할까? 추천안: Git 병합 결과를 그대로 둔다. 대안: 항상 보관본으로 되돌린다. 이유: 아직 land에 반영되지 않은 완료가 기획 발행만으로 land에서 완료로 바뀌는 것을 막는다.
 - 261224 decided T181: 반영 뒤 Android 확인이 done을 막는다 → 완료기준을 소유자 post-land 인계로 고쳐 씀, 확인은 미실행: 설치한 클라이언트를 닫은 Android 휴대폰에서 방의 질문이 알림을 띄우고 누르면 그 방이 열리는지 본다 (대안: parked로 남김). 이유: 이 세션은 실기기를 볼 수 없다
+- 261224 decided ARCH-15: T185: 한도로 실패한 탐색을 다시 돌릴 때 → 선택: 한도만 기록하고 avoid 없이 배정해 같은 도구의 다음 계정이 같은 모델을 받게 한다(ARCH-16). 대안: 항상 실패 조합을 피해 상향. 그 밖의 실패에서 위 조합이 없으면 기존 규칙대로 같은 조합을 한 번 더 돌린다.
 
 ## unlanded
 | id | tag | branch | commit | at |
