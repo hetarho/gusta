@@ -371,6 +371,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-32: T265: 로비 읽기가 없는 외부 세션이 로비 화면을 열면 웹 store가 거절되는 로비 대화 목록을 10초마다 다시 요청한다(T262부터, hyper/src/app/store.ts의 enter·loadTabs). 노출은 없다. 추천: 그 경우 로비 place를 만들지 않는다
 - 261224 decided HYPER-38 T321: 고른 도구가 아직 돌지 않은 대화의 상태(tool)에 무엇을 적나 → 선택: 고른 도구. 바로 그 도구의 모델 목록과 모델 선택이 나오고, 엔진이 앞 도구로 돌고 있어도 선택을 덮지 않는다. 도구와 그 도구의 모델은 한 요청으로 함께 고를 수 있다. 대안: 턴이 끝날 때까지 돌고 있는 도구를 적는다(다음 턴 전에는 새 도구의 모델을 못 고른다)
 - 261224 decided T333: T333: does the task STATE next names go before a task free of overlap? Chosen: no, next only ranks tasks inside the overlap order, as ARCH-27 says (free first, else the usual order); a repair of the running loop and a resumed task keep precedence. Why: closing a task and planning write the same line, so the two cannot be told apart, and T248 acceptance 2 read literally undoes acceptance 1. Alternative: mark planned next lines and let only those win.
+- 261224 suggest ARCH-30 T334: ARCH-30 says a closing with push: false moves land on this device, but by hand it does so only with --no-push: vibe integration finish, approve and repair without it, and vibe push always, stop at waiting-publication (src/integration-run.mjs). The docs now say so (T334). Decide: land locally without the flag at push: false with land-via: merge (recommended), or keep the flag and write it in ARCH-30. If it stays, nextAction of waiting-publication, the approve commands and the --help line of finish --no-push (it says held) should name the flag.
 
 ## unlanded
 | id | tag | branch | commit | at |
