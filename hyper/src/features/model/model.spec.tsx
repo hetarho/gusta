@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { HttpError, lobbyStream } from '../../api/transport';
-import { conversationServer } from '../../test/conversations';
+import { conversationServer } from '../../api/conversations.fake';
 import { mount, roomView } from '../../test/harness';
 
 const LOBBY = '/api/lobby/model';

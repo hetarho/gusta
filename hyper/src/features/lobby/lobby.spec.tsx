@@ -7,7 +7,7 @@ import { App } from '../../App';
 import { HttpError, lobbyStream, type Connection, type HyperEvent, type Transport } from '../../api/transport';
 import { createStore, type View } from '../../app/store';
 import type { ChatFrame } from '../../chat/reduce';
-import { conversationServer } from '../../test/conversations';
+import { conversationServer } from '../../api/conversations.fake';
 
 const ROUTE = '/api/lobby/conversation';
 const ROOM_ROUTE = '/api/rooms/sample/conversation';

@@ -1,6 +1,6 @@
 // A server that keeps several conversations per place, for specs: its lists, pages, tabs and journal (HYPER-39).
-import type { ConversationRecord, FrameEvent, Turn } from '../api/conversations';
-import { HttpError, type Connection, type HyperEvent } from '../api/transport';
+import type { ConversationRecord, FrameEvent, Turn } from './conversations';
+import { HttpError, type Connection, type HyperEvent } from './transport';
 import type { ChatFrame } from '../chat/reduce';
 
 export const conversationId = (count: number) => `00000000-0000-4000-8000-${String(count).padStart(12, '0')}`;

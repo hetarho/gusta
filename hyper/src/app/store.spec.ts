@@ -2,7 +2,7 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView, pastConversations, shownConversation } from './store';
 import { conversationRoom, openTabs } from './places';
-import { conversationId, conversationServer } from '../test/conversations';
+import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
 import { OUTBOX } from './outbox';

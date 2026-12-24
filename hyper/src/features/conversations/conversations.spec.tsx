@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { HttpError, lobbyStream, type HyperEvent, type Transport } from '../../api/transport';
 import { createStore, type View } from '../../app/store';
-import { conversationServer } from '../../test/conversations';
+import { conversationServer } from '../../api/conversations.fake';
 import type { Speech } from '../voice/speech';
 
 const ROOM = { stream: 'room:sample', id: 'sample' };

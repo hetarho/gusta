@@ -64,3 +64,10 @@ it('keeps the owner screen renderer away from the store, the transport and state
   const forbidden = /from '\.\.\/(?:app|api)\/|\b(?:fetch|EventSource|XMLHttpRequest|sendBeacon)\b|#[\da-f]{3,8}\b|\brgb\(|\bstyle=/i;
   expect(files.filter((file) => forbidden.test(readFileSync(new URL(file, root), 'utf8')))).toEqual([]);
 });
+
+it('keeps files out of the paths that the Node test runner of the root package picks up', () => {
+  // The default patterns of `node --test`: it would run a helper there as a test, without this package's resolver.
+  const picked = /(?:^|\/)test\/.*\.[cm]?[jt]s$|(?:^|\/)(?:test|test-[^/]*|[^/]*[.\-_]test)\.[cm]?[jt]s$/;
+  const files = readdirSync(new URL('./', import.meta.url), { recursive: true, encoding: 'utf8' });
+  expect(files.filter((file) => picked.test(file))).toEqual([]);
+});
