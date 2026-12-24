@@ -24,6 +24,11 @@ test('a coordinator under the hyper orchestrator learns the preview command once
   const line = /^This conversation runs under the hyper orchestrator\..*`gusta hyper preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
   const [first, second] = await conversation(t, {}, { GUSTA_HYPER: '1' })
   assert.match(first.prompt, line)
+  const [told] = first.prompt.match(line)
+  assert.match(told, /new worktree with tracked files only, so it supplies the environment values and API the screen needs\./)
+  assert.match(told, /public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost\./)
+  assert.match(told, /`\/api\/` and `\/local\/` paths are not answered\./)
+  assert.match(told, /binds to 127\.0\.0\.1 on `\$PORT` only\./)
   assert.equal(second.prompt, 'User: two')
   assert.match(first.prompt, marking)
   const [plain] = await conversation(t)

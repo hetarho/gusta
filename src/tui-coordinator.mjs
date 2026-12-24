@@ -56,7 +56,7 @@ const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) 
 const editSettings = cli => `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
 
 // A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.
-const hyperPreview = "This conversation runs under the hyper orchestrator. To show a branch preview, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
+const hyperPreview = "This conversation runs under the hyper orchestrator. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The server binds to 127.0.0.1 on `$PORT` only. To show a branch preview, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
 // The project's sessions hold no administrator rights there (ARCH-18).
 const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta hyper request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
 // A coordinator with its own role text hands work over with `gusta hyper` and runs nothing else.
