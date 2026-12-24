@@ -435,10 +435,10 @@ test('A/B 변형 세션은 쓰기 권한·허용 명령으로 실행되고 커�
   for (const prompt of [text, sent.text]) assert.match(prompt, /Write only inside this workspace.*git-ignored path in it or in the OS temp dir\), never in its parent folders\./)
 })
 
-test('a Claude review gets the 5-minute prompt cache; other roles, Codex and a lifetime the user exported are left alone', () => {
+test('a Claude review and a Claude unit get the 5-minute prompt cache; other roles, Codex and a lifetime the user exported are left alone', () => {
   const ttl = (provider, role, env = {}) => providerEnvironment(provider, env, null, role).CLAUDE_CODE_PROMPT_CACHE_TTL ?? null
-  assert.deepEqual([ttl('claude', 'reviewer'), ttl('claude', 'unit'), ttl('claude', 'worker'), ttl('claude', null), ttl('codex', 'reviewer')], ['5m', null, null, null, null])
-  assert.equal(ttl('claude', 'reviewer', { CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' }), '1h')
+  assert.deepEqual([ttl('claude', 'reviewer'), ttl('claude', 'unit'), ttl('claude', 'worker'), ttl('claude', null), ttl('codex', 'reviewer'), ttl('codex', 'unit')], ['5m', '5m', null, null, null, null])
+  for (const role of ['reviewer', 'unit']) assert.equal(ttl('claude', role, { CLAUDE_CODE_PROMPT_CACHE_TTL: '1h' }), '1h')
 })
 
 test('배정된 에포트를 전달한다: Claude는 --effort와 자식 env(사용자 값을 덮어씀, ultra→max), Codex는 -c (exec·resume)', async (t) => {

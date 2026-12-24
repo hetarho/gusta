@@ -347,9 +347,9 @@ export function claudeOptionalFlags(flags = [], { headlessMcp = 'isolate' } = {}
 
 // Claude has no ultra: its deepest level is max.
 export const claudeEffort = (effort) => effort === 'ultra' ? 'max' : effort
-// A review reads a fixed commit and runs no long check, so no pause outlasts a 5-minute cache, whose
-// write costs 1.25x input against 2x for the 1-hour one Claude Code picks on a subscription.
-const SHORT_CACHE = new Set(['reviewer'])
+// A review reads a fixed commit; a unit runs only its task's small checks and leaves builds and full suites to the
+// shared gate (87 real unit sessions: no pause over 5 minutes). A 5-minute write costs 1.25x input, a 1-hour one 2x.
+const SHORT_CACHE = new Set(['reviewer', 'unit'])
 // The environment one provider session starts with. CLAUDE_CODE_EFFORT_LEVEL outranks --effort, so a
 // routed Claude session sets it too: a value the user exported cannot change what the CLI chose.
 // A cache lifetime the user exported is kept: it follows their billing, which the CLI cannot see.
