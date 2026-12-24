@@ -210,6 +210,7 @@ gusta-kind: sessions
 | T151 | extweb | gusta-session-start-extweb-8c42f022 | 1e141f580323 | 2026-12-24T00:29Z |
 
 ## log
+- 261224 sketch site-start-places done: SITE r1, T161-T165, plan pushed
 - 261224 gusta-create-task SITE r1: T161-T165 (page order, tabs, exhibit light, hyper picture, README); T160 aligned with SITE-4
 - 261224 T151 done
 - 261224 T155 done
@@ -229,4 +230,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T146 done
 - 261223 T146 parked note closed: the owner confirmed in chat that this server's systemd unit is not changed directly; the unit template change reaches it at the next move
-- 261223 gusta-update-ssot HYPER r13: HYPER-9✎ HYPER-20✎ HYPER-21✎; gusta-create-task T146 T147 T148
