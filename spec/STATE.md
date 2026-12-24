@@ -20,13 +20,14 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
+| account-reach | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 27 | 27 | - | 0 |
-| HYPER | 20 | 20 | - | 0 |
+| HYPER | 21 | 21 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -80,6 +81,9 @@ gusta-registered: true
 | T249 | Let a work group join as one session | ARCH | T242 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
+| T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
+| T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
+| T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
