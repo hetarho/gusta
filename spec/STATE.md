@@ -20,6 +20,7 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
+| hyper-ui-polish | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
@@ -41,14 +42,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T167 | Give the client the options of a coordinator's question | ARCH | - | todo |
-| T168 | Tell the coordinator what a preview's serve command must do | HYPER | - | todo |
-| T169 | Pass a message into a working Claude turn | ARCH | T167 | todo |
-| T170 | Pass a message sent during a turn instead of holding it | ARCH | T169 | todo |
-| T171 | Let the hyper server ask for and relay the new Chat frames | ARCH HYPER | T170 | todo |
-| T172 | Show option buttons in the web client | ARCH HYPER | T171 | todo |
-| T173 | Show in the web client that a message was passed on | ARCH HYPER | T172 | todo |
-| T174 | Show option buttons and passed messages in the editor's Chat | ARCH | T170 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -62,4 +55,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T167
+- no runnable task: plan next with gusta-sketch
