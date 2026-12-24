@@ -347,43 +347,92 @@ test('같은 파일을 쓴 두 단위: 둘째의 통합 거절과 자동 수정 
   assert.equal((await git(group.path, 'rev-parse', 'HEAD')).stdout.trim(), head)
 })
 
-test('발행 브랜치가 이미 보관한 태스크의 단위는 이유와 할 일을 말하고 통합하지 않는다', async (t) => {
-  const setup = await fixture(t, [{ id: 'T001', title: 'first' }])
+// A group published on a remote, whose branch another device moved on: it finished `ids` there.
+async function finishedElsewhere(t, tasks, ids, plan = async () => {}) {
+  const setup = await fixture(t, tasks)
   const remote = path.join(setup.temporary, 'remote.git')
   await execute('git', ['init', '-q', '--bare', '-b', 'trunk', remote])
   await git(setup.root, 'remote', 'add', 'origin', remote)
   await git(setup.root, 'push', '-q', 'origin', 'trunk')
   const group = await startWork({ ...setup, name: 'feature', verify: [always], push: 'trunk' })
-  const attempt = await claimWork({ ...setup, work: group.id, task: 'T001' })
-  await implement(attempt)
-  await submitWork({ ...setup, attempt: attempt.id })
-  await approve(setup, attempt)
-  // Another device finished the task and published it on the push branch.
+  await plan(group)
   const other = path.join(setup.temporary, 'other')
   await execute('git', ['clone', '-q', remote, other])
   for (const [key, value] of [['user.name', 'Other'], ['user.email', 'other@example.com'], ['commit.gpgsign', 'false']]) await git(other, 'config', key, value)
   await mkdir(path.join(other, 'spec/tasks/done'))
-  await git(other, 'mv', 'spec/tasks/T001.first.md', 'spec/tasks/done/T001.first.md')
-  const archive = path.join(other, 'spec/tasks/done/T001.first.md'), state = path.join(other, 'spec/STATE.md')
-  await writeFile(archive, (await readFile(archive, 'utf8')).replace('st:todo', 'st:done@261012'))
-  await writeFile(state, (await readFile(state, 'utf8')).replace(/^\| T001 .*\n/m, ''))
+  const state = path.join(other, 'spec/STATE.md')
+  for (const { id, title } of tasks.filter((task) => ids.includes(task.id))) {
+    await git(other, 'mv', `spec/tasks/${id}.${title}.md`, `spec/tasks/done/${id}.${title}.md`)
+    const archive = path.join(other, `spec/tasks/done/${id}.${title}.md`)
+    await writeFile(archive, (await readFile(archive, 'utf8')).replace('st:todo', 'st:done@261012'))
+    await writeFile(state, (await readFile(state, 'utf8')).replace(new RegExp(`^\\| ${id} .*\\n`, 'm'), ''))
+  }
   await commit(other, 'finished elsewhere')
-  await git(other, 'push', '-q', 'origin', `+HEAD:refs/heads/${group.branch}`)
+  const publish = () => git(other, 'push', '-q', 'origin', `+HEAD:refs/heads/${group.branch}`)
+  const submitted = async (task, files) => {
+    const attempt = await claimWork({ ...setup, work: group.id, task })
+    await implement(attempt, files)
+    await submitWork({ ...setup, attempt: attempt.id })
+    await approve(setup, attempt)
+    return attempt
+  }
+  const attemptNow = async (attempt) => (await inspectWork(setup)).attempts.find((entry) => entry.id === attempt.id)
+  return { setup, group, other, publish, submitted, attemptNow }
+}
+
+test('발행 브랜치가 보관한 태스크의 단위: 이유와 할 일을 말하고, 안내한 명령은 갈라진 브랜치에서도 보관본을 그대로 둔다', async (t) => {
+  // Planning edits the open task after the point both sides share, so the branches really diverge.
+  const { setup, group, other, publish, submitted, attemptNow } = await finishedElsewhere(t, [{ id: 'T001', title: 'first' }], ['T001'], async (group) => {
+    const open = path.join(group.path, 'spec/tasks/T001.first.md')
+    await writeFile(open, (await readFile(open, 'utf8')).replace('- keep contracts', '- keep contracts and names'))
+    await commit(group.path, 'plan T001 further')
+  })
+  const attempt = await submitted('T001')
+  await publish()
   const head = (await git(group.path, 'rev-parse', 'HEAD')).stdout.trim()
   await assert.rejects(integrateWork({ ...setup, attempt: attempt.id, autoCorrect: true }), (error) => {
     const text = error.details.join('\n')
     assert.match(text, /T001: .*이미 완료·보관된 태스크/)
+    assert.ok(text.includes(`work sync --work ${group.id} --merge-remote`), text)
     assert.ok(text.includes(`work release --attempt ${attempt.id}`), text)
-    assert.ok(text.includes(`origin/${group.branch}를 merge`), text)
     assert.doesNotMatch(text, /ENOENT/)
     return true
   })
   assert.equal((await git(group.path, 'rev-parse', 'HEAD')).stdout.trim(), head)
   assert.match(await readFile(path.join(group.path, 'spec/tasks/T001.first.md'), 'utf8'), /st:todo/)
   // Nothing for the worker to correct: the unit waits, and following the message settles it.
-  const after = (await inspectWork(setup)).attempts.find((entry) => entry.id === attempt.id)
+  const after = await attemptNow(attempt)
   assert.deepEqual([after.status, after.prepareFailure.reason], ['approved', 'task-archived'])
-  await git(group.path, 'merge', '-q', '--no-edit', `origin/${group.branch}`)
+  const synced = await syncWork({ ...setup, work: group.id, mergeRemote: true })
+  assert.deepEqual([synced.merged, synced.pushed.error], [(await git(other, 'rev-parse', 'HEAD')).stdout.trim(), undefined])
+  const record = 'spec/tasks/done/T001.first.md'
+  assert.equal(await readFile(path.join(group.path, record), 'utf8'), await readFile(path.join(other, record), 'utf8'))
+  assert.equal((await git(group.path, 'ls-files', 'spec/tasks')).stdout.trim(), record)
+  assert.doesNotMatch(await readFile(path.join(group.path, 'spec/STATE.md'), 'utf8'), /^\| T001 /m)
   assert.equal((await releaseWork({ ...setup, attempt: attempt.id })).status, 'released')
   assert.equal((await nextWork({ ...setup, work: group.id, owner: 'a' })).action, 'complete')
+})
+
+test('다른 단위의 통합이 보관본을 가져온 뒤에도 보관된 단위는 해제 안내와 함께 멈추고, 해제하면 묶음이 끝난다', async (t) => {
+  const { setup, group, publish, submitted, attemptNow } = await finishedElsewhere(t, [{ id: 'T001', title: 'first' }, { id: 'T002', title: 'second' }, { id: 'T003', title: 'third' }], ['T001', 'T003'])
+  const tried = await submitted('T001', { 'one.txt': 'one\n' })
+  const open = await submitted('T002', { 'two.txt': 'two\n' })
+  const untried = await submitted('T003', { 'three.txt': 'three\n' })
+  await publish()
+  await assert.rejects(integrateWork({ ...setup, attempt: tried.id, autoCorrect: true }))
+  assert.equal((await attemptNow(tried)).prepareFailure.reason, 'task-archived')
+  // The independent unit integrates, and its candidate brings both archives into the group branch.
+  assert.equal((await integrateWork({ ...setup, attempt: open.id })).status, 'integrated')
+  const told = (attempt) => (text) => text.includes(`${attempt.taskId}: `) && /이미 완료·보관된 태스크/.test(text) && text.includes(`work release --attempt ${attempt.id}`)
+  await assert.rejects(integrateWork({ ...setup, attempt: tried.id, autoCorrect: true }), (error) => error.details.some(told(tried)))
+  const blocked = await attemptNow(tried)
+  assert.deepEqual([blocked.status, blocked.prepareFailure, told(tried)(blocked.reason)], ['blocked', undefined, true])
+  // The session loop finds the one nobody tried again, offers no review of it and says the same.
+  const next = await nextWork({ ...setup, work: group.id, owner: 'reviewer-2' })
+  assert.equal(next.action, 'stalled', JSON.stringify(next))
+  assert.deepEqual(next.blocked.map((entry) => entry.attempt).sort(), [tried.id, untried.id].sort())
+  for (const attempt of [tried, untried]) assert.ok(told(attempt)(next.blocked.find((entry) => entry.attempt === attempt.id).reason))
+  await assert.rejects(submitWork({ ...setup, attempt: untried.id }), (error) => told(untried)(error.message))
+  for (const attempt of [tried, untried]) await releaseWork({ ...setup, attempt: attempt.id })
+  assert.equal((await nextWork({ ...setup, work: group.id, owner: 'reviewer-2' })).action, 'complete')
 })

@@ -223,7 +223,7 @@ npx @haeram/gusta work sync --work feature --json
 
 보드의 `summary`는 총량·완료·남은 일·실행·리뷰·blocked 수를 보여 줍니다. STATE의 선택적 `## work` 표는 같은 요약과 상세 JSON 링크를 저장합니다. 완료 태스크의 acceptance·검증 근거는 `tasks/done/`, 배정·실행 도구·수정 요청·재시도 이력은 `spec/work/feature.json`에 남습니다. STATE는 마지막 저장 시점의 체크포인트이고 실행 중 최신 상태는 보드에서 확인합니다.
 
-실행기는 통합할 때마다 기록을 저장하고 정상 완료·한도 도달·처리한 종료 신호 뒤 최종 기록을 커밋합니다. 저장에 실패하면 결과의 `snapshotError`와 `failures`에 원인을 남깁니다. 미커밋 기획 변경을 정리한 뒤 `work sync`로 다시 저장할 수 있습니다. 실행 중 수동 sync는 거부합니다. sync 커밋은 STATE와 실행 기록만 바꾸므로 리뷰 승인을 무효화하지 않습니다. 새 clone에서도 `work history`로 저장된 이력을 조회할 수 있고, 진행 중인 단위는 `work pull`로 받아 이어 갑니다.
+실행기는 통합할 때마다 기록을 저장하고 정상 완료·한도 도달·처리한 종료 신호 뒤 최종 기록을 커밋합니다. 저장에 실패하면 결과의 `snapshotError`와 `failures`에 원인을 남깁니다. 미커밋 기획 변경을 정리한 뒤 `work sync`로 다시 저장할 수 있습니다. 실행 중 수동 sync는 거부합니다. sync 커밋은 STATE와 실행 기록만 바꾸므로 리뷰 승인을 무효화하지 않습니다. 다른 기기가 같은 묶음 브랜치를 먼저 발행했으면 `work sync --merge-remote`로 합칩니다. 그쪽에서 완료한 태스크는 보관본 그대로 남고, 그 태스크를 맡고 있던 단위는 `work release`로 해제합니다. 새 clone에서도 `work history`로 저장된 이력을 조회할 수 있고, 진행 중인 단위는 `work pull`로 받아 이어 갑니다.
 
 리뷰는 제출 커밋에 묶입니다. P1/P2 finding이 있으면 승인할 수 없고, 코드 변경은 재제출이 필요합니다. 합친 결과는 통합 검증이 다시 확인합니다. 이 리뷰는 기존 gusta-review-code의 사용자 채택형 개선 제안과 별도로 동작합니다.
 
