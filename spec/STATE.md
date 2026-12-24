@@ -43,7 +43,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T338 | Keep the chosen theme on the server | ARCH HYPER | - | doing@261224.lookmenu |
 | T339 | Draw the client in the four site themes and choose one in Settings | ARCH HYPER | T338 | todo |
 | T340 | Dress entry screens and empty states with the wallpaper photographs | ARCH HYPER | T339 | todo |
 | T341 | Read and save every GUSTA setting through the server | ARCH HYPER | - | todo |
@@ -68,4 +67,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T338 T341 T342 T344 T346
+- gusta-implement-task T339
+- gusta-implement-task T341 T342 T344 T346
