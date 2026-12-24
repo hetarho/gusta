@@ -41,7 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T169 | Pass a message into a working Claude turn | ARCH | T167 | doing@261224.chatux |
 | T170 | Pass a message sent during a turn instead of holding it | ARCH | T169 | todo |
 | T171 | Let the hyper server ask for and relay the new Chat frames | ARCH HYPER | T170 | todo |
 | T172 | Show option buttons in the web client | ARCH HYPER | T171 | todo |
@@ -60,4 +59,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T169
+- gusta-implement-task T170
