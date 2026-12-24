@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.10
+
+Released: 2026-12-24.
+
+- In Hyper, the lobby and each room hold several conversations at once. The open ones are tabs, and a button at the end of the tab line lists every past conversation, which you can read to its first message and continue. Every further conversation of a room works in a workspace of its own.
+- Opening a conversation loads its newest messages first and earlier ones as you scroll up. A long conversation no longer replays from its first event.
+- The sheet under a conversation's title now chooses the orchestrator's tool as well as its model, at any time. A change of tool continues the conversation from its saved history, and a tool you chose is never left for another one by itself.
+- A room's third view is Progress instead of Report: what waits for you, the sessions that run now, the tasks, the landing and the reports as short rows that open the whole report.
+- Sessions merge each finished task into an integration branch, and the last session closes the work: it runs the full check once, repairs what fails and lands. A session no longer waits for sessions that began later, and a final check no longer waits for other sessions.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone.
+
 ## 0.25.9
 
 Released: 2026-12-24.
