@@ -19,6 +19,7 @@ import { projectAccess } from '../src/hyper-users.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
+import { modelEvent, modelState } from './helpers/model-state.mjs'
 
 const { create, REPORT, routes } = roomsModule
 
@@ -1092,12 +1093,12 @@ test('a room keeps the owner\'s model on the server, for the next turn and over 
   const events = () => context.journal.since(0, [`room:${id}`]).filter(({ kind }) => kind === 'model').map(({ data }) => data)
   const models = ['opus', 'sonnet'], settings = readFileSync(path.join(root, 'spec/SETTINGS.md'), 'utf8')
 
-  assert.deepEqual(await read(), { tool: 'claude', model: null, models })
-  assert.deepEqual(await choose({ tool: 'claude', model: 'opus' }), { tool: 'claude', model: 'opus', models })
+  assert.deepEqual(await read(), modelState('claude', null, models))
+  assert.deepEqual(await choose({ tool: 'claude', model: 'opus' }), modelState('claude', 'opus', models))
   assert.deepEqual(log, [], 'neither opens an engine')
   await assert.rejects(rooms.model('nope'), { statusCode: 404 })
   await assert.rejects(rooms.chooseModel('nope', { tool: 'claude', model: null }), { statusCode: 404 })
-  await assert.rejects(choose({ tool: 'claude', model: 'terra' }), { statusCode: 409, data: { tool: 'claude', model: 'opus', models } })
+  await assert.rejects(choose({ tool: 'claude', model: 'terra' }), { statusCode: 409, data: modelState('claude', 'opus', models) })
   await assert.rejects(choose({ tool: 'codex', model: 'terra' }), { statusCode: 409 })
 
   await rooms.receive(id, { type: 'send', text: 'hi' })
@@ -1105,7 +1106,7 @@ test('a room keeps the owner\'s model on the server, for the next turn and over 
   await choose({ tool: 'claude', model: 'sonnet' })
   assert.deepEqual([await turn, await modelChoice()], [{ claude: 'opus' }, { claude: 'sonnet' }])
   assert.equal(rooms.state(id), 'working')
-  assert.deepEqual(events(), [{ tool: 'claude', model: 'opus' }, { tool: 'claude', model: 'sonnet' }])
+  assert.deepEqual(events(), [modelEvent('claude', 'opus'), modelEvent('claude', 'sonnet')])
 
   emit({ type: 'answer', text: 'done' })
   // A new one starts with the choice made last. From then on each has its own.
@@ -1137,16 +1138,16 @@ test('a room that opens with another tool says so, and one that cannot open has 
   orchestrator('codex')
   await rooms.receive(id, { type: 'runStatus' })
   const moved = () => context.journal.since(0, [`room:${id}`]).filter(({ kind }) => kind === 'model').at(-1).data
-  assert.deepEqual(moved(), { tool: 'codex', model: null })
+  assert.deepEqual(moved(), modelEvent('codex', null))
   // The open engine keeps its tool whatever the setting says now.
   orchestrator('claude')
-  assert.deepEqual(await rooms.model(id), { tool: 'codex', model: null, models: ['terra'] })
+  assert.deepEqual(await rooms.model(id), modelState('codex', null, ['terra']))
   await rooms.newConversation(id)
   assert.equal(engines.length, 1)
   assert.equal((await rooms.model(id)).model, 'opus')
 
   const closed = setup(t, { orchestrator: 'agy', ...(process.platform === 'win32' ? { projectAccess: async () => { throw new Error('no') } } : projectUser(t).options) })
-  assert.deepEqual(await closed.rooms.model(closed.id), { tool: null, model: null, models: [] })
+  assert.deepEqual(await closed.rooms.model(closed.id), modelState(null, null, []))
 })
 
 test('an account switch of an engine changes the account of its own conversation only', async t => {

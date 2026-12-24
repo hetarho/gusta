@@ -18,6 +18,7 @@ import { createJournal } from '../src/hyper-journal.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { create as createLobby, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { modelEvent, modelState } from './helpers/model-state.mjs'
 
 const role = skillBody(await readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8')).trimEnd()
 const ready = (...names) => names.map(tool => ({ tool, available: true, usage: null }))
@@ -518,7 +519,7 @@ test('each conversation has its own model, and a new one starts with the choice 
   const chosen = async id => (await model(undefined, `conversation=${id}`)).model
   assert.deepEqual([await chosen(one), await chosen(two)], ['opus', 'opus'])
   await service.chooseModel({ tool: 'claude', model: 'sonnet', conversation: two })
-  assert.deepEqual(frames.filter(({ kind }) => kind === 'model'), [{ stream: 'lobby', kind: 'model', data: { tool: 'claude', model: 'sonnet' }, conversation: two }])
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model'), [{ stream: 'lobby', kind: 'model', data: modelEvent('claude', 'sonnet'), conversation: two }])
   assert.deepEqual([await chosen(one), await chosen(two), await engine.opened[0].modelChoice()], ['opus', 'sonnet', { claude: 'opus' }])
   await post({ type: 'send', text: 'two' })
   assert.deepEqual(await engine.opened[1].modelChoice(), { claude: 'sonnet' })
@@ -891,10 +892,10 @@ test('the lobby\'s model choice opens no engine, reaches every device and holds 
   const { service, post, startOver } = start()
   const models = (await service.model()).models
   assert.deepEqual([...models].sort(), ['opus', 'sonnet'])
-  assert.deepEqual(await service.chooseModel({ tool: 'claude', model: 'opus' }), { tool: 'claude', model: 'opus', models })
-  assert.deepEqual(frames.map(({ kind, data }) => [kind, data]), [['model', { tool: 'claude', model: 'opus' }]])
+  assert.deepEqual(await service.chooseModel({ tool: 'claude', model: 'opus' }), modelState('claude', 'opus', models))
+  assert.deepEqual(frames.map(({ kind, data }) => [kind, data]), [['model', modelEvent('claude', 'opus')]])
   assert.equal(opened.length, 0)
-  await assert.rejects(service.chooseModel({ tool: 'claude', model: 'terra' }), { statusCode: 409, data: { tool: 'claude', model: 'opus', models } })
+  await assert.rejects(service.chooseModel({ tool: 'claude', model: 'terra' }), { statusCode: 409, data: modelState('claude', 'opus', models) })
 
   await post({ type: 'send', text: 'hi' })
   const turn = opened[0].modelChoice()
@@ -912,12 +913,12 @@ test('no tool that can run leaves the lobby without a model to choose', async t 
   const { start } = await lobby(t, { agentCatalog: async () => buildCatalog({ claude: { installed: false }, codex: { installed: false }, agy: { installed: false } }) })
   await recordLimit(path.join(hyperStateDir(process.env), 'lobby'), { kind: 'usage-limit', tool: 'claude' })
   const { service } = start()
-  assert.deepEqual(await service.model(), { tool: null, model: null, models: [] })
+  assert.deepEqual(await service.model(), modelState(null, null, []))
   await assert.rejects(service.chooseModel({ tool: 'claude', model: null }), { statusCode: 409 })
 })
 
 test('a lobby whose tools are all signed out has no tool until one is signed in', async t => {
-  const none = { tool: null, model: null, models: [] }
+  const none = modelState(null, null, [])
   const tools = ready('claude', 'codex')
   for (const entry of tools) entry.available = false
   const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: false, models: [{ model: 'opus', efforts: ['high'], context: null }] } })
@@ -940,7 +941,7 @@ test('a lobby whose tools are all signed out has no tool until one is signed in'
   tools.push({ tool: 'other', available: true, usage: null })
   assert.deepEqual(await service.model(), none)
   tools[0].available = true
-  assert.deepEqual(await service.model(), { tool: 'claude', model: null, models: ['opus'] })
+  assert.deepEqual(await service.model(), modelState('claude', null, ['opus']))
   assert.equal((await service.chooseModel({ tool: 'claude', model: 'opus' })).model, 'opus')
 })
 
@@ -958,7 +959,7 @@ function signIns(...names) {
     accountSignIn: async (tool, account) => { asked.push([tool, account]); return signedIn.has(tool) },
   } }
 }
-const noTool = { tool: null, model: null, models: [] }
+const noTool = modelState(null, null, [])
 
 for (const [name, prepare] of [['one account', async () => {}], ['several accounts', () => addAccount('claude', 'backup')]]) {
   test(`with ${name} a sign-out of every tool after the lobby read them leaves no model to choose`, async t => {
@@ -966,15 +967,15 @@ for (const [name, prepare] of [['one account', async () => {}], ['several accoun
     const { start } = await lobby(t, deps)
     await prepare()
     const { service } = start()
-    assert.deepEqual(await service.model(), { tool: 'claude', model: null, models: ['opus'] })
+    assert.deepEqual(await service.model(), modelState('claude', null, ['opus']))
     signedIn.delete('claude')
-    assert.deepEqual(await service.model(), { tool: 'codex', model: null, models: ['terra'] })
+    assert.deepEqual(await service.model(), modelState('codex', null, ['terra']))
     signedIn.clear()
     // The choice comes first, with nothing that read the state before it.
     await assert.rejects(service.chooseModel({ tool: 'codex', model: 'terra' }), { statusCode: 409, data: noTool })
     assert.deepEqual(await service.model(), noTool)
     signedIn.add('codex')
-    assert.deepEqual(await service.model(), { tool: 'codex', model: null, models: ['terra'] }, 'nothing was stored')
+    assert.deepEqual(await service.model(), modelState('codex', null, ['terra']), 'nothing was stored')
   })
 }
 
@@ -991,7 +992,7 @@ test('a sign-out after a turn takes the tool of that turn away on every device',
   engine.answer()
   assert.deepEqual(await service.model(), noTool)
   assert.deepEqual(asked, [['claude', 'default']])
-  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').map(({ data }) => data), [{ tool: null, model: null }])
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').map(({ data }) => data), [modelEvent(null, null)])
   await assert.rejects(service.chooseModel({ tool: 'claude', model: 'opus' }), { statusCode: 409, data: noTool })
 })
 
@@ -1008,7 +1009,7 @@ test('a refused route leaves the lobby without the tool of the turn before', asy
   signedIn.clear()
   await assert.rejects(opened[0].selectRoute({ tool: 'claude', account: 'default', reason: 'auth' }, {}), { statusCode: 409 })
   engine.answer()
-  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').map(({ data }) => data), [{ tool: null, model: null }])
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').map(({ data }) => data), [modelEvent(null, null)])
   assert.deepEqual(await service.model(), noTool)
   await assert.rejects(service.chooseModel({ tool: 'claude', model: 'opus' }), { statusCode: 409, data: noTool })
   signedIn.add('claude')
@@ -1040,8 +1041,8 @@ test('a limit of the chosen model\'s family moves the lobby to another account, 
   await limit('backup')
   assert.deepEqual(await turn(), ['codex', null])
   await delay(0)
-  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').at(-1).data, { tool: 'codex', model: null })
-  assert.deepEqual(await service.model(), { tool: 'codex', model: null, models: ['terra'] })
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').at(-1).data, modelEvent('codex', null))
+  assert.deepEqual(await service.model(), modelState('codex', null, ['terra']))
   await assert.rejects(service.chooseModel({ tool: 'claude', model: 'sonnet' }), { statusCode: 409 })
 })
 
@@ -1059,7 +1060,7 @@ test('a limit of the chosen model leaves the lobby its tool, so the owner can go
   const ran = (await calls()).length
   await assert.rejects(ask(frames, post, 'Go on'), /usage limit|사용량 한도/)
   assert.equal((await calls()).length, ran, 'the limited model did not run')
-  const limited = { tool: 'claude', model: 'opus', models }
+  const limited = modelState('claude', 'opus', models)
   assert.deepEqual(await service.model(), limited)
   assert.equal(frames.some(({ kind, data }) => kind === 'model' && data.tool === null), false, 'no device lost the tool')
   // A lobby that has not run a turn since its start finds the tool too.
@@ -1087,7 +1088,7 @@ test('with every tool limited the lobby shows the one that a limit holds for one
   await ask(frames, post, 'Go')
   await limit({ tool: 'claude', family: 'opus' })
   await assert.rejects(ask(frames, post, 'Go on'), /usage limit|사용량 한도/)
-  const limited = { tool: 'claude', model: 'opus', models }
+  const limited = modelState('claude', 'opus', models)
   assert.deepEqual(await service.model(), limited)
   assert.deepEqual(await start(env).service.model(), limited)
   await service.chooseModel({ tool: 'claude', model: 'sonnet' })
