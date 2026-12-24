@@ -346,6 +346,22 @@
       "at": "2026-12-24T02:10:38.143Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "d8b88dc86483d056c85d409b": {
+      "id": "d8b88dc86483d056c85d409b",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "museum",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-museum-249b6e0c",
+      "head": "3dcb520b8bb5c8fceb7762b33eaf4854e75dfb4f",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-24T02:13:42.600Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
