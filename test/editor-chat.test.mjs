@@ -873,7 +873,19 @@ if (says('then wait')) setInterval(() => {}, 1000)
 // The turn watcher reads once a second: fail only after it has read the report.
 else if (says('then fail')) setTimeout(() => process.exit(1), 1500)
 else if (says('until released')) setInterval(() => { if (fs.existsSync(${JSON.stringify(path.join(bin, 'release'))})) { answer(); process.exit(0) } }, 20)
-else answer()
+// Reads what is passed to it during the turn, and answers once it has read "last".
+else if (says('read on')) {
+  const seen = event => console.log(JSON.stringify({ ...event, isReplay: true }))
+  seen({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt }] } })
+  const lines = require('node:readline').createInterface({ input: process.stdin })
+  lines.on('line', line => {
+    const event = JSON.parse(line), text = event.message.content[0].text
+    if (text.endsWith('unseen')) return
+    seen(event)
+    if (text.endsWith('crash')) setTimeout(() => process.exit(1), 100)
+    if (text.endsWith('last')) { answer(); lines.close() }
+  })
+} else answer()
 function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: '답변입니다.' })) }
 `, { mode: 0o755 })
   const env = { ...setup.env, PATH: bin + path.delimiter + setup.env.PATH }
@@ -894,8 +906,8 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
     },
     runSummary: async () => { run.summaries++; return summary },
   }
-  async function open(conversation) {
-    const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', conversation, deps })
+  async function open(conversation, options) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', conversation, deps, ...options })
     t.after(() => session.dispose())
     return { ...session, send: text => session.receive({ type: 'send', text }) }
   }
@@ -1270,4 +1282,93 @@ if (prompt.endsWith('User: limited')) {
   const limits = await readLimits(await limitsRuntime(root))
   assert.equal(limits.entries[0].account, 'default')
   assert.equal(limits.usage['claude/default'].percent, 100)
+})
+
+const PASSING = { accepts: ['passed'] }
+const moved = events => events.filter(event => ['passed', 'waiting'].includes(event.type))
+
+test('a message sent during a turn is passed on, marked when read and saved with the answer', async t => {
+  const { events, open, until, prompts } = await reportingChat(t)
+  const session = await open('new', PASSING)
+  const turn = session.send('read on')
+  await until(async () => (await prompts()).length === 1)
+  // Sent together, they still arrive in the order sent.
+  await Promise.all([session.send(' first '), session.send('second\nline')])
+  const [first, second] = moved(events).filter(event => event.text)
+  assert.deepEqual([first, second], [{ type: 'passed', id: first.id, text: 'first' }, { type: 'passed', id: second.id, text: 'second\nline' }])
+  await until(() => events.filter(event => event.read).length === 2)
+  const from = events.length
+  await session.receive({ type: 'withdraw', id: first.id })
+  assert.deepEqual(events.slice(from).filter(event => event.type !== 'progress'), [])
+  await session.receive({ type: 'attach', index: 0, mediaType: 'image/png', data: 'AAAA' })
+  await session.receive({ type: 'send', text: 'look', images: 1 })
+  assert.match(events.at(-1).text, /Images cannot wait/)
+  await session.send('/clear')
+  assert.match(events.at(-1).text, /Commands cannot wait/)
+  await session.send('last')
+  await turn
+  assert.deepEqual(events.filter(event => event.read).map(event => event.id), moved(events).filter(event => event.text).map(event => event.id))
+  assert.ok(moved(events).every(event => event.type === 'passed' && !event.returned))
+  assert.equal((await prompts()).length, 1)
+  assert.equal(events.filter(event => event.type === 'answer').length, 1)
+  const whole = ['read on\n\nfirst\n\nsecond\nline\n\nlast']
+  assert.deepEqual(saved(events), whole)
+  const { conversation } = events.find(event => event.type === 'ready')
+  session.dispose()
+  await open(conversation, PASSING)
+  assert.deepEqual(saved(events), whole)
+})
+
+for (const [how, end] of [['stopped', session => session.receive({ type: 'interrupt' })], ['failed', session => session.send('crash')]]) {
+  test(`unread messages of a ${how} turn wait under their ids, ahead of the others`, async t => {
+    const { events, open, until, prompts } = await reportingChat(t)
+    const session = await open('new', PASSING)
+    const turn = session.send('read on')
+    await until(async () => (await prompts()).length === 1)
+    await session.send('seen')
+    await until(() => events.some(event => event.read))
+    await session.send('unseen')
+    // Too long for this turn, so it waits, and the next one waits behind it.
+    const long = 'x'.repeat(23980)
+    await session.send(long)
+    const [seen, unseen, waits] = moved(events).filter(event => event.text)
+    assert.deepEqual([seen, unseen, waits].map(event => event.type), ['passed', 'passed', 'waiting'])
+    if (how === 'failed') await session.receive({ type: 'withdraw', id: waits.id })
+    else {
+      await session.send('later')
+      assert.deepEqual([events.at(-1).type, events.at(-1).text], ['waiting', 'later'])
+      // Unread messages count: they may come back.
+      await session.send('y'.repeat(20))
+      assert.match(events.at(-1).text, /24,000 characters in total/)
+    }
+    const from = events.length
+    await end(session)
+    await turn
+    const after = events.slice(from).filter(event => event.type !== 'progress')
+    const back = after.findIndex(event => event.returned)
+    assert.deepEqual(after.slice(back, back + 2), [{ type: 'passed', id: unseen.id, returned: true }, { type: 'waiting', id: unseen.id, text: 'unseen' }])
+    // Lines are read in order, so what was sent behind an unread message is unread too.
+    assert.equal(after.filter(event => event.returned).length, how === 'failed' ? 2 : 1)
+    assert.equal(after.filter(event => event.delivered)[0].id, unseen.id)
+    const next = how === 'failed' ? 'unseen\n\ncrash' : ['unseen', long, 'later'].join('\n\n')
+    assert.equal((await prompts()).length, 2)
+    assert.ok((await prompts())[1].endsWith('User: ' + next))
+    // The store clips a long request.
+    assert.equal(saved(events).length, 1)
+    assert.ok(saved(events)[0].startsWith(next.slice(0, 11000)))
+  })
+}
+
+test('a message waits as before when the turn takes none, even for a client that accepts passed', async t => {
+  const { root, events, open, until, prompts, release } = await reportingChat(t)
+  await installSkills({ targetRoot: root, agents: ['claude'] })
+  const session = await open('new', PASSING)
+  const turn = session.send('/gusta-yammy until released')
+  await until(async () => (await prompts()).length === 1)
+  await session.send('meanwhile')
+  assert.deepEqual(moved(events).map(event => [event.type, event.text]), [['waiting', 'meanwhile']])
+  await release()
+  await turn
+  assert.equal((await prompts()).length, 2)
+  assert.ok(moved(events).every(event => event.type === 'waiting'))
 })

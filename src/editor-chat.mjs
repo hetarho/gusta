@@ -56,6 +56,7 @@ export async function checkChatFolder(requested, cwd) {
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
 // `launcher` starts the coordinator as the project user of a hyper server (src/hyper-launch.mjs).
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
+// `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
@@ -73,7 +74,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   let active, approval, suggestion = null, disposed = false
   let painted = 0, shown
   const send = event => { if (!disposed) emit(event) }
-  const buttons = Array.isArray(accepts) && accepts.includes('choices')
+  const shows = name => Array.isArray(accepts) && accepts.includes(name)
+  const buttons = shows('choices'), passes = shows('passed')
   // The store keeps the raw answer, so the next native session reads the options.
   const viewed = snapshot => ({ ...snapshot, messages: snapshot.messages.map(message =>
     message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons) }) })
@@ -274,11 +276,15 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const comparable = agentList(current)?.join(',') ?? current
     return comparable === suggestion.value ? undefined : { ...suggestion, current }
   }
-  // Messages sent during a turn, in the order sent. They live in this process only (ARCH-13).
+  // Messages that wait for the turn to end, in the order sent. They live in this process only (ARCH-13).
   // Frames: `waiting` { id, text }, then { id, withdrawn: true } or { id, delivered: true }.
   let waiting = []
   const joined = entries => entries.map(entry => entry.text).join('\n\n')
-  function hold(message) {
+  // The working turn's own message and those passed to its session, in the order sent.
+  // Frames: `passed` { id, text }, then { id, read: true } or { id, returned: true }, which starts to wait under its id.
+  let sent = [], handing = Promise.resolve()
+  const unread = () => sent.filter(entry => !entry.read)
+  function take(message) {
     const refuse = text => send({ type: 'notice', text })
     if (message.images) return refuse(t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
     const text = message.text.trim()
@@ -286,11 +292,47 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     // Joined with other messages, a command would no longer be one.
     if (text.startsWith('/')) return refuse(t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
     const entry = { id: randomUUID(), text }
-    if (joined([...waiting, entry]).length > MESSAGE_LIMIT) {
-      return refuse(t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.'))
+    if (!passes || !active) return hold(entry)
+    // One at a time: the session gets the messages in the order sent.
+    return handing = handing.then(() => pass(entry))
+  }
+  function hold(entry) {
+    // Unread messages may come back and wait too.
+    if (joined([...unread(), ...waiting, entry]).length > MESSAGE_LIMIT) {
+      return send({ type: 'notice', text: t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.') })
     }
     waiting.push(entry)
-    send({ type: 'waiting', ...entry })
+    send({ type: 'waiting', id: entry.id, text: entry.text })
+  }
+  async function pass(entry) {
+    let taken = false
+    // Behind waiting messages it waits too. A turn stays within the length of one message.
+    if (active && !waiting.length && joined([...sent, entry]).length <= MESSAGE_LIMIT) {
+      try {
+        taken = await chat.pass(entry.text, () => {
+          entry.read = true
+          send({ type: 'passed', id: entry.id, read: true })
+        })
+      } catch (error) {
+        // It holds a secret. Waiting would only fail the next turn.
+        return send({ type: 'notice', text: plain(error.message).slice(0, 2400) })
+      }
+    }
+    if (!taken) return hold(entry)
+    sent.push(entry)
+    send({ type: 'passed', id: entry.id, text: entry.text })
+  }
+  // Ends the exchange of the turn: what its session has not read waits, ahead of the messages that already wait.
+  async function takeBack() {
+    // The turn takes nothing now, so a message still being handed over settles at once.
+    for (let last; last !== handing;) await (last = handing)
+    const returned = unread()
+    sent = []
+    waiting = [...returned, ...waiting]
+    for (const { id, text } of returned) {
+      send({ type: 'passed', id, returned: true })
+      send({ type: 'waiting', id, text })
+    }
   }
   function withdraw({ id }) {
     const index = waiting.findIndex(entry => entry.id === id)
@@ -321,7 +363,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     staged = []
     if (disposed) return
     // A message sent before the waiting ones are delivered keeps its place behind them.
-    if (message.type === 'send' && typeof message.text === 'string' && (active || waiting.length && !message.text.trim().startsWith('/'))) return hold(message)
+    if (message.type === 'send' && typeof message.text === 'string' && (active || waiting.length && !message.text.trim().startsWith('/'))) return take(message)
     if (active) return
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
@@ -359,6 +401,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = null
     reported = null
     interrupted = false
+    sent = [{ text: line, read: true }]
     const { signal } = active
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     send({ type: 'start', text: line, speaker })
@@ -373,7 +416,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
-        else await conversation.append({ user: line, answer: text, provider: chat.provider, history: chat.history })
+        else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history })
         send({ type: 'history', updated: true, ...viewed(await conversation.snapshot()) })
       }
       setting = await suggested()
@@ -383,6 +426,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
       started = await startedRun(followed)
+      await takeBack()
       active = null
     }
     // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one
