@@ -60,7 +60,6 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T244 | Take over a closing and show work that nobody closes | ARCH | T242 | todo |
 | T245 | Let a missing observation hold the landing and no session | ARCH | T244 | todo |
 | T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | todo |
 | T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
@@ -88,8 +87,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T245
 - gusta-implement-task T314
-- gusta-implement-task T244
 - gusta-implement-task T248
 - gusta-implement-task T276
 - gusta-implement-task T191

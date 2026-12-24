@@ -9,7 +9,7 @@ import { git } from './workspace.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView, recordLanded } from './vibe-coord.mjs'
 import { readSetting } from './settings.mjs'
-import { onlyParticipant, openIntegration, participantSummary, gateExpired, executorGone, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
+import { onlyParticipant, openIntegration, participantSummary, gateExpired, executorGone, gateQuiet, gateSilent, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
 import { readVerification, verificationTiers } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { bumpGate, versionBump } from './version-bump.mjs'
@@ -20,10 +20,10 @@ import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, workCopyRefusal } from './session-publish.mjs'
 import { mergeSession, outsideIntegration, unfinishedWork } from './integration-branch.mjs'
-import { openClosing, takeLanding, closingEnd, closingMs } from './integration-closing.mjs'
+import { openClosing, takeLanding, landedCommits, closingEnd, closingMs } from './integration-closing.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
-import { STALE_MINUTES, inboxEntries } from './coord-doc.mjs'
+import { STALE_MINUTES, REFRESH_MINUTES, inboxEntries } from './coord-doc.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
 
@@ -273,13 +273,31 @@ const waitingAgent = async (context, gate, extra = {}) => {
   return pending('waiting-agent', gate, { ...extra, attention: [attention], ...(acceptFile ? { acceptFile } : {}),
     nextAction: `Required acceptance is still open on candidate ${gate.candidate}. A session that can observe it submits its own observation with vibe integration propose --tag <tag> --file <JSON> (the gate owner: vibe integration accept --file <JSON>); the owner then runs ${attention?.commands?.[0]?.split('    #')[0] ?? `vibe integration approve --token ${gate.token}`}. ${gate.agentExpiry === 'exclude' && gate.closing ? `After the deadline (${gate.deadline}) the next closing takes this work and its open checks over.` : gate.agentExpiry === 'exclude' ? `At the deadline (${gate.deadline}) the sessions with open checks are held out and the rest lands.` : 'SETTINGS agent-check-expiry is hold: the gate waits for the owner.'} Do not add another automated E2E suite.` })
 }
+// Keeps the gate signalled while this process works on it, so that no session on another device takes it
+// over. The wall clock decides, not a long timer: that one stands still while the machine sleeps. What
+// cannot be written is tried again a minute later. Returns stop(), which waits for a write in progress.
+function keepSignal(store, token, { now, everyMs = 60000 }) {
+  let last = now(), writing = null
+  const timer = setInterval(() => {
+    if (writing || now() - last < REFRESH_MINUTES * 60000) return
+    const at = now()
+    writing = store.signal(token).then((written) => { if (written.ok) last = at }, () => {}).finally(() => { writing = null })
+  }, everyMs)
+  timer.unref()
+  return async () => { clearInterval(timer); await writing }
+}
+// Whether this clone has the candidate commit, fetched from its published branch when it can be.
+async function hasCandidate(context, gate) {
+  const has = async () => Boolean((await git(context.root, ['rev-parse', '--verify', '--quiet', `${gate.candidate}^{commit}`], [1, 128]))?.trim())
+  if (await has()) return true
+  if (context.remote && gate.branch) await git(context.root, ['fetch', '--quiet', '--no-tags', context.remote, `refs/heads/${gate.branch}`], [1, 128]).catch(() => {})
+  return has()
+}
 // The candidate commit as a worktree on this machine: the gate's own, or (another device's gate) a
 // detached checkout of its published candidate. null when the commit cannot be had here.
 async function candidateHere(context, gate) {
   if (gate.path && gate.executor?.host === os.hostname() && existsSync(gate.path) && (await git(gate.path, ['rev-parse', 'HEAD'], [128]))?.trim() === gate.candidate) return { root: gate.path, temporary: false }
-  const has = async () => Boolean((await git(context.root, ['rev-parse', '--verify', '--quiet', `${gate.candidate}^{commit}`], [1, 128]))?.trim())
-  if (!await has() && context.remote && gate.branch) await git(context.root, ['fetch', '--quiet', '--no-tags', context.remote, `refs/heads/${gate.branch}`], [1, 128]).catch(() => {})
-  if (!await has()) return null
+  if (!await hasCandidate(context, gate)) return null
   const directory = await canonicalDestination(path.join(worktreeHome(context.workspace, context.root), `integration-${gate.token}-observe`))
   if (!existsSync(directory)) await git(context.root, ['worktree', 'add', '--quiet', '--detach', directory, gate.candidate])
   return { root: directory, temporary: true }
@@ -367,15 +385,16 @@ async function endSession(context, store, options, deadline, submitted, injected
     } else {
       const last = await closing.endMerged({ tag, deadline, ...(options.agentChecks === undefined ? {} : { agentChecks: validateAgentAcceptance(options.agentChecks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) })
       if (!last.ok) return { result: answer({ schemaVersion: 1, ...last }) }
-      ended = { ...last.value, entry: last.state.participants[last.value.id] }
+      ended = { ...last.value, entry: last.state.participants[last.value.id], recorded: landedCommits(last.state) }
       if (ended.gate) return ended
     }
   }
   const on = context.branches.integration
   const merged = { schemaVersion: 1, ok: true, verified: false, ...(merge?.ok ? { merged: merge.merged } : {}), branch: on }
   if (ended.nothing) {
-    const { entry } = ended, { base, upstream } = await store.landBase(context.branches.land)
-    const landed = entry.status === 'landed' ? entry.landed : !upstream || await git(context.root, ['merge-base', '--is-ancestor', entry.head, base], [1]) !== null ? base : upstream
+    const { entry, recorded } = ended, { base, upstream } = await store.landBase(context.branches.land)
+    let landed = entry.status === 'landed' ? entry.landed : null
+    for (const commit of [base, upstream, ...recorded]) if (!landed && commit && await git(context.root, ['merge-base', '--is-ancestor', entry.head, commit], [1, 128]) !== null) landed = commit
     return { result: { ...merged, verified: entry.status === 'landed' && !entry.reconciled, alreadyLanded: true, landed, pushed: null } }
   }
   if (!session || held || options.closeNow && !ended.closing) {
@@ -430,8 +449,9 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   // A loop repair belongs to one failed candidate. Never claim a new gate for a stale repair.
   if (options.repair && options.failedCandidate && (gate?.token !== options.token || gate?.owner !== options.tag || gate?.candidate !== options.failedCandidate)) return pending('repair-candidate-changed', gate)
   // A gate past its deadline (failed, or waiting on acceptance nobody ran) or whose checker on this
-  // machine is gone is released by the registration and claim below (history: expired, abandoned).
-  if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive))) gate = null
+  // machine is gone is released by the registration and claim below (history: expired, abandoned), and
+  // so is a closing whose session is quiet.
+  if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive) || gateQuiet(gate, now()))) gate = null
   // A named gate that is gone is never replaced by whatever this checkout could close.
   if (!cohort && options.token && gate?.token !== options.token && (options.repair || !options.tag)) return pending('integration-owner-changed', gate)
   let peers = null
@@ -455,7 +475,8 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
     if (!gate || options.repair || !options.tag || gate.owner === options.tag || gate.token === options.token || !['waiting-agent', 'verified'].includes(gate.phase)) return
     const seen = await view()
     const live = unknown(seen) || (seen.doc?.active ?? seen.active ?? []).some((row) => (gate.ownerId && row.session ? row.session === gate.ownerId : row.tag === gate.owner) && now() - Date.parse(row.at) < STALE_MINUTES * 60000)
-    if (!live) {
+    // A closing whose candidate cannot be had here can be neither observed nor landed here.
+    if (!live && !(gate.closing && !await hasCandidate(context, gate))) {
       const taken = await store.adopt({ token: gate.token, tag: options.tag, participant: await store.participantId(options.tag) })
       if (taken.ok) { adopted = { from: gate.owner, token: gate.token }; gate = taken.value.gate }
     }
@@ -468,7 +489,12 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
     else {
       gate = ended.taken ?? null
       await takeOver()
-      if (!adopted) return ended.result
+      if (!adopted) {
+        const replaced = gateSilent(gate, now()) && !await hasCandidate(context, gate)
+          ? await openClosing(context, store, injected.store).closeNow({ tag: options.tag, deadline: options.deadline ?? new Date(invocationDeadline).toISOString(), whenIdle: !options.closeNow, replace: gate.token }) : null
+        if (!replaced?.value?.gate) return ended.result
+        gate = replaced.value.gate; created = true
+      }
     }
   }
   if (!gate) {
@@ -506,6 +532,7 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
     const prepared = repaired ? { ok: true, root: gate.path, gate } : await store.candidate(gate.token)
     if (!prepared.ok) return { schemaVersion: 1, ...prepared }
     gate = prepared.gate
+    const quit = keepSignal(store, gate.token, { now, everyMs: injected.signalMs })
     try {
     if (repaired && prepared.root !== context.root) await git(prepared.root, ['merge', '--ff-only', '--quiet', gate.candidate])
     const verification = await readVerification(prepared.root)
@@ -570,10 +597,12 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
     }
     const actual = (await git(prepared.root, ['rev-parse', 'HEAD'])).trim()
     if (actual !== gate.candidate || (await git(prepared.root, ['status', '--porcelain', '--untracked-files=all'])).trim()) results.push({ ok: false, stale: true, command: 'immutable candidate', error: 'Candidate changed during verification.' })
+    await quit()
     const saved = await store.checked(gate.token, results, agentChecks, { ciCommands, notRun })
     if (!saved.ok) return { schemaVersion: 1, ...saved }
     gate = saved.value.gate
     } catch (error) {
+      await quit()
       const failed = await store.checked(gate.token, [{ ok: false, command: 'candidate preflight', error: error.message }], gate.agentChecks ?? [])
       if (!failed.ok) return { schemaVersion: 1, ...failed }
       gate = failed.value.gate
@@ -597,7 +626,7 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   const acceptance = summarizeAgentAcceptance(gate.agentChecks, { stage: 'integration', candidate: gate.candidate })
   if (gate.phase === 'waiting-agent' || !acceptance.verified) return waitingAgent(context, gate, { acceptance, ...(adopted ? { adopted } : {}), ...(heldSelf ? { held: heldSelf } : {}) })
   // Another device's candidate must be here before this clone can land it.
-  if (!(await git(context.root, ['rev-parse', '--verify', '--quiet', `${gate.candidate}^{commit}`], [1, 128]))?.trim() && context.remote && gate.branch) await git(context.root, ['fetch', '--quiet', '--no-tags', context.remote, `refs/heads/${gate.branch}`], [1, 128]).catch(() => {})
+  await hasCandidate(context, gate)
   if (gate.via === 'pr' && options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'Verified; --no-push opens no pull request. Run vibe integration finish without --no-push to open it. Do not rerun full verification.' })
   if (gate.via === 'pr') {
     const merged = await store.settleMergedPR(gate.token)

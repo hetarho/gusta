@@ -41,7 +41,7 @@ import { timeBreakdown, timeLine, taskCheckLine } from './loop-time.mjs'
 import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, routingUsage } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { finalizeIntegration, mergeIntegration, endClosing } from './integration-run.mjs'
-import { takeLanding } from './integration-closing.mjs'
+import { takeLanding, holdsUnlanded } from './integration-closing.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance, renderAgentAcceptance } from './agent-acceptance.mjs'
 import { failedGateChecks, holdIntegration, releaseTaskFiles, unreachable } from './loop-integration.mjs'
@@ -123,9 +123,9 @@ export const UNIT_LISTED = 5
 export function unitStatus(status, selected, recovery) {
   if (!selected || !status.remaining || ['split', 'blocked-task'].includes(recovery?.reason)) return status
   // taskChecks is the owner's (which checks to move to the final gate), not the unit's. Other
-  // sessions, held and unlanded work and the owner's inbox serve choosing a task, which the host has
+  // sessions, held, merged and unlanded work and the owner's inbox serve choosing a task, which the host has
   // done; the brief carries the inbox lines about this one. observe repeats the prompt's own note.
-  const { remaining, runnable = [], implementation, counts, taskChecks, others, orphanDoing, unlanded, held, inbox, inboxMore, observe, integration, ...rest } = status
+  const { remaining, runnable = [], implementation, counts, taskChecks, others, orphanDoing, unlanded, held, inbox, inboxMore, observe, integration, mergedWork, ...rest } = status
   // The unit's own task leads a cut list, so the cut never hides it.
   const cut = (ids) => (ids.includes(selected) ? [selected, ...ids.filter((id) => id !== selected)] : ids).slice(0, UNIT_LISTED)
   const { participants, ...landing } = integration ?? {}
@@ -1383,9 +1383,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   const unlandedMerges = async () => {
     const tip = (await openIntegrationBranch(context, {}, { create: false }).catch(() => null))?.tip
     if (!tip) return false
-    const { land } = context.branches
-    for (const ref of [`refs/heads/${land}`, ...(context.remote ? [`refs/remotes/${context.remote}/${land}`] : [])]) if (await git(root, ['merge-base', '--is-ancestor', tip, ref], [1, 128]) !== null) return false
-    return true
+    const { state } = await (await openIntegration(context)).read()
+    return holdsUnlanded(context, state ?? { history: [] }, tip)
   }
   // A batch boundary only records the report. Batch suites, the push and the CI wait run when
   // the work runs out or in the closing window. The work copy is no part of a batch: it leaves after
