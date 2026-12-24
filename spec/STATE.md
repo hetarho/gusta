@@ -25,9 +25,9 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 24 | 24 | - | 0 |
+| ARCH | 27 | 27 | - | 0 |
 | HYPER | 19 | 19 | - | 1 |
-| SITE | 3 | 3 | - | 0 |
+| SITE | 5 | 5 | - | 0 |
 
 ## review
 | id | st |
@@ -41,15 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
-| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
-| T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
-| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
-| T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
-| T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
-| T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
-| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
 | T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
 | T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
@@ -61,10 +52,28 @@ gusta-registered: true
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
-| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
-| T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
-| T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
-| T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
+| T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
+| T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
+| T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
+| T204 | Publish planning while a final check runs | ARCH | T203 | todo |
+| T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
+| T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
+| T236 | Open sessions from an integration branch | ARCH | T204 T220 | todo |
+| T237 | Keep other commands off the integration branch | ARCH | T236 | todo |
+| T239 | Merge each finished task into the integration branch | ARCH | T236 | todo |
+| T240 | Remove the full checks between tasks | ARCH | T239 | todo |
+| T241 | Decide in the shared record which session is last | ARCH | T237 T239 | todo |
+| T242 | End a session after its last merge and let the last one close | ARCH | T241 | todo |
+| T243 | Repair in the closing until the check passes | ARCH | T242 | todo |
+| T244 | Take over a closing and show work that nobody closes | ARCH | T242 | todo |
+| T245 | Let a missing observation hold the landing and no session | ARCH | T244 | todo |
+| T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | todo |
+| T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
+| T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
+| T249 | Let a work group join as one session | ARCH | T242 | todo |
+| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
+| T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
+| T206 | State the new landing process in the guides | ARCH | T266 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -78,5 +87,9 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T190
+- gusta-implement-task T184
 - gusta-implement-task T189
-- gusta-implement-task T207
+- gusta-implement-task T201
+- gusta-implement-task T179 T182 T184
+- gusta-implement-task T179 T182
