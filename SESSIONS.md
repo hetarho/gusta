@@ -211,6 +211,7 @@ gusta-kind: sessions
 - 261224 parked HYPER-6: 미리보기 serve 명령이 127.0.0.1 밖(0.0.0.0 등)에 바인드하면 start가 거절할지 경고할지는 보안 정책이라 소유자 결정이 필요. 지금은 안내 문장만 넣음. 추천: 거절
 - 261224 suggest ARCH-23 HYPER-10: 방의 마지막 답에 선택 버튼이 있으면 방 목록에서 답이 필요한 방으로 올리기. 지금은 방 상태를 바꾸지 않음
 - 261224 suggest ARCH-13: Codex와 agy가 설치된 기기에서 실행 중 입력이 되는지 재고, 되면 바로 전달에 포함하기
+- 261224 suggest T168: hyper 프로젝트 세션 안에서는 tui-coordinator(agy 계정 1건)·hyper-lobby(계정 선택 8건, 파일 제한시간까지 대기) 테스트가 변경 전 base에서도 실패함 → 테스트가 세션의 GUSTA_* 환경과 프로젝트 역할을 격리하도록 고치는 태스크 추천
 
 ## unlanded
 | id | tag | branch | commit | at |
