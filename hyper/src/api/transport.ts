@@ -24,6 +24,8 @@ export type Session = {
   paired?: boolean;
   language?: string;
   instance?: string;
+  /** The chosen theme, for a device that is not paired. */
+  theme?: string;
   /** 'external' under the external host name (ARCH-22). The fields below are of that answer only. */
   plane?: 'control' | 'external';
   state?: 'none' | 'waiting' | 'active';

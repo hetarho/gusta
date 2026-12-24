@@ -100,6 +100,7 @@ import { fileURLToPath } from 'node:url'
  *
  * `GET /api/theme` answers {theme}, one of `THEMES.names` (HYPER-15). `POST /api/theme` takes {theme}, answers the
  * same and refuses another name with 400. A change is a `theme` event with {theme} on the `system` stream.
+ * `GET /api/session` carries `theme` as well for a device that is not paired. The external listener's never does.
  *
  * @typedef {object} Conversations A place is `lobby` or `room:<projectId>`. An id that is not one of the place is refused with 404.
  * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean}) => Promise<ConversationList>} list

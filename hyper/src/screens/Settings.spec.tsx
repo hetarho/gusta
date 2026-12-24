@@ -146,3 +146,33 @@ it('shows the chosen theme to an external session, with no picker and nothing wr
   expect(samples(view.host)).toEqual([]);
   expect(storage.kept.size).toBe(0);
 });
+
+it('shows the chosen theme on the pairing page of a new browser, and the newer one when the page is read again', async () => {
+  const answers: Record<string, unknown> = { '/api/session': { plane: 'control', paired: false, language: 'en', theme: 'forest' } };
+  const storage = memory();
+  const view = await mount({ storage, answers });
+  app = view;
+  expect(view.host.querySelector('.pair-panel .photo-entry')).not.toBeNull();
+  expect(root.dataset.theme).toBe('forest');
+  expect(view.get.mock.calls).toEqual([['/api/session']]);
+
+  answers['/api/session'] = { plane: 'control', paired: false, language: 'en', theme: 'ebony' };
+  await act(async () => view.store.start());
+  expect(root.dataset.theme).toBe('ebony');
+  expect(storage.kept.get('hyper:theme')).toBe('ebony');
+});
+
+it.each(['log-out', 'a page read again'])('shows walnut on the external page without a session, also after one ended by %s', async (end) => {
+  const none = { plane: 'external', state: 'none', language: 'en' };
+  const answers: Record<string, unknown> = { '/api/session': none, '/api/theme': { theme: 'midnight' } };
+  const view = await mount({ answers });
+  app = view;
+  expect(root.dataset.theme).toBe('walnut');
+  answers['/api/session'] = { plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 240, projects: [] };
+  await act(async () => view.store.start());
+  expect(root.dataset.theme).toBe('midnight');
+  answers['/api/session'] = none;
+  await act(async () => { await (end === 'log-out' ? view.store.logout() : view.store.start()); });
+  expect(view.host.querySelector('#external-code')).not.toBeNull();
+  expect(root.dataset.theme).toBe('walnut');
+});

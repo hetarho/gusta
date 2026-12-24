@@ -573,6 +573,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function leave(notice: ExternalMode['notice']) {
+    // Without a session the external page shows nothing of the server, the chosen theme included (HYPER-15).
+    serverTheme = THEMES.default;
     clear({ phase: 'external', external: externalMode({ notice }) });
   }
 
@@ -895,7 +897,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       set({ lang: session.plane === 'external' ? cliLanguage : chosen ?? cliLanguage, dev: session.instance === 'dev' });
       if (session.plane === 'external') await applyMode(current, readMode(session));
       else if (session.paired) await loadHome(current);
-      else unpair();
+      else {
+        const theme = readTheme(session);
+        if (theme) takeTheme(theme);
+        unpair();
+      }
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -910,7 +916,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       return;
     }
     const unapproved = next.state === 'none' && state.external?.state === 'waiting';
-    set({ phase: 'external', external: unapproved ? externalMode({ notice: 'unapproved' }) : next });
+    serverTheme = THEMES.default;
+    set({ phase: 'external', external: unapproved ? externalMode({ notice: 'unapproved' }) : next, theme: serverTheme });
     // The server never counts this request as the owner's action.
     if (next.state === 'waiting') poll(current);
   }

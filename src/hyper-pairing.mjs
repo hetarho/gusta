@@ -159,7 +159,8 @@ export function routes(context, pairing) {
       if (context.instance === 'dev') return { plane: 'control', paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev', protocol: context.protocol }
       const cookie = pairing.renew(headers)
       if (cookie) setHeader('set-cookie', cookie)
-      return { plane: 'control', paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol }
+      // The pairing page shows the chosen theme too (HYPER-15). A paired device reads it from the theme route.
+      return { plane: 'control', paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol, ...(!cookie && context.services.theme?.read()) }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {
       setHeader('set-cookie', pairing.pair(body?.code, headers))

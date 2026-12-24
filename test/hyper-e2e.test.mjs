@@ -276,7 +276,7 @@ test('gusta hyper serve serves the built client and the session', { timeout: 200
   assert.equal(address, `http://127.0.0.1:${free[0]}`)
   const page = await fetch(address)
   assert.deepEqual([page.status, await page.text()], [200, readFileSync(INDEX, 'utf8')])
-  assert.deepEqual(await (await fetch(`${address}/api/session`)).json(), { plane: 'control', paired: false, language: 'en', instance: 'prod', protocol: PROTOCOL })
+  assert.deepEqual(await (await fetch(`${address}/api/session`)).json(), { plane: 'control', paired: false, language: 'en', instance: 'prod', protocol: PROTOCOL, theme: 'walnut' })
   child.kill('SIGTERM')
   assert.equal(await ended, 0, output)
   assert.equal(existsSync(serverFile()), false)

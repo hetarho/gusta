@@ -10,7 +10,7 @@ import { createHyperServer } from '../src/hyper-server.mjs'
 import * as themeModule from '../src/hyper-theme.mjs'
 
 const HOST = 'remote.example.com'
-const { theme: read, chooseTheme: choose, events, pair } = CONTRACT.routes
+const { theme: read, chooseTheme: choose, events, pair, session: hello } = CONTRACT.routes
 
 function folder(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-theme-'))
@@ -96,6 +96,7 @@ test('a paired device changes it, every client hears, and an external session on
   const { server, call, control, outside, answered } = first
   assert.equal((await call(read)).status, 401)
   assert.equal((await call(choose, { body: { theme: 'ebony' } })).status, 401)
+  assert.equal((await call(hello)).json().theme, 'walnut')
 
   const local = JSON.parse(readFileSync(path.join(hyperStateDir({ XDG_STATE_HOME: first.dir }), 'server.json'), 'utf8')).localToken
   const issued = await call({ method: 'POST', path: CONTRACT.localRoutes.pairCode }, { headers: { [LOCAL_TOKEN_HEADER]: local } })
@@ -123,6 +124,14 @@ test('a paired device changes it, every client hears, and an external session on
     assert.equal(event.stream, 'system')
     assert.deepEqual(event.data, { theme: 'midnight' })
   }
+
+  // The pairing page of a new browser shows it. The external page hears nothing of it before a session.
+  assert.equal((await call(hello)).json().theme, 'midnight')
+  assert.equal('theme' in (await call(hello, device)).json(), false)
+  const stranger = await answered(await outside(hello))
+  assert.equal(stranger.json().state, 'none')
+  assert.equal('theme' in stranger.json(), false)
+  assert.equal((await answered(await outside(read))).status, 401)
 
   const unknown = await call(choose, { ...device, body: { theme: 'plain' } })
   assert.equal(unknown.status, 400)
