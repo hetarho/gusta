@@ -3,6 +3,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { branchPlan, defaultBranch, readSettings } from './settings.mjs'
+import { vibeSession } from './vibe-session.mjs'
+import { openIntegrationBranch, startCommit } from './integration-branch.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -27,7 +29,7 @@ export async function sessionWorkspacePolicy(options = {}, injected = {}) {
   if (origin) defaults.push(origin)
   const authoritativeDefault = defaults.some((ref) => ref.endsWith(`/${fallback}`))
   const keepFallback = authoritativeDefault || !plan.land
-  const protectedBranches = [...new Set([...(keepFallback ? [fallback] : []), plan.land, plan.deploy, plan.plan, plan.coord, `${plan.coord}-integration`].filter(Boolean))]
+  const protectedBranches = [...new Set([...(keepFallback ? [fallback] : []), plan.land, plan.integration, plan.deploy, plan.plan, plan.coord, `${plan.coord}-integration`].filter(Boolean))]
   const ambiguous = !authoritativeDefault && !plan.land
   let owned = false
   if (ambiguous && workspace.git.isLinkedWorktree) {
@@ -69,10 +71,22 @@ async function openedFrom(source, kind, tag, deps) {
   return null
 }
 
+// Where a new session starts. An explicit base stays the start, and Yammy candidates and improvement
+// pull requests stay on land's side: only a normal session starts from the integration branch.
+async function sessionStart(options, kind, policy, deps) {
+  const { git: source } = policy.workspace
+  if (options.base || kind !== 'start' || !policy.plan.integration) return { base: options.base ?? source.head }
+  const context = await vibeSession({ targetRoot: source.root, inspection: policy.workspace, remote: options.remote })
+  const { tip, ...branch } = await deps.openBranch(context)
+  if (!tip) return { base: source.head, integrationBranch: branch }
+  const { start, ...unmerged } = await startCommit(context, tip, source.head)
+  return { base: start, integrationBranch: { ...branch, tip, ...unmerged } }
+}
+
 // The original checkout is never switched, staged, reset or copied. A writing session begins
 // from an explicit committed source and owns only its new linked checkout.
 export async function prepareSessionWorkspace(options = {}, injected = {}) {
-  const deps = { inspect: inspectWorkspace, settings: readSettings, defaultBranch, git, mkdir, readFile, writeFile, realpath, uuid: randomUUID, ...injected }
+  const deps = { inspect: inspectWorkspace, settings: readSettings, defaultBranch, git, mkdir, readFile, writeFile, realpath, uuid: randomUUID, openBranch: openIntegrationBranch, ...injected }
   const kind = options.kind ?? 'start', tag = options.tag ?? deps.uuid().replaceAll('-', '').slice(0, 8)
   if (!KINDS.includes(kind) || !SESSION_TAG.test(tag)) fail('세션 kind와 영숫자 2-8자의 tag가 필요합니다.')
   const policy = await sessionWorkspacePolicy(options, deps), source = policy.workspace.git
@@ -102,15 +116,16 @@ export async function prepareSessionWorkspace(options = {}, injected = {}) {
   await deps.git(source.root, ['check-ref-format', '--branch', branch])
   const destination = path.resolve(options.path ?? path.join(path.dirname(primary), '.gusta-worktrees', `${path.basename(primary)}-${identity}`, `${kind}-${tag}-${suffix}`))
   if (source.worktrees.some((entry) => entry.path && inside(path.resolve(entry.path), destination)) || inside(source.commonDir, destination)) fail('전용 worktree는 기존 checkout과 Git 메타데이터 밖에 만드세요.', [destination])
+  const { base, integrationBranch } = await sessionStart(options, kind, policy, deps)
   await deps.mkdir(path.dirname(destination), { recursive: true })
   const target = path.join(await deps.realpath(path.dirname(destination)), path.basename(destination))
   if (source.worktrees.some((entry) => entry.path && inside(path.resolve(entry.path), target)) || inside(source.commonDir, target)) fail('worktree 목적지가 기존 checkout 안으로 연결됩니다.', [target])
-  const base = options.base ?? source.head
   const sourceHead = (await deps.git(source.root, ['rev-parse', '--verify', `${base}^{commit}`])).trim()
   await deps.git(source.root, ['worktree', 'add', '-b', branch, target, sourceHead])
   const prepared = await deps.inspect({ targetRoot: target })
   const marker = { schemaVersion: 1, kind, tag, branch, root: prepared.git.root, sourceRoot: source.root, sourceHead }
   await deps.writeFile(path.join(prepared.git.gitDir, MARKER), `${JSON.stringify(marker, null, 2)}\n`, { flag: 'wx' })
   return { created: true, targetRoot: prepared.git.root, root: prepared.git.root, branch, kind, tag, sourceRoot: source.root, sourceHead, ownership: marker,
+    ...(integrationBranch ? { integrationBranch } : {}),
     ...(excluded.length ? { excluded: excluded.slice(0, 50), excludedCount: excluded.length } : {}) }
 }
