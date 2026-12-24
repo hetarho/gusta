@@ -258,6 +258,7 @@ gusta-kind: sessions
 - 261224 decided T218: T218: 코드가 아직 land에 없는 태스크의 완료 커밋을 plan-push할 때 거절할지, 완료만 빼고 올릴지 → 완료만 빼고 올린다(leftOpen으로 알림). 대안: 커밋 전체 거절. 이유: ARCH-28이 land에서 열린 채로 둔다고 정했고, 같은 커밋의 새 기획은 막지 않는다.
 - 261224 suggest T199: T199 sign-in start is implemented in hyper/src/screens/Accounts.tsx, outside its touches; extend task scope before implementing that control and its row state.
 - 261224 decided T199: Extend T199 touches to the accounts and memory screens: the required sign-in and pending rows live there (alternative: defer these acceptance requirements); this completes the existing task scope.
+- 261224 decided T234: T234: 부모 커밋에도 기획 브랜치에도 없는 태스크의 보관본을 새로 담은 기획 커밋을 plan-push가 어떻게 할지 → 거절하고 코드가 land에 반영된 뒤 올리게 함. 대안: T218처럼 그대로 발행. 이유: ARCH-28은 코드 없이 land에 완료로 보이는 것을 막는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
