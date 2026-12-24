@@ -171,6 +171,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   const before = (await first.call('GET', '/api/notices')).body
   assert.equal(before.length, 2)
   const last = first.server.context.journal.since(0).at(-1).id
+  const { conversation } = engine // The next open replaces it.
   await first.server.close()
 
   const second = await serve(t, { root, deps, cookie })
@@ -181,7 +182,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   await resumed.until(frame(stream, 'run'))
   assert.equal(resumed.seen[0].id, last + 1)
   assert.deepEqual((await second.call('GET', '/api/rooms')).body, [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
-  assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation: engine.conversation })
+  assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
   assert.deepEqual(engine.received, ['hello', 'run'])
