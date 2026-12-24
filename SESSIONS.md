@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T05:25Z | - | gusta-session-start-chatux-648df014 | f2fc871bcaf8 | 906e3629db95376deb55d8a0 |
 | artwork | hq-dev1-pve2-vm2 | pair | 2026-12-24T05:28Z | 2026-12-24T05:28Z | - | gusta-session-start-artwork-8ce2326a | d5ccaf42ff21 | - |
-| pushntf | srv2304254 | autopilot | 2026-12-24T05:37Z | 2026-12-24T05:48Z | T182 | gusta-session-start-pushntf-5dac41b4 | 73b35d6a7b4a | bbb5aae87a3219fd98019aec |
+| pushntf | srv2304254 | autopilot | 2026-12-24T05:37Z | 2026-12-24T05:48Z | - | gusta-session-start-pushntf-5dac41b4 | 73b35d6a7b4a | bbb5aae87a3219fd98019aec |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -223,8 +223,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T179 | pushntf | gusta-session-start-pushntf-5dac41b4 | 17a638144e87 | 2026-12-24T05:38Z |
+| T182 | pushntf | gusta-session-start-pushntf-5dac41b4 | 73b35d6a7b4a | 2026-12-24T05:48Z |
 
 ## log
+- 261224 T182 done
 - 261224 sketch hyper-ui-polish start
 - 261224 release: include ready artwork and bilingual setup instructions with verified chat and VPS guide
 - 261224 T179 done
@@ -244,4 +246,3 @@ gusta-kind: sessions
 - 261224 T169 done
 - 261224 T168 done
 - 261224 T167 done
-- 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
