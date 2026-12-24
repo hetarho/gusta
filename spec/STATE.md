@@ -64,7 +64,6 @@ gusta-registered: true
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
-| T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
 | T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
 | T322 | Run a lobby conversation on the tool the owner chose | ARCH HYPER | T321 | todo |
 | T323 | Run a room conversation on the tool the owner chose | ARCH HYPER | T321 T255 | todo |
@@ -86,7 +85,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T319
+- gusta-implement-task T267
 - gusta-implement-task T314
 - gusta-implement-task T248
 - gusta-implement-task T250
