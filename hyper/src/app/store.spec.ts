@@ -1248,7 +1248,7 @@ it('opens home in external mode with the grant and the event stream', async () =
   expect(plane.events).toHaveBeenCalledOnce();
   // No version, upgrade or owner's screen: an external session has none of them.
   expect(new Set(plane.calls)).toEqual(new Set(['GET /api/session', 'GET /api/rooms', 'GET /api/notices',
-    'GET /api/lobby/conversations?open=1']));
+    'GET /api/lobby/conversations?open=1', 'GET /api/theme']));
 });
 
 async function filled() {

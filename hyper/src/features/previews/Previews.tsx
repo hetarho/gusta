@@ -32,7 +32,7 @@ export function Previews({ lang, roomId, rows, failed, online, load }: {
     <div className="chat-scroll">
       {failed && <p className="chat-card error" role="alert">{t(lang, 'previewsError')}</p>}
       {!rows && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-      {rows && !rows.length && <p className="chat-card">{t(lang, 'noPreviews')}</p>}
+      {rows && !rows.length && <p className="chat-card empty-line">{t(lang, 'noPreviews')}</p>}
       {groupPreviews(rows ?? []).map(({ comparison, rows: group }) => comparison === undefined ? (
         <div className="chat-card" key={`${group[0].kind}/${group[0].name}`}><Row lang={lang} row={group[0]} /></div>
       ) : (

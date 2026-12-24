@@ -1,5 +1,5 @@
 import { PendingButton } from './ui/PendingButton';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
@@ -16,6 +16,7 @@ import { Lobby, LobbyRecord } from './screens/Lobby';
 import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
+import { applyTheme } from './api/theme';
 import { ModelLine } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
@@ -32,6 +33,7 @@ const SLIDE = { type: 'spring', visualDuration: 0.22, bounce: 0 } as const;
 export function App({ store, speech }: { store: ReturnType<typeof createStore>; speech?: Speech }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const { lang, view, external } = state;
+  useLayoutEffect(() => applyTheme(state.theme), [state.theme]);
   const conversation = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
   // Installing and voice mode need HTTPS.
@@ -256,6 +258,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           onClick={() => openView({ stream: 'memory', screen: 'memory' })}>{t(lang, 'memory')}</button>
                       </div>
                       <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
+                        theme={external ? undefined : { current: state.theme, pending: state.themePending,
+                          error: state.themeError, choose: (theme) => void store.chooseTheme(theme) }}
                         notifications={external ? undefined : { push: store.push, dev: state.dev }}
                         online={state.connection === 'online'} pairCode={store.pairCode}
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,

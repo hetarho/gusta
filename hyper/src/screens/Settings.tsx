@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Answer } from '../api/accounts';
+import { THEMES, type Theme } from '../api/theme';
 import type { PairCode } from '../app/store';
 import { DomainSection, type DomainProps } from '../features/domain/DomainSection';
 import { Countdown, ExternalSection, type ExternalProps } from '../features/external/ExternalSection';
@@ -45,10 +46,38 @@ function PairDevice({ lang, online, pairCode }: PairProps) {
   );
 }
 
-export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications }: PairProps & {
+type ThemeProps = {
+  current: Theme; pending: boolean; error: true | string | null; choose: (theme: Theme) => void;
+};
+
+// Each sample draws itself in its own theme: theme.css sets the roles on it.
+function ThemeSection({ lang, online, current, pending, error, choose }: ThemeProps & { lang: Language; online: boolean }) {
+  return (
+    <section className="chat-card" aria-label={t(lang, 'theme')}>
+      <strong>{t(lang, 'theme')}</strong>
+      <div className="chat-actions theme-samples">
+        {THEMES.names.map((name) => (
+          <button type="button" key={name} className="theme-sample" data-theme={name} aria-pressed={current === name}
+            aria-busy={pending && current === name} disabled={!online || pending} onClick={() => choose(name)}>
+            <span className="theme-swatch" aria-hidden="true"><span /><span /><span /></span>
+            <span className="theme-name">
+              {t(lang, `theme_${name}` as 'theme_walnut')}
+              {current === name && <span className="theme-mark" aria-hidden="true">✓</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+      {error !== null && <p className="error" role="alert">{error === true ? t(lang, 'actionFailed') : error}</p>}
+    </section>
+  );
+}
+
+export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications, theme }: PairProps & {
   secure: boolean; setLanguage: (lang: Language) => void; domain: DomainProps; external: ExternalProps;
   /** Absent on the external page. */
   notifications?: PushProps;
+  /** Absent on the external page, which shows the chosen theme and picks none. */
+  theme?: ThemeProps;
 }) {
   return (
     <div className="chat-scroll">
@@ -62,6 +91,7 @@ export function Settings({ lang, secure, setLanguage, online, pairCode, domain, 
           ))}
         </div>
       </section>
+      {theme && <ThemeSection lang={lang} online={online} {...theme} />}
       {notifications && <PushSection lang={lang} secure={secure} online={online} {...notifications} />}
       <PairDevice lang={lang} online={online} pairCode={pairCode} />
       <DomainSection lang={lang} online={online} {...domain} />

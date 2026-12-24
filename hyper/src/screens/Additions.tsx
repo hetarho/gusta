@@ -16,7 +16,7 @@ export function Additions({ lang, additions, failed, retry }: {
         </section>
       )}
       {!additions && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-      {additions?.length === 0 && <p className="chat-card">{t(lang, 'noAdditions')}</p>}
+      {additions?.length === 0 && <p className="chat-card empty-line">{t(lang, 'noAdditions')}</p>}
       {Boolean(additions?.length) && (
         <>
           <ul>

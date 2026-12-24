@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T339 | Draw the client in the four site themes and choose one in Settings | ARCH HYPER | T338 | todo |
+| T339 | Draw the client in the four site themes and choose one in Settings | ARCH HYPER | T338 | doing@261224.lookmenu |
 | T340 | Dress entry screens and empty states with the wallpaper photographs | ARCH HYPER | T339 | todo |
 | T341 | Read and save every GUSTA setting through the server | ARCH HYPER | - | todo |
 | T342 | Open the room's actions from one menu button | HYPER | - | todo |

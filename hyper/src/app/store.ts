@@ -38,6 +38,7 @@ import {
   EXTERNAL_YAMMY, readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
+import { asTheme, readTheme, THEME_KEY, THEMES, type Theme } from '../api/theme';
 import { OUTBOX, frameText, matches, reconcile, returnDraft, type Outgoing } from './outbox';
 import {
   CONVERSATION_READ_KEY, isUnread, markConversationRead, parseConversationMarks, type ConversationMarks,
@@ -81,6 +82,11 @@ export type State = {
   /** The page is under the external host name (HYPER-31). null on a trusted device. */
   external: ExternalMode | null;
   lang: Language;
+  /** The theme that is shown: the server's, or the one just pressed. */
+  theme: Theme;
+  themePending: boolean;
+  /** Why a choice was taken back. `true` when the server gave no reason. */
+  themeError: true | string | null;
   connection: Connection;
   rooms: Room[];
   view: View | null;
@@ -331,7 +337,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // The language the owner chose on this device wins over the CLI's display language.
   let chosen = readLanguage();
   let cliLanguage: Language = 'en';
+  // The server's theme as it was last heard. `themeHeard` counts what was heard, so that an older answer is dropped.
+  let serverTheme = readStoredTheme();
+  let themeHeard = 0;
+  let themeRequest = 0;
   let state: State = {
+    theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
@@ -433,6 +444,48 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const value = storage?.getItem(LANGUAGE_KEY);
       return value === 'ko' || value === 'en' ? value : undefined;
     } catch { return undefined; }
+  }
+
+  function readStoredTheme(): Theme {
+    try { return asTheme(storage?.getItem(THEME_KEY)) ?? THEMES.default; } catch { return THEMES.default; }
+  }
+
+  function takeTheme(theme: Theme) {
+    themeHeard++;
+    serverTheme = theme;
+    keep(THEME_KEY, theme);
+    // A press that waits for its answer keeps its look.
+    if (!state.themePending) set({ theme });
+  }
+
+  async function loadTheme() {
+    const current = generation;
+    const heard = themeHeard;
+    try {
+      const theme = readTheme(await transport.get(routes.theme.path));
+      if (theme && current === generation && heard === themeHeard) takeTheme(theme);
+    } catch { /* The one read last stays. */ }
+  }
+
+  async function chooseTheme(next: Theme) {
+    if (state.themePending || state.external || next === state.theme) return;
+    const current = generation;
+    const request = ++themeRequest;
+    const heard = themeHeard;
+    set({ theme: next, themePending: true, themeError: null });
+    try {
+      const taken = readTheme(await transport.post(routes.chooseTheme.path, { theme: next }));
+      if (current !== generation || request !== themeRequest) return;
+      set({ themePending: false });
+      // What the stream told meanwhile is the newer word, unless it is older than this very choice.
+      takeTheme(heard === themeHeard ? taken ?? next : serverTheme);
+    } catch (error) {
+      if (current !== generation || request !== themeRequest) return;
+      set({
+        theme: serverTheme, themePending: false,
+        themeError: (error instanceof HttpError && refusalText(error)) || true,
+      });
+    }
   }
 
   function readUpgradeClosed() {
@@ -544,7 +597,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
-      upgrade: null, upgradeStarting: false, upgradeRefusal: null });
+      upgrade: null, upgradeStarting: false, upgradeRefusal: null,
+      theme: serverTheme, themePending: false, themeError: null });
   }
 
   function onEvent(event: HyperEvent) {
@@ -557,6 +611,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
     if (event.kind === 'owner') void loadOwner();
+    // The transport's event type does not name this kind either.
+    if ((event.kind as string) === 'theme') {
+      const theme = readTheme((event as { data?: unknown }).data);
+      if (theme) takeTheme(theme);
+    }
     // Nor this one.
     if ((event.kind as string) === 'model') {
       const { stream, conversation } = event;
@@ -750,6 +809,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
         if (connection === 'lost') {
           statusRequests.clear();
+          if (state.themePending) {
+            // The answer may never come: the server's theme is read after reconnecting.
+            themeRequest++;
+            set({ theme: serverTheme, themePending: false });
+          }
           // No press stays in progress: the conversation the server sends after reconnecting decides.
           set({ pressed: {} });
           for (const creation of creations.values()) creation.request = undefined;
@@ -775,6 +839,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void refreshRooms(true);
           refreshConversations();
           void loadOwner();
+          void loadTheme();
           // The server can have restarted as another version, and an upgrade can have ended meanwhile.
           void loadVersion();
           void loadUpgrade();
@@ -807,6 +872,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         watch(true);
       }
       void loadOwner();
+      void loadTheme();
       void loadVersion();
       void loadUpgrade();
     } catch (error) {
@@ -2417,7 +2483,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, loadReport, progress, setLanguage, editSheet, saveSheet, closeSheet,
+    start, pair, enterExternal, logout, loadReport, progress, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
     // A screen names a place or a conversation. A place means the conversation it shows.
     send: (view: View) => send(inConversation(view)),
     choose: (view: View, text: string) => choose(inConversation(view), text),

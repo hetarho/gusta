@@ -1,12 +1,22 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import contract from '@contract';
 
 const theme = readFileSync(new URL('./theme.css', import.meta.url), 'utf8');
 
+const block = theme.match(/@theme \{([^}]*)\}/)?.[1] ?? '';
+const declared = (body: string) => Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]));
+const roles = Object.keys(declared(block)).filter((name) => name.startsWith('color-'));
+// The tokens a theme's own block states.
+const ofTheme = (name: string) => declared(theme.match(
+  new RegExp(`:root\\[data-theme="${name}"\\], \\.theme-sample\\[data-theme="${name}"\\] \\{([^}]*)\\}`),
+)?.[1] ?? '');
+const { names, default: fallback } = contract.themes;
+
 // WCAG 2 relative luminance of a 6-digit hex token.
-function luminance(name: string) {
-  const hex = theme.match(new RegExp(`--color-${name}:\\s*#([\\da-fA-F]{6});`))?.[1];
+function luminance(tokens: Record<string, string>, name: string) {
+  const hex = tokens[`color-${name}`]?.match(/^#([\da-fA-F]{6})$/)?.[1];
   if (!hex) throw new Error(`--color-${name} is not a 6-digit hex token`);
   const [r, g, b] = [0, 2, 4].map((at) => {
     const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
@@ -15,8 +25,8 @@ function luminance(name: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-const contrast = (a: string, b: string) => {
-  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+const contrast = (tokens: Record<string, string>, a: string, b: string) => {
+  const [low, high] = [luminance(tokens, a), luminance(tokens, b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 };
 
@@ -26,9 +36,26 @@ const drawnOn = [
   ['on-accent', 'positive'],
 ];
 
-it.each(drawnOn)('keeps %s text readable on %s (WCAG AA)', (text, surface) => {
-  expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+it.each(names)('defines every colour role for the %s theme', (name) => {
+  expect(roles.length).toBeGreaterThan(0);
+  expect(Object.keys(ofTheme(name)).sort()).toEqual([...roles].sort());
 });
+
+it('draws the default theme, walnut, with no theme named', () => {
+  expect(fallback).toBe('walnut');
+  expect(declared(block)).toMatchObject(ofTheme(fallback));
+});
+
+it('states a surface and a page of its own for each theme', () => {
+  for (const role of ['color-canvas', 'color-panel', 'color-raised']) {
+    expect(new Set(names.map((name) => ofTheme(name)[role])).size).toBe(names.length);
+  }
+});
+
+it.each(names.flatMap((name) => drawnOn.map(([text, surface]) => [name, text, surface])))(
+  '%s: keeps %s text readable on %s (WCAG AA)', (name, text, surface) => {
+    expect(contrast(ofTheme(name), text, surface)).toBeGreaterThanOrEqual(4.5);
+  });
 
 const token = (name: string) => theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1];
 const faces = [...theme.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => ({
@@ -37,8 +64,11 @@ const faces = [...theme.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) =>
   swaps: /font-display:\s*swap;/.test(body),
 }));
 
-it.each([['font-sans', 'pretendard'], ['font-mono', 'jetbrains-mono']])('draws --%s with the bundled %s first', (name, licence) => {
-  const family = token(name)?.match(/^"([^"]+)"/)?.[1];
+it.each([
+  ['font-sans', 0, 'pretendard'], ['font-mono', 0, 'jetbrains-mono'],
+  ['font-display', 0, 'cormorant-garamond'], ['font-display', 1, 'noto-serif-kr'],
+] as const)('draws --%s with the bundled face %i, %s', (name, at, licence) => {
+  const family = token(name)?.split(', ')[at].replaceAll('"', '');
   const own = faces.filter((face) => face.family === family);
   expect(own.length).toBeGreaterThan(0);
   for (const face of own) {
@@ -56,8 +86,7 @@ it('names the text, spacing and control sizes as tokens and widens the shell fro
     spacing: '0.25rem', 'size-header': '2.75rem', 'size-target': '2.25rem', 'size-icon': '1.125rem',
     'space-bubble-y': '0.5rem', 'space-bubble-x': '0.75rem', 'space-tools': '0.25rem', 'input-lines-max': '6', measure: '68ch', 'shell-max': '430px',
   };
-  const block = theme.match(/@theme \{([^}]*)\}/)?.[1] ?? '';
-  const stated = Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]));
+  const stated = declared(block);
   expect(stated).toMatchObject(sizes);
   expect(theme).toMatch(/@media \(width >= 768px\) \{ :root \{ --shell-max: 760px; \} \}/);
   expect(theme).not.toMatch(/(?:html|:root)\s*\{[^}]*font-size:/);
@@ -82,6 +111,16 @@ it('states no text or control size of its own and keeps no px floor', () => {
   expect(theme).not.toMatch(/(?<![\w-])text-(?:xs|sm|base|lg|[2-9]?xl)(?![\w-])/);
   expect(theme).not.toMatch(/(?<![\w-])(?:min-h|w|h|size)-11(?![\w-])/);
   expect(theme).not.toMatch(/(?<![\w-])(?:min-height|height|font-size):[^;}]*\dpx/);
+});
+
+it('draws titles of --text-heading and larger in the display face and the rest in the text face', () => {
+  for (const selector of ['h1', '.sheet h2', '.empty-line, .notice-empty']) {
+    expect(rule(selector)).toContain('font-display');
+    expect(rule(selector)).toContain('text-heading');
+  }
+  // The header's title is 16 px: it keeps the text face.
+  expect(rule('.conversation-heading h1')).toContain('font-sans');
+  expect(theme.match(/(?<![\w-])font-display(?![\w:-])/g)).toHaveLength(3);
 });
 
 it('caps message text by the line length and the shell by its width', () => {

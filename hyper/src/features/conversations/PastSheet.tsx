@@ -110,7 +110,7 @@ export function PastConversations({ state, stream, load, show }: {
                 </div>
               </>
             ) : past?.state !== 'ready' ? <p role="status">{t(lang, 'loading')}</p>
-              : !rows.length && <p>{t(lang, 'pastEmpty')}</p>)}
+              : !rows.length && <p className="empty-line">{t(lang, 'pastEmpty')}</p>)}
           </div>
           <div className="chat-actions">
             <button type="button" onClick={() => setOpen(false)}>{t(lang, 'close')}</button>

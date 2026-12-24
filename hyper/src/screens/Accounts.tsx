@@ -74,7 +74,7 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
       <div className="chat-scroll">
         {failed && <p className="chat-card error" role="alert">{t(lang, 'accountsError')}</p>}
         {!accounts && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-        {accounts && !accounts.length && <p className="chat-card">{t(lang, 'noAccounts')}</p>}
+        {accounts && !accounts.length && <p className="chat-card empty-line">{t(lang, 'noAccounts')}</p>}
         <ul>
           {accounts?.map((account) => {
             const { tool, label, identifier, loggedIn, usage } = account;

@@ -37,7 +37,7 @@ export function Memory({ lang, entries, failure, online, load, remove }: {
         return (
           <section key={kind} aria-label={t(lang, label)}>
             <h2 className="px-6 pt-4 font-semibold">{t(lang, label)}</h2>
-            {!rows.length && <p className="chat-card text-muted">{t(lang, 'memoryEmpty')}</p>}
+            {!rows.length && <p className="chat-card empty-line text-muted">{t(lang, 'memoryEmpty')}</p>}
             <ul>
               {rows.map((entry) => (
                 <li className={`chat-card${removing === entry.id ? ' opacity-50' : ''}`} key={entry.id}>

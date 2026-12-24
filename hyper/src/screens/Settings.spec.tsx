@@ -63,3 +63,86 @@ it('shows a requested pairing code with its remaining minutes until the time is 
   await view.click('Settings');
   expect(shown()).toBeNull();
 });
+
+const root = document.documentElement;
+const samples = (host: Element) => [...host.querySelectorAll<HTMLButtonElement>('.theme-sample')];
+const marked = (host: Element) => samples(host).filter((sample) => sample.getAttribute('aria-pressed') === 'true').map((sample) => sample.dataset.theme);
+function memory(entries: Record<string, string> = {}) {
+  const kept = new Map(Object.entries(entries));
+  return { kept, getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); } };
+}
+
+it('offers four named samples with walnut marked when nothing is chosen', async () => {
+  const view = await mount();
+  app = view;
+  await view.click('Settings');
+  expect(samples(view.host).map((sample) => [sample.dataset.theme, sample.textContent!.replace('✓', '')]))
+    .toEqual([['walnut', 'Walnut'], ['midnight', 'Midnight'], ['forest', 'Forest'], ['ebony', 'Ebony']]);
+  expect(marked(view.host)).toEqual(['walnut']);
+  expect(root.dataset.theme).toBe('walnut');
+});
+
+it('changes the whole client at the press, keeps what the server took and follows another client', async () => {
+  const storage = memory();
+  const view = await mount({ storage, answers: { '/api/theme': { theme: 'forest' } } });
+  app = view;
+  await view.click('Settings');
+  expect(root.dataset.theme).toBe('forest');
+  expect(storage.kept.get('hyper:theme')).toBe('forest');
+
+  let take!: (answer: unknown) => void;
+  view.post.mockImplementationOnce(() => new Promise((resolve) => { take = resolve; }));
+  await act(async () => samples(view.host)[1].click());
+  expect(view.post).toHaveBeenCalledExactlyOnceWith('/api/theme', { theme: 'midnight' });
+  expect(root.dataset.theme).toBe('midnight');
+  expect(samples(view.host).every((sample) => sample.disabled)).toBe(true);
+  expect(storage.kept.get('hyper:theme')).toBe('forest');
+  await act(async () => take({ theme: 'midnight' }));
+  expect(marked(view.host)).toEqual(['midnight']);
+  expect(storage.kept.get('hyper:theme')).toBe('midnight');
+
+  await view.emit({ stream: 'system', kind: 'theme' as 'owner', data: { theme: 'ebony' } });
+  expect(root.dataset.theme).toBe('ebony');
+  expect(marked(view.host)).toEqual(['ebony']);
+});
+
+it('returns to the old theme with the reason when the choice is refused', async () => {
+  const view = await mount();
+  app = view;
+  await view.click('Settings');
+  view.post.mockRejectedValueOnce(new HttpError(400, { error: 'There is no such theme.' }));
+  await act(async () => samples(view.host)[2].click());
+  expect(root.dataset.theme).toBe('walnut');
+  expect(marked(view.host)).toEqual(['walnut']);
+  expect(view.host.querySelector('[aria-label="Theme"] [role="alert"]')!.textContent).toBe('There is no such theme.');
+});
+
+it('draws the theme read last before the server answers, and the server\'s value wins', async () => {
+  let answer!: (value: unknown) => void;
+  const storage = memory({ 'hyper:theme': 'ebony' });
+  const view = await mount({ storage, answers: { '/api/theme': new Promise((resolve) => { answer = resolve; }) } });
+  app = view;
+  expect(root.dataset.theme).toBe('ebony');
+  await act(async () => answer({ theme: 'midnight' }));
+  expect(root.dataset.theme).toBe('midnight');
+});
+
+it('names the samples in Korean', async () => {
+  const view = await mount({ language: 'ko' });
+  app = view;
+  await view.click('설정');
+  expect(view.host.querySelector('[aria-label="테마"]')!.textContent).toContain('미드나이트');
+});
+
+it('shows the chosen theme to an external session, with no picker and nothing written on the device', async () => {
+  const storage = memory();
+  const view = await mount({ storage, answers: {
+    '/api/session': { plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 240, projects: [] },
+    '/api/theme': { theme: 'midnight' },
+  } });
+  app = view;
+  expect(root.dataset.theme).toBe('midnight');
+  expect(view.button('Settings')).toBeUndefined();
+  expect(samples(view.host)).toEqual([]);
+  expect(storage.kept.size).toBe(0);
+});
