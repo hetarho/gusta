@@ -416,11 +416,12 @@
       "branch": "gusta-session-start-pushntf-5dac41b4",
       "head": "d04a5e390ff9f99fe0891cb2f0a42b2894820455",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T06:16:10.665Z",
+      "status": "paused",
+      "at": "2026-12-24T06:16:12.308Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "5e8171d2effadb6095c277c42c60b655bb53f6e4"
+      "landed": "5e8171d2effadb6095c277c42c60b655bb53f6e4",
+      "reason": "session-ended"
     },
     "16bf53420d944c0b85f876f1": {
       "id": "16bf53420d944c0b85f876f1",
