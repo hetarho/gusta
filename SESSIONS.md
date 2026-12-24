@@ -280,6 +280,7 @@ gusta-kind: sessions
 - 261224 suggest T250: docs/terminal.md 15행과 docs/parallel-work.md 20행이 아직 대화 40개·문답 80개·192 KiB까지만 보관한다고 적는다. T250부터는 모두 보관하고 VS Code·터미널 Chat에 보이는 양만 그 한도다. 두 문서를 고치는 태스크가 없다
 - 261224 suggest T220: test/vibe-loop-remote.test.mjs의 두 테스트(다른 기기에서 이어 가기, prune의 landed 세션 정리)가 T220 이전 커밋 d31cb190에서도 실패한다. 첫째는 delivery에 half.txt가 없고, 둘째는 세션이 공동 통합 참여자(ready)로 남아 지워지지 않는다. 최종 관문 전에 원인을 정하고 테스트나 구현을 고칠 태스크가 필요하다.
 - 261224 suggest T251: T271 already saves whole answers for every client (chat.mjs exchange, store check on the shown text). The first acceptance of T251 only needs its editor-chat test; the rest of T251 is open.
+- 261224 decided T273: T271 리뷰의 index.json 잠금 경합: 추천안대로 버전 간 잠금을 더하지 않고 근거로 답함. 그 잠금은 미배포 커밋 76e7ef58에만 있음. 대안: 지우기 때 index.json도 잠그기
 
 ## unlanded
 | id | tag | branch | commit | at |
