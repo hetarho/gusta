@@ -20,13 +20,14 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
+| account-reach | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 27 | 27 | - | 0 |
-| HYPER | 20 | 20 | - | 0 |
+| HYPER | 21 | 21 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -41,17 +42,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
-| T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
-| T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
-| T192 | Remember on the device which notices were read | HYPER | - | todo |
-| T193 | Open the room notices in a panel from the top with an unread and an all tab | HYPER | T190 T192 | todo |
-| T194 | Move unread notices away from a stack of cards | HYPER | T193 | todo |
-| T195 | Show a sent message at once and take it back when it fails | ARCH HYPER | - | todo |
-| T196 | Show Stop and taking a message back at once | ARCH HYPER | T189 T195 | todo |
-| T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
-| T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
-| T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
@@ -70,11 +60,6 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T236 | Open sessions from an integration branch | ARCH | T204 T220 | todo |
-| T237 | Keep other commands off the integration branch | ARCH | T236 | todo |
-| T239 | Merge each finished task into the integration branch | ARCH | T236 | todo |
-| T240 | Remove the full checks between tasks | ARCH | T239 | todo |
-| T241 | Decide in the shared record which session is last | ARCH | T237 T239 | todo |
 | T242 | End a session after its last merge and let the last one close | ARCH | T241 | todo |
 | T243 | Repair in the closing until the check passes | ARCH | T242 | todo |
 | T244 | Take over a closing and show work that nobody closes | ARCH | T242 | todo |
@@ -85,6 +70,9 @@ gusta-registered: true
 | T249 | Let a work group join as one session | ARCH | T242 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
+| T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
+| T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
+| T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -98,10 +86,9 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T242
+- gusta-implement-task T248
+- gusta-implement-task T276
 - gusta-implement-task T191
-- gusta-implement-task T179 T182 T184
-- gusta-implement-task T189
-- gusta-implement-task T190
-- gusta-implement-task T184
-- gusta-implement-task T179 T182
 - gusta-implement-task T250
+- gusta-implement-task T201 T205

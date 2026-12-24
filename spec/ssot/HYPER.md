@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r20 | One always-on server commands every project and administers itself from the owner's phone.
+> r21 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -129,6 +129,8 @@ gusta-first: [1, 2, 5]
   - The request names the conversation whose session asked. Its card stands in that conversation, and the end is told there. A request that names none, or one that is not the project's, belongs to the conversation used last in the room.
   - That name only places the card. It gives no right. ← a project session can write any name →=ARCH-18
   - A conversation with a waiting request needs an answer →=HYPER-10.
+  - A waiting card stays at the end of its conversation. A finished card stands where the conversation tells the request's end and moves up with it. ← a finished card kept at the end looks like a request still open
+  - A request whose administrator turn was cut by a server restart ends as interrupted, never as failed. Its card and the room's message say that the outcome is not known and that the request is not given again. When the restart changed the running GUSTA version they name the version now running. ← an upgrade asked through a request restarts the server that works on it
 - HYPER-19 [o] The owner changes the hyper orchestrator's own screens by asking in the lobby.
   - A change is a theme value or a screen definition →=ARCH-17: colours, typefaces and sizes, or a new screen made of the client's parts with buttons that send a request to the lobby.
   - A size outside the range the catalog states for its token is refused. ← the owner must always reach the lobby and the cards
@@ -408,6 +410,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r21 261224 HYPER-18✎ Finished rights cards kept at the end of the conversation → where the conversation tells the end. A request cut by a server restart ends as failed → as interrupted, naming the running version when it changed.
 - r20 261224 HYPER-2✎ HYPER-3✎ HYPER-4✎ HYPER-9✎ HYPER-10✎ HYPER-14✎ HYPER-18✎ HYPER-20✎ HYPER-24✎ HYPER-25✎ HYPER-27✎ HYPER-28✎ HYPER-29✎ HYPER-32✎ HYPER-33✎ HYPER-34✎ HYPER-38✎ HYPER-39+ HYPER-40+ HYPER-41+ One conversation per lobby and room → several at once as tabs, past ones listed and continued. Kept time open → for good. Confirm sheet → none. Notices, cards and model choice of a room → of a conversation. External mark ends with a new conversation → only with every marked one closed and idle. External `/clear` allowed → refused. One folder per room → a workspace per further conversation.
 - r19 261224 HYPER-31✎ An external session ends at its length from the approval or after 15 minutes idle → only after the chosen idle time since its last use, without a longest duration. Its end shown as a clock time → as the time after the last use.
 - r18 261224 HYPER-38+ The orchestrator's model only the tool's own setting → chosen by the owner in the lobby and in each room, automatic by default, without a choice of effort.

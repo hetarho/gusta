@@ -125,24 +125,60 @@ test('the real CLI records say when a run works, stop it and keep its saved cand
   await stopRun(query)
 })
 
-test('Stop in a process no command prepared commits the pending edits as GUSTA where Git has no author (ARCH-25)', async t => {
+// A project whose run has an edit no commit holds.
+async function editedRun(root, tag) {
+  const { targetRoot } = await vibeYammy({ targetRoot: root, tag, step: 'open' }, { env: {} })
+  await writeFile(path.join(targetRoot, 'unfinished.txt'), 'half')
+  return targetRoot
+}
+async function yammyProject(t) {
   const { root, temporary } = await fixture(t, 0)
   await vibeSettings({ targetRoot: root, set: ['land=main', 'agents=codex', 'version=off', 'yammy-hours=1', 'yammy-level=design'] })
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'settings')
-  const opened = await vibeYammy({ targetRoot: root, tag: 'run01', step: 'open' }, { env: {} })
-  await writeFile(path.join(opened.targetRoot, 'unfinished.txt'), 'half')
-  // The server's process of the project user: its environment names no author and its Git has none.
+  return { root, temporary }
+}
+// A process no command prepared, as the hyper server's: its environment names no author, and Git has none in `root`.
+async function unprepared(t, root, temporary) {
   const before = { ...process.env }
-  t.after(() => { for (const name of Object.keys(process.env)) delete process.env[name]; Object.assign(process.env, before) })
-  const env = await withoutAuthor(root, path.join(temporary, 'home'))
-  for (const name of Object.keys(process.env)) delete process.env[name]
-  Object.assign(process.env, env, { XDG_CONFIG_HOME: path.join(temporary, 'config') })
+  const replace = env => { for (const name of Object.keys(process.env)) delete process.env[name]; Object.assign(process.env, env) }
+  t.after(() => replace(before))
+  replace({ ...await withoutAuthor(root, path.join(temporary, 'home')), XDG_CONFIG_HOME: path.join(temporary, 'config') })
+}
+const GUSTA = 'GUSTA <noreply@gusta.haeram.me>', OWNER = 'Test <test@example.com>'
+const closing = (root, tag) => git(root, 'log', '-1', '--format=%s|%an <%ae>|%cn <%ce>', `yammy/${tag}/1`)
+
+test('Stop in a process no command prepared commits the pending edits as GUSTA where Git has no author (ARCH-25)', async t => {
+  const { root, temporary } = await yammyProject(t)
+  const candidate = await editedRun(root, 'run01')
+  await unprepared(t, root, temporary)
 
   await stopRun({ root, tag: 'run01' })
-  const GUSTA = 'GUSTA <noreply@gusta.haeram.me>'
-  assert.equal(await git(root, 'log', '-1', '--format=%s|%an <%ae>|%cn <%ce>', 'yammy/run01/1'), `yammy run01/1: unfinished work|${GUSTA}|${GUSTA}`)
-  assert.equal(await git(opened.targetRoot, 'status', '--porcelain'), '')
+  assert.equal(await closing(root, 'run01'), `yammy run01/1: unfinished work|${GUSTA}|${GUSTA}`)
+  assert.equal(await git(candidate, 'status', '--porcelain'), '')
   assert.deepEqual((await runSummary({ root, tag: 'run01' })).held, [{ item: 1 }])
   assert.doesNotMatch(await git(root, 'config', '--list', '--local'), /user\.(name|email)/)
+})
+
+test('the author of a Stop reaches no other project and gives way to one the owner sets later (ARCH-25)', async t => {
+  const { root, temporary } = await yammyProject(t), other = (await yammyProject(t)).root
+  await editedRun(root, 'run01')
+  await editedRun(other, 'run01')
+  await unprepared(t, root, temporary)
+  const environment = { ...process.env }
+
+  // At the same time, then one after the other.
+  await Promise.all([stopRun({ root, tag: 'run01' }), stopRun({ root: other, tag: 'run01' })])
+  assert.equal(await closing(root, 'run01'), `yammy run01/1: unfinished work|${GUSTA}|${GUSTA}`)
+  assert.equal(await closing(other, 'run01'), `yammy run01/1: unfinished work|${OWNER}|${OWNER}`)
+  assert.deepEqual({ ...process.env }, environment)
+  await editedRun(other, 'run02')
+  await stopRun({ root: other, tag: 'run02' })
+  assert.equal(await closing(other, 'run02'), `yammy run02/1: unfinished work|${OWNER}|${OWNER}`)
+
+  await git(root, 'config', 'user.name', 'Later')
+  await git(root, 'config', 'user.email', 'later@example.com')
+  await editedRun(root, 'run02')
+  await stopRun({ root, tag: 'run02' })
+  assert.equal(await closing(root, 'run02'), 'yammy run02/1: unfinished work|Later <later@example.com>|Later <later@example.com>')
 })

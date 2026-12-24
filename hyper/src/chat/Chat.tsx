@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { isSendBlocked, type createStore, type State, type View } from '../app/store';
+import { isSendBlocked, shownConversation, type createStore, type State, type View } from '../app/store';
 import type { Room } from '../api/transport';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
@@ -9,7 +9,7 @@ import { RightsCards } from '../features/rights/RightsCards';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
-import { t } from '../i18n/strings';
+import { fill as fillText, t } from '../i18n/strings';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
 import { Plan } from './Plan';
@@ -19,14 +19,14 @@ import { TurnActivity } from './TurnActivity';
 import { RunBand } from './RunBand';
 import { emptyConversation } from './reduce';
 
-export function Chat({ store, state, view, room, speech, secure, reduceMotion, children }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy }: {
   store: ReturnType<typeof createStore>; state: State;
-  view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode;
+  view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode; yammy?: ReactNode;
 }) {
   const { lang } = state;
   // An external session changes no setting and answers no rights request (HYPER-32).
   const external = Boolean(state.external);
-  const conversation = state.conversations[view.stream] ?? emptyConversation;
+  const conversation = shownConversation(state, view.stream) ?? emptyConversation;
   const transcript = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -41,8 +41,26 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     observer.observe(list);
     return () => observer.disconnect();
   }, []);
-  const blocked = state.connection !== 'online' || state.sending;
-  const locked = room?.state === 'locked' || Boolean(conversation.run);
+  const offline = state.connection !== 'online';
+  const blocked = offline || state.sending;
+  const pressed = state.pressed[view.stream] ?? [];
+  const pressErrors = state.pressErrors[view.stream] ?? {};
+  const pressError = (key: string, fallback: 'stopError' | 'withdrawError' | 'closeError') => {
+    const reason = pressErrors[key];
+    return reason === true ? t(lang, fallback) : reason;
+  };
+  const run = conversation.run;
+  const stopError = !run?.stopFailed || pressed.includes('stopRun') ? undefined
+    : run.stopReason ? fillText(t(lang, 'stopErrorReason'), { reason: run.stopReason }) : t(lang, 'stopError');
+  // A message taken back is gone at once. The server's list stays as it is until its frame.
+  const waiting = conversation.waiting?.filter(({ id }) => !pressed.includes(`withdraw:${id}`));
+  const stopping = pressed.includes('interrupt');
+  const outbox = state.outbox[view.stream];
+  // A new conversation on its way shows only what was sent into it.
+  const fresh = state.fresh[view.stream] ?? 0;
+  const outgoing = outbox?.filter(({ origin, id }) => origin !== 'conversation' && id > fresh);
+  const sendError = state.messageErrors[view.stream] || state.sendError;
+  const locked = room?.state === 'locked' || Boolean(run);
   // An option answers only a free conversation: no turn works and no message waits to be delivered.
   const held = blocked || Boolean(view.id && !room) || conversation.active || room?.state === 'working'
     || Boolean(conversation.waiting?.length) || isSendBlocked(conversation, room);
@@ -61,8 +79,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const rights = view.id ? state.rights[view.id] : undefined;
   const voice = useVoice(secure ? speech : undefined, {
     lang,
-    // Nothing spoken joins a message being posted or goes behind a run.
-    open: !state.sending && !boxTaken,
+    // Keep dictation separate from a message that is still being posted in this conversation.
+    open: !outbox?.some(({ state }) => state !== 'taken') && !boxTaken,
     // The settings sheet lies over the whole conversation, and a taken input box takes the indicator away.
     covered: Boolean(sheet) || boxTaken,
     draft: () => store.getState().drafts[view.stream] ?? '',
@@ -71,8 +89,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   }, conversation);
   const voiceStatusId = useId();
   const voiceUnavailable = !secure ? 'voiceNeedsHttps' : speech ? undefined : 'voiceUnsupported';
+  const viewOnly = (content: ReactNode) => state.dev && view.id ? <fieldset disabled className="contents">{content}</fieldset> : content;
   return (
     <>
+      {viewOnly(<>
       {children}
       {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
         marked={!external && rights.external}
@@ -80,12 +100,13 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
       }}>
-        <Messages lang={lang} conversation={conversation} actions={{ copy, fill: draftCommand }}
+        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
-          held={held} choose={(text) => void store.postFrame(view, { type: 'send', text })} />
+          withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
+          held={held} outgoing={outgoing} choose={(text) => void store.choose(view, text)} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
-        {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} />}
+        {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} stopping={stopping} />}
         {!locked && !conversation.active && conversation.showRunSummary && conversation.report && (
           <section className="chat-card run-summary" aria-label={t(lang, 'runEnded')}>
             <strong>{t(lang, 'runEnded')}</strong>
@@ -95,7 +116,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
         <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
           disabled={blocked || boxTaken || conversation.active} fill={fill}
-          decide={(id, approve) => void store.postFrame(view, { type: 'decision', id, approve })} />
+          decide={(id, approve) => store.postFrame(view, { type: 'decision', id, approve })} />
         {view.id && state.rightsErrors[view.id] && (
           <section className="chat-card">
             <p className="error" aria-live="polite">{t(lang, 'rightsError')}</p>
@@ -107,19 +128,23 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {rights && <RightsCards lang={lang} requests={rights.requests} online={state.connection === 'online'}
           answer={external ? undefined : store.answerRights} />}
       </div>
+      </>)}
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
       <motion.div layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
-        {boxTaken && state.sendError && <p className="error" role="alert">
-          {typeof state.sendError === 'string' ? state.sendError : t(lang, 'sendError')}
+        {boxTaken && sendError && <p className="error" role="alert">
+          {typeof sendError === 'string' ? sendError : t(lang, 'sendError')}
         </p>}
-        {locked && <RunBand lang={lang} run={conversation.run} disabled={blocked}
+        {viewOnly(locked && !pressed.includes('dismissRun') && <RunBand lang={lang} run={run} disabled={blocked}
+          stopping={pressed.includes('stopRun')}
+          error={pressError('stopRun', 'stopError') ?? pressError('dismissRun', 'closeError') ?? stopError}
           stop={() => void store.postFrame(view, { type: 'stopRun' })}
-          dismiss={() => void store.postFrame(view, { type: 'dismissRun' })} />}
-        {!boxTaken && <Composer lang={lang} draft={draft} error={state.sendError} edit={fill}
-          disabled={blocked || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
+          dismiss={() => void store.postFrame(view, { type: 'dismissRun' })} />)}
+        {!locked && yammy}
+        {viewOnly(!boxTaken && <Composer lang={lang} draft={draft} error={pressError('interrupt', 'stopError') ?? sendError} edit={fill}
+          disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => void store.send(view)}
           stop={() => void store.postFrame(view, { type: 'interrupt' })}
-          stopDisabled={blocked || !conversation.active}
+          stopDisabled={blocked || !conversation.active || stopping}
           stopReason={conversation.active ? undefined : t(lang, 'noTurnToStop')}
           images={state.attachments[view.stream] ?? []} preparing={Boolean(state.preparing[view.stream])}
           issue={state.imageIssues[view.stream]}
@@ -127,10 +152,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           removeImage={(index) => store.removeImage(view.stream, index)}
           tools={<VoiceToggle lang={lang} {...voice} unavailable={voiceUnavailable} statusId={voiceStatusId} />}
           status={<VoiceStatus lang={lang} {...voice} unavailable={voiceUnavailable} id={voiceStatusId} />}
-          statusShown={Boolean(voiceUnavailable) || voice.failed || voice.phase !== 'off'} />}
+          statusShown={Boolean(voiceUnavailable) || voice.failed || voice.phase !== 'off'} />)}
       </motion.div>
-      {sheet && <SettingSheet lang={lang} sheet={sheet} edit={store.editSheet}
-        save={() => void store.saveSheet()} close={store.closeSheet} />}
+      {viewOnly(sheet && <SettingSheet lang={lang} sheet={sheet} edit={store.editSheet}
+        save={() => void store.saveSheet()} close={store.closeSheet} />)}
     </>
   );
 }

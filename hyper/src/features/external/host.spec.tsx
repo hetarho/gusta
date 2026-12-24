@@ -203,3 +203,20 @@ it('keeps the token nowhere after a connect', async () => {
   expect(JSON.stringify(app.setItem.mock.calls)).not.toContain(TOKEN);
   expect(app.section().parentElement!.innerHTML).not.toContain(TOKEN);
 });
+
+it('shows a host connection in progress until refusal', async () => {
+  app = await open();
+  await app.click('Connect a host name');
+  await app.type('host', 'remote.example.com');
+  await app.type('token', TOKEN);
+  let reject!: (error: Error) => void;
+  app.post.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await app.click('Connect');
+  const pending = app.dialog()!.querySelector<HTMLButtonElement>('[aria-busy="true"]')!;
+  expect(pending.disabled).toBe(true);
+  expect(pending.textContent).toContain('In progress');
+  await act(async () => reject(new HttpError(409, { error: 'Host unavailable.' })));
+  expect(app.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Host unavailable.');
+  expect(app.field('host').value).toBe('remote.example.com');
+  expect(app.field('token').value).toBe('');
+});

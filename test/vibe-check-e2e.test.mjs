@@ -7,7 +7,6 @@ import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { readTimings, timingKey } from '../src/check-cache.mjs'
 import { E2ePolicyError, NOTHING_RAN } from '../src/e2e-policy.mjs'
 import { finalizeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
-import { runPhaseGate, phaseFailures } from '../src/loop-phase.mjs'
 
 // A project whose `playwright` is a stand-in on PATH that only records that it ran (and, when told
 // to, prints what a suite prints when its tests run out of time). The policy is judged on the command
@@ -143,21 +142,6 @@ test('at production the final gate runs declared E2E with a hint, and never reru
   assert.deepEqual((await ran()).slice(2), ['suite', 'suite'])
 })
 
-test('a phase gate skips purely E2E commands at every stage and runs a mixed one with a warning', async (t) => {
-  const phase = { tier: 'batch', phase: true, allowFinal: true, heavy: true, host: true }
-  for (const stage of ['beta', 'undeclared', 'production']) {
-    const { check, ran } = await project(t, stage)
-    const skipped = await check(phase, E2E)
-    assert.deepEqual([skipped.ok, skipped.status, skipped.stage, skipped.skipped[0].rule], [true, 'skipped', stage, 'phase'], stage)
-    assert.match(skipped.skipped[0].hint, stage === 'production' ? /^Skipped, not passed: a phase gate never runs E2E \(playwright\), at any product stage\. Fix: move this command to the CI tier/ : /^Skipped, not passed: a phase gate never runs E2E \(playwright\), at any product stage\. Fix: remove it/)
-    assert.deepEqual(await ran(), [])
-    const mixed = `${counted('unit')} && ${E2E}`, whole = await check(phase, mixed)
-    assert.deepEqual([whole.ok, whole.status, whole.warnings[0].rule], [true, undefined, stage === 'production' ? 'phase-mixed' : 'mixed'])
-    if (stage === 'production') assert.match(whole.warnings[0].hint, /^Ran whole, E2E included: .*a phase gate cannot split it\. Fix: split E2E out of/)
-    assert.deepEqual(await ran(), ['unit', 'test'])
-  }
-})
-
 const planned = (tier) => [{ id: 'unit', tier, command: counted('unit') }, { id: 'browser', tier, command: E2E }, { id: 'build', tier, command: counted('build') }]
 
 test('a plan run skips the E2E check with its reason and still runs the others; the skip is no pass', async (t) => {
@@ -218,18 +202,4 @@ test('the shared final gate receives an all-skipped result without failing, and 
   assert.equal(whole.ok, true, JSON.stringify(whole))
   assert.deepEqual([whole.gate.checks[0].status, whole.gate.checks[0].warnings.map(({ rule }) => rule)], [undefined, ['mixed']])
   assert.deepEqual(await mixed.ran(), ['test'])
-})
-
-test('a phase gate that receives only skipped checks fails nothing and repeats nothing', async (t) => {
-  const { root, temporary, env, ran } = await project(t, 'production')
-  const sha = await git(root, 'rev-parse', 'HEAD'), calls = []
-  const gate = (runs) => runPhaseGate({ root, directory: path.join(temporary, `phase-${calls.length}`), sha, runs, deadline: Date.now() + 60000,
-    check: async (extra, command) => { calls.push(command); return runVibeCheck({ tier: 'batch', tag: 'e2e01', host: true, heavy: true, allowFinal: true, phase: true, ...extra, env }, command) } })
-  const result = await gate([{ command: E2E }, { command: 'node --version' }])
-  assert.equal(result.ok, true, JSON.stringify(result))
-  assert.deepEqual(result.round.map(({ checked }) => [checked.ok, checked.status ?? 'ran']), [[true, 'skipped'], [true, 'ran']])
-  assert.deepEqual([phaseFailures(result.round), calls], [[], [E2E, 'node --version']], 'one round: nothing to run again')
-  const none = await gate([{ command: E2E }])
-  assert.deepEqual([none.ok, none.round[0].checked.status, phaseFailures(none.round)], [true, 'skipped', []])
-  assert.deepEqual(await ran(), [])
 })

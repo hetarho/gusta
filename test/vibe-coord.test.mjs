@@ -8,10 +8,12 @@ import { vibePush, vibeTask } from './helpers/unit-policy.mjs'
 import { fileURLToPath } from 'node:url'
 import { vibeStatus, vibeSync, vibeClaim, vibeBeat, vibeCheckpoint, vibePreflight } from '../src/vibe.mjs'
 
-import { sessionActivity } from '../src/vibe-coord.mjs'
+import { coordFor, sessionActivity } from '../src/vibe-coord.mjs'
 import { vibeInbox, vibeLog } from '../src/vibe-inbox.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
+import { publishSessionBranch } from '../src/session-publish.mjs'
 import { readSessions, ClaimError } from '../src/coord-doc.mjs'
 import { upsertActive } from '../src/state-doc.mjs'
 import { fixture, machines, git, execute } from './helpers/vibe-fixture.mjs'
@@ -27,6 +29,19 @@ const edit = async (file, change) => writeFile(file, change(await readFile(file,
 const finish = (content) => content.replace(/- \[ \]/g, '- [v]').replace(/## result\n*$/, '## result\n- outcome: works\n- at: -\n- verified: unit tests\n- limits: -\n')
 const refused = (expected) => (error) => error instanceof ClaimError && Object.entries(expected).every(([key, value]) => error[key] === value)
 const record = (root) => path.join(root, '.git/gusta/v1/coord.json')
+
+test('integration is refused as a work copy and as a coordination branch', async () => {
+  await assert.rejects(coordFor({ branches: { land: 'main', integration: 'shared-work', coord: 'shared-work' } }), /integration 포함/)
+  const sent = await publishSessionBranch({ remote: 'origin', branch: 'shared-work', branches: { land: 'main', integration: 'shared-work', coord: 'ledger', sessionPush: true } }, { remote: async () => { throw new Error('unexpected remote call') } })
+  assert.equal(sent.reason, 'not-a-session-branch')
+})
+
+test('a Yammy coordination name cannot coincide with the integration branch', async t => {
+  const { root } = await fixture(t)
+  await vibeSettings({ targetRoot: root, set: ['land=main', 'integration=gusta-yammy-demo-1'] })
+  await git(root, 'checkout', '-qb', 'yammy/demo/1')
+  await assert.rejects(vibeSession({ targetRoot: root }), /Yammy 조정 브랜치/)
+})
 // The remote backoff a failed publish left has run out (REMOTE_BACKOFF_MINUTES later).
 const backoffOver = async (root) => {
   const current = JSON.parse(await readFile(record(root), 'utf8').catch(() => '{}'))

@@ -389,12 +389,18 @@ async function upstreamOf(root, group, commit) {
   return { upstream: `${group.remote ?? 'origin'}/${group.branch}`, landed, ahead: landed && !(await ancestor(root, landed, commit)) ? landed : null }
 }
 
-// Take it into a candidate: STATE merged by section, a done task kept done.
-async function takeUpstream(candidate, context, group, { upstream, ahead }, again) {
+// Take it into a candidate: STATE merged by section, a done task kept done. Both devices write the
+// group's progress record and the caller writes it anew, so it never conflicts. Any other conflict
+// is resolved in the candidate of a sync, never by a plain merge: that one would let the edits of an
+// open task file into the archive that replaced it (ARCH-28).
+async function takeUpstream(candidate, context, group, { upstream, ahead }, { resolveHere = false } = {}) {
   try {
-    await mergeCheckout(candidate, context.root, ['--no-edit', '-m', `Merge ${group.remote ?? 'origin'}/${group.push} into ${group.branch}`], ahead)
+    await mergeCheckout(candidate, context.root, ['--no-edit', '-m', `Merge ${group.remote ?? 'origin'}/${group.push} into ${group.branch}`], ahead,
+      { rewritten: [progressFile(group)], keepConflicts: resolveHere })
   } catch (error) {
-    fail(`${upstream}를 합치다 충돌했습니다. 기획 공간에서 merge해 해결한 뒤 다시 ${again}하세요.`, mergeRefusal(error))
+    const sync = `work sync --work ${group.id} --merge-remote`
+    fail(`${upstream}를 합치다 충돌했습니다. ${error.kept ? `완료된 태스크는 정리해 두었습니다. 후보(${candidate})에서 충돌 파일만 해결해 commit하고, 기획 공간(${group.path})에서 그 커밋을 git merge --ff-only로 받은 뒤 ${sync}를 다시 실행하세요.`
+      : resolveHere ? `원인을 해결한 뒤 ${sync}를 다시 실행하세요.` : `${sync}로 합쳐 해결한 뒤 다시 통합하세요.`}`, mergeRefusal(error))
   }
 }
 
@@ -941,8 +947,7 @@ const archivedReason = (group, attempt, archived) => `${archived.join(', ')}: ${
 // and the gate waits for the group branch to move, as for a candidate it could not prepare.
 async function refuseArchived(candidate, { group, attempt, upstream }) {
   const archived = archivedTasks(await readTaskBoard({ targetRoot: candidate }), unitTasks(attempt))
-  if (archived.length) throw Object.assign(new SkillPackageError(`${archived.join(', ')}: ${upstream}에서 이미 완료·보관된 태스크라 이 단위를 통합하지 않았습니다.`,
-    [`work sync --work ${group.id} --merge-remote로 ${upstream}를 ${group.branch}에 합친 뒤 ${releaseHint(attempt)}`]), { environment: true, reason: 'task-archived' })
+  if (archived.length) throw Object.assign(new SkillPackageError(`${archived.join(', ')}: ${upstream}에서 이미 완료·보관된 태스크라 이 단위를 통합하지 않았습니다. work sync --work ${group.id} --merge-remote로 ${upstream}를 ${group.branch}에 합친 뒤 ${releaseHint(attempt)}`), { environment: true, reason: 'task-archived' })
 }
 
 // Once the group branch itself holds that archive (another unit's integration, a sync or a planning
@@ -1020,7 +1025,7 @@ export async function integrateWork(options, injected = {}) {
     await git(context.cwd, ['worktree', 'add', '--detach', candidate, current.commit])
     // The push branch moved since the last landing: take it in first.
     if (remote.ahead) {
-      await takeUpstream(candidate, context, group, remote, '통합')
+      await takeUpstream(candidate, context, group, remote)
       await refuseArchived(candidate, { group, attempt, upstream: remote.upstream })
     }
     const tasks = current.tasks.map((entry) => entry.task)
@@ -1398,12 +1403,14 @@ export async function workHistory(options) {
     history: history.filter((entry) => !options.task || entry.taskId === options.task || entry.tasks?.includes(options.task)) }
 }
 
+const progressFile = (group) => `spec/work/${group.id}.json`
+
 async function writeProgress(root, group, state, sourceCommit) {
   const board = scopedBoard(await readTaskBoard({ targetRoot: root }), group)
   if (!board.ok || board.warnings.length) fail('진행 기록을 저장할 태스크/STATE가 올바르지 않습니다.', [...board.errors, ...board.warnings])
   board.commit = sourceCommit
   const snapshot = progressSnapshot(state.groups[group.id], board, state)
-  const file = `spec/work/${group.id}.json`
+  const file = progressFile(group)
   await mkdir(path.join(root, 'spec/work'), { recursive: true })
   await writeFile(path.join(root, file), `${JSON.stringify(snapshot, null, 2)}\n`)
   const stateFile = path.join(root, 'spec/STATE.md')
@@ -1413,8 +1420,7 @@ async function writeProgress(root, group, state, sourceCommit) {
 
 // Export a checkpoint through an isolated candidate, just like task integration.
 // Workers never write STATE, and a dirty planning checkout is never overwritten.
-// mergeRemote: take in the group branch another device published first. A person's plain `git merge`
-// would let the edits of an open task file into the archive that replaced it (ARCH-28).
+// mergeRemote: take in the group branch another device published first (takeUpstream).
 export async function syncWork(options) {
   const context = await repository(options)
   const token = randomUUID()
@@ -1440,7 +1446,7 @@ export async function syncWork(options) {
     await git(context.cwd, ['worktree', 'add', '--detach', candidate, commit])
     const remote = options.mergeRemote ? await upstreamOf(context.cwd, group, commit) : null
     if (remote && !remote.landed) fail(group.push ? `${remote.upstream}를 가져오지 못했습니다. 원격 연결과 브랜치를 확인하세요.` : '발행 브랜치(--push)가 없는 묶음이라 합칠 원격 브랜치가 없습니다.')
-    if (remote?.ahead) await takeUpstream(candidate, context, group, remote, 'sync')
+    if (remote?.ahead) await takeUpstream(candidate, context, group, remote, { resolveHere: true })
     const specBefore = await lintSpec({ targetRoot: candidate })
     const file = await writeProgress(candidate, group, await readRuntime(context.root), commit)
     const specWarnings = await specGate(candidate, specBefore, '진행 기록 후보의 spec 검증에 실패했습니다.')

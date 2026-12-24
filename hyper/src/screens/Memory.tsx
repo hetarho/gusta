@@ -17,6 +17,7 @@ export function Memory({ lang, entries, failure, online, load, remove }: {
   load: () => void; remove: (id: string) => Promise<Answer>;
 }) {
   const [asked, setAsked] = useState<MemoryEntry | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => { if (online) load(); }, [online, load]);
 
   return (
@@ -39,7 +40,7 @@ export function Memory({ lang, entries, failure, online, load, remove }: {
             {!rows.length && <p className="chat-card text-muted">{t(lang, 'memoryEmpty')}</p>}
             <ul>
               {rows.map((entry) => (
-                <li className="chat-card" key={entry.id}>
+                <li className={`chat-card${removing === entry.id ? ' opacity-50' : ''}`} key={entry.id}>
                   <details>
                     <summary className="min-h-(--size-target) cursor-pointer py-2">
                       <strong>{entry.title}</strong>
@@ -59,7 +60,10 @@ export function Memory({ lang, entries, failure, online, load, remove }: {
       })}
       {asked && (
         <ConfirmSheet lang={lang} title={asked.title} question={t(lang, 'memoryDeleteQuestion')} action={t(lang, 'delete')}
-          online={online} confirm={() => remove(asked.id)} close={() => setAsked(null)} />
+          online={online} confirm={async () => {
+            setRemoving(asked.id);
+            try { return await remove(asked.id); } finally { setRemoving(null); }
+          }} close={() => setAsked(null)} />
       )}
     </div>
   );

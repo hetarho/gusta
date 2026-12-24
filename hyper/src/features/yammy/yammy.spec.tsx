@@ -35,9 +35,7 @@ const type = (value: string) => act(async () => {
   field.dispatchEvent(new Event('input', { bubbles: true }));
 });
 const header = () => app!.host.querySelector('.conversation-heading')!;
-// The header's own buttons: the title's line also presses, and opens the model sheet (HYPER-38).
-const headerButtons = () => [...header().querySelectorAll('button:not([aria-haspopup])')] as HTMLButtonElement[];
-const button = () => headerButtons()[1]!;
+const button = () => app!.host.querySelector<HTMLButtonElement>('.yammy-button')!;
 const description = () => document.getElementById(button().getAttribute('aria-describedby') ?? '')?.textContent;
 const frames = () => app!.frames() as { type: string; request?: number; text?: string }[];
 
@@ -58,21 +56,18 @@ async function openSheet(result?: Record<string, unknown>) {
   await reply(result);
 }
 
-it('has a text button before the new-conversation icon in each view of a room and nowhere else', async () => {
-  await open({ answers: { '/api/owner/screens': { screens: [{ id: 'own', title: 'Own screen', definition: {} }] } } });
-  for (const tab of ['Chat', 'Previews', 'Report']) {
+it('shows the line only in the room chat above the composer', async () => {
+  await open();
+  expect(button().textContent).toBe('Start Yammy');
+  expect(description()).toBe('Improves the project for the hours you set');
+  expect(button().closest('.chat-input')?.querySelector('.composer')).not.toBeNull();
+  expect(header().textContent).not.toContain('Yammy');
+  for (const tab of ['Previews', 'Report']) {
     await app!.click(tab);
-    const found = headerButtons();
-    expect(found.map((entry) => entry.getAttribute('aria-label') ?? entry.textContent), tab)
-      .toEqual(['Back to rooms', 'Yammy', 'New conversation']);
+    expect(app!.host.querySelector('.yammy-button')).toBeNull();
   }
-  for (const view of [{ stream: 'lobby' }, { stream: 'accounts', screen: 'accounts' as const },
-    { stream: 'settings', screen: 'settings' as const },
-    { stream: 'screen:own', screen: 'owner' as const, screenId: 'own' }]) {
-    await app!.open(view);
-    expect(header()).not.toBeNull();
-    expect([...header().querySelectorAll('button')].map((entry) => entry.textContent), view.stream).not.toContain('Yammy');
-  }
+  await app!.open({ stream: 'lobby' });
+  expect(app!.host.querySelector('.yammy-button')).toBeNull();
 });
 
 it('asks the room for its setup and offers its hours, scopes and an empty text', async () => {
@@ -120,7 +115,26 @@ it.each([
   expect(app!.store.getState().drafts[roomView.stream]).toBe('a draft');
 });
 
-it('keeps the sheet with the reason and the choices when the send is refused', async () => {
+const sending = () => [...app!.host.querySelectorAll('.owner-message')]
+  .filter((message) => message.querySelector('.waiting-mark')).map((message) => message.textContent);
+
+it.each([
+  ['on a trusted device', {}],
+  ['in an external session', { answers: { '/api/session':
+    { plane: 'external', state: 'active', projects: 'all', lobby: false, minutes: 30, language: 'en' } } }],
+])('closes the sheet and shows the message on its way before the server answers %s', async (name, options) => {
+  await open(options);
+  await press(button());
+  if (!name.endsWith('session')) await reply();
+  app!.post.mockImplementationOnce(() => new Promise(() => {}));
+  await press(inDialog('Start'));
+  expect(dialog()).toBeNull();
+  expect(sending()).toEqual([expect.stringContaining('/gusta-yammy')]);
+  // No second run is started beside the one on its way.
+  expect(button().getAttribute('aria-disabled')).toBe('true');
+});
+
+it('opens the sheet again with the reason and the choices when the send is refused', async () => {
   await open();
   await openSheet();
   await pick('4 h');
@@ -129,15 +143,58 @@ it('keeps the sheet with the reason and the choices when the send is refused', a
   app!.post.mockRejectedValueOnce(new HttpError(409, { state: 'idle', status: 'The engine is closing.' }));
   await press(inDialog('Start'));
   expect(alert()).toBe('The engine is closing.');
+  expect(sending()).toEqual([]);
+  expect(app!.store.getState().drafts[roomView.stream] ?? '').toBe('');
   expect(radios().map(({ checked }) => checked)).toEqual(['4 h', 'Product']);
   expect(dialog()!.querySelector('textarea')!.value).toBe('speed');
   expect(app!.store.getState().sendError).toBe(false);
 
+  // Without an answer the message keeps its mark: the conversation from the server decides.
   app!.post.mockRejectedValueOnce(new Error('offline'));
   await press(inDialog('Start'));
-  expect(alert()).toBe('Could not send the message. Try again.');
-  await press(inDialog('Start'));
   expect(dialog()).toBeNull();
+  expect(sending()).toHaveLength(1);
+  await app!.frame({ type: 'start', text: '/gusta-yammy 4h level:product\nspeed' });
+  expect(sending()).toEqual([]);
+});
+
+it.each([
+  ['while', false],
+  ['before', true],
+])('keeps a refused run for its room when it is refused %s another room opens its sheet', async (_when, refusedFirst) => {
+  const other = { id: 'other', name: 'Other project', stream: 'room:other' };
+  await open({ rooms: [roomView, other].map(({ id, name }) => ({ id, name, state: 'idle', status: '' })) });
+  await openSheet();
+  await pick('4 h');
+  await pick('Product');
+  await type('speed');
+  let refuse!: () => void;
+  app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+    refuse = () => reject(new HttpError(409, { state: 'idle', status: 'The engine is closing.' }));
+  }));
+  await press(inDialog('Start'));
+  await app!.open(other);
+  if (refusedFirst) await act(async () => refuse());
+  expect(dialog()).toBeNull();
+
+  await press(button());
+  const request = frames().findLast((frame) => frame.type === 'setup')!.request!;
+  await app!.frame({ type: 'setup', request, result: { levels: LEVELS, yammyLevel: 'quality', yammyHours: '2' } }, other.stream);
+  await type('the other focus');
+  if (!refusedFirst) await act(async () => refuse());
+  // The other room's sheet keeps what the owner is typing and shows no foreign reason.
+  expect(alert()).toBeUndefined();
+  expect(radios().map(({ checked }) => checked)).toEqual(['2 h', 'Quality']);
+  expect(dialog()!.querySelector('textarea')!.value).toBe('the other focus');
+
+  await app!.open();
+  expect(alert()).toBe('The engine is closing.');
+  expect(radios().map(({ checked }) => checked)).toEqual(['4 h', 'Product']);
+  expect(dialog()!.querySelector('textarea')!.value).toBe('speed');
+  // The reason stands in the sheet only, and closing the sheet ends it.
+  expect(app!.store.getState().messageErrors[roomView.stream]).toBe(false);
+  await press(inDialog('Cancel'));
+  expect(app!.store.getState().yammy).toEqual({});
 });
 
 it.each([
@@ -169,22 +226,25 @@ it('shows the reason when the request cannot be posted or no reply arrives', asy
   expect(buttons()).toEqual(['Close']);
 });
 
-it.each([
-  ['a turn', () => app!.frame({ type: 'start', text: 'work' })],
-  ['a run', () => app!.frame({ type: 'run', state: 'working', status: { step: 'exploring' } })],
-])('is dimmed while %s works, gives the reason on a press and sends nothing', async (_name, work) => {
+it('is dimmed during a turn and sends nothing on a press', async () => {
   await open();
   // A server that keeps messages waiting still starts no run beside the working one.
   await app!.frame({ type: 'ready', waiting: true });
-  await work();
+  await app!.frame({ type: 'start', text: 'work' });
   expect(button().getAttribute('aria-disabled')).toBe('true');
   expect(description()).toBe(BUSY);
   await press(button());
-  expect(dialog()!.textContent).toContain(BUSY);
-  expect(buttons()).toEqual(['Close']);
-  await press(inDialog('Close'));
   expect(dialog()).toBeNull();
   expect(frames().filter(({ type }) => type === 'setup' || type === 'send')).toEqual([]);
+});
+
+
+it('replaces the line with the run band while a run works', async () => {
+  await open();
+  await app!.frame({ type: 'ready', waiting: true });
+  await app!.frame({ type: 'run', state: 'working', status: { step: 'exploring' } });
+  expect(app!.host.querySelector('.yammy-button')).toBeNull();
+  expect(app!.host.querySelector('.run-band')).not.toBeNull();
 });
 
 it('cannot start from an open sheet once the room works', async () => {
@@ -193,7 +253,7 @@ it('cannot start from an open sheet once the room works', async () => {
   await app!.frame({ type: 'start', text: 'work' });
   expect(dialog()!.textContent).toContain(BUSY);
   expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(true);
-  await act(async () => app!.store.startYammy({ hours: 1, level: 'quality', text: '' }));
+  await act(async () => app!.store.startYammy(roomView, { hours: 1, level: 'quality', text: '' }));
   expect(frames().map(({ type }) => type)).toEqual(['setup']);
 });
 
@@ -202,8 +262,7 @@ it('starts none on the dev instance', async () => {
   expect(button().getAttribute('aria-disabled')).toBe('true');
   expect(description()).toContain('Dev:');
   await press(button());
-  expect(dialog()!.textContent).toContain('Dev:');
-  expect(buttons()).toEqual(['Close']);
+  expect(dialog()).toBeNull();
   expect(app!.post).not.toHaveBeenCalled();
 });
 
@@ -214,7 +273,7 @@ it('disables Start offline and closes with the room', async () => {
   expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(true);
   await app!.open(null);
   expect(dialog()).toBeNull();
-  expect(app!.store.getState().yammy).toBeNull();
+  expect(app!.store.getState().yammy).toEqual({});
 });
 
 it('uses the Korean names of the agents sheet', async () => {

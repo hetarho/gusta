@@ -85,6 +85,11 @@ test('an authority branch with other files is refused without changing the remot
   assert.match(await git(context.root, 'ls-remote', '--heads', 'origin', 'session-ledger-integration'), new RegExp(`^${head}`))
 })
 
+test('the shared record refuses the name of the integration branch', async (t) => {
+  const { contexts: [context] } = await setup(t)
+  await assert.rejects(openIntegration({ ...context, branches: { ...context.branches, integration: 'session-ledger-integration' } }), /session-ledger-integration|충돌/)
+})
+
 test('candidate combines exact announced heads; a later branch tip is not substituted', async (t) => {
   const { stores: [first, second], contexts } = await setup(t)
   await first.ready({ tag: 'aaaa' }); await second.ready({ tag: 'bbbb' })

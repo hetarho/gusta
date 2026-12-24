@@ -10,9 +10,19 @@ import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { abStart, abStop } from '../src/vibe-ab.mjs'
 import { vibeIntegration } from '../src/integration-run.mjs'
+import { finishChoices } from '../src/choice-finish.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const act = (targetRoot, action = 'list', group, selected) => choices({ targetRoot, action, id: group?.id, revision: group?.revision, selected })
+
+test('finishing a choice refuses the integration branch before deleting anything', async t => {
+  const { root, temporary } = await fixture(t, 0)
+  const file = path.join(temporary, 'review.json')
+  await writeFile(file, JSON.stringify({ land: 'main', selected: ['one'] }))
+  const ctx = { root, t: english => english, branches: { land: 'main', integration: 'shared-work', coord: 'ledger' }, settings: { values: { 'prune-branches': true } } }
+  await assert.rejects(finishChoices(ctx, { data: { selected: ['one'], options: [{ id: 'one', branch: 'shared-work' }] }, tip: 'tip' }, file), /Keep these copies/)
+  assert.ok(await readFile(file))
+})
 
 async function setup(t, shared = true) {
   const { temporary, root } = await fixture(t, 0)

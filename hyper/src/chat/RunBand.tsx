@@ -1,8 +1,11 @@
 import type { Run } from './reduce';
 import { clockLabel, t, type Language } from '../i18n/strings';
 
-export function RunBand({ lang, run, disabled, stop, dismiss }: {
-  lang: Language; run?: Run; disabled: boolean; stop: () => void; dismiss: () => void;
+export function RunBand({ lang, run, disabled, stopping, error, stop, dismiss }: {
+  lang: Language; run?: Run; disabled: boolean; stopping: boolean;
+  /** Why the last Stop or Close was taken back. */
+  error?: string;
+  stop: () => void; dismiss: () => void;
 }) {
   const { status, unreadable, stopFailed } = run ?? {};
   const deadline = new Date(status?.deadline ?? NaN);
@@ -11,7 +14,7 @@ export function RunBand({ lang, run, disabled, stop, dismiss }: {
   return (
     <div className="run-band">
       <div role="status">
-        <strong>{t(lang, 'locked')}</strong>
+        <strong>{t(lang, stopping ? 'stopping' : 'locked')}</strong>
         <p>{unreadable ? unreadable.reason : [
           until && `${t(lang, 'deadline')} ${until}`,
           status?.step,
@@ -19,10 +22,11 @@ export function RunBand({ lang, run, disabled, stop, dismiss }: {
           typeof status?.held === 'number' && `${t(lang, 'held')} ${status.held}`,
         ].filter(Boolean).join(' · ')}</p>
       </div>
+      {error && <div className="error" role="alert">{error}</div>}
       <div className="chat-actions">
         {/* A run that cannot be read or stopped must not hold the room. Closing stops nothing (ARCH-13). */}
         {(unreadable || stopFailed) && <button type="button" disabled={disabled} onClick={dismiss}>{t(lang, 'close')}</button>}
-        <button type="button" className="primary" disabled={disabled} onClick={stop}>{t(lang, 'stop')}</button>
+        <button type="button" className="primary" disabled={disabled || stopping} onClick={stop}>{t(lang, 'stop')}</button>
       </div>
     </div>
   );

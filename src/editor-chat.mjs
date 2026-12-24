@@ -114,11 +114,12 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
   send({ type: 'history', ...viewed(initial) })
   // Frames: `run` { state: 'working', status } or, when it cannot be read, { state: 'working', unreadable: { reason } },
-  // both with `stopFailed: true` after a failed Stop. Then { state: 'ended', summary } or, closed by the owner, { state: 'dismissed' }.
+  // both with `stopFailed: true` and, when known, `stopReason` after a failed Stop.
+  // Then { state: 'ended', summary } or, closed by the owner, { state: 'dismissed' }.
   function runEvent() {
     if (!run) return
-    const { state, status = null, unreadable, stopFailed, summary } = run
-    send({ type: 'run', state, ...(locked() ? { ...(unreadable ? { unreadable } : { status }), ...(stopFailed ? { stopFailed } : {}) } : { summary }) })
+    const { state, status = null, unreadable, stopFailed, stopReason, summary } = run
+    send({ type: 'run', state, ...(locked() ? { ...(unreadable ? { unreadable } : { status }), ...(stopFailed ? { stopFailed, ...(stopReason ? { stopReason } : {}) } : {}) } : { summary }) })
   }
   // Reads a working run once and says whether it changed. `seen`: the coordinator finished its
   // turn knowing the run had ended, so the result is not carried to it again.
@@ -159,8 +160,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       await yammy.stopRun({ root, tag, works })
       current.stopFailed = false
     } catch (error) {
-      current.stopFailed = true
       const reason = await failureReason(error, { root, env })
+      current.stopFailed = true
+      current.stopReason = reason
       send({ type: 'notice', text: reason ? t(`Could not stop the Yammy run: ${reason}`, `Yammy 실행을 중단하지 못했습니다: ${reason}`)
         : t('Could not stop the Yammy run. Try Stop again.', 'Yammy 실행을 중단하지 못했습니다. 다시 중단하세요.') })
     }

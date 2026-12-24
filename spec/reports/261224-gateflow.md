@@ -16,6 +16,17 @@ gusta-kind: report
 - task T204: completed · claude/opus@medium → codex/gpt-6.1-terra@max (ce1424f84480)
 - task T270: completed · claude (8abb3352693a)
 - task T220: completed · claude/opus@medium (9f2707a5f4bb)
+- task T272: completed · claude (ed7fd37c1587)
+- task T274: completed · claude (03ee5c8d1687)
+- task T236: completed · claude[default]/opus@medium (a4cd3012e72c)
+- task T283: completed · claude[default]/opus@high (7fed6a816ed5)
+- task T284: completed · claude[default]/opus@high (1c6126889976)
+- task T237: completed · codex/gpt-6.1-terra@medium (a9c02be26f86)
+- task T239: completed · claude[default]/opus@high (7188bb2e9a35)
+- task T287: completed · claude[default]/opus@high (387c2dd0ec01)
+- task T288: completed · claude[default]/opus@high (2b999101ad60)
+- task T240: completed · codex/gpt-6.1-terra@high (d045b1b51ecf)
+- task T241: completed · claude[default]/opus@high (841e738ede81)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -227,6 +238,17 @@ gusta-kind: report
 - 261224 decided HYPER-40 T263: 지난 대화 버튼의 자리 → 탭 줄 끝에 고정하고, 닫은 대화가 답을 기다리거나 읽지 않은 결과가 있으면 표시를 단다 (alt: 헤더에 버튼 추가 | 답이 필요하면 닫은 탭을 다시 열기)
 - 261224 decided T261: 웹 태스크 T261~T265의 선행에 T194 T196 T197 T199를 걸었다: 끝났지만 main에 아직 없다(unlanded). hyuiend 세션이 반영하기 전에는 시작하지 못하고, 이 실행이 그 태스크를 다시 구현하지 않는다 (alt: 그 브랜치를 먼저 병합해 시작)
 - 261224 decided T270: T204 리뷰 수정에서 land 변화 판정의 비교 기준: 공통 조상 하나(리뷰 제안) 대신 가장 가까운 공통 조상 전부와 트리를 비교하도록 정함. 이유: 후보가 원격 기획을 이미 합친 경우 조상이 둘이라 하나만 보면 새 회귀 테스트가 3번 중 1번 실패함. 코드가 달라지는 병합은 spec/ 밖 비교가 따로 막음.
+- 261224 decided T273: T271 리뷰의 index.json 잠금 경합: 추천안대로 버전 간 잠금을 더하지 않고 근거로 답함. 그 잠금은 미배포 커밋 76e7ef58에만 있음. 대안: 지우기 때 index.json도 잠그기
+- 261224 decided T272: 보관된 태스크의 단위를 푸는 절차를 무엇으로 줄까: work sync에 --merge-remote를 더해 발행된 묶음 브랜치를 보관 규칙대로 합치고, 해제는 work release로 명시하게 했다. 대안은 일반 sync가 늘 원격을 합치기(기존 동작이 바뀜), 통합 거절 때 자동 병합·자동 해제(T220이 받아들인 동작과 다름). 되돌리기 쉽다.
+- 261224 decided HYPER-25 T251 T253: 실패·중단된 턴을 모든 Chat에 저장하나 → whole로 연 대화(하이퍼 서버)에만 저장한다. 목록의 제목과 시각이 저장된 모든 턴에서 나와 VS Code에도 저장하면 그 프레임이 달라진다. 서버가 멈추며 dispose()로 끝난 턴은 엔진이 저장하지 않으니 T253이 cut으로 저장한다 (alt: 모든 Chat에 저장하고 VS Code 목록의 제목·시각 변화를 받아들이기)
+- 261224 decided T276: 취향 폴더 0700 확인 범위 → 선택: replace()의 비공개 모드는 그대로 두고 파일 0600만 테스트. 대안: 런타임·전역 폴더를 0700으로 강제. 이유: 잠금이 폴더를 먼저 만들어 이전 코드에서도 umask를 따르며(0027에서 0750), 공유 런타임 폴더를 좁히면 서버의 group 읽기가 깨질 수 있다
+- 261224 decided T236: Remote away while a session opens: chose to open from the commit of the checkout and report the reason (alternative: refuse to open), because a later task boundary takes the branch in. An auto name that another setting uses is refused only at opening, so existing projects keep valid settings.
+- 261224 decided T275: 작업 사본에서 도는 대화의 에이전트 설정을 어디서 읽고 쓰나? 추천안: 에이전트 실행 키(agents, agents-route, agents-models, yammy-level, yammy-hours, permission-mode, headless-mcp)만 프로젝트 폴더에서 읽고 쓰고 나머지 키는 브랜치를 따름. 대안: 모든 키를 프로젝트에서 읽기, 또는 조정자에게 --target을 안내만 하기. 이유: 안내는 빠질 수 있고, 모든 키를 옮기면 브랜치의 설정 커밋이 깨짐
+- 261224 decided T239: What counts as finished for a merge into the integration branch → a loop merges after a unit that completed a task and passed its spec gate, never while a task is doing or waits for its recovery; commits of a parked or waiting task go along with the next finished one (alt: hold every later task until the parked one is done, which would stop all sharing for hours)
+- 261224 decided T239: Which spec errors stop a merge → only those the integration branch does not have already, the rule the check of a task close uses (alt: any error, which lets one old error stop the merges of every session)
+- 261224 decided T287: Whose open review repair or open findings hold a merge into the integration branch → only a session whose reviewed work neither the integration branch nor land holds yet; work a final gate already landed holds nobody (alt: hold every session until the repair is done, which stops all sharing for work already on land)
+- 261224 decided T252: 대화 페이지에 무엇을 싣나 → 저장된 턴과 그 뒤 프레임에 더해 아직 유효한 프레임(standing: 계획·질문·실행·대기 메시지·마지막 답)을 싣는다 (alt: 저장된 턴과 그 뒤 프레임만). 선택 버튼과 제안은 저장소에 없어 그것만으로는 화면에서 사라진다
+- 261224 decided T241: T241: 마감 관문이 반영될 때 목록에 있지만 아직 일하는 세션(--now)을 landed로 적을까? 선택: 기록을 그대로 둠. 대안: 모두 landed로 적기. 이유: landed로 적으면 일하는 세션으로 세지 않아, 다른 세션이 자기가 마지막이라고 잘못 판단한다. 끝난 세션은 모두 landed가 된다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -240,6 +262,13 @@ gusta-kind: report
 - 261224 parked HYPER-37: T194 반영 뒤 소유자 확인: 휴대폰에서 알림 카드를 양쪽으로 밀어 넘길 때 부드러운지, 페이지 뒤로 가기가 일어나지 않는지, 긴 카드 안에서 세로로 잘 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked T188: T188: review findings remain after 2 fix rounds (P2 T217 · src/hyper-lobby.mjs:217–220); decide how to proceed
 - 261224 parked HYPER-38: T200 반영 뒤 소유자 확인: Android 휴대폰에서 제목 아래 줄이 엄지로 눌리는지, 머리줄이 버튼들 옆에 잘 들어가는지, 모델을 바꾼 다음 메시지에 그 모델이 대화를 알고 답하는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261224 parked T250: T250: review findings remain after 2 fix rounds (P1 src/conversations.mjs:100); decide how to proceed
+- 261224 parked T220: T220: review findings remain after 2 fix rounds (P2 T274 · src/git-merge.mjs:96–97, 156–167 / src/work-groups.mjs:402); decide how to proceed
+- 261224 parked T277: T277: review findings remain after 2 fix rounds (P2 T280 — 1a971930c9bbe12ed49fe66b4e6204a6bc59cdda); decide how to proceed
+- 261224 parked T278: T278: review findings remain after 2 fix rounds (P2 T282 — 커밋 b1e6b638c217eec0e27b018cb8787c9c631c0a9b 및 작업자 테스트 증거); decide how to proceed
+- 261224 parked T236: T236: review findings remain after 2 fix rounds (P2 T284 — review evidence); decide how to proceed
+- 261224 parked T275: T275: review findings remain after 2 fix rounds (P2 T286 — 검토 근거); decide how to proceed
+- 261224 parked T239: T239: review findings remain after 2 fix rounds (P2 T288 검토 근거); decide how to proceed
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
@@ -256,6 +285,20 @@ gusta-kind: report
 - phase gate 1 824b7939: pass (-)
 - review T270 (unit 5): approved by codex, 2 findings
 - review T220 (unit 6): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T272
+- review T272 (unit 7): changes_requested by codex, 3 findings → T274
+- phase gate 2 b7ec96a2: pass (-)
+- review T274 (unit 8): changes_requested by codex, 2 findings → parked
+- review T236 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T283
+- review T283 (unit 2): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T284
+- review T284 (unit 3): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T237 (unit 4): approved by claude[default]/haiku@max, 1 findings
+- phase gate 1 ee20c527: pass (-)
+- review T239 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T287
+- review T287 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T288
+- review T288 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T240 (unit 8): approved by claude[default]/sonnet@high, 3 findings
+- phase gate 2 3af6f9b8: pass (-)
+- review T241 (unit 9): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T290
 
 ## next
 - loop stopped: stop-file

@@ -76,16 +76,16 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
   if (!checks.length) throw new SkillPackageError(`검사 계획에 ${scope.TIER} 단계의 검사가 없습니다.`)
   const label = plan ? `verification-plan:${plan.source}#${scope.TIER}` : command
   // E2E policy (e2e-policy.mjs), judged on the command text before anything runs — the lowest point
-  // every caller shares (a session's own check, a phase gate, the final gate, group verify).
+  // every caller shares (a session's own check, the final gate, group verify).
   // refuse: outside the final gate. Thrown like the other refusals here, so it records no failed
   //   check and no timing and leaves every cached pass alone. A plan containing a refused check
   //   is refused before its first command, even with --allow-final.
-  // skip: a purely E2E check of the final gate before production, or of a phase gate at any stage.
+  // skip: a purely E2E check of the final gate before production.
   //   Recorded with its reason; never a pass, a cached pass or a timing sample.
   // run: a command that mixes E2E with other work, or declared E2E at production. It runs once (no
   //   timeout-only rerun) and the result carries a warning that names the fix.
   const policy = await (injected.e2ePolicy ?? readE2ePolicy)(root)
-  const verdicts = checks.map((check) => judgeE2e(check.command, { stage: policy.stage, scripts: policy.scripts, tier: scope.TIER, heavy: Boolean(options.heavy), phase: options.phase === true }))
+  const verdicts = checks.map((check) => judgeE2e(check.command, { stage: policy.stage, scripts: policy.scripts, tier: scope.TIER, heavy: Boolean(options.heavy) }))
   const unrun = (index) => Boolean(verdicts[index]) && verdicts[index].action !== 'run'
   const refused = verdicts.find((verdict) => verdict?.action === 'refuse')
   if (refused) throw new E2ePolicyError(refused)
@@ -176,8 +176,7 @@ export async function runVibeCheck(options = {}, command, injected = {}) {
         return { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok, failure: !ok && inspect && !stale ? failureKind(ran.evidence) : null }
       }
       let run = await attempt(remaining), flaky = null, reran = false
-      // A loop's phase gate runs beside units: its samples never size the closing reserve.
-      if ((final || (scope.TIER === 'task' && !e2e)) && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? options.phase ? 'phase' : 'final' : 'task', check.command), run.ms)
+      if ((final || (scope.TIER === 'task' && !e2e)) && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? 'final' : 'task', check.command), run.ms)
       // Tests that only ran out of time (load, not a failed assertion) get one more run of the
       // command, alone under this lock: the project may narrow it by GUSTA_RERUN/GUSTA_FAILED_TESTS.
       // A pass there is the candidate's result, recorded flaky; a second failure stands. A command
