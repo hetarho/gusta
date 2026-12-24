@@ -52,7 +52,6 @@ gusta-registered: true
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
-| T204 | Publish planning while a final check runs | ARCH | T203 T218 T219 | doing@261224.gateflow |
 | T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 
@@ -68,6 +67,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T191
 - gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
 - gusta-implement-task T190
