@@ -379,6 +379,22 @@
       "at": "2026-12-24T04:54:57.183Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "680b0185e7773c7b0d59b6f2": {
+      "id": "680b0185e7773c7b0d59b6f2",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "vpsguide",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-vpsguide-bb8460cc",
+      "head": "877cdcefc785f8406e4001aeb5b7890f08f63cf6",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-24T05:02:42.975Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
