@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "tag": "chatux",
+  "branch": "gusta-session-start-chatux-648df014",
+  "host": "srv2298706",
+  "report": "spec/reports/261224-chatux.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T167",
+    "T168",
+    "T169",
+    "T170",
+    "T171",
+    "T172",
+    "T173",
+    "T174"
+  ],
+  "request": {
+    "digest": "2c07ed3e641096c2",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
