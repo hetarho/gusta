@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Answer } from '../../api/accounts';
 import { fill, t, type Language } from '../../i18n/strings';
 import { kindName } from './kinds';
+import { PendingButton } from '../../ui/PendingButton';
 
 export type WithdrawRights = (project: string, kind: string) => Promise<Answer>;
 
@@ -33,8 +34,8 @@ export function AlwaysAllowed({ lang, project, kinds, marked, online, withdraw }
           <li className="chat-card" key={kind}>
             <p>{kindName(lang, kind)}</p>
             <div className="chat-actions">
-              <button type="button" aria-label={`${t(lang, 'withdraw')} ${kindName(lang, kind)}`}
-                disabled={!online || sending !== null} onClick={() => void send(kind)}>{t(lang, 'withdraw')}</button>
+              <PendingButton lang={lang} pending={sending === kind} type="button" aria-label={`${t(lang, 'withdraw')} ${kindName(lang, kind)}`}
+                disabled={!online || sending !== null} onClick={() => void send(kind)}>{t(lang, 'withdraw')}</PendingButton>
             </div>
           </li>
         ))}

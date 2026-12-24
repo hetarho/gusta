@@ -48,7 +48,7 @@ async function open({ failing = false, session = { paired: true, language: 'en' 
   await act(async () => root.render(<App store={store} />));
   await act(async () => store.navigate({ id: project, stream: `room:${project}` }));
   const button = (name: string) => [...host.querySelectorAll('button')]
-    .find((element) => element.getAttribute('aria-label') === name || element.textContent === name)!;
+    .find((element) => element.getAttribute('aria-label') === name || element.querySelector('.pending-button-label')?.textContent === name || element.textContent === name)!;
   let id = 0;
   return {
     host, post, del, button,
@@ -101,6 +101,8 @@ it.each([
   app.post.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   await app.click(name);
   expect(actions.map((label) => app.button(label).disabled)).toEqual([true, true, true]);
+  expect(app.button(name).getAttribute('aria-busy')).toBe('true');
+  expect(app.button(name).querySelector('[role=status]')?.textContent).toContain('In progress');
   await app.click(name);
   expect(app.post).toHaveBeenCalledExactlyOnceWith(`${list}/r1`, body);
 
@@ -165,6 +167,7 @@ it('withdraws an always-allowed kind once the server confirms', async () => {
   await app.click('Withdraw Containers');
   expect(app.del).toHaveBeenLastCalledWith(`${list}/always/containers`);
   expect(line.querySelectorAll('li')).toHaveLength(2);
+  expect(app.button('Withdraw Containers').getAttribute('aria-busy')).toBe('true');
   server = { requests: [], always: ['network-port'] };
   await act(async () => finish({}));
   expect([...line.querySelectorAll('li p')].map((kind) => kind.textContent)).toEqual(['Network port']);

@@ -192,6 +192,14 @@
   .sign-in-state[data-state="in"] { @apply rounded border border-positive bg-positive px-1 font-semibold text-on-accent; }
   .sign-in-state[data-state="out"] { @apply rounded border border-warning px-1 font-semibold text-warning; }
   .sign-in-state[data-state="unknown"] { @apply text-muted; }
+  .pending-button-label, .pending-button-progress { grid-area: 1 / 1; }
+  .chat-actions .pending-button-label[aria-hidden="true"] { visibility: hidden; }
+  .chat-actions button:has(.pending-button-label) { display: inline-grid; align-items: center; }
+  .pending-button-mark { display: inline-block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .pending-button-mark { animation: pending-spin 1s linear infinite; }
+  }
+  @keyframes pending-spin { to { transform: rotate(360deg); } }
   .chat-actions { @apply flex flex-wrap gap-2; }
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }
