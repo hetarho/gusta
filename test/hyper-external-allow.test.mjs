@@ -17,6 +17,7 @@ const REFUSED = [
   'accounts', 'addAccount', 'removeAccount', 'signIn', 'signInState', 'signInInput', 'signInCancel', 'answerRights', 'withdrawRights',
   'external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions',
   'externalHost', 'connectExternalHost', 'disconnectExternalHost',
+  'push', 'subscribePush', 'unsubscribePush',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
@@ -87,7 +88,7 @@ test('a decision passes only for a known proposal', () => {
 const request = (project, state) => ({ id: `${project}-${state}`, project, kind: 'other', reason: 'why', at: 'T', state })
 const secret = { answer: 'always', words: 'secret', result: 'secret' }
 const noticeData = (kind, id = 'a') => ({
-  project: id && { id, name: id, root: '/secret' }, kind, summary: 's', links: { room: `/rooms/${id}`, previews: ['u'], accounts: true }, at: 'T',
+  project: id && { id, name: id, root: '/secret' }, kind, summary: 's', links: { room: `/rooms/${id}`, previews: ['u'], accounts: true }, at: 'T', alert: 'question',
 })
 const shownNotice = kind => ({ project: { id: 'a', name: 'a' }, kind, summary: 's', links: { room: '/rooms/a', previews: ['u'] }, at: 'T' })
 const event = (stream, kind, data, id = 1) => ({ id, at: 'T', stream, kind, data })

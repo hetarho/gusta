@@ -41,7 +41,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
+| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | doing@261224.pushntf |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
 | T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
