@@ -73,20 +73,22 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
   );
 }
 
-export function Tabs({ state, stream, show, close, dismissTab, dismissNew, end }: {
+export function Tabs({ state, stream, show, close, dismissTab, dismissNew, end, readOnly }: {
   state: State; stream: string; show: (id: string) => void;
   /** None where a tab may not be closed. */
   close?: (id: string) => void;
   dismissTab: () => void; dismissNew: () => void;
   /** Stays at the end of the line while the tabs scroll. */
   end?: ReactNode;
+  /** Nothing starts a conversation here: only the server's conversations are tabs. */
+  readOnly?: boolean;
 }) {
   const { lang } = state;
   const line = useRef<HTMLDivElement>(null);
   const left = useRef<Element | null>(null);
   const reduced = Boolean(useReducedMotion());
   const place = state.places[stream];
-  const tabs = openTabs(state, stream);
+  const tabs = openTabs(state, stream).filter(({ id }) => !readOnly || !isTemporary(id));
   const shown = place?.shown;
   const blocked = state.dev || state.connection !== 'online';
   const steadyKey = useSteadyKeys(state, stream);

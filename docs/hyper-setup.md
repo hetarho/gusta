@@ -202,15 +202,16 @@ A session stays open while you use it and ends the chosen time after the last us
 
 ### What it allows and where it stops
 
-In a room in scope you can read the open and past conversations, send a message with images, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and read reports and preview addresses. From outside, a preview address opens only with a connected preview domain.
+In a room in scope you see the tabs and the list of past conversations. You can read them, send a message with images into any of them, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and read reports and preview addresses. The page has no control to close a tab or to choose a model. From outside, a preview address opens only with a connected preview domain.
 
-- **The lobby is read-only.** You see the room list and notices of the rooms in scope, and the lobby's open conversations only if the code allowed it. It takes no message, hand-over or button.
-- **Never from an external session:** accounts and sign-ins; the preview domain and the external host name; server administration and upgrades; adding or removing a project; closing a tab or `/clear`; memory and procedures; your own screens, their buttons and the look; tool, model and language settings; pairing, pairing codes, external codes and the list of external sessions; opening or closing a preview; answering a rights request, withdrawing an always-allowed kind or changing any other permission. The `/config` and `/agents` commands are refused.
-- **Always allow pauses.** Once an external session sends a message, answers a question, chooses on a plan, starts a new conversation or runs Yammy in a room, every rights request of that room waits for a trusted device, also for work you send from there. The pause survives the end of the session and a restart. A new conversation on a trusted device ends it only once the commanded conversations are closed and idle ([Conversations](#conversations)).
+- **The lobby is read-only.** You see the room list with each room's state and the notices of the rooms in scope. The lobby's open conversations appear as tabs only if the code allowed it, without an input box, a list of past ones or a new-conversation button; its closed ones never appear. It takes no message, hand-over or button.
+- **A room out of scope does not exist** for the session: it is in no list, notice, preview or event. Notices about accounts, sign-ins, your screens and the server are not shown either.
+- **Never from an external session:** accounts and sign-ins; the preview domain and the external host name; server administration and upgrades; adding or removing a project; closing a tab or `/clear`; memory and procedures; your own screens, their buttons and the look; tool, model and language settings; pairing, pairing codes, external codes and the list of external sessions; opening or closing a preview; answering a rights request, withdrawing an always-allowed kind or changing any other permission. The `/config` and `/agents` commands are refused. The server refuses all of this itself, not only the page.
+- **Always allow pauses.** Once an external session sends a message, answers a question, chooses on a plan, starts a new conversation or runs Yammy in a room, every rights request of that room waits for a trusted device, also for work you send from there. The external page shows such a request as waiting for a trusted device and cannot answer it. The pause survives the end of the session and a restart. A new conversation on a trusted device ends it only once the commanded conversations are closed and idle; on a trusted device the room shows the mark and how to end it. A commanded conversation keeps its own mark for good, so opening it again or a message into it pauses the room again ([Conversations](#conversations)).
 - **The scope limits the web, not the server.** Every project runs as the one user `gusta-work`, so work started in a room in scope can still reach another project's files. A project added after the approval is out of scope.
 - **Sessions end at a restart** of the server.
 - **The host name is public:** it appears in certificate logs.
-- **Nothing is kept on the external device** but the session's cookie: no draft, offline copy or home-screen install.
+- **Nothing is kept on the external device** but the session's cookie: no draft, last shown tab, read mark, offline copy or home-screen install.
 - **The external page has the default look,** without your colours, typefaces or screens.
 
 ### Check it on first use
@@ -463,15 +464,16 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 #### 할 수 있는 것과 한계
 
-범위 안의 방에서는 열린 대화와 지난 대화 읽기, 이미지를 포함한 메시지 보내기, 질문에 답하기, 계획에서 선택하기, 중지, 새 대화, Yammy 실행, 보고서와 미리보기 주소 보기를 할 수 있습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
+범위 안의 방에는 탭과 지난 대화 목록이 보입니다. 대화를 읽고, 어느 대화에든 이미지를 포함한 메시지를 보내고, 질문에 답하고, 계획에서 선택하고, 중지·새 대화·Yammy 실행을 하고, 보고서와 미리보기 주소를 볼 수 있습니다. 탭을 닫거나 모델을 고르는 버튼은 없습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
 
-- **로비는 읽기 전용입니다.** 범위 안 방의 목록과 알림이 보이고, 로비의 열린 대화는 코드에서 허용한 경우에만 보입니다. 메시지·작업 넘기기·버튼은 받지 않습니다.
-- **외부 세션에서는 절대 할 수 없는 것:** 계정과 로그인, 미리보기 도메인과 외부 호스트 이름, 서버 관리와 업그레이드, 프로젝트 추가·제거, 탭 닫기와 `/clear`, 기억과 절차, 소유자 화면·그 버튼·모습, 도구·모델·언어 설정, 페어링·페어링 코드·외부 코드·외부 세션 목록, 미리보기 열기·닫기, 권한 요청에 답하기·항상 허용 철회·그 밖의 권한 부여와 변경. `/config`와 `/agents` 명령은 거절됩니다.
-- **항상 허용이 멈춥니다.** 외부 세션이 어떤 방에 메시지를 보내거나, 질문에 답하거나, 계획에서 선택하거나, 새 대화를 시작하거나, Yammy를 실행하면 그 방의 모든 권한 요청은 신뢰 기기를 기다립니다. 신뢰 기기에서 보낸 작업도 같습니다. 세션이 끝나거나 서버를 재시작해도 남습니다. 신뢰 기기의 새 대화는 명령받은 대화를 모두 닫고 진행 중인 일이 없을 때만 표시를 끝냅니다([대화](#대화)).
+- **로비는 읽기 전용입니다.** 범위 안 방의 목록과 방마다의 상태, 알림이 보입니다. 로비의 열린 대화는 코드에서 허용한 경우에만 탭으로 보이며, 입력란·지난 대화 목록·새 대화 버튼은 없습니다. 닫은 로비 대화는 보이지 않습니다. 메시지·작업 넘기기·버튼은 받지 않습니다.
+- **범위 밖의 방은 세션에 없는 방입니다.** 목록·알림·미리보기·이벤트 어디에도 나오지 않습니다. 계정·로그인·소유자 화면·서버에 관한 알림도 보이지 않습니다.
+- **외부 세션에서는 절대 할 수 없는 것:** 계정과 로그인, 미리보기 도메인과 외부 호스트 이름, 서버 관리와 업그레이드, 프로젝트 추가·제거, 탭 닫기와 `/clear`, 기억과 절차, 소유자 화면·그 버튼·모습, 도구·모델·언어 설정, 페어링·페어링 코드·외부 코드·외부 세션 목록, 미리보기 열기·닫기, 권한 요청에 답하기·항상 허용 철회·그 밖의 권한 부여와 변경. `/config`와 `/agents` 명령은 거절됩니다. 이 모두는 페이지뿐 아니라 서버가 직접 거절합니다.
+- **항상 허용이 멈춥니다.** 외부 세션이 어떤 방에 메시지를 보내거나, 질문에 답하거나, 계획에서 선택하거나, 새 대화를 시작하거나, Yammy를 실행하면 그 방의 모든 권한 요청은 신뢰 기기를 기다립니다. 신뢰 기기에서 보낸 작업도 같습니다. 외부 페이지에는 그런 요청이 신뢰 기기를 기다리는 것으로 보이며 답할 수 없습니다. 세션이 끝나거나 서버를 재시작해도 남습니다. 신뢰 기기의 새 대화는 명령받은 대화를 모두 닫고 진행 중인 일이 없을 때만 표시를 끝내며, 신뢰 기기의 방에는 표시와 끝내는 방법이 보입니다. 명령받은 대화에는 표시가 계속 남으므로, 다시 열거나 메시지를 보내면 방이 다시 멈춥니다([대화](#대화)).
 - **범위는 웹을 제한할 뿐 서버를 격리하지 않습니다.** 모든 프로젝트가 `gusta-work` 사용자 하나로 실행되므로, 범위 안 방에서 시작한 작업이 다른 프로젝트의 파일에 닿을 수 있습니다. 승인 뒤에 추가한 프로젝트는 범위 밖입니다.
 - **서버를 재시작하면 세션이 끝납니다.**
 - **호스트 이름은 공개됩니다.** 인증서 공개 로그에 남습니다.
-- **외부 기기에는 세션 쿠키만 남습니다.** 초안, 오프라인 사본, 홈 화면 설치가 없습니다.
+- **외부 기기에는 세션 쿠키만 남습니다.** 초안, 마지막에 본 탭, 읽음 표시, 오프라인 사본, 홈 화면 설치가 없습니다.
 - **외부 페이지는 기본 모습입니다.** 내 색·글꼴·화면은 적용되지 않습니다.
 
 #### 처음 쓸 때 확인하기

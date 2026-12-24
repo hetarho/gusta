@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
-import { conversationRoom, shownKey } from './app/places';
+import { conversationRoom, openTabs, shownKey } from './app/places';
 import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
 import { Screen } from './owner/Screen';
@@ -135,6 +135,11 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     }
   }
 
+  // An external session reads only the open tabs of the lobby (HYPER-32): one that was closed gives way to another.
+  const lobbyTabs = external ? openTabs(state, lobbyStream) : [];
+  const lobbyClosed = lobbyTabs.length > 0 && !lobbyTabs.some(({ id }) => id === state.places[lobbyStream]?.shown);
+  useEffect(() => { if (lobbyClosed) store.showConversation(lobbyStream, lobbyTabs.at(-1)!.id); }, [lobbyClosed]);
+
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   // The external page asks for no install (HYPER-31). Its origin never becomes a trusted device's.
@@ -172,16 +177,19 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     if (!hasPanel(view.stream)) turn({ view, times: toChat + 1 });
     void store.newRoomConversation(id);
   }
-  const tabLine = (stream: string) => (
-    <Tabs state={state} stream={stream} show={(id) => store.showConversation(stream, id)}
-      // An external session closes no tab (HYPER-32).
-      close={external ? undefined : (id) => void store.closeConversation(stream, id)}
-      dismissTab={() => store.dismissTabError(stream)} dismissNew={() => store.dismissConversationError(stream)}
-      end={external ? undefined : (
-        <PastConversations state={state} stream={stream} load={(more) => void store.loadPast(stream, more)}
-          show={(id) => store.showConversation(stream, id)} />
-      )} />
-  );
+  function tabLine(stream: string) {
+    // An external session closes no tab, and of the lobby it only reads the open ones (HYPER-32).
+    const readOnly = Boolean(external) && stream === lobbyStream;
+    return (
+      <Tabs state={state} stream={stream} show={(id) => store.showConversation(stream, id)} readOnly={readOnly}
+        close={external ? undefined : (id) => void store.closeConversation(stream, id)}
+        dismissTab={() => store.dismissTabError(stream)} dismissNew={() => store.dismissConversationError(stream)}
+        end={readOnly ? undefined : (
+          <PastConversations state={state} stream={stream} load={(more) => void store.loadPast(stream, more)}
+            show={(id) => store.showConversation(stream, id)} />
+        )} />
+    );
+  }
 
   return (
     <main className="shell">
@@ -291,15 +299,17 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
                     <>
-                      {!external && tabLine(lobbyStream)}
+                      {(!external || external.lobby) && tabLine(lobbyStream)}
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
                       <Lobby lang={lang} notices={state.notices} unread={state.unreadNotices} read={store.readNotice}
                         open={openView} upgrade={external ? undefined : {
                         upgrade, version, dev: state.dev, closed: state.upgradeClosed, refusal: state.upgradeRefusal,
                         starting: state.upgradeStarting, online: state.connection === 'online',
                         start: store.startUpgrade, close: store.closeUpgrade }} />
-                      {external ? (
-                        <LobbyRecord lang={lang} readable={external.lobby} conversation={shownConversation(state, lobbyStream)} />
+                      {external && !external.lobby ? <LobbyRecord lang={lang} readable={false} /> : external ? (
+                        <ConversationPanel state={state} stream={lobbyStream} reading={reading}>
+                          <LobbyRecord lang={lang} readable conversation={shownConversation(state, lobbyStream)} />
+                        </ConversationPanel>
                       ) : viewOnly(<ConversationPanel state={state} stream={lobbyStream} reading={reading}>
                         <Chat store={store} state={state} view={chatView ?? view} speech={speech} secure={secure}
                           reduceMotion={Boolean(reduceMotion)} />
