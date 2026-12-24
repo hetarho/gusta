@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T08:12Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:46Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
-| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T08:13Z | T221 | gusta-session-start-hyui-997f0843 | 65fb7b34aa03 | b85ac88296c521a51610dc11 |
+| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T08:15Z | - | gusta-session-start-hyui-997f0843 | 3c36e626ed0d | b85ac88296c521a51610dc11 |
 | gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T08:14Z | T234 | gusta-session-start-gateflow-94d4e3c7 | 152c9dfbd1fb | 95a6c42d9212d1db20bcfe39 |
 
 ## inbox
@@ -294,8 +294,10 @@ gusta-kind: sessions
 | T197 | hyui | gusta-session-start-hyui-997f0843 | 81ef26672057 | 2026-12-24T08:08Z |
 | T218 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 178a0da47bd6 | 2026-12-24T08:11Z |
 | T198 | hyui | gusta-session-start-hyui-997f0843 | 455e5d9c08f9 | 2026-12-24T08:11Z |
+| T221 | hyui | gusta-session-start-hyui-997f0843 | 3c36e626ed0d | 2026-12-24T08:15Z |
 
 ## log
+- 261224 T221 done
 - 261224 fix hyper lobby: a usage limit leaves the tool and its models to choose from
 - 261224 T188 review P2 fixed: a usage limit of the chosen model keeps the lobby tool (f40a51cc, 8682ee09), reviewed by codex
 - 261224 gusta-update-ssot ARCH start
@@ -315,4 +317,3 @@ gusta-kind: sessions
 - 261224 T188 done
 - 261224 T194 done
 - 261224 T215 done
-- 261224 T201 done
