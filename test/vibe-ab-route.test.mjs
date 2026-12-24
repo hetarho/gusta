@@ -141,7 +141,8 @@ test('two first runs at once take the same combination', async (t) => {
 
 // Sessions that reach their account's limit while they work, as the adapter reports it. out: the accounts
 // that will. An account in it leaves half-done work behind and fails.
-async function limited(t, slug, options) {
+// reset false: the tool names no reset time.
+async function limited(t, slug, { reset = true, ...options } = {}) {
   const made = await compared(t, slug, { accounts: ['default', 'backup'], ...options })
   const out = new Set(), prompts = []
   const execute = async (input) => {
@@ -150,7 +151,7 @@ async function limited(t, slug, options) {
     if (!out.has(account)) return made.deps.execute(input)
     made.seen.push([input.job.role, input.provider, input.model ?? null, input.effort, account])
     await writeFile(path.join(input.job.workspace, 'half.js'), `half by ${account}\n`)
-    throw Object.assign(new Error('claude 실행 실패 (1)'), { details: ['limit reached'], failure: { kind: 'usage-limit', scope: 'tool', tool: 'claude', account, resetAt: new Date(Date.now() + 3600000).toISOString(), message: 'limit reached' } })
+    throw Object.assign(new Error('claude 실행 실패 (1)'), { details: ['limit reached'], failure: { kind: 'usage-limit', scope: 'tool', tool: 'claude', account, ...(reset ? { resetAt: new Date(Date.now() + 3600000).toISOString() } : {}), message: 'limit reached' } })
   }
   const limits = async () => JSON.parse(await readFile(path.join(made.root, '.git/gusta/v1/limits.json'), 'utf8')).entries.map((entry) => `${entry.tool}/${entry.account}`).sort()
   return { ...made, out, prompts, limits, deps: { ...made.deps, execute } }
@@ -227,4 +228,58 @@ test('a tool the person names starts past its limit once and stops when the sess
   out.add('default')
   await assert.rejects(abRun({ targetRoot: root, slug: 'named', variant: 'a', provider: 'claude', promptFile: await prompt('a') }, deps), /조합 claude\/sonnet@high.*사용량 한도 — claude /)
   assert.equal(seen.length, 1)
+})
+
+test('bench and --all with a named tool or model start no session after its accounts reached their limit', async (t) => {
+  const { root, temporary, prompt, seen, out, limit, deps } = await limited(t, 'pinned', { reset: false })
+  const started = await abStart({ targetRoot: root, slug: 'pinned', variants: 2, basePort: 5171, mode: 'tokens' })
+  const limitsFile = path.join(root, '.git/gusta/v1/limits.json')
+  const guesses = async () => JSON.parse(await readFile(limitsFile, 'utf8')).entries.map((entry) => entry.guessMs / 60000)
+  const task = await prompt('task')
+  const bench = (extra, injected = deps) => abBench({ targetRoot: root, slug: 'pinned', variant: 'a', repeat: 3, promptFile: task, ...extra }, injected)
+  for (const name of ['default', 'backup']) out.add(name)
+  // b waits for a's file. a used both accounts up, so b stops without a session.
+  const promptDir = path.join(temporary, 'pinned'); await mkdir(promptDir)
+  for (const name of ['a', 'b']) await writeFile(path.join(promptDir, `${name}.md`), `Make it ${name}.`)
+  const all = await abRun({ targetRoot: root, slug: 'pinned', all: true, promptDir, share: ['a:b:shared.js'], provider: 'claude' }, deps)
+  assert.deepEqual([all.ok, seen.map((entry) => entry[4])], [false, ['default', 'backup']])
+  assert.deepEqual(await guesses(), [30, 30])
+  for (const pin of [{ provider: 'claude' }, { model: 'sonnet' }]) {
+    await rm(limitsFile, { force: true })
+    seen.length = 0
+    const measured = await bench(pin)
+    assert.deepEqual([measured.ok, seen.map((entry) => entry[4])], [false, ['default', 'backup']])
+    assert.deepEqual(measured.variants[0].samples.map((entry) => /사용량 한도/.test(entry.error)), [true, true, true])
+    // One hit per account: no later round doubled the guessed block.
+    assert.deepEqual(await guesses(), [30, 30])
+  }
+  // A recorded limit no session of the command has met yet stops none of its runs.
+  out.clear()
+  await rm(limitsFile)
+  for (const account of ['default', 'backup']) await limit('claude', { account })
+  seen.length = 0
+  const past = await bench({ provider: 'claude' })
+  assert.deepEqual([past.ok, past.variants[0].completed, seen.length], [true, 3, 3])
+  // Met in the second round: the third starts nothing.
+  seen.length = 0
+  const cut = await bench({ provider: 'claude' }, { ...deps, execute: async (input) => { if (seen.length === 1) for (const name of ['default', 'backup']) out.add(name); return deps.execute(input) } })
+  assert.deepEqual([cut.variants[0].completed, seen.length], [1, 2])
+  assert.equal(await git(started.variants[0].path, 'status', '--porcelain'), '')
+})
+
+test('an account used up earlier in the same command is taken again after its reset', async (t) => {
+  const { root, prompt, seen, out, deps } = await limited(t, 'again')
+  await abStart({ targetRoot: root, slug: 'again', variants: 2, basePort: 5181 })
+  await abRun({ targetRoot: root, slug: 'again', variant: 'a', promptFile: await prompt('first') }, deps)
+  seen.length = 0
+  const clock = Date.now
+  t.after(() => { Date.now = clock })
+  out.add('default')
+  // The session on the second account outlasts the first one's reset, an hour away.
+  const execute = async (input) => {
+    if (input.job.account === 'backup') { out.clear(); Date.now = () => clock() + 2 * 3600000 }
+    return deps.execute(input)
+  }
+  const measured = await abBench({ targetRoot: root, slug: 'again', variant: 'a', repeat: 2, provider: 'claude', promptFile: await prompt('task') }, { ...deps, execute })
+  assert.deepEqual([measured.ok, seen.map((entry) => entry[4])], [true, ['default', 'backup', 'default']])
 })

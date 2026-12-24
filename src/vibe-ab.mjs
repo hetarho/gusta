@@ -271,8 +271,8 @@ const STOPPED = { 'not-in-policy': 'SETTINGS agents 정책에서 제외된 도�
 const cannotRun = (slug, combination, reason, details) => new SkillPackageError(`비교 ${slug}의 조합 ${comboLabel(combination)}을 지금 실행할 수 없습니다: ${reason}. 다른 조합은 --provider·--model로 지정하면 그 실행에만 씁니다.`, details)
 
 // The account of its tool that a combination may run on now, or the reason there is none. The combination
-// is the only option, so routing picks an account and nothing else. spent: the limits a session of this
-// command just hit, which keep their accounts out whatever the shared record holds.
+// is the only option, so routing picks an account and nothing else. spent: the limits this command's
+// sessions hit, which keep their accounts out whatever the shared record holds.
 async function accountRoute(ctx, { provider: tool, model = null, effort = null }, catalog, spent = []) {
   const policy = policyFromSettings((await readSettings({ root: ctx.root })).settings)
   const { tools } = await catalog()
@@ -349,7 +349,7 @@ async function sessionOptions(ctx, record, options, deps, { stored = true } = {}
   const provider = route.tool
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
   const settings = (await readSettings({ root: ctx.root })).values
-  return { provider, ...(route.account ? { account: route.account } : {}), pinned: isPinned(options), catalog, model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
+  return { provider, ...(route.account ? { account: route.account } : {}), pinned: isPinned(options), reached: [], catalog, model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
     ...(settings['usage-measurement'] ? { measurementRuntime: ctx.runtime } : {}),
     flags: await (deps.flags ?? providerFlags)(provider, { env: options.env ?? process.env }) }
 }
@@ -359,13 +359,15 @@ const atLimit = (error) => BLOCKING.includes(error.failure?.kind)
 // start sessions long after the command chose one. An account that reaches its limit during the session is
 // recorded for every later run, and the next account takes the session over with the same tool, model and
 // effort. With no account left it stops with the reset times (stopped: true). run(session, earlier): earlier
-// counts the accounts that reached their limit in this session.
+// counts the accounts that reached their limit in this session. session.reached: the limits every session of
+// the command hit; the sessions share it, so a later one leaves those accounts alone until their reset.
 async function onAccount(ctx, slug, session, run) {
   const spent = [], details = []
   for (;;) {
-    const { chosen, reason } = await accountRoute(ctx, session, session.catalog, spent)
-    // Only a run with --provider or --model may start past a limit, and not again once this session hit one.
-    if (!chosen && (spent.length || !session.pinned)) throw Object.assign(cannotRun(slug, session, reason, details), { stopped: true })
+    const out = session.reached.filter((entry) => spent.includes(entry) || Date.parse(entry.resetAt) > Date.now())
+    const { chosen, reason } = await accountRoute(ctx, session, session.catalog, out)
+    // Only a command with --provider or --model may start past a limit, and not again once a session of it hit one.
+    if (!chosen && (session.reached.length || !session.pinned)) throw Object.assign(cannotRun(slug, session, reason, details), { stopped: true })
     const account = chosen ? chosen.account : session.account
     if (spent.length) process.stderr.write(`비교 ${slug}: 사용량 한도 — ${limitTimes(spent.slice(-1))}까지. 같은 조합을 계정 ${account}로 이어 갑니다.\n`)
     try { return await run({ ...session, account }, spent.length) } catch (error) {
@@ -374,6 +376,7 @@ async function onAccount(ctx, slug, session, run) {
       const entry = await recordLimit(ctx.runtime, failure).catch((caught) => { process.stderr.write(`Usage limit not recorded: ${caught.message}\n`) })
       if (!entry) throw error
       spent.push(entry)
+      session.reached.push(entry)
       details.push(error.message, ...(error.details ?? []))
     }
   }
