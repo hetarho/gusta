@@ -25,7 +25,8 @@ const STOP_MS = 5000
 const NOT_INHERITED = ['GUSTA_ORCHESTRATOR', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', 'GUSTA_HYPER']
 const CLIENT_FRAMES = ['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'withdraw', 'language', 'setup', 'saveSetup', 'models']
 
-const refuse = (statusCode, message, data) => { throw Object.assign(new Error(message), { statusCode, data }) }
+// `route`: for the server only, the tool a refused turn would have run on.
+const refuse = (statusCode, message, data, route = null) => { throw Object.assign(new Error(message), { statusCode, data, route }) }
 
 // The `orchestrator` setting first, then the policy's order, within the tools the `agents` policy allows (ARCH-15).
 // A tool that is not ready here or is past the switch rule goes behind the others.
@@ -156,18 +157,19 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
       const scopedPolicy = { ...policy, tools }
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
-      let limited = false
+      let limited = null
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
         const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, models, blocked: [...blocks, ...signedOut] }).chosen
         const chosen = pick(blocked)
-        limited = !chosen && Boolean(pick([]))
+        // First a tool that a limit holds for some models only: the owner can go on with another of them.
+        limited = chosen ? null : pick(blocked.filter(({ family }) => !family)) ?? pick([])
         return chosen
       })
       if (!route && limited) {
         const allowed = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
         const until = limitTimes(allowed, now), t = translator(await readUiLanguage())
         refuse(409, t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
-          { resetAt: new Date(earliestReset(allowed)).toISOString() })
+          { resetAt: new Date(earliestReset(allowed)).toISOString() }, limited)
       }
       if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
       return { route }
@@ -186,8 +188,9 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // The route a turn would take now. `unready`: no tool can run, and a turn on this route lets the tool say why.
   const nextRoute = () => routing ??= ownerModels.turn(STREAM).then(models => select(undefined, models))
     .finally(() => { routing = null })
+  // A usage limit leaves the tool in place: it can hold for one model only, and the owner then chooses another (HYPER-38).
   const usableRoute = () => nextRoute().then(({ route, unready }) => unready ? null : route, error => {
-    if (error.statusCode) return null
+    if (error.statusCode) return error.route ?? null
     throw error
   })
   const toolNow = { known: () => current?.tool, find: async () => (await usableRoute())?.tool ?? null }
@@ -215,7 +218,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       provider: route.tool, account: route.account, modelChoice: () => ownerModels.turn(STREAM),
       async selectRoute(failed, models) {
         const { route, unready } = await select(failed, models).catch(error => {
-          if (error.statusCode) runsOn(null)
+          if (error.statusCode) runsOn(error.route ?? null)
           throw error
         })
         used = route

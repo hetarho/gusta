@@ -954,3 +954,54 @@ test('a limit of the chosen model\'s family moves the lobby to another account, 
   assert.deepEqual(await service.model(), { tool: 'codex', model: null, models: ['terra'] })
   await assert.rejects(service.chooseModel({ tool: 'claude', model: 'sonnet' }), { statusCode: 409 })
 })
+
+test('a limit of the chosen model leaves the lobby its tool, so the owner can go on with another model', async t => {
+  const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog({
+    claude: { installed: true, loggedIn: true, models: ['opus', 'sonnet'].map(model => ({ model, efforts: ['high'], context: null })) },
+  }) })
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+  await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: claude\n')
+  const { service, post } = start(env)
+  const { models } = await service.chooseModel({ tool: 'claude', model: 'opus' })
+  await ask(frames, post, 'Go')
+  await recordLimit(path.join(hyperStateDir(process.env), 'lobby'), { kind: 'usage-limit', tool: 'claude', account: 'default', family: 'opus' })
+  const ran = (await calls()).length
+  await assert.rejects(ask(frames, post, 'Go on'), /usage limit|사용량 한도/)
+  assert.equal((await calls()).length, ran, 'the limited model did not run')
+  const limited = { tool: 'claude', model: 'opus', models }
+  assert.deepEqual(await service.model(), limited)
+  assert.equal(frames.some(({ kind, data }) => kind === 'model' && data.tool === null), false, 'no device lost the tool')
+  // A lobby that has not run a turn since its start finds the tool too.
+  assert.deepEqual(await start(env).service.model(), limited)
+
+  assert.equal((await service.chooseModel({ tool: 'claude', model: 'sonnet' })).model, 'sonnet')
+  await ask(frames, post, 'Go on')
+  const { args } = (await calls()).at(-1)
+  assert.equal(args[args.indexOf('--model') + 1], 'sonnet')
+})
+
+test('with every tool limited the lobby shows the one that a limit holds for one model only', async t => {
+  const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog({
+    claude: { installed: true, loggedIn: true, models: ['opus', 'sonnet'].map(model => ({ model, efforts: ['high'], context: null })) },
+    codex: { installed: true, loggedIn: true, models: [{ model: 'terra', efforts: ['high'], context: null }] },
+  }) })
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+  await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: codex,claude\n')
+  const limit = entry => recordLimit(path.join(hyperStateDir(process.env), 'lobby'), { kind: 'usage-limit', account: 'default', ...entry })
+  await limit({ tool: 'codex' })
+  const { service, post } = start(env)
+  const { models } = await service.chooseModel({ tool: 'claude', model: 'opus' })
+  await ask(frames, post, 'Go')
+  await limit({ tool: 'claude', family: 'opus' })
+  await assert.rejects(ask(frames, post, 'Go on'), /usage limit|사용량 한도/)
+  const limited = { tool: 'claude', model: 'opus', models }
+  assert.deepEqual(await service.model(), limited)
+  assert.deepEqual(await start(env).service.model(), limited)
+  await service.chooseModel({ tool: 'claude', model: 'sonnet' })
+  await ask(frames, post, 'Go on')
+  const { tool, args } = (await calls()).at(-1)
+  assert.deepEqual([tool, args[args.indexOf('--model') + 1]], ['claude', 'sonnet'])
+})
