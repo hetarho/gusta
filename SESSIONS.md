@@ -244,6 +244,7 @@ gusta-kind: sessions
 | T190 | hyui | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | 2026-12-24T06:13Z |
 
 ## log
+- 261224 sketch gate-plan-flow: ARCH-26..28 → T201-T206, published on main 1d380992
 - 261224 gusta-create-task HYPER r18..r19 ARCH r23..r24 → T207 T208 T209
 - 261224 gusta-update-ssot HYPER ARCH start
 - 261224 T190 done
@@ -263,4 +264,3 @@ gusta-kind: sessions
 - 261224 T179 done
 - 261224 gusta-create-task HYPER ARCH: T179-T182 push notifications and Git author fallback
 - 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
-- 261224 design site: room 2 is a choice among real works (three lakes, three jars); no person in any room (725366b0)
