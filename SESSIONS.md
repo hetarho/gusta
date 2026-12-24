@@ -382,6 +382,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-32: T328로 진행 화면이 생겼다. docs/hyper-setup.md 외부 접속의 영문·국문 문장에 진행(Progress)을 더하는 작업이 남았다 (T265 결정, T328 touches 밖)
 - 261224 decided T338: T338: 외부 리스너 테스트의 허용 목록이 touches 밖인데 고칠까? → theme 한 이름만 더했다. 테마 모듈은 SERVICES가 아닌 prod 전용 PROD_SERVICES에 둬 src/hyper-dev.mjs를 건드리지 않았다 (대안: SERVICES와 DEV_SERVICES에 등록). 이유: 외부 세션이 테마를 읽는 완료기준이 그 목록을 바꾼다
 - 261224 suggest HYPER-15: T338: dev 인스턴스는 GET /api/theme을 거절해 dev 화면이 고른 테마를 읽지 못한다. src/hyper-dev.mjs의 DEV_ROUTES에 theme을 prod 읽기로 더하는 한 줄이 남았다
+- 261224 suggest HYPER-42: T338 검사 중 발견: 방 세션 안에서는 GUSTA_HYPER_* 환경변수가 새어 test/hyper-preview-cli.test.mjs 5건이 실패하고(변수를 지우면 통과), test/hyper-rooms.test.mjs의 the real engine of the chosen tool 1건은 지워도 실패한다. 변경 전 커밋에서도 실패해 고치지 않았다. 최종 관문 전에 확인 필요
 
 ## unlanded
 | id | tag | branch | commit | at |
