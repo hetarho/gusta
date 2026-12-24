@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "tag": "gateflow",
+  "branch": "gusta-session-start-gateflow-79bae76b",
+  "host": "srv2304254",
+  "report": "spec/reports/261224-gateflow.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T244",
+    "T245",
+    "T246",
+    "T247",
+    "T248",
+    "T267",
+    "T266",
+    "T206",
+    "T316",
+    "T317",
+    "T318",
+    "T319",
+    "T320",
+    "T329",
+    "T333",
+    "T334"
+  ],
+  "requiredVerificationTiers": true
+}
