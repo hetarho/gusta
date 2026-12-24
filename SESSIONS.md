@@ -10,7 +10,7 @@ gusta-kind: sessions
 | chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T05:25Z | - | gusta-session-start-chatux-648df014 | f2fc871bcaf8 | 906e3629db95376deb55d8a0 |
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:07Z | T184 | gusta-session-start-orchmdl-b71e0fbd | 21f0bbac8351 | 16bf53420d944c0b85f876f1 |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:13Z | - | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | b85ac88296c521a51610dc11 |
-| exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:17Z | T207 | gusta-session-start-exidle-96ec2622 | 72ed3b5364ff | 6921799436381c1786188bad |
+| exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:17Z | - | gusta-session-start-exidle-96ec2622 | 72ed3b5364ff | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:16Z | T180 | gusta-session-start-pushntf-5dac41b4 | 0965cc251938 | bbb5aae87a3219fd98019aec |
 
 ## inbox
@@ -239,8 +239,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T189 | hyui | gusta-session-start-hyui-997f0843 | 936b81dd1e6e | 2026-12-24T06:08Z |
 | T190 | hyui | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | 2026-12-24T06:13Z |
+| T207 | exidle | gusta-session-start-exidle-96ec2622 | 72ed3b5364ff | 2026-12-24T06:17Z |
 
 ## log
+- 261224 T207 done
 - 261224 T207 T208 T209 published: HYPER r19, ARCH r25 (r24 was taken by another session)
 - 261224 sketch gate-plan-flow: ARCH-26..28 → T201-T206, published on main 1d380992
 - 261224 gusta-create-task HYPER r18..r19 ARCH r23..r24 → T207 T208 T209
@@ -260,4 +262,3 @@ gusta-kind: sessions
 - 261224 sketch hyper-ui-polish start
 - 261224 release: include ready artwork and bilingual setup instructions with verified chat and VPS guide
 - 261224 T179 done
-- 261224 gusta-create-task HYPER ARCH: T179-T182 push notifications and Git author fallback
