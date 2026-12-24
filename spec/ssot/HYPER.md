@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r17 | One always-on server commands every project and administers itself from the owner's phone.
+> r18 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -311,6 +311,20 @@ gusta-first: [1, 2, 5]
   - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, and a name, a status, a time and a text differ in weight and tone, not only in place.
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
   - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
+- HYPER-38 [o] The owner chooses the orchestrator's model in the lobby and in each room.
+  - The choice is automatic or one model that the current tool lists. Automatic is the default and means the tool's own setting.
+  - There is no choice of effort. The tool's own effort applies.
+  - The control is the line under the title in the header of the lobby and of a room, in each of the room's three views →~HYPER-10. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
+  - The line names the chosen model, or says automatic together with the model of the last turn where the tool reports it. Without space it is shortened, never wrapped.
+  - Pressing it opens a sheet of the web client →~HYPER-24 with automatic and the tool's models. Pressing one closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
+  - The choice applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
+  - A change keeps the conversation's native session and its history →=ARCH-12. It never starts a new session and never replaces the history with a summary. ← a coordinator that lost the context is worse than one on the wrong model
+  - Back to automatic, the session goes on with the model of the tool's own setting, read without a model call. If that cannot be read, it goes on with the model it last ran and the conversation says so. ← a resumed session otherwise stays on its last model (measured 261224 with Claude Code 2.1.357 and codex-cli 0.179.0)
+  - The lobby and each room have a choice of their own, kept on the server. Every paired device shows the same one. It survives a restart and a new conversation →=HYPER-24 →=HYPER-27, and ends when the project is removed. It is never written to a project's SETTINGS.
+  - A choice belongs to the tool it was made for. While the lobby or the room runs another tool, or the tool no longer lists that model, the choice is ignored and the line says automatic. It applies again when the tool and the model are back.
+  - The models of delegated sessions are not chosen here →=ARCH-15.
+  - Showing and changing the choice calls no model →~HYPER-4.
+  - An external session neither sees the control nor changes the choice, and the server refuses its request →=HYPER-32.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -332,6 +346,7 @@ gusta-first: [1, 2, 5]
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | length → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(length | 15 minutes idle | log-out | ended from a trusted device | host name disconnected | restart)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device starts a new conversation ⇒ mark ends
+- orchestrator model: owner(line under the title) → sheet(automatic | a model of the tool) → kept on the server → next turn(same native session)
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
 ## constraints
@@ -345,6 +360,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r18 261224 HYPER-38+ The orchestrator's model only the tool's own setting → chosen by the owner in the lobby and in each room, automatic by default, without a choice of effort.
 - r17 261224 HYPER-28✎ HYPER-29✎ HYPER-35+ HYPER-36+ HYPER-37+ Yammy button in the room's header in all three views → on its own line above the input box in the Chat view. Notices listed in a sheet from the bottom, unchanged by reading → a panel from the top with an unread stack and an all list, read marks kept on the device. A press shown after the server's answer → shown at once and taken back on failure, sensitive ones as in progress. Times in seconds → hours, minutes and seconds. Unstyled plan bar and abrupt sheets → one finish for surfaces and movement.
 - r16 261224 HYPER-14✎ HYPER-34+ No push notifications → a paired device can turn on notifications for a question, a rights request, the end of a run and a failed turn. They show the project and the kind only.
 - r15 261224 HYPER-3✎ HYPER-6✎ Questions with options → with option buttons. What a branch preview's serve command must do unstated → told to the coordinator: its own environment and API, same origin or HTTPS, no `/api/` or `/local/` path, 127.0.0.1 only.

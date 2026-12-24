@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 22 | 22 | - | 0 |
-| HYPER | 17 | 17 | - | 1 |
+| ARCH | 23 | 23 | - | 0 |
+| HYPER | 18 | 18 | - | 1 |
 | SITE | 3 | 3 | - | 0 |
 
 ## review
@@ -55,6 +55,12 @@ gusta-registered: true
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
+| T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
+| T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
+| T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
+| T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
+| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
+| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
