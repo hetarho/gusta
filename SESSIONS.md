@@ -206,6 +206,7 @@ gusta-kind: sessions
 - 261224 decided ARCH-23: 선택 버튼의 범위 → 하나만 고르기, 선택지 2~6개·각 80자, 마지막 메시지일 때만 누름, 답한 뒤 고른 값 표시, /로 시작하는 선택지는 버튼으로 만들지 않음 (alt: 여러 개 고르기 | 상한 없음)
 - 261224 decided ARCH-23: 터미널 Chat의 선택지 → 번호 목록으로 보이고 직접 입력 (alt: 키로 고르는 메뉴)
 - 261224 decided ARCH-13: 실행 중 입력을 받는 도구 → Claude만(2.1.357 실측). Codex·agy는 이 서버에 없어 재지 못했고 공개 문서도 이번에 열람하지 못해 지금처럼 대기 (alt: Codex app-server 연동을 새로 만들기)
+- 261224 decided ARCH-13: 바로 전달된 메시지의 표시 → 전달함, 세션이 읽으면 읽음. 철회 불가, 읽기 전에 턴이 멈추면 대기로 돌아감 (alt: 표시 없음 | 전달 전 유예 시간)
 
 ## log
 - 261224 gusta-update-ssot ARCH HYPER start
