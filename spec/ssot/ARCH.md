@@ -4,13 +4,13 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r19 | Development and verification rules for the GUSTA kit.
+> r20 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
   - product-stage: alpha
-  - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client. None dedicated to the CLI or editor extension.
-  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and GitHub as the Git host of the first run's sign-in.
+  - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client, its external page included. None dedicated to the CLI or editor extension.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and of the external host name, and GitHub as the Git host of the first run's sign-in.
   - supported-app-versions: VS Code ^1.106.0 for the extension
   - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network, DNS provider or Git host: the owner configures those by hand.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
@@ -153,9 +153,27 @@ gusta-first: [1, 3, 5]
     - On a server that has not joined, or whose client reports no address, the proxy listens on every address.
   - The server works the listening addresses out again when a domain is connected and each time it starts. It rewrites the proxy's configuration and restarts the proxy only when they changed. No timer watches the addresses.
     - At a start where the client reports no address the configuration stays as written. Only connecting a domain widens a limited proxy to every address. ← the client can answer late after a boot, and a widened proxy would take port 443 of the control address →=HYPER-5
-  - The control plane is never served through this proxy →=HYPER-5.
+  - The control listener is never served through this proxy →=HYPER-5. The proxy's only other site is the external host name →~ARCH-22.
+- ARCH-22 [o] External access is a third listener of prod that serves an allow-list of the control plane to an external session →~HYPER-30.
+  - The listener binds loopback only, on the port of the `hyper-external-port` setting, 4603 by default. It exists only while the `hyper-external-host` setting names a host, and that setting names none by default. It accepts that host name alone. dev has no external listener →=ARCH-19.
+  - It serves the same web client build and the same prod engine as the control listener: one set of rooms and one journal, no second instance →=ARCH-17. The client draws the external page from the session's state.
+  - One module holds the allow-list: each route an external session may call with its check of the room, of the client frame's kind and of the answer's fields, and the streams and kinds of event it may receive. The listener mounts only what that list names. ← a deny-list would open every route, frame and event added later
+  - Replayed and live events pass one filter. Each reconnection applies it again with the session's state at that time.
+  - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
+  - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict, without a lifetime of its own. Its value is random and the server keeps only its hash.
+  - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
+  - External codes, waiting approvals and sessions live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
+  - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
+  - The automatic channel is the preview channel's proxy →=ARCH-21 with a second site: the external host name with a certificate of its own, issued through the DNS provider's API, forwarded to the external listener. It listens on the addresses that proxy listens on.
+  - The external host name has a DNS record and a DNS API token of its own. The token is checked and kept by the rules of the preview token →=ARCH-21, in a file of its own.
+  - Whichever of the two connections comes first installs the proxy, and the proxy is removed when neither remains. Connecting or disconnecting one rewrites the proxy's configuration and leaves the other's site, DNS record, token and certificate as they are.
+  - Connecting the external host name is a CLI command without a model call, the same from the terminal and from the web client.
+  - By hand: the owner sets `hyper-external-host` and has a proxy of their own forward HTTPS for that name to the external listener. GUSTA then installs no proxy and creates no DNS record for it.
+  - The certificate names the external host name, so that name is public in certificate logs. ← a wildcard of the parent domain would certify names the server does not serve
+  - A room's external mark →=HYPER-33 is kept in a file beside the room's rights state.
 
 ## chg
+- r20 261224 ARCH-1✎ ARCH-21✎ ARCH-22+ Web client → its external page included. Cloudflare for the preview domain → also for the external host name. Proxy serves the preview base only → also the external host name as a second site. External access: a loopback listener with an allow-list, sessions in memory and a strict cookie.
 - r19 261223 ARCH-9✎ ARCH-13✎ ARCH-15✎ ARCH-16✎ ARCH-18✎ ARCH-19✎ Chat locked while a run works → takes messages while a turn or a run works; an unreadable run gives its reason. Sheet gains one model per tool for delegated sessions. Usage unknown → a figure wherever the tool reports one, else a reason. The second user loads GUSTA from the running version's root-owned copy, checked at start.
 - r18 261223 ARCH-21✎ Client reports no address at server start: proxy widened to every address → configuration kept as written; only connecting a domain widens it.
 - r17 261223 ARCH-21✎ Proxy listens on every address → on a joined server only on its own addresses outside the private network, loopback included, as the network's client reports them; worked out again at connect and at server start.
