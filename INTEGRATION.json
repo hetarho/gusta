@@ -645,10 +645,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "srv2304254",
       "branch": "gusta-session-start-gateflow-79bae76b",
-      "head": "7f88fd2e48f4240fa9c58ac8712ebd340767e65c",
+      "head": "a2a55816a1797f9f8799d8c33a725106e3cac501",
       "land": "main",
-      "status": "ready",
-      "at": "2026-12-24T14:33:24.963Z",
+      "status": "working",
+      "at": "2026-12-24T14:33:34.716Z",
       "agentChecks": [],
       "verificationCommands": []
     },
