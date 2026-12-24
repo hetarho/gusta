@@ -122,7 +122,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     return saved
   }
 
-  const isOwnPort = port => port === listenPort || ['hyper-port', 'hyper-dev-port', 'hyper-preview-port'].some(key => port === Number(settings[key]))
+  const isOwnPort = port => port === listenPort || ['hyper-port', 'hyper-dev-port', 'hyper-preview-port', 'hyper-external-port'].some(key => port === Number(settings[key]))
   // The group when `pid` leads one, else the process. null = neither runs, or it is not ours to signal.
   // A project's own session can run as another user (ARCH-18): for its pid, "not permitted" still means alive.
   function processOf(pid, channel) {

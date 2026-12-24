@@ -262,7 +262,7 @@ test('the trusted routes serve paired devices only, and dev has none of them', a
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const server = await createHyperServer({
     env: { XDG_STATE_HOME: dir }, root: dir,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', 'hyper-external-host': 'remote.example.com' },
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', 'hyper-external-host': 'remote.example.com', 'hyper-external-port': '0' },
     deps: {
       loadModule: async specifier => specifier === SERVICES.external ? externalModule
         : specifier === SERVICES.projects ? { create: () => ({ list: async () => [{ id: 'a' }] }) } : null,

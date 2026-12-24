@@ -37,8 +37,9 @@ export function randomDigits(random, length) {
   return digits
 }
 
-function cookieTokens(header = '') {
-  return header.split(';').map(part => part.trim()).filter(part => part.startsWith(`${DEVICE_COOKIE}=`)).map(part => part.slice(DEVICE_COOKIE.length + 1))
+// Every value a `Cookie` header gives for `name`.
+export function cookieValues(header = '', name) {
+  return header.split(';').map(part => part.trim()).filter(part => part.startsWith(`${name}=`)).map(part => part.slice(name.length + 1))
 }
 
 function deviceCookie(token, headers) {
@@ -86,7 +87,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
   function find(headers) {
     // A separate dev process must see pairings and revocations made by prod immediately.
     if (instance === 'dev') devices = load()
-    for (const token of cookieTokens(headers.cookie)) {
+    for (const token of cookieValues(headers.cookie, DEVICE_COOKIE)) {
       const hash = digest(token)
       const device = devices.find(({ tokenHash }) => timingSafeEqual(Buffer.from(tokenHash, 'hex'), hash))
       if (device) return { device, token }
@@ -155,10 +156,10 @@ export function routes(context, pairing) {
   const { pairCode, devices } = CONTRACT.localRoutes
   return [
     { ...session, handler: async (request, { headers, setHeader }) => {
-      if (context.instance === 'dev') return { paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev', protocol: context.protocol }
+      if (context.instance === 'dev') return { plane: 'control', paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev', protocol: context.protocol }
       const cookie = pairing.renew(headers)
       if (cookie) setHeader('set-cookie', cookie)
-      return { paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol }
+      return { plane: 'control', paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {
       setHeader('set-cookie', pairing.pair(body?.code, headers))

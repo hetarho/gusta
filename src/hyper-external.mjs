@@ -2,7 +2,8 @@
 // All of it lives in this process's memory. Nothing here writes a file, and the journal learns only that something changed.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { CONTRACT } from './hyper-contract.mjs'
-import { deviceLabel, randomDigits } from './hyper-pairing.mjs'
+import { cookieValues, deviceLabel, randomDigits } from './hyper-pairing.mjs'
+import { readUiLanguage } from './ui-language.mjs'
 
 export const EXTERNAL = {
   codeLength: CONTRACT.externalCodeLength,
@@ -83,6 +84,9 @@ export function create({ settings, journal, services, clock, deps = {} }) {
   }
 
   return {
+    // The connected external host name, or null.
+    host,
+
     async issue({ projects, lobby, minutes } = {}) {
       requireHost()
       if (projects !== 'all' && !(Array.isArray(projects) && projects.length)) throw refuse(400, 'Choose every project or at least one project.')
@@ -240,5 +244,48 @@ export function routes(context, service) {
     { ...answerExternal, handler: ({ params, body }) => service.answer(params.id, body?.approve) },
     { ...endExternalSession, handler: ({ params }) => service.end(params.id) },
     { ...endExternalSessions, handler: () => service.endAll() },
+  ]
+}
+
+// A session cookie: the browser forgets it when it closes, and the server's own end comes first.
+const cookie = (value, more = '') => `${EXTERNAL_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict${more}`
+const CLEARED = cookie('', '; Max-Age=0')
+const externalToken = headers => cookieValues(headers.cookie, EXTERNAL_COOKIE)[0]
+
+// The session of a request to the external listener. Without one it refuses, and clears a cookie that opens nothing any more.
+export function requireSession(service, { headers, setHeader }) {
+  const token = externalToken(headers)
+  const session = service.authenticate(token)
+  if (session) return session
+  if (token !== undefined && service.state(token).state === 'none') setHeader('set-cookie', CLEARED)
+  throw refuse(401, 'There is no external session.')
+}
+
+// The external listener's own routes. Like the pairing routes, they get the request headers and `setHeader`.
+export function externalRoutes({ services, protocol }, service) {
+  const { session, enter, logout, touch } = CONTRACT.externalRoutes
+  // Names for the page: an id says nothing to the owner.
+  const named = async scope => scope === 'all' ? 'all'
+    : (await services.projects.list()).filter(({ id }) => scope.includes(id)).map(({ id, name }) => ({ id, name }))
+  return [
+    { ...session, handler: async (request, { headers, setHeader }) => {
+      const token = externalToken(headers)
+      const { scope, ...found } = service.state(token)
+      if (token !== undefined && found.state === 'none') setHeader('set-cookie', CLEARED)
+      return { plane: 'external', ...found, ...(scope && { projects: await named(scope) }), language: await readUiLanguage(), protocol }
+    } },
+    { ...enter, handler: ({ body }, { headers, setHeader }) => {
+      const { token, ...shown } = service.enter(body?.code, headers)
+      setHeader('set-cookie', cookie(token))
+      return shown
+    } },
+    // Also ends a request that still waits for the owner.
+    { ...logout, handler: (request, own) => {
+      const token = externalToken(own.headers)
+      if (service.state(token).state === 'none') requireSession(service, own)
+      service.logout(token)
+      own.setHeader('set-cookie', CLEARED)
+    } },
+    { ...touch, handler: (request, own) => service.touch(requireSession(service, own).id) },
   ]
 }

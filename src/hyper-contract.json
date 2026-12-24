@@ -54,6 +54,12 @@
     "memory": { "method": "GET", "path": "/api/memory" },
     "deleteMemory": { "method": "DELETE", "path": "/api/memory/:id" }
   },
+  "externalRoutes": {
+    "session": { "method": "GET", "path": "/api/session" },
+    "enter": { "method": "POST", "path": "/api/external/enter" },
+    "logout": { "method": "POST", "path": "/api/external/logout" },
+    "touch": { "method": "POST", "path": "/api/external/touch" }
+  },
   "assets": {
     "ownerTheme": "/owner/theme.css"
   },
