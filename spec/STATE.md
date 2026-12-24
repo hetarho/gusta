@@ -68,6 +68,7 @@ gusta-registered: true
 | T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
 | T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
 | T219 | Fix review findings of T203 | ARCH | - | todo |
+| T234 | Fix review findings of T218 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -81,6 +82,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T234
 - gusta-implement-task T219
 - gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
