@@ -1,0 +1,253 @@
+// The workspaces of the conversations of a room (HYPER-41), with a small real repository and a played engine.
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { projectId } from '../src/hyper-contract.mjs'
+import * as conversationsModule from '../src/hyper-conversations.mjs'
+import { createJournal } from '../src/hyper-journal.mjs'
+import * as roomsModule from '../src/hyper-rooms.mjs'
+import * as workspacesModule from '../src/hyper-workspaces.mjs'
+import { registeredProjects, registerProject } from '../src/project-registry.mjs'
+import { git } from './helpers/vibe-fixture.mjs'
+
+const SKILL = '.claude/skills/gusta/SKILL.md'
+
+// `arch`: the text of ARCH.md. `deps`: replaces what the rooms get.
+async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
+  const base = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-workspaces-')))
+  const saved = ['XDG_STATE_HOME', 'XDG_CONFIG_HOME'].map(key => [key, process.env[key]])
+  Object.assign(process.env, { XDG_STATE_HOME: path.join(base, 'state'), XDG_CONFIG_HOME: path.join(base, 'config') })
+  const services = []
+  t.after(async () => {
+    for (const service of services) await service.dispose()
+    for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
+    await rm(base, { recursive: true, force: true })
+  })
+  const root = path.join(base, 'app')
+  const write = async (file, text, folder = root) => {
+    await mkdir(path.dirname(path.join(folder, file)), { recursive: true })
+    await writeFile(path.join(folder, file), text)
+  }
+  await write('spec/SETTINGS.md', '# SETTINGS\n\n- orchestrator: claude\n- land: main\n')
+  await write('a.txt', 'one\n')
+  if (skills) await write(SKILL, '')
+  if (arch) await write('spec/ssot/ARCH.md', arch)
+  await git(root, 'init', '-q', '-b', 'main')
+  for (const [key, value] of [['user.name', 'T'], ['user.email', 't@example.test']]) await git(root, 'config', key, value)
+  if (commit) {
+    await git(root, 'add', '.')
+    await git(root, 'commit', '-qm', 'first')
+  }
+  const id = projectId(root), project = { id, name: 'app', root }, engines = [], installed = []
+  const journal = createJournal({ dir: path.join(base, 'events') })
+  const context = {
+    root: base, journal, settings: {}, clock: Date.now, controlUrl: 'http://127.0.0.1:4600', env: { XDG_STATE_HOME: path.join(base, 'state') },
+    services: { projects: { list: async () => [project], find: async key => key === id ? project : undefined } },
+    deps: {
+      projectAccess: async () => null, installSkills: async options => { installed.push(options.targetRoot) },
+      editorChat: async options => {
+        const engine = { conversation: options.conversation, folder: options.targetRoot, project: options.project, received: [], disposed: false }
+        engines.push(engine)
+        return {
+          receive: async frame => {
+            engine.received.push(frame.type)
+            if (frame.type !== 'send') return
+            options.emit({ type: 'start', text: frame.text, speaker: 'claude' })
+            options.emit({ type: 'answer', text: 'done' })
+          },
+          dispose: () => { engine.disposed = true },
+        }
+      }, ...deps,
+    },
+  }
+  const room = { base, root, id, context, engines, installed, write,
+    start() {
+      room.conversations = context.services.conversations = conversationsModule.create(context)
+      room.rooms = roomsModule.create(context)
+      services.push(room.rooms, room.conversations)
+    },
+    async restart() {
+      await room.rooms.dispose()
+      await room.conversations.dispose()
+      room.start()
+    },
+    // Sends into a conversation and returns the folder its engine works in.
+    async send(conversation, text = 'hi') {
+      await room.rooms.receive(id, { type: 'send', text, ...(conversation && { conversation }) })
+      return engines.findLast(engine => engine.conversation === (conversation ?? room.conversations.last(`room:${id}`))).folder
+    },
+    async another() { return (await room.rooms.newConversation(id)).id },
+    frames: conversation => journal.since(0, [`room:${id}`]).filter(event => event.kind === 'frame' && event.conversation === conversation).map(({ data }) => data),
+  }
+  room.start()
+  return room
+}
+
+test('the first conversation works in the project folder, and the first message of another one makes its worktree at the tip of the land branch', async t => {
+  const { base, root, engines, id, rooms, send, another, conversations } = await setup(t)
+  const tip = await git(root, 'rev-parse', 'main')
+  // The first conversation is on a branch of its own work.
+  await git(root, 'checkout', '-qb', 'topic')
+  await git(root, 'commit', '-qm', 'not landed', '--allow-empty')
+  assert.equal(await send(), root)
+  const a = conversations.last(`room:${id}`), b = await another()
+  assert.equal((await git(root, 'worktree', 'list')).split('\n').length, 1, 'an empty tab makes none')
+
+  // What the page asks before the first message opens no workspace either.
+  await rooms.receive(id, { type: 'models', conversation: b })
+  assert.equal((await git(root, 'worktree', 'list')).split('\n').length, 1)
+  await rooms.receive(id, { type: 'attach', index: 0, conversation: b })
+  const folder = await send(b), short = b.slice(0, 8)
+  assert.deepEqual([path.basename(folder), path.dirname(path.dirname(folder))], [`chat-${short}`, path.join(base, '.gusta-worktrees')])
+  assert.deepEqual([await git(folder, 'branch', '--show-current'), await git(folder, 'rev-parse', 'HEAD')], [`gusta-chat-${short}`, tip])
+  const [looked, worked] = engines.filter(engine => engine.conversation === b)
+  assert.deepEqual([looked.disposed, worked.project, worked.received], [true, root, ['attach', 'send']])
+
+  assert.equal(await send(b, 'again'), folder)
+  assert.equal(await send(a, 'again'), root)
+  assert.equal(engines.length, 3, 'a placed engine stays open')
+  assert.equal(await git(root, 'branch', '--show-current'), 'topic')
+})
+
+test('a file changed in one conversation is neither seen nor changed in another', async t => {
+  const { write, send, another } = await setup(t)
+  const folders = [await send(), await send(await another()), await send(await another())]
+  assert.equal(new Set(folders).size, 3)
+  for (const [n, folder] of folders.entries()) {
+    await write('a.txt', `changed ${n}\n`, folder)
+    await write(`new-${n}.txt`, '', folder)
+  }
+  for (const [n, folder] of folders.entries()) {
+    assert.equal(await readFile(path.join(folder, 'a.txt'), 'utf8'), `changed ${n}\n`)
+    assert.deepEqual((await git(folder, 'status', '--porcelain')).split('\n').map(line => line.trim()), ['M a.txt', `?? new-${n}.txt`])
+  }
+})
+
+test('two messages at once make one workspace, and two conversations that start together get one each', async t => {
+  const { root, engines, send, another } = await setup(t)
+  await send()
+  const b = await another(), first = Promise.all([send(b), send(b)])
+  const c = await another(), folders = [...await first, await send(c)]
+  assert.equal(folders[0], folders[1])
+  assert.equal(new Set([root, ...folders]).size, 3)
+  assert.equal(engines.length, 3)
+})
+
+test('a conversation keeps its workspace after its tab was closed and after a restart, and gets it again on its branch when the folder is gone', async t => {
+  const room = await setup(t)
+  const { root, id, write, send, another } = room
+  await send()
+  const b = await another(), folder = await send(b)
+  await write('b.txt', 'b\n', folder)
+  await git(folder, 'add', '.')
+  await git(folder, 'commit', '-qm', 'work')
+  const work = await git(folder, 'rev-parse', 'HEAD')
+  await write('open.txt', '', folder)
+  await room.conversations.setOpen(`room:${id}`, b, false)
+  assert.equal(await send(b), folder)
+  await room.restart()
+  assert.equal(await send(b), folder)
+  assert.equal(await readFile(path.join(folder, 'open.txt'), 'utf8'), '')
+
+  // Gone while its engine is open, then before a start, once with Git's own record of it.
+  for (const forget of [false, true]) {
+    await rm(folder, { recursive: true })
+    if (forget) {
+      await git(root, 'worktree', 'prune')
+      await room.restart()
+    }
+    assert.equal(await send(b), folder)
+    assert.deepEqual([await git(folder, 'branch', '--show-current'), await git(folder, 'rev-parse', 'HEAD')], [`gusta-chat-${b.slice(0, 8)}`, work])
+  }
+})
+
+test('a conversation with a workspace stays there when it counts as the first of its room', async t => {
+  const room = await setup(t)
+  await room.send()
+  const b = await room.another(), folder = await room.send(b)
+  await room.restart()
+  // The file that names the first conversation was lost.
+  room.conversations.folder = () => b
+  assert.equal(await room.send(b), folder)
+})
+
+test('with the two users the project user makes the workspace and installs what is missing there', async t => {
+  const invoked = []
+  const users = {
+    project: { uid: 4242, home: '/home/project' }, path: async () => '/usr/bin', copy: '/opt/copy',
+    admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
+    async invoke(module, name, ...args) {
+      invoked.push([module, name, ...args])
+      return module === './hyper-workspaces.mjs' ? JSON.parse(JSON.stringify(await workspacesModule[name](...args))) : undefined
+    },
+  }
+  const { root, installed, send, another } = await setup(t, { skills: false, deps: {
+    projectAccess: async () => users, workspaces: { openWorkspace: () => assert.fail('the server makes nothing itself') },
+  } })
+  await send()
+  const b = await another(), folder = await send(b)
+  assert.deepEqual(invoked, [
+    ['./installer.mjs', 'installSkills', { targetRoot: root, agents: ['claude'] }],
+    ['./hyper-workspaces.mjs', 'openWorkspace', root, b],
+    ['./installer.mjs', 'installSkills', { targetRoot: folder, agents: ['claude'] }],
+  ])
+  assert.deepEqual(installed, [])
+})
+
+test('without a commit a message into a further conversation is refused with the reason, and the first one works', async t => {
+  const { root, id, engines, rooms, frames, send, another } = await setup(t, { commit: false })
+  assert.equal(await send(), root)
+  const b = await another(), before = frames(b)
+  await assert.rejects(send(b), { statusCode: 409, message: /^This project has no commit yet, .*send the message again\.$/, data: { state: 'idle', status: '' } })
+  assert.deepEqual([engines.length, frames(b), rooms.state(id)], [1, before, 'idle'])
+  const { conversation: first } = engines[0]
+  assert.equal(await send(first), root)
+  await git(root, 'add', '.')
+  await git(root, 'commit', '-qm', 'first')
+  assert.notEqual(await send(b), root)
+})
+
+test('a report comes from the workspace of its conversation first, then from the project folder', async t => {
+  const room = await setup(t)
+  const { root, id, rooms, write, send, another, conversations } = room
+  await send()
+  const a = conversations.last(`room:${id}`), b = await another()
+  await write('spec/reports/only.md', 'project')
+  await write('spec/reports/both.md', 'project')
+  assert.equal((await rooms.report(id, 'both.md', b)).text, 'project', 'it has no workspace yet')
+  const folder = await send(b)
+  await write('spec/reports/both.md', 'workspace', folder)
+  await write('spec/PRIVATE.md', 'secret', folder)
+  await symlink('../PRIVATE.md', path.join(folder, 'spec/reports/out.md'))
+  await symlink('../SETTINGS.md', path.join(root, 'spec/reports/set.md'))
+  const route = roomsModule.routes(room.context, rooms).find(({ path }) => path === '/api/rooms/:id/reports/:name')
+  const read = async (name, conversation) => (await route.handler({ params: { id, name }, query: new URLSearchParams(conversation && { conversation }) })).text
+  assert.deepEqual([await read('both.md', b), await read('only.md', b), await read('both.md', a)], ['workspace', 'project', 'project'])
+  assert.equal(await read('both.md'), 'workspace', 'without a name it is the one used last')
+  assert.equal(await read('both.md', '../../x'), 'project')
+  for (const name of ['out.md', 'set.md', '../PRIVATE.md']) await assert.rejects(read(name, b), { statusCode: 400 }, name)
+  await assert.rejects(read('none.md', b), { statusCode: 404 })
+})
+
+test('the prepare commands run in a new workspace once, and a failure is told without their output', async t => {
+  const arch = '# ARCH\n> rev:1\n\n## decisions\n- ARCH-1 [o] Verification\n  - prepare: `echo x >> prepared.txt && echo secret-output && false`\n'
+  const { frames, send, another } = await setup(t, { arch })
+  await send()
+  const b = await another(), folder = await send(b)
+  await send(b, 'again')
+  assert.equal(await readFile(path.join(folder, 'prepared.txt'), 'utf8'), 'x\n')
+  const told = frames(b).filter(({ type }) => type === 'notice')
+  assert.equal(told.length, 1)
+  assert.match(told[0].text, /preparation did not finish\. .*exit 1/)
+})
+
+test('a workspace is no project of its own', async t => {
+  const { root, send, another } = await setup(t)
+  await registerProject({ targetRoot: root, exact: true, mark: false })
+  await send()
+  const folder = await send(await another())
+  for (const exact of [true, false]) assert.deepEqual(await registerProject({ targetRoot: folder, exact, mark: false }), { root, added: false, marked: false })
+  assert.deepEqual((await registeredProjects()).map(project => project.root), [root])
+})

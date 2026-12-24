@@ -14,14 +14,17 @@ import { projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.m
 import { modelChoices } from './hyper-models.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
+import { findWorkspace, openWorkspace } from './hyper-workspaces.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
 import { AGENT_TOOLS, PROVIDERS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
-import { readUiLanguage } from './ui-language.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
+// The parts of a message. Its conversation needs its own place to work before the engine takes one (HYPER-41).
+const MESSAGE_FRAMES = ['attach', 'send']
 // The most urgent first (HYPER-10). `locked`: a run works.
 const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
@@ -71,6 +74,7 @@ export function create(context) {
   const openChat = deps.editorChat ?? editorChat
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
+  const workspaces = { findWorkspace, openWorkspace, ...deps.workspaces }
   // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
@@ -327,9 +331,43 @@ export function create(context) {
     find: () => toolOf(room.project.root).then(({ provider }) => provider, () => null),
   })
 
-  // One at a time: conversations that open together share the project folder.
-  function ensureSkills(room, provider, users) {
+  // Whether the conversation may work in the project folder: the one that was first there (HYPER-41).
+  const first = (room, talk) => conversations.folder(room.place) === talk.id
+
+  // Sets `session.folder`, where the engine opens. `works`: a message is there, so a further conversation gets its
+  // workspace. Without one the engine only looks into the project folder.
+  async function place(room, talk, session, users, works) {
     const { root } = room.project
+    // One that worked in a workspace stays there, also when it is the first now.
+    const found = await workspaces.findWorkspace(root, talk.id)
+    session.folder = found?.folder ?? root
+    if (found ? found.folder : first(room, talk)) return
+    session.looks = !works
+    if (session.looks) return
+    const t = translator(await readUiLanguage())
+    try {
+      const { folder, problem } = await (users ? users.invoke('./hyper-workspaces.mjs', 'openWorkspace', root, talk.id) : workspaces.openWorkspace(root, talk.id))
+      session.folder = folder
+      if (problem && talk.session === session) journal.append(room.place, 'frame', { type: 'notice', text: t(`The workspace of this conversation is ready, but its preparation did not finish. ${problem}`,
+        `이 대화의 작업 공간은 만들었지만 준비 명령이 끝나지 않았습니다. ${problem}`) }, talk.id)
+    } catch (error) {
+      if (error.code !== 'NO_COMMIT') throw error
+      // The conversation stays as it was: the message returns to its writer with the reason (HYPER-35).
+      session.refused = true
+      throw new Error(t('This project has no commit yet, so a further conversation cannot have a workspace of its own. Make the first commit in the first conversation, then send the message again.',
+        '이 프로젝트에는 아직 커밋이 없어 새 대화에 따로 쓸 작업 공간을 만들 수 없습니다. 첫 대화에서 첫 커밋을 만든 뒤 다시 보내세요.'))
+    }
+  }
+
+  // Whether an open engine stands where its conversation must not work: in the project folder of another one, or in a
+  // workspace that is gone.
+  async function misplaced(room, talk, { folder, looks }) {
+    if (folder === room.project.root) return looks || !first(room, talk)
+    return fs.promises.stat(folder).then(() => false, error => error.code === 'ENOENT')
+  }
+
+  // One at a time: conversations that open together share the project folder.
+  function ensureSkills(room, root, provider, users) {
     const done = room.installing.then(async () => {
       if ((await coordinatorSkill(root, provider)).skill) return
       const options = { targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] }
@@ -339,14 +377,15 @@ export function create(context) {
     return done
   }
 
-  async function start(room, talk, session) {
+  async function start(room, talk, session, works) {
     const { id, root } = room.project
     // It would stop this conversation's first turn too.
     await swept
     const { provider, users, values } = await toolOf(root)
+    await place(room, talk, session, users, works)
     session.provider = provider
     if (talk.session === session) ownerModels.ran(talk.key, provider)
-    await ensureSkills(room, provider, users)
+    await ensureSkills(room, session.folder, provider, users)
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
@@ -358,7 +397,7 @@ export function create(context) {
     // The records and processes of a run are the project user's. Its environment holds the token and stays here.
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     session.engine = await openChat({
-      targetRoot: root, env: roomEnv, provider, access: values['permission-mode'],
+      targetRoot: session.folder, project: root, env: roomEnv, provider, access: values['permission-mode'],
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model'],
       modelChoice: () => ownerModels.turn(talk.key), emit: frame => onFrame(room, talk, session, frame),
@@ -375,18 +414,32 @@ export function create(context) {
   }
 
   // Resolves to the conversation's live session. Callers that arrive during the start share it.
-  async function open(room, talk) {
-    if (!talk.session) {
-      if (!alive(room)) throw gone()
-      const session = talk.session = {}
-      talk.stopped = false
-      session.ready = start(room, talk, session)
-      session.ready.catch(error => failed(room, talk, session, error))
+  // `works`: a message is there. An engine that stands in the wrong place for it is opened again in the right one.
+  async function open(room, talk, works = false) {
+    for (;;) {
+      const opened = !talk.session
+      if (opened) {
+        if (!alive(room)) throw gone()
+        const session = talk.session = {}
+        talk.stopped = false
+        session.ready = start(room, talk, session, works)
+        session.ready.catch(error => {
+          if (!session.refused) return failed(room, talk, session, error)
+          if (talk.session !== session) return
+          drop(talk)
+          settle(room, talk)
+        })
+      }
+      const { session } = talk
+      try { await session.ready } catch (error) { throw refuse(409, error.message, view(room, talk)) }
+      if (works && !opened && !talk.turn && await misplaced(room, talk, session)) {
+        // Another message can have opened it again meanwhile.
+        if (talk.session === session) drop(talk)
+        continue
+      }
+      if (talk.session !== session) throw refuse(409, 'The room was closed.', view(room, talk))
+      return session
     }
-    const { session } = talk
-    try { await session.ready } catch (error) { throw refuse(409, error.message, view(room, talk)) }
-    if (talk.session !== session) throw refuse(409, 'The room was closed.', view(room, talk))
-    return session
   }
 
   function forward(room, talk, session, frame) {
@@ -397,7 +450,7 @@ export function create(context) {
   }
 
   // A turn or a run works, or a message is on its way to start one.
-  const works = talk => talk.turn || talk.locked || Boolean(talk.session?.taken)
+  const busy = talk => talk.turn || talk.locked || Boolean(talk.session?.taken)
 
   // Whether the engine took the message: it opens a turn with `start`, keeps it with `waiting` or hands it
   // to the working session with `passed`, or returns without any of them.
@@ -420,10 +473,10 @@ export function create(context) {
     // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
     async send(id, text, conversation) {
       const room = await roomOf(id), talk = await target(room, conversation)
-      const free = () => ['idle', 'stopped'].includes(stateOf(room, talk)) && !works(talk)
+      const free = () => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
       if (!free()) return { ok: false, ...view(room, talk) }
       conversations.used(room.place, talk.id)
-      const session = await open(room, talk)
+      const session = await open(room, talk, true)
       // Opening can show a question. A run that still works shows when the engine refuses.
       if (!free()) return { ok: false, ...view(room, talk) }
       return deliver(room, talk, session, { type: 'send', text })
@@ -433,10 +486,11 @@ export function create(context) {
       if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
       const room = await roomOf(id), talk = await target(room, conversation)
       // A closed conversation is a tab again before its engine opens.
-      if (frame.type === 'send') conversations.used(room.place, talk.id)
-      const session = await open(room, talk)
+      const works = MESSAGE_FRAMES.includes(frame.type)
+      if (works) conversations.used(room.place, talk.id)
+      const session = await open(room, talk, works)
       // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
-      if (frame.type === 'send' && !works(talk)) {
+      if (frame.type === 'send' && !busy(talk)) {
         const { ok, ...now } = await deliver(room, talk, session, frame)
         if (!ok) throw refuse(409, 'The room did not take the message.', now)
         return now
@@ -455,7 +509,7 @@ export function create(context) {
       const record = await inOrder(room, () => conversations.create(room.place))
       const talk = room.talks.get(record.id)
       // An engine that opened without a message keeps the tool of that time. The message opens one with the settings of now.
-      if (talk?.session?.engine && !works(talk) && stateOf(room, talk) === 'idle') drop(talk)
+      if (talk?.session?.engine && !busy(talk) && stateOf(room, talk) === 'idle') drop(talk)
       // An open page of an earlier client shows one conversation. These frames empty it. Beside an open engine, another
       // `ready` would hide its questions.
       if (!talk?.session) journal.append(room.place, 'frame', { ...room.ready, conversation: record.id }, record.id)
@@ -500,9 +554,19 @@ export function create(context) {
     tell(id, text, conversation) {
       journal.append(placeOf(id), 'frame', { type: 'notice', text }, conversation ?? conversations.last(placeOf(id)) ?? undefined)
     },
-    async report(id, name) {
+    // Looked up in the workspace of the conversation first, by default of the one used last (HYPER-41).
+    async report(id, name, conversation) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
       const { root } = await projectOf(id)
+      const missing = error => { if (error.statusCode !== 404) throw error; return null }
+      const asked = await conversations.resolve(placeOf(id), conversation).catch(missing)
+      const folder = asked && (await workspaces.findWorkspace(root, asked))?.folder
+      if (folder) {
+        // Git of the project named this folder, so the server's own rights do not open it.
+        const users = await access()
+        const text = await (users ? users.invoke('./hyper-rooms.mjs', 'readReport', folder, name) : readReport(folder, name, fs.promises)).catch(missing)
+        if (text !== null) return { name, text }
+      }
       const text = await readReport(root, name, fs.promises).catch(async error => {
         const users = error.code === 'EACCES' ? await access() : null
         if (!users) throw error
@@ -559,6 +623,6 @@ export function routes(context, service) {
     { ...newRoomConversation, handler: ({ params }) => service.newConversation(params.id) },
     { ...roomModel, handler: ({ params, query }) => service.model(params.id, query.get('conversation') ?? undefined) },
     { ...chooseRoomModel, handler: ({ params, body }) => service.chooseModel(params.id, body) },
-    { ...report, handler: ({ params }) => service.report(params.id, params.name) },
+    { ...report, handler: ({ params, query }) => service.report(params.id, params.name, query?.get('conversation') ?? undefined) },
   ]
 }

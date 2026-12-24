@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -20,6 +20,17 @@ import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
 
 const { create, REPORT, routes } = roomsModule
+
+// Stands for the worktrees of test/hyper-workspaces.test.mjs: a plain folder for each further conversation.
+const plainFolders = {
+  at: (root, conversation) => path.join(path.dirname(root), 'workspaces', conversation),
+  findWorkspace: async (root, conversation) => existsSync(plainFolders.at(root, conversation)) ? { folder: plainFolders.at(root, conversation) } : null,
+  async openWorkspace(root, conversation) {
+    const folder = plainFolders.at(root, conversation)
+    cpSync(path.join(root, '.claude'), path.join(folder, '.claude'), { recursive: true })
+    return { folder, problem: null }
+  },
+}
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 // The rooms run under this account, as in a declared development run. `projectAccess` replaces that.
@@ -50,7 +61,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
     env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
     services: { projects: { list: async () => [project], find: async key => [id, 'app'].includes(key) ? project : undefined } },
     deps: {
-      projectAccess, sharedSignIns, agentCatalog,
+      projectAccess, sharedSignIns, agentCatalog, workspaces: plainFolders,
       installSkills: async options => { log.push(['install', options]) },
       editorChat: engine ?? (async options => {
         log.push(['open', options])
@@ -110,7 +121,8 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
   assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two' }])
 
   assert.equal(log.length, 1)
-  const { targetRoot, provider, access, accepts, env } = log[0][1]
+  const { targetRoot, project, provider, access, accepts, env } = log[0][1]
+  assert.equal(project, root)
   assert.deepEqual(accepts, ['choices', 'passed', 'model'])
   assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600' } })
   assert.equal(rooms.projectOfToken(env[PROJECT_ENV.token]), id)
@@ -530,7 +542,11 @@ function projectUser(t, answers = {}) {
   const users = {
     project: { uid: process.getuid?.(), home: '/home/gusta-work' }, path: async () => '/usr/bin', copy: '/opt/gusta-hyper',
     admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
-    invoke: async (module, name, ...args) => { invoked.push([module, name, ...args]); return answers[name] },
+    invoke: async (module, name, ...args) => {
+      if (module === './hyper-workspaces.mjs') return plainFolders[name](...args)
+      invoked.push([module, name, ...args])
+      return answers[name]
+    },
   }
   return { invoked, options: { projectAccess: async () => users, sharedSignIns: { base: shared } } }
 }
