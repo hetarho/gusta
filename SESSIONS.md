@@ -300,6 +300,7 @@ gusta-kind: sessions
 - 261224 suggest T253: openConversation(src/conversations.mjs)은 저장소에 없는 id를 받으면 새 id를 만든다. T252의 create()가 준 탭 id가 첫 메시지에서 바뀌므로, T253 touches에 src/conversations.mjs·src/editor-chat.mjs를 더해 서버가 만든 UUID를 그대로 쓰게 하는 옵션이 필요하다 (T254도 같다)
 - 261224 suggest T254: T253·T254는 services.conversations를 쓴다: 메시지 때 used(), 상태 변화 때 setState(), 밖에서 온 id는 resolve(), 새 대화는 create()의 기록을 답한다. 방의 모든 프레임(tell 포함)은 journal.append의 네 번째 인자로 대화 id를 넘긴다
 - 261224 decided T252: 대화 페이지에 무엇을 싣나 → 저장된 턴과 그 뒤 프레임에 더해 아직 유효한 프레임(standing: 계획·질문·실행·대기 메시지·마지막 답)을 싣는다 (alt: 저장된 턴과 그 뒤 프레임만). 선택 버튼과 제안은 저장소에 없어 그것만으로는 화면에서 사라진다
+- 261224 decided T241: T241: 마감 관문이 반영될 때 목록에 있지만 아직 일하는 세션(--now)을 landed로 적을까? 선택: 기록을 그대로 둠. 대안: 모두 landed로 적기. 이유: landed로 적으면 일하는 세션으로 세지 않아, 다른 세션이 자기가 마지막이라고 잘못 판단한다. 끝난 세션은 모두 landed가 된다.
 
 ## unlanded
 | id | tag | branch | commit | at |
