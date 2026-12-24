@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 3]
 ---
 # SITE Website
-> r2 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
+> r3 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
 
 ## decisions
 - SITE-1 [o] The website presents one product with one philosophy, "the user is a curator", and several places to use it. It never presents the places as separate products or services. ← a visitor would have to choose a service before understanding the product
@@ -20,9 +20,9 @@ gusta-first: [1, 2, 3]
 - SITE-4 [o] Hyper has no room of its own. Its place says what it is and links to the server setup guide, which holds the planes, pairing, previews and accounts.
 - SITE-5 [o] The two entry skills, GUSTA and Yammy, are introduced once: in the start room, under the places. ← what to ask for is the same in every place and matters only after choosing one
 - SITE-6 [o] Every exhibit has one light of its own from above, and everything around it is darker. ← pictures shown at equal weight did not hold attention one by one
-  - A light is steady. It comes up slowly once, when the visitor arrives or the work is hung, and never flickers, blinks or pulses.
+  - A light changes only slowly. It comes up once, when the visitor arrives or the work is hung, and in room 2 it follows the choice. It never flickers, blinks or pulses.
   - Start room: the shown place's picture hangs centred and its text sits under it.
-  - Room 2: each of its two exhibits has a light of its own.
+  - Room 2: one light on each work to choose from →~SITE-11. The chosen work keeps its light and it goes down over the others.
   - Curating wall and finished show: one light on each hung work, as strong as the chosen music sets it →=SITE-10.
 - SITE-7 [o] A place's picture is a capture of the product's own screen, rendered and captured by the session that implements it. The owner supplies none.
   - The hyper picture is its web client at a phone's size with stand-in data.
@@ -32,6 +32,12 @@ gusta-first: [1, 2, 3]
   - The photographs are made by AI and show no real place or person.
 - SITE-10 [o] The chosen concept dresses the whole building, not only the curating wall: the wallpaper changes the wall's material in every room and the music sets how strong the light on the hung works is.
   - Every room has one photograph per wallpaper in the same composition, so nothing moves when the wall changes. Before a choice the walls are plain clay.
+- SITE-11 [o] Room 2 lets the visitor choose among works of art. It never shows wireframes, screens or mockups as exhibits. ← pictures of wireframes on a museum wall look cheap and show a tool instead of the act of choosing
+  - Each of its two exhibits is one work made three times with small differences, side by side: one landscape in three compositions, one jar with three decorations.
+  - Nothing is chosen at first. After a choice the page says that the other two stay out of the show.
+  - What GUSTA makes for the same kind of choice, wireframes or working prototypes, is said only in words under the exhibit.
+  - On a phone one work fills the screen and the visitor moves sideways to the others.
+- SITE-12 [o] No person stands in any room, exhibit or sharing picture. ← a figure placed in the scene looks artificial and draws the eye away from the works
 
 ## flow
 - visit: hero → room 1 philosophy(curating) → room 2 see and choose → room 3 name → room 4 start(skills|VS Code|terminal|hyper) → that place's install guide
@@ -40,5 +46,6 @@ gusta-first: [1, 2, 3]
 - A capture shows no real project, account, host or address.
 
 ## chg
+- r3 261224 SITE-6✎ SITE-11+ SITE-12+ Room 2: one light on each exhibit → one light on each work, kept by the chosen one. Room 2 shows works of art to choose from instead of wireframes and prototypes. No person stands in the museum.
 - r2 261224 SITE-6✎ SITE-9+ SITE-10+ One light on framed pictures only, not on the curating wall or the finished show → on every exhibit, steady and never flickering, with its strength set by the chosen music where the visitor hangs works. Rooms are photographs of one dark building. The chosen wallpaper changes the wall in every room.
 - r1 261224 initial
