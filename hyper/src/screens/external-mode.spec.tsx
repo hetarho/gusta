@@ -1,0 +1,171 @@
+import { act } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { externalRoutes, routes } from '../api/transport';
+import { mount, project, roomView } from '../test/harness';
+
+let app: Awaited<ReturnType<typeof mount>> | undefined;
+afterEach(async () => {
+  await app?.unmount();
+  app = undefined;
+  document.querySelectorAll('link[rel="manifest"]').forEach((link) => link.remove());
+  vi.restoreAllMocks();
+});
+
+const endsAt = '2026-01-05T04:00:00.000Z';
+const rights = `/api/rooms/${project.id}/rights`;
+const report = `/api/rooms/${project.id}/reports/261223-a.md`;
+const previews = `/api/previews?project=${project.id}`;
+
+type Stored = Pick<Storage, 'getItem' | 'setItem'>;
+
+async function openPage({ lobby = false, language = 'en', storage }: {
+  lobby?: boolean; language?: string; storage?: Stored;
+} = {}) {
+  const session = { plane: 'external', state: 'active', language, lobby, minutes: 240, endsAt,
+    projects: [{ id: project.id, name: project.name }] };
+  app = await mount({ storage, answers: {
+    '/api/session': session,
+    '/api/notices': [{ id: 9, stream: 'lobby', kind: 'notice', data: { kind: 'done', summary: 'The build passed.',
+      project, links: { report: 'spec/reports/261223-a.md' } } }],
+    // An external answer has no always-allowed list.
+    [rights]: { requests: [{ id: 'r1', project: project.id, kind: 'system-package', reason: 'Needs a package.',
+      at: '2026-01-05T00:00:00.000Z', state: 'waiting' }] },
+    [report]: { name: '261223-a.md', text: 'All checks passed.' },
+    [previews]: [{ id: 'p1', project: project.id, kind: 'branch', name: 'topic', url: 'https://topic.example.test/' }],
+  } });
+  return app;
+}
+
+const buttons = () => [...document.querySelectorAll('button')]
+  .map((element) => element.getAttribute('aria-label') || element.textContent);
+const text = () => document.body.textContent!;
+const press = (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
+const pressIn = (name: string) => press([...document.querySelectorAll('button')]
+  .find((element) => element.textContent === name || element.getAttribute('aria-label') === name));
+
+it('lists the lobby and the rooms in scope, says what the page is and offers the log-out', async () => {
+  const app = await openPage();
+  expect(text()).toContain('This is an external session. It ends at ');
+  expect(text()).toContain(new Date(endsAt).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }));
+  expect([...app.host.querySelectorAll('.room-row strong')].map((row) => row.textContent)).toEqual(['Lobby', project.name]);
+  expect(app.host.querySelectorAll('button')).toHaveLength(3);
+  expect(buttons()).toContain('Log out');
+  for (const name of ['Settings', 'Accounts', 'Add to home screen']) expect(text()).not.toContain(name);
+
+  // A server that did not hear it keeps the session on screen.
+  app.post.mockRejectedValueOnce(new TypeError('offline'));
+  await app.click('Log out');
+  expect(app.host.querySelector('[role="alert"]')!.textContent).toContain('Could not log out.');
+  await app.click('Log out');
+  expect(app.post).toHaveBeenLastCalledWith(externalRoutes.logout.path, {});
+  expect(app.host.querySelector('#rooms-heading')).toBeNull();
+});
+
+it.each([true, false])('keeps the lobby read-only, its conversation readable: %s', async (lobby) => {
+  const app = await openPage({ lobby });
+  await app.open({ stream: 'lobby' });
+  if (lobby) {
+    await app.frame({ type: 'ready', waiting: true }, 'lobby');
+    await app.frame({ type: 'history', messages: [{ who: 'assistant', text: 'Run `/status` or `gusta start`.' }] }, 'lobby');
+    await app.frame({ type: 'waiting', id: 'w', text: 'Later' }, 'lobby');
+    await app.frame({ type: 'questions', questions: [{ text: 'Which room?', options: [{ label: 'This one' }] }] }, 'lobby');
+    expect(app.host.querySelector('.message-list')!.textContent).toContain('gusta start');
+    expect(text()).toContain('Which room?');
+    expect(text()).not.toContain('not part of this session');
+  } else {
+    expect(text()).toContain('The lobby’s conversation is not part of this session.');
+  }
+  expect(app.host.querySelector('textarea, input, .composer, .message-list button')).toBeNull();
+  // Back and the notice line are all there is to press.
+  expect(buttons()).toEqual(['Back to rooms', 'Room notices (1)']);
+  await app.click('Room notices (1)');
+  const sheet = document.querySelector('[role="dialog"]')!;
+  expect(sheet.textContent).toContain('The build passed.');
+  expect([...sheet.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open room', 'Report', 'Close']);
+});
+
+it('keeps a room in scope with its commands and no setting', async () => {
+  const app = await openPage();
+  // The lobby's notices name the latest report of a room.
+  await app.open({ stream: 'lobby' });
+  await app.open(roomView);
+  await app.frame({ type: 'start', text: 'Change the policy' });
+  await app.frame({ type: 'answer', text: 'It can be changed.', approval: { id: 'a', action: 'reply' },
+    setting: { key: 'yammy-level', value: 'ux', current: 'performance', why: 'Wider.' } });
+  await app.frame({ type: 'questions', questions: [{ text: 'Which one?', options: [{ label: 'The first' }] }] });
+  for (const name of ['Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
+    'Chat', 'Previews', 'Report']) expect(buttons(), name).toContain(name);
+  expect(app.host.querySelector('textarea')).not.toBeNull();
+  expect(app.host.querySelector('input[type="file"]')).not.toBeNull();
+  expect(text()).not.toContain('Suggested setting');
+  // A rights request waits for a trusted device: nothing here answers it, and nothing failed to load.
+  const card = app.host.querySelector('.rights-card')!;
+  expect(card.textContent).toContain('Waiting for an answer on a trusted device.');
+  expect(card.querySelector('button, textarea')).toBeNull();
+  expect(app.host.querySelector('[role="alert"], .always-allowed')).toBeNull();
+
+  // Yammy asks the room for no setting: every scope is offered, the narrowest and shortest chosen.
+  await app.click('Yammy');
+  expect(app.post).not.toHaveBeenCalled();
+  expect(document.querySelectorAll('[role="dialog"] input[type="radio"]')).toHaveLength(9);
+  await pressIn('Start');
+  expect(app.post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'send', text: '/gusta-yammy 1h level:performance' });
+
+  await app.click('Previews');
+  const link = app.host.querySelector<HTMLAnchorElement>('.preview-row a')!;
+  expect(link.href).toBe('https://topic.example.test/');
+  expect(app.host.querySelector('.preview-row button')).toBeNull();
+  await app.click('Report');
+  expect(text()).toContain('All checks passed.');
+});
+
+it('requests nothing outside the external routes and writes nothing on the device', async () => {
+  const values: Record<string, string> = { 'hyper:language': 'ko' };
+  const storage = { getItem: (key: string) => values[key] ?? null, setItem: vi.fn() };
+  const written = vi.spyOn(Storage.prototype, 'setItem');
+  const app = await openPage({ lobby: true, storage });
+  // The language is the session answer's, not one stored on this device.
+  expect(app.host.querySelector('#rooms-heading')!.textContent).toBe('Rooms');
+  await app.emit({ stream: 'lobby', kind: 'notice', data: { kind: 'done', summary: 'Done.', project } });
+  // Events that make a trusted device read a list.
+  for (const kind of ['rooms', 'accounts', 'owner', 'domain', 'external'] as const) {
+    await app.emit({ stream: 'system', kind: kind as 'rooms', data: {} });
+  }
+  await app.emit({ stream: 'system', kind: 'upgrade' as never, data: { state: 'running' } });
+  await app.connect('lost');
+  await app.connect('online');
+  await app.open({ stream: 'lobby' });
+  await app.open(roomView);
+  await app.type('textarea', 'Check the build');
+  await pressIn('Send');
+  await app.click('Previews');
+  await app.click('Report');
+  await app.click('Chat');
+  await app.click('New conversation');
+  await pressIn('Start');
+  await app.open(null);
+  await app.click('Log out');
+
+  const allowed = [
+    ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights],
+    ['get', report], ['get', previews], ['post', `/api/rooms/${project.id}/frame`],
+    ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
+  ].map((entry) => entry.join(' '));
+  const sent = [
+    ...app.get.mock.calls.map(([path]) => `get ${path}`), ...app.post.mock.calls.map(([path]) => `post ${path}`),
+    ...app.del.mock.calls.map(([path]) => `del ${path}`),
+  ];
+  expect([...new Set(sent)].sort()).toEqual(allowed.sort());
+  expect(app.post.mock.calls.flatMap(([, body]) => (body as { type?: string }).type ?? [])).toEqual(['send']);
+  expect(storage.setItem).not.toHaveBeenCalled();
+  expect(written).not.toHaveBeenCalled();
+});
+
+it('asks for no install', async () => {
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  document.head.append(link);
+  await openPage();
+  expect(document.querySelector('link[rel="manifest"]')).toBeNull();
+  expect(text()).not.toContain('Add to home screen');
+});

@@ -114,6 +114,26 @@ it('has no English left on the external page', async () => {
   expect(english(app.host)).toEqual([]);
 });
 
+it('has no English left in an external session', async () => {
+  const page = { plane: 'external', state: 'active', language: 'ko', lobby: false, minutes: 30,
+    endsAt: '2026-01-05T00:30:00.000Z' };
+  const waiting = { id: 'r1', project: 'sample', kind: 'system-package', reason: '필요', state: 'waiting',
+    at: '2026-01-05T00:00:00.000Z' };
+  app = await mount({ rooms: [room], answers: { '/api/session': page, '/api/rooms/sample/rights': { requests: [waiting] } } });
+  expect(english(app.host)).toEqual([]);
+  app.post.mockRejectedValueOnce(new TypeError('offline'));
+  await app.click('로그아웃');
+  expect(app.host.querySelector('[role="alert"]')).not.toBeNull();
+  expect(english(app.host)).toEqual([]);
+  await app.open({ stream: 'lobby' });
+  expect(english(app.host)).toEqual([]);
+  await app.open(view);
+  expect(app.host.querySelector('.rights-card')).not.toBeNull();
+  // The kind of a request is a code name in both languages.
+  app.host.querySelector('.code-chip')!.remove();
+  expect(english(app.host)).toEqual([]);
+});
+
 it('starts in the CLI language and tells each engine the chosen one', async () => {
   app = await mount({ language: 'ko', rooms: [room] });
   expect(app.host.querySelector('#rooms-heading')!.textContent).toBe('작업방');

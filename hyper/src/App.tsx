@@ -10,7 +10,7 @@ import { Additions } from './screens/Additions';
 import { ExternalEnter } from './screens/ExternalEnter';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
-import { Lobby } from './screens/Lobby';
+import { Lobby, LobbyRecord } from './screens/Lobby';
 import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
@@ -26,7 +26,7 @@ const SLIDE = { type: 'spring', visualDuration: 0.22, bounce: 0 } as const;
 
 export function App({ store, speech }: { store: ReturnType<typeof createStore>; speech?: Speech }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
-  const { lang, view } = state;
+  const { lang, view, external } = state;
   const conversation = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
   // Installing and voice mode need HTTPS.
@@ -82,6 +82,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   }
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  // The external page asks for no install (HYPER-31). Its origin never becomes a trusted device's.
+  const isExternal = Boolean(external);
+  useEffect(() => {
+    if (isExternal) document.querySelector('link[rel="manifest"]')?.remove();
+  }, [isExternal]);
 
   // A disabled fieldset disables every control inside it: on dev nothing there starts or continues a session.
   const viewOnly = (chat: ReactNode) => state.dev ? <fieldset disabled className="contents">{chat}</fieldset> : chat;
@@ -139,7 +145,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
                       </button>
                     )}
-                    {view.stream === lobbyStream && (
+                    {view.stream === lobbyStream && !external && (
                       <NewConversation lang={lang} question={t(lang, 'newConversationQuestion')}
                         busy={t(lang, 'newConversationBusy')} working={Boolean(state.conversations[lobbyStream]?.active)}
                         online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation} />
@@ -198,11 +204,13 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   ) : (
                     <>
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
-                      <Lobby lang={lang} notices={state.notices} open={openView} upgrade={{
+                      <Lobby lang={lang} notices={state.notices} open={openView} upgrade={external ? undefined : {
                         upgrade, version, dev: state.dev, closed: state.upgradeClosed, refusal: state.upgradeRefusal,
                         starting: state.upgradeStarting, online: state.connection === 'online',
                         start: store.startUpgrade, close: store.closeUpgrade }} />
-                      {viewOnly(<Chat store={store} state={state} view={view} speech={speech} secure={secure}
+                      {external ? (
+                        <LobbyRecord lang={lang} readable={external.lobby} conversation={state.conversations[lobbyStream]} />
+                      ) : viewOnly(<Chat store={store} state={state} view={view} speech={speech} secure={secure}
                         reduceMotion={Boolean(reduceMotion)} />)}
                     </>
                   )}
@@ -210,7 +218,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
               ) : (
                 <motion.div key="home" className="room-index">
                   <Home lang={lang} rooms={state.rooms} screens={state.ownerScreens} latestNotice={state.latestNotice}
-                    unread={state.unread} navigate={openView} />
+                    unread={state.unread} navigate={openView} external={external} logout={store.logout} />
                 </motion.div>
               )}
             </AnimatePresence>

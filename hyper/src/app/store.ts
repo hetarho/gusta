@@ -27,7 +27,7 @@ import {
 } from '../features/attach/image';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import {
-  readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
+  EXTERNAL_YAMMY, readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 
@@ -276,6 +276,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let touchedAt = -Infinity;
 
+  // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
+  function keep(key: string, value: string) {
+    if (state.external) return;
+    try { storage?.setItem(key, value); } catch { /* Keep it for this page only. */ }
+  }
+
   function readLanguage(): Language | undefined {
     try {
       const value = storage?.getItem(LANGUAGE_KEY);
@@ -305,7 +311,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const id = results.get(stream) ?? 0;
     if (id <= seenId(stream)) return;
     seen.set(stream, id);
-    try { storage?.setItem(`hyper:seen:${stream}`, String(id)); } catch { /* Keep the in-memory mark. */ }
+    keep(`hyper:seen:${stream}`, String(id));
   }
 
   function updateUnread() {
@@ -562,7 +568,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const session = await transport.get<Session>(routes.session.path);
       if (current !== generation) return;
       cliLanguage = language(session.language);
-      set({ lang: chosen ?? cliLanguage, dev: session.instance === 'dev' });
+      // The external page follows the session answer alone.
+      set({ lang: session.plane === 'external' ? cliLanguage : chosen ?? cliLanguage, dev: session.instance === 'dev' });
       if (session.plane === 'external') await applyMode(current, readMode(session));
       else if (session.paired) await loadHome(current);
       else unpair();
@@ -812,7 +819,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function setLanguage(lang: Language) {
     if (lang === state.lang) return;
     chosen = lang;
-    try { storage?.setItem(LANGUAGE_KEY, lang); } catch { /* Keep the choice for this page. */ }
+    keep(LANGUAGE_KEY, lang);
     set({ lang });
     // Only streams that have an engine: telling another room would open one.
     for (const stream of new Set([...told.keys(), ...[...opened].filter((stream) => state.conversations[stream])])) void tell(stream);
@@ -897,6 +904,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function openYammy(view: View) {
     if (state.yammy || state.dev || !view.id) return;
+    // The server shows an external session no setting, so its sheet asks for none.
+    if (state.external) return set({ yammy: { stream: view.stream, info: EXTERNAL_YAMMY } });
     const request = nextRequest();
     set({ yammy: { stream: view.stream, pending: request } });
     // A later sheet has another id, so a timer that outlives its own sheet changes nothing.
@@ -973,7 +982,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const latest = () => current === generation && rightsLoads.get(project) === request;
     const failed = (value: boolean) => set({ rightsErrors: { ...state.rightsErrors, [project]: value } });
     try {
-      const rights = readRights(await transport.get(rightsPath(routes.rights.path, { id: project })));
+      const data = await transport.get<object>(rightsPath(routes.rights.path, { id: project }));
+      // An external session's answer has no always-allowed list (HYPER-32).
+      const rights = readRights(state.external ? { ...data, always: [] } : data);
       if (!latest()) return;
       if (rights) set({ rights: { ...state.rights, [project]: rights } });
       failed(!rights);
@@ -1146,7 +1157,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   };
 
   function closeUpgrade(version: string) {
-    try { storage?.setItem(UPGRADE_CLOSED_KEY, version); } catch { /* Keep the choice for this page. */ }
+    keep(UPGRADE_CLOSED_KEY, version);
     set({ upgradeClosed: version, upgradeRefusal: null });
   }
 
