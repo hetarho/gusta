@@ -18,6 +18,7 @@ gusta-kind: report
 - task T220: completed · claude/opus@medium (9f2707a5f4bb)
 - task T272: completed · claude (ed7fd37c1587)
 - task T274: completed · claude (03ee5c8d1687)
+- task T236: completed · claude[default]/opus@medium (a4cd3012e72c)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -232,6 +233,8 @@ gusta-kind: report
 - 261224 decided T273: T271 리뷰의 index.json 잠금 경합: 추천안대로 버전 간 잠금을 더하지 않고 근거로 답함. 그 잠금은 미배포 커밋 76e7ef58에만 있음. 대안: 지우기 때 index.json도 잠그기
 - 261224 decided T272: 보관된 태스크의 단위를 푸는 절차를 무엇으로 줄까: work sync에 --merge-remote를 더해 발행된 묶음 브랜치를 보관 규칙대로 합치고, 해제는 work release로 명시하게 했다. 대안은 일반 sync가 늘 원격을 합치기(기존 동작이 바뀜), 통합 거절 때 자동 병합·자동 해제(T220이 받아들인 동작과 다름). 되돌리기 쉽다.
 - 261224 decided HYPER-25 T251 T253: 실패·중단된 턴을 모든 Chat에 저장하나 → whole로 연 대화(하이퍼 서버)에만 저장한다. 목록의 제목과 시각이 저장된 모든 턴에서 나와 VS Code에도 저장하면 그 프레임이 달라진다. 서버가 멈추며 dispose()로 끝난 턴은 엔진이 저장하지 않으니 T253이 cut으로 저장한다 (alt: 모든 Chat에 저장하고 VS Code 목록의 제목·시각 변화를 받아들이기)
+- 261224 decided T276: 취향 폴더 0700 확인 범위 → 선택: replace()의 비공개 모드는 그대로 두고 파일 0600만 테스트. 대안: 런타임·전역 폴더를 0700으로 강제. 이유: 잠금이 폴더를 먼저 만들어 이전 코드에서도 umask를 따르며(0027에서 0750), 공유 런타임 폴더를 좁히면 서버의 group 읽기가 깨질 수 있다
+- 261224 decided T236: Remote away while a session opens: chose to open from the commit of the checkout and report the reason (alternative: refuse to open), because a later task boundary takes the branch in. An auto name that another setting uses is refused only at opening, so existing projects keep valid settings.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -247,6 +250,7 @@ gusta-kind: report
 - 261224 parked HYPER-38: T200 반영 뒤 소유자 확인: Android 휴대폰에서 제목 아래 줄이 엄지로 눌리는지, 머리줄이 버튼들 옆에 잘 들어가는지, 모델을 바꾼 다음 메시지에 그 모델이 대화를 알고 답하는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked T250: T250: review findings remain after 2 fix rounds (P1 src/conversations.mjs:100); decide how to proceed
 - 261224 parked T220: T220: review findings remain after 2 fix rounds (P2 T274 · src/git-merge.mjs:96–97, 156–167 / src/work-groups.mjs:402); decide how to proceed
+- 261224 parked T277: T277: review findings remain after 2 fix rounds (P2 T280 — 1a971930c9bbe12ed49fe66b4e6204a6bc59cdda); decide how to proceed
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
@@ -266,6 +270,7 @@ gusta-kind: report
 - review T272 (unit 7): changes_requested by codex, 3 findings → T274
 - phase gate 2 b7ec96a2: pass (-)
 - review T274 (unit 8): changes_requested by codex, 2 findings → parked
+- review T236 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T283
 
 ## next
 - loop stopped: stop-file
