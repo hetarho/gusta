@@ -970,7 +970,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
     const limits = options.adapter ? null : await limitsNow()
     const routed = options.adapter ? null : await routeAgent({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, catalog: await loadCatalog(), models,
-      explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(limits.held), ...signedOut] })
+      explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: process.env.BENCH_REVIEWER_EFFORT ?? null }, blocked: [...limitBlocks(limits.held), ...signedOut] })
     const reviewRoute = routed ? routeRecord(routed) : null
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }
     const job = { schemaVersion: 1, role: 'reviewer', mode: 'autopilot', workspace: root, tag: options.tag, attempt: `loop-${options.tag}-${runId.slice(0, 8)}-${count}`, taskId, tasks: [taskId],
