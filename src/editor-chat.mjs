@@ -281,13 +281,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const comparable = agentList(current)?.join(',') ?? current
     return comparable === suggestion.value ? undefined : { ...suggestion, current }
   }
-  // Messages that wait for the turn to end, in the order sent. They live in this process only (ARCH-13).
-  // Frames: `waiting` { id, text }, then { id, withdrawn: true } or { id, delivered: true }.
+  // Messages that cannot be passed now, in the order sent. They live in this process only (ARCH-13).
+  // Frames: `waiting` { id, text }, then { id, withdrawn: true } or { id, delivered: true }. `delivered` says that
+  // the next turn starts with it, so a message passed to the working turn leaves the list as `withdrawn`.
   let waiting = []
   const joined = entries => entries.map(entry => entry.text).join('\n\n')
   // The working turn's own message and those passed to its session, in the order sent.
   // Frames: `passed` { id, text }, then { id, read: true } or { id, returned: true }, which starts to wait under its id.
-  let sent = [], handing = Promise.resolve()
+  let sent = []
   const unread = () => sent.filter(entry => !entry.read)
   function take(message) {
     const refuse = text => send({ type: 'notice', text })
@@ -297,9 +298,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     // Joined with other messages, a command would no longer be one.
     if (text.startsWith('/')) return refuse(t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
     const entry = { id: randomUUID(), text }
-    if (!passes || !active) return hold(entry)
-    // One at a time: the session gets the messages in the order sent.
-    return handing = handing.then(() => pass(entry))
+    // Behind waiting messages it waits too: the session gets the messages in the order sent.
+    if (waiting.length || !pass(entry)) hold(entry)
   }
   function hold(entry) {
     // Unread messages may come back and wait too.
@@ -309,28 +309,34 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     waiting.push(entry)
     send({ type: 'waiting', id: entry.id, text: entry.text })
   }
-  async function pass(entry) {
-    let taken = false
-    // Behind waiting messages it waits too. A turn stays within the length of one message.
-    if (active && !waiting.length && joined([...sent, entry]).length <= MESSAGE_LIMIT) {
-      try {
-        taken = await chat.pass(entry.text, () => {
-          entry.read = true
-          send({ type: 'passed', id: entry.id, read: true })
-        })
-      } catch (error) {
-        // It holds a secret. Waiting would only fail the next turn.
-        return send({ type: 'notice', text: plain(error.message).slice(0, 2400) })
-      }
+  // Returns false when the message has to wait. `leave` is called first when it does not.
+  function pass(entry, leave) {
+    // A turn stays within the length of one message.
+    if (!passes || !active || joined([...sent, entry]).length > MESSAGE_LIMIT) return false
+    try {
+      const taken = chat.pass(entry.text, () => {
+        entry.read = true
+        send({ type: 'passed', id: entry.id, read: true })
+      })
+      if (!taken) return false
+    } catch (error) {
+      // It holds a secret. Waiting would only fail the next turn.
+      leave?.()
+      send({ type: 'notice', text: plain(error.message).slice(0, 2400) })
+      return true
     }
-    if (!taken) return hold(entry)
+    leave?.()
     sent.push(entry)
     send({ type: 'passed', id: entry.id, text: entry.text })
+    return true
+  }
+  // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
+  function passWaiting() {
+    const leave = () => send({ type: 'waiting', id: waiting.shift().id, withdrawn: true })
+    while (waiting.length && pass(waiting[0], leave));
   }
   // Ends the exchange of the turn: what its session has not read waits, ahead of the messages that already wait.
-  async function takeBack() {
-    // The turn takes nothing now, so a message still being handed over settles at once.
-    for (let last; last !== handing;) await (last = handing)
+  function takeBack() {
     const returned = unread()
     sent = []
     waiting = [...returned, ...waiting]
@@ -344,6 +350,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     if (index < 0) return
     waiting.splice(index, 1)
     send({ type: 'waiting', id, withdrawn: true })
+    passWaiting()
   }
   // An open proposal refuses every message, so they wait for its decision too.
   async function deliver() {
@@ -367,8 +374,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const images = message.type === 'send' ? staged : []
     staged = []
     if (disposed) return
-    // A message sent before the waiting ones are delivered keeps its place behind them.
-    if (message.type === 'send' && typeof message.text === 'string' && (active || waiting.length && !message.text.trim().startsWith('/'))) return take(message)
+    // Between turns a message waits only for the decision on an open proposal, behind those that already do.
+    if (message.type === 'send' && typeof message.text === 'string' &&
+      (active || (waiting.length || chat.pending && !message.images) && !message.text.trim().startsWith('/'))) return take(message)
     if (active) return
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
@@ -421,7 +429,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
         signal.throwIfAborted()
       }
       followed = locked() ? run.tag : null
-      text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined)
+      text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined, passWaiting)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
         else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history })
@@ -434,7 +442,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
       started = await startedRun(followed)
-      await takeBack()
+      takeBack()
       active = null
     }
     // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one
@@ -448,16 +456,19 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
-    if (passed) await inOrder(() => conversation.runs(conversation.id, null))
+    let kept
+    if (passed) kept = inOrder(() => conversation.runs(conversation.id, null))
     if (started) {
       const stop = interrupted
-      await inOrder(async () => {
+      kept = inOrder(async () => {
         await conversation.runs(conversation.id, started)
         if (stop) await stopYammy()
         if (!disposed) await check({ seen: !error && !stop, always: true })
       })
     }
+    // What waits does not wait for the read of the new run: its turn reads the status behind it.
     await deliver()
+    await kept
   }
   // A closed Chat leaves the run working: reopening it finds the run again.
   if (stored) inOrder(() => check({ always: true }))

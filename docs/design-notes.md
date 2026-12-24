@@ -235,6 +235,8 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - 원격 설치 터미널은 방금 설치한 사본(`$(npm prefix --global)/bin/gusta`)으로 setup을 실행한다. setup은 PATH에서 먼저 실행되는 다른 gusta와 그것을 지우는 명령을 알린다. 한 기기에 npm prefix가 다른 옛 설치가 남아 원격 대화가 옛 CLI에 붙었고, 옛 CLI는 새 조정자(agy)를 몰라 권한 오류만 냈다.
 - 대화는 터미널과 같은 `createChat`을 거친다. 승인할 내용(작업자 질문의 답변·실행 중단)은 호스트가 만든 미리보기로 확인하고 승인 시 다시 대조한다. 스코프·토큰·환경·원시 로그를 추측해 모델에 보내지 않는다. 작업 조회는 새 모델 요청이나 작업 배정을 만들지 않는다.
 - 턴 중에 보낸 메시지(ARCH-13)는 `editorChat`이 `chat.pass`로 일하는 세션에 먼저 넘기고, 넘기지 못할 때만 대기시킨다.
+  - 세션이 준비되기 전에 온 메시지는 대기로 보이다가, `chat.turn`의 `onReady`에서 보낸 순서대로 넘어간다. `chat.pass`는 동기 함수다. 넘기는 도중에 철회나 턴 종료가 끼어들 틈이 없다.
+  - 대기하던 메시지를 넘기면 `waiting` `withdrawn` 다음에 `passed`를 보낸다. `delivered`는 쓰지 않는다. 로비는 `delivered`를 소유자의 새 턴이 시작된다는 뜻으로 읽어, 턴 중에 받으면 계속 바쁜 상태로 남는다.
   - 실측(261224, Claude Code 2.1.357): `--input-format stream-json`으로 입력을 열어 두면 턴 중에 쓴 줄을 진행 중인 도구 호출이 끝난 뒤, 또는 쓰던 답변 직후에 읽는다. `--replay-user-messages`는 읽은 순간 그 줄을 되돌려 준다. Codex와 agy는 재지 못해 대기로 둔다.
   - 실측(261224, Claude Code 2.1.358, Haiku 짧은 세션 한 번): 세션이 백그라운드 명령을 띄우고 답하면 `result`는 명령이 끝나기를 기다리지 않고 바로 나온다.
     - 진행 중인 작업은 `system`/`background_tasks_changed`의 `tasks`가 바뀔 때마다 전체 목록으로 알린다. 시작은 `task_started`, 끝은 `task_updated`와 `task_notification`도 알린다. `result`에는 남은 작업이 없다.

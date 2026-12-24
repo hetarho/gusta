@@ -340,16 +340,20 @@ test('a real process that waits for background work gets the message and ends by
 
 test('a message passed before the process takes input follows the prompt, and a held one is refused', async t => {
   const { chat, turns, next } = await played(t, { env: { OPENAI_API_KEY: 'sample-held-value-123456' } })
-  const running = next(), answer = chat.turn('one', new AbortController().signal)
-  const passed = [chat.pass('first'), chat.pass('my key is sample-held-value-123456'), chat.pass('second'), chat.pass('/status')]
-  assert.equal(turns.length, 0)
-  await assert.rejects(passed[1], { name: 'SkillPackageError' })
-  assert.deepEqual([await passed[0], await passed[2], await passed[3]], [true, true, false])
+  let ready
+  const opened = new Promise(resolve => { ready = resolve })
+  const running = next(), answer = chat.turn('one', new AbortController().signal, undefined, [], undefined, () => {
+    assert.equal(turns.length, 0)
+    assert.throws(() => chat.pass('my key is sample-held-value-123456'), { name: 'SkillPackageError' })
+    ready(['first', 'second', '/status'].map(text => chat.pass(text)))
+  })
+  assert.equal(chat.pass('early'), false, 'the session takes nothing yet')
+  assert.deepEqual(await opened, [true, true, false])
   const turn = await running
   await tick()
   assert.match(turn.written[0], /User: one$/)
   assert.deepEqual(turn.written.slice(1), ['User: first', 'User: second'])
-  await assert.rejects(chat.pass('sample-held-value-123456'), { name: 'SkillPackageError' })
+  assert.throws(() => chat.pass('sample-held-value-123456'), { name: 'SkillPackageError' })
   await turn.read(turn.written[0])
   await turn.read('User: first')
   await turn.read('User: second')
