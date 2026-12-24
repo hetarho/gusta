@@ -391,6 +391,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-44: T341: 기존 설정 시트(src/chat-setup.mjs saveSetup, Yammy 범위·모델)의 모든 프로젝트 저장과 전에 저장한 서버 전역 값은 프로젝트 사용자의 전역 파일에 가지 않아, 화면에는 보이지만 프로젝트 세션에는 적용되지 않는다. 추천: 시트 저장도 src/hyper-settings.mjs의 두 곳 쓰기를 거치게 하고, 서버 시작 때 한 번 맞추는 태스크 (touches 밖)
 - 261224 suggest HYPER-44: T341: hyper-bind·hyper-hosts·hyper-external-host·hyper-preview-base도 서버를 밖에 열거나 접속을 끊을 수 있지만 HYPER-44의 확인 목록에 없어 확인 없이 저장된다. 추천: 이 네 키도 소유자의 확인을 받게 HYPER-44에 더한다
 - 261224 decided HYPER-44: 웹 설정에서 외부 호스트 이름과 미리보기 기준 이름은 끄기만 가능(연결을 즉시 종료), 이름 지정은 연결 화면에서. 대안: 이름도 저장하고 재시작 때 적용. 이유: 저장값과 실제 접근 상태가 어긋나지 않게
+- 261224 decided ARCH-14: 두 사용자 서버의 프로젝트 방 대화는 모든 프로젝트 설정(agents 정책 포함)을 저장하지 않고 로비로 안내. 대안: 프로젝트 사용자 파일에 계속 저장. 이유: 서버 값과 갈라지고 프로젝트 세션이 서버 설정을 바꾸면 안 됨
 
 ## unlanded
 | id | tag | branch | commit | at |
