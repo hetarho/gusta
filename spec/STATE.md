@@ -56,7 +56,6 @@ gusta-registered: true
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
-| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
 | T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
 | T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
@@ -66,6 +65,7 @@ gusta-registered: true
 | T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
 | T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
 | T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
+| T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
