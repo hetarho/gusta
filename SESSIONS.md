@@ -10,7 +10,7 @@ gusta-kind: sessions
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T07:47Z | T216 | gusta-session-start-orchmdl-b71e0fbd | 613ee07e0fc6 | 16bf53420d944c0b85f876f1 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T07:41Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:46Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
-| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:42Z | T195 | gusta-session-start-hyui-997f0843 | 27c0cb8eb04f | b85ac88296c521a51610dc11 |
+| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:49Z | - | gusta-session-start-hyui-997f0843 | 1d6b9a94c41c | b85ac88296c521a51610dc11 |
 | gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:37Z | T202 | gusta-session-start-gateflow-94d4e3c7 | f377f52b4a16 | 95a6c42d9212d1db20bcfe39 |
 
 ## inbox
@@ -279,8 +279,10 @@ gusta-kind: sessions
 | T215 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 055ca1c3bec0 | 2026-12-24T07:37Z |
 | T194 | hyui | gusta-session-start-hyui-997f0843 | 7654f49bf7fa | 2026-12-24T07:39Z |
 | T188 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 6210fafcf313 | 2026-12-24T07:44Z |
+| T195 | hyui | gusta-session-start-hyui-997f0843 | 1d6b9a94c41c | 2026-12-24T07:49Z |
 
 ## log
+- 261224 T195 done
 - 261224 T188 done
 - 261224 T194 done
 - 261224 T215 done
@@ -300,4 +302,3 @@ gusta-kind: sessions
 - 261224 T212 done
 - 261224 T185 done
 - 261224 T211 done
-- 261224 fix site: the wall change ends at the next press, key or scroll
