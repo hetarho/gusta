@@ -2277,7 +2277,7 @@ code {
 
 .place h3 {
   font: 400 clamp(2rem, 3.4vw, 2.8rem)/1.2 var(--serif);
-  scroll-margin-top: calc(var(--bar) + 5.5rem);
+  scroll-margin-top: 5rem; /* with the page's own scroll-padding: just below the floating numbers */
 }
 
 :lang(ko) .place h3 {

@@ -497,15 +497,21 @@ if (curate) {
     return walls.get(name)
   }
   // Only the old look is photographed; it opens like a curtain over the live page. A page that is itself part of the effect takes no clicks until it ends.
+  let curtain
   const repaint = (change, from) => {
     if (calm || !document.startViewTransition) return change()
     root.style.setProperty('--from-x', `${from.x}px`)
     root.style.setProperty('--from-y', `${from.y}px`)
     root.style.viewTransitionName = 'root'
-    document.startViewTransition(() => {
+    curtain = document.startViewTransition(() => {
       change()
       root.style.viewTransitionName = 'none'
-    }).ready.catch(() => {})
+    })
+    curtain.ready.catch(() => {})
+  }
+  // Whoever goes on before it is fully open sees the live page at once, never an answer hidden behind the old look.
+  for (const move of ['pointerdown', 'wheel', 'keydown']) {
+    addEventListener(move, () => curtain?.skipTransition(), { capture: true, passive: true })
   }
   const origin = (event) => {
     if (touched && event.timeStamp - touched.at < 1200) return touched
