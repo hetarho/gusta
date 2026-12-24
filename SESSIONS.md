@@ -357,6 +357,7 @@ gusta-kind: sessions
 - 261224 decided T317: T317: the closing API has no land-base-moved reply for a claim that lost to a planning publication. Chosen: the test asserts one refused write and the retry on the moved base inside the same call (alternative: add the reply to the closing, a product change outside this test task).
 - 261224 decided T260: T260 완료기준 3의 "이전 버전 파일의 바이트 유지"에 rights.json도 드는가 → 예외로 적었다. 첫 시작이 표시에 속한 대화(commanded)를 더하고 이전 키와 값은 그대로다(T257). 이전 버전은 그 파일을 계속 읽는다 (alt: 별도 파일로 옮겨 rights.json을 쓰지 않기)
 - 261224 suggest HYPER-9: test/hyper-lobby.test.mjs 실패·미종료의 원인: 하이퍼 서버의 프로젝트 사용자로 돌리면 테스트가 기기의 공용 로그인 계정을 읽는다. GUSTA_SHARED_SIGN_INS=/nonexistent로 43건 모두 통과(T260 관측). 추천: 계정에 닿는 hyper 테스트가 이 값을 임시 폴더로 정한다
+- 261224 decided T261: 답을 받지 못한 새 대화 요청을 되돌리나 → 10초 뒤나 다시 연결된 뒤에 같은 요청을 다시 보낸다. 서버가 열린 빈 대화를 돌려주므로 두 번 보내도 안전하고, 메시지는 ID가 생긴 뒤 한 번만 간다 (alt: 되돌리고 적은 글을 입력칸에 남기기)
 
 ## unlanded
 | id | tag | branch | commit | at |
