@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toolName, type Account, type AccountActions, type AccountRef } from '../api/accounts';
+import { ProgressBar } from '../app/ProgressBar';
 import { AddAccount } from '../features/accounts/AddAccount';
 import type { SignInEnd } from '../features/accounts/relay';
 import { RemoveAccount } from '../features/accounts/RemoveAccount';
@@ -83,7 +84,7 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
                 <p><strong>{toolName(tool)}</strong> {label}</p>
                 {identifier && <p>{identifier}</p>}
                 <p><SignInState lang={lang} state={loggedIn === null ? 'unknown' : loggedIn ? 'in' : 'out'} />{figure && ` · ${figure}`}</p>
-                {usage !== null && <progress aria-label={`${t(lang, 'usage')} ${name}`} value={usage} max={100} />}
+                {usage !== null && <ProgressBar label={`${t(lang, 'usage')} ${name}`} value={usage} />}
                 {result?.key === key && (
                   <p className={result.error ? 'error' : undefined} role={result.error ? 'alert' : 'status'}>{result.text}</p>
                 )}

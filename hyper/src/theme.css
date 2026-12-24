@@ -164,8 +164,21 @@
   .message ul, .chat-card ul { @apply list-disc pl-5; }
   .code-chip { @apply rounded bg-raised px-1 text-accent; }
   .chat-card { @apply mx-3 mt-2 space-y-1 text-small; }
-  .chat-card progress { @apply block w-full; }
-  .chat-card [aria-current="step"] { @apply text-accent; }
+  .progress-bar { @apply h-1 w-full overflow-hidden rounded-full bg-edge; }
+  .progress-bar > span { @apply block h-full rounded-full bg-accent; }
+  /* Of unknown length: a part that runs along the track, or without motion a faint full one that reads as no share. */
+  .progress-bar:not([aria-valuenow]) > span { @apply opacity-45; }
+  @media (prefers-reduced-motion: no-preference) {
+    .progress-bar > span { transition: width 0.2s ease-out; }
+    .progress-bar:not([aria-valuenow]) > span { @apply w-2/5 opacity-100; animation: progress-run 1.2s ease-in-out infinite; }
+  }
+  @keyframes progress-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .plan-heading { @apply flex items-baseline justify-between gap-2; }
+  .chat-card .plan-steps { @apply list-none pl-0; }
+  .plan-steps li { @apply flex gap-2; }
+  .plan-steps li[data-state="later"] { @apply text-muted; }
+  .plan-mark { @apply w-3 shrink-0 text-center; }
+  .chat-card [aria-current="step"] { @apply font-semibold text-accent; }
   /* Signed in is filled, signed out is outlined and unknown is plain, so colour is never the only difference. */
   .sign-in-state { @apply inline-block; }
   .sign-in-state[data-state="in"] { @apply rounded border border-positive bg-positive px-1 font-semibold text-on-accent; }

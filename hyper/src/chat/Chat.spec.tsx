@@ -292,6 +292,36 @@ it('shows the server error in the Report view when the latest report cannot be r
   });
 });
 
+it('shows the plan count over a named bar and marks finished, current and later steps', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'start', text: 'Proceed' });
+    const steps = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+    await frame({ type: 'plan', snapshot: { plan: { steps, completed: 3 } } });
+    const card = () => host.querySelector('.chat-scroll [aria-label="Plan"]')!;
+    const bar = () => card().querySelector('[role="progressbar"]');
+    const values = () => ['aria-label', 'aria-valuenow', 'aria-valuemax'].map((name) => bar()?.getAttribute(name));
+    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan3/7');
+    expect(values()).toEqual(['Plan', '3', '7']);
+    expect([...card().querySelectorAll('li')].map((li) => li.textContent).slice(2, 5)).toEqual(['✓Three', '●Four', '○Five']);
+    expect(card().querySelector('[aria-current="step"]')!.textContent).toBe('●Four');
+    const drawn = bar();
+    await frame({ type: 'plan', snapshot: { plan: { steps, completed: 4 } } });
+    // The same element grows from its old length.
+    expect(bar()).toBe(drawn);
+    expect(values()).toEqual(['Plan', '4', '7']);
+
+    await frame({ type: 'plan', snapshot: { work: { completed: 2, total: 5 } } });
+    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan2/5');
+    expect(values()).toEqual(['Plan', '2', '5']);
+
+    await frame({ type: 'plan', snapshot: { check: { index: 1, total: 2, elapsed: 252_000, quiet: 8000 } } });
+    expect(bar()).toBeNull();
+    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan');
+    expect(card().textContent).toContain('Verification · 1/2 · 4m 12s · Time since last output 8s');
+  });
+});
+
 it('shows turn activity and timing during a quiet tool call', async () => {
   await renderApp(async ({ host, store, emit, frame }) => {
     const now = Date.parse('2026-01-01T00:00:12Z');
@@ -308,7 +338,7 @@ it('shows turn activity and timing during a quiet tool call', async () => {
     }
     const activity = host.querySelector('.chat-scroll [role="status"]');
     expect(activity?.textContent).toBe('Reading files');
-    expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12 sec.*Time since last output 4 sec/);
+    expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12s.*Time since last output 4s/);
     await frame({ type: 'answer', text: 'Finished' });
     expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
   });

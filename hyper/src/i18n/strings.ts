@@ -695,6 +695,15 @@ export function clockLabel(lang: Language, date: Date, options: Intl.DateTimeFor
   return period && named ? text.replace(named, period) : text;
 }
 
+const durationUnits: Record<Language, readonly [string, string, string]> = { ko: ['시간', '분', '초'], en: ['h', 'm', 's'] };
+/** A length of time in hours, minutes and seconds, without the units before the first one that counts. */
+export function durationLabel(lang: Language, ms: number) {
+  const seconds = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  const first = parts[0] ? 0 : parts[1] ? 1 : 2;
+  return parts.slice(first).map((part, index) => `${part}${durationUnits[lang][first + index]}`).join(' ');
+}
+
 const ageUnits = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const;
 // How long ago an ISO time was, or '' when it cannot be read.
 function age(lang: Language, at: string | undefined, now: number) {

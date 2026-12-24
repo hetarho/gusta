@@ -1,4 +1,5 @@
 // A newer GUSTA version, the button that starts the upgrade, and its progress and result (HYPER-21).
+import { ProgressBar } from '../../app/ProgressBar';
 import { upgrading, type AdditionReport, type UpgradeState, type Version } from '../../app/store';
 import { safeLink } from '../../chat/Report';
 import { fill, t, type Language } from '../../i18n/strings';
@@ -43,7 +44,7 @@ export function UpgradeNotice({ lang, upgrade, version, dev, online, starting, c
           <>
             <p><strong>{fill(t(lang, 'upgradeRunning'), { version: to })}</strong></p>
             <p>{step}</p>
-            <progress aria-label={step} />
+            <ProgressBar label={step} />
           </>
         )}
         {waiting && <p><strong>{fill(t(lang, 'upgradeWaiting'), { version: to })}</strong></p>}

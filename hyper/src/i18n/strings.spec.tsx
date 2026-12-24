@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { EXTERNAL_PAGE } from '../app/store';
 import { mount, roomView } from '../test/harness';
-import { clockLabel, tables } from './strings';
+import { clockLabel, durationLabel, tables } from './strings';
 
 it('has the same keys and placeholders in both tables', () => {
   expect(Object.keys(tables.ko).sort()).toEqual(Object.keys(tables.en).sort());
@@ -20,6 +20,13 @@ it('names the half of the day in the language whatever the runtime calls it', ()
   expect(clockLabel('ko', evening, { month: 'numeric', day: 'numeric' })).toMatch(/오후 2:30$/);
   expect(clockLabel('en', evening)).toMatch(/^2:30\sPM$/);
   expect(clockLabel('ko', new Date(NaN))).toBe('');
+});
+
+it('writes a length of time from the first unit that counts', () => {
+  const lengths = [8000, 252_000, 3_725_000, 3_605_000];
+  expect(lengths.map((ms) => durationLabel('ko', ms))).toEqual(['8초', '4분 12초', '1시간 2분 5초', '1시간 0분 5초']);
+  expect(lengths.map((ms) => durationLabel('en', ms))).toEqual(['8s', '4m 12s', '1h 2m 5s', '1h 0m 5s']);
+  expect([-1000, NaN, Infinity, 999].map((ms) => durationLabel('en', ms))).toEqual(['0s', '0s', '0s', '0s']);
 });
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;

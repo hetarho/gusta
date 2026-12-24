@@ -89,7 +89,7 @@ it.each([['the notice', cardButton], ['the header', headerButton]])(
     await act(async () => answer(answers[UPGRADE]));
     expect(app!.post.mock.calls).toEqual([[UPGRADE, {}]]);
 
-    const shown = () => card()!.querySelector('progress')!.getAttribute('aria-label');
+    const shown = () => card()!.querySelector('[role="progressbar"]')!.getAttribute('aria-label');
     expect(shown()).toBe('Installing the new version');
     // What runs has no button and cannot be closed.
     expect(card()!.querySelectorAll('button')).toHaveLength(0);
