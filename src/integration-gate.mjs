@@ -385,9 +385,11 @@ export async function openIntegration(context, injected = {}) {
   async function end({ tag, reason = 'session-ended' }) {
     const id = participantKey({ owner: await ownerId(), tag, branch: context.branch }), seen = await read()
     // Only a participant that exists: ending never creates one that would then hold the gate.
-    // One that merged its head and ended stays as it is.
-    const entry = seen.ok ? seen.state.participants[id] : null
-    if (entry && !(entry.status === 'paused' && entry.reason === 'merged' && entry.head === await sha('HEAD'))) await register({ tag })
+    // One that merged its head and ended stays as it is, also after its closing report: a newer head
+    // would take its commands and observations out of the closing.
+    const entry = seen.ok ? seen.state.participants[id] : null, tip = await sha('HEAD')
+    if (entry?.status === 'paused' && entry.reason === 'merged' && (entry.head === tip || await ancestor(entry.head, tip).catch(() => false) && !await newWork(entry.head, tip, entry.land))) return { ok: true, value: { id, unchanged: true, status: entry.status }, state: seen.state, scope: seen.scope }
+    if (entry) await register({ tag })
     const marker = context.workspace?.git?.gitDir ? await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then(JSON.parse).catch(() => null) : null
     const changed = marker?.root === root && marker.tag === tag ? (await git(root, ['diff', '--name-only', marker.sourceHead, 'HEAD'])).trim() : 'unknown'
     return close({ tag, empty: !changed && !(await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim(), reason })
@@ -608,7 +610,7 @@ export async function openIntegration(context, injected = {}) {
     if (!validHead(next) || (await git(checkout, ['rev-parse', 'HEAD'])).trim() !== next || (await git(checkout, ['status', '--porcelain', '--untracked-files=all'])).trim()) return wait('repair-candidate-not-clean')
     const common = (await git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim()
     if ((await git(checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim() !== common) return wait('repair-workspace-mismatch')
-    return mutateGate(token, async (gate) => {
+    return mutateGate(token, async (gate, state) => {
       if (gate.phase !== 'failed') return wait('repair-requires-failed-receipt', { gate })
       if (expected && gate.candidate !== expected) return wait('repair-candidate-changed', { gate })
       if (gate.deadline && Date.parse(gate.deadline) <= Date.parse(now())) return wait('integration-deadline', { gate, nextAction: `The deadline passed: vibe integration finish moves this gate to history (expired) and claims a fresh candidate, reusing cached successes; vibe integration abandon --token ${gate.token} releases it explicitly.` })
@@ -616,7 +618,10 @@ export async function openIntegration(context, injected = {}) {
       // A repair unit can add acceptance. Keep the original definitions, and put any
       // new ones on the owner so expiry and the repaired gate see the same obligations.
       if (agentChecks?.length) {
-        const owner = gate.cohort.find((entry) => entry.id === gate.ownerId)
+        let owner = gate.cohort.find((entry) => entry.id === gate.ownerId)
+        // A session that closes the work of others alone, its own having landed, joins with its repair.
+        const closer = !owner && gate.closing ? state.participants[gate.ownerId] : null
+        if (closer) { const { id, tag, host, device, branch, head, publication } = closer; gate.cohort.push(owner = { id, tag, host, device, branch, head, agentChecks: [], verificationCommands: [], publication }) }
         if (!owner) return wait('integration-owner-changed', { gate })
         const combined = mergeAgentAcceptance(owner.agentChecks, agentChecks)
         const acceptance = summarizeAgentAcceptance(combined, { stage: 'unit' })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, git, execute, archiveTask } from './helpers/vibe-fixture.mjs'
@@ -10,7 +10,7 @@ import { vibeSession } from '../src/vibe.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
-import { holdIntegration, waitIntegrationChange } from '../src/loop-integration.mjs'
+import { holdIntegration, UNREACHABLE_LIMIT_MS } from '../src/loop-integration.mjs'
 import { publishSessionBranch, retrySessionPush } from '../src/session-publish.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
 
@@ -40,50 +40,28 @@ const complete = async (options, job) => {
 const base = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
 const events = async (result) => (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
 
-test('a loop whose closing gate waits on a live session holds it and lands when that session submits ready', async (t) => {
-  const { root } = await project(t)
-  // Another live session with work of its own, not ready yet.
-  const peer = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'peer0001' })
-  await writeFile(path.join(peer.root, 'peer.txt'), 'peer\n'); await git(peer.root, 'add', '.'); await git(peer.root, 'commit', '-qm', 'peer work')
-  let waits = 0
-  const result = await vibeLoop({ targetRoot: root, tag: 'hold0001', provider: 'codex', maxUnits: 1, integrationPollMs: 1 }, { ...base, execute: complete,
-    // The wait is the host's (no model call): the peer finishes its work while this loop waits.
-    sleep: async () => { if (waits++ === 0) await vibeIntegration({ targetRoot: peer.root, step: 'ready', tag: 'peer0001' }) } })
-  assert.equal(result.ok, true, JSON.stringify({ reason: result.reason, error: result.error, integration: result.integration }))
-  assert.notEqual(result.reason, 'integration-waiting')
-  assert.deepEqual(result.integration.gate.cohort.map((entry) => entry.tag).sort(), ['hold0001', 'peer0001'])
-  assert.equal(await remoteHead(root, 'delivery'), result.integration.landed)
-  const log = await events(result)
-  assert.deepEqual(log.filter((entry) => ['shared-integration', 'integration-waiting', 'integration-settled'].includes(entry.type)).map((entry) => [entry.type, entry.reason]),
-    [['shared-integration', 'sessions-working'], ['integration-waiting', 'sessions-working'], ['shared-integration', 'landed'], ['integration-settled', 'landed']])
-  assert.match(log.find((entry) => entry.type === 'integration-waiting').sessions.join(), /peer0001/)
-})
-
-test('push-each-unit publishes the session branch after every unit, and a gate that stays blocked leaves the work on the remote with what to do', async (t) => {
+test('push-each-unit publishes the session branch after every unit, and a session that is not last ends without waiting and says who works', async (t) => {
   const { root } = await project(t, 2)
   const peer = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'peer0002' })
   await writeFile(path.join(peer.root, 'peer.txt'), 'peer\n'); await git(peer.root, 'add', '.'); await git(peer.root, 'commit', '-qm', 'peer work')
   const seen = []
-  let stopFile = null
   const result = await vibeLoop({ targetRoot: root, tag: 'push0001', provider: 'codex', maxUnits: 2, pushEachUnit: true, integrationPollMs: 1 }, { ...base,
-    execute: async (options, job, directory, limits) => {
-      stopFile = limits.stopFile
+    execute: async (options, job) => {
       // What the remote holds when the next unit starts: everything the earlier units and the host committed.
       const branch = await git(options.targetRoot, 'symbolic-ref', '--short', 'HEAD')
       seen.push([await git(options.targetRoot, 'rev-parse', 'HEAD'), await remoteHead(root, branch)])
       return complete(options, job)
     },
-    // The peer never submits: after two polls the owner stops the wait.
-    sleep: (() => { let polls = 0; return async () => { if (++polls === 2) await writeFile(stopFile, 'stop\n') } })() })
+    sleep: async () => assert.fail('a finished loop does not wait for the peer') })
   assert.equal(seen.length, 2)
   assert.equal(seen[0][1], null)
   assert.equal(seen[1][1], seen[1][0], 'after the first unit the remote session branch equals the local head')
-  assert.equal(result.integration.reason, 'sessions-working', JSON.stringify(result.integration))
+  assert.deepEqual([result.integration.reason, result.integration.working.map(({ tag }) => tag)], ['merged', ['peer0002']], JSON.stringify(result.integration))
   const session = result.sessionWorkspace.root, branch = await git(session, 'symbolic-ref', '--short', 'HEAD')
   assert.equal(await remoteHead(root, branch), await git(session, 'rev-parse', 'HEAD'), 'the closing report is on the remote too')
   assert.notEqual(await remoteHead(root, 'delivery'), result.integration.landed ?? 'never-landed')
   const report = await readFile(path.join(session, result.report), 'utf8')
-  assert.match(report, /- landing waits: sessions-working/)
+  assert.match(report, /- shared integration: merged into delivery-next.*peer0002@/)
   assert.match(report, new RegExp(`- session branch on origin: ${branch}`))
   assert.equal(result.sessionBranch.branch, branch)
 })
@@ -110,142 +88,123 @@ test('a task a unit parks is given back: its doing claim does not keep the sessi
   assert.equal(state.history.length, 1)
 })
 
-test('holding a gate: waits only on results that change without this session, retries on a change, stops at the deadline', async () => {
-  let clock = 0, tip = 'a'
-  const sleep = async (ms) => { clock += ms }
-  const calls = []
-  const run = (first, results, extra = {}) => holdIntegration(first, { finish: async () => { calls.push(clock); return results.shift() }, tips: async () => tip, sleep, now: () => clock, deadline: () => 100000, pollMs: 10, recheckMs: 50, ...extra })
-  // A failed gate is the owner's to repair: no wait, no retry.
-  assert.deepEqual(await run({ ok: false, reason: 'integration-failed' }, []), { result: { ok: false, reason: 'integration-failed' }, retries: 0, waited: false })
-  // No change: read again after the recheck interval; a released gate is retried at once.
-  const told = []
-  const held = await run({ ok: false, reason: 'sessions-working' }, [{ ok: false, reason: 'land-moved' }, { ok: true, landed: 'x' }], { onWait: async (state) => told.push(state.reason) })
-  assert.deepEqual([held.result.ok, held.retries, told, calls], [true, 2, ['sessions-working'], [50, 50]])
-  // The deadline ends the wait with the last reason.
-  clock = 99990
-  assert.equal((await run({ ok: false, reason: 'waiting-agent', gate: { token: 't', deadline: new Date(200000).toISOString() } }, [])).result.reason, 'waiting-agent')
-  // A shared record that moved ends the wait before the interval.
-  clock = 0
-  assert.equal(await waitIntegrationChange({ tips: async () => (clock >= 20 ? 'b' : 'a'), sleep, now: () => clock, until: 1000, pollMs: 10 }), 'changed')
-  assert.equal(clock, 20)
+test('after finish: a lost race is tried again at once, only a remote that does not answer is waited for, ten minutes at most', async () => {
+  let clock = 0
+  const sleeps = [], told = []
+  const run = async (first, results, extra = {}) => {
+    clock = 0; sleeps.length = told.length = 0
+    return holdIntegration(first, { finish: async () => results.length > 1 ? results.shift() : results[0], sleep: async (ms) => { sleeps.push(ms); clock += ms }, now: () => clock, deadline: () => 7200000, onWait: async (state) => told.push(state.reason), ...extra })
+  }
+  // What another session or the owner has to do is waited for by nobody.
+  for (const reason of ['integration-failed', 'integration-owned', 'integration-checking', 'waiting-agent', 'waiting-pr', 'conflict', 'held', 'others-work']) {
+    const first = { ok: false, waiting: true, reason }
+    assert.deepEqual([await run(first, [{ ok: true }]), sleeps.length], [{ result: first, retries: 0, waited: false }, 0], reason)
+  }
+  assert.deepEqual([(await run({ ok: false, reason: 'land-moved' }, [{ ok: false, reason: 'outpaced' }, { ok: true, landed: 'x' }])).retries, sleeps.length], [2, 0])
+  assert.deepEqual([(await run({ ok: false, reason: 'outpaced' }, [{ ok: false, reason: 'outpaced' }])).retries, sleeps.length], [5, 0])
+  const back = await run({ ok: false, reason: 'unavailable' }, [{ ok: false, reason: 'coordination-unknown' }, { ok: true, landed: 'x' }])
+  assert.deepEqual([back.result.ok, back.retries, told, sleeps], [true, 2, ['unavailable'], [30000, 30000]])
+  const gone = await run({ ok: false, reason: 'push-failed' }, [{ ok: false, reason: 'push-failed' }])
+  assert.deepEqual([gone.result.reason, clock, UNREACHABLE_LIMIT_MS, told.length], ['push-failed', 600000, 600000, 1])
+  assert.deepEqual([(await run({ ok: false, reason: 'push-failed' }, [{ ok: false, reason: 'push-failed' }], { deadline: () => 45000 })).result.ok, clock], [false, 45000])
+  // The settings keep the record from this device: waiting changes nothing.
+  assert.equal((await run({ ok: false, reason: 'coordination-unknown', cause: 'push-disabled' }, [])).waited, false)
 })
 
-test('a disabled session copy, protected branches and missing remotes never receive work', async () => {
-  const context = (branch, branches) => ({ root: '/nowhere', remote: 'origin', branch, branches: { land: 'delivery', coord: 'ledger', push: true, via: 'merge', ...branches } })
-  assert.deepEqual(await publishSessionBranch(context('gusta/start/x', { push: false, sessionPush: false })), { pushed: false, reason: 'push-disabled' })
-  for (const branch of ['ledger', 'ledger-integration', 'planning', 'release']) {
-    assert.equal((await publishSessionBranch(context(branch, { plan: 'planning', deploy: 'release' }))).reason, 'not-a-session-branch')
-  }
-  const defaultRef = await publishSessionBranch(context('trunk'), { head: 'a'.repeat(40), remote: async (args) => {
-    assert.equal(args[0], 'ls-remote')
-    return 'ref: refs/heads/trunk\tHEAD\n'
-  } })
-  assert.equal(defaultRef.reason, 'not-a-session-branch')
-  const branch = 'gusta-session-example', head = 'a'.repeat(40)
-  for (const isDefault of [true, false]) {
-    const sent = await publishSessionBranch(context(branch), { head, remote: async ([command]) => {
-      assert.equal(command, 'ls-remote')
-      return isDefault ? `ref: refs/heads/${branch}\tHEAD\n` : `${head}\trefs/heads/${branch}\n`
+test('a remote that stays away ends the loop after ten minutes, with the work on its own branch and the run saying so', async (t) => {
+  const { root, temporary } = await project(t), origin = path.join(temporary, 'origin.git')
+  let ahead = 0
+  const result = await vibeLoop({ targetRoot: root, tag: 'away0001', provider: 'codex', maxUnits: 1 }, { ...base, now: () => Date.now() + ahead, sleep: async (ms) => { ahead += ms },
+    execute: async (options, job) => { const done = await complete(options, job); await rename(origin, `${origin}.away`); return done } })
+  assert.deepEqual([result.reason, result.integration.reason, result.integration.branch], ['integration-waiting', 'remote-unreachable', result.sessionWorkspace.branch], JSON.stringify([result.error, result.integration]))
+  assert.ok(ahead > UNREACHABLE_LIMIT_MS - 60000 && ahead <= UNREACHABLE_LIMIT_MS, `${ahead} ms`)
+  assert.match(result.continuation.next, new RegExp(`remote did not answer.*${result.sessionWorkspace.branch}`))
+  assert.match(await readFile(path.join(result.sessionWorkspace.root, result.report), 'utf8'), /landing waits: remote-unreachable.*vibe integration finish --tag away0001/)
+  assert.equal(await git(result.sessionWorkspace.root, 'show', 'HEAD:T001.txt'), 'done')
+  // Once it answers, one finish in that worktree does the rest.
+  await rename(`${origin}.away`, origin)
+  const landed = await vibeIntegration({ targetRoot: result.sessionWorkspace.root, step: 'finish', tag: 'away0001' })
+  assert.deepEqual([landed.ok, await remoteHead(root, 'delivery')], [true, landed.landed], JSON.stringify(landed))
+})
+
+test('a loop stopped at once merges nothing new and does not close; one stopped after its unit does both when it is the last', async (t) => {
+  for (const [stop, tag] of [['stop', 'halt0001'], ['stopAfterUnit', 'soft0001']]) await t.test(stop, async (t) => {
+    const { root } = await project(t, 2), land = await remoteHead(root, 'delivery')
+    const result = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 2 }, { ...base, execute: async (options, job) => {
+      const done = await complete(options, job)
+      await vibeLoop({ targetRoot: options.targetRoot, tag, [stop]: true })
+      return done
     } })
-    assert.equal(sent.pushed, !isDefault)
-  }
-  assert.deepEqual(await publishSessionBranch(context('delivery')), { pushed: false, reason: 'not-a-session-branch', branch: 'delivery' })
-  assert.deepEqual(await publishSessionBranch({ ...context('gusta/start/x'), remote: null }), { pushed: false, reason: 'no-remote' })
+    assert.equal(result.units, 1, result.error)
+    const holds = async (branch) => git(root, 'show', `${await remoteHead(root, branch)}:T001.txt`).catch(() => null)
+    if (stop === 'stop') assert.deepEqual([result.integration, await holds('delivery-next'), await remoteHead(root, 'delivery')], [null, null, land])
+    else assert.deepEqual([result.reason, result.integration.landed, await holds('delivery'), await holds('delivery-next')], ['stop-after-unit', await remoteHead(root, 'delivery'), 'done', 'done'], JSON.stringify([result.error, result.integration]))
+  })
 })
 
-// A unit that starts a long job outside the session and leaves the task waiting on it.
-const startsOutsideJob = (artifact) => async (options, job) => {
-  const id = job.brief.taskId, source = options.targetRoot
-  await vibeTask({ targetRoot: source, tag: options.tag, task: id, step: 'start' })
-  await writeFile(path.join(source, 'launch.txt'), 'job launched\n')
-  await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} launch the job`)
-  return { exitCode: 0, result: { kind: 'task', id, outcome: 'blocked', pushed: false, next: '', blocker: { dependency: 'the training job (8 checkpoints expected)', resume: 'collect the checkpoints and close the task', until: `test -f ${artifact}` } } }
-}
-
-test('a task waiting on outside work costs no session: the host checks its completion command, resumes the task and lands it in the same run', async (t) => {
-  const { root, temporary } = await project(t), artifact = path.join(temporary, 'job.done')
-  const units = []
-  let polls = 0
-  const result = await vibeLoop({ targetRoot: root, tag: 'wait0001', provider: 'codex', maxUnits: 3, waitPollMs: 1, integrationPollMs: 1 }, { ...base,
-    execute: async (options, job) => {
-      units.push(job.recovery?.reason ?? 'first')
-      if (units.length === 1) return startsOutsideJob(artifact)(options, job)
-      // The resumed unit is told what it waited for; it continues instead of starting over.
-      assert.match(recoveryText(job.recovery), /Continuation unit for T001: the previous unit ended before finishing it \(it waited on work outside the session, which is now over\)\. It said what remains: the training job/)
-      return complete(options, job)
-    },
-    // The job finishes while the host waits (third poll); no unit runs meanwhile.
-    sleep: async () => { if (++polls === 3) await writeFile(artifact, 'done\n') } })
-  assert.deepEqual(units, ['first', 'interrupted'])
-  assert.equal(result.integration?.ok, true, JSON.stringify({ reason: result.reason, error: result.error, integration: result.integration }))
-  const log = await events(result)
-  assert.deepEqual(log.filter((entry) => ['external-wait', 'external-wait-idle', 'wait-over'].includes(entry.type)).map((entry) => entry.type), ['external-wait', 'external-wait-idle', 'wait-over'])
-  // No recovery unit was spent on the blocked task, and nothing asked the owner for a judgment.
-  assert.equal(log.filter((entry) => entry.type === 'needs-judgment').length, 0)
-  assert.equal((await vibeInbox({ targetRoot: root, step: 'list' })).inbox.length, 0)
-  // The task is closed on land: archived under tasks/done by the unit that resumed it.
-  assert.match(await git(root, 'ls-tree', '-r', '--name-only', await remoteHead(root, 'delivery')), /spec\/tasks\/done\/T001\./)
+test('a run that ends in the middle of a task lands what it finished before, and the open task stays on its branch', async (t) => {
+  const { root } = await project(t, 2)
+  const result = await vibeLoop({ targetRoot: root, tag: 'half0001', provider: 'codex', maxUnits: 2 }, { ...base, execute: async (options, job) => {
+    const id = job.brief.taskId, source = options.targetRoot
+    if (id === 'T001') return complete(options, job)
+    await vibeTask({ targetRoot: source, tag: options.tag, task: id, step: 'start' })
+    await writeFile(path.join(source, 'half.txt'), 'half'); await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} half`)
+    return { exitCode: 0, result: { kind: 'task', id, outcome: 'continue', pushed: false, next: 'the rest' } }
+  } })
+  assert.equal(result.error, null)
+  assert.deepEqual([result.integration.ok, result.integration.landed, result.integration.unfinished?.held], [true, await remoteHead(root, 'delivery'), { reason: 'task-open', task: 'T002' }], JSON.stringify(result.integration))
+  assert.deepEqual([await git(root, 'show', `${result.integration.landed}:T001.txt`), await git(root, 'show', `${result.integration.landed}:half.txt`).catch(() => null)], ['done', null])
+  assert.equal(await git(result.sessionWorkspace.root, 'show', 'HEAD:half.txt'), 'half')
+  assert.equal(result.objectiveComplete, false)
 })
 
-test('outside work that outlasts the run: the run ends saying so, and the next run resumes the task by itself', async (t) => {
-  const { root, temporary } = await project(t), artifact = path.join(temporary, 'job.done')
-  const first = await vibeLoop({ targetRoot: root, tag: 'wait0002', provider: 'codex', maxUnits: 2, externalWait: false, integrationPollMs: 1 }, { ...base, execute: startsOutsideJob(artifact) })
-  assert.equal(first.reason, 'external-wait', JSON.stringify({ reason: first.reason, error: first.error }))
-  assert.equal(first.units, 1)
-  assert.match(first.hint, /다시 실행하면 완료 조건을 확인해/)
-  const report = await readFile(path.join(first.sessionWorkspace.root, first.report), 'utf8')
-  assert.match(report, /- waits on outside work: T001 — the training job \(8 checkpoints expected\); resume: collect the checkpoints and close the task; the next run on \S+ resumes it once `test -f .*job\.done` exits 0/)
-  const waiting = (await vibeInbox({ targetRoot: root, step: 'list' })).inbox
-  assert.deepEqual(waiting.map((entry) => [entry.kind, entry.refs]), [['waiting', ['T001']]])
-  // Still running: a second run starts nothing for it.
-  const idle = await vibeLoop({ targetRoot: root, tag: 'wait0003', provider: 'codex', maxUnits: 2, externalWait: false, integrationPollMs: 1 }, { ...base, execute: () => assert.fail('no unit while the job runs') })
-  assert.equal(idle.reason, 'external-wait')
-  // The job ended: the next run reopens the task and finishes it, with nobody resolving anything by hand.
-  await writeFile(artifact, 'done\n')
-  const recoveries = []
-  const resumed = await vibeLoop({ targetRoot: root, tag: 'wait0004', provider: 'codex', maxUnits: 2, integrationPollMs: 1 }, { ...base, execute: async (options, job) => { recoveries.push(job.recovery); return complete(options, job) } })
-  assert.equal(recoveries.length, 1)
-  assert.match(recoveryText(recoveries[0]), /Continuation unit for T001/)
-  assert.equal(resumed.integration?.ok, true, JSON.stringify({ reason: resumed.reason, error: resumed.error, integration: resumed.integration }))
-  assert.equal((await vibeInbox({ targetRoot: root, step: 'list' })).inbox.length, 0)
+test('what a run merged before it ended inside a task never lands without the observation that work requires', async (t) => {
+  const { root } = await project(t, 2), land = await remoteHead(root, 'delivery')
+  const look = { id: 'T001-look', scenario: 'Open the view', steps: ['Open the candidate'], expected: 'It renders', status: 'not-run', reason: 'Needs a host', stage: 'integration', required: true, owner: 'human' }
+  const result = await vibeLoop({ targetRoot: root, tag: 'half0002', provider: 'codex', maxUnits: 2 }, { ...base, execute: async (options, job) => {
+    const id = job.brief.taskId, source = options.targetRoot
+    if (id === 'T001') { const done = await complete(options, job); return { ...done, result: { ...done.result, agentChecks: [look] } } }
+    await vibeTask({ targetRoot: source, tag: options.tag, task: id, step: 'start' })
+    await writeFile(path.join(source, 'half.txt'), 'half'); await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} half`)
+    return { exitCode: 0, result: { kind: 'task', id, outcome: 'continue', pushed: false, next: 'the rest' } }
+  } })
+  assert.equal(result.error, null)
+  assert.deepEqual([result.integration.reason, result.integration.gate?.agentChecks.map(({ id }) => id), await remoteHead(root, 'delivery')], ['waiting-agent', ['T001-look'], land], JSON.stringify(result.integration))
+  const waived = await vibeIntegration({ targetRoot: root, step: 'approve', token: result.integration.gate.token, waive: ['T001-look'] })
+  assert.deepEqual([waived.ok, await git(root, 'show', `${await remoteHead(root, 'delivery')}:T001.txt`)], [true, 'done'], JSON.stringify(waived))
 })
 
-test('a parked line with a checkable cause is unparked by the host when the cause is gone; a waiting line needs its command', async (t) => {
-  const { root, temporary } = await project(t), cause = path.join(temporary, 'credential')
-  await vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ref: ['T001'], text: 'needs the staging credential file', until: `test -f ${cause}` })
-  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', kind: 'waiting', ref: ['T001'], text: 'a job' }), /waiting 줄에는 완료 조건이 필요합니다/)
-  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['T001'], text: 'a → b', until: 'true' }), /--until은 --kind parked\|waiting/)
-  const parked = await vibeLoop({ targetRoot: root, tag: 'park0002', provider: 'codex', maxUnits: 1, integrationPollMs: 1 }, { ...base, execute: () => assert.fail('parked: no unit') })
-  assert.equal(parked.reason, 'parked-only')
-  await writeFile(cause, 'present\n')
-  const done = await vibeLoop({ targetRoot: root, tag: 'park0003', provider: 'codex', maxUnits: 1, integrationPollMs: 1 }, { ...base, execute: complete })
-  assert.equal(done.integration?.ok, true, JSON.stringify({ reason: done.reason, error: done.error }))
-  assert.ok((await events(done)).some((entry) => entry.type === 'wait-over' && entry.kind === 'parked' && entry.task === 'T001'))
+test('the last session closes the work of others also when it did nothing itself', async (t) => {
+  const { root } = await project(t, 1)
+  const idle = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'idle0001' }), peer = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'peer0003' })
+  await writeFile(path.join(peer.root, 'peer.txt'), 'peer'); await git(peer.root, 'add', '.'); await git(peer.root, 'commit', '-qm', 'peer work')
+  assert.equal((await vibeIntegration({ targetRoot: peer.root, step: 'finish', tag: 'peer0003' })).reason, 'merged')
+  const result = await vibeLoop({ targetRoot: root, tag: 'idle0001', provider: 'codex', maxUnits: 1, tasks: ['T001'] }, { ...base, execute: async (options, job) => {
+    await vibeInbox({ targetRoot: options.targetRoot, step: 'add', tag: options.tag, kind: 'parked', ref: [job.brief.taskId], text: 'needs the owner' })
+    return { exitCode: 0, result: { kind: 'task', id: job.brief.taskId, outcome: 'parked', pushed: false, next: '' } }
+  } })
+  assert.equal(result.sessionWorkspace.root, idle.root)
+  const landed = await remoteHead(root, 'delivery')
+  assert.deepEqual([result.integration?.landed, await git(root, 'show', `${landed}:peer.txt`)], [landed, 'peer'], JSON.stringify([result.error, result.reason, result.integration]))
 })
 
-test('a loop whose gate waits on a human-only check notifies the owner once, and one approve command lands it within the same run', async (t) => {
+test('a loop whose closing needs a human-only check tells the owner once and ends; one approve command lands it', async (t) => {
   const { root } = await project(t)
   const look = { id: 'look', scenario: 'Open the board', steps: ['Open the candidate view at 390 wide'], expected: 'The board looks right', status: 'not-run', reason: 'Only a person can judge the look', owner: 'human' }
-  let polls = 0, approved = null
-  const result = await vibeLoop({ targetRoot: root, tag: 'look0001', provider: 'codex', maxUnits: 1, integrationPollMs: 1 }, { ...base,
-    execute: async (options, job) => ({ ...(await complete(options, job)), result: { kind: 'task', id: job.brief.taskId, outcome: 'completed', pushed: false, next: '', agentChecks: [look] } }),
-    // The owner reads the notice, fills in the generated accept file and pastes one command.
-    sleep: async () => {
-      if (++polls !== 2) return
-      const pending = await vibeIntegration({ targetRoot: root, step: 'pending' })
-      const file = JSON.parse(await readFile(pending.acceptFile, 'utf8'))
-      Object.assign(file.checks[0], { status: 'pass', observed: 'The board looks right at 390 wide', evidence: ['look-390.png'] })
-      await writeFile(pending.acceptFile, JSON.stringify(file))
-      approved = await vibeIntegration({ targetRoot: root, step: 'approve', file: pending.acceptFile })
-    } })
-  assert.equal(approved?.ok, true, JSON.stringify(approved))
-  assert.equal(result.integration?.ok, true, JSON.stringify({ reason: result.reason, error: result.error, integration: result.integration }))
-  assert.equal(await remoteHead(root, 'delivery'), approved.landed ?? result.integration.landed)
-  const log = await events(result)
-  const notices = log.filter((entry) => entry.type === 'integration-attention')
+  const result = await vibeLoop({ targetRoot: root, tag: 'look0001', provider: 'codex', maxUnits: 1 }, { ...base, sleep: async () => assert.fail('nobody waits for the observation'),
+    execute: async (options, job) => ({ ...(await complete(options, job)), result: { kind: 'task', id: job.brief.taskId, outcome: 'completed', pushed: false, next: '', agentChecks: [look] } }) })
+  assert.deepEqual([result.reason, result.integration.reason, result.objectiveComplete], ['integration-waiting', 'waiting-agent', false], JSON.stringify([result.error, result.integration]))
+  const notices = (await events(result)).filter((entry) => entry.type === 'integration-attention')
   assert.equal(notices.length, 1)
   assert.deepEqual(notices[0].attention[0].checks.map(({ id, owner }) => [id, owner]), [['look', 'human']])
   assert.match(notices[0].attention[0].commands.join('\n'), /vibe integration approve --token \S+ --file <accept file>/)
+  // The owner reads the notice, fills in the generated accept file and pastes one command.
+  const pending = await vibeIntegration({ targetRoot: root, step: 'pending' }), file = JSON.parse(await readFile(pending.acceptFile, 'utf8'))
+  Object.assign(file.checks[0], { status: 'pass', observed: 'The board looks right at 390 wide', evidence: ['look-390.png'] })
+  await writeFile(pending.acceptFile, JSON.stringify(file))
+  const approved = await vibeIntegration({ targetRoot: root, step: 'approve', file: pending.acceptFile })
+  assert.deepEqual([approved.ok, await remoteHead(root, 'delivery')], [true, approved.landed], JSON.stringify(approved))
+  assert.equal(await git(root, 'show', `${approved.landed}:T001.txt`), 'done')
 })
 
 test('default remote copy includes the closing report without pushing land or changing the caller checkout', async (t) => {

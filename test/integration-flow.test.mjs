@@ -92,9 +92,11 @@ test('candidate spec structure and open design still prevent actual default land
   await git(root, 'add', 'spec/STATE.md'); await git(root, 'commit', '-qm', 'invalid state')
   const before = await git(root, 'rev-parse', 'delivery')
   const result = await finalizeIntegration({ targetRoot: root, tag: 'specfail' })
-  assert.equal(result.reason, 'integration-failed')
-  assert.equal(result.gate.checks[0].command, 'spec close')
+  assert.equal(result.reason, 'spec', JSON.stringify(result))
+  assert.ok(result.errors.length); assert.match(result.nextAction, /Repair the listed spec errors/)
   assert.equal(await git(root, 'rev-parse', 'delivery'), before)
+  // Nothing was merged either: the branch is where it was made, and no gate was claimed.
+  assert.deepEqual([await git(root, 'rev-parse', 'delivery-next'), (await sessionStore(root).then((store) => store.read())).state.gate], [before, null])
   const other = await project(t)
   await writeInteractive(await inspectWorkspace({ targetRoot: other.root }), { design: { tag: 'design01' } })
   await assert.rejects(finalizeIntegration({ targetRoot: other.root, tag: 'design01' }), /디자인/)
@@ -292,7 +294,7 @@ console.log(JSON.stringify({outcome:'completed',summary:'done',agentChecks:[${JS
 })
 
 for (const publication of [
-  { push: true, via: 'merge', name: 'a PR-only participant cannot be directly landed by an ordinary merge coordinator' },
+  { push: true, via: 'merge', solo: true, name: 'an improvement session, which stays outside the integration branch, never lands directly' },
   { push: false, via: 'pr', name: 'configured PR strategy permits working branch publication with direct push disabled' },
 ]) test(`${publication.name}; post-merge reconciliation does not recheck`, async (t) => {
   const { root, temporary } = await project(t), remote = path.join(temporary, 'origin.git')
@@ -304,15 +306,16 @@ for (const publication of [
   const proposal = await openSessionWorkspace({ targetRoot: root, kind: 'self-improve-remote', tag: 'remote01' })
   const ordinary = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'normal01' })
   await vibeIntegration({ targetRoot: proposal.root, step: 'ready', tag: 'remote01' })
+  const closing = publication.solo ? { targetRoot: proposal.root, tag: 'remote01', solo: true } : { targetRoot: ordinary.root, tag: 'normal01' }
   let prs = 0
   const pr = async () => { prs++; return { pr: 'https://example.invalid/pull/1' } }
-  const waiting = await finalizeIntegration({ targetRoot: ordinary.root, tag: 'normal01' }, { pr })
+  const waiting = await finalizeIntegration(closing, { pr })
   assert.equal(waiting.reason, 'waiting-pr', JSON.stringify(waiting)); assert.equal(waiting.gate.via, 'pr')
   assert.equal((await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0], original)
   const store = await openIntegration(await vibeSession({ targetRoot: ordinary.root }))
   assert.equal((await store.complete({ token: waiting.gate.token, candidate: waiting.gate.candidate })).reason, 'pr-required')
   await git(waiting.gate.path, 'push', '-q', 'origin', `${waiting.gate.candidate}:refs/heads/delivery`)
-  const settled = await finalizeIntegration({ targetRoot: ordinary.root, tag: 'normal01' }, { pr })
+  const settled = await finalizeIntegration(closing, { pr })
   assert.equal(settled.ok, true, JSON.stringify(settled)); assert.equal(prs, 1)
   assert.equal(settled.gate.rounds.length, 1)
 })
@@ -372,7 +375,7 @@ test('a legacy CI-only command handed off by a group is deferred and remains a v
   assert.equal(result.ci.outcome, 'pending')
 })
 
-test('an ended session never holds the gate: no work withdraws it, work defers it to a later integration it rejoins with ready', async (t) => {
+test('an ended session is no reason to go on: no work withdraws it, unmerged work stays on its branch until it finishes itself', async (t) => {
   const { root } = await project(t)
   const open = (tag) => openSessionWorkspace({ targetRoot: root, kind: 'start', tag })
   const first = await open('first001'), second = await open('second01'), third = await open('third001')
@@ -384,37 +387,33 @@ test('an ended session never holds the gate: no work withdraws it, work defers i
   assert.equal((await vibeBeat({ targetRoot: third.root, tag: 'third001', end: true })).integration.status, 'paused')
   const landed = await finalizeIntegration({ targetRoot: first.root, tag: 'first001' })
   assert.equal(landed.ok, true, JSON.stringify(landed))
-  assert.deepEqual(landed.gate.deferred.map((entry) => [entry.tag, entry.reason]), [['third001', 'session-ended']])
   assert.equal(landed.gate.cohort.some((entry) => entry.tag === 'third001'), false)
   assert.equal((await git(third.root, 'rev-parse', 'HEAD')).trim(), thirdHead)
-  // The landed session stays live and idle: its row is not an unregistered session for the next gate.
+  // The landed session stays live and idle: without new work it does not count as working.
   await vibeBeat({ targetRoot: first.root, tag: 'first001', mode: 'pair' })
-  const rejoined = await vibeIntegration({ targetRoot: third.root, step: 'ready', tag: 'third001' })
-  assert.equal(rejoined.ok, true, JSON.stringify(rejoined))
   const next = await finalizeIntegration({ targetRoot: third.root, tag: 'third001' })
   assert.equal(next.ok, true, JSON.stringify(next))
   assert.equal((await git(root, 'merge-base', '--is-ancestor', thirdHead, 'delivery').catch(() => 'no')), '')
 })
 
-test('a live working session is waited for; one with no signal for the stale window is deferred, and its owner can still withdraw it', async (t) => {
+test('a live session is named and nobody waits for it; one with no signal for the stale window does not count, and its owner can still withdraw it', async (t) => {
   const { root } = await project(t)
   const first = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'live0001' })
   const away = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'away0001' })
-  const blocked = await finalizeIntegration({ targetRoot: first.root, tag: 'live0001' })
-  assert.equal(blocked.reason, 'sessions-working')
-  assert.deepEqual(blocked.participants.map((entry) => [entry.tag, entry.status]), [['away0001', 'working']])
-  assert.match(blocked.nextAction, /vibe integration withdraw --participant <id>/)
+  const ended = await finalizeIntegration({ targetRoot: first.root, tag: 'live0001' })
+  assert.deepEqual([ended.ok, ended.reason, ended.landed, ended.gate, ended.working.map(({ tag }) => tag)], [true, 'merged', undefined, undefined, ['away0001']])
+  assert.match(ended.nextAction, /away0001@.*vibe integration finish --now/)
   // The other device went to sleep: its record has not moved for longer than the stale window.
   const store = await openIntegration(await vibeSession({ targetRoot: root }))
   const id = Object.values((await store.read()).state.participants).find((entry) => entry.tag === 'away0001').id
   await store.transaction((state) => { state.participants[id].at = new Date(Date.now() - 3 * 3600000).toISOString(); return { id } })
   const landed = await finalizeIntegration({ targetRoot: first.root, tag: 'live0001' })
   assert.equal(landed.ok, true, JSON.stringify(landed))
-  assert.deepEqual(landed.gate.deferred.map((entry) => [entry.tag, entry.reason]), [['away0001', 'no-signal']])
-  assert.equal((await store.read()).state.participants[id].status, 'working')
-  // Its recorded head is the shared start, which the landing carried: withdrawing records it landed, unverified.
-  const withdrawn = await vibeIntegration({ targetRoot: root, step: 'withdraw', participant: id })
-  assert.deepEqual([withdrawn.value.status, withdrawn.value.contained], ['landed', true])
+  // Its recorded head is the shared start, which the landing carried.
+  assert.equal((await store.read()).state.participants[id].status, 'landed')
+  const other = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'away0002' })
+  await commitIn(other.root, 'away.txt'); await (await sessionStore(other.root)).register({ tag: 'away0002' })
+  assert.equal((await vibeIntegration({ targetRoot: other.root, step: 'withdraw', tag: 'away0002' })).value.status, 'withdrawn')
 })
 
 test('withdrawing a participant whose head land already holds records it landed outside the gate, unverified', async (t) => {
@@ -452,6 +451,14 @@ test('the fixed candidate lives outside .git and is prepared (ARCH prepare) befo
   assert.match(result.gate.path, /\.gusta-worktrees/); assert.doesNotMatch(result.gate.path, /[\\/]\.git[\\/]/)
 })
 
+// A closing that ended without a landing: the gate is free, land is where it was and the work is merged.
+async function freed(root, result, ended) {
+  const { gate, history } = (await (await sessionStore(root)).read()).state
+  assert.deepEqual([result.ended, result.released, gate, history[0].token, history[0].phase, history[0].reason], [ended, true, null, result.gate.token, 'abandoned', `closing-${ended}`])
+  assert.deepEqual([await git(root, 'rev-parse', 'delivery'), await git(root, 'rev-parse', 'delivery-next')], [result.gate.base, result.gate.closing.tip])
+  assert.match(result.nextAction, /Nothing landed.*stays on delivery-next/)
+}
+
 test('a candidate that cannot be prepared fails as the environment, with no check run against it', async (t) => {
   const { root } = await project(t)
   const counter = path.join(root, '..', 'batch-runs')
@@ -463,6 +470,7 @@ test('a candidate that cannot be prepared fails as the environment, with no chec
   assert.equal(failed.reason, 'integration-failed')
   assert.deepEqual([failed.gate.checks[0].command, failed.gate.checks[0].environment, failed.gate.checks.length], ['workspace prepare', true, 1])
   assert.match(failed.nextAction, /ARCH prepare.*not the implementation/)
+  await freed(root, failed, 'environment')
   await assert.rejects(readFile(counter), { code: 'ENOENT' })
 })
 
@@ -489,6 +497,7 @@ test('candidate preparation and every later gate command spend the original dead
     ['node --version', undefined, undefined], ['node --help', 'not-run', true],
   ])
   assert.match(result.nextAction, /time budget ended.*original deadline/)
+  await freed(root, result, 'no-time')
 })
 
 for (const stopped of ['cancelled', 'timedOut']) test(`preparation ${stopped} is reported without suggesting an environment repair`, async (t) => {
@@ -593,9 +602,6 @@ test('finish --solo lands this session alone unless another live session changes
   await import('node:fs/promises').then(({ mkdir }) => mkdir(path.join(overlapping.root, 'src')))
   await writeFile(path.join(overlapping.root, 'src/app.js'), '// app\n')
   await git(overlapping.root, 'add', '.'); await git(overlapping.root, 'commit', '-qm', 'app')
-  const waiting = await finalizeIntegration({ targetRoot: overlapping.root, tag: 'solo0001' })
-  assert.equal(waiting.waiting, true, JSON.stringify(waiting))
-  assert.match(waiting.nextAction, /--solo/)
   const refused = await finalizeIntegration({ targetRoot: overlapping.root, tag: 'solo0001', solo: true })
   assert.equal(refused.reason, 'solo-overlap', JSON.stringify(refused))
   assert.deepEqual(refused.blocking.map(({ tag, doing, declared, overlap }) => [tag, doing, declared, overlap]), [['busy0001', 'T001', ['src/'], ['src/app.js']]])
@@ -614,7 +620,7 @@ test('finish --solo lands this session alone unless another live session changes
 test('coordination-unknown names its cause instead of carrying the whole coordination view', async (t) => {
   const { root } = await project(t)
   const view = async () => ({ doc: { active: [{ tag: 'x' }], inbox: ['- 261130 decided -: long'] }, branch: 'session-ledger', sync: { action: 'none' }, push: { enabled: true, backoff: { reason: 'timeout', until: '2026-11-30T10:30Z' } } })
-  const result = await finalizeIntegration({ targetRoot: root, tag: 'cause001' }, { view })
+  const result = await finalizeIntegration({ targetRoot: root, tag: 'cause001', solo: true }, { view })
   assert.deepEqual([result.reason, result.cause], ['coordination-unknown', 'push-backoff'], JSON.stringify(result))
   assert.match(result.nextAction, /2026-11-30T10:30Z/)
   assert.equal(result.coordination.doc, undefined)
@@ -827,6 +833,7 @@ test('a --verify command naming one device\'s paths is refused; one an older ver
   // A display label (--host) on this device is not another device: its participant names this machine.
   const awayStore = await sessionStore(away.root), awayId = (await awayStore.ready({ tag: 'away0001', host: 'label-only' })).value.id
   assert.equal((await awayStore.read()).state.participants[awayId].host, 'label-only')
+  assert.equal((await finalizeIntegration({ targetRoot: away.root, tag: 'away0001' })).reason, 'merged')
   // An older version on another device stored its own absolute path (its record has no device field).
   await awayStore.transaction((state) => { Object.assign(state.participants[awayId], { host: 'other-device', verificationCommands: [npx] }); delete state.participants[awayId].device; return {} })
   const landed = await finalizeIntegration({ targetRoot: local.root, tag: 'local001' })
@@ -844,7 +851,7 @@ test('another ready session whose head land already holds is recorded landed bef
   await git(root, 'branch', '-f', 'delivery', doneHead)
   const next = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'next0001' })
   await commitIn(next.root, 'next.txt')
-  const landed = await finalizeIntegration({ targetRoot: next.root, tag: 'next0001' })
+  const landed = await finalizeIntegration({ targetRoot: next.root, tag: 'next0001', solo: true })
   assert.equal(landed.ok, true, JSON.stringify(landed))
   assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['next0001'])
   assert.deepEqual(landed.gate.reconciled.map((entry) => [entry.tag, entry.head, entry.landed]), [['done0001', doneHead, doneHead]])
@@ -863,7 +870,7 @@ test('a participant command whose own script is missing on the candidate fails a
   const entry = failed.gate.checks.find((check) => check.command === 'node scripts/absent-check.mjs')
   assert.deepEqual([entry.environment, entry.missingTarget], [true, path.join(failed.gate.path, 'scripts/absent-check.mjs')])
   assert.match(failed.nextAction, /missing script\/package.*not the implementation/)
-  assert.match(failed.nextAction, new RegExp(`vibe integration abandon --token ${failed.gate.token}`))
+  await freed(root, failed, 'environment')
 })
 
 async function failedCohort(t) {
@@ -871,7 +878,8 @@ async function failedCohort(t) {
   const away = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'away0002' }), owner = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'owner002' })
   await commitIn(away.root, 'away.txt'); await commitIn(owner.root, 'owner.txt')
   const awayStore = await sessionStore(away.root)
-  const id = (await awayStore.ready({ tag: 'away0002', verificationCommands: [node('process.exit(3)')] })).value.id
+  assert.equal((await finalizeIntegration({ targetRoot: away.root, tag: 'away0002', verify: [node('process.exit(3)')] })).reason, 'merged')
+  const id = await awayStore.participantId('away0002')
   const failed = await finalizeIntegration({ targetRoot: owner.root, tag: 'owner002' })
   assert.equal(failed.reason, 'integration-failed', JSON.stringify(failed))
   const frozen = await vibeIntegration({ targetRoot: root, step: 'withdraw', participant: id })
@@ -951,7 +959,7 @@ test('a held local result already in remote history does not block an unrelated 
   assert.equal(await git(remote, 'show', 'delivery:independent.txt'), 'independent.txt')
 })
 
-for (const solo of [false, true]) test(`finish${solo ? ' --solo' : ''} does not wait for a session that began after the work was ready, though both change one file`, async (t) => {
+test('finish --solo does not wait for a session that began after the work was ready, though both change one file', async (t) => {
   const { root } = await project(t, { count: 1 })
   const change = async (session, text) => {
     await mkdir(path.join(session.root, 'src'), { recursive: true })
@@ -971,7 +979,7 @@ for (const solo of [false, true]) test(`finish${solo ? ' --solo' : ''} does not 
     row: (await git(root, 'show', 'session-ledger:SESSIONS.md')).split('\n').filter((line) => line.includes('later001')), head: await git(next.root, 'rev-parse', 'HEAD') })
   const before = await seen()
   assert.deepEqual([before.record.status, before.record.head, before.row.some((line) => line.includes('T001'))], ['working', head, true])
-  const landed = await finalizeIntegration({ targetRoot: first.root, tag: 'early001', ...(solo ? { solo } : {}) })
+  const landed = await finalizeIntegration({ targetRoot: first.root, tag: 'early001', solo: true })
   assert.equal(landed.ok, true, JSON.stringify(landed))
   assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['early001'])
   assert.deepEqual(landed.gate.deferred.map((entry) => [entry.tag, entry.reason]), [['later001', 'began-later']])
@@ -1004,4 +1012,140 @@ test('planning that reaches land after the candidate was fixed lands with it: on
   const again = await vibeIntegration({ ...session, step: 'finish' })
   assert.deepEqual([again.ok, again.alreadyLanded, again.landed], [true, true, result.landed])
   assert.equal(await readFile(counter, 'utf8'), 'B')
+})
+
+// The end of a session and the closing by the last one (ARCH-30).
+const NEXT = 'delivery-next'
+const counted = async (value, settings = '- push: true\n') => {
+  const { root, temporary } = value, counter = path.join(temporary, 'batch-runs'), remote = path.join(temporary, 'origin.git'), arch = path.join(root, 'spec/ssot/ARCH.md')
+  await writeFile(arch, (await readFile(arch, 'utf8')).replace('batch: `node --version`', `batch: \`${node(`require("node:fs").appendFileSync(${JSON.stringify(counter)},"B")`)}\``))
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n${settings}- coord: session-ledger\n`)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'closing policy'); await git(root, 'branch', '-f', 'delivery', 'HEAD')
+  await execute('git', ['init', '--bare', '-q', '-b', 'delivery', remote]); await git(root, 'remote', 'add', 'origin', remote); await git(root, 'push', '-q', 'origin', 'delivery')
+  const onRemote = (branch) => git(remote, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).catch(() => null)
+  return { ...value, remote, onRemote, runs: () => readFile(counter, 'utf8').catch(() => ''), shows: (branch, file) => git(remote, 'show', `${branch}:${file}`).catch(() => null) }
+}
+const opened = async (root, tag) => openSessionWorkspace({ targetRoot: root, kind: 'start', tag })
+const holds = (root, ref, commit) => git(root, 'merge-base', '--is-ancestor', commit, ref).then(() => true, () => false)
+
+test('two loops: the first ends after its last merge and names the one that works; the second runs the full check once and lands both', async (t) => {
+  const { root, runs, shows, onRemote } = await counted(await project(t, { count: 2 })), land = await onRemote('delivery')
+  const base = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, ci: async ({ commit }) => ({ ok: true, outcome: 'success', commit, ms: 1 }), sleep: async () => assert.fail('no finished loop sleeps') }
+  const done = async (options, id) => {
+    const { archiveTask } = await import('./helpers/vibe-fixture.mjs')
+    await archiveTask(options.targetRoot, id); await writeFile(path.join(options.targetRoot, `${id}.txt`), 'done')
+    await git(options.targetRoot, 'add', '-A'); await git(options.targetRoot, 'commit', '-qm', `${id} complete`)
+    return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: '' } }
+  }
+  const loop = (tag, id, execute) => vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 3, tasks: [id] }, { ...base, execute })
+  let first, meanwhile
+  const second = await loop('late0001', 'T002', async (options) => {
+    first = await loop('early001', 'T001', (own) => done(own, 'T001'))
+    meanwhile = [await runs(), await onRemote('delivery'), await shows(NEXT, 'T001.txt')]
+    return done(options, 'T002')
+  })
+  assert.deepEqual([first.ok, first.objectiveComplete, first.continuation.kind], [true, true, 'done'], JSON.stringify([first.error, first.continuation, first.integration]))
+  assert.deepEqual([first.integration.reason, first.integration.landed, first.integration.working.map(({ tag }) => tag)], ['merged', undefined, ['late0001']])
+  assert.match(first.continuation.next, /late0001@/)
+  assert.match(await git(first.sessionWorkspace.root, 'show', `HEAD:${first.report}`), /shared integration: merged into delivery-next.*late0001@/)
+  assert.deepEqual(meanwhile, ['', land, 'done'], 'no full check and no landing while the other loop works')
+  assert.deepEqual([second.objectiveComplete, second.integration.landed, await runs()], [true, await onRemote('delivery'), 'B'], JSON.stringify([second.error, second.continuation, second.integration]))
+  assert.deepEqual([await shows('delivery', 'T001.txt'), await shows('delivery', 'T002.txt')], ['done', 'done'])
+  assert.deepEqual(second.integration.gate.cohort.map(({ tag }) => tag).sort(), ['early001', 'late0001'])
+  const { participants } = (await (await sessionStore(root)).read()).state
+  assert.deepEqual(Object.values(participants).map(({ tag, status }) => [tag, status]).filter(([tag]) => tag === 'early001'), [['early001', 'landed']], 'the closing report after its end did not make it work again')
+})
+
+test('what opens or merges during the check stays out of the checked commit; both branches hold the landed one afterwards', async (t) => {
+  const { root, runs, shows, onRemote } = await counted(await project(t, { version: true }), '- push: true\n- version: auto\n')
+  const session = await opened(root, 'close001'); await commitIn(session.root, 'one.txt')
+  let checked, late, merged
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'close001' }, { check: async (options, command) => {
+    checked = await git(options.targetRoot, 'rev-parse', 'HEAD')
+    late = await opened(root, 'later001'); await commitIn(late.root, 'two.txt')
+    merged = await vibeIntegration({ targetRoot: late.root, tag: 'later001', step: 'merge' })
+    return runVibeCheck(options, command)
+  } })
+  assert.equal(landed.ok, true, JSON.stringify(landed)); assert.equal(merged.ok, true, JSON.stringify(merged))
+  assert.deepEqual([landed.landed, landed.gate.candidate, await onRemote('delivery'), await runs()], [checked, checked, checked, 'B'])
+  assert.deepEqual([await shows('delivery', 'one.txt'), await shows('delivery', 'two.txt')], ['one.txt', null])
+  // The version bump exists on the candidate alone: the integration branch had to take it in beside the newer merge.
+  assert.notEqual(landed.landed, landed.gate.closing.tip)
+  const next = await onRemote(NEXT)
+  assert.deepEqual([await holds(root, next, landed.landed), await holds(root, next, merged.merged), landed.integrationBranch.head], [true, true, next])
+  assert.deepEqual([await git(session.root, 'rev-parse', 'HEAD'), landed.checkout.ok], [landed.landed, true])
+})
+
+test('finish --now lands what is merged while others work; without it, and from a checkout without a session, it names them', async (t) => {
+  const { root, runs, shows, onRemote } = await counted(await project(t)), land = await onRemote('delivery')
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+  const plain = async (cwd, ...flags) => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'integration', 'finish', '--json', ...flags], { cwd }).catch((error) => error)).stdout)
+  const busy = await opened(root, 'busy0001'), one = await opened(root, 'one00001'), two = await opened(root, 'two00001')
+  await commitIn(busy.root, 'busy.txt'); await commitIn(one.root, 'one.txt')
+  const ended = await plain(one.root, '--tag', 'one00001')
+  assert.deepEqual([ended.reason, ended.working.map(({ tag }) => tag).sort(), await onRemote('delivery'), await runs()], ['merged', ['busy0001', 'two00001'], land, ''])
+  // A checkout without a session: nothing of its own takes part, and the live sessions keep the closing.
+  const asked = await plain(root)
+  assert.deepEqual([asked.ok, asked.reason, asked.working.map(({ tag }) => tag).sort(), await runs()], [false, 'others-work', ['busy0001', 'two00001'], ''])
+  await commitIn(two.root, 'two.txt')
+  const now = await plain(two.root, '--tag', 'two00001', '--now')
+  assert.deepEqual([now.ok, now.landed, await runs()], [true, await onRemote('delivery'), 'B'], JSON.stringify(now))
+  assert.deepEqual(await Promise.all(['one.txt', 'two.txt', 'busy.txt'].map((file) => shows('delivery', file))), ['one.txt', 'two.txt', null])
+  const store = await sessionStore(root), of = async (tag) => Object.values((await store.read()).state.participants).find((entry) => entry.tag === tag).status
+  assert.equal(await of('busy0001'), 'working')
+  // The session that goes on merges and is cut off: whoever runs finish later closes for it.
+  assert.equal((await vibeIntegration({ targetRoot: busy.root, tag: 'busy0001', step: 'merge' })).ok, true)
+  await vibeBeat({ targetRoot: busy.root, tag: 'busy0001', end: true })
+  const closed = await plain(root)
+  assert.deepEqual([closed.ok, closed.landed, await shows('delivery', 'busy.txt'), await runs()], [true, await onRemote('delivery'), 'busy.txt', 'BB'], JSON.stringify(closed))
+  const nothing = await plain(root)
+  assert.deepEqual([nothing.ok, nothing.reason, nothing.landed, await runs()], [true, 'nothing-merged', null, 'BB'])
+})
+
+test('push false: the landing moves land on this device alone, the integration branch goes to the remote, and planning meanwhile needs no second check', async (t) => {
+  const { root, temporary, runs, shows, onRemote } = await counted(await project(t), '- push: false\n'), published = await onRemote('delivery')
+  const session = await opened(root, 'local001'); await commitIn(session.root, 'work.txt')
+  let planning
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'local001', noPush: true }, { check: async (options, command) => {
+    const receipt = await runVibeCheck(options, command), tree = path.join(temporary, 'planning')
+    await git(root, 'worktree', 'add', '-q', '--detach', tree, 'delivery')
+    await mkdir(path.join(tree, 'spec/notes'), { recursive: true }); planning = await commitIn(tree, 'spec/notes/next.md')
+    await git(root, 'update-ref', 'refs/heads/delivery', planning)
+    return receipt
+  } })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual([await git(root, 'rev-parse', 'delivery'), await onRemote('delivery'), await runs()], [landed.landed, published, 'B'])
+  assert.deepEqual([await holds(root, landed.landed, planning), await holds(root, landed.landed, landed.gate.candidate)], [true, true])
+  assert.deepEqual([await onRemote(NEXT), await shows(NEXT, 'spec/notes/next.md'), await git(session.root, 'rev-parse', 'HEAD')], [landed.landed, 'spec/notes/next.md', landed.landed])
+})
+
+for (const live of [true, false]) test(`work merged during the check ${live ? 'waits for the session that still works' : 'is closed by the same session when nobody works'}`, async (t) => {
+  const { root, runs, shows, onRemote } = await counted(await project(t))
+  const session = await opened(root, 'close002'); await commitIn(session.root, 'one.txt')
+  let late
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'close002' }, { check: async (options, command) => {
+    if (!late) {
+      late = await opened(root, 'later002'); await commitIn(late.root, 'two.txt')
+      assert.equal((await vibeIntegration({ targetRoot: late.root, tag: 'later002', step: 'merge' })).ok, true)
+      if (!live) await vibeIntegration({ targetRoot: late.root, tag: 'later002', step: 'close' })
+    }
+    return runVibeCheck(options, command)
+  } })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual([await shows('delivery', 'one.txt'), await shows('delivery', 'two.txt'), await runs()], ['one.txt', live ? null : 'two.txt', live ? 'B' : 'BB'])
+  assert.deepEqual([landed.landed, landed.earlierLandings?.length], [await onRemote('delivery'), live ? undefined : 1])
+  assert.equal((await (await sessionStore(root)).read()).state.gate, null)
+})
+
+test('another closing does not start when the time left is shorter than the last full check', async (t) => {
+  const { root, runs, shows } = await counted(await project(t))
+  const session = await opened(root, 'close003'); await commitIn(session.root, 'one.txt')
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'close003', timeoutMs: 600000 }, { check: async (options, command) => {
+    const late = await opened(root, 'later003'); await commitIn(late.root, 'two.txt')
+    await vibeIntegration({ targetRoot: late.root, tag: 'later003', step: 'merge' }); await vibeIntegration({ targetRoot: late.root, tag: 'later003', step: 'close' })
+    return { ...await runVibeCheck(options, command), ms: 700000 }
+  } })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual([await shows('delivery', 'two.txt'), await runs()], [null, 'B'])
+  assert.match(landed.nextAction, /does not fit another full check/)
 })

@@ -40,21 +40,24 @@ import { LoopMetadata, recoverLoopMetadata } from './loop-metadata.mjs'
 import { timeBreakdown, timeLine, taskCheckLine } from './loop-time.mjs'
 import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, routingUsage } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
-import { finalizeIntegration, mergeIntegration } from './integration-run.mjs'
+import { finalizeIntegration, mergeIntegration, endClosing } from './integration-run.mjs'
+import { takeLanding } from './integration-closing.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance, renderAgentAcceptance } from './agent-acceptance.mjs'
-import { failedGateChecks, holdIntegration, integrationTips, releaseTaskFiles } from './loop-integration.mjs'
+import { failedGateChecks, holdIntegration, releaseTaskFiles, unreachable } from './loop-integration.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
-import { reviewRepair, REVIEW_REMAINS } from './integration-branch.mjs'
+import { openIntegrationBranch, reviewRepair, REVIEW_REMAINS } from './integration-branch.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
 import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+// The owner ended the run: no repair follows on its own.
+const HARD_ENDS = ['stop-after-unit', 'stop-file', 'signal']
 const present = (file) => access(file).then(() => true, () => false)
 const quote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`
-// The closing reserve is what the last gate really costs: the measured suite, one repair
-// unit and affected repair checks, plus the measured CI wait when code is pushed. Only before
+// The closing reserve is what the last gate really costs: the measured suite, one repair unit, the
+// check of that repair (at most the suite again), plus the measured CI wait when code is pushed. Only before
 // the gate has ever been measured does a run fall back to a share of max-hours.
 export const UNMEASURED_RESERVE_SHARE = 0.2
 
@@ -73,7 +76,7 @@ export function closingReserve({ timings, commands, push = false, hours, timeout
   const gateMs = gates.reduce((sum, ms) => sum + ms, 0)
   const fixMs = measured(timings, timingKey('unit')) ?? timeoutMs
   const ciMs = push ? measured(timings, timingKey('ci')) ?? 0 : 0
-  return { ms: gateMs + fixMs + ciMs, source: 'measured', gateMs, fixMs, ciMs }
+  return { ms: 2 * gateMs + fixMs + ciMs, source: 'measured', gateMs, fixMs, ciMs }
 }
 // A unit's time limit catches a stuck session; it does not end the run. A unit cut at the limit
 // (or by the output cap) hands its snapshot to a fresh unit: continue, then split, then park.
@@ -100,6 +103,8 @@ export function loopReviewRisk({ files = [], touches = [], decided = false, revi
   if (decided) reasons.push('autopilot decisions awaiting the owner')
   return reasons
 }
+// A gate repair whose recheck is still to come. again: its closing ended without a landing.
+const openRepair = (repair) => Boolean(repair?.task && !repair.again && !repair.submitted)
 // The rung for a task whose unit ended unfinished: continue from the snapshot, then split it once
 // into tasks that fit a unit, then park it. A split restarts the count for the narrowed task.
 export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split && cuts === 2 ? 'split' : 'park'
@@ -366,7 +371,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, merge: mergeIntegration, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: interruptibleSleep, finishUsageRun, readLimits,
-    tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds,
+    publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
   // What each installed tool can run, read once per run (no model call). Under the default policy, with no
@@ -495,7 +500,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // starts inside it, so implementation time never eats the verification.
   const estimateReserve = async () => closingReserve({ timings: await readTimings(context.runtime), commands: batchVerify, push: Boolean(context.target), hours, timeoutMs, optionHours })
   let reserve = await estimateReserve()
-  if (reserve.ms >= hours * 3600000) throw new SkillPackageError(`마감 관문 실측(전체 검증 1회+영향 범위 수정 1회+CI)이 ${(reserve.ms / 3600000).toFixed(2)}시간이라 max-hours 안에 구현 시간이 없습니다. --max-hours를 늘리거나 --final-reserve-hours를 지정하세요.`)
+  // A rerun for a queued repair is inside the closing already: only that repair and its check are left.
+  if (reserve.ms >= hours * 3600000 && !openRepair(previous?.gate?.repair)) throw new SkillPackageError(`마감 관문 실측(전체 검증 1회+수리 1회와 재검사+CI)이 ${(reserve.ms / 3600000).toFixed(2)}시간이라 max-hours 안에 구현 시간이 없습니다. --max-hours를 늘리거나 --final-reserve-hours를 지정하세요.`)
   const plan = { schemaVersion: 1, controlVersion: 1, tag: options.tag, provider: options.provider ?? (options.adapter ? 'command' : 'route'), agents: policy?.tools ?? null, ...(options.effort ? { effort: options.effort } : {}), permissionMode: mode, headlessMcp: mcp, ...(options.review ? { review: { policy: options.review, ...(options.reviewerProvider ? { provider: options.reviewerProvider } : {}) } } : {}),
     cwd: root, concurrency: state.concurrency, route: state.route, limits: { maxUnits, maxHours: hours, batchSize, timeoutMs, exploreExitMs: EXPLORE_EXIT_MS }, scope: scopeIds, reserve, verify, batchVerify, requiredVerificationTiers,
     deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), notification: notificationCapability(directory, options.notifyCommand),
@@ -626,8 +632,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   let priorityTask = /^T\d+$/.test(previous?.priorityTask ?? '') && inScope(previous.priorityTask) ? previous.priorityTask : null
   // repairTask: the gate/CI repair this run queued. failedGate: the code a gate last failed on.
-  let gateRepair = previous?.gate?.repair ?? null
-  let repairTask = null, failedGate = null, gateFailures = 0, gateAttempts = 0, verifiedCommit = null
+  // A closing that ended (again) is over: a new run closes afresh.
+  let gateRepair = previous?.gate?.repair?.again ? null : previous?.gate?.repair ?? null
+  let repairTask = openRepair(gateRepair) && inScope(gateRepair.task) ? gateRepair.task : null, failedGate = null, gateFailures = 0, gateAttempts = 0, verifiedCommit = null
   // One spec-close repair per task survives a restart of the same helper run.
   const specRepairs = new Map(Object.entries(previous?.specRepairs ?? {}).filter(([id, count]) => TASK_ID.test(id) && Number.isSafeInteger(count) && count > 0))
   const specRejected = new Map(Object.entries(previous?.specRejected ?? {}).filter(([id, violations]) => TASK_ID.test(id) && Array.isArray(violations) && violations.every((value) => typeof value === 'string')))
@@ -697,6 +704,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   const stop = (why) => { stopped = true; stopReason ??= why; controller.abort(stopReason) }
   const interrupted = () => stop('signal')
+  // The time a gate repair has: what is left before its check and the CI wait.
+  const repairRoom = (now = deps.now()) => deadline - now - (reserve.gateMs ?? (failedGate?.ms > 0 ? failedGate.ms : 0)) - (reserve.ciMs ?? 0)
   const gateState = () => ({ attempts: gateAttempts, failures: gateFailures, ...(gateRepair ? { repair: gateRepair } : {}),
     verifiedCommit, failedCommit: failedGate?.head ?? null, failedTests: failedGate?.failedTests ?? [], failedCommands: failedGate?.failedCommands ?? [],
     pendingRepairTasks: repairTask ? [repairTask] : [] })
@@ -722,7 +731,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       gate: gateState(), integration: integrationState, specErrors: objective?.specErrors ?? null, ci, externalWaits: objective?.waits ?? [], secretLeak: Boolean(secretLeak) || secretLeaks.length > 0,
       agentChecks: objective?.agentChecks ?? null, parked: objective?.parked ?? [],
       reviews: reviews.filter((entry) => entry.parked || entry.verdict === 'not-run').map((entry) => `${entry.task} ${entry.parked ? 'parked' : 'not-run'}`) })
-    return loopContinuation({ running: !closing, reason, stopReason: stopReason ?? ended, error, remainingMs, remainingUnits, roomMs: deadline - reserve.ms - MIN_UNIT_MS - now, deadline: new Date(deadline).toISOString(), blocking,
+    return loopContinuation({ running: !closing, reason, stopReason: stopReason ?? ended, error, remainingMs, remainingUnits, roomMs: repairTask && openRepair(gateRepair) ? repairRoom(now) : deadline - reserve.ms - MIN_UNIT_MS - now, deadline: new Date(deadline).toISOString(), blocking,
       pendingRepairTasks: [...new Set([repairTask, ...specRejected.keys(), recovery?.reason === 'spec-gate' ? recovery.taskId : null].filter(Boolean))],
       // A fresh unit can take these now: the gate or CI repair this run queued, a spec close awaiting its repair unit.
       rerunTasks: [...new Set([repairTask, recovery?.reason === 'spec-gate' ? recovery.taskId : null].filter((id) => id && !held.has(id) && !refused.has(id)))],
@@ -809,7 +818,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (checks.length) text = text.replace('\n## next', `${checks.join('\n')}\n\n## next`)
     const agentChecks = unitChecks(dispatches)
     text = withAgentTable(text, renderAgentAcceptance(agentChecks))
-    if (integrationState) text = text.replace(/^- shared integration: .*\n/m, '').replace('\n## next', `- shared integration: ${integrationState.ok ? 'landed' : integrationState.reason} (${integrationState.gate?.candidate ?? '-'}); full verification is not repeated automatically.\n\n## next`)
+    if (integrationState) text = text.replace(/^- shared integration: .*\n/m, '').replace('\n## next', `- shared integration: ${integrationState.ok && integrationState.merged && !integrationState.landed ? `merged into ${integrationState.branch} at ${integrationState.merged}; no full check here: ${integrationState.nextAction}` : `${integrationState.ok ? 'landed' : integrationState.reason} (${integrationState.gate?.candidate ?? '-'}); full verification is not repeated automatically.`}\n\n## next`)
     // Where the run's time went, once, when the run closes (a reopened report gets a fresh line).
     if (closing) text = text.replace(/^- time: .*\n/m, '').replace('\n## next', `${timeLine(timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }))}\n\n## next`)
     const tasks = closing ? taskChecks() : null
@@ -829,7 +838,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     const leak = secretLeaks.map((entry) => `- secret leak set aside: unit ${entry.unit}${entry.task ? ` (${entry.task}${entry.parked ? ', parked' : ''})` : ''} wrote ${entry.secrets.join(', ')} into ${entry.files.slice(0, 3).join(', ') || 'a commit message'}${entry.fileCount > 3 ? ` and ${entry.fileCount - 3} more` : ''}; kept on this device at ${entry.ref}, nothing published\n`).join('')
       + (secretLeak ? `- secret leak: unit ${secretLeak.unit}${secretLeak.task ? ` (${secretLeak.task})` : ''} left a secret value${secretLeak.branch ? ` on ${secretLeak.branch}` : ''} and it could not be set aside (${secretLeak.error}); nothing was submitted or pushed — remove that work before the next run\n` : '')
     const waitingGate = integrationState && (!integrationState.ok || integrationState.pending)
-    const landing = waitingGate ? `- landing waits: ${integrationState.reason}${integrationState.gate?.token ? ` (gate ${integrationState.gate.token})` : ''}${integrationState.nextAction ? ` — ${String(integrationState.nextAction).replace(/\s+/g, ' ').slice(0, 500)}` : ''}\n${(integrationState.attention ?? []).flatMap((item) => item.commands ?? []).slice(0, 5).map((command) => `  - ${command}\n`).join('')}` : ''
+    const failedChecks = waitingGate ? (integrationState.gate?.checks ?? []).filter((entry) => !entry.ok).flatMap((entry) => entry.checks?.filter((check) => !check.ok) ?? [entry]).slice(0, 10).map((entry) => `  - failed: ${entry.command ?? entry.id ?? 'check'} (log ${entry.log ?? '-'}${entry.error ? `; ${String(entry.error).replace(/\s+/g, ' ').slice(0, 200)}` : ''})\n`).join('') : ''
+    const landing = waitingGate ? `- landing waits: ${integrationState.reason}${integrationState.gate?.token ? ` (gate ${integrationState.gate.token})` : ''}${integrationState.nextAction ? ` — ${String(integrationState.nextAction).replace(/\s+/g, ' ').slice(0, 500)}` : ''}\n${(integrationState.attention ?? []).flatMap((item) => item.commands ?? []).slice(0, 5).map((command) => `  - ${command}\n`).join('')}${failedChecks}` : ''
     const remoteCopy = sessionBranch?.pushed ? `- session branch on ${context.remote}: ${sessionBranch.branch} at ${sessionBranch.head}\n` : sessionBranch?.reason ? `- session branch not published: ${sessionBranch.reason}\n` : ''
     if (closing) text = text.replace(/## next[\s\S]*$/, `## next\n- loop stopped: ${reason}${hintFor(reason) ? ` — ${hintFor(reason)}` : ''}\n- verification: ${gateAttempts} rounds, ${gateFailures} failed; pending repair: ${repairTask ?? '-'}; code pushed: ${codePushed}\n${priorityTask ? `- priority task: ${priorityTask}\n` : ''}${leak}${landing}${remoteCopy}${outside}${held}${ciLater}${afterLand}${kept}`)
     await metadata.writeReport(secretGuard ? secretGuard.redact(text) : text)
@@ -936,15 +946,24 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   const fixChecks = 'Use logs for E2E failures. Run only the named failing non-E2E tests on HEAD. The host verifies the repair.'
   const fixCI = `${fixChecks} Only the owner can reproduce CI E2E with vibe check --heavy at production.`
+  // The closing ends without a landing: the gate is free, and what a repair left on this branch alone merges.
+  const closingOver = async (why) => {
+    if (!integrationState.ended) integrationState = await endClosing(context, integrationState, why)
+    gateRepair = { ...gateRepair, token: integrationState.gate.token, again: true }
+    await event('closing-ended', { why, released: Boolean(integrationState.released), candidate: integrationState.gate.candidate })
+    await mergeFinished()
+  }
   const recordGateFailure = async (checks) => {
     const gate = integrationState.gate
     const round = checks.map((checked, index) => ({ command: checked.command, id: checked.id, index, checked }))
     failedGate = gateEvidence(batchVerify, round, gate.candidate)
     gateFailures++
-    if (gateRepair?.token === gate.token || gate.rounds?.length > 1) {
-      gateRepair = { ...gateRepair, token: gate.token, again: true }
-      integrationState.nextAction = 'The final gate failed after one repair. Report the failed commands and logs to the owner.'
-    } else {
+    const holdsAll = (await git(root, ['merge-base', '--is-ancestor', 'HEAD', gate.candidate], [1])) !== null
+    // Unfinished work of this session is not in the candidate, and a repair here would carry it along.
+    // A repair that no unit of this budget can make ends the closing now, not at its deadline.
+    const why = integrationState.ended ?? (!holdsAll ? 'unfinished' : HARD_ENDS.includes(ended) ? 'stopped' : count >= maxUnits ? 'no-units' : repairRoom() < MIN_UNIT_MS ? 'no-time' : null)
+    if (why) await closingOver(why)
+    else {
       // The task must build on the whole candidate (peer commits and any version bump).
       // Refuse to replace a diverged session or edit a different participant's history.
       await git(root, ['merge', '--ff-only', '--quiet', gate.candidate])
@@ -1180,7 +1199,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     let specErrors = null
     if (closedOk && CLEAN_ENDS.includes(ended) && !error) try { specErrors = (await deps.lint({ targetRoot: root })).errors.length + (await deps.closeIssues(root)).length + specRejected.size } catch { /* unknown stays null */ }
     try {
-      agentChecks = integrationState ? (integrationState.postLand ?? []).map((entry) => entry.id) : unitChecks(dispatches).filter((entry) => entry.required && entry.status !== 'pass').map((entry) => entry.id)
+      agentChecks = integrationState && !integrationState.unfinished ? (integrationState.postLand ?? []).map((entry) => entry.id) : unitChecks(dispatches).filter((entry) => entry.required && entry.status !== 'pass').map((entry) => entry.id)
     } catch { /* an invalid set of checks cannot prove completion */ }
     return { tasksLeft, waits, held, parked, untasked, agentChecks, specErrors }
   }
@@ -1300,6 +1319,16 @@ export async function vibeLoop(options = {}, injected = {}) {
   // What does not merge now stays due: later commits, or the close, take it along.
   const mergeFinished = async () => {
     if (!mergeDue || recovery || secretLeak || !deps.integration || !context.branches.integration) return
+    // A repair stays on its candidate: this branch takes no newer work in, and the integration branch
+    // gets the repair from here. Anything else of this session merges when the closing is over.
+    if (openRepair(gateRepair)) {
+      if (mergeDue !== gateRepair.task) return
+      const { advanceBranch } = await import('./vibe.mjs')
+      const brought = await takeLanding(context, (await git(root, ['rev-parse', 'HEAD'])).trim(), { advance: (name, commit) => advanceBranch(context, name, commit), message: `Merge the closing repair ${mergeDue} into ${context.branches.integration}` })
+      await event(brought.ok ? 'repair-merged' : 'repair-merge-waits', { unit: count, task: mergeDue, ...brought })
+      if (brought.ok) mergeDue = null
+      return
+    }
     const task = mergeDue, prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
     const result = await deps.merge({ ...options, targetRoot: root, agentChecks: unitChecks(dispatches) }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
     await tookIn(result.took ?? [], prior)
@@ -1344,6 +1373,20 @@ export async function vibeLoop(options = {}, injected = {}) {
       batches.push({ command: `spec close ${id} reconciled`, ok: true })
     }
   }
+  // This branch follows the landing. finish merged it here already, or said why it could not.
+  const followLanding = async (commit) => {
+    if (integrationState.checkout?.ok === false) { await event('landing-not-taken', integrationState.checkout); return }
+    if ((await git(root, ['merge-base', '--is-ancestor', commit, 'HEAD'], [1])) === null) await git(root, ['merge', '--ff-only', '--quiet', commit])
+  }
+  // Whether the integration branch holds work land lacks. The session that ends last closes it, also
+  // when it did nothing itself: nobody else would.
+  const unlandedMerges = async () => {
+    const tip = (await openIntegrationBranch(context, {}, { create: false }).catch(() => null))?.tip
+    if (!tip) return false
+    const { land } = context.branches
+    for (const ref of [`refs/heads/${land}`, ...(context.remote ? [`refs/remotes/${context.remote}/${land}`] : [])]) if (await git(root, ['merge-base', '--is-ancestor', tip, ref], [1, 128]) !== null) return false
+    return true
+  }
   // A batch boundary only records the report. Batch suites, the push and the CI wait run when
   // the work runs out or in the closing window. The work copy is no part of a batch: it leaves after
   // each unit on its own (copyOut).
@@ -1359,7 +1402,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       // while it is still checking.
       if (!closing) { await publishSession('unit'); pending = []; await save(); return true }
       const changed = (await git(root, ['diff', '--name-only', since, 'HEAD'])).split('\n').filter((file) => file && file !== report)
-      if (!changed.length && !gateRepair) {
+      if (!changed.length && !gateRepair && !await unlandedMerges()) {
         await (await openIntegration(context)).close({ tag: options.tag, empty: true, reason: reason ?? 'no-work' })
         pending = []; await save(); return true
       }
@@ -1373,51 +1416,60 @@ export async function vibeLoop(options = {}, injected = {}) {
       await deps.beat({ targetRoot: root, tag: options.tag, doing: '-' }).catch((caught) => event('coord-beat-error', { error: caught.message }))
       // Only a closed repair task authorizes a recheck. Later retries during an
       // acceptance wait must use finish, never repair the same candidate twice.
-      let repair = gateRepair?.task && !gateRepair.again && !gateRepair.submitted && inScope(gateRepair.task) && (await specGate(root, gateRepair.task, { lint: deps.lint })).ok
+      let repair = openRepair(gateRepair) && inScope(gateRepair.task) && (await specGate(root, gateRepair.task, { lint: deps.lint })).ok
       const finish = async () => {
         const retry = repair ? { repair: true, token: gateRepair.token, failedCandidate: gateRepair.candidate } : {}
         repair = false
         const noPush = !context.branches.push && context.branches.via === 'merge'
-        const result = await deps.integration({ ...options, ...retry, noPush, targetRoot: root, agentChecks, signal: controller.signal, timeoutMs: Math.max(1, deadline - deps.now()) }, { check: deps.check, view: deps.view })
+        const result = await deps.integration({ ...options, ...retry, noPush, unfinished: true, targetRoot: root, agentChecks, signal: controller.signal, timeoutMs: Math.max(1, deadline - deps.now()) }, { check: deps.check, view: deps.view })
         if (result.sessionBranch) sessionBranch = result.sessionBranch
         if (retry.repair && (result.reason === 'repair-candidate-changed' || (result.gate?.token === gateRepair.token && result.gate.candidate !== gateRepair.candidate))) {
           gateRepair.submitted = true
           delete gateRepair.pendingChecks
           await save()
         }
-        await event('shared-integration', { reason: result.reason ?? 'landed', candidate: result.gate?.candidate ?? null })
+        await event('shared-integration', { reason: result.reason ?? 'landed', candidate: result.gate?.candidate ?? null, ...(result.working?.length ? { working: result.working.map(({ tag, host }) => `${tag}@${host}`) } : {}) })
         return result
       }
       integrationState = await finish()
-      // A gate that waits on other sessions or on open acceptance is held, not abandoned: the host
-      // retries when the shared records move, with no model call, until it lands or the run's deadline.
-      // A stop the user asked for ends after this one attempt.
-      if (options.integrationWait !== false && !['stop-after-unit', 'stop-file', 'signal'].includes(reason)) {
+      // Nothing another session does is waited for. Only while the remote does not answer does the host
+      // try again, with no model call. A stop the user asked for ends after this one attempt.
+      if (options.integrationWait !== false && !['stop-after-unit', 'signal'].includes(reason)) {
         let asked = false
-        const held = await holdIntegration(integrationState, { finish, tips: () => deps.tips(context), now: deps.now, deadline: () => deadline, stopped: () => stopped || asked || controller.signal.aborted, pollMs: options.integrationPollMs,
+        const held = await holdIntegration(integrationState, { finish, now: deps.now, deadline: () => deadline, stopped: () => stopped || asked || controller.signal.aborted, retryMs: options.integrationPollMs,
           sleep: async (ms) => { await deps.sleep(ms, controller.signal); if (await present(stopFile)) asked = true; else await applyRequests().catch(() => {}) },
           onWait: async (state) => {
             phase = 'integration-wait'; await save()
-            const attention = (state.attention ?? []).slice(0, 3)
-            await event(attention.length ? 'integration-attention' : 'integration-waiting', { reason: state.reason, gate: state.gate?.token ?? null, candidate: state.gate?.candidate ?? null, until: new Date(deadline).toISOString(),
-              ...(attention.length ? { attention } : {}), ...(state.participants ? { sessions: state.participants.map(({ tag, host, cause, status }) => `${tag}${host ? `@${host}` : ''}: ${cause ?? status ?? '-'}`) } : {}) })
+            await event('integration-waiting', { reason: state.reason, error: state.error ?? null })
           } })
         integrationState = held.result
         if (held.retries) await event('integration-settled', { reason: integrationState.reason ?? 'landed', retries: held.retries })
       }
+      if (unreachable(integrationState)) integrationState = { ...integrationState, reason: 'remote-unreachable', cause: integrationState.reason, branch: context.branch,
+        nextAction: `The remote did not answer. The finished work is on ${context.branch}, in the worktree ${root}. When the remote answers, run vibe integration finish --tag ${options.tag} there.` }
+      // Open acceptance is the owner's: told once, and the session ends.
+      if (integrationState.attention?.length) await event('integration-attention', { reason: integrationState.reason, gate: integrationState.gate?.token ?? null, candidate: integrationState.gate?.candidate ?? null, attention: integrationState.attention.slice(0, 3) })
+      // The shared record says this session ended: a later signal would make it a working one again.
+      if (integrationState.ok && integrationState.merged) { rowOpen = false; if (beating) await beating }
       const failures = failedGateChecks(integrationState, options.tag)
       if (failures.length) {
         gateAttempts++
         if (gateRepair?.token !== integrationState.gate.token || gateRepair.again || gateRepair.candidate !== integrationState.gate.candidate) return recordGateFailure(failures)
         // A still-open task, e.g. parked or held by another session, cannot trigger another queue.
+        if (refused.has(gateRepair.task) || (await heldRefs()).has(gateRepair.task)) await closingOver('parked')
+      } else if (integrationState.reason === 'integration-failed' && integrationState.gate?.closing && integrationState.gate.phase === 'failed' && integrationState.gate.owner === options.tag) {
+        gateAttempts++; gateFailures++
+        await closingOver('not-repairable')
       }
+      if (integrationState.earlierLandings?.some(({ pushed }) => pushed)) codePushed = true
       if (integrationState.ok && integrationState.landed) gateRepair = null
       if (!integrationState.ok && !integrationState.waiting && !integrationState.pending) throw new SkillPackageError('공유 통합 검증에 실패했습니다.', [integrationState.reason ?? 'unknown'])
       // A run stopped by failing units says so; a waiting gate is reported beside it, not instead.
-      if ((integrationState.waiting || integrationState.pending) && reason !== 'session-failures') reason = 'integration-waiting'
+      // Nor does work that is not finished wait for a landing: the run ends for its own reason.
+      if ((integrationState.waiting || integrationState.pending) && reason !== 'session-failures' && integrationState.reason !== 'held') reason = 'integration-waiting'
       if (integrationState.ok && integrationState.landed && !integrationState.pushed) {
         await metadata.assertClean()
-        await git(root, ['merge', '--ff-only', '--quiet', integrationState.landed])
+        await followLanding(integrationState.landed)
       }
       if (integrationState.pushed) {
         codePushed = true; publication = integrationState
@@ -1425,7 +1477,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         integrationState.ci = ci; batches.push({ ci })
         if (!['skipped', 'cancelled', 'unchecked'].includes(ci.outcome) && Number.isFinite(ci.ms)) await recordTiming(context.runtime, timingKey('ci'), ci.ms)
         await metadata.assertClean()
-        await git(root, ['merge', '--ff-only', '--quiet', integrationState.pushed])
+        await followLanding(integrationState.pushed)
         if (!ci.ok) {
           integrationState.ok = false
           if (ci.outcome !== 'cancelled') await queueRepair('fix-ci', 'Fix CI failure', `Fix the failing CI checks for ${integrationState.pushed} and preserve successful evidence. ${fixCI}`, [`CI: ${ci.runUrl ?? '-'}`, `Jobs: ${JSON.stringify(ci.jobs ?? [])}`])
@@ -1550,7 +1602,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const preflight = await deps.preflight({ ...options, permissionMode: mode, targetRoot: root, signal: controller.signal, probe, allowTool, probeWorkspace: 'current', probeTimeoutMs: Math.min(Number(options.probeTimeoutMs ?? 900000), Math.max(1, deadline - deps.now())) }, { catalog: loadCatalog, blocked: async () => limitBlocks(await heldLimits()) })
     await writeFile(path.join(directory, 'preflight.json'), JSON.stringify(preflight, null, 2))
     if (!preflight.ok) throw new SkillPackageError('맡김 preflight 실패', preflight.checks.filter((check) => !check.ok).map((check) => `${check.name}: ${check.detail}`))
-    if (state.git?.behind) await vibeSync({ ...options, targetRoot: root })
+    if (state.git?.behind && !openRepair(gateRepair)) await vibeSync({ ...options, targetRoot: root })
     base = (await git(root, ['rev-parse', 'HEAD'])).trim()
     await mkdir(path.dirname(reportPath), { recursive: true })
     if (copyError) await event('session-copy-error', { error: copyError })
@@ -1585,7 +1637,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       // in before the next unit. One merge unit takes precedence over any pending task recovery.
       await followTasks()
       const prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
-      const landed = await deps.syncLand({ ...options, targetRoot: root }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
+      const landed = openRepair(gateRepair) ? { ok: true, action: 'none' } : await deps.syncLand({ ...options, targetRoot: root }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
       await tookIn(landed.taken ?? (landed.ok && landed.action !== 'none' ? [{ ref: landed.land, merged: landed.merged, action: landed.action }] : []), prior)
       if (!landed.ok && landed.reason === 'conflict') {
         landConflict = { land: landed.land, behind: landed.behind, conflicts: landed.conflicts }
@@ -1652,7 +1704,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const sameFailedGate = failedGate && failedGate.plan === batchIdentity() && (batchPlan() ? failedGate.inputIdentity === await batchInputs() : !(await codeChanged(failedGate.head, head)))
         // The shared gate runs once, at the close (finally); before it the window runs only a queued repair.
         if (!deps.integration && head !== base && head !== lintBlocked && !sameFailedGate) { await flush(false, true); continue }
-        repairMs = deadline - deps.now() - (reserve.gateMs ?? (failedGate?.ms > 0 ? failedGate.ms : 0)) - (reserve.ciMs ?? 0)
+        repairMs = repairRoom()
         if (!repairTask || refused.has(repairTask) || !status.runnable?.includes(repairTask) || repairMs <= 0) { reason = 'final-window'; break }
       }
       const merging = Boolean(landConflict)
@@ -2057,7 +2109,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         // still goes through the gate and out. Only a host error or a cancellation skips it.
         // A commit that carries a secret value is never submitted, landed or pushed.
         // Nor does a host whose session another device went on with submit it.
-        if (!error && !controller.signal.aborted && !secretLeak && !landConflict && !elsewhere && (!requestText || requestPlanned) && deps.now() < deadline) {
+        if (!error && !controller.signal.aborted && reason !== 'stop-file' && !secretLeak && !landConflict && !elsewhere && (!requestText || requestPlanned) && deps.now() < deadline) {
           await mergeFinished()
           closedOk = await flush(true) === true
         }
@@ -2104,7 +2156,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       rowOpen = false
       if (beating) await beating
       await metadataStep('active-end', () => metadata.beat(true)).catch(() => {})
-      if (deps.integration) {
+      if (deps.integration && !integrationState?.merged) {
         const changed = (await git(root, ['diff', '--name-only', since, 'HEAD'])).split('\n').filter((file) => file && file !== report)
         await (await openIntegration(context)).close({ tag: options.tag, empty: !changed.length, reason: reason ?? 'session-stopped' }).catch((caught) => event('integration-close-error', { error: caught.message }))
       }

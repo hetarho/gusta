@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { machines, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
-import { openClosing } from '../src/integration-closing.mjs'
+import { openClosing, stalledRepairs, closingEnd } from '../src/integration-closing.mjs'
 import { openIntegrationBranch } from '../src/integration-branch.mjs'
 import { recordLanded, recordTaskDone, coordView } from '../src/vibe-coord.mjs'
 import { runRemote } from '../src/session-publish.mjs'
@@ -87,6 +87,12 @@ test('the first session to end names the one that works; the last gets one fixed
   // The newer work is closed by whoever ends last after that.
   const again = (await two.closing.endMerged({ tag: 'two' })).value.gate
   assert.deepEqual([again.closing.tip, again.cohort.map(({ tag }) => tag)], [newer, ['one']])
+  // A repair by the closing session can bring a check of its own, though none of its work is in there.
+  const built = await two.store.candidate(again.token)
+  await two.store.checked(again.token, [{ ok: false, command: 'full check' }])
+  const fix = await commit(built.root, 'fix.txt')
+  const repaired = await two.store.repair({ token: again.token, candidate: fix, root: built.root, expected: built.gate.candidate, reuse: true, agentChecks: [{ ...CHECK, id: 'fix-view' }] })
+  assert.deepEqual([repaired.ok, repaired.value?.gate.cohort.map(({ tag, agentChecks }) => [tag, agentChecks.map(({ id }) => id)])], [true, [['one', ['flow']], ['two', ['fix-view']]]], JSON.stringify(repaired))
 })
 
 test('of two sessions that end at once exactly one gets the closing, whichever write is first', async (t) => {
@@ -174,6 +180,54 @@ test('closeNow closes what is merged and leaves the sessions that work as they a
   assert.deepEqual((await one.closing.closeNow({ tag: 'one' })).value, { nothing: true })
 })
 
+test('a session that went on after its merge is in the closing with the head, observations and commands of that merge', async (t) => {
+  const { a, b } = await project(t), required = { ...CHECK, required: true }
+  const one = await session(a, 'one'), two = await session(b, 'two')
+  const merged = await merge(b, 'two.txt')
+  await two.store.register({ tag: 'two', verificationCommands: ['node --version'] })
+  assert.equal((await two.closing.recordMerged({ tag: 'two', head: merged, agentChecks: [required] })).ok, true)
+  const next = await commit(b, 'next.txt')
+  await two.store.register({ tag: 'two' })
+  await one.store.register({ tag: 'one' })
+  const { gate } = (await one.closing.closeNow({ tag: 'one' })).value, member = gate.cohort.find(({ tag }) => tag === 'two')
+  assert.deepEqual([member.head, member.agentChecks.map(({ id }) => id), member.verificationCommands], [merged, ['flow'], ['node --version']])
+  await land(one, gate)
+  const after = (await participants(one))[two.id]
+  assert.deepEqual([after.status, after.head], ['working', next])
+  // Land holds that merge now, so the next closing does not ask for its observation again.
+  await merge(a, 'one.txt')
+  assert.deepEqual((await one.closing.closeNow({ tag: 'one' })).value.gate.cohort.map(({ tag }) => tag), ['one'])
+})
+
+test('a merge keeps its observation in the closing also when the session registered no newer head after it', async (t) => {
+  const reported = { ...CHECK, required: true }
+  // The session has its last signal before the merge, one at the merged head, or ends without naming the check again.
+  const signals = { before: async () => {}, 'at the merge': ({ store }) => store.register({ tag: 'two' }), 'at its end': ({ closing }) => closing.endMerged({ tag: 'two' }) }
+  for (const [name, signal] of Object.entries(signals)) await t.test(`signal ${name}`, async (t) => {
+    const { a, b } = await project(t), one = await session(a, 'one'), two = await session(b, 'two')
+    await one.store.register({ tag: 'one' }); await two.store.register({ tag: 'two' })
+    const merged = await merge(b, 'two.txt')
+    await two.closing.recordMerged({ tag: 'two', head: merged, agentChecks: [reported] })
+    await signal(two)
+    const { gate } = (await one.closing.closeNow({ tag: 'one' })).value
+    assert.deepEqual(gate.cohort.flatMap(({ agentChecks }) => agentChecks.map(({ id }) => id)), ['flow'])
+    await land(one, gate)
+    // Land holds that merge now, so work of the others does not bring the observation back.
+    await merge(a, 'one.txt')
+    assert.deepEqual((await one.closing.closeNow({ tag: 'one' })).value.gate.cohort.flatMap(({ agentChecks }) => agentChecks), [])
+  })
+})
+
+test('a check the session had on record is in the closing as its merge reported it last', async (t) => {
+  const { a, b } = await project(t), one = await session(a, 'one'), two = await session(b, 'two')
+  await one.store.register({ tag: 'one' })
+  await two.store.register({ tag: 'two', agentChecks: [CHECK] })
+  const head = await merge(b, 'two.txt')
+  await two.closing.recordMerged({ tag: 'two', head, agentChecks: [{ ...CHECK, scenario: 'Open the new view', required: true }] })
+  const { gate } = (await one.closing.closeNow({ tag: 'one' })).value
+  assert.deepEqual(gate.cohort.flatMap(({ agentChecks }) => agentChecks.map(({ id, scenario, required }) => [id, scenario, required])), [['flow', 'Open the new view', true]])
+})
+
 test('the session that closes stays ended, and a claim whose answer was lost is given again', async (t) => {
   const { a } = await project(t)
   let lose = false
@@ -244,4 +298,21 @@ test('without a remote the sessions of this clone decide it among themselves', a
   await git(a, 'branch', '-f', NAME, tip)
   assert.deepEqual((await one.closing.endMerged({ tag: 'one' })).value.working.map(({ tag }) => tag), ['two'])
   assert.equal((await one.closing.closeNow({ tag: 'one' })).value.gate.closing.tip, tip)
+})
+
+test('a repair counts as progress when fewer checks or fewer tests fail than ever before', () => {
+  const round = (...tests) => ({ checks: [{ ok: false, checks: [{ ok: true, status: 'cached' }, { ok: false, status: 'not-run' }, ...tests.map((count) => ({ ok: false, status: 'failed', failedTests: Array(count).fill('not ok') }))] }] })
+  assert.equal(stalledRepairs([round(3, 1)]), 0)
+  assert.equal(stalledRepairs([round(3, 1), round(2, 1), round(2)]), 0, 'fewer tests, then fewer checks')
+  assert.equal(stalledRepairs([round(2), round(2), round(1)]), 0, 'progress after a repair without it starts the count again')
+  assert.equal(stalledRepairs([round(2), round(2), round(3)]), 2)
+  assert.equal(stalledRepairs([round(2), round(1), round(2), round(1)]), 2, 'going back and forth is no progress')
+  assert.equal(stalledRepairs([round(1), { checks: [{ ok: true }] }, round(1)]), 1, 'a round whose checks passed counts for nothing')
+})
+
+test('a failed gate ends its closing for the environment, the time, a cancellation or two repairs without progress', () => {
+  const failed = { ok: false, command: 'suite' }, gate = (checks, rounds = 1, deadline = NOW) => ({ deadline, checks, rounds: Array(rounds).fill({ checks }) }), at = Date.parse(NOW) - 1
+  assert.deepEqual([1, 2, 3].map((rounds) => closingEnd(gate([failed], rounds), at)), [null, null, 'no-progress'])
+  assert.deepEqual(['environment', 'timedOut', 'cancelled'].map((fact) => closingEnd(gate([{ ...failed, [fact]: true }]), at)), ['environment', 'no-time', 'cancelled'])
+  assert.equal(closingEnd(gate([failed]), Date.parse(NOW)), 'no-time')
 })

@@ -27,6 +27,11 @@ gusta-kind: report
 - task T288: completed · claude[default]/opus@high (2b999101ad60)
 - task T240: completed · codex/gpt-6.1-terra@high (d045b1b51ecf)
 - task T241: completed · claude[default]/opus@high (841e738ede81)
+- task T290: completed · claude[default]/opus@high (aeafae1482bb)
+- task T292: completed · claude[default]/opus@high (85b97cb2ceda)
+- task T242: completed · claude[default]/opus@high (50df800f61ab)
+- task T296: completed · claude[default]/opus@high (bc19221499d7)
+- task T298: completed · claude[default]/opus@high (93de5b85139e)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -249,6 +254,13 @@ gusta-kind: report
 - 261224 decided T287: Whose open review repair or open findings hold a merge into the integration branch → only a session whose reviewed work neither the integration branch nor land holds yet; work a final gate already landed holds nobody (alt: hold every session until the repair is done, which stops all sharing for work already on land)
 - 261224 decided T252: 대화 페이지에 무엇을 싣나 → 저장된 턴과 그 뒤 프레임에 더해 아직 유효한 프레임(standing: 계획·질문·실행·대기 메시지·마지막 답)을 싣는다 (alt: 저장된 턴과 그 뒤 프레임만). 선택 버튼과 제안은 저장소에 없어 그것만으로는 화면에서 사라진다
 - 261224 decided T241: T241: 마감 관문이 반영될 때 목록에 있지만 아직 일하는 세션(--now)을 landed로 적을까? 선택: 기록을 그대로 둠. 대안: 모두 landed로 적기. 이유: landed로 적으면 일하는 세션으로 세지 않아, 다른 세션이 자기가 마지막이라고 잘못 판단한다. 끝난 세션은 모두 landed가 된다.
+- 261224 decided T253: 대화별 도구 경로와 새 탭 id를 어떻게 두나 → 마지막 턴의 도구는 대화마다 따로 두고(모델 선택에 따라 달라진다), 서버가 만든 탭 id는 openConversation의 keepId로 그대로 쓴다. 모델을 바꾸면 자기 선택이 없던 다른 대화에는 그때까지의 값을 고정한다 (alt: 도구 경로를 로비 전체가 공유 / 엔진이 새 id를 만들고 탭을 옮기기)
+- 261224 decided T293: T253 리뷰가 샌드박스 오류로 diff를 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 테스트 249개를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 지적에 구체적 결함이 없고 되돌릴 수 있음
+- 261224 decided T242 ARCH-30: T242: how a run that ends with an unfinished task closes, and which finishes keep the old cohort. Chosen: the run lands what it merged before when nobody else works, and the open task stays on its own branch (alternative: land nothing until the task is done, which leaves finished work with nobody to close it). --solo and improvement sessions keep the old claim until T246, because they stay outside the integration branch. A last session that changed nothing itself also closes the merged work of others.
+- 261224 decided T297: T293 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T293의 근거(소스, 테스트 249개)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없다. T253 → T293 → T297로 같은 일이 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록)을 먼저 채택하기를 권한다
+- 261224 decided T254 T257 HYPER-33: 신뢰 기기의 새 대화가 방의 외부 표시를 끝내던 것 → 선택: T257 전까지 어떤 새 대화도 표시를 끝내지 않는다. 대안: 지금처럼 끝낸다. 이유: 표시된 대화가 이제 새 대화 옆에서 계속 일하므로 끝내면 밖에서 입력한 글이 항상 허용으로 관리자 권한에 닿는다. T257이 끝내는 조건을 넣기 전에 반영하면 표시가 남아 매번 카드로 묻는다
+- 261224 decided T299: T294 리뷰가 샌드박스 오류로 diff를 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체와 호출부를 직접 검토하고 관련 테스트를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 지적에 구체적 결함이 없고 되돌릴 수 있음
+- 261224 decided T301: T299 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T294 소스 diff와 테스트 265개를 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -269,6 +281,11 @@ gusta-kind: report
 - 261224 parked T236: T236: review findings remain after 2 fix rounds (P2 T284 — review evidence); decide how to proceed
 - 261224 parked T275: T275: review findings remain after 2 fix rounds (P2 T286 — 검토 근거); decide how to proceed
 - 261224 parked T239: T239: review findings remain after 2 fix rounds (P2 T288 검토 근거); decide how to proceed
+- 261224 parked T252: T252: review findings remain after 2 fix rounds (P2 T291 review evidence); decide how to proceed
+- 261224 parked T241: T241: review findings remain after 2 fix rounds (P2 T292 — commit 85b97cb2cedafb5ae2879e9dc134ca8d86932faf); decide how to proceed
+- 261224 parked T253: T253: review findings remain after 2 fix rounds (P2 T297 · commit 66b445dfd49205e44689d1aad73f4b6818cf9a36); decide how to proceed
+- 261224 parked T294: T294: review findings remain after 2 fix rounds (P2 T301 · 검토 근거); decide how to proceed
+- 261224 parked T242: T242: review findings remain after 2 fix rounds (P2 T298 — commit 93de5b85139eb1ad2e80e92e2634721c74cfdd6c); decide how to proceed
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
@@ -299,6 +316,13 @@ gusta-kind: report
 - review T240 (unit 8): approved by claude[default]/sonnet@high, 3 findings
 - phase gate 2 3af6f9b8: pass (-)
 - review T241 (unit 9): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T290
+- review T290 (unit 10): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T292
+- phase gate 3 ff8f1c70: pass (-)
+- review T292 (unit 11): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T242 (unit 12): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T296
+- review T296 (unit 13): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T298
+- phase gate 4 50ad74f8: pass (-)
+- review T298 (unit 14): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 
 ## next
 - loop stopped: stop-file

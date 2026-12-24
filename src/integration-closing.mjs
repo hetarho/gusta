@@ -5,7 +5,43 @@ import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import { git as runGit } from './workspace.mjs'
 import { newGate, releaseGone, stillWorks, wait } from './integration-gate.mjs'
-import { openIntegrationBranch, OUTSIDE_KINDS } from './integration-branch.mjs'
+import { openIntegrationBranch, OUTSIDE_KINDS, MERGE_ATTEMPTS } from './integration-branch.mjs'
+import { mergeTree } from './git-merge.mjs'
+import { commitTree } from './commit-tree.mjs'
+import { heldSecrets, leakedCommits } from './secret-guard.mjs'
+import { runRemote } from './session-publish.mjs'
+
+// Both lists by id; where both name a check, the later one counts.
+const restated = (known = [], later = []) => [...known.filter(({ id }) => !later.some((check) => check.id === id)), ...later]
+
+// How many repairs in a row left as many failures as before. The rounds of the gate decide it, so a
+// restarted run and another device count the same. A round compares with the best one before it: fewer
+// failed checks or fewer failed tests is progress.
+export const STALLED_REPAIRS = 2
+export function stalledRepairs(rounds = []) {
+  let best = null, stalled = 0
+  for (const { checks } of rounds) {
+    const failed = checks.filter((entry) => !entry.ok).flatMap((entry) => entry.checks ?? [entry]).filter((entry) => !entry.ok && !['not-run', 'skipped'].includes(entry.status))
+    if (!failed.length) continue
+    const count = { checks: failed.length, tests: failed.reduce((sum, entry) => sum + Math.max(1, entry.failedTests?.length ?? 0), 0) }
+    if (best && count.checks >= best.checks && count.tests >= best.tests) stalled++
+    else {
+      stalled = 0
+      best = best ? { checks: Math.min(best.checks, count.checks), tests: Math.min(best.tests, count.tests) } : count
+    }
+  }
+  return stalled
+}
+// Why a failed gate gets no further repair, or null while one can help. now: milliseconds.
+export function closingEnd(gate, now) {
+  const failed = (gate.checks ?? []).filter((entry) => !entry.ok), some = (fact) => failed.some((entry) => entry[fact])
+  if (some('cancelled')) return 'cancelled'
+  if (some('timedOut') || gate.deadline && Date.parse(gate.deadline) <= now) return 'no-time'
+  if (some('environment')) return 'environment'
+  return stalledRepairs(gate.rounds) >= STALLED_REPAIRS ? 'no-progress' : null
+}
+// The longest check of a closing: what another one needs.
+export const closingMs = (gate) => Math.max(0, ...(gate.rounds ?? []).map(({ checks }) => checks.reduce((sum, { ms }) => sum + (Number.isFinite(ms) ? ms : 0), 0)))
 
 // store: openIntegration's, of the same context and injected.
 export function openClosing(context, store, injected = {}) {
@@ -35,6 +71,8 @@ export function openClosing(context, store, injected = {}) {
     return Object.values(state.participants).filter((entry) => entry.land === land && !OUTSIDE_KINDS.includes(entry.kind) && (scope === 'remote' || entry.owner === owner))
   }
 
+  const others = async (state, merged, self, at) => (await sessions(state, merged)).filter((other) => other.id !== self && stillWorks(other, at.now)).map(({ id, tag, host, branch, at }) => ({ id, tag, host, branch, at }))
+
   // The claim of this very process, when the answer to its write never arrived.
   const unanswered = (gate, id) => gate.closing && gate.ownerId === id && gate.phase === 'preparing' && gate.executor.host === os.hostname() && gate.executor.pid === process.pid
 
@@ -44,9 +82,33 @@ export function openClosing(context, store, injected = {}) {
     if (state.planning?.phase === 'publishing') return wait('planning-in-progress', { planning: state.planning })
     if (await heldBy(tip, [base, upstream])) return { nothing: true }
     const cohort = []
-    for (const entry of await sessions(state, merged)) if (!['landed', 'withdrawn'].includes(entry.status) && await heldBy(entry.head, [tip, base, upstream])) cohort.push(entry)
+    for (const entry of await sessions(state, merged)) {
+      if (['landed', 'withdrawn'].includes(entry.status)) continue
+      // Its last merge is part of this candidate and not on land yet: the checks of that work come along.
+      const { merged: last } = entry, due = Boolean(last) && await heldBy(last.head, [tip]) && !await heldBy(last.head, [base, upstream])
+      // The registered head can be older than that merge or the same, so what the merge recorded joins it.
+      if (await heldBy(entry.head, [tip, base, upstream])) cohort.push(due ? { ...entry, agentChecks: restated(last.agentChecks, entry.agentChecks) } : entry)
+      // It went on after the merge: its newer head and what it recorded since belong to a later closing.
+      else if (due) cohort.push({ ...entry, ...last })
+    }
     state.gate = newGate({ token: (injected.uuid ?? randomUUID)(), owner: tag, ownerId: id, agentExpiry: store.agentExpiry, via: branches.via === 'pr' ? 'pr' : 'merge', land, base, ...(upstream ? { upstream } : {}), closing: { branch, tip }, cohort, at: at.now, deadline })
     return { gate: state.gate }
+  }
+
+  // A session that goes on merged this head. Its record names the head with the observations and commands
+  // of the work up to there, because its own head moves on and a closing may take the merged work before
+  // the session ends (finish --now, a run cut off or ended inside a task).
+  async function recordMerged({ tag, head, agentChecks = [] }) {
+    const id = await store.participantId(tag)
+    return store.transaction((state) => {
+      const entry = state.participants[id]
+      if (!entry) return { absent: true }
+      const checks = restated(entry.agentChecks, agentChecks), commands = entry.verificationCommands ?? []
+      // A check on the session's own record takes the latest report too, so that record is never the older one.
+      if (entry.agentChecks) entry.agentChecks = entry.agentChecks.map((known) => agentChecks.find(({ id }) => id === known.id) ?? known)
+      if (checks.length || commands.length || entry.merged) entry.merged = { head, agentChecks: checks, verificationCommands: commands }
+      return { id }
+    })
   }
 
   // This session merged its head and ends. The value is { id, working } with the sessions that still
@@ -65,7 +127,7 @@ export function openClosing(context, store, injected = {}) {
       if (!await heldBy(head, [merged.tip, merged.base, merged.upstream])) return { ok: false, reason: 'head-not-merged', branch: merged.branch, tip: merged.tip, head }
       releaseGone(state, at.now, injected.alive)
       if (entry.status !== 'landed') Object.assign(entry, { status: 'paused', reason: 'merged', at: at.now })
-      const working = (await sessions(state, merged)).filter((other) => other.id !== id && stillWorks(other, at.now)).map(({ id, tag, host, branch, at }) => ({ id, tag, host, branch, at }))
+      const working = await others(state, merged, id, at)
       const ended = { id, working }, { gate } = state
       if (gate) return unanswered(gate, id) ? { ...ended, gate } : { ...ended, closing: { token: gate.token, owner: gate.owner, phase: gate.phase } }
       if (working.length) return ended
@@ -75,16 +137,60 @@ export function openClosing(context, store, injected = {}) {
   }
 
   // The owner closes what is merged so far while other sessions go on: { gate } or { nothing }.
-  async function closeNow({ tag, deadline = null }) {
+  // whenIdle: only when nobody else works; { working } names who does, and nothing is claimed.
+  async function closeNow({ tag, deadline = null, whenIdle = false }) {
     const id = await store.participantId(tag)
     return store.transaction(async (state, at) => {
       const merged = await mergedNow()
       if (merged.ok === false) return merged
       releaseGone(state, at.now, injected.alive)
       if (state.gate) return unanswered(state.gate, id) ? { gate: state.gate } : wait('integration-owned', { gate: state.gate })
+      const working = whenIdle ? await others(state, merged, id, at) : []
+      if (working.length) return { working }
       return claim(state, at, merged, { id, tag, deadline })
     })
   }
 
-  return { endMerged, closeNow }
+  return { recordMerged, endMerged, closeNow }
+}
+
+// After a landing the integration branch takes the landed commit in: a version bump, a repair and planning
+// are on land and not on the branch yet. No checkout is needed, and what other sessions merged during
+// the closing stays. Returns { ok: true, branch, head } or { ok: false, branch, reason, ... }: the
+// landing stands either way, and the next session that takes land in brings the commit along.
+// A repair of a closing comes in the same way before it lands (message: its merge commit).
+export async function takeLanding(context, landed, { advance, message = `Merge the landed ${context.branches.land} into ${context.branches.integration}` }, injected = {}) {
+  const { root, runtime, remote } = context, git = injected.git ?? runGit, name = context.branches.integration
+  const remoteGit = injected.remote ?? ((args) => runRemote(context, args))
+  const holds = async (commit, other) => (await git(root, ['merge-base', '--is-ancestor', other, commit], [1])) !== null
+  const refused = (reason, extra = {}) => ({ ok: false, branch: name, reason, ...extra })
+  let error = null
+  try {
+    for (let attempt = 1; attempt <= MERGE_ATTEMPTS; attempt++) {
+      const seen = await openIntegrationBranch(context, injected, { create: false })
+      if (!seen?.tip) return refused(seen?.reason ?? 'absent', seen?.error ? { error: seen.error } : {})
+      const { tip, scope } = seen
+      if (await holds(tip, landed)) return { ok: true, branch: name, head: tip }
+      let next = landed
+      if (!await holds(landed, tip)) {
+        const { tree, conflicts, duplicates } = await mergeTree(root, runtime, tip, landed)
+        if (!tree) return refused('conflict', { conflicts: duplicates.length ? duplicates : conflicts })
+        next = await commitTree(root, tree, [tip, landed], message)
+      }
+      if (scope === 'clone') {
+        const moved = await advance(name, next)
+        if (['ff', 'current'].includes(moved)) return { ok: true, branch: name, head: next }
+        if (moved !== 'moved') return refused(moved)
+        error = moved
+        continue
+      }
+      if ((await leakedCommits(root, null, next, await (injected.secrets ?? heldSecrets)(root), { remote })).length) return refused('secret-leak')
+      try {
+        await remoteGit(['push', '--quiet', '--no-follow-tags', remote, `${next}:refs/heads/${name}`])
+        await git(root, ['update-ref', `refs/remotes/${remote}/${name}`, next])
+        return { ok: true, branch: name, head: next }
+      } catch (caught) { error = String(caught?.stderr || caught?.message || caught).trim().slice(-400) }
+    }
+    return refused('push-failed', { error })
+  } catch (caught) { return refused('error', { error: String(caught?.stderr || caught?.message || caught).trim().slice(-400) }) }
 }

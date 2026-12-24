@@ -26,7 +26,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 27 | 27 | - | 0 |
+| ARCH | 28 | 28 | - | 0 |
 | HYPER | 21 | 21 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -60,8 +60,6 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T242 | End a session after its last merge and let the last one close | ARCH | T241 | todo |
-| T243 | Repair in the closing until the check passes | ARCH | T242 | todo |
 | T244 | Take over a closing and show work that nobody closes | ARCH | T242 | todo |
 | T245 | Let a missing observation hold the landing and no session | ARCH | T244 | todo |
 | T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | todo |
@@ -73,6 +71,8 @@ gusta-registered: true
 | T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
 | T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
+| T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
+| T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -86,9 +86,11 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T242
+- gusta-implement-task T249
+- gusta-implement-task T244
 - gusta-implement-task T248
 - gusta-implement-task T276
 - gusta-implement-task T191
 - gusta-implement-task T250
 - gusta-implement-task T201 T205
+- gusta-implement-task T294
