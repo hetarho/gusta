@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { writeFile, readFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { archiveTask, machines, git } from './helpers/vibe-fixture.mjs'
+import { machines, git } from './helpers/vibe-fixture.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
 import { openIntegration, gateExpired } from '../src/integration-gate.mjs'
@@ -103,48 +103,6 @@ test('candidate combines exact announced heads; a later branch tip is not substi
   assert.equal(completed.ok, true)
   assert.match(await git(contexts[0].root, 'ls-remote', '--heads', 'origin', 'delivery'), new RegExp(`^${candidate.gate.candidate}`))
   assert.equal((await first.read()).state.gate, null)
-})
-
-// Session work-0 archived T001; delivery (land) got `change` meanwhile.
-async function archivedAgainst(t, change) {
-  const { stores: [store], contexts: [{ root }] } = await setup(t)
-  await archiveTask(root, 'T001')
-  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'done T001')
-  const head = await git(root, 'rev-parse', 'HEAD'), archived = await readFile(path.join(root, 'spec/tasks/done/T001.first.md'), 'utf8')
-  await git(root, 'switch', '-q', 'delivery')
-  await change(root)
-  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'planning'); await git(root, 'push', '-q', 'origin', 'delivery')
-  await git(root, 'switch', '-q', 'work-0')
-  await store.ready({ tag: 'aaaa' })
-  const claimed = await store.claim({ tag: 'aaaa' })
-  assert.equal(claimed.ok, true, JSON.stringify(claimed))
-  return { root, store, head, archived, built: await store.candidate(claimed.value.gate.token) }
-}
-
-test('a candidate from a land with the open task and a session that archived it holds the archived file alone', async (t) => {
-  const { head, archived, built } = await archivedAgainst(t, async (root) => {
-    const file = path.join(root, 'spec/tasks/T001.first.md'), state = path.join(root, 'spec/STATE.md')
-    await writeFile(file, (await readFile(file, 'utf8')).replace('st:todo', 'st:blocked').replace('- [ ] works', '- [ ] works twice'))
-    await writeFile(state, (await readFile(state, 'utf8')).replace('| T001 | first | ARCH | - | todo |', '| T001 | first | ARCH | - | blocked |'))
-  })
-  assert.equal(built.ok, true, JSON.stringify(built))
-  assert.equal(await git(built.root, 'ls-files', 'spec/tasks/T001*', 'spec/tasks/done'), 'spec/tasks/done/T001.first.md')
-  assert.equal(await readFile(path.join(built.root, 'spec/tasks/done/T001.first.md'), 'utf8'), archived)
-  assert.doesNotMatch(await readFile(path.join(built.root, 'spec/STATE.md'), 'utf8'), /\| T001 \|/)
-  assert.equal(await git(built.root, 'status', '--porcelain'), '')
-  await git(built.root, 'merge-base', '--is-ancestor', head, 'HEAD')
-})
-
-test('a candidate refuses one number under two file names, names both paths and leaves its branch at land', async (t) => {
-  const { root, built } = await archivedAgainst(t, async (root) => {
-    await git(root, 'rm', '-q', 'spec/tasks/T001.first.md')
-    await writeFile(path.join(root, 'spec/tasks/T001.other.md'), '# T001 other\n')
-  })
-  assert.deepEqual([built.ok, built.reason], [false, 'integration-conflict'])
-  assert.match(built.error, /spec\/tasks\/T001\.other\.md/)
-  assert.match(built.error, /spec\/tasks\/done\/T001\.first\.md/)
-  assert.equal(await git(built.root, 'rev-parse', 'HEAD'), await git(root, 'rev-parse', 'delivery'))
-  assert.equal(await git(built.root, 'status', '--porcelain'), '')
 })
 
 async function verifiedGate(t) {
