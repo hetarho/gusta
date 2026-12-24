@@ -49,7 +49,6 @@ gusta-registered: true
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T252 | Add the conversations of the lobby and the rooms to the server contract | ARCH HYPER | T250 | doing@261224.hypsess |
 | T253 | Run the conversations of the lobby side by side | ARCH HYPER | T251 T252 | todo |
 | T254 | Run the conversations of a room side by side | ARCH HYPER | T253 | todo |
 | T255 | Give every further conversation of a room a workspace of its own | ARCH HYPER | T254 | todo |
@@ -95,5 +94,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T252
+- gusta-implement-task T253
 - gusta-implement-task T201 T205
