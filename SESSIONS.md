@@ -221,14 +221,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T167 | chatux | gusta-session-start-chatux-648df014 | 9e127e8649e6 | 2026-12-24T02:09Z |
-| T168 | chatux | gusta-session-start-chatux-648df014 | 16a3c2a05640 | 2026-12-24T02:28Z |
-| T169 | chatux | gusta-session-start-chatux-648df014 | c9ca31674 | 2026-12-24T02:49Z |
-| T170 | chatux | gusta-session-start-chatux-648df014 | a22245a2fb80 | 2026-12-24T03:10Z |
-| T171 | chatux | gusta-session-start-chatux-648df014 | 95d0b8100fb9 | 2026-12-24T03:39Z |
-| T172 | chatux | gusta-session-start-chatux-648df014 | fcfab55b258e | 2026-12-24T03:45Z |
-| T173 | chatux | gusta-session-start-chatux-648df014 | 7545085c494d | 2026-12-24T03:50Z |
-| T174 | chatux | gusta-session-start-chatux-648df014 | 1180b4259f3e | 2026-12-24T03:54Z |
 | T179 | pushntf | gusta-session-start-pushntf-5dac41b4 | 17a638144e87 | 2026-12-24T05:38Z |
 
 ## log
