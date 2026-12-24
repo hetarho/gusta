@@ -96,6 +96,7 @@ export const SERVICES = {
   previews: './hyper-previews.mjs',
   accounts: './hyper-accounts-view.mjs',
   rights: './hyper-rights.mjs',
+  external: './hyper-external.mjs',
   domain: './hyper-domain.mjs',
   owner: './hyper-owner-view.mjs',
   memory: './hyper-memory.mjs',

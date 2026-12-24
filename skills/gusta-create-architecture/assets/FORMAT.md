@@ -158,6 +158,8 @@ gusta-kind: format
   - `hyper-port` (1024–65535, default `4600`): the port of the control listener.
   - `hyper-hosts` (`-`|comma-separated hosts, default `-`): extra host names the control plane accepts, such as the private network name.
   - `hyper-preview-port` (1024–65535, default `4601`): the port of the preview listener.
+  - `hyper-external-host` (`-`|host name, default `-`): the public host name of external access, such as `remote.example.com`. `-` = external access is off.
+  - `hyper-external-port` (1024–65535, default `4603`): the port of the external listener, on loopback only.
   - `hyper-dev-port` (1024–65535, default `4602`): the port of the dev control listener, which serves a change being checked.
   - `hyper-preview-base` (`-`|host name, default `-`): the public base host of preview addresses, such as `preview.example.com`. `-` = previews on the private network only.
   - `hyper-preview-limit` (1–50, default `6`): previews open at once across the server. Past it the longest-idle one stops first.

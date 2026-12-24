@@ -32,6 +32,7 @@ export const DEV_SERVICES = {
   previews: 'prod owns preview processes and listener',
   accounts: 'prod owns account changes and sign-in processes',
   rights: 'prod owns rights requests and decisions',
+  external: 'prod owns external codes and sessions',
   domain: 'prod owns domain configuration',
   owner: 'read the working tree without notices or writes',
   memory: 'prod owns memory changes',
@@ -43,7 +44,7 @@ const viewOnly = 'The dev instance is view-only.'
 export const devRefusal = () => Object.assign(new Error(viewOnly), { statusCode: 409 })
 
 export function validateHyperPorts(settings) {
-  const keys = ['hyper-port', 'hyper-dev-port', 'hyper-preview-port']
+  const keys = ['hyper-port', 'hyper-dev-port', 'hyper-preview-port', 'hyper-external-port']
   const seen = new Map()
   for (const key of keys) {
     const port = Number(settings[key] ?? SETTINGS[key].default)

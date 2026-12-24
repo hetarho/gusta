@@ -21,20 +21,20 @@ const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 
 // Fixed words only: the header is the device's own text and the list is printed in a terminal.
-function deviceLabel(agent = '') {
+export function deviceLabel(agent = '') {
   const find = names => names.find(([pattern]) => pattern.test(agent))?.[1]
   const browser = find([[/Edg/, 'Edge'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox/, 'Firefox'], [/Chrome/, 'Chrome'], [/Safari/, 'Safari']])
   const system = find([[/Android/, 'Android'], [/iPhone|iPad/, 'iOS'], [/Windows/, 'Windows'], [/Mac OS X/, 'macOS'], [/Linux/, 'Linux']])
   return [browser ?? 'Unknown browser', system].filter(Boolean).join(' on ')
 }
 
-function randomCode(random) {
-  let code = ''
-  while (code.length < PAIRING.codeLength) {
+export function randomDigits(random, length) {
+  let digits = ''
+  while (digits.length < length) {
     // 250 and up would make the low digits more likely.
-    for (const byte of random(PAIRING.codeLength)) if (byte < 250 && code.length < PAIRING.codeLength) code += byte % 10
+    for (const byte of random(length)) if (byte < 250 && digits.length < length) digits += byte % 10
   }
-  return code
+  return digits
 }
 
 function cookieTokens(header = '') {
@@ -97,7 +97,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
   return {
     mint() {
       if (instance === 'dev') throw refuse(409, 'The dev instance is view-only.')
-      const code = randomCode(random)
+      const code = randomDigits(random, PAIRING.codeLength)
       pending = { digest: digest(code), expiresAt: clock() + PAIRING.codeTtlMs, triesLeft: PAIRING.maxAttempts }
       return { code, expiresAt: new Date(pending.expiresAt).toISOString() }
     },
