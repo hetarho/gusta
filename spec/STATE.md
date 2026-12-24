@@ -66,14 +66,7 @@ gusta-registered: true
 | T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
-| T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
-| T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
-| T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
-| T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
-| T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
-| T312 | Start Codex readers without the sandbox | ARCH | - | todo |
-| T313 | Check what a reader left in the checkout | ARCH | - | todo |
 | T316 | Fix review findings of T244 | ARCH | - | todo |
 
 ## work
@@ -92,9 +85,4 @@ gusta-registered: true
 - gusta-implement-task T245
 - gusta-implement-task T314
 - gusta-implement-task T248
-- gusta-implement-task T276
-- gusta-implement-task T191
 - gusta-implement-task T250
-- gusta-implement-task T201 T205
-- gusta-implement-task T294
-- gusta-implement-task T312 T313

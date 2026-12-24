@@ -82,11 +82,15 @@ const policyNote = ({ text, tools, switchAt, source, warning }) => `Project agen
 const claudeInput = (prompt, images = []) => JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt },
   ...images.map(image => ({ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.bytes.toString('base64') } }))] } }) + '\n'
 
+// The answer to a finished background task started within 0.1 s when measured.
+const SETTLE_MS = 5000
+
 // The input of one Claude turn. It stays open behind the prompt, so a message can reach the session
 // while it works (ARCH-13). The tool repeats each line at the moment the session reads it.
+// It also stays open behind an answer while the session waits for its background work: the tool reads on.
 function claudeTurn(signal) {
   const unread = []
-  let stdin, ended = false
+  let stdin, ended = false, background = false, idle = false, settling
   return {
     // Before `start` the message waits here and follows the prompt.
     pass(request, onRead) {
@@ -105,6 +109,7 @@ function claudeTurn(signal) {
     // Lines are read in the order written. One event may repeat several of them.
     read(event) {
       if (signal.aborted) return
+      this.working()
       const content = event.message?.content
       let rest = Array.isArray(content) ? content.map(part => part?.text ?? '').join('\n') : String(content ?? '')
       while (unread.length) {
@@ -120,10 +125,26 @@ function claudeTurn(signal) {
     // Returns whether this was the turn's last result.
     answered() {
       if (unread[0]?.prompt) unread.shift()
-      if (!unread.length) this.end()
+      idle = true
+      if (!unread.length && !background) this.end()
       return ended
     },
+    // The session began to answer a message or the end of a background task.
+    working() {
+      idle = false
+      clearTimeout(settling)
+    },
+    // The tool lists its running background tasks at each change. The session answers the end of the last one
+    // with a result of its own. If it does not start to, nothing is left to wait for.
+    tasks(running) {
+      background = running.length > 0
+      clearTimeout(settling)
+      if (background || !idle || ended) return
+      settling = setTimeout(() => { if (!unread.length) this.end() }, SETTLE_MS)
+      settling.unref()
+    },
     end() {
+      clearTimeout(settling)
       if (ended) return
       ended = true
       stdin?.end()
@@ -320,6 +341,11 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
         } else if (claude) {
           // A choice keeps the name the owner picked.
           if (!chosen && event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') onModel?.(event.model)
+          // Only a turn that takes messages waits for background work with its input open.
+          if (input === passing && event.type === 'system') {
+            if (event.subtype === 'init') input.working()
+            else if (event.subtype === 'background_tasks_changed' && Array.isArray(event.tasks)) input.tasks(event.tasks)
+          }
           if (event.type === 'stream_event' && event.event?.delta?.type === 'text_delta') {
             partial += event.event.delta.text
           } else if (event.type === 'result') {

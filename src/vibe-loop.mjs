@@ -1027,12 +1027,19 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }
     const job = { schemaVersion: 1, role: 'reviewer', mode: 'autopilot', workspace: root, tag: options.tag, attempt: `loop-${options.tag}-${runId.slice(0, 8)}-${count}`, taskId, tasks: [taskId],
       baseCommit, commit, ...(reasons.length ? { risk: { reasons } } : {}), brief, route: reviewRoute, cliCommand: [process.execPath, cli], permissionMode: 'acceptEdits', headlessMcp: mcp, hostManaged: true }
-    const started = deps.now()
+    const started = deps.now(), reviewed = await checkoutNow()
     const receipt = await deps.execute({ ...options, ...appliedConfig }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: Math.min(timeoutMs, Math.max(1, deadline - deps.now())) })
     await tellSignIn(receipt, reviewRoute, started)
     // A reviewer is read-only: anything it left in the tree is kept aside, not reviewed work.
-    await keepLeftover(taskId, 'review', '-review')
+    const moved = await restoreReviewed(taskId, reviewed, await keepLeftover(taskId, 'review', '-review'))
     const route = reviewRoute ? runLabel(reviewRoute) : 'adapter'
+    if (moved) {
+      // Its verdict may rest on its own changes, so it does not count.
+      const reason = `the reviewer changed the commit or branch, kept on ${moved}`
+      reviews.push({ ...record, route, verdict: 'not-run', reason, ref: moved, ms: deps.now() - started })
+      await event('unit-review', { unit: count, task: taskId, route, verdict: 'not-run', reason, ref: moved })
+      return
+    }
     if (receipt.exitCode !== 0 || !receipt.result?.verdict) {
       reviews.push({ ...record, route, verdict: 'not-run', reason: receipt.stopped ?? receipt.error ?? 'no result', ms: deps.now() - started })
       await event('unit-review', { unit: count, task: taskId, route, verdict: 'not-run', reason: receipt.stopped ?? receipt.error ?? 'no result' })
@@ -1081,6 +1088,27 @@ export async function vibeLoop(options = {}, injected = {}) {
     snapshots.push(snapshot)
     await event('unit-leftover', { unit: count, task, cause, ref, files: files.length })
     return snapshot
+  }
+  const checkoutNow = async () => ({ branch: (await git(root, ['symbolic-ref', '--quiet', 'HEAD'], [1]))?.trim() ?? null,
+    head: (await git(root, ['rev-parse', 'HEAD'])).trim() })
+  // A commit or branch switch of a reviewer goes to a local ref, and the checkout returns to where the
+  // review started. Returns that ref, or null when neither moved. leftover: its files, already set aside.
+  const restoreReviewed = async (task, from, leftover) => {
+    const now = await checkoutNow()
+    if (now.branch === from.branch && now.head === from.head) return null
+    const ref = leftover?.ref ?? `refs/gusta/units/${options.tag}/${runId.slice(0, 8)}-${count}-review`
+    let held = leftover?.commit ?? now.head
+    // A commit made on the branch before switching away is not under HEAD.
+    const tip = from.branch ? (await git(root, ['rev-parse', '--verify', '--quiet', from.branch], [1]))?.trim() : null
+    if (tip && tip !== from.head && tip !== now.head) held = (await git(root, ['commit-tree', `${held}^{tree}`, '-p', held, '-p', tip, '-m', `vibe ${options.tag} unit ${count} ${task}: review`])).trim()
+    await git(root, ['update-ref', ref, held])
+    if (leftover) leftover.commit = held
+    if (from.branch) await git(root, ['symbolic-ref', 'HEAD', from.branch])
+    else await git(root, ['update-ref', '--no-deref', 'HEAD', from.head])
+    await git(root, ['reset', '--hard', '--quiet', from.head])
+    const restored = await checkoutNow()
+    if (restored.branch !== from.branch || restored.head !== from.head) throw new SkillPackageError('리뷰어가 바꾼 commit·브랜치를 되돌리지 못했습니다.', [ref])
+    return ref
   }
   // A unit that wrote a secret value into the repository — committed or not — keeps none of it on the
   // branch: everything it left goes to one local ref (never pushed), the branch returns to where the

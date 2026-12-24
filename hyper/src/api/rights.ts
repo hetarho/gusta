@@ -1,5 +1,5 @@
 // A project's requests for administrator rights, as the server keeps them (HYPER-18).
-const states = ['waiting', 'allowed', 'refused', 'done', 'failed'] as const;
+const states = ['waiting', 'allowed', 'refused', 'done', 'failed', 'interrupted'] as const;
 export type RightsState = typeof states[number];
 export type RightsAnswer = 'once' | 'always' | 'refuse';
 export type RightsRequest = {
@@ -14,7 +14,7 @@ export type RightsRequest = {
   answer: RightsAnswer | null;
   /** What the owner said with a refusal. */
   words: string;
-  /** What the administrator reported. */
+  /** What the administrator reported, or what the server knows of an interrupted request. */
   result: string;
 };
 /** `external`: an external session commanded the room, so nothing is always allowed there (HYPER-33). */
@@ -51,7 +51,7 @@ export function readRightsMark(data: unknown): string | undefined {
   return typeof project === 'string' && typeof external === 'boolean' ? project : undefined;
 }
 
-const progress: Record<RightsState, number> = { waiting: 0, allowed: 1, refused: 2, done: 2, failed: 2 };
+const progress: Record<RightsState, number> = { waiting: 0, allowed: 1, refused: 2, done: 2, failed: 2, interrupted: 2 };
 
 /** Applies one event. A replayed older state of a request never replaces a later one. */
 export function applyRightsChange(requests: RightsRequest[], change: RightsRequest): RightsRequest[] {

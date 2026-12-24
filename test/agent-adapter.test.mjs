@@ -110,7 +110,26 @@ test('리뷰어는 읽기 정책으로 실행하며 모델 이름은 해석 없�
   assert.equal(flag(args, '--model'), 'model with spaces')
   assert.ok(!flag(args, '--tools').includes('Edit'))
   assert.match(text, /# gusta-review-task/)
-  assert.equal(flag(providerArguments('codex', 'reviewer', { schema: 'schema', result: 'result' }), '--sandbox'), 'read-only')
+})
+
+test('Codex 읽기 세션은 새 세션과 resume 모두 샌드박스 없이 승인 요청 없이 뜬다', () => {
+  const files = { schema: 'schema', result: 'result' }
+  for (const role of ['reviewer', 'scout']) for (const resume of [null, 'thread-1']) {
+    const args = providerArguments('codex', role, files, null, { resume })
+    assert.deepEqual(args.slice(0, 2), ['-a', 'never'])
+    assert.equal(flag(args, '--sandbox'), 'danger-full-access')
+    assert.ok(!args.includes('read-only'))
+    assert.throws(() => providerArguments('codex', role, files, null, { resume, permissionMode: 'bypass' }), /permission mode/)
+  }
+})
+
+test('Codex 리뷰어와 탐색의 프롬프트는 읽기만 지키는 것이 프롬프트뿐이라고 말한다', async (t) => {
+  const fixture = await stub(t, 'codex', `const fs=require('node:fs');let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{fs.writeFileSync('prompt.txt',text);const out=process.argv[process.argv.indexOf('--output-last-message')+1];const review=text.startsWith('Review');fs.writeFileSync(out,JSON.stringify(review?{verdict:'approved',summary:'reviewed',findings:[]}:{summary:'none',proposals:[]}));});`)
+  for (const input of [job(fixture.root, 'reviewer'), { schemaVersion: 1, role: 'scout', workspace: fixture.root, prompt: 'Assigned area: src/' }]) {
+    await executeAgentAdapter({ provider: 'codex', job: input, env: fixture.env, log: () => {} })
+    const text = await readFile(path.join(fixture.root, 'prompt.txt'), 'utf8')
+    assert.match(text, /Nothing else enforces reading only in this session: edit no file, change no Git state, push nothing and update no runtime\./, input.role)
+  }
 })
 
 test('CLI 검사와 auto 선택은 모델을 호출하지 않고 필수 flag 지원을 확인한다', async (t) => {
@@ -380,7 +399,6 @@ test('탐색 세션은 읽기 전용으로 실행되고 제안 JSON만 돌려준
   assert.equal(flag(args, '--permission-mode'), 'plan')
   assert.ok(!flag(args, '--tools').includes('Edit'))
   assert.match(text, /read-only scout/); assert.match(text, /Assigned area: src\//)
-  assert.equal(flag(providerArguments('codex', 'scout', { schema: 'schema', result: 'result' }), '--sandbox'), 'read-only')
   assert.throws(() => claudeResult(JSON.stringify({ structured_output: { summary: 'x', proposals: [{ title: 'only' }] } }), 'scout'), /탐색 제안/)
   await assert.rejects(executeAgentAdapter({ provider: 'claude', job: { schemaVersion: 1, role: 'scout', workspace: fixture.root, prompt: ' ' }, env: fixture.env }), /prompt/)
 })
