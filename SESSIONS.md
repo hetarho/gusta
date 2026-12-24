@@ -353,6 +353,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-4: T258: 계정 전환 알림은 대화를 싣지 않는다. hyper-accounts-view의 switch 이벤트에 conversation이 없어서다 → 그 이벤트에 방의 대화 ID를 싣는 작은 태스크 (touches 밖)
 - 261224 decided ARCH-30: T247 needs vibe status to record a merged pull request, but src/vibe.mjs was not in its touches. Chosen: add that file to the touches and call the new settlement there, in the full status with fetch alone (alternative: hide a write inside the read-only mergedWork of integration-closing.mjs). A pull request step that fails keeps the verified gate, and the result of an opened one stays waiting-pr so that the run tells the owner to merge.
 - 261224 suggest ARCH-5: T258: hyper 로비·계정 테스트 일부가 이 서버의 프로젝트 세션에서 변경 전(73a37cb5)에도 실패한다. PATH에 로그인된 codex가 있으면 로비 테스트가 실제 도구를 부르는 것으로 보인다 → 테스트가 도구 목록·로그인 상태를 주입해 기기 설치에 기대지 않게 하는 태스크
+- 261224 decided T259: 외부 페이지는 닫힌 로비 탭과 새 대화를 어떻게 아나? → 닫힌 탭은 아무 이벤트도 보내지 않고 목록이나 404로 알게 하며, 새 대화 요청은 204 대신 그 대화의 기록을 답한다. 저장된 턴의 도구 이름은 뺀다 (대안: 닫힘 이벤트 전송, 204 유지, 도구 이름 표시). 이유: 닫힌 로비 대화는 아무것도 보이지 않는다는 HYPER-32와, 여러 대화 중 어느 것이 새로 생겼는지 알아야 하는 T265
 
 ## unlanded
 | id | tag | branch | commit | at |
