@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T03:40Z | T172 | gusta-session-start-chatux-648df014 | 09aec4c0092e | 906e3629db95376deb55d8a0 |
+| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T03:45Z | - | gusta-session-start-chatux-648df014 | fcfab55b258e | 906e3629db95376deb55d8a0 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -223,8 +223,10 @@ gusta-kind: sessions
 | T169 | chatux | gusta-session-start-chatux-648df014 | c9ca31674 | 2026-12-24T02:49Z |
 | T170 | chatux | gusta-session-start-chatux-648df014 | a22245a2fb80 | 2026-12-24T03:10Z |
 | T171 | chatux | gusta-session-start-chatux-648df014 | 95d0b8100fb9 | 2026-12-24T03:39Z |
+| T172 | chatux | gusta-session-start-chatux-648df014 | fcfab55b258e | 2026-12-24T03:45Z |
 
 ## log
+- 261224 T172 done
 - 261224 T171 done
 - 261224 SITE r2 follows the built design (4c5b5d16): SITE-6✎ SITE-9+ SITE-10+, no task
 - 261224 gusta-update-ssot SITE start
@@ -244,4 +246,3 @@ gusta-kind: sessions
 - 261224 T164 done
 - 261224 T156 done
 - 261224 T163 done
-- 261224 site: the photographic museum is landed and live (main 877cdcef), CI green
