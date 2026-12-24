@@ -830,7 +830,10 @@ async function runGroup(options, deps, taken) {
     if (finalBoard?.ok) progress?.update(finalBoard.summary)
     if (groupVerify.length && !interrupted && !heartbeatError && finalBoard && !finalBoard.tasks.some((task) => !task.st?.startsWith('blocked@') && !task.mainSession) &&
         !finalBoard.attempts.some(activeAttempt)) {
-      try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready; joined = Boolean(finished.ready?.merged) } catch (error) {
+      try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready; joined = Boolean(finished.ready?.merged)
+        const { integration } = finished
+        if (finished.ready?.unmerged) throw Object.assign(new Error(`통합 브랜치에 합치지 못했습니다(${integration.reason}). ${integration.nextAction ?? ''}`.trim()), { details: integration.conflicts ?? [] })
+      } catch (error) {
         finishError = error.message
         failures.push({ role: 'finish', error: error.message, details: error.details ?? [] })
       }

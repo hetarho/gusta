@@ -42,7 +42,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T314 | Fix review findings of T249 | ARCH | - | todo |
+| T314 | Fix review findings of T249 | ARCH | - | doing@261224.hypsess |
 | T315 | Fix review findings of T256 | ARCH | - | todo |
 
 ## work

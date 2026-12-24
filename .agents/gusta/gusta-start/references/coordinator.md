@@ -26,7 +26,7 @@ SKILL.md 2절의 조건일 때만 쓴다. 조정자(시작 대화)는 구현 단
   - 같은 도메인을 참조하는 다른 진행 중 단위는 다음 제출에서 SSOT가 달라졌다며 blocked로 돌아온다. 그 태스크도 base를 올리고 `work update --status doing --note '<rev> 동기화'`로 재개하면 실행기가 같은 방식으로 합쳐 이어 간다.
 - `wait`: 그대로 다시 호출한다.
 - 공동 통합이 대기면 응답의 `attention`·`nextAction`을 보고하고 [공유 검증 절차](verification.md)로 잇는다.
-- `complete`: `ready`·`verified`가 모두 없으면 `work finish --work <slug>`로 묶음을 합친다. 보고서에 묶음 브랜치와 합친 커밋(`ready.merged`) 또는 검증 커밋을 남기고 마감한다. 다른 세션의 반영은 기다리지 않는다. 끝난 단위의 worktree·브랜치는 실행기가 이미 정리했다. 묶음 브랜치는 land에 들어간 뒤 `vibe prune`이 지운다.
+- `complete`: `ready`·`verified`가 모두 없으면 `work finish --work <slug>`로 묶음을 합친다. `ready.unmerged`가 있으면 `integration.nextAction`대로 고쳐 커밋한 뒤 다시 `work finish`한다. 보고서에 묶음 브랜치와 합친 커밋(`ready.merged`) 또는 검증 커밋을 남기고 마감한다. 다른 세션의 반영은 기다리지 않는다. 끝난 단위의 worktree·브랜치는 실행기가 이미 정리했다. 묶음 브랜치는 land에 들어간 뒤 `vibe prune`이 지운다.
 - `main-session`: 묶음에서 할 일은 끝났다. `vibe sync` 뒤 남은 explore 태스크와 그 후속을 `vibe loop --tasks`에 맡긴다.
 - `stalled`: 원인을 inbox `parked`·보고서에 남기고 묶음 밖의 다른 일로 간다 — 기다리지 않는다.
 - 실행기가 끝났는데 남은 일이 있으면 결과의 `outcome`·`failures`를 보고서 checks에 남긴다. 검증 명령 같은 묶음 설정이 원인이면 `work configure`로 고쳐 다시 실행하고, 코드는 고치지 않는다. 권한·설정 파일·디스크처럼 권한 창이 뜰 일은 parked로 남긴다(SKILL.md 3절).

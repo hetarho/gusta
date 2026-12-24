@@ -1327,12 +1327,14 @@ async function ownTasks(group, tasks) {
   return tasks.filter((_, index) => files[index] === null)
 }
 
-// What of the group is on the integration branch after `finalize`: { merged, land }, or {} while nothing
-// is. A closing that did not land still leaves the work merged.
+// What of the group is on the integration branch after `finalize`: { merged, land }, { unmerged: why } when
+// its merge was refused, or {} where nothing takes it (no land branch). A closing that did not land still
+// leaves the work merged.
 async function mergedResult(group, integration) {
   const { landed, gate } = integration, tip = await head(group.path), { land } = (await vibeSession({ targetRoot: group.path })).branches
   const merged = integration.merged ?? (gate?.closing && await git(group.path, ['merge-base', '--is-ancestor', tip, gate.closing.tip], [1, 128]) !== null ? tip : landed ?? null)
-  return merged && land ? { merged, land } : {}
+  if (merged && land) return { merged, land }
+  return integration.ok === false && !integration.pending ? { unmerged: integration.reason } : {}
 }
 
 // Only actual passes go into the checks array of a verification receipt. Keep policy skips and
@@ -1399,7 +1401,9 @@ export async function finishWork(options, injected = {}) {
         const entry = groupOf(state, group.id)
         if (entry.operation?.token !== token) fail('finish 소유권이 변경됐습니다.')
         entry.ready = ready
-        entry.integration = { reason: integration.reason ?? 'landed', candidate: integration.gate?.candidate ?? integration.landed ?? null, verified: Boolean(integration.verified), scope: integration.scope ?? null, ...(ready.merged ? { merged: ready.merged } : {}) }
+        entry.integration = { reason: integration.reason ?? 'landed', candidate: integration.gate?.candidate ?? integration.landed ?? null, verified: Boolean(integration.verified), scope: integration.scope ?? null, ...(ready.merged ? { merged: ready.merged } : {}),
+          // A finish in the background answers nobody: what it was refused for and the way out stay here.
+          ...(integration.conflicts?.length ? { conflicts: integration.conflicts } : {}), ...(integration.nextAction ? { nextAction: integration.nextAction } : {}) }
         if (verified) entry.verified = verified
         delete entry.finishFailure
       })

@@ -185,6 +185,9 @@ const UNATTENDED = {
   'needs-login': `실행기가 agents 도구의 로그인 실패로 멈췄다. 로그인은 사람만 한다 — ${INBOX('parked')}로 로그인 필요를 남기고 마감한다.`,
 }
 
+// A group that is a session of its own and whose merge was refused: its tasks are done, its work is nowhere else yet.
+const UNMERGED = '묶음의 태스크는 끝났지만 통합 브랜치에 합쳐지지 않았다(ready.unmerged·integration.conflicts). 완료로 보고하지 않는다. 묶음 브랜치에서 integration.nextAction이 있으면 그대로 고쳐 커밋한 뒤 work finish --work <id>를 다시 실행한다. 고칠 수 없으면 원인을 보고한다.'
+
 const INSTRUCTION = {
   implement: 'attempt.workspace에서 attempt.tasks를 attempt.taskId부터 순서대로 gusta-implement-task로 구현하고 태스크마다 커밋한 뒤, 마지막 태스크까지 끝나면 work submit --attempt <id>를 한 번 실행한다. 응답이 doing이면 그 taskId부터 이어 가고, ready면 work next를 다시 호출한다. correction이 있으면 findings부터 처리한다.',
   review: 'review.workspace(읽기 전용)에서 gusta-review-task로 review.tasks를 검토하고, 세션 임시 폴더의 JSON 파일에 결과를 써서 work review-finish --review <id> --result-file <path>를 실행한 뒤 work next를 다시 호출한다.',
@@ -259,7 +262,7 @@ export async function nextWork(options) {
       const integrationTarget = group?.managed === false ? { branch: group.branch, path: group.path } : null
       return { schemaVersion: 1, work, owner: options.owner, ...rest, ...(timedOut && seconds ? { reason: 'timeout', detail: result.reason } : {}),
         ...(integrationTarget ? { integrationTarget } : {}),
-        instruction: integrationTarget && result.verified?.current ? '지정한 작업 브랜치의 검증 증거가 있다. integrationTarget과 검증 커밋을 보고한다. 이후 공유 통합은 모든 세션이 준비된 고정 후보를 사용하며 SETTINGS land·push를 따른다.' : result.ready ? UNATTENDED.complete : (options.autopilot ? UNATTENDED[key] : null) ?? INSTRUCTION[key] }
+        instruction: integrationTarget && result.verified?.current ? '지정한 작업 브랜치의 검증 증거가 있다. integrationTarget과 검증 커밋을 보고한다. 이후 공유 통합은 모든 세션이 준비된 고정 후보를 사용하며 SETTINGS land·push를 따른다.' : result.ready?.unmerged ? UNMERGED : result.ready ? UNATTENDED.complete : (options.autopilot ? UNATTENDED[key] : null) ?? INSTRUCTION[key] }
     }
     await sleep(Math.min(options.pollMs ?? 5000, deadline - Date.now()))
   }
