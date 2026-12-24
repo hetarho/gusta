@@ -322,10 +322,11 @@
       "branch": "gusta-session-start-sitetabs-76989176",
       "head": "0a8f36c5a24fd4c96824cb05ff3915e27ac9440a",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T00:59:39.815Z",
+      "status": "paused",
+      "at": "2026-12-24T00:59:42.449Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     }
   },
   "gate": null,
