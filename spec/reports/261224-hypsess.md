@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-hypsess
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:38:54.112Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:38:54.112Z | to:2026-12-24T19:38:40.649Z | push:-
 
 ## done
 - planning T250 T251 T252 T253 T254 T255 T256 T257 T258 T259 T260 T261 T262 T263 T264 T265 T269: completed · claude/opus@high (693382c9992b)
@@ -412,13 +412,12 @@ gusta-kind: report
 - phase gate 7 6ccc9610: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-2e4c3270-b64c-4ee9-942a-03296929853c.log)
 - review T337 (unit 25): approved by claude[default]/opus@high, 1 findings
 - shared integration: integration-conflict (-); full verification is not repeated automatically.
-- time: 4h31m — implementation 3h06m/25 (model 2h50m, task checks 16m), gate 0m, CI 0m, host 1h25m, phase gates 42m/7 (beside units); slowest T269 27m; input 45.4M tokens, cache read 94%
-- task checks: 38 runs, 16m
 - review T314 (unit 1): approved by codex/gpt-6.1-terra@ultra
 - review T315 (unit 2): approved by codex/gpt-6.1-terra@ultra
+- time: 10m — implementation 8m/2 (model 8m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T314 6m; input 2.0M tokens, cache read 90%
+- task checks: 1 runs, 0m
 
 ## next
-- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- loop stopped: needs-sketch — /gusta sketch로 태스크까지 만든 뒤 다시 실행하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- landing waits: integration-conflict
-- session branch on origin: gusta-session-start-hypsess-731b15a1 at 1b580839ffef1cf2ce4322e275db0741c4dc7c7d
+- session branch on origin: gusta-session-start-hypsess-731b15a1 at d36f5000ec088e096d7482b7a3ea0c74fff5cef6
