@@ -666,6 +666,32 @@ else if (fs.readFileSync(${JSON.stringify(state)}, 'utf8') === 'expired') {
   })
 }
 
+// Its own setting may be any family, so a limit on one family moves the turn to the other account. A model by
+// difficulty (Opus here) would stay on the limited account.
+for (const kind of ['lobby', 'room']) {
+  test(`${kind} with several accounts runs the tool at its own setting`, { timeout: 5000 }, async t => {
+    const { root } = await lobby(t)
+    const backup = await addAccount('claude', 'backup')
+    const directory = path.join(hyperStateDir(process.env), 'lobby')
+    const bin = path.join(root, 'bin')
+    await mkdir(bin)
+    const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, CLAUDE_CONFIG_DIR: '/fixture/owner' }
+    await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+const args = process.argv.slice(2)
+if (args[0] === 'auth') console.log(JSON.stringify({ loggedIn: true }))
+else if (args.includes('--version')) console.log('test')
+else if (args.includes('--help')) console.log("Options:\\n  --effort <level>  Effort (low, medium, high)\\n  --model <model>  Model ('sonnet', 'opus')")
+else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture',
+  result: (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)} ? 'backup' : 'default') + (args.some(arg => ['--model', '--effort'].includes(arg)) ? ' leveled' : '') }))
+`, { mode: 0o755 })
+    await recordLimit(directory, { kind: 'usage-limit', tool: 'claude', account: 'default', family: 'sonnet' })
+    const turn = accountTurn(t, kind, { root, env, directory }, async () => buildCatalog({ claude: { installed: true, loggedIn: true,
+      models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['medium', 'high'], context: null })),
+      accounts: ['default', 'backup'].map(label => ({ label, loggedIn: true })) } }))
+    assert.equal(await turn(), 'backup')
+  })
+}
+
 // A server that starts on the frames an earlier one left in the lobby's stream.
 async function restarted(t, left, editorChat) {
   const { root } = await lobby(t)

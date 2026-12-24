@@ -303,7 +303,7 @@ test('variant and scaffold sessions get the optional provider flags the installe
 })
 
 // The CLI assigns the variants' tool·model·effort: routeAgent's variant default within SETTINGS agents (the
-// first tool at its own setting, past one at a usage limit), the same for every variant; --provider only
+// first tool at a balanced model with high effort, past one at a usage limit), the same for every variant; --provider only
 // when the person names one. The scout takes the same rule.
 test('변형과 탐색 세션의 도구는 CLI가 SETTINGS agents 안에서 배정하고 변형끼리 같다 (한도에 걸린 도구는 건너뜀)', async (t) => {
   const { buildCatalog } = await import('../src/agent-catalog.mjs')
@@ -322,18 +322,18 @@ test('변형과 탐색 세션의 도구는 CLI가 SETTINGS agents 안에서 배�
   const seen = []
   const execute = async (input) => { seen.push([input.provider, input.model ?? null, input.effort]); return session(`r${input.job.workspace.slice(-1)}`)(input) }
   await abRun({ targetRoot: root, slug: 'routed', all: true, promptDir }, { inspect: both, flags: noFlags, catalog, execute })
-  assert.deepEqual(seen, [['codex', null, null], ['codex', null, null]])
+  assert.deepEqual(seen, [['codex', 'terra', 'high'], ['codex', 'terra', 'high']])
   // Codex at its usage limit (the clone's limits.json): the next allowed tool, for scouts too.
   await recordLimit(runtimeRoot(await inspectWorkspace({ targetRoot: root })), { kind: 'usage-limit', tool: 'codex', resetAt: new Date(Date.now() + 3600000).toISOString() })
   seen.length = 0
   await abRun({ targetRoot: root, slug: 'routed', variant: 'a', followUpFile: path.join(promptDir, 'a.md') }, { inspect: both, flags: noFlags, catalog, execute })
   const promptFile = path.join(temporary, 'scout.md'); await writeFile(promptFile, 'Assigned area: src/')
   const scouted = await workScout({ targetRoot: root, promptFile }, { inspect: both, flags: noFlags, catalog, execute: async (input) => { seen.push([input.provider, input.model ?? null, input.effort]); return { summary: 'none', proposals: [] } } })
-  assert.deepEqual([seen, scouted.provider], [[['claude', null, null], ['claude', null, null]], 'claude'])
-  // A tool the person names runs as given.
+  assert.deepEqual([seen, scouted.provider], [[['claude', 'sonnet', 'high'], ['claude', 'sonnet', 'low']], 'claude'])
+  // A tool the person names runs at the same start.
   seen.length = 0
   await abRun({ targetRoot: root, slug: 'routed', variant: 'b', followUpFile: path.join(promptDir, 'b.md'), provider: 'codex' }, { inspect: both, flags: noFlags, catalog, execute })
-  assert.deepEqual(seen, [['codex', null, null]])
+  assert.deepEqual(seen, [['codex', 'terra', 'high']])
 })
 
 test('a server that never listens is reported with its log tail instead of a URL claim', async (t) => {

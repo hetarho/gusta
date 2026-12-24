@@ -149,7 +149,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
       let limited = false
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-        const pick = blocks => routeAgent({ policy: scopedPolicy, catalog, usage, blocked: [...blocks, ...signedOut] }).chosen
+        const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, blocked: [...blocks, ...signedOut] }).chosen
         const chosen = pick(blocked)
         limited = !chosen && Boolean(pick([]))
         return chosen

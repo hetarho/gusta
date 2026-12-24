@@ -52,7 +52,7 @@ export function embeddedChat({ root, orchestrator: provider, model, account, sel
     const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(active)
     const toolLimits = held.filter(limit => !limit.family)
     const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-      const route = blocks => routeAgent({ policy: scopedPolicy, catalog, usage, explicit: { model },
+      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model },
         blocked: [...blocks, ...signedOut] }).chosen
       // A fixed chat has no alternate model to select. Let the CLI handle a
       // family limit if it is the only obstacle to an eligible account.

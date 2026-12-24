@@ -441,10 +441,10 @@ test('맡김 work run: 사용량 한도는 max-task-runs를 쓰지 않고 같은
   const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20, maxTaskRuns: 1 }, { catalog })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   assert.deepEqual(result.failures, [])
-  assert.deepEqual(result.limitHits.map(({ taskId, role, kind, target, route }) => [taskId, role, kind, target, route]), [['T001', 'worker', 'usage-limit', 'claude', 'claude']])
+  assert.deepEqual(result.limitHits.map(({ taskId, role, kind, target, route }) => [taskId, role, kind, target, route]), [['T001', 'worker', 'usage-limit', 'claude', 'claude/opus@high']])
   const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker' && call.taskId === 'T001')
-  // The default route is the first tool at its own setting; after the limit, Codex in a new session with the note.
-  assert.deepEqual(calls.map(({ tool, model, resume }) => [tool, model, resume]), [['claude', null, null], ['codex', null, null]])
+  // The default route is the first tool at a worker's start; after the limit, Codex at the same start in a new session with the note.
+  assert.deepEqual(calls.map(({ tool, model, resume }) => [tool, model, resume]), [['claude', 'opus', null], ['codex', 'sol', null]])
   assert.match(calls[1].note, /claude's usage-limit; your work so far is committed as [0-9a-f]{40}\. Continue from it\./)
   const runtime = runtimeRoot(await inspectWorkspace(setup))
   const limits = JSON.parse(await readFile(path.join(runtime, 'limits.json'), 'utf8'))

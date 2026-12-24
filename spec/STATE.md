@@ -45,7 +45,7 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
+| T184 | Give delegated sessions a model by difficulty | ARCH | - | doing@261224.orchmdl |
 | T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
 | T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
 | T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
