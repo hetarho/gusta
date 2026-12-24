@@ -91,6 +91,10 @@ it('keeps a room in scope with its commands and no setting', async () => {
   await app.frame({ type: 'answer', text: 'It can be changed.', approval: { id: 'a', action: 'reply' },
     setting: { key: 'yammy-level', value: 'ux', current: 'performance', why: 'Wider.' } });
   await app.frame({ type: 'questions', questions: [{ text: 'Which one?', options: [{ label: 'The first' }] }] });
+  // The line under the title is plain text without a model (HYPER-38, HYPER-32).
+  const line = app.host.querySelector('.conversation-heading p')!;
+  expect(line.textContent).toBe('Idle');
+  expect(line.querySelector('button')).toBeNull();
   for (const name of ['Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
     'Chat', 'Previews', 'Report']) expect(buttons(), name).toContain(name);
   expect(app.host.querySelector('textarea')).not.toBeNull();

@@ -7,7 +7,7 @@ import test from 'node:test'
 import { openConversation } from '../src/conversations.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
-import { PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
+import { CONTRACT, PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import * as noticesModule from '../src/hyper-notices.mjs'
 import * as rightsModule from '../src/hyper-rights.mjs'
@@ -22,7 +22,7 @@ const { create, REPORT, routes } = roomsModule
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 // The rooms run under this account, as in a declared development run. `projectAccess` replaces that.
-function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine } = {}) {
+function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine, agentCatalog = async () => assert.fail('no list is read without a choice') } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const root = path.join(base, 'app')
@@ -40,7 +40,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
     env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
     services: { projects: { list: async () => [{ id, name: 'app', root }] } },
     deps: {
-      projectAccess, sharedSignIns,
+      projectAccess, sharedSignIns, agentCatalog,
       installSkills: async options => { log.push(['install', options]) },
       editorChat: engine ?? (async options => {
         log.push(['open', options])
@@ -83,7 +83,7 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
 
   assert.equal(log.length, 1)
   const { targetRoot, provider, access, accepts, env } = log[0][1]
-  assert.deepEqual(accepts, ['choices', 'passed'])
+  assert.deepEqual(accepts, ['choices', 'passed', 'model'])
   assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600' } })
   assert.equal(rooms.projectOfToken(env[PROJECT_ENV.token]), id)
 })
@@ -891,4 +891,63 @@ test('stopping the rooms waits until the coordinator of each turn has ended', as
   end()
   await stopped
   assert.deepEqual(steps, ['ended', 'stopped'])
+})
+
+const lists = models => async () => ({ tools: Object.entries(models).map(([tool, names]) => ({ tool, status: 'ok', models: names.map(model => ({ model })) })) })
+
+test('a room keeps the owner\'s model on the server, for the next turn and over restarts, until the project is removed', async t => {
+  const { id, root, context, rooms, log, emit } = setup(t, { agentCatalog: lists({ claude: ['opus', 'sonnet'], codex: ['terra'] }) })
+  const mounted = name => routes(context, rooms).find(({ method, path }) => method === CONTRACT.routes[name].method && path === CONTRACT.routes[name].path).handler
+  const read = () => mounted('roomModel')({ params: { id } }), choose = body => mounted('chooseRoomModel')({ params: { id }, body })
+  const events = () => context.journal.since(0, [`room:${id}`]).filter(({ kind }) => kind === 'model').map(({ data }) => data)
+  const models = ['opus', 'sonnet'], settings = readFileSync(path.join(root, 'spec/SETTINGS.md'), 'utf8')
+
+  assert.deepEqual(await read(), { tool: 'claude', model: null, models })
+  assert.deepEqual(await choose({ tool: 'claude', model: 'opus' }), { tool: 'claude', model: 'opus', models })
+  assert.deepEqual(log, [], 'neither opens an engine')
+  await assert.rejects(rooms.model('nope'), { statusCode: 404 })
+  await assert.rejects(rooms.chooseModel('nope', { tool: 'claude', model: null }), { statusCode: 404 })
+  await assert.rejects(choose({ tool: 'claude', model: 'terra' }), { statusCode: 409, data: { tool: 'claude', model: 'opus', models } })
+  await assert.rejects(choose({ tool: 'codex', model: 'terra' }), { statusCode: 409 })
+
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const { modelChoice } = log[0][1], turn = modelChoice()
+  await choose({ tool: 'claude', model: 'sonnet' })
+  assert.deepEqual([await turn, await modelChoice()], [{ claude: 'opus' }, { claude: 'sonnet' }])
+  assert.equal(rooms.state(id), 'working')
+  assert.deepEqual(events(), [{ tool: 'claude', model: 'opus' }, { tool: 'claude', model: 'sonnet' }])
+
+  emit({ type: 'answer', text: 'done' })
+  await rooms.newConversation(id)
+  assert.equal((await read()).model, 'sonnet')
+  await rooms.dispose()
+  const again = create(context)
+  t.after(() => again.dispose())
+  assert.equal((await again.model(id)).model, 'sonnet')
+  assert.equal(readFileSync(path.join(root, 'spec/SETTINGS.md'), 'utf8'), settings)
+  assert.deepEqual(readdirSync(root).sort(), ['.claude', 'spec'])
+  await again.close(id)
+  assert.equal((await again.model(id)).model, null)
+  assert.equal(readFileSync(path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/models.json'), 'utf8'), '{}\n')
+})
+
+test('a room that opens with another tool says so, and one that cannot open has no tool', async t => {
+  const { id, root, context, rooms, engines } = setup(t, { agentCatalog: lists({ claude: ['opus'], codex: ['terra'] }) })
+  await rooms.chooseModel(id, { tool: 'claude', model: 'opus' })
+  mkdirSync(path.join(root, '.agents/skills/gusta'), { recursive: true })
+  writeFileSync(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
+  const orchestrator = tool => writeFileSync(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n\n- orchestrator: ${tool}\n- agents: codex,claude\n`)
+  orchestrator('codex')
+  await rooms.receive(id, { type: 'runStatus' })
+  const moved = () => context.journal.since(0, [`room:${id}`]).filter(({ kind }) => kind === 'model').at(-1).data
+  assert.deepEqual(moved(), { tool: 'codex', model: null })
+  // The open engine keeps its tool whatever the setting says now.
+  orchestrator('claude')
+  assert.deepEqual(await rooms.model(id), { tool: 'codex', model: null, models: ['terra'] })
+  await rooms.newConversation(id)
+  assert.equal(engines.length, 1)
+  assert.equal((await rooms.model(id)).model, 'opus')
+
+  const closed = setup(t, { orchestrator: 'agy', ...(process.platform === 'win32' ? { projectAccess: async () => { throw new Error('no') } } : projectUser(t).options) })
+  assert.deepEqual(await closed.rooms.model(closed.id), { tool: null, model: null, models: [] })
 })

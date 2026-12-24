@@ -15,7 +15,7 @@ const execute = promisify(execFile)
 export function chatAccountCache(probe) {
   const signedOut = new Map()
   let key, catalog
-  return async function choose({ entries, policy, failed }, route) {
+  async function choose({ entries, policy, failed }, route) {
     const nextKey = JSON.stringify(entries)
     if (failed) signedOut.set(accountKey(failed.tool, failed.account), { block: failed, sawSignOut: false })
     const eligible = ({ tool }, { label }) => policy.tools.includes(tool) &&
@@ -48,6 +48,8 @@ export function chatAccountCache(probe) {
     // The caller still applies policy and usage-limit blocks.
     return chosen ?? (signedOut.size ? route(catalog, []) : null)
   }
+  // The next choice probes again. Rejected sign-ins stay known.
+  return Object.assign(choose, { outdate() { catalog = null } })
 }
 
 // What each installed AI tool can run, read without a model call: login state, models, efforts.

@@ -32,7 +32,7 @@ import { permissionMode, SETTINGS, AGENT_TOOLS } from './settings.mjs'
 import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
-import { routeAgent, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
+import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { announceAccountSwitch, announceSignIn, announceSignedIn, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, loopEvent, finishedEvent, finishedSummary, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
 import { LoopMetadata, recoverLoopMetadata } from './loop-metadata.mjs'
@@ -370,12 +370,14 @@ export async function vibeLoop(options = {}, injected = {}) {
     tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
-  // What each installed tool can run, read once per run (no model call). A run that names its tool
-  // (--provider, a command adapter) under the default policy, with no model chosen in SETTINGS, runs the
-  // task's run: as written instead.
+  // What each installed tool can run, read once per run (no model call). Under the default policy, with no
+  // model chosen in SETTINGS, a command adapter needs none, and a run that names its tool (--provider)
+  // takes the task's run: as written and reads it for a unit without one (routeNamed).
   // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile).
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= (options.adapter || options.provider && !accounts().length) && policy.source === 'default' && !Object.keys(models).length ? Promise.resolve(null) : Promise.resolve(deps.catalog())
+  const plainPolicy = () => policy.source === 'default' && !Object.keys(models).length
+  const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && plainPolicy() ? null : deps.catalog())
+  const routeUnit = async (request) => options.provider && !options.adapter && !accounts().length && plainPolicy() ? routeNamed(request, loadCatalog) : routeAgent({ ...request, catalog: await loadCatalog() })
   const explicit = { tool: options.provider ?? null, model: options.model ?? null, effort: options.effort ?? null }
   const runOf = (status, id) => (status.remaining ?? []).find((task) => task.id === id)?.run ?? null
   // What no unit may run on now: the clone's usage and rate limits (limits.json, every worktree and
@@ -395,7 +397,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const heldLimits = async () => (await limitsNow()).held
   const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id) } = {}) => {
     const { held, usage } = limits ?? await limitsNow()
-    return routeAgent({ role: 'worker', recommended, recovery: recovering, policy, usage, catalog: await loadCatalog(), models, explicit,
+    return routeUnit({ role: 'worker', recommended, recovery: recovering, policy, usage, models, explicit,
       blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid: stalled.get(id) ?? [] })
   }
   let previous = await readJSON(manifest)
@@ -1005,7 +1007,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     // The closing window belongs to the gate and its repairs: a review there would only be cut.
     if (deadline - reserve.ms - deps.now() < MIN_UNIT_MS) { reviews.push({ ...record, verdict: 'not-run', reason: 'closing window' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'closing window' }); return }
     const limits = options.adapter ? null : await limitsNow()
-    const routed = options.adapter ? null : await routeAgent({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, catalog: await loadCatalog(), models,
+    const routed = options.adapter ? null : await routeUnit({ role: 'reviewer', recommended: runOf(status, taskId), worker: workerRoute, policy, usage: limits.usage, models,
       explicit: { tool: options.reviewerProvider ?? explicit.tool, model: options.reviewerModel ?? null, effort: null }, blocked: [...limitBlocks(limits.held), ...signedOut] })
     const reviewRoute = routed ? routeRecord(routed) : null
     if (routed && !reviewRoute) { reviews.push({ ...record, verdict: 'not-run', reason: 'no reviewer route' }); await event('unit-review', { unit: count, task: taskId, verdict: 'not-run', reason: 'no reviewer route' }); return }

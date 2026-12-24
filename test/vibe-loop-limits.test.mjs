@@ -58,8 +58,8 @@ test('한도에 걸린 단위는 같은 태스크를 agents 안 다음 후보로
   })
   const result = await vibeLoop({ targetRoot: root, tag: 'lim1', maxUnits: 3 }, { ...deps, catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']), preflight: passed, execute })
   assert.equal(result.ok, true, result.error)
-  // No run: → the first tool at its own setting; the limit moves T001 and the later tasks to Codex's own setting.
-  assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude'], ['T001', 'codex'], ['T002', 'codex'], ['T003', 'codex']])
+  // No run: → the first tool at a loop unit's start; the limit moves T001 and the later tasks to Codex at the same start.
+  assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude/opus'], ['T001', 'codex/sol'], ['T002', 'codex/sol'], ['T003', 'codex/sol']])
   // The new session restores the attempt's uncommitted work from its snapshot (cause usage-limit), not a rung.
   const handed = calls[1].recovery
   assert.deepEqual([handed.reason, handed.cause, handed.taskId, handed.cuts], ['interrupted', 'usage-limit', 'T001', undefined])
@@ -68,18 +68,18 @@ test('한도에 걸린 단위는 같은 태스크를 agents 안 다음 후보로
   assert.deepEqual([result.units, result.reason, result.gate.failures, result.recovery], [3, 'max-units', 0, null])
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.deepEqual(manifest.dispatches.map((entry) => entry.limit ?? entry.result.outcome), ['usage-limit', 'completed', 'completed', 'completed'])
-  assert.deepEqual(manifest.usageLimits.map(({ task, route, kind, tool, resetAt: at }) => [task, route, kind, tool, at]), [['T001', 'claude', 'usage-limit', 'claude', resetAt]])
+  assert.deepEqual(manifest.usageLimits.map(({ task, route, kind, tool, resetAt: at }) => [task, route, kind, tool, at]), [['T001', 'claude/opus@high', 'usage-limit', 'claude', resetAt]])
   assert.ok(manifest.time.units.limit, 'the limited attempt has its own time line')
   const seen = await events(result)
   assert.deepEqual(seen.filter((event) => event.type === 'limit-hit').map(({ task, kind, tool }) => [task, kind, tool]), [['T001', 'usage-limit', 'claude']])
-  assert.deepEqual(seen.filter((event) => event.type === 'route-fallback').map(({ task, from, to, reason }) => [task, from, to, reason]), [['T001', 'claude', 'codex', 'usage-limit']])
+  assert.deepEqual(seen.filter((event) => event.type === 'route-fallback').map(({ task, from, to, reason }) => [task, from, to, reason]), [['T001', 'claude/opus@high', 'codex/sol@high', 'usage-limit']])
   assert.ok(!seen.some((event) => ['unit-cut', 'task-parked'].includes(event.type)))
   // The block is in the clone's shared record until its reset; the snapshot went with the finished task.
   assert.deepEqual((await readLimits(runtime)).entries.map(({ tool, reason, resetAt: at, source }) => [tool, reason, at, source]), [['claude', 'usage-limit', resetAt, 'reported']])
   assert.equal(await git(root, 'for-each-ref', 'refs/gusta/units'), '')
   const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /- task T001: completed · codex \(← claude limit, resets (\d{2}-\d{2} )?\d{2}:\d{2}\) \(/)
-  assert.match(report, /- task T002: completed · codex \(/)
+  assert.match(report, /- task T001: completed · codex\/sol@high \(← claude limit, resets (\d{2}-\d{2} )?\d{2}:\d{2}\) \(/)
+  assert.match(report, /- task T002: completed · codex\/sol@high \(/)
 })
 
 test('모든 후보가 막히고 리셋이 작업 시간 안이면 모델 호출 없이 기다렸다가 같은 태스크를 다시 띄운다', async (t) => {
@@ -90,7 +90,7 @@ test('모든 후보가 막히고 리셋이 작업 시간 안이면 모델 호출
   const { calls, execute } = units(root, async (task, attempt) => task === 'T001' && attempt === 1 ? { kind: 'usage-limit', tool: 'claude' } : 'complete')
   const result = await vibeLoop({ targetRoot: root, tag: 'lim2', maxUnits: 1 }, { ...deps, catalog: () => buildCatalog({ claude: CLAUDE }, ['claude']), preflight: passed, execute })
   assert.equal(result.ok, true, result.error)
-  assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude'], ['T001', 'claude']])
+  assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude/opus'], ['T001', 'claude/opus']])
   // Minute-long sleeps up to the reset, nothing else ran meanwhile.
   assert.ok(state.sleeps.length >= 30 && state.sleeps.every((ms) => ms <= LIMIT_POLL_MS), JSON.stringify(state.sleeps))
   assert.ok(state.now - started >= 30 * 60000)
@@ -98,7 +98,7 @@ test('모든 후보가 막히고 리셋이 작업 시간 안이면 모델 호출
   const wait = seen.find((event) => event.type === 'limit-wait')
   assert.equal(wait.limits[0].tool, 'claude'); assert.equal(wait.limits[0].source, 'estimated')
   assert.deepEqual([result.units, result.reason], [1, 'max-units'])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- task T001: completed · claude \(← claude limit, resets ~(\d{2}-\d{2} )?\d{2}:\d{2}\) \(/)
+  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- task T001: completed · claude\/opus@high \(← claude limit, resets ~(\d{2}-\d{2} )?\d{2}:\d{2}\) \(/)
 })
 
 test('리셋이 작업 시간 밖이면 usage-limit으로 멈추고(마감 관문·보고서는 그대로) 같은 clone의 다음 loop는 그 기록을 보고 다른 도구로 간다', async (t) => {
@@ -122,10 +122,10 @@ test('리셋이 작업 시간 밖이면 usage-limit으로 멈추고(마감 관�
   const second = units(root, async () => 'complete')
   const catalog = () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex'])
   const dry = await vibeLoop({ targetRoot: root, tag: 'lim4', tasks: 'T002', dryRun: true }, { ...deps, catalog })
-  assert.deepEqual([dry.routing[0].run, dry.routing[0].skipped.some((entry) => entry.reason === 'usage-limit')], ['codex', true])
+  assert.deepEqual([dry.routing[0].run, dry.routing[0].skipped.some((entry) => entry.reason === 'usage-limit')], ['codex/sol@high', true])
   const next = await vibeLoop({ targetRoot: root, tag: 'lim4', tasks: 'T002' }, { ...deps, catalog, preflight: passed, execute: second.execute })
   assert.equal(next.ok, true, next.error)
-  assert.deepEqual(second.calls.map(({ task, route }) => [task, route]), [['T002', 'codex']])
+  assert.deepEqual(second.calls.map(({ task, route }) => [task, route]), [['T002', 'codex/sol']])
   assert.equal((await readLimits(runtime)).entries.length, 1)
 })
 
@@ -135,7 +135,7 @@ test('과부하는 차단하지 않고 같은 후보로 한 번 짧게 다시 �
   const { calls, execute } = units(root, async (task, attempt) => task === 'T001' && attempt <= 2 ? { kind: 'overloaded', tool: 'claude', scope: null } : 'complete')
   const result = await vibeLoop({ targetRoot: root, tag: 'lim5', maxUnits: 1 }, { ...deps, catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']), preflight: passed, execute })
   assert.equal(result.ok, true, result.error)
-  assert.deepEqual(calls.map(({ route }) => route), ['claude', 'claude', 'codex'])
+  assert.deepEqual(calls.map(({ route }) => route), ['claude/opus', 'claude/opus', 'codex/sol'])
   assert.deepEqual(state.sleeps, [OVERLOAD_RETRY_MS])
   assert.deepEqual((await readLimits(runtime)).entries, [], 'an overload is not a recorded block')
   assert.deepEqual([result.units, result.reason], [1, 'max-units'])
@@ -147,7 +147,7 @@ test('로그인 실패는 그 도구를 이번 실행에서 빼고 다음 후보
   const { calls, execute } = units(root, async (task, attempt) => task === 'T001' && attempt === 1 ? { kind: 'auth', tool: 'claude', message: 'Invalid API key · Please run /login' } : 'complete')
   const result = await vibeLoop({ targetRoot: root, tag: 'lim6', maxUnits: 2 }, { ...deps, catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']), preflight: passed, execute })
   assert.equal(result.ok, true, result.error)
-  assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude'], ['T001', 'codex'], ['T002', 'codex']])
+  assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude/opus'], ['T001', 'codex/sol'], ['T002', 'codex/sol']])
   assert.deepEqual((await readLimits(runtime)).entries, [])
   const report = await readFile(path.join(root, result.report), 'utf8')
   assert.match(report, /## parked\n- \d{6} parked -: claude needs a login: a headless unit failed sign-in \(Invalid API key · Please run \/login\)\./)
@@ -174,10 +174,10 @@ test('SETTINGS agents-models는 단위와 리뷰어에 적용되고, 도구를 �
   const catalog = () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex'])
   const preview = async (options) => (await vibeLoop({ targetRoot: root, tag: 'mod1', dryRun: true, ...options }, { catalog, preflight: passed })).routing[0]
   const pinned = await preview({ provider: 'claude' })
-  assert.deepEqual([pinned.run, pinned.source, pinned.warning], ['claude/sonnet', 'explicit', undefined])
+  assert.deepEqual([pinned.run, pinned.source, pinned.warning], ['claude/sonnet@high', 'explicit', undefined])
   const stale = await preview({ provider: 'codex' })
-  assert.deepEqual([stale.run, /agents-models.*codex:gone/.test(stale.warning)], ['codex', true])
-  assert.equal((await preview({ provider: 'claude', model: 'opus' })).run, 'claude/opus')
+  assert.deepEqual([stale.run, /agents-models.*codex:gone/.test(stale.warning)], ['codex/sol@high', true])
+  assert.equal((await preview({ provider: 'claude', model: 'opus' })).run, 'claude/opus@high')
   const seen = []
   const unit = units(root, async () => 'complete')
   const execute = async (options, job, ...rest) => {

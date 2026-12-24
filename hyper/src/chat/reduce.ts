@@ -44,6 +44,9 @@ export type Conversation = {
   error?: string;
   images?: ImageLimit;
   asked?: string;
+  /** The tool of the latest turn that named one, and the model that the latest answer reported. */
+  speaker?: string;
+  ran?: { model: string; tool?: string };
   suggestion?: SettingSuggestion;
   setup?: SetupReply;
   /** Turns that ended while this page was open, and the latest answer that had something to show. */
@@ -62,7 +65,7 @@ export type ChatFrame =
   | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
   | { type: 'plan'; snapshot: Plan }
-  | { type: 'answer'; text: string; choices?: string[]; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'> }
+  | { type: 'answer'; text: string; choices?: string[]; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; model?: string }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -103,15 +106,15 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'history': {
       const last = state.messages.at(-1);
       if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
-      // An empty conversation has no run of its own: the card of an earlier one leaves the chat.
-      return { ...state, messages: frame.messages, partial: '',
+      // An empty conversation has no run or model of its own: an earlier one's card and last model leave.
+      return { ...state, messages: frame.messages, partial: '', ran: frame.messages.length ? state.ran : undefined,
         showRunSummary: frame.messages.length > 0 && state.showRunSummary };
     }
     case 'start':
       return { ...state, messages: [...state.messages, { who: 'user', text: frame.text }],
         active: true, turn: { started: at, updated: at }, partial: '', approval: null,
         plan: undefined, error: undefined, showRunSummary: false,
-        asked: frame.speaker ? frame.text : undefined, suggestion: undefined };
+        asked: frame.speaker ? frame.text : undefined, speaker: frame.speaker ?? state.speaker, suggestion: undefined };
     case 'waiting': {
       const others = (state.waiting ?? []).filter(({ id }) => id !== frame.id);
       // A delivered message leaves the list: the `start` that follows shows it as a normal one.
@@ -145,7 +148,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
         // The unread ones were returned before this frame.
         messages: [...unmarked(state.messages, 'keep'), ...shown ? [{ who: 'assistant', text: frame.text, choices }] : []],
-        returned: undefined,
+        returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
         finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }
     case 'questions':

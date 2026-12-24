@@ -41,11 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
-| T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
-| T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
-| T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
-| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
 | T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
 | T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
@@ -57,7 +52,6 @@ gusta-registered: true
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
-| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
 | T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
 | T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
@@ -83,3 +77,4 @@ gusta-registered: true
 - gusta-implement-task T189
 - gusta-implement-task T201
 - gusta-implement-task T179 T182 T184
+- gusta-implement-task T179 T182
