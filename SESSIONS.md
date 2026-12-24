@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lookmenu | srv2304254 | autopilot | 2026-12-24T22:39Z | 2026-12-24T22:39Z | T338 | gusta-session-start-lookmenu-5f74bff1 | e6fdeab8acce | b59350b3d664b55f12383a7b |
+| lookmenu | srv2304254 | autopilot | 2026-12-24T22:39Z | 2026-12-24T22:52Z | - | gusta-session-start-lookmenu-5f74bff1 | 9c234d245f85 | b59350b3d664b55f12383a7b |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -381,7 +381,13 @@ gusta-kind: sessions
 - 261224 decided T328: T328: App.tsx 배선과 Report 탭을 누르던 기존 스펙이 touches에 없었다 → touches에 App.tsx·features/progress/reads.ts·해당 스펙 7개를 더했다 (alt: 후속 태스크로 분리). 이유: 그대로 두면 새 화면이 연결되지 않고 hyper 검사가 실패한다
 - 261224 suggest HYPER-32: T328로 진행 화면이 생겼다. docs/hyper-setup.md 외부 접속의 영문·국문 문장에 진행(Progress)을 더하는 작업이 남았다 (T265 결정, T328 touches 밖)
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T338 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 9c234d245f85 | 2026-12-24T22:52Z |
+
 ## log
+- 261224 T338 done
 - 261224 gusta-create-task HYPER r23: T338-T349 created; ideation hyper-look-menu-and-kit-gate stays ready with three open questions
 - 261224 gusta-create-task HYPER start
 - 261224 gusta-update-ssot HYPER start
@@ -401,4 +407,3 @@ gusta-kind: sessions
 - 261224 T322 done
 - 261224 T334 done
 - 261224 T266 done
-- 261224 T333 done
