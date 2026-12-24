@@ -380,16 +380,10 @@ gusta-kind: sessions
 | T293 | hypsess | gusta-session-start-hypsess-731b15a1 | 683d6c044f1b | 2026-12-24T13:27Z |
 | T242 | gateflow | gusta-session-start-gateflow-79bae76b | 9639db2d4176 | 2026-12-24T13:33Z |
 | T297 | hypsess | gusta-session-start-hypsess-731b15a1 | 481cc7018c8e | 2026-12-24T13:36Z |
-| T294 | nowait | gusta-session-start-nowait-be445488 | d5d0e4fa7864 | 2026-12-24T13:38Z |
 | T296 | gateflow | gusta-session-start-gateflow-79bae76b | ad5d57c050ce | 2026-12-24T13:43Z |
 | T254 | hypsess | gusta-session-start-hypsess-731b15a1 | f472d4df5e3c | 2026-12-24T13:45Z |
-| T299 | nowait | gusta-session-start-nowait-be445488 | e46c867442c4 | 2026-12-24T13:47Z |
-| T301 | nowait | gusta-session-start-nowait-be445488 | 19ae3b44a065 | 2026-12-24T13:49Z |
 | T298 | gateflow | gusta-session-start-gateflow-79bae76b | 3c216dc76833 | 2026-12-24T13:52Z |
 | T300 | hypsess | gusta-session-start-hypsess-731b15a1 | abcfbe34bb39 | 2026-12-24T13:53Z |
-| T295 | nowait | gusta-session-start-nowait-be445488 | 931342e1871e | 2026-12-24T13:54Z |
-| T302 | nowait | gusta-session-start-nowait-be445488 | 5fdbc52aaaae | 2026-12-24T13:56Z |
-| T303 | nowait | gusta-session-start-nowait-be445488 | 7cf17903dbec | 2026-12-24T13:59Z |
 | T304 | hypsess | gusta-session-start-hypsess-731b15a1 | 5353fc587ab4 | 2026-12-24T14:01Z |
 | T255 | hypsess | gusta-session-start-hypsess-731b15a1 | 87eb0e0abc7d | 2026-12-24T14:08Z |
 | T305 | hypsess | gusta-session-start-hypsess-731b15a1 | 75811182cd39 | 2026-12-24T14:12Z |
@@ -400,9 +394,7 @@ gusta-kind: sessions
 | T310 | hypsess | gusta-session-start-hypsess-731b15a1 | d4ba58505ebc | 2026-12-24T14:17Z |
 | T306 | hypsess | gusta-session-start-hypsess-731b15a1 | 7edf79beb7c3 | 2026-12-24T14:19Z |
 | T311 | gateflow | gusta-session-start-gateflow-79bae76b | fba35cb73562 | 2026-12-24T14:20Z |
-| T312 | codexrev | gusta-session-start-codexrev-27df3944 | 39fe2c262798 | 2026-12-24T14:31Z |
 | T249 | gateflow | gusta-session-start-gateflow-79bae76b | c10f8d6c9091 | 2026-12-24T14:32Z |
-| T313 | codexrev | gusta-session-start-codexrev-27df3944 | b99ff6edc1a8 | 2026-12-24T14:41Z |
 | T256 | hypsess | gusta-session-start-hypsess-731b15a1 | c4a4b5bd29f5 | 2026-12-24T14:47Z |
 
 ## log
