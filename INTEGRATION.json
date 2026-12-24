@@ -482,8 +482,8 @@
       "branch": "gusta-session-start-exidle-96ec2622",
       "head": "fe48da02da35890a4b5c1d46cf545e5cc25dda2a",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T06:22:47.520Z",
+      "status": "ready",
+      "at": "2026-12-24T06:22:53.455Z",
       "agentChecks": [],
       "verificationCommands": []
     }
