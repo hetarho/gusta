@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-pushntf
-> mode:autopilot | host:srv2304254 | from:2026-12-24T05:37:01.579Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-24T05:37:01.579Z | to:2026-12-24T05:55:29.644Z | push:-
 
 ## done
 - task T179: completed · claude[default]/opus@medium (29005997dc45)
@@ -189,6 +189,10 @@ gusta-kind: report
 - review T179 (unit 1): approved by claude[default]/sonnet@max, 2 findings
 - review T182 (unit 2): changes_requested by claude[default]/sonnet@high, 3 findings → T183
 - review T183 (unit 3): approved by claude[default]
+- time: 18m — implementation 12m/4 (model 12m, task checks 0m), gate 0m, CI 0m, host 7m; slowest T182 7m; input 5.9M tokens, cache read 94%
+- task checks: 5 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-blocked
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-pushntf-5dac41b4 at 524548e59caa044da41ecb89636eec87c5743c7c
