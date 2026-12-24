@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-codexrev
-> mode:autopilot | host:srv2304254 | from:2026-12-24T14:27:35.483Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-24T14:27:35.483Z | to:2026-12-24T14:43:04.075Z | push:-
 
 ## done
 - planning T312 T313: completed · claude[default]/opus@high (57eed8316897)
@@ -280,6 +280,10 @@ gusta-kind: report
 ## checks
 - review T312 (unit 2): approved by claude[default]/haiku@max, 3 findings
 - review T313 (unit 3): approved by claude[default]/sonnet@high, 2 findings
+- time: 15m — planning 2m/1, implementation 7m/2 (model 7m, task checks 0m), gate 0m, CI 0m, host 6m; slowest T313 5m; input 4.3M tokens, cache read 93%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-codexrev-27df3944 at 44dca18673fbbeb01767069b8043ecaa4720529d
