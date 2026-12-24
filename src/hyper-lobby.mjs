@@ -111,7 +111,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       remember(id)
       lastReady = rest
     }
-    // Waiting messages are the owner's: the turn that starts next is theirs.
+    // Waiting messages are the owner's, also one that was passed on and came back unread: the next turn is theirs.
     if (frame.type === 'waiting' && frame.delivered) owned = true
     if (frame.type === 'start') { working = true; startedAt = clock(); used = null; began?.() }
     if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
@@ -176,7 +176,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
       provider: route.tool, account: route.account, selectRoute: async failed => used = (await select(failed)).route,
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
-      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass' })
+      // The web client shows option buttons (ARCH-23) and passed messages (ARCH-13).
+      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed'] })
     if (disposed) opened.dispose()
     return engine = opened
   }

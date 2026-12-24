@@ -100,7 +100,8 @@ test('a posted frame reaches one engine with the hyper role on the root folder, 
   await post({ type: 'interrupt' })
   await post(send)
   assert.equal(opened.length, 1)
-  const { targetRoot, env, provider, access, instructions } = opened[0]
+  const { targetRoot, env, provider, access, accepts, instructions } = opened[0]
+  assert.deepEqual(accepts, ['choices', 'passed'])
   assert.deepEqual({ targetRoot, env, provider, access }, { targetRoot: root, env: { PATH: 'x' }, provider: 'claude', access: 'bypass' })
   assert.equal(instructions.trimEnd(), role)
   assert.deepEqual(received.map(({ type }) => type), ['send', 'send', 'withdraw', 'interrupt', 'send'])
@@ -253,6 +254,17 @@ test('a turn that starts with waiting messages is the owner\'s own', async t => 
   emit({ type: 'answer', text: 'done' })
   emit({ type: 'waiting', id: 'w1', delivered: true })
   emit({ type: 'start', text: 'hello' })
+  assert.deepEqual(service.turn(), { id: frames.length })
+  emit({ type: 'answer', text: 'done' })
+  // A message passed into a turn of the server comes back unread and waits.
+  emit({ type: 'start', text: 'more server work' })
+  emit({ type: 'passed', id: 'p1', text: 'also this' })
+  assert.equal(service.turn(), null)
+  emit({ type: 'passed', id: 'p1', returned: true })
+  emit({ type: 'waiting', id: 'p1', text: 'also this' })
+  emit({ type: 'answer', text: 'stopped', error: true })
+  emit({ type: 'waiting', id: 'p1', delivered: true })
+  emit({ type: 'start', text: 'also this' })
   assert.deepEqual(service.turn(), { id: frames.length })
 })
 

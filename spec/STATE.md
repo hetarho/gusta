@@ -41,7 +41,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T171 | Let the hyper server ask for and relay the new Chat frames | ARCH HYPER | T170 | todo |
+| T171 | Let the hyper server ask for and relay the new Chat frames | ARCH HYPER | T170 | doing@261224.chatux |
 | T172 | Show option buttons in the web client | ARCH HYPER | T171 | todo |
 | T173 | Show in the web client that a message was passed on | ARCH HYPER | T172 | todo |
 | T174 | Show option buttons and passed messages in the editor's Chat | ARCH | T170 | todo |
