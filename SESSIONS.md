@@ -374,6 +374,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-30 T334: ARCH-30 says a closing with push: false moves land on this device, but by hand it does so only with --no-push: vibe integration finish, approve and repair without it, and vibe push always, stop at waiting-publication (src/integration-run.mjs). The docs now say so (T334). Decide: land locally without the flag at push: false with land-via: merge (recommended), or keep the flag and write it in ARCH-30. If it stays, nextAction of waiting-publication, the approve commands and the --help line of finish --no-push (it says held) should name the flag.
 - 261224 decided T206: T206: acceptance search and tests needed two files outside touches (gusta-start/SKILL.md, test/skill-rules.test.mjs). Chosen: add them to touches and edit them (alternative: leave stale phaseGates text and a failing test).
 - 261224 decided T323: 턴이 끝날 때 아직 기다리는 메시지는 그사이 고른 도구로 가나 → 선택: 새 도구의 턴으로 보낸다. 새 도구를 쓸 수 없으면 메시지를 이유와 함께 대화에 남긴다. 실행 중인 run이나 열린 제안이 있으면 앞 도구에 둔다. 대안: 기다리던 메시지까지 앞 도구로 처리(다음 턴부터 적용한다는 HYPER-38과 어긋남)
+- 261224 decided T324: 시트의 도구 표시와 바꾸는 중의 줄 → 선택: 소유자가 고른 값(자동 또는 도구)에 표시하고, 다른 도구로 바꾸는 중에는 줄에 그 도구만(자동이면 자동만) 적고 모델 목록은 서버 답 뒤에 보인다. 대안: 지금 도는 도구에 표시, 앞 모델을 그대로 적기. 이유: 다른 도구의 모델은 답을 받기 전에는 모른다.
 
 ## unlanded
 | id | tag | branch | commit | at |
