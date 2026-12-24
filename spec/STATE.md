@@ -64,7 +64,6 @@ gusta-registered: true
 | T326 | List a room's reports as short rows | ARCH HYPER | T325 | todo |
 | T327 | Let an external session read the progress of a room in its scope | ARCH HYPER | T326 T259 | todo |
 | T328 | Show Progress in a room instead of Report | HYPER | T326 T327 T324 T265 | todo |
-| T332 | Fix phase 3 gate failure | ARCH | - | doing@261224.hypsess |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -78,7 +77,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T332
 - gusta-implement-task T263
 - gusta-implement-task T201 T205
 - gusta-implement-task T315
