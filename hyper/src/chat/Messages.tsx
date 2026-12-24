@@ -3,8 +3,10 @@ import { transcriptText, type Outgoing } from '../app/outbox';
 import type { Conversation, Message } from './reduce';
 import { t, type Language } from '../i18n/strings';
 
-export function Messages({ conversation, actions, lang, online, withdraw, choose, held, outgoing = [] }: {
+export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [] }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
+  /** Why taking back this waiting message failed. */
+  withdrawError?: (id: string) => string | undefined;
   /** Sends an option as the owner's message. None where the conversation is only read: no option is a button. */
   choose?: (option: string) => void;
   /** No option can be pressed now. */
@@ -33,6 +35,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, choose
             <span>{t(lang, 'waitingToSend')}</span>
             <button type="button" disabled={!online} onClick={() => withdraw(id)}>{t(lang, 'withdraw')}</button>
           </div>
+          {withdrawError?.(id) && <div className="error" role="alert">{withdrawError(id)}</div>}
         </article>
       ))}
       {outgoing.map((entry) => {

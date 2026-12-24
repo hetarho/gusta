@@ -44,6 +44,8 @@ export type YammySheet = {
   stream: string; pending?: number; info?: YammySetup; error?: 'setupError' | 'sendError' | { text: string };
 };
 export type OwnerScreen = { id: string; title: string; definition: unknown };
+/** `interrupt`, `stopRun`, `dismissRun` or `withdraw:<id of the waiting message>`. */
+export type PressKey = string;
 export type Addition = { name: string; purpose: string; off: boolean };
 
 export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
@@ -65,6 +67,10 @@ export type State = {
   sendError: boolean | string;
   messageErrors: Record<string, boolean | string>;
   outbox: Record<string, Outgoing[]>;
+  /** By stream, the presses that wait for their frame. They show their effect at once (HYPER-35). */
+  pressed: Record<string, PressKey[]>;
+  /** By stream, why a press was taken back. `true` when the server gave no reason. */
+  pressErrors: Record<string, Record<PressKey, true | string>>;
   conversations: Record<string, Conversation>;
   notices: Notice[];
   unreadNotices: Notice[];
@@ -223,6 +229,24 @@ const UPGRADE_CLOSED_KEY = 'hyper:upgrade-closed';
 // A decision that matches no approval only makes the engine drop the images an unfinished send left staged.
 const DROP_STAGED: InputFrame = { type: 'decision', id: '', approve: false };
 const roomPrefix = roomStream('');
+
+function pressKey(frame: InputFrame): PressKey | undefined {
+  if (frame.type === 'withdraw') return `withdraw:${frame.id}`;
+  return frame.type === 'interrupt' || frame.type === 'stopRun' || frame.type === 'dismissRun' ? frame.type : undefined;
+}
+
+// Whether the frame tells how the press ended.
+function answersPress(frame: ChatFrame, key: PressKey) {
+  if (frame.type === 'ready' || frame.type === 'fatal') return true;
+  if (frame.type === 'answer') return key === 'interrupt';
+  if (frame.type === 'waiting') return key === `withdraw:${frame.id}`;
+  if (frame.type !== 'run') return false;
+  if (frame.state !== 'working') return key === 'stopRun' || key === 'dismissRun';
+  if (key === 'stopRun') return Boolean(frame.stopFailed);
+  // A run that reads again is not closed by the server.
+  return key === 'dismissRun' && !frame.stopFailed && !frame.unreadable;
+}
+
 const framePath = (stream: string) => stream === lobbyStream ? routes.lobbyFrame.path
   : routes.roomFrame.path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
 
@@ -247,7 +271,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
-    conversations: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
+    pressed: {}, pressErrors: {}, conversations: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -381,7 +405,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
-      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, conversations: {}, notices: [], unreadNotices: [],
+      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -406,6 +430,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const { stream, data } = event;
       const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
       receiveMessage(stream, data, conversation);
+      forgetPresses(stream, (key) => answersPress(data, key));
       // A new engine speaks the CLI's language again.
       if (data.type === 'ready') told.delete(stream);
       if (state.sheet?.stream === stream) onSheetFrame(data, conversation);
@@ -551,6 +576,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       else {
         if (connection === 'lost') {
           statusRequests.clear();
+          // No press stays in progress: the conversation the server sends after reconnecting decides.
+          set({ pressed: {} });
           for (const [stream, id] of posting) {
             cancelSettlement(stream);
             if (state.outbox[stream]?.some((entry) => entry.id === id && entry.state === 'posting')) {
@@ -745,7 +772,42 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   const canPost = () => state.phase === 'home' && !state.dev && state.connection === 'online';
 
+  function forgetPresses(stream: string, ended: (key: PressKey) => boolean) {
+    const keys = state.pressed[stream] ?? [];
+    const errors = Object.entries(state.pressErrors[stream] ?? {});
+    if (!keys.some(ended) && !errors.some(([key]) => ended(key))) return;
+    set({
+      pressed: { ...state.pressed, [stream]: keys.filter((key) => !ended(key)) },
+      pressErrors: { ...state.pressErrors, [stream]: Object.fromEntries(errors.filter(([key]) => !ended(key))) },
+    });
+  }
+
+  // Shown before the server answers. It waits behind no message and no other press.
+  async function press(view: View, frame: InputFrame, key: PressKey) {
+    const { stream } = view;
+    if (!canPost() || state.pressed[stream]?.includes(key)) return false;
+    const current = generation;
+    forgetPresses(stream, (other) => other === key);
+    set({ pressed: { ...state.pressed, [stream]: [...state.pressed[stream] ?? [], key] }, sendError: false });
+    try {
+      await transport.post(framePath(stream), frame);
+      return current === generation;
+    } catch (error) {
+      if (current !== generation) return false;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      // Its frame, or a lost connection, can have taken the press back already.
+      else if (state.pressed[stream]?.includes(key)) {
+        const reason = error instanceof HttpError ? postRefusal(view, error) : true;
+        forgetPresses(stream, (other) => other === key);
+        set({ pressErrors: { ...state.pressErrors, [stream]: { ...state.pressErrors[stream], [key]: reason } } });
+      }
+      return false;
+    }
+  }
+
   async function postFrame(view: View, frame: InputFrame) {
+    const key = pressKey(frame);
+    if (key) return press(view, frame, key);
     if (!canPost() || state.sending) return false;
     const current = generation;
     set({ sending: true, sendError: false });
@@ -1491,7 +1553,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     newLobbyConversation: () => ask(() => transport.post(routes.newLobbyConversation.path, {})),
     newRoomConversation: (id: string) =>
       ask(() => transport.post(routes.newRoomConversation.path.replace(':id', encodeURIComponent(id)), {})),
-    stop() { generation++; release(); disconnect(); resetOutbox(); set({ outbox: {} }); },
+    stop() { generation++; release(); disconnect(); resetOutbox(); set({ outbox: {}, pressed: {} }); },
     readNotice(notice: Notice) {
       if (!noticeMarks) return;
       noticeMarks = markNoticeRead(noticeMarks, notice, state.notices);

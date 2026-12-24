@@ -43,6 +43,15 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   }, []);
   const offline = state.connection !== 'online';
   const blocked = offline || state.sending;
+  const pressed = state.pressed[view.stream] ?? [];
+  const pressErrors = state.pressErrors[view.stream] ?? {};
+  const pressError = (key: string, fallback: 'stopError' | 'withdrawError' | 'closeError') => {
+    const reason = pressErrors[key];
+    return reason === true ? t(lang, fallback) : reason;
+  };
+  // A message taken back is gone at once. The server's list stays as it is until its frame.
+  const waiting = conversation.waiting?.filter(({ id }) => !pressed.includes(`withdraw:${id}`));
+  const stopping = pressed.includes('interrupt');
   const outbox = state.outbox[view.stream];
   const outgoing = outbox?.filter(({ origin }) => origin !== 'yammy');
   const sendError = state.messageErrors[view.stream] || state.sendError;
@@ -86,12 +95,13 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
       }}>
-        <Messages lang={lang} conversation={conversation} actions={{ copy, fill: draftCommand }}
+        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
+          withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
           held={held} outgoing={outgoing} choose={(text) => void store.choose(view, text)} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
-        {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} />}
+        {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} stopping={stopping} />}
         {!locked && !conversation.active && conversation.showRunSummary && conversation.report && (
           <section className="chat-card run-summary" aria-label={t(lang, 'runEnded')}>
             <strong>{t(lang, 'runEnded')}</strong>
@@ -119,15 +129,18 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {boxTaken && sendError && <p className="error" role="alert">
           {typeof sendError === 'string' ? sendError : t(lang, 'sendError')}
         </p>}
-        {viewOnly(locked && <RunBand lang={lang} run={conversation.run} disabled={blocked}
+        {viewOnly(locked && !pressed.includes('dismissRun') && <RunBand lang={lang} run={conversation.run} disabled={blocked}
+          stopping={pressed.includes('stopRun')}
+          error={pressError('stopRun', 'stopError') ?? pressError('dismissRun', 'closeError')
+            ?? (conversation.run?.stopFailed && !pressed.includes('stopRun') ? t(lang, 'stopError') : undefined)}
           stop={() => void store.postFrame(view, { type: 'stopRun' })}
           dismiss={() => void store.postFrame(view, { type: 'dismissRun' })} />)}
         {!locked && yammy}
-        {viewOnly(!boxTaken && <Composer lang={lang} draft={draft} error={sendError} edit={fill}
+        {viewOnly(!boxTaken && <Composer lang={lang} draft={draft} error={pressError('interrupt', 'stopError') ?? sendError} edit={fill}
           disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => void store.send(view)}
           stop={() => void store.postFrame(view, { type: 'interrupt' })}
-          stopDisabled={blocked || !conversation.active}
+          stopDisabled={blocked || !conversation.active || stopping}
           stopReason={conversation.active ? undefined : t(lang, 'noTurnToStop')}
           images={state.attachments[view.stream] ?? []} preparing={Boolean(state.preparing[view.stream])}
           issue={state.imageIssues[view.stream]}

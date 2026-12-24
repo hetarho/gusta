@@ -736,6 +736,183 @@ it.each([
   }
 });
 
+const stopButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.composer [aria-label="Stop"]')!;
+const workingLine = (host: HTMLElement) => host.querySelector('.chat-scroll .chat-card [role="status"]')?.textContent;
+
+it.each([['en', 'Stop', 'Working', 'Stopping'], ['ko', '중지', '작업 중', '중지하는 중']])(
+  'shows a pressed Stop in the working line until the turn ends (%s)', async (language, stop, working, stopping) => {
+    const app = await mount({ language });
+    const button = () => app.host.querySelector<HTMLButtonElement>(`.composer [aria-label="${stop}"]`)!;
+    try {
+      await app.open();
+      await app.frame({ type: 'ready', waiting: true });
+      await app.frame({ type: 'start', text: 'Request' });
+      expect(workingLine(app.host)).toBe(working);
+      // The server has not answered yet.
+      app.post.mockImplementationOnce(() => new Promise(() => {}));
+      await act(async () => button().click());
+      expect([workingLine(app.host), button().disabled]).toEqual([stopping, true]);
+      await app.frame({ type: 'progress', text: 'Still going' });
+      expect(workingLine(app.host)).toBe(stopping);
+      await app.frame({ type: 'answer', text: 'Stopped', error: true });
+      await app.frame({ type: 'start', text: 'Next request' });
+      expect([workingLine(app.host), button().disabled]).toEqual([working, false]);
+    } finally {
+      await app.unmount();
+    }
+  });
+
+it.each([
+  ['refused', new HttpError(409, { error: 'The room was closed.' }), 'The room was closed.'],
+  ['not sent', new Error('offline'), 'Could not stop. Try again.'],
+])('takes a %s Stop back and says why beside the button', async (_name, error, reason) => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'start', text: 'Request' });
+    app.post.mockRejectedValueOnce(error);
+    await app.click('Stop');
+    expect([workingLine(app.host), stopButton(app.host).disabled]).toEqual(['Working', false]);
+    expect(app.host.querySelector('.composer [role="alert"]')!.textContent).toBe(reason);
+    await app.click('Stop');
+    expect(app.host.querySelector('.composer [role="alert"]')).toBeNull();
+    expect(workingLine(app.host)).toBe('Stopping');
+  } finally {
+    await app.unmount();
+  }
+});
+
+const band = (host: HTMLElement) => {
+  const element = host.querySelector('.run-band');
+  return element && {
+    title: element.querySelector('strong')!.textContent,
+    disabled: element.querySelector<HTMLButtonElement>('button.primary')!.disabled,
+    reason: element.querySelector('[role="alert"]')?.textContent,
+  };
+};
+
+it('shows a pressed Stop in the run band until the run ends or could not be stopped', async () => {
+  const app = await mount();
+  const status = { step: 'Compare options' };
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', status });
+    await app.click('Stop');
+    const stopping = { title: 'Stopping', disabled: true, reason: undefined };
+    expect(band(app.host)).toEqual(stopping);
+    // Neither a status of the run nor the answer of a turn beside it ends the Stop.
+    await app.frame({ type: 'run', state: 'working', status: { step: 'Still comparing' } });
+    await app.frame({ type: 'answer', text: 'It still works.' });
+    expect(band(app.host)).toEqual(stopping);
+    await app.frame({ type: 'run', state: 'working', status, stopFailed: true });
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: 'Could not stop. Try again.' });
+    await app.click('Stop');
+    expect(band(app.host)).toEqual(stopping);
+    await app.frame({ type: 'run', state: 'ended' });
+    expect(band(app.host)).toBeNull();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('takes a refused Stop of a run back and gives the reason in the band', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', status: {} });
+    app.post.mockRejectedValueOnce(new HttpError(409, { error: 'The room was closed.' }));
+    await app.click('Stop');
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: 'The room was closed.' });
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('hides the band of an unreadable run when it is closed, and brings it back when that fails', async () => {
+  const app = await mount();
+  const run: ChatFrame = { type: 'run', state: 'working', unreadable: { reason: 'No record' } };
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(run);
+    app.post.mockRejectedValueOnce(new Error('offline'));
+    await app.click('Close');
+    expect(band(app.host)!.reason).toBe('Could not close. Try again.');
+    await app.click('Close');
+    expect(band(app.host)).toBeNull();
+    // The run reads again: the server does not close it.
+    await app.frame({ type: 'run', state: 'working', status: {} });
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: undefined });
+  } finally {
+    await app.unmount();
+  }
+});
+
+async function waitingMessages(app: Awaited<ReturnType<typeof mount>>) {
+  await app.open();
+  await app.frame({ type: 'ready', waiting: true });
+  await app.frame({ type: 'start', text: 'First request' });
+  await app.frame({ type: 'waiting', id: 'w1', text: 'Second request' });
+  await app.frame({ type: 'waiting', id: 'w2', text: 'Third request' });
+}
+const withdrawButtons = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('.waiting-mark button')];
+
+it('hides a message taken back at once, and shows it as a normal one when it was delivered meanwhile', async () => {
+  const app = await mount();
+  try {
+    await waitingMessages(app);
+    app.post.mockImplementationOnce(() => new Promise(() => {}));
+    await act(async () => withdrawButtons(app.host)[0].click());
+    expect(shownMessages(app.host)).toEqual(['First request', 'Third requestWaitingWithdraw']);
+    // A second one does not wait for the first.
+    await act(async () => withdrawButtons(app.host)[0].click());
+    expect(shownMessages(app.host)).toEqual(['First request']);
+    expect(app.frames()).toEqual([{ type: 'withdraw', id: 'w1' }, { type: 'withdraw', id: 'w2' }]);
+    await app.frame({ type: 'waiting', id: 'w2', withdrawn: true });
+    await app.frame({ type: 'answer', text: 'Done' });
+    await app.frame({ type: 'waiting', id: 'w1', delivered: true });
+    await app.frame({ type: 'start', text: 'Second request' });
+    expect(shownMessages(app.host)).toEqual(['First request', 'Done', 'Second request']);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('brings a message back with the reason when taking it back fails', async () => {
+  const app = await mount();
+  try {
+    await waitingMessages(app);
+    app.post.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => withdrawButtons(app.host)[1].click());
+    const [first, second] = app.host.querySelectorAll('.waiting-message');
+    expect(first.querySelector('[role="alert"]')).toBeNull();
+    expect(second.querySelector('[role="alert"]')!.textContent).toBe('Could not take the message back. Try again.');
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('leaves no press in progress after a lost connection', async () => {
+  const app = await mount();
+  try {
+    await waitingMessages(app);
+    await app.frame({ type: 'run', state: 'working', status: {} });
+    await app.click('Stop');
+    await act(async () => app.host.querySelector<HTMLButtonElement>('.run-band button.primary')!.click());
+    await act(async () => withdrawButtons(app.host)[0].click());
+    await app.connect('lost');
+    await app.connect('online');
+    expect([workingLine(app.host), stopButton(app.host).disabled]).toEqual(['Working', false]);
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: undefined });
+    expect(withdrawButtons(app.host)).toHaveLength(2);
+  } finally {
+    await app.unmount();
+  }
+});
+
 const options = ['Keep the draft', 'Start over'];
 const question: ChatFrame = { type: 'answer', text: 'Which one?', choices: options };
 const optionButtons = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('.choices button')];

@@ -14,7 +14,9 @@ const labels = {
   tool: 'activityTool',
 } as const;
 
-export function TurnActivity({ lang, turn }: { lang: Language; turn: NonNullable<Conversation['turn']> }) {
+export function TurnActivity({ lang, turn, stopping }: {
+  lang: Language; turn: NonNullable<Conversation['turn']>; stopping?: boolean;
+}) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -26,7 +28,7 @@ export function TurnActivity({ lang, turn }: { lang: Language; turn: NonNullable
   const since = (at: number) => durationLabel(lang, now - at);
   return (
     <div className="chat-card">
-      <span role="status">{t(lang, label)}</span>
+      <span role="status">{t(lang, stopping ? 'stopping' : label)}</span>
       <p className="tabular-nums">{t(lang, 'elapsed')} {since(turn.started)} · {t(lang, 'lastOutput')} {since(turn.updated)}</p>
     </div>
   );
