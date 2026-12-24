@@ -45,7 +45,6 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T186 | Keep one model for a whole comparison | ARCH | T184 | doing@261224.orchmdl |
 | T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
 | T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
@@ -82,7 +81,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T186
+- gusta-implement-task T187
 - gusta-implement-task T179 T182
 - gusta-implement-task T189
 - gusta-implement-task T201
