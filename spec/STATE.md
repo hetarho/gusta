@@ -25,7 +25,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 23 | 23 | - | 0 |
+| ARCH | 24 | 24 | - | 0 |
 | HYPER | 18 | 18 | - | 1 |
 | SITE | 3 | 3 | - | 0 |
 
@@ -60,6 +60,12 @@ gusta-registered: true
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 | T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
+| T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
+| T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
+| T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
+| T204 | Publish planning while a final check runs | ARCH | T203 | todo |
+| T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
+| T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -75,3 +81,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T189
 - gusta-implement-task T180
+- gusta-implement-task T201
