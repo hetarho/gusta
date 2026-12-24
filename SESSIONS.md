@@ -295,6 +295,7 @@ gusta-kind: sessions
 - 261224 decided T239: What counts as finished for a merge into the integration branch → a loop merges after a unit that completed a task and passed its spec gate, never while a task is doing or waits for its recovery; commits of a parked or waiting task go along with the next finished one (alt: hold every later task until the parked one is done, which would stop all sharing for hours)
 - 261224 decided T239: Which spec errors stop a merge → only those the integration branch does not have already, the rule the check of a task close uses (alt: any error, which lets one old error stop the merges of every session)
 - 261224 parked T275: T275: review findings remain after 2 fix rounds (P2 T286 — 검토 근거); decide how to proceed
+- 261224 decided T287: Whose open review repair or open findings hold a merge into the integration branch → only a session whose reviewed work neither the integration branch nor land holds yet; work a final gate already landed holds nobody (alt: hold every session until the repair is done, which stops all sharing for work already on land)
 
 ## unlanded
 | id | tag | branch | commit | at |
