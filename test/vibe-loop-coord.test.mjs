@@ -156,8 +156,20 @@ test('when every task left overlaps, the usual first one is taken at once and it
   assert.doesNotMatch(prompt, /"overlap"/)
 })
 
-for (const [name, kept] of [['the closing names as next', { next: 'T002' }], ['this session resumes', { resume: 'T002' }]]) test(`a task ${name} keeps its place although it overlaps`, async (t) => {
-  const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, kept)
+// Closing a task writes next from the table: one ID or a list, it never outranks the overlap.
+for (const next of ['T002 T003', 'T002']) test(`a next line of ${next} does not put its overlapping first task before a free one`, async (t) => {
+  const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { next })
+  assert.equal(job.brief.taskId, 'T003')
+  assert.equal(job.overlap, undefined)
+})
+
+for (const [name, files] of [['all are free', 'b.js'], ['all overlap', 'a.js']]) test(`the task next names goes first when ${name}`, async (t) => {
+  const { job } = await besideLiveWork(t, { T002: files, T003: files }, { next: 'T003' })
+  assert.equal(job.brief.taskId, 'T003')
+})
+
+test('a task this session resumes keeps its place although it overlaps', async (t) => {
+  const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { resume: 'T002' })
   assert.equal(job.brief.taskId, 'T002')
   assert.equal(job.overlap.length, 1)
 })

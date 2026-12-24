@@ -56,6 +56,13 @@ export const overlapping = (files, rows) => rows.flatMap((row) => {
   return shared.length ? [{ task: row.doing, tag: row.tag, host: row.host, files: shared }] : []
 })
 
+// The usual order: the task STATE's next names first, then the rest as they stand. Closing a task
+// writes that line from the table, so the name ranks a task but does not outrank the overlap.
+export function usualOrder(runnable, next = []) {
+  const named = next[0]?.match(/^- gusta-implement-task (T\d+)\b/)?.[1]
+  return runnable.includes(named) ? [named, ...runnable.filter((id) => id !== named)] : [...runnable]
+}
+
 // runnable: task IDs in the usual order; files: ID → declared files or null. Tasks known to share
 // nothing with a live session go first. A task that declares nothing is never known to be free, so
 // with none known free the usual order stands.

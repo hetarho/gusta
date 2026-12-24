@@ -1759,8 +1759,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const workLeft = deadline - reserve.ms - deps.now()
       const exploreMs = new Map((status.implementation?.explore ?? []).map(({ id, timebox }) => [id, timeboxMs(timebox)]).filter(([, ms]) => ms))
       const unitLimit = (id) => exploreMs.has(id) ? Math.max(timeoutMs, exploreMs.get(id) + EXPLORE_EXIT_MS) : timeoutMs
-      const nextTask = status.next?.[0]?.match(/^- gusta-implement-task (T\d+)\b/)?.[1]
-      const queued = [priorityTask, ...(status.implementation?.resume ?? []), nextTask, ...runnable].filter((id) => id && runnable.includes(id))
+      const queued = [priorityTask, ...(status.implementation?.resume ?? []), ...runnable].filter((id) => id && runnable.includes(id))
       const selected = planning || merging ? null : repairMs !== null ? repairTask : recovery?.taskId ?? queued.find((id) => !exploreMs.has(id) || unitLimit(id) <= workLeft) ?? null
       if (selected === null && queued.length && !planning && !merging) { reason = 'explore-no-time'; break }
       // Do not turn an unavailable repair into an unscoped planning unit that could take it anyway.

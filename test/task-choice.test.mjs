@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { writeFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { declaredFiles, declaredTouches, liveFiles, orderTasks, overlapping, sharedFiles } from '../src/task-choice.mjs'
+import { declaredFiles, declaredTouches, liveFiles, orderTasks, overlapping, sharedFiles, usualOrder } from '../src/task-choice.mjs'
 
 const row = (tag, doing, files, more = {}) => ({ tag, host: 'host', doing, files, stale: false, ...more })
 const files = (entries) => new Map(Object.entries(entries).map(([id, value]) => [id, declaredFiles(value)]))
@@ -23,6 +23,11 @@ test('a task without declared files goes after one known to be free, and keeps i
   assert.deepEqual(orderTasks(['T001', 'T002'], { live, files: files({ T001: '-', T002: 'src/a.mjs' }) }), ['T001', 'T002'])
   // Live work that declares nothing leaves nothing to avoid.
   assert.deepEqual(orderTasks(['T001', 'T002'], { live: [row('aaaa', 'T009', null)], files: files({ T001: '-', T002: 'src/b.mjs' }) }), ['T001', 'T002'])
+})
+
+test('the task next names leads the usual order only while it can run', () => {
+  assert.deepEqual(usualOrder(['T001', 'T002', 'T003'], ['- gusta-implement-task T003 T002', '- gusta-implement-task T002']), ['T003', 'T001', 'T002'])
+  for (const next of [undefined, ['- ask the owner', '- gusta-implement-task T002'], ['- gusta-implement-task T009']]) assert.deepEqual(usualOrder(['T001', 'T002'], next), ['T001', 'T002'])
 })
 
 test('a quiet session does not count, and the shared records never make work overlap', () => {

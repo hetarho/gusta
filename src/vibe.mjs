@@ -33,7 +33,7 @@ import { mergedWork } from './integration-closing.mjs'
 import { openIntegrationBranch, outsideIntegration } from './integration-branch.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
-import { liveFiles, declaredFiles, orderTasks } from './task-choice.mjs'
+import { liveFiles, declaredFiles, orderTasks, usualOrder } from './task-choice.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
@@ -758,7 +758,8 @@ export async function vibeStatus(options = {}, injected = {}) {
   const runnable = local.tasks.filter((task) => !parked.has(task.id) && !taken.has(task.id) && (task.st === 'todo' || ownTag(task)) &&
     (task.dep === '-' || !task.dep || task.dep.split(/[\s,]+/).filter(Boolean).every((id) => done.has(id))))
   // Of what can run, what shares no declared file with a live session's task comes first.
-  const order = orderTasks(runnable.map((task) => task.id), { live: result.others, files: new Map(runnable.map((task) => [task.id, declaredFiles(fields.get(task.id)?.get('touches'))])) })
+  const next = (sections(text).get('next') ?? []).filter((line) => line.startsWith('- ')).slice(0, 3)
+  const order = orderTasks(usualOrder(runnable.map((task) => task.id), next), { live: result.others, files: new Map(runnable.map((task) => [task.id, declaredFiles(fields.get(task.id)?.get('touches'))])) })
   // lost: tasks this checkout says are ours that someone else holds (the remote had them first).
   // contested: tasks we finished that another session is doing anyway — the coordination branch
   // settles two claims, not a claim against a finished task.
@@ -773,7 +774,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     participants: Object.values(shared.state?.participants ?? {}).filter((entry) => !['landed', 'withdrawn'].includes(entry.status)).map(({ id, tag, host, branch, head, status, at }) => ({ id, tag, host, branch, head, status, at })) }
   return { ...result, ...(coordination ? { coordination, held } : {}), ...(integration ? { integration } : {}), ...(merged ? { mergedWork: merged } : {}), ...(taskChecks ? { taskChecks } : {}),
     concurrency: (result.others ?? []).some((row) => !row.stale) || (result.orphanDoing ?? []).length > 0 ? 'strict' : 'solo',
-    next: (sections(text).get('next') ?? []).filter((line) => line.startsWith('- ')).slice(0, 3),
+    next,
     counts: { inbox: inbox.length, parked: inbox.filter((entry) => entry.kind === 'parked').length, waiting: inbox.filter((entry) => entry.kind === 'waiting').length, remaining: local.tasks.length },
     // run: the planned tool/model@effort, only where the task file names one (format checked by lint).
     remaining: local.tasks.map((task) => { const run = runValue(fields.get(task.id)?.get('run')); return { ...task, title: task.title.slice(0, 120), ...(run ? { run } : {}) } }), runnable: order,
