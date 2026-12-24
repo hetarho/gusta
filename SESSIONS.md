@@ -10,7 +10,7 @@ gusta-kind: sessions
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T07:15Z | - | gusta-session-start-orchmdl-b71e0fbd | 458f68678467 | 16bf53420d944c0b85f876f1 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T07:11Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:16Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
-| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:15Z | T210 | gusta-session-start-hyui-997f0843 | 865794977342 | b85ac88296c521a51610dc11 |
+| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:17Z | - | gusta-session-start-hyui-997f0843 | 2510a774dc6d | b85ac88296c521a51610dc11 |
 | gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:15Z | T205 | gusta-session-start-gateflow-94d4e3c7 | d7cc6f2c4e91 | 95a6c42d9212d1db20bcfe39 |
 
 ## inbox
@@ -260,8 +260,10 @@ gusta-kind: sessions
 | T212 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 95b139e84aca | 2026-12-24T06:59Z |
 | T186 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 9ee3e84205e0 | 2026-12-24T07:07Z |
 | T213 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 458f68678467 | 2026-12-24T07:15Z |
+| T210 | hyui | gusta-session-start-hyui-997f0843 | 2510a774dc6d | 2026-12-24T07:17Z |
 
 ## log
+- 261224 T210 done
 - 261224 T213 done
 - 261224 T186 done
 - 261224 T212 done
@@ -281,4 +283,3 @@ gusta-kind: sessions
 - 261224 gusta-create-task HYPER r18..r19 ARCH r23..r24 → T207 T208 T209
 - 261224 gusta-update-ssot HYPER ARCH start
 - 261224 T190 done
-- 261224 gusta-create-task ARCH start
