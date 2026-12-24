@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T14:46Z | T256 | gusta-session-start-hypsess-731b15a1 | c4a4b5bd29f5 | 28a4dbe4b574e504c0885a14 |
+| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T14:47Z | - | gusta-session-start-hypsess-731b15a1 | c4a4b5bd29f5 | 28a4dbe4b574e504c0885a14 |
 | nowait | srv2304254 | autopilot | 2026-12-24T13:30Z | 2026-12-24T13:59Z | - | gusta-session-start-nowait-be445488 | 308210b9c3a5 | 1235eeb5365b244243db4505 |
 | codexrev | srv2304254 | autopilot | 2026-12-24T14:27Z | 2026-12-24T14:43Z | - | gusta-session-start-codexrev-27df3944 | e1b515b203c3 | fb4e12f24d4bbb38682ed869 |
 
@@ -404,8 +404,10 @@ gusta-kind: sessions
 | T312 | codexrev | gusta-session-start-codexrev-27df3944 | 39fe2c262798 | 2026-12-24T14:31Z |
 | T249 | gateflow | gusta-session-start-gateflow-79bae76b | c10f8d6c9091 | 2026-12-24T14:32Z |
 | T313 | codexrev | gusta-session-start-codexrev-27df3944 | b99ff6edc1a8 | 2026-12-24T14:41Z |
+| T256 | hypsess | gusta-session-start-hypsess-731b15a1 | c4a4b5bd29f5 | 2026-12-24T14:47Z |
 
 ## log
+- 261224 T256 done
 - 261224 T313 done
 - 261224 T249 done
 - 261224 T312 done
@@ -425,4 +427,3 @@ gusta-kind: sessions
 - 261224 T302 done
 - 261224 T295 done
 - 261224 T300 done
-- 261224 T298 done
