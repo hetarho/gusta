@@ -57,7 +57,7 @@ gusta-registered: true
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
-| T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 T237 | todo |
+| T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 | T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
@@ -76,8 +76,21 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T236 | Check the ready sessions without waiting for the working ones | ARCH | T204 T220 | todo |
-| T237 | Let a failed final check hold nobody else | ARCH | T236 | todo |
+| T236 | Open sessions from an integration branch | ARCH | T204 T220 | todo |
+| T237 | Keep other commands off the integration branch | ARCH | T236 | todo |
+| T239 | Merge each finished task into the integration branch | ARCH | T236 | todo |
+| T240 | Remove the full checks between tasks | ARCH | T239 | todo |
+| T241 | Decide in the shared record which session is last | ARCH | T237 T239 | todo |
+| T242 | End a session after its last merge and let the last one close | ARCH | T241 | todo |
+| T243 | Repair in the closing until the check passes | ARCH | T242 | todo |
+| T244 | Take over a closing and show work that nobody closes | ARCH | T242 | todo |
+| T245 | Let a missing observation hold the landing and no session | ARCH | T244 | todo |
+| T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | todo |
+| T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
+| T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
+| T249 | Let a work group join as one session | ARCH | T242 | todo |
+| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
+| T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
