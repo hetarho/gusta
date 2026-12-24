@@ -29,9 +29,9 @@ python3 -m http.server --directory site 4173   # http://localhost:4173
 - 영어(`site/index.html`)와 한국어(`site/ko/index.html`)는 구조가 같습니다. 한쪽을 바꾸면 다른 쪽도 바꿉니다.
 - 철학과 이름 문구는 README와 같이 바꿉니다.
 - 그림(`site/assets/img/`)은 모두 AI 이미지 생성으로 만들었습니다. 작품은 `works/NN.webp`(가로형 1040×780, 정사각형 780×780)와 목록용 `works/NNt.webp`(320×320)가 한 쌍입니다.
-- 전시실은 한 건물을 찍은 사진입니다. `style.css`는 사진을 놓고 조명을 서서히 올리기만 합니다. 등·빛줄기·벽을 CSS나 SVG로 그리지 않고, 빛을 깜빡이지 않습니다. CSS로 그리는 건 거는 작품의 얇은 검은 틀뿐입니다.
-- 벽지를 추가하면 벽 재질만 바꾼 같은 구도의 사진 아홉 장(`hall-`·`gallery-`·`lit-`·`letters-`·`start-`·`exit-`·`see-wireframes-`·`see-prototypes-`·`sample-<이름>.webp`), `style.css`의 벽지 변수 묶음과 견본, 두 페이지의 선택지를 함께 추가합니다.
-- 사진의 구도를 바꾸면 사진에서 잰 값도 다시 잽니다: `main.js`의 `photo`(천장과 벽), `style.css`의 `.place .frame`(빈 액자)·`.acrostic`(글자 다섯 개)·`.mirror`(바닥 선).
+- 전시실은 한 건물을 찍은 사진입니다. `style.css`는 사진을 놓고 조명을 서서히 올리고 내리기만 합니다. 등·빛줄기·벽을 CSS나 SVG로 그리지 않고, 빛을 깜빡이지 않습니다. 사람은 사진에 넣지 않습니다. CSS로 그리는 건 거는 작품의 얇은 검은 틀뿐입니다.
+- 벽지를 추가하면 벽 재질만 바꾼 같은 구도의 사진 아홉 장(`hall-`·`gallery-`·`lit-`·`letters-`·`start-`·`exit-`·`see-paintings-`·`see-jars-`·`sample-<이름>.webp`), `style.css`의 벽지 변수 묶음과 견본, 두 페이지의 선택지를 함께 추가합니다.
+- 사진의 구도를 바꾸면 사진에서 잰 값도 다시 잽니다: `main.js`의 `photo`(천장과 벽), `style.css`의 `.place .frame`(빈 액자)·`.acrostic`(글자 다섯 개)·`.mirror`(바닥 선)·`.three`(나란히 놓인 세 작품의 가운데와 이름표 높이).
 - 벽지 수(4)·음악 수(3)·작품 수(18)·고를 수 있는 한도(5)를 바꾸면 ‘열 수 있는 전시’ 문장의 숫자도 다시 계산합니다.
 - 호버 효과는 호버한 요소의 자리나 크기를 바꾸지 않습니다. 움직임이 필요하면 그 안쪽 요소만 움직입니다.
 - 응답 헤더는 `netlify.toml`에 있습니다. 외부 스크립트·폰트나 인라인 스타일을 추가하면 Content-Security-Policy도 함께 고칩니다.
