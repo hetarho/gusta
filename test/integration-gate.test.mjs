@@ -324,6 +324,42 @@ test('with push false the local land takes planning of either land, and leaves c
   assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, { 'late.js': '1\n' })]), { holds: [false], merged: false })
 })
 
+// plan-push from the land checkout: the remote land gains planning, and a merge brings it into this
+// clone's land, whose own code the remote lacks.
+async function planInLand(fixture, name) {
+  const root = fixture.contexts[0].root, tree = path.join(fixture.temporary, `sync-${name}`)
+  await advanceLand(fixture, note(`${name}-local`), { local: true })
+  const published = await advanceLand(fixture, note(`${name}-remote`))
+  await git(root, 'worktree', 'add', '-q', '--detach', tree, 'refs/heads/delivery')
+  await git(tree, 'merge', '-q', '--no-ff', '-m', 'take planning in', published)
+  const commit = await git(tree, 'rev-parse', 'HEAD')
+  await git(root, 'update-ref', 'refs/heads/delivery', commit); await git(root, 'worktree', 'remove', '--force', tree)
+  return commit
+}
+
+test('with push false a planning merge on a local land ahead of the remote takes the verified candidate as it is', async (t) => {
+  // upstream: the remote land held planning before the claim too, so the candidate and the local land
+  // have two best common ancestors, and only the local one holds the code landed here.
+  for (const upstream of [false, true]) {
+    const fixture = await setup(t, { push: false }), { contexts: [context] } = fixture, { root } = context
+    await advanceLand(fixture, { 'src/landed.js': 'export const landed = true\n' }, { local: true })
+    if (upstream) await advanceLand(fixture, note('before'))
+    const store = await withSpec(context), localLand = async (entry) => { await git(root, 'update-ref', 'refs/heads/delivery', entry.landed) }
+    await store.ready({ tag: 'aaaa' })
+    const { gate } = await store.candidate((await store.claim({ tag: 'aaaa' })).value.gate.token)
+    assert.equal(Boolean(gate.upstream), upstream)
+    await store.checked(gate.token, [{ ok: true, command: 'once' }])
+    const planning = await planInLand(fixture, 'during')
+    if (upstream) assert.equal((await git(root, 'merge-base', '--all', gate.candidate, planning)).split('\n').length, 2)
+    const result = await store.complete({ token: gate.token, candidate: gate.candidate }, { localLand })
+    assert.equal(result.ok, true, JSON.stringify(result))
+    const { landed } = result.value
+    assert.equal(await git(root, 'rev-parse', 'delivery'), landed)
+    for (const commit of [gate.candidate, planning]) await git(root, 'merge-base', '--is-ancestor', commit, landed)
+    assert.equal(await outsideSpec(root, gate.candidate, landed), '')
+  }
+})
+
 test('planning with a kept view lands; a file its view folder may not hold is a spec error on the merge', async (t) => {
   const fixture = await verifiedGate(t), { gate, contexts: [context], remoteTip } = fixture, { root } = context
   const state = (await git(root, 'show', 'delivery:spec/STATE.md')).replace('## ssot', '## ideation\n| id | st |\n|---|---|\n| layout | open@261201 |\n\n## ssot')
@@ -456,8 +492,9 @@ test('a published held merge can finish its local fast-forward after a dirty che
 })
 
 // An injected Git boundary makes the held-publication policy testable without a repository or network.
-function heldPublication({ paths = ['spec/notes/plan.md'], outside = [], failSpec = false, dirty = false, race = false } = {}) {
-  const base = '1'.repeat(40), candidate = '2'.repeat(40), planning = '3'.repeat(40), later = '4'.repeat(40)
+// forked: a merge on both sides left a second best common ancestor, listed first, without the code landed here.
+function heldPublication({ paths = ['spec/notes/plan.md'], outside = [], failSpec = false, dirty = false, race = false, forked = false } = {}) {
+  const base = '1'.repeat(40), behind = '5'.repeat(40), forks = forked ? [behind, base] : [base], candidate = '2'.repeat(40), planning = '3'.repeat(40), later = '4'.repeat(40)
   const parents = new Map([[base, []], [candidate, [base]], [planning, [base]], [later, [planning]]])
   const history = [{ token: 'held-token', phase: 'landed', held: true, land: 'landing', candidate, landed: candidate, cohort: [] }]
   let ledger = 'f'.repeat(40), land = planning, local = candidate, staged, number = 0, dirtyLocal = dirty, raceOnce = race
@@ -465,7 +502,7 @@ function heldPublication({ paths = ['spec/notes/plan.md'], outside = [], failSpe
   const refs = new Map(), checked = [], merged = []
   const ancestor = (old, next) => old === next || (parents.get(next) ?? []).some((parent) => ancestor(old, parent))
   const git = async (_root, args) => {
-    if (args[0] === 'merge-base') return args[1] === '--is-ancestor' ? ancestor(args[2], args[3]) ? '' : null : base
+    if (args[0] === 'merge-base') return args[1] === '--is-ancestor' ? ancestor(args[2], args[3]) ? '' : null : args[1] === '--all' ? forks.join('\n') : forks[0]
     if (args[0] === 'rev-parse') {
       const name = args.at(-1).replace(/\^\{commit\}$/, '')
       return refs.get(name) ?? (parents.has(name) || snapshots.has(name) ? name : null)
@@ -473,8 +510,8 @@ function heldPublication({ paths = ['spec/notes/plan.md'], outside = [], failSpe
     if (args[0] === 'ls-tree') return 'INTEGRATION.json\0'
     if (args[0] === 'show') return JSON.stringify(snapshots.get(args[1].split(':')[0]))
     if (args[0] === 'worktree') return ''
-    if (args[0] === 'log') return `${paths.join('\0')}\0`
-    if (args[0] === 'diff-tree') return `${['spec/notes/plan.md', ...outside].join('\0')}\0`
+    // What the remote land gained since the fork, then what the merge changes in the candidate.
+    if (args[0] === 'diff-tree') return `${(args.at(-2) === behind ? [...paths, 'src/landed.js'] : args.at(-2) === base ? paths : ['spec/notes/plan.md', ...outside]).join('\0')}\0`
     if (args[0] === '-c') {
       const id = (++number + 10).toString(16).padStart(40, '0')
       snapshots.set(id, structuredClone(staged)); return id
@@ -517,8 +554,15 @@ test('unit: held publication merges and spec-checks planning while retaining the
   assert.deepEqual([entry.candidate, entry.landed, entry.publishedCommit], [fixture.candidate, fixture.candidate, fixture.merged[0]])
 })
 
+test('unit: held publication takes planning that any best common ancestor shows as spec/ alone', async () => {
+  const fixture = heldPublication({ forked: true }), store = await fixture.open()
+  const result = await store.publishHeld(fixture.candidate)
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.deepEqual([result.value.published, fixture.land(), fixture.checked], [fixture.merged[0], fixture.merged[0], [fixture.merged[0]]])
+})
+
 test('unit: held publication refuses code or a failed merged spec without moving either land', async () => {
-  for (const options of [{ paths: ['src/changed.js'] }, { outside: ['src/changed.js'] }, { failSpec: true }]) {
+  for (const options of [{ paths: ['src/changed.js'] }, { paths: ['src/changed.js'], forked: true }, { outside: ['src/changed.js'] }, { failSpec: true }]) {
     const fixture = heldPublication(options), store = await fixture.open()
     const result = await store.publishHeld(fixture.candidate)
     assert.equal(result.reason, 'held-land-diverged', JSON.stringify(result))

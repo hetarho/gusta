@@ -225,14 +225,19 @@ export async function openIntegration(context, injected = {}) {
   }
   // Every path that differs between two commits; a rename counts as both of its paths.
   const changedPaths = async (from, to) => (await git(root, ['diff-tree', '-r', '--no-renames', '--name-only', '-z', from, to])).split('\0').filter(Boolean)
-  // Include every commit in the range, even a code change later reverted or a merge resolution.
+  // What publishing a range would send to land: every commit in it, even a code change later reverted or a merge resolution.
   const rangePaths = async (from, to) => (await git(root, ['log', '-m', '--format=', '--name-only', '--no-renames', '-z', `${from}..${to}`])).split('\0').filter(Boolean)
-  // What tip holds that commit lacks: 'none', 'planning' (changes under spec/ alone) or 'code'.
+  // What tip holds that commit lacks: 'none', 'planning' (changes under spec/ alone) or 'code'. The
+  // trees decide, not the range: a merge that takes planning into land lists code commit holds already.
+  // After such merges on both sides there are several best common ancestors, and tip gained planning
+  // alone when it differs from any of them under spec/ alone.
   const gained = async (commit, tip) => {
     if (await ancestor(tip, commit)) return 'none'
-    const fork = (await git(root, ['merge-base', commit, tip], [1]))?.trim()
-    const paths = fork ? await rangePaths(fork, tip) : []
-    return paths.length && paths.every(planningPath) ? 'planning' : 'code'
+    for (const fork of (await git(root, ['merge-base', '--all', commit, tip], [1]) ?? '').split('\n').filter(Boolean)) {
+      const paths = await changedPaths(fork, tip)
+      if (paths.length && paths.every(planningPath)) return 'planning'
+    }
+    return 'code'
   }
   // The last merge recorded for a local landing of this gate (landings) that is here and holds what
   // was verified — and, with tip, that tip holds. null when there is none.
