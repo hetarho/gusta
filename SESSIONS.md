@@ -230,6 +230,7 @@ gusta-kind: sessions
 | T174 | chatux | gusta-session-start-chatux-648df014 | 1180b4259f3e | 2026-12-24T03:54Z |
 
 ## log
+- 261224 fix release check: read streamed coordinator input in the account profile fixture; 35 targeted tests passed
 - 261224 release: separate the two website files that overlap active artwork, keep guide and chat together
 - 261224 release: combine chatux and fresh VPS guidance, CLI 0.25.6 and VS Code 0.3.21
 - 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
@@ -249,4 +250,3 @@ gusta-kind: sessions
 - 261224 T167 done
 - 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
-- 261224 fix hyper rooms: closing cut turns skips a room list frame without data
