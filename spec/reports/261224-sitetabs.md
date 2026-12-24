@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-sitetabs
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T00:36:33.809Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T00:36:33.809Z | to:2026-12-24T00:46:47.183Z | push:-
 
 ## done
 - task T161: completed · claude/sonnet@medium (43aad696912d)
@@ -175,6 +175,11 @@ gusta-kind: report
 - 261223 parked ARCH-18: 서비스 사용자 홈(.local/share/gusta/versions)의 권한을 넓혀 프로젝트 사용자가 읽게 하는 방법은 보안 정책 변경이라 적용하지 않았다. T123은 권한을 넓히지 않고 root 소유 사본으로 해결한다. 홈 권한을 바꾸려면 /gusta sketch에서 정한다.
 
 ## checks
+- phase gate 1 75c7833b: cancelled (-)
+- time: 10m — implementation 9m/5 (model 9m, task checks 0m), gate 0m, CI 0m, host 1m, phase gates 4m/1 (beside units); slowest T164 3m; input 3.9M tokens, cache read 92%
+- task checks: 5 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-sitetabs-76989176 at 5fbf26fe60fd09c124d277057fe3470759bed0b3
