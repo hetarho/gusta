@@ -292,6 +292,7 @@ gusta-kind: sessions
 - 261224 parked T278: T278: review findings remain after 2 fix rounds (P2 T282 — 커밋 b1e6b638c217eec0e27b018cb8787c9c631c0a9b 및 작업자 테스트 증거); decide how to proceed
 - 261224 parked T236: T236: review findings remain after 2 fix rounds (P2 T284 — review evidence); decide how to proceed
 - 261224 decided T275: 작업 사본에서 도는 대화의 에이전트 설정을 어디서 읽고 쓰나? 추천안: 에이전트 실행 키(agents, agents-route, agents-models, yammy-level, yammy-hours, permission-mode, headless-mcp)만 프로젝트 폴더에서 읽고 쓰고 나머지 키는 브랜치를 따름. 대안: 모든 키를 프로젝트에서 읽기, 또는 조정자에게 --target을 안내만 하기. 이유: 안내는 빠질 수 있고, 모든 키를 옮기면 브랜치의 설정 커밋이 깨짐
+- 261224 decided T239: What counts as finished for a merge into the integration branch → a loop merges after a unit that completed a task and passed its spec gate, never while a task is doing or waits for its recovery; commits of a parked or waiting task go along with the next finished one (alt: hold every later task until the parked one is done, which would stop all sharing for hours)
 
 ## unlanded
 | id | tag | branch | commit | at |
