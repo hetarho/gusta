@@ -413,6 +413,7 @@ gusta-kind: sessions
 | T257 | hypsess | gusta-session-start-hypsess-731b15a1 | 760967ca6e5c | 2026-12-24T15:38Z |
 
 ## log
+- 261224 gusta-create-task T317 T318 T319: split T246 remaining claim removal and preserve planning-fence coverage
 - 261224 sketch room-progress-and-tool-choice start
 - 261224 T257 done
 - 261224 T245 done
@@ -432,4 +433,3 @@ gusta-kind: sessions
 - 261224 T309 done
 - 261224 T307 done
 - 261224 T243 done
-- 261224 T305 done
