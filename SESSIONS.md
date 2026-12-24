@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-24T00:12Z | - | gusta-session-start-upgfix-d4d41d0a | e58412b4e82c | 7e0aae8f41b806da8ed30aa4 |
+| upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-24T00:15Z | - | gusta-session-start-upgfix-d4d41d0a | 0a2736386650 | 7e0aae8f41b806da8ed30aa4 |
 | extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-24T00:13Z | T149 | gusta-session-start-extweb-8c42f022 | b7acb2845572 | f4a147ff285aed1706f38f89 |
 
 ## inbox
