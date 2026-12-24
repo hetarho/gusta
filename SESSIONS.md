@@ -324,6 +324,7 @@ gusta-kind: sessions
 - 261224 decided T304: T300 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T300의 근거(T254 소스, 테스트 171개, 로비 실패 14개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T254와 T300은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 - 261224 parked T254: T254: review findings remain after 2 fix rounds (P2 T304 — 검토 환경); decide how to proceed
 - 261224 decided T255 HYPER-41: 새 작업 공간의 prepare 명령이 실패하면 메시지를 막을까 → 막지 않고 대화에 명령과 종료 코드만 알린다 (alt: 메시지 거절). 이유: 작업 공간은 이미 있고 조정자가 스스로 고칠 수 있다. 출력은 비밀 값이 섞일 수 있어 싣지 않는다
+- 261224 suggest T255: test/hyper-e2e.test.mjs의 첫 테스트(a paired device works in a room)가 T255 이전 커밋 6931d601에서도 실패한다: 방 스트림의 conversations 사건까지 세어 frame 목록과 비교한다. kind가 frame인 사건만 세게 고쳐야 최종 관문이 통과한다
 
 ## unlanded
 | id | tag | branch | commit | at |
