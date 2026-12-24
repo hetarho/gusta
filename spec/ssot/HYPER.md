@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r14 | One always-on server commands every project and administers itself from the owner's phone.
+> r15 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -19,7 +19,7 @@ gusta-first: [1, 2, 5]
 - HYPER-3 [o] The web client has a lobby and one room per project.
   - Lobby: the owner's current conversation with the hyper orchestrator →~HYPER-24. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15.
   - Room: the project's current Chat conversation with its coordinator →=ARCH-12 →~HYPER-27. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
-  - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with options, the run band and its Stop →=ARCH-13, reports and previews.
+  - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, reports and previews.
 - HYPER-4 [o] Notices reach the lobby without a model call.
   - A notice is posted when a room's turn ends, a room asks the owner a question, a project asks for rights →~HYPER-18, a run ends or stops, a session changes account →=ARCH-16, a sign-in expires or a preview fails to start.
   - A notice carries the project, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the room, the report and the previews.
@@ -37,6 +37,11 @@ gusta-first: [1, 2, 5]
   - Anyone with the address opens a preview without signing in.
   - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room's Previews view lists them together and the owner states the choice in the room.
   - A branch preview starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no branch preview and the room says so.
+  - The coordinator is told what the serve command must do before it runs one:
+    - It runs in a new worktree that holds tracked files only. The command itself supplies the environment values and the API the screen needs.
+    - The address is public HTTPS, so the screen calls an API on its own origin or over HTTPS, never one on localhost. ← a visitor's browser resolves localhost to the visitor's own device
+    - Paths under `/api/` and `/local/` are not answered on a preview.
+    - The server binds to 127.0.0.1 on `$PORT` only.
   - An address stays the same for its project and branch or variant while the preview is open.
   - A preview stays open until its branch or comparison is closed or the owner closes it. Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
@@ -294,6 +299,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r15 261224 HYPER-3✎ HYPER-6✎ Questions with options → with option buttons. What a branch preview's serve command must do unstated → told to the coordinator: its own environment and API, same origin or HTTPS, no `/api/` or `/local/` path, 127.0.0.1 only.
 - r14 261224 HYPER-5✎ HYPER-17✎ HYPER-18✎ HYPER-30+ HYPER-31+ HYPER-32+ HYPER-33+ Two planes → three, with an external listener behind the owner's external host name, off by default. Always allow applied to every later request → not while the room is marked external. External sessions start with a one-time code and a trusted device's approval, read the lobby and command the rooms in scope.
 - r13 261223 HYPER-9✎ HYPER-20✎ HYPER-21✎ A turn open at a stop or a restart unstated → ended with its agent processes and shown as cut after the next start. A move that restarts the server at once → waits up to 10 minutes while the lobby is answering. Upgrade progress → also says that the move waits for the lobby's answer.
 - r12 261223 HYPER-29+ Room notices listed in the lobby above the conversation, cut off → one line that opens a bottom sheet listing every notice whole.
