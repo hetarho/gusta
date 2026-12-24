@@ -205,6 +205,7 @@ gusta-kind: sessions
 - 261224 suggest T160: README.ko.md의 hyper 절은 아직 두 평면만 적고 외부 접속을 언급하지 않는다. T160 touches 밖이라 고치지 않았다. README.md의 Three planes 불릿과 같은 문장으로 맞추기를 추천
 
 ## log
+- 261224 gusta-update-ssot ARCH HYPER start
 - 261224 fix hyper rooms: closing cut turns skips a room list frame without data
 - 261224 T166 done
 - 261224 T160 done
@@ -224,4 +225,3 @@ gusta-kind: sessions
 - 261224 T151 done
 - 261224 T155 done
 - 261224 gusta-create-task SITE start
-- 261224 ideation site-start-places converted
