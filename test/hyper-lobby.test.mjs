@@ -26,7 +26,15 @@ const setup = { policy: { tools: ['claude', 'codex', 'agy'], switchAt: 90 }, too
 // The lobby with the conversations service of the same server.
 function create({ services, ...rest }) {
   const context = { env: process.env, clock: Date.now, deps: {}, ...rest, journal: { subscribe: () => () => {}, ...rest.journal } }
-  return createLobby({ ...context, services: { conversations: conversationsModule.create({ ...context, services: {} }), ...services } })
+  const conversations = conversationsModule.create({ ...context, services: {} })
+  const service = createLobby({ ...context, services: { conversations, ...services } })
+  return { ...service, dispose: () => stop(service, conversations) }
+}
+
+// The conversations save what the lobby last told them, so they end after it.
+async function stop(service, conversations) {
+  await service.dispose()
+  await conversations.dispose()
 }
 
 async function lobby(t, deps = {}) {
@@ -39,14 +47,18 @@ async function lobby(t, deps = {}) {
   const journal = createJournal({ dir: path.join(temporary, 'events') })
   journal.subscribe(({ stream, kind, data, conversation }) => kind === 'conversations' ? records.push(data) : frames.push({ stream, kind, data, conversation }))
   const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn: async () => true, ...deps } }
+  // Hooks run in the order they were added. A service still writes until it is disposed, so the folder goes last.
+  const stops = []
   t.after(async () => {
-    for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
-    await rm(temporary, { recursive: true, force: true })
+    try { await Promise.all(stops.map(stop => stop())) } finally {
+      for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
+      await rm(temporary, { recursive: true, force: true })
+    }
   })
   function start(env = process.env) {
     const conversations = conversationsModule.create({ ...context, env, services: {} })
     const service = createLobby({ ...context, env, services: { conversations } })
-    t.after(() => service.dispose())
+    stops.push(() => stop(service, conversations))
     const mounted = name => {
       const { method, path } = CONTRACT.routes[name]
       const route = routes(context, service).find(entry => entry.path === path)
@@ -58,7 +70,7 @@ async function lobby(t, deps = {}) {
       post: mounted('lobbyFrame'), startOver: mounted('newLobbyConversation'), model: mounted('lobbyModel') }
   }
   const started = () => journal.since(0, ['lobby']).findLast(({ data }) => data.type === 'start').id
-  return { root, journal, frames, records, started, start }
+  return { root, journal, frames, records, started, start, stops }
 }
 
 // Sends a message to the real engine and waits for its answer.
@@ -519,7 +531,7 @@ test('each conversation has its own model, and a new one starts with the choice 
 
 test('lobby uses the newest project observation and an unobserved tool stays eligible', async t => {
   const now = Date.now(), opened = []
-  const { root } = await lobby(t)
+  const { root, stops } = await lobby(t)
   const projects = [{ root: path.join(root, 'older') }, { root: path.join(root, 'newer') }]
   for (const [{ root: project }, percent, at] of [[projects[0], 10, now - 1000], [projects[1], 95, now]]) {
     await mkdir(project)
@@ -532,13 +544,13 @@ test('lobby uses the newest project observation and an unobserved tool stays eli
     deps: { limitsRuntime: async root => root, readSetup: async () => setup,
       editorChat: async ({ provider }) => { opened.push(provider); return { async receive() {}, dispose() {} } } },
   })
-  t.after(() => service.dispose())
+  stops.push(() => service.dispose())
   await service.receive({ type: 'send', text: 'hello' })
   assert.deepEqual(opened, ['codex'])
 })
 
 test('lobby starts a fresh native session with saved history when its account switches', async t => {
-  const { root } = await lobby(t)
+  const { root, stops } = await lobby(t)
   const { env, calls } = await fakeCoordinator(root, 'claude')
   await addAccount('claude', 'backup')
   let percent = 10, catalogs = 0
@@ -557,7 +569,7 @@ test('lobby starts a fresh native session with saved history when its account sw
       }) },
     },
   })
-  t.after(() => service.dispose())
+  stops.push(() => service.dispose())
   for (const text of ['first turn', 'second turn', 'third turn']) {
     const done = answered()
     await service.receive({ type: 'send', text })
@@ -607,7 +619,7 @@ if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
       const finished = new Promise(resolve => { answer = resolve })
       await service.receive({ type: 'send', text: 'Go' })
       return await finished
-    } finally { service.dispose() }
+    } finally { await service.dispose() }
   }
   assert.equal((await turn()).error, true)
   const stored = await readLimits(path.join(hyperStateDir(env), 'lobby'))
@@ -617,7 +629,7 @@ if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
   assert.equal(await readFile(limitsFile(project), 'utf8'), original)
 })
 
-function accountTurn(t, kind, { root, env, directory }, agentCatalog) {
+function accountTurn(kind, { root, env, directory, stops }, agentCatalog) {
   if (kind === 'room') {
     const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory })
     return () => chat.turn('Go', new AbortController().signal)
@@ -628,7 +640,7 @@ function accountTurn(t, kind, { root, env, directory }, agentCatalog) {
     journal: { append(stream, event, data) { if (data.type === 'answer' || data.type === 'fatal') answer(data) }, since: () => [] },
     deps: { readSetup: async () => setup, agentCatalog },
   })
-  t.after(() => service.dispose())
+  stops.push(() => service.dispose())
   return async () => {
     const finished = new Promise(resolve => { answer = resolve })
     await service.receive({ type: 'send', text: 'Go' })
@@ -700,7 +712,7 @@ test('a changed model alone goes on in the same coordinator, a changed tool or a
 
 for (const kind of ['lobby', 'room']) {
   test(`${kind} rechecks sign-in between turns and routes away from authentication failures`, { timeout: 5000 }, async t => {
-    const { root } = await lobby(t)
+    const { root, stops } = await lobby(t)
     const backup = await addAccount('claude', 'backup')
     const state = path.join(root, 'backup-status')
     const directory = path.join(hyperStateDir(process.env), 'lobby')
@@ -721,7 +733,7 @@ if (process.argv[2] === 'auth') {
 }
 `, { mode: 0o755 })
 
-    const turn = accountTurn(t, kind, { root, env, directory }, async () => {
+    const turn = accountTurn(kind, { root, env, directory, stops }, async () => {
       const status = await readFile(state, 'utf8')
       return buildCatalog({ claude: { installed: true, loggedIn: true, accounts: [
         { label: 'default', loggedIn: true }, { label: 'backup', loggedIn: status !== 'signed-out' },
@@ -746,7 +758,7 @@ if (process.argv[2] === 'auth') {
   })
 
   test(`${kind} leaves a single default CLI usable after authentication failure with unreadable status`, { timeout: 5000 }, async t => {
-    const { root } = await lobby(t)
+    const { root, stops } = await lobby(t)
     const state = path.join(root, 'status')
     const directory = path.join(hyperStateDir(process.env), 'lobby')
     const bin = path.join(root, 'bin')
@@ -762,7 +774,7 @@ else if (fs.readFileSync(${JSON.stringify(state)}, 'utf8') === 'expired') {
   console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'fixture', result: 'default' }))
 }
 `, { mode: 0o755 })
-    const turn = accountTurn(t, kind, { root, env, directory }, async () =>
+    const turn = accountTurn(kind, { root, env, directory, stops }, async () =>
       buildCatalog({ claude: { installed: true, loggedIn: null, accounts: [{ label: 'default', loggedIn: null }] } }))
     await writeFile(state, 'expired')
     await assert.rejects(turn(), /could not finish/)
@@ -777,7 +789,7 @@ else if (fs.readFileSync(${JSON.stringify(state)}, 'utf8') === 'expired') {
 // difficulty (Opus here) would stay on the limited account.
 for (const kind of ['lobby', 'room']) {
   test(`${kind} with several accounts runs the tool at its own setting`, { timeout: 5000 }, async t => {
-    const { root } = await lobby(t)
+    const { root, stops } = await lobby(t)
     const backup = await addAccount('claude', 'backup')
     const directory = path.join(hyperStateDir(process.env), 'lobby')
     const bin = path.join(root, 'bin')
@@ -792,7 +804,7 @@ else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id
   result: (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)} ? 'backup' : 'default') + (args.some(arg => ['--model', '--effort'].includes(arg)) ? ' leveled' : '') }))
 `, { mode: 0o755 })
     await recordLimit(directory, { kind: 'usage-limit', tool: 'claude', account: 'default', family: 'sonnet' })
-    const turn = accountTurn(t, kind, { root, env, directory }, async () => buildCatalog({ claude: { installed: true, loggedIn: true,
+    const turn = accountTurn(kind, { root, env, directory, stops }, async () => buildCatalog({ claude: { installed: true, loggedIn: true,
       models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['medium', 'high'], context: null })),
       accounts: ['default', 'backup'].map(label => ({ label, loggedIn: true })) } }))
     assert.equal(await turn(), 'backup')
@@ -801,12 +813,12 @@ else console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id
 
 // A server that starts on the frames an earlier one left in the lobby's stream.
 async function restarted(t, left, editorChat) {
-  const { root } = await lobby(t)
+  const { root, stops } = await lobby(t)
   const journal = createJournal({ dir: path.join(root, 'events') })
   for (const frame of left) journal.append('lobby', 'frame', frame)
   const start = () => {
     const service = create({ root, env: process.env, journal, services: {}, deps: { readSetup: async () => setup, editorChat } })
-    t.after(() => service.dispose())
+    stops.push(() => service.dispose())
     return service
   }
   return { start, frames: () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'frame').map(({ data }) => data) }
