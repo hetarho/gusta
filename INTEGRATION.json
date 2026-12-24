@@ -662,10 +662,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "srv2304254",
       "branch": "gusta-session-start-hypsess-731b15a1",
-      "head": "2f43551fce615a7eae98cc7d87e330219453a5f4",
+      "head": "0d1f4358b58b74ecd92e91ab1311b35659691438",
       "land": "main",
-      "status": "ready",
-      "at": "2026-12-24T14:47:36.916Z",
+      "status": "working",
+      "at": "2026-12-24T14:49:11.261Z",
       "agentChecks": [],
       "verificationCommands": []
     },
