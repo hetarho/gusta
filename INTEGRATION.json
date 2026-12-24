@@ -530,10 +530,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-taskid-b0793821",
-      "head": "6196b8bf742d34ae83cd24895ff43c9f4de1e146",
+      "head": "2eed5636ad03be7c003a7ac5837e1eee53aebbbb",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T07:20:32.269Z",
+      "at": "2026-12-24T07:27:54.593Z",
       "agentChecks": [],
       "verificationCommands": []
     }
