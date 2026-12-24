@@ -53,6 +53,7 @@ gusta-kind: report
 - task T326: completed · codex/gpt-6.1-terra@high (e2d66140cfaa)
 - task T336: completed · claude[default]/opus@high (8e545831c408)
 - task T327: completed · codex/gpt-6.1-terra@high (3d4782bc6dac)
+- task T328: completed · claude[default]/sonnet@high (5d887408c62f)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -314,6 +315,7 @@ gusta-kind: report
 - 261224 decided T324: 시트의 도구 표시와 바꾸는 중의 줄 → 선택: 소유자가 고른 값(자동 또는 도구)에 표시하고, 다른 도구로 바꾸는 중에는 줄에 그 도구만(자동이면 자동만) 적고 모델 목록은 서버 답 뒤에 보인다. 대안: 지금 도는 도구에 표시, 앞 모델을 그대로 적기. 이유: 다른 도구의 모델은 답을 받기 전에는 모른다.
 - 261224 decided T325 HYPER-42: T325: 진행 화면이 실행 중인 scout를 보여야 하는데 scout는 실행 중 기록을 남기지 않는다 → T325의 touches에 src/work-scout.mjs를 더해 실행 중 기록을 클론의 runtime 폴더에 두고 끝나면 지운다 (alt: 후속 태스크로 분리, 화면에서 scout 제외). 대화형으로 등록한 세션은 네 종류에 없어 kind를 session으로 답한다 (alt: 목록에서 뺀다)
 - 261224 decided T326: Report pages use a stable change-time and filename cursor, 30 rows per page and 240 summary characters; workspace copies take precedence (alternative: offset pagination). The full report reader shares its checked file opener with the bounded preview reader.
+- 261224 decided T328: T328: App.tsx 배선과 Report 탭을 누르던 기존 스펙이 touches에 없었다 → touches에 App.tsx·features/progress/reads.ts·해당 스펙 7개를 더했다 (alt: 후속 태스크로 분리). 이유: 그대로 두면 새 화면이 연결되지 않고 hyper 검사가 실패한다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -406,6 +408,7 @@ gusta-kind: report
 - review T326 (unit 21): changes_requested by claude[default]/sonnet@high, 4 findings → T336
 - review T336 (unit 22): approved by claude[default]/opus@high
 - review T327 (unit 23): approved by claude[default]/sonnet@high, 3 findings
+- review T328 (unit 24): approved by claude[default]/sonnet@high, 3 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
