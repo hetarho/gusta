@@ -369,6 +369,7 @@ gusta-kind: sessions
 - 261224 decided HYPER-32: T265: docs/hyper-setup.md 외부 접속에 진행(Progress) 화면을 적을까? → 아직 없어 보고서까지만 적었다. 화면이 생기는 T328 뒤에 영문·국문 문장에 진행을 더해야 한다 (대안: 미리 적기). 이유: 없는 기능을 문서가 말하지 않게 한다. T327·T328의 touches에는 이 문서가 없다
 - 261224 suggest HYPER-39: T265: 신뢰 기기가 로비 탭을 닫으면 외부 리스너가 openLobby에서 먼저 빼서 그 conversations 이벤트가 외부 세션에 가지 않는다. 외부 페이지는 다음 로비 대화 이벤트 때까지 닫힌 탭을 보인다. 추천: src/hyper-external-listener.mjs가 닫힘도 한 번 알린다
 - 261224 suggest HYPER-32: T265: 로비 읽기가 없는 외부 세션이 로비 화면을 열면 웹 store가 거절되는 로비 대화 목록을 10초마다 다시 요청한다(T262부터, hyper/src/app/store.ts의 enter·loadTabs). 노출은 없다. 추천: 그 경우 로비 place를 만들지 않는다
+- 261224 decided HYPER-38 T321: 고른 도구가 아직 돌지 않은 대화의 상태(tool)에 무엇을 적나 → 선택: 고른 도구. 바로 그 도구의 모델 목록과 모델 선택이 나오고, 엔진이 앞 도구로 돌고 있어도 선택을 덮지 않는다. 도구와 그 도구의 모델은 한 요청으로 함께 고를 수 있다. 대안: 턴이 끝날 때까지 돌고 있는 도구를 적는다(다음 턴 전에는 새 도구의 모델을 못 고른다)
 
 ## unlanded
 | id | tag | branch | commit | at |
