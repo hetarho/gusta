@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:46Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
-| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T08:55Z | T220 | gusta-session-start-gateflow-94d4e3c7 | d31cb1904b0a | 95a6c42d9212d1db20bcfe39 |
+| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T09:00Z | - | gusta-session-start-gateflow-94d4e3c7 | a242e5b33d06 | 95a6c42d9212d1db20bcfe39 |
 | hyuiend | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:34Z | 2026-12-24T08:54Z | - | gusta-session-start-hyuiend-5c876fd1 | c04592121d24 | e650b44789152541f774be2f |
 | hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T08:59Z | T271 | gusta-session-start-hypsess-8d037dec | a267959336a6 | f431a13c8461d1c7f30d95ea |
 
@@ -332,8 +332,10 @@ gusta-kind: sessions
 | T227 | hyuiend | gusta-session-start-hyuiend-5c876fd1 | 4b7535a5af0c | 2026-12-24T08:53Z |
 | T270 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 1e696946ff3e | 2026-12-24T08:53Z |
 | T250 | hypsess | gusta-session-start-hypsess-8d037dec | 76e7ef58016d | 2026-12-24T08:55Z |
+| T220 | gateflow | gusta-session-start-gateflow-94d4e3c7 | a242e5b33d06 | 2026-12-24T09:00Z |
 
 ## log
+- 261224 T220 done
 - 261224 T250 done
 - 261224 T270 done
 - 261224 T227 done
@@ -353,4 +355,3 @@ gusta-kind: sessions
 - 261224 T221 done
 - 261224 fix hyper lobby: a usage limit leaves the tool and its models to choose from
 - 261224 T188 review P2 fixed: a usage limit of the chosen model keeps the lobby tool (f40a51cc, 8682ee09), reviewed by codex
-- 261224 gusta-update-ssot ARCH start
