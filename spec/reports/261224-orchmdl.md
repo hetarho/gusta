@@ -13,6 +13,7 @@ gusta-kind: report
 - task T212: completed · claude (37b6929d91e2)
 - task T186: completed · claude/sonnet@high (81aa4646a858)
 - task T213: completed · claude (1285f2359233)
+- task T214: completed · claude (eb8b4e7e7b39)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -198,6 +199,7 @@ gusta-kind: report
 - 261224 decided T181: 반영 뒤 Android 확인이 done을 막는다 → 완료기준을 소유자 post-land 인계로 고쳐 씀, 확인은 미실행: 설치한 클라이언트를 닫은 Android 휴대폰에서 방의 질문이 알림을 띄우고 누르면 그 방이 열리는지 본다 (대안: parked로 남김). 이유: 이 세션은 실기기를 볼 수 없다
 - 261224 decided ARCH-15: T185: 한도로 실패한 탐색을 다시 돌릴 때 → 선택: 한도만 기록하고 avoid 없이 배정해 같은 도구의 다음 계정이 같은 모델을 받게 한다(ARCH-16). 대안: 항상 실패 조합을 피해 상향. 그 밖의 실패에서 위 조합이 없으면 기존 규칙대로 같은 조합을 한 번 더 돌린다.
 - 261224 decided T186: T186: 다른 기기 재개에 필요한 기록 필드 목록이 touches 밖(src/vibe-ab-remote.mjs)에 있음 → 선택: touches에 추가해 route·difficulty를 올린다. 대안: prep 안에 끼워 넣기(뜻이 흐려짐). 이유: 수용 기준(다른 기기에서도 같은 조합)에 필요하다.
+- 261224 decided T191: T191 runs on codex/gpt-6.1-terra@high instead of claude/sonnet@high: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -216,6 +218,7 @@ gusta-kind: report
 - review T186 (unit 7): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T213
 - phase gate 1 4d3b3f94: pass (-)
 - review T213 (unit 8): changes_requested by codex, 1 findings → T214
+- review T214 (unit 9): approved by codex
 
 ## next
 - continue remaining work
