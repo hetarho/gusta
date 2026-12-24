@@ -111,6 +111,32 @@ import { fileURLToPath } from 'node:url'
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
  * @property {() => Promise<void>} dispose
  *
+ * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress` (HYPER-42). A time is an ISO time or null.
+ * @property {string} at when it was read
+ * @property {{count: number, questions: ProgressQuestion[], rights: {id: string, conversation: string | null, kind: string, reason: string, at: string}[],
+ *   parked: {id: string, date: string, refs: string[], text: string}[]}} waiting
+ * @property {{count: number, sessions: ProgressSession[]}} running
+ * @property {{count: number, working: ProgressTask[], done: ProgressTask[], left: ProgressTask[]}} tasks `done`: finished and not landed
+ * @property {{count: number, running: 'check' | 'landing' | null, tag: string | null, holds: {reason: string, tag: string | null, detail: string | null}[]}} landing
+ *   `count`: finished tasks that wait for it. `tag`: the session that runs it. A `reason` is one of CONTRACT.landingHolds.
+ *
+ * @typedef {{conversation: string, title: string, status: string, at: string, count: number, work: string | null}} ProgressQuestion
+ *   `count`: how many questions wait there. `work`: the work run that asked, null for the conversation itself
+ * @typedef {{id: string, title: string | null}} ProgressTask null when no commit of this clone holds the task's file
+ *
+ * @typedef {object} ProgressSession
+ * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to.
+ * @property {string | null} tag the name of the session or of its work group
+ * @property {string | null} task
+ * @property {string | null} question what a scout was asked
+ * @property {string | null} tool
+ * @property {string | null} model
+ * @property {string | null} account its label
+ * @property {string | null} startedAt
+ * @property {string | null} seenAt its last sign of life
+ *
+ * A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals.
+ *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
  * @property {(id: string) => Promise<void>} close
@@ -185,6 +211,7 @@ export const SERVICES = {
   previews: './hyper-previews.mjs',
   accounts: './hyper-accounts-view.mjs',
   rights: './hyper-rights.mjs',
+  progress: './hyper-progress.mjs',
   external: './hyper-external.mjs',
   externalHost: './hyper-external-host.mjs',
   domain: './hyper-domain.mjs',

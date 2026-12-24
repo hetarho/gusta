@@ -22,7 +22,7 @@ const REFUSED = [
   'push', 'subscribePush', 'unsubscribePush',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
-  'openLobbyConversation', 'openRoomConversation',
+  'openLobbyConversation', 'openRoomConversation', 'roomProgress',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
