@@ -13,6 +13,7 @@ gusta-kind: report
 - task T341: completed · claude[default]/opus@medium (65bbd3a9bf65)
 - task T352: completed · claude[default]/opus@high (08818b652cfc)
 - task T354: completed · claude[default]/opus@high (9c4a7e93bbe2)
+- task T353: completed · claude[default]/opus@high (b735781a0f0c)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -313,6 +314,7 @@ gusta-kind: report
 - 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
 - 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
+- 261224 parked T341: T341: review findings remain after 2 fix rounds (P1 src/settings.mjs:330, P1 src/settings.mjs:529); decide how to proceed
 
 ## checks
 - review T338 (unit 1): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T350
@@ -325,6 +327,7 @@ gusta-kind: report
 - review T352 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T353
 - phase gate 2 8e69716d: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-5ef4a4d4-761b-4dd7-a2cb-2e23b32e0bae.log)
 - review T354 (unit 8): approved by codex/gpt-6.1-terra@ultra
+- review T353 (unit 9): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → parked
 
 ## next
 - continue remaining work
