@@ -1,30 +1,24 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { roomStream, type Notice } from '../api/transport';
-import { reportName } from '../api/reports';
+import type { Notice } from '../api/transport';
 import type { View } from '../app/store';
 import { Messages } from '../chat/Messages';
 import { emptyConversation, type Conversation } from '../chat/reduce';
-import { safeLink } from '../chat/Report';
-import { Sheet } from '../features/accounts/Sheet';
+import { NoticePanel } from '../features/notices/NoticePanel';
 import { UpgradeNotice, type UpgradeProps } from '../features/upgrade/UpgradeNotice';
-import { fill, t, type Language } from '../i18n/strings';
+import { t, type Language } from '../i18n/strings';
 
-const noticeLabels = {
-  done: 'done', question: 'question', stopped: 'stopped', 'account-switch': 'accountSwitch',
-  'sign-in': 'signIn', 'preview-failed': 'previewFailed',
-  'owner-returned': 'ownerReturned', 'screen-skipped': 'screenSkipped', rights: 'rightsRequest',
-} as const;
+type NoticeProps = {
+  notices: Notice[]; unread: Notice[]; read: (notice: Notice) => void; lang: Language; open: (view: View) => void;
+};
 
-export function Lobby({ notices, lang, open, upgrade }: {
-  notices: Notice[]; lang: Language; open: (view: View) => void;
+export function Lobby({ upgrade, ...line }: NoticeProps & {
   /** None in an external session. */
   upgrade?: UpgradeProps;
 }) {
   return (
     <>
-      {upgrade && <UpgradeNotice lang={lang} {...upgrade} />}
-      {notices.length > 0 && <Notices notices={notices} lang={lang} open={open} />}
+      {upgrade && <UpgradeNotice lang={line.lang} {...upgrade} />}
+      {line.notices.length > 0 && <NoticeLine {...line} />}
     </>
   );
 }
@@ -52,52 +46,21 @@ export function LobbyRecord({ lang, readable, conversation = emptyConversation }
   );
 }
 
-// One line in the lobby, and every notice whole in a sheet that only that line opens (HYPER-29).
-function Notices({ notices, lang, open }: { notices: Notice[]; lang: Language; open: (view: View) => void }) {
+// One line in the lobby. Only a press on it opens the panel (HYPER-29).
+function NoticeLine({ notices, unread, read, lang, open }: NoticeProps) {
   const [shown, setShown] = useState(false);
-  const close = () => setShown(false);
-  const leave = (view: View) => { close(); open(view); };
-
+  const line = useRef<HTMLButtonElement>(null);
   return (
     <>
       <div className="lobby-notices">
-        <button type="button" aria-haspopup="dialog" onClick={() => setShown(true)}>
-          {fill(t(lang, 'noticesCount'), { n: notices.length })}
+        <button ref={line} type="button" className="notice-line" data-unread={unread.length > 0} aria-haspopup="dialog"
+          aria-expanded={shown} onClick={() => setShown(true)}>
+          {unread.length > 0 && <><span className="notice-badge">{unread.length}</span>{' '}</>}
+          <span>{t(lang, unread.length ? 'notices' : 'noticesPast')}</span>
         </button>
       </div>
-      {shown && createPortal(
-        <Sheet title={t(lang, 'notices')} close={close} dismissable>
-          <div className="room-notices">
-            {notices.map(({ id, at, project, kind, summary, links }, index) => {
-              const view = project && { id: project.id, stream: roomStream(project.id), title: project.name };
-              const report = reportName(links?.report);
-              const status = noticeLabels[kind as keyof typeof noticeLabels];
-              return (
-                <article className="chat-card" key={id ?? `${at}-${index}`}>
-                  {project && <strong>{project.name}</strong>}
-                  {status && <p>{t(lang, status)}</p>}
-                  <p>{summary}</p>
-                  <div className="chat-actions">
-                    {view && <button onClick={() => leave(view)}>
-                      {t(lang, 'openRoom')}
-                    </button>}
-                    {(links as { accounts?: unknown } | undefined)?.accounts === true && (
-                      <button onClick={() => leave({ stream: 'accounts', screen: 'accounts' })}>{t(lang, 'accounts')}</button>
-                    )}
-                    {view && report && <button onClick={() => leave({ ...view, report })}>{t(lang, 'report')}</button>}
-                    {links?.previews?.map((preview, i) => {
-                      const href = safeLink(typeof preview === 'string' ? preview : preview.url);
-                      return href && <a key={i} href={href} target="_blank" rel="noopener noreferrer">{typeof preview === 'string' ? t(lang, 'preview') : preview.name || t(lang, 'preview')}</a>;
-                    })}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-          <div className="chat-actions">
-            <button type="button" onClick={close}>{t(lang, 'close')}</button>
-          </div>
-        </Sheet>, document.body)}
+      <NoticePanel shown={shown} notices={notices} unread={unread} lang={lang} read={read} open={open}
+        close={() => setShown(false)} opener={line} />
     </>
   );
 }
