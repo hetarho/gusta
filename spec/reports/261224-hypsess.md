@@ -329,11 +329,13 @@ gusta-kind: report
 - review T306 (unit 18): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T256 (unit 19): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T315
 - phase gate 5 40171649: pass (-)
-- time: 2h43m — implementation 2h32m/19 (model 2h09m, task checks 22m), gate 0m, CI 0m, host 11m, phase gates 31m/5 (beside units); slowest T256 27m; input 24.2M tokens, cache read 94%
+- shared integration: integration-conflict (-); full verification is not repeated automatically.
+- time: 2h43m — implementation 2h32m/19 (model 2h09m, task checks 22m), gate 0m, CI 0m, host 12m, phase gates 31m/5 (beside units); slowest T256 27m; input 24.2M tokens, cache read 94%
 - task checks: 21 runs, 22m
 
 ## next
-- loop stopped: stop-after-unit
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
 - priority task: T315
-- session branch on origin: gusta-session-start-hypsess-731b15a1 at 3c2de9b13cc24e71fba391a230906d3d5476ff55
+- landing waits: integration-conflict
+- session branch on origin: gusta-session-start-hypsess-731b15a1 at 2f43551fce615a7eae98cc7d87e330219453a5f4
