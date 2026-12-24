@@ -15,8 +15,9 @@ import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const exists = (file) => access(file).then(() => true, () => false)
-// The work copies on the remote (the coordination branches follow their own setting, coord-push).
-const heads = async (remote) => (await git(remote, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/')).split('\n').filter((name) => name && !name.startsWith('gusta'))
+// The work copies on the remote (the coordination branches follow their own setting, coord-push, and
+// main-next is the integration branch a group starts from).
+const heads = async (remote) => (await git(remote, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/')).split('\n').filter((name) => name && name !== 'main-next' && !name.startsWith('gusta'))
 const runtime = (root) => readRuntime(path.join(root, '.git/gusta/v1'))
 const unit = async (root, task) => Object.values((await runtime(root)).attempts).find((entry) => entry.taskId === task)
 const verify = ['node -e "require(\'fs\').accessSync(\'spec/ssot/ARCH.md\')"']

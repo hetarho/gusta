@@ -293,7 +293,8 @@ npx @haeram/gusta vibe sketch stop tag-filter   # 스케치 서버 정지·기�
 npx @haeram/gusta vibe plan-sync                # 기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 합침 — 기획·채번 전
 npx @haeram/gusta vibe plan-push                # spec/만 담은 기획 커밋을 기획 브랜치에 올림 (태스크 ID 충돌이면 거절)
 npx @haeram/gusta vibe session publish --tag k3f9 --json  # 같은 작업 공간에서 실패한 마감 업로드만 재시도
-npx @haeram/gusta vibe push                     # 끝난 작업을 SETTINGS land로 반영(push면 원격을 합친 뒤 push, 아니면 로컬 병합, pr이면 PR)
+npx @haeram/gusta vibe push                     # 끝난 작업을 병합하고, 마지막 세션이면 마감해 SETTINGS land로 반영(push면 원격 push, pr이면 PR)
+                                                # 원격이 있고 merge·push: false면 검수까지만 한다(waiting-publication) — 반영은 vibe integration finish --no-push
 npx @haeram/gusta vibe deploy                   # '배포해줘': deploy 브랜치를 land로 fast-forward
                                                 # 둘 다 결과에 version을 싣는다: SETTINGS version이 auto면 운영 브랜치가 전진할 때 올린 {from,to,level}, 아니면 {skipped: 이유}
 npx @haeram/gusta vibe beat --tag k3f9 --mode autopilot  # 조정 브랜치에 이 세션 행 쓰기·갱신 (--doing T012|-, --end로 삭제하고 통합 참여도 닫음) — 커밋할 것 없음
@@ -307,32 +308,43 @@ npx @haeram/gusta vibe inbox resolve --id <id> --log 'confirmed T012'  # owner�
 npx @haeram/gusta vibe log --text 'fix settings: typo'  # 활동 기록 한 줄 (최신 20줄 유지, 본문 없으면 목록)
 npx @haeram/gusta vibe checkpoint --tag k3f9    # 작업 트리 스냅샷을 wip/k3f9로 (현재 브랜치는 그대로)
 npx @haeram/gusta vibe checkpoint --tag k3f9 --handoff --next 'continue pending verification' --json
-npx @haeram/gusta vibe integration abandon --token <token>  # 이 cohort로 고칠 수 없는 실패 관문을 기록으로 옮김(영수증·성공 캐시 유지) — 마감이 지나면 다음 finish·plan-push가 expired로 옮긴다
-npx @haeram/gusta vibe integration finish --tag <tag> --token <token>  # 끝난 세션의 검수된 관문: 후보가 이미 land에 있으면 landed로 기록, land가 후보에 없는 커밋으로 움직였으면 기록으로 옮김
+npx @haeram/gusta vibe integration merge --tag k3f9    # 끝낸 작업을 통합 브랜치(SETTINGS integration)에 병합
+npx @haeram/gusta vibe integration ready --tag k3f9 --file checks.json  # 병합 전에 이 세션의 관찰·검수 명령 기록
+npx @haeram/gusta vibe integration finish --tag k3f9   # 병합하고 세션을 끝냄. 마지막 세션이면 마감: 전체 검사 뒤 land
+                                                # 원격이 있고 merge·push: false면 finish(--now 포함)·approve·repair에 --no-push를 붙여야 이 기기의 land에 반영
+npx @haeram/gusta vibe integration finish --now        # 다른 세션이 일하는 중에도 지금까지 병합한 작업을 마감
+npx @haeram/gusta vibe integration status --tag k3f9   # 통합·마감 상태와 attention
+npx @haeram/gusta vibe integration pending             # 열린 필수 관찰과 붙여 넣을 명령
+npx @haeram/gusta vibe integration approve --file accept.json   # 주인의 승인 뒤 전체 검사 없이 반영 (--waive <id>는 필수 해제)
+npx @haeram/gusta vibe integration repair --token <token> --target <후보 worktree>  # 실패·영향 범위만 고친 후보를 다시 검사
+npx @haeram/gusta vibe integration abandon --token <token>  # 고칠 수 없는 실패 마감을 기록으로 옮김(영수증·성공 캐시 유지)
+npx @haeram/gusta vibe integration finish --tag <tag> --token <token>  # 검수한 후보: land에 이미 있으면 landed로 기록
+npx @haeram/gusta vibe integration withdraw --participant <id>  # 소유자의 명시적 참여 중단(브랜치 보존)
 npx @haeram/gusta vibe design start --tag d7 --scope "landing hero"  # 이 checkout만 디자인 중으로 (STATE·다른 worktree는 그대로)
-npx @haeram/gusta vibe design verify            # 디자인 마감: ARCH task 검사를 미커밋 트리에서 (batch·CI는 공동 통합으로 미룸, E2E는 실행하지 않음)
+npx @haeram/gusta vibe design verify            # 디자인 마감: ARCH task 검사를 미커밋 트리에서 (batch·CI는 마감으로 미룸, E2E는 실행하지 않음)
 npx @haeram/gusta vibe design end               # 디자인 중 표시 해제 — 이어서 커밋 하나
 npx @haeram/gusta vibe check --tier task -- pnpm exec vitest related --run src/a.ts   # 태스크 커밋 직전 한 번: 명령별 시간을 timings.json에 남긴다 (-- 뒤 여러 인자는 경계 보존, 한 인자는 셸 문자열)
-npx @haeram/gusta vibe check --tier batch --tag k3f9 -- pnpm run test   # 최종 관문의 전체 결정론적 검사: 같은 트리에서 통과한 검사는 생략, 무거운 검사는 하나씩
+npx @haeram/gusta vibe check --tier batch --tag k3f9 -- pnpm run test   # 마감의 전체 검사: 같은 트리에서 통과한 검사는 생략, 무거운 검사는 하나씩
 npx @haeram/gusta vibe check --heavy -- pnpm run test:e2e   # 제품 단계가 production일 때만: 실패한 CI E2E job 재현 (그 밖의 단계는 거절)
 npx @haeram/gusta vibe preflight --probe-workspace current --probe 'pnpm run test' --allow-tool 'Bash(pnpm run *)'
 ```
 
-batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `next`에 실패한 명령·로그와, 고친 부분만 `--tier task --diff-base <관문 커밋>`으로 먼저 확인하라는 안내가 실립니다.
+batch/group 검사(`vibe check --tier batch|group`)이 실패하면 결과의 `next`에 실패한 명령·로그와, 고친 부분만 `--tier task --diff-base <검사한 커밋>`으로 먼저 확인하라는 안내가 실립니다.
 
 `vibe check`는 E2E 명령(브라우저·앱 UI를 끝까지 구동하는 검사)을 실행 전에 가려냅니다. 결과의 `stage`는 ARCH의 승인된 제품 지원 결정에서 읽은 제품 단계(`prototype`·`alpha`·`beta`·`production`)이고, 그런 결정이 없으면 `undeclared`입니다 — E2E에서는 production 전으로 취급합니다.
 
 | 실행 | production 전(`undeclared` 포함) | production |
 |---|---|---|
-| `--tier task`, 최종 관문 밖의 임의 명령 | 거절 | 거절 |
-| `--tier batch`·최종 관문의 E2E만 하는 검사 | 건너뜀: 그 검사는 `status: 'skipped'`·`reason: 'e2e-policy'`, 결과 `skipped[]`에 hint. 통과로 보고하지 않음 | 실행 + hint(E2E는 CI에 둔다). 시간 초과만으로 실패해도 재실행하지 않음 |
-| `--tier batch`·최종 관문의 E2E가 섞인 명령 | 실행 + 경고(그 명령에서 E2E를 떼어 내라) | 실행 |
-| 단계 검사(loop의 중간 검사) | E2E 전용은 건너뜀. 혼합 명령은 한 번 실행하고 분리를 권고 | 왼쪽과 같음 |
-| 최종 관문 밖의 `--heavy` E2E | 거절 | 허용 |
+| `--tier task`, 마감 밖의 임의 명령 | 거절 | 거절 |
+| `--tier batch`·마감의 E2E만 하는 검사 | 건너뜀: 그 검사는 `status: 'skipped'`·`reason: 'e2e-policy'`, 결과 `skipped[]`에 hint. 통과로 보고하지 않음 | 실행 + hint(E2E는 CI에 둔다). 시간 초과만으로 실패해도 재실행하지 않음 |
+| `--tier batch`·마감의 E2E가 섞인 명령 | 실행 + 경고(그 명령에서 E2E를 떼어 내라) | 실행 |
+| 마감 밖의 `--heavy` E2E | 거절 | 허용 |
 
 거절은 규칙과 대신 할 일을 말하는 메시지로 끝나며, 실패한 검사로 세지 않고 통과 캐시를 바꾸지 않습니다. `vibe brief`의 `## verify`에는 `- stage: <단계> — <규칙>` 한 줄이 실립니다. ARCH나 검사 계획이 production 전에 E2E를 선언하고 있으면 `vibe preflight`와 `lint`가 고칠 방법과 함께 경고합니다(실행을 막지 않음). 규칙 전체는 [E2E](branching.md#e2e)에 있습니다.
 
-원격에서 이어갈 현재 상태만 요청하면 `checkpoint --handoff`를 씁니다. 최종 검증·병합·수정 없이 WIP 브랜치를 원격에 보존하고, 최종 반영용 SETTINGS push가 꺼져 있어도 인계 push를 시도합니다. 결과의 원격 브랜치·커밋·`verification.status: unverified`·다음 작업을 함께 전달합니다.
+원격에서 이어갈 현재 상태만 요청하면 `checkpoint --handoff`를 씁니다. 최종 검증·병합·수정 없이 WIP 브랜치를 원격에 보존하고, land 반영용 SETTINGS push가 꺼져 있어도 인계 push를 시도합니다. 결과의 원격 브랜치·커밋·`verification.status: unverified`·다음 작업을 함께 전달합니다.
+
+통합 브랜치 이름은 SETTINGS `integration`(기본 `auto`=`<land>-next`)입니다. 병합이 멈추는 이유, 마감의 순서와 멈췄을 때 할 일은 [통합 브랜치](branching.md#통합-브랜치)에 있습니다.
 
 세션 기록(`beat`·`claim`·`inbox`·`log`와 `task`의 선점·완료)은 `spec/STATE.md`가 아니라 [조정 브랜치](branching.md#조정-브랜치)(SETTINGS `coord`, 기본 `gusta`)의 `SESSIONS.md`에 쓰입니다. 이 기록은 커밋할 것이 없고(`task`가 고친 태스크 파일·STATE의 커밋만 호출자 몫), 원격이 있으면 CLI가 그 브랜치만 올립니다(SETTINGS `coord-push`, 기본 true — 실패해도 작업을 막지 않고 결과에 `unpublished`). 작업 묶음의 워커·리뷰어 checkout에서는 거절합니다. `vibe status`는 조정 브랜치를 원격과 맞춘 뒤 다음을 함께 돌려줍니다.
 
@@ -342,7 +354,7 @@ batch/group 관문(`vibe check --tier batch|group`)이 실패하면 결과의 `n
 | `planAhead` | 현재 HEAD에 없는 STATE·태스크 변경이 있는 기획 브랜치. 전용 작업 공간에서 `plan-sync` 후 다시 확인 |
 | `unlanded[]` | 끝났지만 아직 land에 들어가지 않은 태스크와 그것을 가진 브랜치·커밋 |
 | `held[]` | `runnable`에서 뺀 태스크와 이유 — `claimed`(다른 세션이 진행 중)·`unlanded`·`landed`(land에는 이미 끝나 있음: 먼저 sync) |
-| `taskChecks` | 이 clone의 태스크 단계 검사(`vibe check --tier task`, 명령마다 최근 10회 실측·캐시 적중 제외) — `runs`·`ms` 합계와 `slow`(평균 60초 초과·2회 이상인 `{command, runs, avgMs}`: 최종 관문으로 옮길 후보, 정하는 것은 사람). ARCH batch에만 있는 명령은 빠지고, 기록이 없으면 키가 없다 |
+| `taskChecks` | 이 clone의 태스크 검사(`vibe check --tier task`, 명령마다 최근 10회 실측·캐시 적중 제외) — `runs`·`ms` 합계와 `slow`(평균 60초 초과·2회 이상인 `{command, runs, avgMs}`: 마감의 전체 검사로 옮길 후보, 정하는 것은 사람). ARCH batch에만 있는 명령은 빠지고, 기록이 없으면 키가 없다 |
 | `coordination` | `legacy`(이관 전 STATE에 남은 옛 섹션)·`lost`(다른 기기가 먼저 올려 풀린 선점)·`contested`·`push`(원격 반영 상태, 원격 실패 뒤 쉬는 중이면 `backoff`의 이유·다시 시도할 시각)·`error`(조정 브랜치를 쓸 수 없는 이유) |
 | `remaining[].run` | 태스크 인용줄의 실행 추천 `<tool>/<model>@<effort>` — 적힌 태스크에만 있다(`board --json`의 `tasks[].run`은 없으면 `null`) |
 
@@ -369,7 +381,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | `conversation[]` | gusta를 여는 대화에 맞는 모델 특성 `{role, entry, fit, basis, why, models}` — `fit`은 `speed`·`balance`·`capability`이고 모델 이름을 적지 않는다. `models`는 읽어 낸 도구별로 그 특성에 해당하는 모델(`balance`=계열 순위 2, `speed`·`capability`=그 도구의 가장 작은·큰 순위, 해당 순위가 없으면 그 도구는 빠진다). `basis`는 `measured`(실측)·`survey`(다른 도구·문헌 조사). [대화의 모델](workflow.md#대화의-모델) |
 | `permission` | gusta를 여는 대화의 권한 모드 추천 `{why, modes}` — `modes`는 설치된 도구마다 그 도구를 `auto`(검토 모델이 승인)·`bypass`(확인 없음)로 여는 옵션이다. [대화의 권한 모드](workflow.md#대화의-권한-모드) |
 
-`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다(`source:'default'`). 회복·관문 수정 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 워커 능력 이상에서 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
+`vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다(`source:'default'`). 회복·마감 수리 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 워커 능력 이상에서 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
 
 #### 비교는 한 조합으로
 

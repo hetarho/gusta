@@ -3,7 +3,7 @@ import { readFile, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS, parseSettings, effectiveSettings, applySettings, readSetting, vibeSettings, branchPlan, permissionMode, agentList } from '../src/settings.mjs'
+import { SETTINGS, parseSettings, effectiveSettings, applySettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, modelsFromSettings, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
@@ -12,7 +12,7 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['agent-check-expiry', 'exclude', 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['orchestrator', 'off', 'default'], ['hyper-bind', '127.0.0.1', 'default'], ['hyper-port', '4600', 'default'], ['hyper-hosts', '-', 'default'], ['hyper-preview-port', '4601', 'default'], ['hyper-external-host', '-', 'default'], ['hyper-external-port', '4603', 'default'], ['hyper-dev-port', '4602', 'default'], ['hyper-preview-base', '-', 'default'], ['hyper-preview-limit', '6', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['orchestrator', 'off', 'default'], ['hyper-bind', '127.0.0.1', 'default'], ['hyper-port', '4600', 'default'], ['hyper-hosts', '-', 'default'], ['hyper-preview-port', '4601', 'default'], ['hyper-external-host', '-', 'default'], ['hyper-external-port', '4603', 'default'], ['hyper-dev-port', '4602', 'default'], ['hyper-preview-base', '-', 'default'], ['hyper-preview-limit', '6', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
@@ -153,19 +153,39 @@ test('브랜치 전략: SETTINGS가 우선이고, 없는 키만 예전 STATE cfg
   assert.equal(branchPlan(values('# SETTINGS\n- session-push: false\n- land-via: pr\n')).sessionPush, true)
   // Straight to main, pushed.
   assert.deepEqual(branchPlan(values('# SETTINGS\n- land: main\n- push: true\n'), { branch: 'feat', defaultBranch: 'main' }),
-    { land: 'main', via: 'merge', push: true, deploy: null, plan: 'main', pushTarget: 'main', landTarget: 'main', unset: false, coord: 'gusta', coordPush: true, sessionPush: true })
+    { land: 'main', integration: 'main-next', via: 'merge', push: true, deploy: null, plan: 'main', pushTarget: 'main', landTarget: 'main', unset: false, coord: 'gusta', coordPush: true, sessionPush: true })
   // Staged on next, deployed to main; local only.
   assert.deepEqual(branchPlan(values('# SETTINGS\n- land: next\n- deploy: main\n'), { branch: 'next', defaultBranch: 'main' }),
-    { land: 'next', via: 'merge', push: false, deploy: 'main', plan: 'next', pushTarget: null, landTarget: null, unset: false, coord: 'gusta', coordPush: true, sessionPush: true })
+    { land: 'next', integration: 'next-next', via: 'merge', push: false, deploy: 'main', plan: 'next', pushTarget: null, landTarget: null, unset: false, coord: 'gusta', coordPush: true, sessionPush: true })
   // PR into main: never a direct push target.
   assert.equal(branchPlan(values('# SETTINGS\n- land: main\n- land-via: pr\n- push: true\n'), { branch: 'feat' }).pushTarget, null)
   // Unset: commit only; planning follows the repository default branch.
   assert.deepEqual(branchPlan(values(null), { branch: 'feat', defaultBranch: 'trunk' }),
-    { land: null, via: 'merge', push: false, deploy: null, plan: 'trunk', pushTarget: null, landTarget: null, unset: true, coord: 'gusta', coordPush: true, sessionPush: true })
+    { land: null, integration: null, via: 'merge', push: false, deploy: null, plan: 'trunk', pushTarget: null, landTarget: null, unset: true, coord: 'gusta', coordPush: true, sessionPush: true })
   assert.equal(branchPlan(values('# SETTINGS\n- land: current\n- push: true\n'), { branch: 'feat' }).pushTarget, 'feat')
   // 조정 브랜치는 push 설정과 무관하다: 코드는 안 올려도 조정은 올리고, 그 반대도 된다.
   const coordinated = branchPlan(values('# SETTINGS\n- land: main\n- push: true\n- coord: sessions\n- coord-push: false\n'), { branch: 'feat' })
   assert.deepEqual([coordinated.coord, coordinated.coordPush, coordinated.pushTarget], ['sessions', false, 'main'])
+})
+
+test('integration: 기본은 <land>-next이고, land가 없으면 없으며, 다른 설정의 브랜치 이름은 거절한다', async (t) => {
+  const read = (text) => effectiveSettings(`# SETTINGS\n${text}`)
+  const name = (text) => branchPlan(Object.fromEntries(read(text).settings.map((entry) => [entry.key, entry.value]))).integration
+  assert.deepEqual([name('- land: main\n'), name('- land: main\n- integration: auto\n'), name('- land: main\n- integration: team/work\n')], ['main-next', 'main-next', 'team/work'])
+  assert.deepEqual([name(''), name('- land: current\n'), name('- land: current\n- integration: work\n')], [null, null, null])
+  for (const value of ['?', '-', 'bad..name', 'true']) assert.match(read(`- integration: ${value}\n`).errors[0], /^integration: .*auto\|<branch>/, value)
+  const taken = '- land: main\n- deploy: live\n- plan: planning\n- coord: notes\n'
+  for (const [value, key] of [['main', 'land'], ['live', 'deploy'], ['planning', 'plan'], ['notes', 'coord'], ['notes-integration', 'the coord record']]) {
+    assert.deepEqual(read(`${taken}- integration: ${value}\n`).errors, [`integration: ${value} (same branch as ${key})`])
+  }
+  // The default never makes the settings of an existing project invalid: opening a session refuses it.
+  const auto = '- land: main\n- deploy: main-next\n'
+  assert.deepEqual(read(auto).errors, [])
+  assert.equal(integrationClash(branchPlan(Object.fromEntries(read(auto).settings.map((entry) => [entry.key, entry.value])))), 'deploy')
+  // Nothing writes the key for a project that lacks it.
+  const { root } = await fixture(t, 0), file = path.join(root, 'spec/SETTINGS.md')
+  await writeFile(file, '# SETTINGS\n- land: main\n')
+  for (const migration of MIGRATIONS) assert.doesNotMatch(migration.run({ state: '# STATE\n\n## cfg\n', settings: await readFile(file, 'utf8') }).settings ?? '', /integration/)
 })
 
 test('migrate: cfg push·plan을 SETTINGS로 옮기고 다시 돌리면 바꾸지 않는다', () => {

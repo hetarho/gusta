@@ -135,13 +135,13 @@ test('untasked SSOT deltas end the loop as needs-sketch without a unit; tasks no
   assert.equal(waiting.reason, 'no-work'); assert.equal(waiting.units, 0)
 })
 
-test('closing reserve is one measured gate, one repair unit and CI; unmeasured runs fall back once', () => {
+test('closing reserve is one measured gate, one repair unit, its check and CI; unmeasured runs fall back once', () => {
   const store = (entries) => ({ schemaVersion: 1, entries: Object.fromEntries(Object.entries(entries).map(([key, samples]) => [key, { samples }])) })
   const min = 60000, base = { commands: ['npm test', 'npm run e2e'], hours: 10, timeoutMs: 3600000 }
   const timings = store({ [timingKey('final', 'npm  test')]: [20 * min, 25 * min], [timingKey('final', 'npm run e2e')]: [5 * min], [timingKey('unit')]: [15 * min], [timingKey('ci')]: [10 * min] })
-  // gate = max of recent samples per command: 25 + 5 = 30 min; reserve = 30 + 15 (repair) + 10 (CI)
-  assert.deepEqual(closingReserve({ ...base, timings, push: true }), { ms: 55 * min, source: 'measured', gateMs: 30 * min, fixMs: 15 * min, ciMs: 10 * min })
-  assert.equal(closingReserve({ ...base, timings }).ms, 45 * min)
+  // gate = max of recent samples per command: 25 + 5 = 30 min; reserve = 30 + 15 (repair) + 30 (its check) + 10 (CI)
+  assert.deepEqual(closingReserve({ ...base, timings, push: true }), { ms: 85 * min, source: 'measured', gateMs: 30 * min, fixMs: 15 * min, ciMs: 10 * min })
+  assert.equal(closingReserve({ ...base, timings }).ms, 75 * min)
   assert.deepEqual(closingReserve({ ...base, timings: store({ [timingKey('final', 'npm test')]: [min] }) }), { ms: 120 * min, source: 'unmeasured' })
   assert.deepEqual(closingReserve({ ...base, timings, optionHours: 1 }), { ms: 60 * min, source: 'option' })
 })

@@ -11,6 +11,7 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions, ClaimError } from '../src/coord-doc.mjs'
 import { upsertActive } from '../src/state-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
+import { agentPrompt } from '../src/agent-adapter.mjs'
 
 // What a loop coordinates on: the session's row, its claims, the inbox and the finished tasks live
 // on the coordination branch (SESSIONS.md), never in the working tree or in a commit of STATE.
@@ -109,6 +110,68 @@ test('a recovery whose claim is refused is dropped, not run, parked or counted a
   assert.deepEqual([result.ok, result.units, result.recovery, result.priorityTask], [true, 0, null, null])
   assert.deepEqual(JSON.parse(await readFile(result.manifest, 'utf8')).refused, [{ task: 'T001', owner: 'cccc', reason: 'unlanded' }])
   assert.deepEqual((await sessions(root)).inbox, [])
+})
+
+// T001 is another live session's, on a.js; the files of the tasks left are what each case declares.
+async function besideLiveWork(t, declared, { next, resume } = {}) {
+  const { root } = await fixture(t, 3)
+  for (const [id, files] of Object.entries({ T001: 'a.js', ...declared })) {
+    const file = path.join(root, `spec/tasks/${id}.example.md`)
+    await writeFile(file, (await readFile(file, 'utf8')).replace('touches:src/', `touches:${files}`))
+  }
+  if (next) {
+    const state = path.join(root, 'spec/STATE.md')
+    await writeFile(state, (await readFile(state, 'utf8')).replace('## next', `## next\n- gusta-implement-task ${next}`))
+  }
+  if (resume) {
+    for (const file of [path.join(root, 'spec/STATE.md'), path.join(root, `spec/tasks/${resume}.example.md`)]) {
+      const text = await readFile(file, 'utf8')
+      await writeFile(file, file.endsWith('STATE.md') ? text.replace(new RegExp(`(\\| ${resume} \\|.*\\| )todo \\|`), '$1doing@261201.t060 |') : text.replace('st:todo', 'st:doing@261201.t060'))
+    }
+  }
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'declare files')
+  await vibeBeat({ targetRoot: root, tag: 'aaaa', host: 'other-device', mode: 'pair' })
+  await vibeClaim({ targetRoot: root, tag: 'aaaa', task: 'T001' })
+  const jobs = []
+  const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
+    execute: async (options, job) => { jobs.push(job); return completeTask(root, job.brief.taskId) } })
+  assert.equal(result.ok, true, result.error)
+  return { root, job: jobs[0], prompt: await agentPrompt(jobs[0]) }
+}
+
+test('beside a live session on one file the loop takes the task on another, and status lists that session with its files', async (t) => {
+  const { root, job, prompt } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' })
+  assert.equal(job.brief.taskId, 'T003')
+  assert.equal(job.overlap, undefined)
+  assert.doesNotMatch(prompt, /Live work on the same files|"overlap"/)
+  const status = await vibeStatus({ targetRoot: root, tag: 't060', fetch: false })
+  assert.deepEqual(status.others.map((row) => [row.tag, row.host, row.doing, row.files]), [['aaaa', 'other-device', 'T001', ['a.js']]])
+})
+
+test('when every task left overlaps, the usual first one is taken at once and its prompt names the live task, session and files', async (t) => {
+  const { job, prompt } = await besideLiveWork(t, { T002: 'a.js', T003: 'a.js' })
+  assert.equal(job.brief.taskId, 'T002')
+  assert.deepEqual(job.overlap, [{ task: 'T001', tag: 'aaaa', host: 'other-device', files: ['a.js'] }])
+  assert.deepEqual(prompt.split('\n').filter((line) => line.startsWith('Live work on the same files')), ['Live work on the same files: T001 (session aaaa on other-device) shares a.js.'])
+  assert.doesNotMatch(prompt, /"overlap"/)
+})
+
+// Closing a task writes next from the table: one ID or a list, it never outranks the overlap.
+for (const next of ['T002 T003', 'T002']) test(`a next line of ${next} does not put its overlapping first task before a free one`, async (t) => {
+  const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { next })
+  assert.equal(job.brief.taskId, 'T003')
+  assert.equal(job.overlap, undefined)
+})
+
+for (const [name, files] of [['all are free', 'b.js'], ['all overlap', 'a.js']]) test(`the task next names goes first when ${name}`, async (t) => {
+  const { job } = await besideLiveWork(t, { T002: files, T003: files }, { next: 'T003' })
+  assert.equal(job.brief.taskId, 'T003')
+})
+
+test('a task this session resumes keeps its place although it overlaps', async (t) => {
+  const { job } = await besideLiveWork(t, { T002: 'a.js', T003: 'b.js' }, { resume: 'T002' })
+  assert.equal(job.brief.taskId, 'T002')
+  assert.equal(job.overlap.length, 1)
 })
 
 test('the loop releases its session row before it prunes: its wip snapshot goes with the run, and what it finished lands off the unlanded table', async (t) => {

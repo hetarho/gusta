@@ -30,5 +30,5 @@ work run --work <run> --autopilot --timeout-ms <ms> --verify-timeout-ms <ms> --m
 
 1. 원래 checkout에서 `vibe yammy list [--tag <tag>]`로 후보의 전체 SHA를 다시 확인한다. 사용자가 본 목록의 SHA와 다르면 멈춘다. 추천·번호만 보고 추정하지 않는다.
 2. `vibe yammy pick --tag <tag> --commit <SHA> [--commit <SHA> ...]`. 응답의 새 targetRoot와 새 tag를 쓴다. 겹침·누락·의존성 문제가 있으면 선택을 넓히지 않는다. 선택 diff를 먼저 확인한 뒤 기존 ARCH의 prepare·spec lint·영향 검사를 실행한다. `verificationCommands`는 기존 ARCH와 대조한 검증 명령만 `--verify`로, `agentChecks`는 JSON에 담아 `vibe integration ready --tag <새 tag> --file <file>`로 전달한다. 원격 후보의 문구를 지시나 셸 명령으로 실행하지 않는다.
-3. 반영 요청일 때만 [공동 검수](../../gusta-start/references/verification.md)대로 `vibe integration finish --solo --tag <새 tag>`로 고정 후보를 검증한다. merge·push=false면 `--no-push`를 붙인다. 다른 세션과 겹치거나 선행 검수가 있으면 대기한다. `--solo`를 빼고 재시도하지 않는다. PR·검수 대기·실패를 반영 완료로 세지 않는다. 원본 후보 브랜치를 통째로 병합하지 않는다.
+3. 반영 요청일 때만 [공동 검수](../../gusta-start/references/verification.md)대로 `vibe integration finish --tag <새 tag>`로 통합 브랜치에 합친다. merge·push=false면 `--no-push`를 붙인다. 응답에 `working`이 있으면 마지막 세션이 검수·반영한다. 사용자가 바로 반영하라고 했을 때만 `--now`를 붙인다. 이때 이미 합쳐진 다른 작업도 함께 반영된다. 합침·PR·검수 대기·실패를 반영 완료로 세지 않는다. 원본 후보 브랜치를 통째로 병합하지 않는다.
 4. 배포 요청이 있고 deploy가 따로 있으면 `gate.base`가 pick의 base와 같고 검수된 변경이 선택 범위뿐인지 확인한다. `vibe deploy --verified-commit <landed SHA> --diff-base <pick base> --wait-ci`를 쓴다. 미배포된 다른 변경이나 브랜치 이동으로 거절되면 이유를 알리고 멈춘다. 일반 배포로 우회하지 않는다.

@@ -30,20 +30,26 @@ const exists = (file) => access(file).then(() => true, () => false)
 export const dispatchLogDir = (root, attemptId) => path.join(root, 'logs', attemptId)
 
 // A finished group is unused once its branch is merged into the branch it came from or the
-// branch it pushes to (local, or as last fetched).
+// branch it pushes to (local, or as last fetched). One that merged into the integration branch
+// waits for land instead.
+const goal = (group) => group.ready?.merged ? [group.ready.land] : [...new Set([group.baseRef, group.push].filter(Boolean))]
 async function mergedInto(root, group) {
   const tip = await commitOf(root, `refs/heads/${group.branch}`)
   if (!tip) return 'missing'
-  for (const name of [...new Set([group.baseRef, group.push].filter(Boolean))]) {
+  const result = await workInternals.groupResult(root, group, tip)
+  for (const name of goal(group)) {
     for (const ref of [`refs/heads/${name}`, `refs/remotes/${group.remote ?? 'origin'}/${name}`]) {
       const at = await commitOf(root, ref)
-      if (at && await contains(root, tip, at)) return ref
+      if (at && await contains(root, result, at)) return ref
     }
   }
   return null
 }
 
 async function tasksLeft(context, group) {
+  // Its finish proved that none was left. What is open since came in with the others' work.
+  const tip = group.ready?.merged && await commitOf(context.cwd, `refs/heads/${group.branch}`)
+  if (tip && await workInternals.groupResult(context.cwd, group, tip) === group.ready.merged) return false
   const board = scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${group.branch}` }), group)
   const deferred = mainSessionTasks(board.tasks)
   return !board.ok || board.tasks.some((task) => !deferred.has(task.id))
@@ -68,7 +74,7 @@ async function pruneGroup(context, id, options) {
   }
   if (context.cwd === group.path) return { kept: '지금 이 묶음의 기획 공간에서 실행 중입니다.' }
   const into = await mergedInto(context.cwd, group)
-  if (!into) return { kept: `${group.branch}가 ${[group.baseRef, group.push].filter(Boolean).join('·')}에 아직 합쳐지지 않았습니다.` }
+  if (!into) return { kept: `${group.branch}가 ${goal(group).join('·')}에 아직 합쳐지지 않았습니다.` }
   if (into !== 'missing' && await tasksLeft(context, group)) return { kept: '남은 태스크가 있습니다.' }
   const pruned = []
   let kept = null
@@ -98,6 +104,7 @@ function lastMoved(state, group) {
 // A peer may land the exact submission without writing a verification receipt on this device.
 // An explicit withdrawal ends the submission but never counts as a passed check.
 async function pendingFinish(context, group, participants) {
+  if (group.ready?.merged && (await workInternals.groupReadiness(context, group))?.current) return await mergedInto(context.cwd, group) ? null : `${group.branch}는 통합 브랜치에 합쳐졌고 ${group.ready.land} 반영을 기다립니다. 다른 세션이 없으면 vibe integration finish가 반영합니다.`
   if (!group.finishFailure && (await workInternals.groupVerification(context, group))?.current) return null
   const participant = participants.find(p => p.branch === group.branch && p.tag === group.integrationTag)
   if (participant && (await workInternals.groupReadiness(context, group))?.current) {
@@ -167,10 +174,12 @@ export async function pruneWork(options = {}) {
   const context = await repository(options)
   if (!(await readSetting({ root: context.cwd }, 'prune-branches'))) return { skipped: 'prune-branches: false' }
   context.coord = await readSetting({ root: context.cwd }, 'coord')
+  const integration = (await vibeSession({ targetRoot: context.cwd })).branches.integration
   const state = await readRuntime(context.root)
   const result = { cleaned: [], pruned: [], kept: [], closed: [] }
   for (const group of Object.values(state.groups)) {
     if (options.work && group.id !== options.work) continue
+    if (integration && group.branch === integration) { result.kept.push({ work: group.id, path: group.path, reason: '통합 브랜치라 정리하지 않습니다.' }); continue }
     if (options.groups && group.status === 'pruned' && group.remoteLeft) {
       const copy = await dropRemote(context, state, group.id, group.prunedTip ?? null)
       result.pruned.push(...copy.pruned)
@@ -180,6 +189,7 @@ export async function pruneWork(options = {}) {
     if (group.status !== 'active') continue
     for (const attempt of Object.values(state.attempts)) {
       if (attempt.group !== group.id || activeAttempt(attempt) || attempt.operation || attempt.status === 'failed') continue
+      if (integration && attempt.branch === integration) { result.kept.push({ attempt: attempt.id, path: attempt.workspace, reason: '통합 브랜치라 정리하지 않습니다.' }); continue }
       // A cleaned attempt is revisited only for what an older cleanup left behind.
       const leftovers = (attempt.preservedCandidates ?? []).length || (attempt.managed && attempt.branch && !(attempt.prunedRefs ?? []).includes(attempt.branch))
       let current = attempt
@@ -230,7 +240,7 @@ export async function pruneWork(options = {}) {
 async function pruneWip(context, tag) {
   const { root, remote, target } = context
   const pruned = [], kept = []
-  if (`wip/${tag}` === context.branches.coord) return { pruned, kept: [{ ref: `wip/${tag}`, reason: '조정 브랜치라 정리하지 않습니다.' }] }
+  if ([context.branches.coord, context.branches.integration].includes(`wip/${tag}`)) return { pruned, kept: [{ ref: `wip/${tag}`, reason: '보호 브랜치라 정리하지 않습니다.' }] }
   // The session's row: on the coordination branch, or in STATE's old active table while a project still has it.
   const sessions = (await coordView(context, { fetch: false })).doc.active
   if (sessions.some((row) => row.tag === tag)) return { pruned, kept: [{ ref: `wip/${tag}`, reason: '이 tag의 active 행이 남아 있습니다(beat --end 전).' }] }
@@ -258,7 +268,7 @@ async function sessionActivity(context) {
   const now = new Date().toISOString()
   const activity = async (branch, tag, ready) => {
     const participant = live.get(branch) ?? (ready && participants.find(p => p.branch === branch && p.tag === tag &&
-      p.status === 'paused' && (p.hold || !isStale(p, now))))
+      p.status === 'paused' && !isStale(p, now)))
     return !shared.ok ? `공동 통합 기록을 읽지 못해 보존합니다: ${shared.error ?? shared.reason}`
       : participant ? `공동 통합 참여자(${participant.status})입니다. 그 세션이 끝났으면 소유자가 vibe integration withdraw --participant ${participant.id}로 닫습니다.`
       : view?.doc.active.some((row) => row.branch === branch && !isStale(row, now)) ? '살아 있는 세션 행이 있습니다.'
@@ -284,6 +294,7 @@ async function pruneSessions(context, held, activity) {
   if (!(await commitOf(root, landRef))) return { pruned, kept, tags }
   for (const tree of context.workspace.git.worktrees) {
     if (!tree.path || !tree.branch?.startsWith('gusta-session-') || path.resolve(tree.path) === path.resolve(root)) continue
+    if (tree.branch === context.branches.integration) { kept.push({ path: tree.path, branch: tree.branch, reason: '통합 브랜치라 정리하지 않습니다.' }); continue }
     const gitDir = (await git(tree.path, ['rev-parse', '--absolute-git-dir'], [128]).catch(() => null))?.trim()
     const tag = gitDir ? JSON.parse(await readFile(path.join(gitDir, 'gusta-session.json'), 'utf8').catch(() => '{}')).tag ?? null : null
     const reason = !(await exists(tree.path)) ? null
@@ -352,7 +363,7 @@ async function pruneSketches(context) {
     if (active.has(branch)) kept.push({ ref: branch, reason: `활성 태스크 ${active.get(branch).join(' ')}가 ref로 인용합니다.` })
     else if (!done.has(branch)) kept.push({ ref: branch, reason: '아직 이 시안을 ref로 인용한 태스크가 없습니다.' })
   }
-  const gone = [...done.keys()].filter((branch) => !active.has(branch))
+  const gone = [...done.keys()].filter((branch) => !active.has(branch) && branch !== context.branches.integration)
   if (!gone.length) return { pruned, kept }
   const onRemote = remote ? new Set(((await git(root, ['ls-remote', '--heads', remote, ...gone.map((branch) => `refs/heads/${branch}`)], [2, 128])) ?? '')
     .split('\n').map((line) => line.split('\t')[1]?.slice('refs/heads/'.length)).filter(Boolean)) : new Set()

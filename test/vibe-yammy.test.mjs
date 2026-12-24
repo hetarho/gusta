@@ -4,13 +4,15 @@ import { writeFile, readFile, readdir, mkdir, rm } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
+import { fixture, execute, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { vibeSettings, parseSettings, readSettings, globalSettingsFile } from '../src/settings.mjs'
 import { policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { vibePush, vibeDeploy, vibeStatus, vibeBeat } from '../src/vibe.mjs'
 import { reserveTaskIds, vibePlanPush, vibePlanSync } from '../src/vibe-plan.mjs'
-import { vibeIntegration } from '../src/integration-run.mjs'
+import { vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
+import { openIntegration } from '../src/integration-gate.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
 import { fixture as workFixture } from './helpers/work-fixture.mjs'
 import { startWork } from '../src/work-groups.mjs'
 import { workRun } from '../src/work-runner.mjs'
@@ -162,7 +164,7 @@ test('a fresh clone selects exactly one reviewed change and explicit verificatio
   assert.equal(await git(picked.targetRoot, 'diff', '--name-only', base), 'pretty.txt')
   assert.equal(await git(picked.targetRoot, 'log', '--format=%P', '-1'), base)
   assert.equal(await readFile(path.join(root, 'local.txt'), 'utf8'), 'untouched')
-  const finish = await vibeIntegration({ step: 'finish', targetRoot: picked.targetRoot, tag: picked.tag, solo: true, noPush: true, verify: ['node --version'] })
+  const finish = await vibeIntegration({ step: 'finish', targetRoot: picked.targetRoot, tag: picked.tag, noPush: true, verify: ['node --version'] })
   assert.ok(finish.ok && finish.verified, JSON.stringify([finish.reason, finish.error]))
   assert.equal(await git(other, 'rev-parse', 'release'), base)
   const approved = { targetRoot: other, verifiedCommit: finish.landed, diffBase: base }
@@ -171,6 +173,64 @@ test('a fresh clone selects exactly one reviewed change and explicit verificatio
   assert.ok((await vibeDeploy(approved)).ok)
   assert.equal(await git(other, 'diff', '--name-only', base, 'release'), 'pretty.txt')
   assert.equal(await git(origin, 'rev-parse', 'main'), base)
+})
+
+// Another session works beside the run and has merged work that land does not hold yet.
+async function besideAnother(t) {
+  const value = await project(t)
+  const { root, origin } = value
+  const other = await openSessionWorkspace({ targetRoot: root, tag: 'other01' })
+  await writeFile(path.join(other.targetRoot, 'other.txt'), 'other')
+  await git(other.targetRoot, 'add', '.')
+  await git(other.targetRoot, 'commit', '-qm', 'other work')
+  const merged = await vibeIntegration({ step: 'merge', targetRoot: other.targetRoot, tag: 'other01' })
+  assert.ok(merged.ok, JSON.stringify(merged))
+  const integration = () => git(origin, 'rev-parse', 'main-next')
+  const sessions = async () => Object.values((await (await openIntegration(await vibeSession({ targetRoot: root }))).read()).state.participants).map(({ tag }) => tag).sort()
+  const finish = (session, more = {}) => vibeIntegration({ step: 'finish', targetRoot: session.targetRoot, tag: session.tag, noPush: true, verify: ['node --version'], ...more })
+  const files = async (cwd, ref) => (await git(cwd, 'ls-tree', '--name-only', ref)).split('\n').filter((name) => name.endsWith('.txt'))
+  return { ...value, other, integration, sessions, finish, files }
+}
+
+test('an unpicked run starts from land and leaves the integration branch and its sessions alone', async (t) => {
+  const { base, run, review, integration, sessions } = await besideAnother(t)
+  const before = [await integration(), await sessions()]
+  const first = await run('open')
+  assert.equal(first.base, base)
+  assert.equal(await git(first.targetRoot, 'rev-parse', 'HEAD'), base)
+  await run('save', { file: await review(first, 'fast.txt') })
+  const second = await run('next')
+  assert.equal(await git(second.targetRoot, 'rev-parse', 'HEAD'), base)
+  await run('status')
+  await run('list')
+  await run('close')
+  assert.deepEqual([await integration(), await sessions()], before)
+})
+
+test('a picked candidate is built on land, joins the integration branch and lands with the next closing', async (t) => {
+  const { root, base, run, review, other, integration, finish, files } = await besideAnother(t)
+  const item = await run('open')
+  const saved = await run('save', { file: await review(item, 'picked.txt') })
+  const picked = await run('pick', { commit: [saved.saved] })
+  assert.equal(await git(picked.targetRoot, 'log', '--format=%P', '-1'), base)
+  const joined = await finish(picked)
+  assert.ok(joined.ok, JSON.stringify(joined))
+  assert.deepEqual(joined.working.map(({ tag }) => tag), ['other01'])
+  assert.deepEqual(await files(root, await integration()), ['other.txt', 'picked.txt'])
+  assert.equal(await git(root, 'rev-parse', 'main'), base)
+  const closed = await finish(other)
+  assert.ok(closed.ok && closed.verified, JSON.stringify(closed))
+  assert.deepEqual(await files(root, 'main'), ['other.txt', 'picked.txt'])
+})
+
+test('--now lands a pick at once while another session works', async (t) => {
+  const { root, run, review, finish, files } = await besideAnother(t)
+  const item = await run('open')
+  const saved = await run('save', { file: await review(item, 'picked.txt') })
+  const picked = await run('pick', { commit: [saved.saved] })
+  const landed = await finish(picked, { closeNow: true })
+  assert.ok(landed.ok && landed.verified, JSON.stringify(landed))
+  assert.deepEqual(await files(root, 'main'), ['other.txt', 'picked.txt'])
 })
 
 test('a Yammy group stays isolated through worker, review and finish and keeps the final checks for selection', async (t) => {
@@ -216,6 +276,36 @@ test('a selection can contain multiple independent commits but cannot reuse an o
   assert.equal(await git(root, 'rev-parse', 'main'), base)
   await git(a.targetRoot, 'commit', '--allow-empty', '-qm', 'unreviewed follow-up')
   await assert.rejects(run('pick', { commit: [one.saved] }), /선택한 SHA/)
+})
+
+test('a selection keeps a task that land archived after the candidate archived', async (t) => {
+  const { run, review, root } = await project(t, { remote: false })
+  await writeFile(path.join(root, 'spec/tasks/T001.example.md'), '# T001 Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:-\n\n## goal\nFix example.\n\n## acceptance\n- [ ] Works.\n\n## impl notes\n- -\n\n## result\n')
+  const state = path.join(root, 'spec/STATE.md')
+  await writeFile(state, (await readFile(state, 'utf8')).replace('## next', '| T001 | example | ARCH | - | todo |\n\n## next'))
+  await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'plan a task')
+  const item = await run('open')
+  const open = path.join(item.targetRoot, 'spec/tasks/T001.example.md')
+  await writeFile(open, (await readFile(open, 'utf8')).replace('## impl notes\n- -\n', '## impl notes\n- -\n- measured by a candidate\n'))
+  const saved = await run('save', { file: await review(item, 'one') })
+  assert.ok(await archiveTask(root, 'T001'))
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'finish the task')
+  const archived = await git(root, 'show', 'HEAD:spec/tasks/done/T001.example.md')
+  const picked = await run('pick', { commit: [saved.saved] })
+  assert.equal(await git(picked.targetRoot, 'show', 'HEAD:spec/tasks/done/T001.example.md'), archived)
+  assert.deepEqual((await git(picked.targetRoot, 'ls-tree', '-r', '--name-only', 'HEAD', 'spec/tasks')).split('\n'), ['spec/tasks/done/T001.example.md'])
+  assert.doesNotMatch(await git(picked.targetRoot, 'show', 'HEAD:spec/STATE.md'), /^\| T001 \|/m)
+})
+
+test('a selection that really conflicts with land stops without a session workspace', async (t) => {
+  const { run, review, root } = await project(t, { remote: false })
+  const item = await run('open')
+  const saved = await run('save', { file: await review(item, 'one') })
+  await writeFile(path.join(root, 'one'), 'land')
+  await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'land writes the same file')
+  const before = [await git(root, 'rev-parse', 'HEAD'), await git(root, 'worktree', 'list')]
+  await assert.rejects(run('pick', { commit: [saved.saved] }), /선택한 변경이 충돌합니다/)
+  assert.deepEqual([await git(root, 'rev-parse', 'HEAD'), await git(root, 'worktree', 'list')], before)
 })
 
 test('a rejected Yammy publication stays incomplete until the exact saved commit is retried', async (t) => {

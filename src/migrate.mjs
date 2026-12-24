@@ -82,6 +82,15 @@ export const MIGRATIONS = [
     },
   },
   {
+    id: 'agent-check-expiry',
+    summary: 'SETTINGS agent-check-expiry removed: a missing observation holds the landing and no session',
+    run(input) {
+      const { settings } = input
+      if (settings === null || settings === undefined || !parseSettings(settings).unknown.includes('agent-check-expiry')) return input
+      return { ...input, settings: applySettings(settings, {}, ['agent-check-expiry']) }
+    },
+  },
+  {
     id: 'adapter-cap-notes',
     summary: `${SESSIONS_FILE} inbox entries that worked around the old adapter input cap → one suggest line`,
     // Sessions follow inbox precedents, and these lead them to wrap the built-in adapter or to

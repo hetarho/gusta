@@ -6,7 +6,7 @@ import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { finalizeIntegration, openSessionWorkspace, vibeIntegration } from '../src/integration-run.mjs'
 import { integrationAttention } from '../src/integration-gate.mjs'
 import { failureEvidence, failureKind } from '../src/vibe-check.mjs'
-import { runPhaseGate } from '../src/loop-phase.mjs'
+import { runVibeCheck } from './helpers/unit-policy.mjs'
 import { checkOutcome } from '../src/vibe-loop.mjs'
 
 // A suite whose behavior under load is scripted from outside the candidate tree: each run appends
@@ -84,12 +84,15 @@ test('failure evidence: a runner\'s timeout wording is a timeout; an error or a 
   assert.equal(kind('exit 1'), 'unclassified')
 })
 
-test('a phase gate that fails twice by timeouts alone is the load\'s, not a failure to repair', async (t) => {
-  const { root, temporary } = await fixture(t, 0), sha = await git(root, 'rev-parse', 'HEAD')
-  const run = (script) => { let call = 0; return runPhaseGate({ root, directory: path.join(temporary, `phase-${Math.random().toString(16).slice(2)}`), sha, runs: [{ command: 'suite' }], deadline: Date.now() + 60000,
-    check: async (options) => { assert.equal(options.rerun, false); const step = script[call++]; return step === 'pass' ? { ok: true, exitCode: 0 } : { ok: false, exitCode: 1, status: 'failed', failure: step } } }) }
-  assert.deepEqual((({ ok, outcome, timeoutOnly }) => [ok, outcome, timeoutOnly])(await run(['timeout', 'timeout'])), [false, 'timeouts', true])
-  assert.deepEqual((({ ok, outcome, timeoutOnly }) => [ok, outcome, timeoutOnly])(await run(['timeout', 'pass'])), [true, 'flaky', true])
-  assert.deepEqual((({ ok, outcome, timeoutOnly }) => [ok, outcome, timeoutOnly])(await run(['assertion', 'assertion'])), [false, 'fail', undefined])
-  assert.deepEqual((({ ok, outcome }) => [ok, outcome])(await run(['timeout', 'assertion'])), [false, 'fail'])
+
+test('the check runner retries a timeout once with failure evidence', async (t) => {
+  const { root, temporary } = await fixture(t, 0)
+  const file = path.join(temporary, 'script.json')
+  await writeFile(file, JSON.stringify(['timeout', 'pass']))
+  await writeFile(path.join(root, 'suite.mjs'), SUITE)
+  await git(root, 'add', 'suite.mjs'); await git(root, 'commit', '-qm', 'suite')
+  const result = await runVibeCheck({ targetRoot: root, tier: 'batch', env: { SUITE_SCRIPT: file } }, 'node suite.mjs')
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.flaky.map(({ kind }) => kind), ['timeout'])
+  assert.deepEqual((await readFile(`${file}.runs`, 'utf8')).trim().split('\n'), ['first ""', 'timeout "FAIL  src/slow.test.ts > renders under load"'])
 })

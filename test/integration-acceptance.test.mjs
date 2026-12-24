@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
-import { finalizeIntegration, vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
+import { finalizeIntegration, mergeIntegration, vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
+import { openClosing } from '../src/integration-closing.mjs'
 import { openIntegration, integrationAttention, gateExpired } from '../src/integration-gate.mjs'
 import { vibeSession, vibeStatus } from '../src/vibe.mjs'
 import { ownerKind } from '../src/agent-acceptance.mjs'
@@ -123,66 +124,90 @@ test('an accepted pass another session contradicts holds the gate until the owne
   assert.deepEqual([waived.approval.waived, waived.waived.map(({ id, reason }) => [id, reason])], [['cup-size'], [['cup-size', 'accepted for this release']]])
 })
 
-test('at the deadline the sessions with unobserved checks are held out and the rest of the cohort lands', async (t) => {
-  const { root } = await project(t)
-  const blocked = await session(root, 'held0001'), free = await session(root, 'free0001')
-  assert.equal((await vibeIntegration({ targetRoot: blocked, step: 'ready', tag: 'held0001', agentChecks: [check('look', { owner: 'human' })] })).ok, true)
-  const waiting = await finalizeIntegration({ targetRoot: free, tag: 'free0001' })
-  assert.deepEqual([waiting.reason, waiting.gate.cohort.map((entry) => entry.tag).sort(), waiting.gate.agentExpiry], ['waiting-agent', ['free0001', 'held0001'], 'exclude'])
-  assert.match(waiting.nextAction, /held out and the rest lands/)
-  // Before the deadline nothing is released.
-  assert.equal((await finalizeIntegration({ targetRoot: free, tag: 'free0001' })).reason, 'waiting-agent')
-  const shared = await store(root)
-  await shared.transaction((state) => { state.gate.deadline = new Date(Date.now() - 1000).toISOString(); return { moved: true } })
-  const landed = await finalizeIntegration({ targetRoot: free, tag: 'free0001' })
+// The full checks that ran, one line each, and the git tree they are counted for.
+const counted = async (root, temporary) => {
+  const file = path.join(temporary, 'full-checks'), arch = path.join(root, 'spec/ssot/ARCH.md'), script = path.join(temporary, 'full-check.mjs')
+  await writeFile(script, `import { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(file)}, 'F')\n`)
+  await writeFile(arch, (await readFile(arch, 'utf8')).replace('batch: `node --version`', `batch: \`node ${script}\``))
+  await git(root, 'commit', '-qam', 'count full checks')
+  return async () => (await readFile(file, 'utf8').catch(() => '')).length
+}
+
+test('an open required observation ends the closing session, and approve lands the checked commit without a second full check', async (t) => {
+  const { root, temporary } = await project(t, { runner: true }), runs = await counted(root, temporary)
+  const work = await session(root, 'look0001'), before = await git(root, 'rev-parse', 'delivery')
+  const waiting = await finalizeIntegration({ targetRoot: work, tag: 'look0001', agentChecks: [check('auto-view', { owner: 'runner' }), check('look', { owner: 'human' })] })
+  assert.deepEqual([waiting.reason, waiting.gate.runner.attempted, waiting.gate.observing, await runs()], ['waiting-agent', ['auto-view'], undefined, 1], JSON.stringify(waiting))
+  assert.match(waiting.nextAction, /the next closing takes this work and its open checks over/)
+  assert.equal(await git(root, 'rev-parse', 'delivery'), before)
+  const shared = await store(root), { participants } = (await shared.read()).state
+  assert.deepEqual(Object.values(participants).map(({ status, reason }) => [status, reason]), [['paused', 'merged']])
+  const [item] = (await vibeStatus({ targetRoot: root })).attention
+  assert.deepEqual([item.kind, item.checks.map(({ id }) => id)], ['gate-waiting-agent', ['look']])
+  assert.match(item.commands.join('\n'), /approve --token \S+ --file[\s\S]*approve --token \S+ --waive <id>/)
+  // No deadline ends the wait, and finishing again with nothing new keeps the checked commit.
+  await shared.transaction((state) => { state.gate.deadline = '2000-01-01T00:00:00Z'; return {} })
+  assert.equal(gateExpired((await shared.read()).state.gate), false)
+  assert.equal((await finalizeIntegration({ targetRoot: work, tag: 'look0001' })).gate.token, waiting.gate.token)
+  const waived = await vibeIntegration({ targetRoot: root, step: 'approve', token: waiting.gate.token, waive: ['look'] })
+  assert.deepEqual([waived.ok, waived.landed, await git(root, 'rev-parse', 'delivery'), await runs()], [true, waiting.gate.candidate, waiting.gate.candidate, 1], JSON.stringify(waived))
+})
+
+test('the next closing replaces the waiting one: newer work, a full check of its own and the open observation', async (t) => {
+  const { root, temporary } = await project(t), runs = await counted(root, temporary)
+  const first = await session(root, 'gone0001')
+  const waiting = await finalizeIntegration({ targetRoot: first, tag: 'gone0001', agentChecks: [check('in-game')] })
+  assert.equal(waiting.reason, 'waiting-agent')
+  // A repair may have added a check that only the gate names.
+  const shared = await store(root), added = { ...waiting.gate.agentChecks[0], id: 'repaired' }
+  await shared.transaction((state) => { state.gate.cohort[0].agentChecks.push(added); state.gate.agentChecks.push(added); return {} })
+  const last = await session(root, 'last0001')
+  const next = await finalizeIntegration({ targetRoot: last, tag: 'last0001' })
+  assert.deepEqual([next.reason, next.gate.owner, next.gate.token === waiting.gate.token, await runs()], ['waiting-agent', 'last0001', false, 2], JSON.stringify(next))
+  assert.deepEqual([next.gate.cohort.map(({ tag }) => tag).sort(), next.gate.agentChecks.map(({ id }) => id).sort()], [['gone0001', 'last0001'], ['in-game', 'repaired']])
+  assert.equal((await git(root, 'show', `${next.gate.candidate}:last0001.txt`)).trim(), 'last0001')
+  const { history } = (await shared.read()).state
+  assert.deepEqual([history[0].token, history[0].phase, history[0].reason], [waiting.gate.token, 'abandoned', 'next-closing'])
+  // What somebody still records for the former one is refused and says where to look.
+  const late = await shared.approve({ token: waiting.gate.token, candidate: waiting.gate.candidate, waive: ['in-game'] })
+  assert.deepEqual([late.reason, /vibe integration pending/.test(late.nextAction)], ['integration-owner-changed', true])
+  // A session that comes back with newer work of its own is a next closing too.
+  await writeFile(path.join(last, 'more.txt'), 'more\n'); await git(last, 'add', '.'); await git(last, 'commit', '-qm', 'more')
+  const again = await finalizeIntegration({ targetRoot: last, tag: 'last0001' })
+  assert.deepEqual([again.reason, again.gate.token === next.gate.token, again.gate.agentChecks.length, await runs()], ['waiting-agent', false, 2, 3], JSON.stringify(again))
+  const landed = await vibeIntegration({ targetRoot: root, step: 'approve', waive: ['in-game', 'repaired'] })
   assert.equal(landed.ok, true, JSON.stringify(landed))
-  assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['free0001'])
-  assert.deepEqual(landed.gate.deferred.map(({ tag, reason, checks }) => [tag, reason, checks]), [['held0001', 'agent-checks-held', ['look']]])
-  const state = (await shared.read()).state
-  const expired = state.history.find((entry) => entry.token === waiting.gate.token)
-  assert.deepEqual([expired.phase, expired.reason, expired.held.map((entry) => entry.tag), expired.unresolved], ['expired', 'agent-checks-not-run', ['held0001'], [{ id: 'look', owner: 'human', status: 'not-run' }]])
-  // The held session is the owner's next action, never silently dropped or landed.
-  const [held] = (await vibeStatus({ targetRoot: root })).attention
-  assert.deepEqual([held.kind, held.tag, held.checks], ['acceptance-held', 'held0001', ['look']])
-  assert.equal(await landedIn(root, await git(blocked, 'rev-parse', 'HEAD')), false)
-  // Its own finish does not rejoin it (the same wait would repeat); --rejoin does.
-  assert.equal((await finalizeIntegration({ targetRoot: blocked, tag: 'held0001' })).reason, 'agent-checks-held')
-  assert.equal((await vibeIntegration({ targetRoot: blocked, step: 'ready', tag: 'held0001', rejoin: true })).value.id, held.participant)
-  assert.equal((await finalizeIntegration({ targetRoot: blocked, tag: 'held0001' })).reason, 'waiting-agent')
+  for (const work of [first, last]) assert.equal(await landedIn(root, await git(work, 'rev-parse', 'HEAD')), true)
 })
 
-test('agent-check-expiry hold keeps a waiting gate for the owner past its deadline', async (t) => {
-  const { root } = await project(t, { settings: '- agent-check-expiry: hold\n' })
-  const work = await session(root, 'hold0001')
-  const waiting = await finalizeIntegration({ targetRoot: work, tag: 'hold0001', agentChecks: [check('look', { owner: 'human' })] })
-  assert.equal(waiting.gate.agentExpiry, 'hold')
-  assert.equal(gateExpired({ ...waiting.gate, deadline: '2000-01-01T00:00:00Z' }), false)
-  assert.equal(gateExpired({ ...waiting.gate, agentExpiry: 'exclude', deadline: '2000-01-01T00:00:00Z' }), true)
-  assert.match(waiting.nextAction, /waits for the owner/)
+test('while the agent-runner has its turn no closing replaces the gate, and the session then closes the work merged meanwhile', async (t) => {
+  const { root } = await project(t, { runner: true })
+  const first = await session(root, 'runs0001'), meanwhile = []
+  const result = await finalizeIntegration({ targetRoot: first, tag: 'runs0001', agentChecks: [check('auto-view', { owner: 'runner' }), check('look', { owner: 'human' })] }, { runner: async () => {
+    if (!meanwhile.length) {
+      meanwhile.push('started')
+      const other = await session(root, 'late0001')
+      meanwhile.push(await finalizeIntegration({ targetRoot: other, tag: 'late0001' }))
+    }
+    return {}
+  } })
+  assert.deepEqual([meanwhile[1].reason, meanwhile[1].closing?.owner], ['merged', 'runs0001'], JSON.stringify(meanwhile[1]))
+  assert.deepEqual([result.reason, result.gate.cohort.map(({ tag }) => tag).sort(), result.gate.agentChecks.map(({ id }) => id).sort()], ['waiting-agent', ['late0001', 'runs0001'], ['auto-view', 'look']], JSON.stringify(result))
 })
 
-test('a session that finishes while a waiting gate\'s owner is gone takes it over, lands that cohort, then its own work', async (t) => {
-  const { root, temporary } = await project(t)
-  const first = await session(root, 'gone0001'), last = await session(root, 'last0001')
-  // The other session is still working, so the first finisher claims alone.
-  const waiting = await finalizeIntegration({ targetRoot: first, tag: 'gone0001', solo: true, agentChecks: [check('in-game')] })
-  assert.deepEqual([waiting.reason, waiting.gate.owner], ['waiting-agent', 'gone0001'])
-  const alone = await finalizeIntegration({ targetRoot: last, tag: 'last0001', solo: true })
-  assert.deepEqual([alone.reason, alone.gate.owner], ['solo-other-gate', 'gone0001'])
-  // Its loop ended (no live row). The last session to finish becomes the owner of the same gate.
-  const adopted = await finalizeIntegration({ targetRoot: last, tag: 'last0001' })
-  assert.deepEqual([adopted.reason, adopted.gate.token, adopted.gate.owner, adopted.adopted.from], ['waiting-agent', waiting.gate.token, 'last0001', 'gone0001'])
-  // As owner it records what it observed itself on that candidate.
-  const accept = path.join(temporary, 'accept.json')
-  await writeFile(accept, JSON.stringify({ token: waiting.gate.token, candidate: waiting.gate.candidate, checks: [observed(waiting.gate, 'in-game')] }))
-  assert.equal((await vibeIntegration({ targetRoot: last, step: 'accept', file: accept })).ok, true)
-  const landed = await finalizeIntegration({ targetRoot: last, tag: 'last0001' })
+test('a session an earlier version held out is read as one that ended with its work not merged', async (t) => {
+  const { root } = await project(t), work = await session(root, 'held0001')
+  const own = await store(work), id = await own.participantId('held0001')
+  await own.register({ tag: 'held0001' })
+  await own.transaction((state) => { Object.assign(state.participants[id], { status: 'paused', reason: 'agent-checks-not-run', hold: { token: 'old', checks: ['look'], at: '2026-01-01T00:00:00Z' } }); return {} })
+  const { state } = await own.read()
+  assert.deepEqual([state.participants[id].status, state.participants[id].reason, state.participants[id].hold, integrationAttention(state)], ['paused', 'session-ended', undefined, []])
+  const landed = await finalizeIntegration({ targetRoot: work, tag: 'held0001' })
   assert.equal(landed.ok, true, JSON.stringify(landed))
-  assert.deepEqual([landed.adoptedLanding.from, landed.adoptedLanding.landed, landed.gate.cohort.map((entry) => entry.tag)], ['gone0001', waiting.gate.candidate, ['last0001']])
-  for (const root of [first, last]) assert.equal(await landedIn(root, await git(root, 'rev-parse', 'HEAD')), true)
+  assert.equal(await landedIn(root, await git(work, 'rev-parse', 'HEAD')), true)
 })
 
-test('finish --solo lands when two sessions on different tasks share only spec/STATE.md', async (t) => {
+test('two sessions on different tasks that share only spec/STATE.md both land', async (t) => {
   const { root } = await project(t, { count: 2 })
   const done = async (tag, id, file) => {
     const opened = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag })
@@ -191,29 +216,33 @@ test('finish --solo lands when two sessions on different tasks share only spec/S
     await git(opened.root, 'add', '-A'); await git(opened.root, 'commit', '-qm', `${id} done`)
     return opened.root
   }
-  const one = await done('solo0001', 'T001', 'one.txt'), two = await done('solo0002', 'T002', 'two.txt')
-  const first = await finalizeIntegration({ targetRoot: one, tag: 'solo0001', solo: true })
+  const one = await done('now00001', 'T001', 'one.txt'), two = await done('now00002', 'T002', 'two.txt')
+  const first = await finalizeIntegration({ targetRoot: one, tag: 'now00001', closeNow: true })
   assert.equal(first.ok, true, JSON.stringify(first))
-  assert.deepEqual(first.gate.deferred.map(({ tag, reason }) => [tag, reason]), [['solo0002', 'solo']])
+  const early = await git(root, 'show', 'delivery:spec/STATE.md')
+  assert.doesNotMatch(early, /\| T001 \|/); assert.match(early, /\| T002 \|/)
   // The second builds on the land the first advanced: STATE merges by section, both rows gone.
-  const second = await finalizeIntegration({ targetRoot: two, tag: 'solo0002', solo: true })
+  const second = await finalizeIntegration({ targetRoot: two, tag: 'now00002' })
   assert.equal(second.ok, true, JSON.stringify(second))
   const state = await git(root, 'show', 'delivery:spec/STATE.md')
   assert.doesNotMatch(state, /\| T00[12] \|/)
   assert.deepEqual((await git(root, 'ls-tree', '--name-only', 'delivery')).split('\n').filter((name) => /^(one|two)\.txt$/.test(name)), ['one.txt', 'two.txt'])
 })
 
-test('a gate whose checking process on this machine is gone is released at the next claim; a live one is not', async (t) => {
+test('a closing whose checking process on this machine is gone is released at the next finish; a live one is not', async (t) => {
   const { root } = await project(t)
   const work = await session(root, 'crash001')
-  const context = await vibeSession({ targetRoot: work }), live = await openIntegration(context)
-  await live.ready({ tag: 'crash001' })
-  const gate = (await live.claim({ tag: 'crash001' })).value.gate
-  assert.equal(gate.phase, 'preparing')
-  assert.equal((await live.claim({ tag: 'crash001' })).reason, 'integration-owned')
-  const after = await openIntegration(context, { alive: () => false })
-  const again = await after.claim({ tag: 'crash001' })
+  const context = await vibeSession({ targetRoot: work }), shared = await openIntegration(context)
+  const { gate } = (await openClosing(context, shared).endMerged({ tag: 'crash001' })).value ?? {}
+  assert.equal(gate, undefined, 'an unmerged head is not closed')
+  assert.equal((await mergeIntegration({ targetRoot: work, tag: 'crash001' })).ok, true)
+  const claimed = (await openClosing(context, shared).endMerged({ tag: 'crash001' })).value.gate
+  assert.equal(claimed.phase, 'preparing')
+  assert.equal((await finalizeIntegration({ targetRoot: work, tag: 'crash001' })).reason, 'integration-preparing')
+  const again = await finalizeIntegration({ targetRoot: work, tag: 'crash001' }, { store: { alive: () => false } })
   assert.equal(again.ok, true, JSON.stringify(again))
-  assert.deepEqual([again.expired.token, again.expired.reason, again.value.gate.token !== gate.token], [gate.token, 'executor-exited', true])
+  assert.notEqual(again.gate.token, claimed.token)
+  const released = (await shared.read()).state.history.find((entry) => entry.token === claimed.token)
+  assert.deepEqual([released.phase, released.reason], ['abandoned', 'executor-exited'])
   assert.equal(integrationAttention({ gate: null, participants: {} }).length, 0)
 })

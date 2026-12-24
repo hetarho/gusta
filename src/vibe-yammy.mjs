@@ -20,7 +20,7 @@ import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { readRuntime } from './work-runtime.mjs'
 import { reportYammy } from './chat-progress.mjs'
 import { validateAgentAcceptance } from './agent-acceptance.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { mergeTree } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
@@ -191,7 +191,6 @@ async function pick(context, options, choices) {
   })
   const base = await baseline(context)
   let head = base
-  const args = await stateMergeArgs(root, runtime)
   const checks = [], commands = new Set()
   for (const item of selected) {
     const parents = (await git(root, ['show', '-s', '--format=%P', item.commit])).trim()
@@ -201,9 +200,8 @@ async function pick(context, options, choices) {
     checks.push(...validateAgentAcceptance(evidence.agentChecks))
     for (const command of evidence.commands ?? []) commands.add(command)
     if (!await ancestor(root, item.base, base)) fail('후보의 기준이 현재 land 이력에 없습니다. 최신 기준에서 다시 검토하세요.')
-    const merged = await git(root, [...args, 'merge-tree', '--write-tree', `--merge-base=${item.base}`, head, item.head], [1])
-    if (merged === null) fail('선택한 변경이 충돌합니다. 다른 후보를 자동으로 포함하지 않습니다.', [item.branch])
-    const tree = merged.trim()
+    const { tree, duplicates } = await mergeTree(root, runtime, head, item.head, { base: item.base })
+    if (!tree) fail('선택한 변경이 충돌합니다. 다른 후보를 자동으로 포함하지 않습니다.', [item.branch, ...duplicates])
     if (tree === (await git(root, ['rev-parse', `${head}^{tree}`])).trim()) fail('이미 반영된 후보입니다.', [item.branch])
     head = (await git(root, ['commit-tree', tree, '-p', head, '-m', `yammy: ${item.title}`, '-m', `Selected: ${item.branch} ${item.commit}`])).trim()
   }

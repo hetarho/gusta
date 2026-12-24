@@ -195,6 +195,41 @@ export function closeTasks(text, ids, { log, next } = {}) {
   return { text: renderState(blocks), missing: ids.filter((id) => !found.has(id)) }
 }
 
+// Tasks a merge settled as done: their rows go, and so do their places in next's execution lists.
+// The same text when it holds neither.
+export function dropDoneTasks(text, ids) {
+  const next = parseState(text).find((entry) => entry.name === 'next')?.body ?? []
+  const listed = next.some((line) => line.trimEnd().match(TASK_NEXT)?.[1].split(/\s+/).some((id) => ids.includes(id)))
+  if (!listed && !ids.some((id) => taskRow(text, id))) return text
+  return closeTasks(text, ids, listed ? { next: (lines) => {
+    const left = updateTaskNext(lines, ids)
+    return left.some((line) => line.trim()) ? left : [lines.find((line) => GENERATED_NEXT.has(line.trimEnd())) ?? '- no runnable task: plan next with gusta-sketch']
+  } } : {}).text
+}
+
+// The inverse of closing: `text` with the rows of `ids` as `before` has them, each at its place.
+// Closing also rewrote next's execution list, so that is `before`'s again; prose and tasks new in
+// `text` are planning and stay.
+export function reopenTasks(text, before, ids) {
+  const blocks = parseState(text), past = parseState(before)
+  const body = (from, name) => from.find((entry) => entry.name === name)?.body
+  const rows = body(blocks, 'tasks'), pastRows = (body(past, 'tasks') ?? []).filter(isRow)
+  for (const [index, line] of rows ? pastRows.entries() : []) {
+    if (!ids.includes(rowKey(line)) || rows.some((row) => isRow(row) && rowKey(row) === rowKey(line))) continue
+    const at = (key) => rows.findIndex((row) => isRow(row) && rowKey(row) === key)
+    rows.splice(at(pastRows.slice(0, index).map(rowKey).findLast((key) => at(key) !== -1)) + 1, 0, line)
+  }
+  const next = blocks.find((entry) => entry.name === 'next'), pastNext = body(past, 'next')
+  if (next && pastNext) {
+    const generated = (line) => TASK_NEXT.test(line.trimEnd()) || GENERATED_NEXT.has(line.trimEnd())
+    const kept = pastNext.filter((line) => generated(line) || next.body.includes(line))
+    const planned = next.body.flatMap((line) => line.trimEnd().match(TASK_NEXT)?.[1].split(/\s+/) ?? []).filter((id) => !taskRow(before, id))
+    const added = next.body.filter((line) => !generated(line) && !pastNext.includes(line))
+    next.body = [...(planned.length ? updateTaskNext(kept, [], [`- gusta-implement-task ${planned.join(' ')}`]) : kept), ...added]
+  }
+  return renderState(blocks)
+}
+
 const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null)
 const dated = (line) => line.match(/^- (\d{6})\b/)?.[1] ?? ''
 // YYMMDD or '': a plain comparison orders them, without the collator localeCompare loads first.

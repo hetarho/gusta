@@ -53,6 +53,24 @@ async function integrateFirst(setup, group) {
   await integrateWork({ ...setup, attempt: attempt.id, verify: checks })
 }
 
+test('prune retains integration locally and remotely even when landed, and retains unlanded session work', async t => {
+  const setup = await withRemote(t)
+  const protectedTree = await sessionCheckout(setup, 'keep')
+  await writeFile(path.join(setup.root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: trunk\n- integration: ${protectedTree.branch}\n- version: off\n- push: true\n`)
+  await commit(setup.root)
+  await git(setup.root, 'push', '-q', 'origin', 'trunk', protectedTree.branch)
+  const pending = await sessionCheckout(setup, 'pending')
+  await writeFile(path.join(pending.tree, 'unlanded.txt'), 'not yet landed')
+  await commit(pending.tree)
+  const result = await vibePrune(setup)
+  assert.ok(result.kept.some(entry => entry.branch === protectedTree.branch && /통합 브랜치/.test(entry.reason)))
+  assert.ok(result.kept.some(entry => entry.branch === pending.branch && /없는 커밋/.test(entry.reason)))
+  await access(protectedTree.tree)
+  await access(pending.tree)
+  await git(setup.root, 'show-ref', '--verify', `refs/heads/${protectedTree.branch}`)
+  await git(setup.bare, 'show-ref', '--verify', `refs/heads/${protectedTree.branch}`)
+})
+
 test('an independent adopted group waits for finish, then releases its checkout without deleting its remote branch', async (t) => {
   const setup = await withRemote(t)
   const external = path.join(setup.temporary, 'external-plan')

@@ -13,14 +13,14 @@ import { yammyDeadline } from './yammy-policy.mjs'
 import { announceAccountSwitch, announceSignIn, announceSignedIn, loopHint } from './loop-control.mjs'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
-import { inspectWork, claimNextWork, commitWorkerWork, submitWork, integrateWork, finishWork, workBoard, syncWork, workInternals } from './work-groups.mjs'
+import { inspectWork, claimNextWork, commitWorkerWork, submitWork, integrateWork, finishWork, workBoard, syncWork, blockArchived, workInternals } from './work-groups.mjs'
 import { claimReview, finishReview, releaseReview, resumeWork } from './work-review.mjs'
 import { launchKey } from './work-launch.mjs'
 import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { turnReporter, reportWorkRun } from './chat-progress.mjs'
-import { workLimits, activeAttempt } from './work-policy.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { workLimits, activeAttempt, archivedTasks, unitTasks } from './work-policy.mjs'
+import { mergeCheckout } from './git-merge.mjs'
 import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
@@ -258,7 +258,7 @@ async function runGroup(options, deps, taken) {
   let interrupted = false
   const abort = new AbortController()
   let heartbeatError = null
-  let snapshot = null, snapshotError = null, finish = null, finishError = null, pruned = null, pruneError = null, published = null
+  let snapshot = null, snapshotError = null, finish = null, joined = false, finishError = null, pruned = null, pruneError = null, published = null
   const decisions = []
   let lastActivity = Date.now()
   let decisionTimedOut = false
@@ -266,8 +266,11 @@ async function runGroup(options, deps, taken) {
   // The run's checkout (the group's planning or adopted session worktree) disappeared under it.
   let targetLost = null
   const lostTarget = async () => { for (const where of new Set([context.cwd, group.path])) if (await access(where).then(() => false, () => true)) return true; return false }
-  const outcomeFor = (board) => interrupted || heartbeatError ? 'interrupted' : board.tasks.length === 0 && !finishError ? 'completed'
-    : board.tasks.every((task) => task.mainSession) && !finishError ? 'main-session' : limitStopped ?? (integrationStalled ? 'needs-attention' : dispatched >= config.maxDispatches ? 'dispatch-limit'
+  // No open task is not the end while a unit is still active: another device may have archived its
+  // task, and the group cannot finish before that unit is released.
+  const settledAll = (board) => !finishError && !board.attempts.some(activeAttempt)
+  const outcomeFor = (board) => interrupted || heartbeatError ? 'interrupted' : settledAll(board) && board.tasks.length === 0 ? 'completed'
+    : settledAll(board) && board.tasks.every((task) => task.mainSession) ? 'main-session' : settledAll(board) && joined ? 'completed' : limitStopped ?? (integrationStalled ? 'needs-attention' : dispatched >= config.maxDispatches ? 'dispatch-limit'
       : decisionTimedOut ? 'decision-wait' : 'needs-attention')
   const recordDecisionWait = async (attempts) => {
     if (JSON.stringify(run.decisionWait?.attempts ?? []) === JSON.stringify(attempts)) return
@@ -370,8 +373,7 @@ async function runGroup(options, deps, taken) {
       if (config.kind === 'builtin') await workInternals.requireClean(workspace)
       // An answered decision changed planning: bring the group branch (SSOT, inbox) in first.
       if (role === 'worker' && current.directive && !CONTINUED.includes(current.directive.kind)) {
-        try { await git(workspace, [...await stateMergeArgs(workspace, context.root), 'merge', '--no-edit', '--quiet', `refs/heads/${group.branch}`]) } catch (error) {
-          await git(workspace, ['merge', '--abort'], [128]).catch(() => {})
+        try { await mergeCheckout(workspace, context.root, ['--no-edit', '--quiet'], `refs/heads/${group.branch}`) } catch (error) {
           fail(`기획 브랜치를 워커 공간에 합치지 못했습니다: ${(error.stderr || error.message).trim().slice(-400)}`)
         }
       }
@@ -670,6 +672,8 @@ async function runGroup(options, deps, taken) {
       for (const job of [...jobs.values()]) if (job.settled) await settle(job)
       if (stopping) break
       if (await lostTarget()) { targetLost ??= { at: now(), error: `${group.path} is missing` }; stop(); break }
+      // An integration or a planning merge may have brought in the archive of another unit's task.
+      await blockArchived(context, group.id)
       let state = await readRuntime(context.root)
       const entries = () => Object.values(state.attempts).filter((entry) => entry.group === group.id)
       const questions = () => entries().filter(entry => entry.status === 'blocked' && entry.decision && !entry.decision.answeredAt)
@@ -826,7 +830,7 @@ async function runGroup(options, deps, taken) {
     if (finalBoard?.ok) progress?.update(finalBoard.summary)
     if (groupVerify.length && !interrupted && !heartbeatError && finalBoard && !finalBoard.tasks.some((task) => !task.st?.startsWith('blocked@') && !task.mainSession) &&
         !finalBoard.attempts.some(activeAttempt)) {
-      try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready } catch (error) {
+      try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready; joined = Boolean(finished.ready?.merged) } catch (error) {
         finishError = error.message
         failures.push({ role: 'finish', error: error.message, details: error.details ?? [] })
       }
@@ -854,9 +858,11 @@ async function runGroup(options, deps, taken) {
   const board = await workBoard(options)
   const status = await inspectWork(options)
   const attempts = status.attempts.filter((entry) => entry.group === group.id)
+  const archived = attempts.filter((entry) => activeAttempt(entry) && entry.reason && archivedTasks(board, unitTasks(entry)).length)
   return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: board.summary,
     ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
-    ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) } : {}),
+    ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) }
+      : archived.length ? { hint: archived.map((entry) => entry.reason).join('\n') } : {}),
     outcome: outcomeFor(board), ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),
     remaining: board.tasks.map(({ id, waitingOn, runtimeStatus, attempt }) => ({ id, waitingOn, runtimeStatus, attempt: attempt?.id ?? null })),
     attempts: attempts.map(({ id, taskId, status, reason }) => ({ id, taskId, status, reason })) }
@@ -871,7 +877,7 @@ export const runnerHealth = (runner, alive = processAlive, at = Date.now()) => r
   : at - Date.parse(runner.heartbeatAt ?? runner.startedAt) > STALE_MS ? 'heartbeat-stale' : 'running'
 const brief = (text) => String(text).slice(0, 300)
 const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(result.error) } : { outcome: result.outcome, dispatched: result.dispatched, summary: result.summary,
-  ...(result.limit ? { limit: result.limit, hint: result.hint } : {}),
+  ...(result.limit ? { limit: result.limit } : {}), ...(result.hint ? { hint: result.hint } : {}),
   ...(result.measurement ? { measurement: result.measurement } : {}), ...(result.published ? { published: result.published } : {}),
   decisions: result.decisions ?? [], failures: result.failures?.length ?? 0, remaining: result.remaining?.length ?? 0,
   errors: Object.fromEntries(['heartbeatError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }

@@ -15,6 +15,10 @@ import { lintSpec } from '../src/spec-lint.mjs'
 import { vibeDesign } from '../src/vibe-design.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
+import { openIntegration } from '../src/integration-gate.mjs'
+import { openClosing } from '../src/integration-closing.mjs'
+import { openIntegrationBranch } from '../src/integration-branch.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
 import { archiveTask, machines, MACHINES_STATE as STATE } from './helpers/vibe-fixture.mjs'
 
 const execute = promisify(execFile)
@@ -671,4 +675,49 @@ test('final publication still supports branch settings without spec documents', 
   const result = await vibePush({ targetRoot: a })
   assert.equal(result.pushed, candidate)
   assert.equal((await execute('git', ['--git-dir', remote, 'rev-parse', 'main'], { encoding: 'utf8' })).stdout.trim(), candidate)
+})
+
+for (const push of [true, false]) test(`status shows the merged work land lacks, who works on it, and the command once nobody does (push ${push})`, async (t) => {
+  const { a, b } = await machines(t)
+  await writeFile(path.join(a, 'spec/SETTINGS.md'), `# SETTINGS\n- land: main\n- push: ${push}\n`)
+  await commitAll(a, 'settings'); await git(a, 'push', '-q', 'origin', 'main'); await git(b, 'pull', '-q', '--ff-only')
+  await openIntegrationBranch(await vibeSession({ targetRoot: a }))
+  const elsewhere = (options = {}) => vibeStatus({ targetRoot: b, ...options })
+  assert.equal((await elsewhere()).mergedWork, undefined)
+  // One session merged a finished task in two commits and ended; another one still works.
+  await git(b, 'switch', '-qc', 'busy')
+  const busy = await openIntegration(await vibeSession({ targetRoot: b })); await busy.register({ tag: 'busy', host: 'machine-b' })
+  await git(a, 'switch', '-qc', 'one')
+  await archiveTask(a, 'T001'); await commitAll(a, 'T001 done')
+  await writeFile(path.join(a, 'more.txt'), 'more\n'); const tip = await commitAll(a, 'more')
+  await git(a, 'push', '-q', 'origin', 'HEAD:refs/heads/main-next')
+  const context = await vibeSession({ targetRoot: a }), store = await openIntegration(context), closing = openClosing(context, store)
+  assert.deepEqual((await closing.endMerged({ tag: 'one' })).value.working.map(({ tag }) => tag), ['busy'])
+  const since = new Date((await git(a, 'log', '-1', '--format=%cI', 'HEAD~1')).stdout.trim()).toISOString()
+  const seen = await elsewhere()
+  assert.deepEqual([seen.mergedWork, seen.attention], [{ branch: 'main-next', tasks: 1, commits: 2, since, sessions: ['busy@machine-b'] }, undefined])
+  // Nobody works and nothing closes it: the owner gets the command first, also in a section without a fetch.
+  await busy.close({ tag: 'busy' })
+  const idle = await elsewhere()
+  assert.equal(Object.keys(idle)[1], 'attention')
+  assert.deepEqual(idle.attention.map(({ kind, branch, tasks, commits, since }) => ({ kind, branch, tasks, commits, since })), [{ kind: 'merged-not-landed', branch: 'main-next', tasks: 1, commits: 2, since }])
+  assert.match(idle.attention[0].commands[0], push ? /^vibe integration finish {4}#/ : /^vibe integration finish --no-push {4}#/)
+  assert.deepEqual((await elsewhere({ section: 'route' })).attention, idle.attention)
+  // A closing that runs is named instead, until its session is quiet.
+  const { gate } = (await closing.closeNow({ tag: 'one' })).value
+  const closed = await elsewhere()
+  assert.deepEqual([closed.mergedWork.closing, closed.attention], [{ owner: 'one', phase: 'preparing' }, undefined])
+  const signalled = async (minutes) => store.transaction((state) => { state.gate.signal = new Date(Date.now() - minutes * 60000).toISOString(); return {} })
+  await signalled(24 * 60)
+  assert.deepEqual((await elsewhere()).attention.map(({ kind }) => kind), ['merged-not-landed'])
+  await signalled(0)
+  // The record says landed: with push false the land of the other device still lacks it.
+  const built = await store.candidate(gate.token); await store.checked(gate.token, [{ ok: true, command: 'full check' }])
+  await signalled(24 * 60)
+  assert.deepEqual((await elsewhere()).attention.map(({ kind }) => kind), ['merged-not-landed'], 'checked, and nobody lands it')
+  const landed = await store.complete({ token: gate.token, candidate: built.gate.candidate }, { localLand: async (entry) => { await git(a, 'update-ref', 'refs/heads/main', entry.landed); return { ok: true } } })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  const after = await elsewhere()
+  assert.deepEqual([after.mergedWork, after.attention], [undefined, undefined])
+  assert.equal(await git(b, 'merge-base', '--is-ancestor', tip, 'origin/main').then(() => true, () => false), push)
 })

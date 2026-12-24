@@ -10,9 +10,19 @@ import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { abStart, abStop } from '../src/vibe-ab.mjs'
 import { vibeIntegration } from '../src/integration-run.mjs'
+import { finishChoices } from '../src/choice-finish.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const act = (targetRoot, action = 'list', group, selected) => choices({ targetRoot, action, id: group?.id, revision: group?.revision, selected })
+
+test('finishing a choice refuses the integration branch before deleting anything', async t => {
+  const { root, temporary } = await fixture(t, 0)
+  const file = path.join(temporary, 'review.json')
+  await writeFile(file, JSON.stringify({ land: 'main', selected: ['one'] }))
+  const ctx = { root, t: english => english, branches: { land: 'main', integration: 'shared-work', coord: 'ledger' }, settings: { values: { 'prune-branches': true } } }
+  await assert.rejects(finishChoices(ctx, { data: { selected: ['one'], options: [{ id: 'one', branch: 'shared-work' }] }, tip: 'tip' }, file), /Keep these copies/)
+  assert.ok(await readFile(file))
+})
 
 async function setup(t, shared = true) {
   const { temporary, root } = await fixture(t, 0)
@@ -140,7 +150,7 @@ test('Yammy choices survive provider and device changes, prepare only reviewed c
   assert.equal(await git(prepared.targetRoot, 'diff', '--name-only', prepared.base), 'second.txt')
   assert.equal(await git(other, 'rev-parse', 'HEAD'), prepared.base)
   await assert.rejects(act(other, 'finish', selected), /passed integration/)
-  const result = await vibeIntegration({ step: 'finish', targetRoot: prepared.targetRoot, tag: prepared.tag, solo: true, noPush: true, verify: ['node --version'] })
+  const result = await vibeIntegration({ step: 'finish', targetRoot: prepared.targetRoot, tag: prepared.tag, noPush: true, verify: ['node --version'] })
   assert.ok(result.verified, JSON.stringify(result))
   await assert.rejects(act(other, 'finish', selected), /destination/)
   await git(other, 'push', 'origin', 'main')
@@ -203,7 +213,7 @@ test('a reviewed run opens one private gallery, restricts HTTP actions and retir
   const [selected] = (await (await post('select', yammy)).json()).groups
   assert.equal((await post('select', yammy)).status, 409)
   const { prepared } = await act(root, 'prepare', selected)
-  const result = await command(prepared.targetRoot, 'vibe', 'integration', 'finish', '--tag', prepared.tag, '--solo', '--verify', 'node --version')
+  const result = await command(prepared.targetRoot, 'vibe', 'integration', 'finish', '--tag', prepared.tag, '--verify', 'node --version')
   assert.ok(result.choices?.cleaned, JSON.stringify(result.choices ?? result))
   assert.deepEqual((await act(root)).groups, [])
   await assert.rejects(readFile(path.join(candidate.targetRoot, 'small.txt')))

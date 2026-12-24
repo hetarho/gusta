@@ -42,17 +42,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | doing@261224.gateflow |
-| T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
-| T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
-| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
-| T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
-| T315 | Fix review findings of T256 | ARCH | - | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
-| T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
-| T318 | Remove the cohort path from finish | ARCH | T317 | todo |
-| T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
+| T315 | Fix review findings of T256 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,8 +57,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T314
 - gusta-implement-task T201 T205
 - gusta-implement-task T315
-- gusta-implement-task T246 T247
-- gusta-implement-task T314
-- gusta-implement-task T248

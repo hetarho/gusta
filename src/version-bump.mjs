@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { isDeepStrictEqual, promisify } from 'node:util'
+import { commitTree, SignError } from './commit-tree.mjs'
 import { git, gitInput, batchShow } from './workspace.mjs'
 import { parseSsot } from './spec-format.mjs'
 
@@ -194,16 +195,9 @@ const gitDeps = (root) => ({
   versionSetAt: async (commit, file, marker) => marker ? (await git(root, ['log', '-1', '--format=%H', `-S${marker}`, commit, '--', file])).trim() || null : null,
 })
 
-// commit-tree is plumbing and ignores commit.gpgsign: a project whose release branch requires signed
-// commits would refuse every bump. The bump is signed (-S, the user's own gpg/ssh setup) when that
-// setting is on. A signature that cannot be made — no key, a locked agent, a prompt nobody answers
-// within SIGN_TIMEOUT_MS — throws SignError: the bump is skipped, the landing is not.
-export const SIGN_TIMEOUT_MS = 60000
-export class SignError extends Error {}
-const signs = async (root) => (await git(root, ['config', '--type=bool', '--get', 'commit.gpgsign'], [1]))?.trim() === 'true'
-
 // One commit on `parent` with `files` replaced, built in a temporary index: HEAD, the index and the
-// working tree stay as they are, and no ref points at the commit until the caller moves one.
+// working tree stay as they are, and no ref points at the commit until the caller moves one. When it
+// cannot be signed (SignError) the bump is skipped, the landing is not.
 async function commitFiles(root, parent, message, files) {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-version-'))
   const index = (args) => execute('git', ['-C', root, ...args], { encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: path.join(temporary, 'index') } })
@@ -216,12 +210,7 @@ async function commitFiles(root, parent, message, files) {
       await index(['update-index', '--cacheinfo', `${mode},${blob},${file}`])
     }
     const tree = (await index(['write-tree'])).stdout.trim()
-    if (!(await signs(root))) return (await git(root, ['commit-tree', tree, '-p', parent, '-m', message])).trim()
-    try {
-      return (await execute('git', ['-C', root, 'commit-tree', '-S', tree, '-p', parent, '-m', message], { encoding: 'utf8', timeout: SIGN_TIMEOUT_MS })).stdout.trim()
-    } catch (error) {
-      throw new SignError(`${error.killed ? `signing timed out after ${SIGN_TIMEOUT_MS / 1000}s: ` : ''}${`${error.stderr || error.message}`.trim().slice(-500)}`)
-    }
+    return await commitTree(root, tree, [parent], message)
   } finally { await rm(temporary, { recursive: true, force: true }) }
 }
 

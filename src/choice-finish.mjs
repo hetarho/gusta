@@ -35,6 +35,9 @@ export async function finishChoices(ctx, { data, ref, tip, local }, file) {
   if (!review || !tip || review.land !== branches.land || !branches.land ||
       JSON.stringify(review.selected) !== JSON.stringify(data.selected)) fail(missing)
   if (!ctx.settings.values['prune-branches']) fail(t('Cleanup is disabled in project settings.', '프로젝트에서 자동 정리를 껐습니다.'))
+  const items = data.options.filter(o => data.selected.includes(o.id))
+  const protectedBranches = [branches.land, branches.integration, branches.deploy, branches.plan, branches.coord, branches.coord + '-integration']
+  if (items.some(o => protectedBranches.includes(o.branch))) fail(missing)
   const store = await openIntegration(ctx)
   const result = await store.read()
   const gate = result.state?.history?.find(g => g.phase === 'landed' && g.land === branches.land &&
@@ -47,9 +50,6 @@ export async function finishChoices(ctx, { data, ref, tip, local }, file) {
     target = dest
   }
   if (!await contains(root, gate.candidate, target)) fail(missing)
-  const items = data.options.filter(o => data.selected.includes(o.id))
-  const protectedBranches = [branches.land, branches.deploy, branches.plan, branches.coord, branches.coord + '-integration']
-  if (items.some(o => protectedBranches.includes(o.branch))) fail(missing)
   if (data.shared) {
     const head = await runRemote(ctx, ['ls-remote', '--symref', remote, 'HEAD'])
     if (items.some(o => head.includes('ref: refs/heads/' + o.branch + '\tHEAD'))) fail(missing)

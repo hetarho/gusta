@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readTaskBoard } from './task-board.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
-import { startWork, claimNextWork, recoverWork, workInternals } from './work-groups.mjs'
+import { startWork, claimNextWork, recoverWork, blockArchived, workInternals } from './work-groups.mjs'
 import { claimReview, resumeWork } from './work-review.mjs'
 import { activeAttempt, unitTasks, overlaps, scopedBoard } from './work-policy.mjs'
 import { planUnits, mainSessionTasks } from './task-graph.mjs'
@@ -70,6 +70,7 @@ async function refusedUnit(group) {
 // Integration and the group finish are mechanical, so no session spends a model turn on
 // them: the first session that looks starts them as a detached CLI process.
 async function kickGate(context, options, id) {
+  await blockArchived(context, id)
   const state = await readRuntime(context.root)
   const group = groupOf(state, id)
   await reap(options, group)
@@ -109,6 +110,13 @@ async function kickGate(context, options, id) {
   })
 }
 
+// The end of a group that merged into the integration branch, or null. Tasks open on its branch now
+// came in with the others' work and are not this group's to take.
+async function mergedEnd(context, group) {
+  const ready = group.ready?.merged ? await groupReadiness(context, group) : null
+  return ready?.current ? { state: 'complete', verified: null, ready, integration: group.integration, branch: group.branch } : null
+}
+
 // complete: nothing left · stalled: only a person can unblock it · waiting: in-flight work
 // can still open something. Liveness of other sessions is unknown, so --wait stays bounded.
 async function outlook(context, id, owner) {
@@ -129,6 +137,8 @@ async function outlook(context, id, owner) {
   const deciding = live.filter((entry) => entry.status === 'blocked' && entry.decision && !entry.decision.answeredAt)
   if (!moving.length && deciding.length && group.coordinator) return { state: 'waiting', reason: 'decision', deciding: deciding.map((entry) => ({ attempt: entry.id, tasks: unitTasks(entry), question: entry.decision.question })) }
   const blocked = live.filter((entry) => entry.status === 'blocked' || unprepared(entry)).map((entry) => ({ attempt: entry.id, tasks: unitTasks(entry), owner: entry.owner, reason: entry.reason ?? null, ...(unprepared(entry) ? { prepareFailure: entry.prepareFailure } : {}) }))
+  const joined = open.length && !live.length ? await mergedEnd(context, group) : null
+  if (joined) return joined
   if (!open.length && !live.length) {
     const verified = await groupVerification(context, group)
     const ready = await groupReadiness(context, group)
@@ -165,7 +175,7 @@ const UNATTENDED = {
   'main-session': '묶음에서 할 일은 끝났다. 남은 explore 태스크와 후속은 시작 대화가 vibe loop --tasks <목록>으로 새 단위 세션에 맡기고 완료를 기다린다.',
   blocked: 'attempt.reason을 확인한다. 직접 고칠 수 있으면 고친 뒤 work update --attempt <id> --status doing으로 재개해 다시 submit한다. 기획 결정이 필요하면 결정 요청(question·options·recommendation)을 세션 임시 폴더의 JSON에 써서 work update --attempt <id> --status blocked --reason <요약> --decision-file <path>로 남기고 work next를 다시 호출한다 — 기다리지 않는다.',
   decide: `attempt.decision에 답한다(조정자). 기획 공간에서 recommendation으로 gusta-update-ssot를 진행해 커밋하고(잠정), 질문·선택·대안을 보고서와 결정함에 남긴다 — 결정함은 기획 공간에서 ${INBOX('decided')}. 그 뒤 work update --attempt <id> --status doing --note <적용한 결정과 SSOT rev>로 재개한다. 과금·데이터 삭제·개인정보·보안이면 정하지 않고 ${INBOX('parked')}로 남긴 뒤 work release --attempt <id> --reason parked. 그리고 work next를 다시 호출한다.`,
-  complete: `묶음 구현이 끝났다. ready가 있으면 전체 검수는 아직 통과한 것이 아니다. 중첩 묶음은 소유 세션의 작업 브랜치에 합치고 그 세션의 다른 작업을 잇는다. 소유 세션 전체가 끝났을 때만 vibe integration finish --tag <session tag> --target <session root>로 공유 통합을 요청하고 waiting/AC/CI 상태와 후보를 보고한다. verified가 있는 이전 프로토콜 결과도 vibe push를 통해 공유 관문을 거친다. land-unset이면 ${INBOX('parked')}로 남긴다.`,
+  complete: `묶음 구현이 끝났다. ready.merged가 있으면 통합 브랜치에 합쳐졌고 마지막에 끝나는 세션이 검사해 반영한다 — 기다리지 않고 보고한다. ready가 있으면 전체 검수는 아직 통과한 것이 아니다. 중첩 묶음은 소유 세션의 작업 브랜치에 합치고 그 세션의 다른 작업을 잇는다. 소유 세션 전체가 끝났을 때만 vibe integration finish --tag <session tag> --target <session root>로 공유 통합을 요청하고 waiting/AC/CI 상태와 후보를 보고한다. verified가 있는 이전 프로토콜 결과도 vibe push를 통해 공유 관문을 거친다. land-unset이면 ${INBOX('parked')}로 남긴다.`,
   stalled: `사람만 풀 수 있는 원인이다. 원인을 보고서와 결정함에 남기고(${INBOX('parked')}) 묶음 밖의 다른 일로 간다 — 기다리지 않는다.`,
   // No subagent here: the CLI, not the running model, picks the tool, model and permissions of a
   // delegated session (gusta-start §3).
@@ -182,7 +192,7 @@ const INSTRUCTION = {
   wait: 'work next를 다시 호출한다. 통합·검증은 CLI가 백그라운드에서 진행한다.',
   'needs-reviewer': '이 세션의 제출물만 남아 있어 독립 리뷰어가 필요하다. 다른 세션을 열어 같은 요청을 하게 하거나, 새 컨텍스트의 서브에이전트에서 다른 owner로 gusta-review-task를 실행한 뒤 work next를 다시 호출한다.',
   // Land moves only from the shared fixed candidate (CLAUDE.md principle 12): a finished group never pushes to land itself.
-  complete: '남은 일이 없다. 중첩 묶음은 소유 세션의 작업 브랜치에 합치고 그 세션의 다른 작업을 잇는다. 소유 세션 전체가 끝났을 때만 vibe integration finish --tag <session tag> --target <session root>로 공유 통합을 요청하고 후보·waiting/AC/CI 상태를 보고한다. land가 정해지지 않았으면(land-unset) gusta-init으로 먼저 정한다.',
+  complete: '남은 일이 없다. ready.merged가 있으면 통합 브랜치에 합쳐졌고 마지막에 끝나는 세션이 검사해 반영한다. 중첩 묶음은 소유 세션의 작업 브랜치에 합치고 그 세션의 다른 작업을 잇는다. 소유 세션 전체가 끝났을 때만 vibe integration finish --tag <session tag> --target <session root>로 공유 통합을 요청하고 후보·waiting/AC/CI 상태를 보고한다. land가 정해지지 않았으면(land-unset) gusta-init으로 먼저 정한다.',
   stalled: 'blocked·finishFailure 원인을 사용자에게 보고하고 멈춘다. 해결되면 work next를 다시 호출한다.',
   decide: 'attempt.decision(question·options·recommendation)을 사용자에게 선택지형으로 묻고, 기획 공간에서 gusta-update-ssot로 반영해 커밋한 뒤 work update --attempt <id> --status doing --note <적용한 결정과 SSOT rev>로 재개한다.',
   'main-session': '묶음에서 할 일은 끝났다. 남은 tasks는 explore 태스크와 그 후속이라 메인 세션에서 단독으로(gusta-implement-task) 진행한다.',
@@ -213,6 +223,8 @@ async function nextAction(context, options) {
   // Reviews unblock the pipeline, so an idle session reviews before it takes new work.
   const review = await claimReview({ ...options, attempt: undefined })
   if (!review.idle) return { action: 'review', review }
+  const ended = await mergedEnd(context, group)
+  if (ended) return { action: ended.state, ...ended, final: true }
   const claimed = await claimNextWork(options)
   if (!claimed.idle) return { action: 'implement', attempt: claimed }
   const view = await outlook(context, options.work, options.owner)

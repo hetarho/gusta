@@ -1,66 +1,25 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises'
-import os from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { vibePush } from './helpers/unit-policy.mjs'
-import { promisify } from 'node:util'
 import { startWork, claimWork, claimNextWork, submitWork, integrateWork, workBoard, workBrief, updateWork, syncWork } from '../src/work-groups.mjs'
 import { finishWork } from './helpers/group-unit-policy.mjs'
+import { finishWork as finishShared } from '../src/work-groups.mjs'
+import { finalizeIntegration, mergeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
+import { openIntegration } from '../src/integration-gate.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
+import { publishWork } from '../src/work-remote.mjs'
+import { pullWork } from '../src/work-pull.mjs'
+import { vibePrune } from '../src/prune.mjs'
+import { mergeCheckout } from '../src/git-merge.mjs'
 import { nextWork } from '../src/work-wait.mjs'
 import { claimReview, finishReview, resumeWork } from '../src/work-review.mjs'
+import { inspectWork } from '../src/work-status.mjs'
 import { vibeStatus, vibeClaim } from '../src/vibe.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
-
-const execute = promisify(execFile)
-const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8' })
-const commit = async (cwd, message = 'change') => {
-  await git(cwd, 'add', '-A')
-  await git(cwd, 'commit', '-q', '-m', message)
-  return (await git(cwd, 'rev-parse', 'HEAD')).stdout.trim()
-}
-const always = 'node -e "0"'
-
-const taskFile = (id, { dep = '-', touches = '-', explore = '', acceptance = '- [ ] result exists' } = {}) =>
-  `# ${id} example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:${dep} | touches:${touches}${explore ? ` | explore:${explore}` : ''}\n\n## goal\nimplement ${id}\n\n## acceptance\n${acceptance}\n\n## impl notes\n- keep contracts\n\n## result\n`
-
-// tasks: [{ id, title, ...taskFile options }]
-async function fixture(t, tasks) {
-  const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-landing-')))
-  t.after(() => rm(temporary, { recursive: true, force: true }))
-  const root = path.join(temporary, 'repo')
-  await mkdir(path.join(root, 'spec/tasks'), { recursive: true })
-  await mkdir(path.join(root, 'spec/ssot'), { recursive: true })
-  await git(temporary, 'init', '-q', '-b', 'trunk', root)
-  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'], ['core.hooksPath', path.join(temporary, 'no-hooks')]]) await git(root, 'config', key, value)
-  const rows = tasks.map((task) => `| ${task.id} | ${task.title} | ARCH | ${task.dep ?? '-'} | todo |`).join('\n')
-  await writeFile(path.join(root, 'spec/FORMAT.md'), '# FORMAT\n')
-  await writeFile(path.join(root, 'spec/STATE.md'), `# STATE\n\n## cfg\n- level: expert\n- lang: ko\n- docs: en\n- push: trunk\n\n## ssot\n| id | rev | tasked | pending | [?] |\n|---|---|---|---|---|\n| ARCH | 1 | 1 | - | 0 |\n\n## tasks\n| id | title | ssot | dep | st |\n|---|---|---|---|---|\n${rows}\n\n## next\n- gusta-implement-task\n\n## log\n- 261012 gusta-create-task ARCH\n`)
-  await writeFile(path.join(root, 'spec/ssot/ARCH.md'), '# ARCH architecture\n> r1 | architecture\n\n## decisions\n- ARCH-1 [o] runtime: node\n  - only LTS releases\n- ARCH-2 [o] tests: node --test\n\n## chg\n- r1 260924 initial\n')
-  for (const task of tasks) await writeFile(path.join(root, `spec/tasks/${task.id}.${task.title}.md`), taskFile(task.id, task))
-  await commit(root, 'spec')
-  return { temporary, root, targetRoot: root }
-}
-
-async function implement(attempt, files = { 'one.txt': 'result\n' }) {
-  const name = (await execute('ls', [path.join(attempt.workspace, 'spec/tasks')], { encoding: 'utf8' })).stdout.split('\n').find((entry) => entry.startsWith(`${attempt.taskId}.`))
-  const file = path.join(attempt.workspace, 'spec/tasks', name)
-  const content = await readFile(file, 'utf8')
-  if (!content.includes('- outcome:')) await writeFile(file, content.replaceAll('- [ ]', '- [v]') + '- outcome: implemented\n- at: -\n- verified: pending submit\n- limits: -\n')
-  for (const [relative, value] of Object.entries(files)) {
-    await mkdir(path.dirname(path.join(attempt.workspace, relative)), { recursive: true })
-    await writeFile(path.join(attempt.workspace, relative), value)
-  }
-  return commit(attempt.workspace, `implement ${attempt.taskId}`)
-}
-
-async function approve(setup, attempt) {
-  const review = await claimReview({ ...setup, work: attempt.group, attempt: attempt.id, owner: 'reviewer' })
-  assert.ok(review.id, JSON.stringify(review))
-  return finishReview({ ...setup, review: review.id, result: { verdict: 'approved', summary: 'reviewed', findings: [] } })
-}
+import { execute, git, commit, always, fixture, implement, approve } from './helpers/landing-fixture.mjs'
 
 test('explore 태스크와 그 후속은 배정하지 않고, 묶음은 그 둘을 남긴 채 main-session으로 끝난다', async (t) => {
   const setup = await fixture(t, [{ id: 'T001', title: 'first' }, { id: 'T002', title: 'calibrate', explore: '2h', acceptance: '- [ ] bands measured\n- [ ] exit: record the table and finish' }, { id: 'T003', title: 'after', dep: 'T002' }])
@@ -260,4 +219,207 @@ test('조정 브랜치를 쓸 수 없어도 통합과 브리핑은 끝나고, �
   assert.match(integrated.coordination.error, /다른 용도로 있습니다/)
   assert.equal((await git(setup.root, 'rev-parse', 'gusta')).stdout.trim(), code)
   assert.equal((await nextWork({ ...setup, work: group.id, owner: 'a' })).action, 'complete')
+})
+
+test('발행 브랜치가 그룹이 아카이브한 태스크를 열린 채 실어 와도 통합은 아카이브만 남긴다', async (t) => {
+  const setup = await fixture(t, [{ id: 'T001', title: 'first' }, { id: 'T002', title: 'second' }])
+  const remote = path.join(setup.temporary, 'remote.git')
+  await execute('git', ['init', '-q', '--bare', '-b', 'trunk', remote])
+  await git(setup.root, 'remote', 'add', 'origin', remote)
+  await git(setup.root, 'push', '-q', 'origin', 'trunk')
+  const group = await startWork({ ...setup, name: 'feature', verify: [always], push: 'trunk' })
+  const first = await claimWork({ ...setup, work: group.id, task: 'T001' })
+  await implement(first)
+  await submitWork({ ...setup, attempt: first.id })
+  await approve(setup, first)
+  const archived = (await integrateWork({ ...setup, attempt: first.id })).integratedCommit
+  // Planning published from before the work was done replaces the push branch: T001 is open there.
+  const other = path.join(setup.temporary, 'other')
+  await execute('git', ['clone', '-q', remote, other])
+  for (const [key, value] of [['user.name', 'Other'], ['user.email', 'other@example.com'], ['commit.gpgsign', 'false']]) await git(other, 'config', key, value)
+  const open = path.join(other, 'spec/tasks/T001.first.md')
+  await writeFile(open, (await readFile(open, 'utf8')).replace('- keep contracts\n', '- keep contracts\n- published again\n'))
+  await commit(other, 'planning published again')
+  await git(other, 'push', '-q', 'origin', `+HEAD:refs/heads/${group.branch}`)
+  const second = await claimWork({ ...setup, work: group.id, task: 'T002' })
+  await implement(second, { 'two.txt': 'second\n' })
+  await submitWork({ ...setup, attempt: second.id })
+  await approve(setup, second)
+  const both = await integrateWork({ ...setup, attempt: second.id })
+  assert.equal(both.status, 'integrated')
+  const tree = async (ref, ...args) => (await git(setup.root, ...args, ref)).stdout
+  assert.deepEqual((await tree(both.integratedCommit, 'ls-tree', '-r', '--name-only')).split('\n').filter((file) => file.startsWith('spec/tasks/')),
+    ['spec/tasks/done/T001.first.md', 'spec/tasks/done/T002.second.md'])
+  assert.equal(await tree(`${both.integratedCommit}:spec/tasks/done/T001.first.md`, 'show'), await tree(`${archived}:spec/tasks/done/T001.first.md`, 'show'))
+  assert.doesNotMatch(await tree(`${both.integratedCommit}:spec/STATE.md`, 'show'), /^\| T001 \|/m)
+})
+
+test('발행 브랜치와 실제로 충돌하면 통합은 거절하고 기획 공간은 그대로다', async (t) => {
+  const setup = await fixture(t, [{ id: 'T001', title: 'first' }, { id: 'T002', title: 'second' }])
+  const remote = path.join(setup.temporary, 'remote.git')
+  await execute('git', ['init', '-q', '--bare', '-b', 'trunk', remote])
+  await git(setup.root, 'remote', 'add', 'origin', remote)
+  await git(setup.root, 'push', '-q', 'origin', 'trunk')
+  const group = await startWork({ ...setup, name: 'feature', verify: [always], push: 'trunk' })
+  const first = await claimWork({ ...setup, work: group.id, task: 'T001' })
+  await implement(first)
+  await submitWork({ ...setup, attempt: first.id })
+  await approve(setup, first)
+  await integrateWork({ ...setup, attempt: first.id })
+  // The push branch is replaced from the old base and adds the same file the group now holds.
+  const other = path.join(setup.temporary, 'other')
+  await execute('git', ['clone', '-q', remote, other])
+  for (const [key, value] of [['user.name', 'Other'], ['user.email', 'other@example.com'], ['commit.gpgsign', 'false']]) await git(other, 'config', key, value)
+  await writeFile(path.join(other, 'one.txt'), 'other\n')
+  await commit(other, 'other result')
+  await git(other, 'push', '-q', 'origin', `+HEAD:refs/heads/${group.branch}`)
+  const second = await claimWork({ ...setup, work: group.id, task: 'T002' })
+  await implement(second, { 'two.txt': 'second\n' })
+  await submitWork({ ...setup, attempt: second.id })
+  await approve(setup, second)
+  const head = (await git(group.path, 'rev-parse', 'HEAD')).stdout.trim()
+  await assert.rejects(integrateWork({ ...setup, attempt: second.id }), (error) => error.details.some((line) => /합치다 충돌했습니다/.test(line)))
+  assert.equal((await git(group.path, 'rev-parse', 'HEAD')).stdout.trim(), head)
+  assert.equal((await git(group.path, 'status', '--porcelain', '--untracked-files=no')).stdout, '')
+})
+
+test('같은 파일을 쓴 두 단위: 둘째의 통합 거절과 자동 수정 요청이 충돌 파일을 말한다', async (t) => {
+  const setup = await fixture(t, [{ id: 'T001', title: 'first' }, { id: 'T002', title: 'second' }])
+  const group = await startWork({ ...setup, name: 'feature', verify: [always] })
+  const first = await claimWork({ ...setup, work: group.id, task: 'T001' })
+  const second = await claimWork({ ...setup, work: group.id, task: 'T002' })
+  for (const [attempt, text] of [[first, 'first\n'], [second, 'second\n']]) {
+    await implement(attempt, { 'shared.txt': text })
+    await submitWork({ ...setup, attempt: attempt.id })
+  }
+  await approve(setup, first)
+  await integrateWork({ ...setup, attempt: first.id })
+  await approve(setup, second)
+  const head = (await git(group.path, 'rev-parse', 'HEAD')).stdout.trim()
+  const named = (error) => error.details.includes('충돌 파일: shared.txt') && error.details.some((line) => /합치지 못했습니다.*merge해 해결/.test(line))
+  await assert.rejects(integrateWork({ ...setup, attempt: second.id }), named)
+  await assert.rejects(integrateWork({ ...setup, attempt: second.id, autoCorrect: true }), named)
+  const after = (await inspectWork(setup)).attempts.find((entry) => entry.id === second.id)
+  assert.equal(after.status, 'changes_requested')
+  assert.match(after.review.findings[0].message, /충돌 파일: shared\.txt/)
+  assert.equal((await git(group.path, 'rev-parse', 'HEAD')).stdout.trim(), head)
+})
+
+// A project whose sessions share trunk-next on a remote. ran(): the full check (B) and the group's own
+// command (G), in the order they ran.
+async function sharedProject(t, tasks) {
+  const setup = await fixture(t, tasks), { root, temporary } = setup, log = path.join(temporary, 'ran'), remote = path.join(temporary, 'remote.git')
+  const mark = (letter) => `node -e "require('fs').appendFileSync('${log}', '${letter}')"`
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: trunk\n- push: true\n- version: off\n')
+  const arch = path.join(root, 'spec/ssot/ARCH.md')
+  await writeFile(arch, (await readFile(arch, 'utf8')).replace('- ARCH-2 [o] tests: node --test\n', `- ARCH-2 [o] Verification\n  - task: \`node --version\`\n  - batch: \`${mark('B')}\`\n`))
+  await commit(root, 'verification')
+  await execute('git', ['init', '-q', '--bare', '-b', 'trunk', remote])
+  await git(root, 'remote', 'add', 'origin', remote); await git(root, 'push', '-q', 'origin', 'trunk')
+  const at = async (ref) => (await execute('git', ['--git-dir', remote, 'rev-parse', ref], { encoding: 'utf8' })).stdout.trim()
+  const participants = async (targetRoot = root) => Object.values((await (await openIntegration(await vibeSession({ targetRoot }))).read()).state.participants)
+  return { ...setup, setup: { root, targetRoot: root }, remote, groupVerify: [mark('G')], at, participants, ran: () => readFile(log, 'utf8').catch(() => ''),
+    has: (ref, sha) => execute('git', ['--git-dir', remote, 'merge-base', '--is-ancestor', sha, ref]).then(() => true, () => false),
+    unlanded: async () => (await vibeStatus({ targetRoot: root, tag: 'zz99', fetch: false })).unlanded.map((row) => row.id) }
+}
+async function deliverUnit(setup, group, task, files) {
+  const attempt = await claimWork({ ...setup, work: group.id, task })
+  await implement(attempt, files)
+  await submitWork({ ...setup, attempt: attempt.id })
+  await approve(setup, attempt)
+  return integrateWork({ ...setup, attempt: attempt.id })
+}
+// Another session merges a file and a task it has only planned.
+async function planElsewhere(session, id, files) {
+  const state = path.join(session.root, 'spec/STATE.md'), source = path.join(session.root, 'spec/tasks/T001.first.md')
+  await writeFile(state, (await readFile(state, 'utf8')).replace('\n\n## next', `\n| ${id} | later | ARCH | - | todo |\n\n## next`))
+  await writeFile(path.join(session.root, `spec/tasks/${id}.later.md`), (await readFile(source, 'utf8')).replaceAll('T001', id))
+  for (const [file, text] of Object.entries(files)) await writeFile(path.join(session.root, file), text)
+  await commit(session.root, `plan ${id}`)
+  const merged = await mergeIntegration({ targetRoot: session.root, tag: session.tag })
+  assert.equal(merged.ok, true, JSON.stringify(merged))
+}
+
+test('a finished group merges and ends while another session works; the last closing runs its command, lands it and lets it go', async (t) => {
+  const project = await sharedProject(t, [{ id: 'T001', title: 'first' }]), { setup, root, temporary } = project
+  const other = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'other001' })
+  await writeFile(path.join(other.root, 'early.txt'), 'early\n'); await commit(other.root, 'early work')
+  assert.equal((await mergeIntegration({ targetRoot: other.root, tag: 'other001' })).ok, true)
+  // The group starts from what is merged, not from the land branch of the checkout that opens it.
+  const group = await startWork({ ...setup, name: 'feature', verify: [always], groupVerify: project.groupVerify })
+  assert.deepEqual([group.baseCommit, group.integrationBranch.name, await readFile(path.join(group.path, 'early.txt'), 'utf8')], [await project.at('trunk-next'), 'trunk-next', 'early\n'])
+  const integrated = await deliverUnit(setup, group, 'T001', { 'one.txt': 'one\n' })
+  assert.equal(await project.has('trunk-next', integrated.integratedCommit), false)
+  await planElsewhere(other, 'T009', { 'later.txt': 'later\n' })
+
+  const finished = await finishShared({ ...setup, work: group.id })
+  assert.deepEqual([finished.verified, finished.integration.reason, finished.integration.working.map(({ tag }) => tag), finished.ready.merged], [undefined, 'merged', ['other001'], await project.at('trunk-next')], JSON.stringify(finished))
+  assert.equal(await project.has('trunk-next', integrated.integratedCommit), true)
+  assert.equal(await project.ran(), '')
+  const recorded = (await inspectWork(setup)).groups.find(({ id }) => id === group.id)
+  assert.deepEqual([recorded.integration.reason, recorded.integration.merged], ['merged', finished.ready.merged])
+  // T009 came in with the other session's work: the group has ended and does not take it.
+  for (const owner of ['a', 'b']) assert.deepEqual(await nextWork({ ...setup, work: group.id, owner }).then(({ action, ready }) => [action, ready.merged]), ['complete', finished.ready.merged])
+
+  // On another device the ended group is no session at work either.
+  assert.equal((await publishWork({ ...setup, work: group.id })).pushed, true)
+  const clone = path.join(temporary, 'clone')
+  await execute('git', ['clone', '-q', project.remote, clone])
+  for (const [key, value] of [['user.name', 'Other'], ['user.email', 'other@example.com'], ['commit.gpgsign', 'false']]) await git(clone, 'config', key, value)
+  await pullWork({ targetRoot: clone, work: group.id })
+  assert.deepEqual((await project.participants()).map(({ tag, status }) => [tag, status]).sort(), [[group.integrationTag, 'paused'], ['other001', 'working']].sort())
+
+  // Until land holds it the task stays held and the group stays.
+  assert.deepEqual(await project.unlanded(), ['T001'])
+  const early = await vibePrune({ targetRoot: root })
+  assert.deepEqual(early.closed, [])
+  assert.match(early.kept.find((entry) => entry.work === group.id).reason, /trunk에 아직/)
+  const closing = await finalizeIntegration({ targetRoot: other.root, tag: 'other001' })
+  assert.ok(closing.verified && closing.landed, JSON.stringify(closing))
+  assert.deepEqual([...await project.ran()].sort(), ['B', 'G'])
+  assert.equal(await project.has('trunk', finished.ready.merged), true)
+  assert.deepEqual(await project.unlanded(), [])
+  const swept = await vibePrune({ targetRoot: root })
+  assert.deepEqual(swept.closed, [group.id], JSON.stringify(swept.kept))
+  assert.ok(swept.pruned.includes(group.branch) && swept.pruned.includes(`origin/${group.branch}`), JSON.stringify(swept))
+})
+
+test('a group that ends last closes: the full check and its command run once and it lands', async (t) => {
+  const project = await sharedProject(t, [{ id: 'T001', title: 'first' }]), { setup } = project
+  const group = await startWork({ ...setup, name: 'feature', verify: [always], groupVerify: project.groupVerify })
+  await deliverUnit(setup, group, 'T001', { 'one.txt': 'one\n' })
+  const finished = await finishShared({ ...setup, work: group.id })
+  assert.equal(finished.verified?.commit, await project.at('trunk'), JSON.stringify(finished))
+  assert.deepEqual([...await project.ran()].sort(), ['B', 'G'])
+  assert.equal((await nextWork({ ...setup, work: group.id, owner: 'a' })).action, 'complete')
+  assert.deepEqual((await vibePrune(setup)).closed, [group.id])
+})
+
+test('a group that conflicts stays unmerged; once resolved it finishes although open tasks of others came along', async (t) => {
+  const project = await sharedProject(t, [{ id: 'T001', title: 'first' }]), { setup } = project
+  const other = await openSessionWorkspace({ targetRoot: setup.root, kind: 'start', tag: 'other001' })
+  const group = await startWork({ ...setup, name: 'feature', verify: [always] })
+  await deliverUnit(setup, group, 'T001', { 'same.txt': 'group\n' })
+  await planElsewhere(other, 'T009', { 'same.txt': 'other\n' })
+  const refused = await finishShared({ ...setup, work: group.id })
+  assert.deepEqual([refused.integration.reason, refused.integration.conflicts, refused.ready.merged], ['conflict', ['same.txt'], undefined], JSON.stringify(refused))
+  await git(group.path, 'fetch', '-q', 'origin')
+  await assert.rejects(mergeCheckout(group.path, (await vibeSession({ targetRoot: group.path })).runtime, ['--no-edit'], 'origin/trunk-next', { keepConflicts: true }))
+  await writeFile(path.join(group.path, 'same.txt'), 'both\n')
+  await commit(group.path, 'resolve')
+  const finished = await finishShared({ ...setup, work: group.id })
+  assert.deepEqual([finished.integration.reason, finished.ready.merged], ['merged', await project.at('trunk-next')], JSON.stringify(finished))
+})
+
+test('a group of a session hands its command to that session and is no second participant', async (t) => {
+  const project = await sharedProject(t, [{ id: 'T001', title: 'first' }])
+  const session = await openSessionWorkspace({ targetRoot: project.root, kind: 'start', tag: 'owner001' }), setup = { targetRoot: session.root }
+  const group = await startWork({ ...setup, name: 'feature', workspace: 'current', verify: [always], groupVerify: project.groupVerify })
+  await deliverUnit(setup, group, 'T001', { 'one.txt': 'one\n' })
+  const finished = await finishShared({ ...setup, work: group.id })
+  assert.deepEqual([finished.integration.reason, await project.ran()], ['owning-session-working', ''])
+  assert.deepEqual((await project.participants()).map(({ tag, status }) => [tag, status]), [['owner001', 'working']])
+  const closing = await finalizeIntegration({ ...setup, tag: 'owner001' })
+  assert.ok(closing.verified && closing.landed, JSON.stringify(closing))
+  assert.deepEqual([[...await project.ran()].sort(), (await project.participants()).length], [['B', 'G'], 1])
 })

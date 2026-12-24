@@ -57,8 +57,8 @@ export async function coordFor(context, injected = {}) {
   const { coord: branch, coordPush: push } = context.branches
   // A name the settings give to code is refused before any branch exists; a branch that already
   // holds code under this name is refused by the store itself.
-  const code = [context.branches.land, context.branches.deploy, context.branches.plan].filter(Boolean)
-  if (code.includes(branch)) fail(`조정 브랜치 이름 ${branch}은(는) land·deploy·plan 브랜치와 같습니다. spec/SETTINGS.md coord를 다른 이름으로 고치세요(/gusta config).`, code)
+  const code = [context.branches.land, context.branches.integration, context.branches.deploy, context.branches.plan].filter(Boolean)
+  if (code.includes(branch)) fail(`조정 브랜치 이름 ${branch}은(는) land·deploy·plan 브랜치와 같습니다 (integration 포함). spec/SETTINGS.md coord를 다른 이름으로 고치세요(/gusta config).`, code)
   const file = context.yammy ? path.join(context.runtime, 'yammy', branch, RECORD) : path.join(context.runtime, RECORD)
   const record = (await readJSON(file)) ?? {}
   const open = (name) => openCoord({ cwd: context.root, branch: name, push, remote: context.remote, record: file }, injected.coord)

@@ -219,7 +219,9 @@ export async function pullWork(options = {}) {
   }, { history: false })
   await git(root, ['update-ref', seenRef(id), theirs.state])
   // Like work start: a group no session on this device owns takes part in the shared integration itself.
-  const integration = mine || merged.ownerSession ? null
+  // One that has merged and has no unit in progress has ended: here too it must not count as working.
+  const ended = merged.ready?.merged && !units.some((unit) => unit.live)
+  const integration = mine || merged.ownerSession || ended ? null
     : await (async () => (await openIntegration(await vibeSession({ targetRoot: merged.path }))).register({ tag: merged.integrationTag, verificationCommands: merged.verify?.group ?? [] }))().then(() => null, (error) => ({ error: error.message }))
   const failed = [...(prepared && !prepared.ok ? [{ path: merged.path, prepare: prepared }] : []), ...built.filter((unit) => unit.placed.prepare && !unit.placed.prepare.ok).map((unit) => ({ path: unit.placed.workspace, prepare: unit.placed.prepare }))]
   const state = await readRuntime(context.root)

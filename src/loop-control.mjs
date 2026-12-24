@@ -116,7 +116,7 @@ export const NOTIFY_CAP = 10
 // usage-limit: every allowed tool is at a usage limit past the work window (the run names tools and
 // reset times in its own hint). needs-login: the tools left failed sign-in.
 // gate-failed: the final gate failed and its repair is a queued task for a unit of the next run
-// (gate-failed-again: the repaired code failed it once more — the owner's now).
+// (gate-failed-again: the closing ended without a landing — the owner's now).
 // No hint asks its reader to repair, merge or continue anything itself: work belongs to a unit session.
 export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요',
   'usage-limit': 'AI 도구 사용량 한도 — 리셋 시각 뒤 다시 실행하세요', 'needs-login': 'agents의 도구에 로그인한 뒤(gusta agents로 확인) 다시 실행하세요',
@@ -126,7 +126,7 @@ export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 �
   design: '이 checkout에 디자인이 열려 있어 실행을 멈췄습니다 — /gusta design-mode로 디자인을 마친 뒤 다시 실행하세요',
   'session-moved': '다른 기기가 같은 tag의 작업을 이어 갔습니다 — 이 기기가 커밋한 작업은 작업 브랜치로 올렸고 제출하지 않았습니다. 어느 기기에서 이어 갈지 사용자에게 확인하세요',
   'gate-failed': '최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요',
-  'gate-failed-again': '수리 단위 세션 뒤에도 최종 관문이 다시 실패했습니다 — 보고서의 실패 명령·로그를 사용자에게 보고하세요',
+  'gate-failed-again': '최종 관문이 실패한 채 마감이 반영 없이 끝났습니다 — 보고서의 실패 명령·로그를 사용자에게 보고하세요',
   'land-conflict': '그사이 land에 반영된 변경과 충돌했고, 호스트가 띄운 병합 단위 세션 한 번으로 풀리지 않았습니다 — landConflict의 충돌 파일을 사용자에게 보고하세요' }
 export const loopHint = (reason) => LOOP_HINTS[reason] ?? null
 
@@ -163,6 +163,7 @@ const listed = (items = []) => `${items.slice(0, 8).join(' ')}${items.length > 8
 // (the shared gate's result, null when nothing was submitted) · specErrors (count) · ci (last CI
 // result) · externalWaits · secretLeak · agentChecks (required acceptance not passed) · reviews
 // (asked for and parked or not run).
+const mergedOnly = (landing) => Boolean(landing?.ok && landing.merged && !landing.landed && !landing.waiting && !landing.pending)
 export function objectiveBlockers(facts = {}) {
   const blockers = [], add = (term, detail) => blockers.push(detail ? `${term}: ${detail}` : term)
   if (facts.running) add('running')
@@ -180,8 +181,8 @@ export function objectiveBlockers(facts = {}) {
   if (facts.gate === null) add('gate-unknown')
   else if (facts.gate?.failedCommit || facts.gate?.pendingRepairTasks?.length) add('gate', facts.gate.pendingRepairTasks?.length ? `repair ${listed(facts.gate.pendingRepairTasks)}` : `failed on ${String(facts.gate.failedCommit).slice(0, 12)}`)
   const landing = facts.integration
-  if (landing?.heldSession || landing?.held) add('integration', 'agent-checks-held')
-  else if (landing && (landing.ok !== true || landing.waiting || landing.pending || landing.verified === false || !landing.landed)) add('integration', landing.reason ?? 'not verified')
+  // Merged and not last: the session that ends last lands it, and nothing is left for this one.
+  if (landing && !mergedOnly(landing) && (landing.ok !== true || landing.waiting || landing.pending || landing.verified === false || !landing.landed)) add('integration', landing.reason ?? 'not verified')
   if (!Number.isSafeInteger(facts.specErrors)) add('spec-unknown')
   else if (facts.specErrors) add('spec', `${facts.specErrors} error(s)`)
   if (facts.ci && (facts.ci.ok !== true || !['success', 'neutral', 'skipped'].includes(facts.ci.outcome))) add('ci', facts.ci.outcome ?? 'failed')
@@ -227,12 +228,13 @@ const STOPPED = {
   'spec-repair-unavailable': () => 'a spec repair that another session holds blocks the queue and this run may not take it: the owner lets that session finish or releases it' }
 const LANDING = {
   'waiting-agent': (landing) => `the landing waits on required acceptance nobody has observed on candidate ${landing.gate?.candidate ?? '-'}: the report's landing waits line and vibe integration pending list the checks and the owner's commands`,
-  'agent-checks-held': () => 'the session is held out of the landing for required acceptance nobody observed: the report\'s landing waits line and vibe integration pending list the checks and the owner\'s commands',
   'land-unset': () => 'SETTINGS land is unset, so the work stays on the session branch and nothing landed: the owner sets the branch strategy with /gusta init',
   'waiting-publication': () => 'the candidate is verified and waits for a publication this run may not make: the owner pushes it or allows the push',
   'session-head-unpublished': () => 'the work branch is not on the remote. Keep the session checkout, check remote access and retry integration ready from that checkout',
+  'remote-unreachable': (landing) => `the remote did not answer, so the finished work is not merged or not landed. It is on the session branch ${landing.branch ?? '-'} of this device: when the remote answers, run vibe integration finish in that worktree`,
+  conflict: (landing) => `the last merge conflicts with ${landing.from ?? 'the integration branch'} (${listed(landing.conflicts ?? [])}): the work is on the session branch, and the owner has it merged there before vibe integration finish`,
   'waiting-pr': (landing) => `the candidate is verified and waits for its pull request to merge${landing.pr ? ` (${landing.pr})` : ''}: the owner merges it`,
-  'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' again after one repair unit' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
+  'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' and the closing ended without a landing' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
 export function loopContinuation(facts = {}) {
   const { reason = null, running = false, remainingMs = 0, remainingUnits = 0, deadline = null, pendingRepairTasks = [], rerunTasks = [], blocking = [] } = facts
   const stop = facts.stopReason ?? reason, roomMs = facts.roomMs ?? remainingMs
@@ -245,7 +247,7 @@ export function loopContinuation(facts = {}) {
 
   // A stop someone asked for, then a reason only the owner moves on from, come before any rerun.
   for (const why of [stop, reason, facts.secretLeak ? 'secret-leak' : null]) if (Object.hasOwn(STOPPED, why)) return user(STOPPED[why](facts))
-  if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', 'none: the requested scope is complete — report the result to the user')
+  if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', `none: the requested scope is complete — report the result to the user${mergedOnly(facts.integration) ? `. Not on land yet: ${said(facts.integration.nextAction)}` : ''}`)
   const room = !hardStop && remainingUnits > 0 && roomMs > 0
   if (reason === 'usage-limit') {
     const reset = facts.limit?.resetAt ? Date.parse(facts.limit.resetAt) : NaN
@@ -254,7 +256,6 @@ export function loopContinuation(facts = {}) {
     return { ...user(`every available AI tool is at a usage limit${Number.isFinite(reset) ? ` until ${new Date(reset).toISOString()}` : ''}. The owner can request a new run after the reset`),
       ...(facts.command && room && reset < until ? { after: { at: new Date(reset).toISOString(), until: new Date(until).toISOString(), command: facts.command } } : {}) }
   }
-  if (facts.integration?.heldSession) return user(LANDING['agent-checks-held']())
   if (reason === 'gate-failed' && facts.gateRepair?.again) return user(LANDING['integration-failed'](facts.integration ?? {}, facts))
   if (rerunTasks.length) {
     if (room) return run(`run the command and wait: the host starts a fresh unit for the queued repair ${listed(rerunTasks)} and re-checks at its close`)
@@ -263,7 +264,7 @@ export function loopContinuation(facts = {}) {
   if (reason === 'gate-failed') return user(LANDING['integration-failed'](facts.integration ?? {}, facts))
   if (reason === 'integration-waiting') {
     const landing = facts.integration ?? {}
-    return user(LANDING[landing.reason]?.(landing, facts) ?? `the landing did not finish (${landing.reason ?? 'unknown'}): it waits on other sessions or shared records. The owner checks vibe status for details`)
+    return user(LANDING[landing.reason]?.(landing, facts) ?? `the landing did not finish (${landing.reason ?? 'unknown'}): ${landing.nextAction ?? landing.error ? said(landing.nextAction ?? landing.error) : 'the owner checks vibe status for details'}`)
   }
   if (reason === 'failed') return user(`the run failed${facts.error ? ` (${said(facts.error)})` : ''}: the owner checks the loop logs before restarting`)
   if (CLEAN_ENDS.includes(reason)) return user(`the run ended (${reason}) with its objective not complete — ${blocking.join(', ') || 'missing completion evidence'}. The owner reviews these items before the next run`)
@@ -349,8 +350,10 @@ export function finishedSummary(state, now = {}) {
     : { pushed: false, reason: last?.reason ?? (last?.landed ? 'local' : status === 'stopped' ? 'not-attempted' : status), ...(last?.landed ? { landed: last.landed, target: last.target ?? null } : {}) }
   const ciUnchecked = (state.batches ?? []).filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => ({ commit: entry.ci.commit ?? null, url: entry.ci.checkUrl ?? null }))
   const hint = state.hint ?? loopHint(state.reason)
+  // Merged into the integration branch, and not on land yet: who still works there.
+  const landing = mergedOnly(state.integration) ? { branch: state.integration.branch ?? null, commit: state.integration.merged, working: (state.integration.working ?? []).map(({ tag, host }) => `${tag}@${host}`) } : null
   return { level: status === 'failed' ? 'failure' : waiting.length || ciUnchecked.length || hint ? 'attention' : 'info', status, reason: state.reason ?? null, ...(hint ? { hint } : {}), ...(state.error ? { error: state.error } : {}),
-    units: state.units ?? 0, judgment: capped(waiting), parked: waiting.filter((item) => item.kind === 'parked').length, push, ...(ciUnchecked.length ? { ciUnchecked } : {}), report: state.report ?? null,
+    units: state.units ?? 0, judgment: capped(waiting), parked: waiting.filter((item) => item.kind === 'parked').length, push, ...(landing ? { merged: landing } : {}), ...(ciUnchecked.length ? { ciUnchecked } : {}), report: state.report ?? null,
     ...(state.sessionBranch ? { sessionBranch: state.sessionBranch } : {}),
     ...(state.measurement ? { measurement: state.measurement } : {}),
     ...(state.gate ? { verification: state.gate } : {}), ...(state.continuation ? { objectiveComplete: state.continuation.objectiveComplete === true, continuation: state.continuation } : {}),

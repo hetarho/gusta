@@ -32,13 +32,13 @@ Claude Code의 `/` 메뉴와 Codex의 `$` 목록에는 두 진입점만 보입�
 | 스킬 | `/gusta`가 고르는 때 | 역할 | 하는 일 | 산출물 |
 | --- | --- | --- | --- | --- |
 | `gusta-sketch` | 만들기·요구사항·기능을 대화로 바꾸기, 새 프로젝트, "시안 보여줘", "여러 안으로 비교", `<slug>` 이어 가기 | 기획 진행자 | 대화로 아이디어를 구체화하는 네 단계(어느 것이든 건너뛸 수 있음): 1 아이디어(해석표로 넓히고 좁힘) → 2 시각화(프로젝트 UI 컴포넌트로 그린 와이어프레임 여러 장에서 남길 안 고르기) → 3 프로토타입(코드 변형을 포트마다 띄워 하나 고르기, 고른 것은 참고 브랜치로) → 4 문서화(내부 스킬로 ARCH·SSOT·태스크, 기획 브랜치에 push). 질문하고 멈출 때와 단계를 마칠 때마다 ideation 문서·와이어프레임을 저장해 다른 기기에서 멈춘 자리부터 이어 감. 제품 코드는 고치지 않음 | `spec/ssot/`·`spec/tasks/`·`spec/ideation/`(남긴 와이어프레임 포함), 참고 브랜치 `sketch/<slug>`, 기획 브랜치의 spec 커밋 |
-| `gusta-start` | 인자 없음·남은 작업·이어서 구현, `T###`, 시간 한도, 작은 수정, 묻지 않고 끝낼 구체적 변경, inbox 정리, 배포 | 시작 대화(맡기고 판단) | 다른 세션·기기 진행 확인 → 실행 정보를 보여 주고 묻지 않고 `vibe loop` 시작 → 단위마다 새 세션이 구현하고 태스크별 커밋(변경 요청이면 첫 단위가 SSOT·태스크부터) → 최종 관문(전체 검증 뒤 SETTINGS land로 반영 한 번) → 영수증을 판단해 보고. 시작 대화는 구현·기획·수리를 하지 않음. 실행 중 판단은 결정함·보고서. 실행할 작업이 없으면 이유 보고 | 조정 브랜치의 세션 행·결정함, `spec/reports/` |
-| `gusta-design-mode` | 떠 있는 화면을 보며 다듬기 | 디자인 진행자 | 이 checkout만 디자인 중으로 표시하고 말하는 대로 코드만 즉시 수정(테스트·커밋·push 없음, 멈출 때마다 미커밋 편집을 원격 스냅샷으로 남겨 다른 기기에서 이어 감) → 디자인 끝이면 영향 검사 후 커밋 하나·SSOT 반영·공동 통합. 커밋·push 전엔 항상 디자인이 끝났는지 묻는다 | checkout 로컬 디자인 상태, 디자인 커밋 |
+| `gusta-start` | 인자 없음·남은 작업·이어서 구현, `T###`, 시간 한도, 작은 수정, 묻지 않고 끝낼 구체적 변경, inbox 정리, 배포 | 시작 대화(맡기고 판단) | 다른 세션·기기 진행 확인 → 실행 정보를 보여 주고 묻지 않고 `vibe loop` 시작 → 단위마다 새 세션이 구현하고 태스크별 커밋(변경 요청이면 첫 단위가 SSOT·태스크부터) → 통합 브랜치에 병합, 마지막 세션이면 마감(전체 검사 뒤 SETTINGS land로 반영) → 영수증을 판단해 보고. 시작 대화는 구현·기획·수리를 하지 않음. 실행 중 판단은 결정함·보고서. 실행할 작업이 없으면 이유 보고 | 조정 브랜치의 세션 행·결정함, `spec/reports/` |
+| `gusta-design-mode` | 떠 있는 화면을 보며 다듬기 | 디자인 진행자 | 이 checkout만 디자인 중으로 표시하고 말하는 대로 코드만 즉시 수정(테스트·커밋·push 없음, 멈출 때마다 미커밋 편집을 원격 스냅샷으로 남겨 다른 기기에서 이어 감) → 디자인 끝이면 영향 검사 후 커밋 하나·SSOT 반영·통합 브랜치에 병합. 커밋·push 전엔 항상 디자인이 끝났는지 묻는다 | checkout 로컬 디자인 상태, 디자인 커밋 |
 | `gusta-review-code` | 코드 점검·리팩토링할 곳 찾기 | 리뷰어 | 코드를 ARCH 컨벤션·개발 관점에서 점검해 우선순위 붙은 리팩토링 finding을 제안, 사용자가 채택(채택분은 `/gusta sketch`가 태스크로) | `spec/review/<slug>.md` |
 | `gusta-doc-review` | SSOT 정리 | 편집자 | 기존 SSOT를 의미 보존 원칙 아래 정리 — 복합 결정 분해, 과거 흔적·중복 제거. 정책이 바뀌어야 하는 문제는 `gusta-update-ssot`로 넘김 | 다듬어진 `spec/ssot/*.md` (rev 불변) |
 | `gusta-create-narrative` | spec을 이야기로 읽기 | 작가 | spec 전체를 사람이 읽기 좋은 한국어 이야기로 엮음 | `spec/NARRATIVE.md` |
 | `gusta-improve` | 측정해서 고르는 큰 리팩터링·개선 | 큰 개선 진행자 | 대상(지시, 없으면 `vibe observe show`·보류 review finding·parked) → 가설 2~3개와 모델 없이 재는 지표로 거르기 → 기준선+가설 변형 worktree → 같은 작업을 번갈아 반복 실행(`vibe ab bench`) → 비교표, 고른 안은 review 문서에 근거와 함께 → gusta-sketch 태스크화 | review 문서 + 측정 수치 |
-| `gusta-yammy` → `gusta-self-improve` | “알아서 해줘”·자율 개선 | 개선 조정자 | 탐색·구현·독립 검토를 예산 안에서 반복하고 사용자가 고른 안만 공동 검수에 제출 | `yammy/<tag>/<번호>` 원격 작업 사본·검토 근거 |
+| `gusta-yammy` → `gusta-self-improve` | “알아서 해줘”·자율 개선 | 개선 조정자 | 탐색·구현·독립 검토를 예산 안에서 반복하고 사용자가 고른 안만 통합 브랜치에 병합 | `yammy/<tag>/<번호>` 원격 작업 사본·검토 근거 |
 | `gusta-self-improve-remote` | 알아서 찾아 고치기 — PR | 개선 조정자 | 실행 기록·코드·업무 흐름에서 문제 발견 → 제한된 측정·구현 → 별도 세션 검토 → PR. 큰 변화는 사람 판단 | 기존 review/task/report + 개선 PR |
 | `gusta-create-toolkit` | 툴킷 만들기 | 툴킷 저작자 | 이 프로젝트의 시행착오(`toolkit harvest`)를 교훈 기록으로 정리해 사용자가 고른 것만, 처음 하는 세션이 헤매지 않을 태스크 템플릿으로 새로 씀. lint → 패키지만 받은 새 세션의 읽기 → verify로 확인. 이 프로젝트는 읽기만 함(공통 규칙 없음) | 툴킷 패키지 폴더(`toolkit.json`·템플릿·files) |
 | `gusta-init` | 첫 설정 | 설정 인터뷰 | 브랜치 전략(개발 브랜치를 운영하는지 — land·병합 방식·push·배포 브랜치·기획 브랜치), 자동 버전 관리, CLAUDE.md·AGENTS.md의 gusta 안내 블록 중 미정인 것만 묻고 저장. 다른 스킬도 미정이면 먼저 이리로 보냄 | `spec/SETTINGS.md` |
@@ -54,7 +54,7 @@ Claude Code의 `/` 메뉴와 Codex의 `$` 목록에는 두 진입점만 보입�
 | sketch 4단계(새 도메인) | `gusta-create-ssot` | 기획자 | 해석표·남긴 와이어프레임·고른 프로토타입을 도메인 SSOT로 — 거기서 정하지 못한 공백만 기획 인터뷰 | `spec/ssot/<ID>.md` |
 | sketch·`vibe loop` 기획 단위·design-mode·doc-review 보류 | `gusta-update-ssot` | 기획자 | 기획 변경 반영 — rev+1, 변경 로그, 파급 표시 | 갱신된 SSOT + STATE pending |
 | sketch 4단계·`vibe loop` 기획 단위 | `gusta-create-task` | 엔지니어 | SSOT 변경분(pending)과 채택된 리뷰 finding을 개발 인터뷰와 함께 태스크로 분해(dep·lane·검증 포함, 프로토타입을 쓰는 태스크는 `ref:`에 참고 브랜치) | `spec/tasks/T###.md` |
-| `vibe loop` 단위·작업 묶음 워커 | `gusta-implement-task` | 엔지니어 | 태스크 선점(`vibe task start`) → 구현(`ref:` 참고 브랜치는 diff만 참고) → 검증(커밋 직전 영향 단위 테스트·빠른 검사 한 번. 빌드·전체 스위트·CI는 최종 관문, E2E는 실행하지 않음) → done(`vibe task done`이 보관·STATE 갱신) | 코드 + 갱신된 태스크/STATE |
+| `vibe loop` 단위·작업 묶음 워커 | `gusta-implement-task` | 엔지니어 | 태스크 선점(`vibe task start`) → 구현(`ref:` 참고 브랜치는 diff만 참고) → 검증(커밋 직전 영향 단위 테스트·빠른 검사 한 번. 빌드·전체 스위트는 마감, CI는 반영 뒤, E2E는 실행하지 않음) → done(`vibe task done`이 보관·STATE 갱신) | 코드 + 갱신된 태스크/STATE |
 | 작업 묶음 | `gusta-review-task` | 리뷰어 | 제출 커밋 검토 → 승인 또는 수정 요청 | 커밋·상위 기준에 고정된 리뷰 기록 |
 | start(병렬 조건) | `gusta-manage-work` | 작업 조정자 | 상위 브랜치·태스크 worktree 배정 → 검증·통합 → 정리 | 작업 묶음 + 공유 실행 기록 |
 
@@ -174,7 +174,7 @@ gusta vibe ab run compare --all --prompt-dir approaches --share a:c:src/normaliz
 규칙·동작 변경을 바로 구현해 달라고 하면 **요청 실행**입니다. 시작 대화는 요청 해석(바꿀 도메인·결정, 추천안으로 채울 공백)을 실행 정보와 함께 보여 주고 요청을 loop에 넘깁니다(`--request-file`). 첫 단위 세션이 gusta-update-ssot(새 도메인이면 gusta-create-ssot)와 gusta-create-task로 SSOT·태스크를 만들거나 고쳐 기획 브랜치에 올리고, 이어지는 단위가 그 태스크(와 그것이 기다리는 미완료 선행 태스크)만 구현합니다. 요청에 적은 것은 사용자 결정으로 그대로 반영하고, 요청이 정하지 않은 공백만 추천안으로 정해 결정함에 남깁니다. 과금·데이터 삭제·개인정보·보안 정책은 요청에 적은 것만 반영하고 나머지는 주차합니다. 물어 가며 정하거나 화면·동작을 보고 골라야 할 기획은 `/gusta sketch`가 낫습니다.
 
 1. `vibe status`로 다른 worktree·다른 기기에서 진행 중인 세션(조정 브랜치의 세션 행 — 브랜치·커밋과 그 커밋이 아직 push 안 됐는지, `wip/<tag>` 스냅샷)을 확인합니다. 남이 잡았거나 끝내고 아직 land에 들어가지 않은 태스크는 건너뜁니다 — 가로채지 않습니다.
-2. **실행 정보를 한 번 보여 주고 바로 시작합니다**: 대상 태스크(인자로 준 범위), dep 순서와 병렬 여부(작업 묶음이면 lane), 마감·예약 시간, 검증 단계(태스크 단계·최종 관문 명령), 반영 설정(SETTINGS land·land-via·push), 다른 세션·기기의 진행과 건너뛸 태스크, 결정함 미확인 수, 완료 알림 연결 여부. 질문이 아니므로 답을 기다리지 않습니다. 반영 대상도 묻지 않습니다(land 미정이면 현재 브랜치에 커밋만 하고 결정함에 남깁니다 — 정하는 것은 `/gusta init`).
+2. **실행 정보를 한 번 보여 주고 바로 시작합니다**: 대상 태스크(인자로 준 범위), dep 순서와 병렬 여부(작업 묶음이면 lane), 마감·예약 시간, 검증 단계(태스크 단계·마감의 전체 검사 명령), 반영 설정(SETTINGS land·land-via·push), 다른 세션·기기의 진행과 건너뛸 태스크, 결정함 미확인 수, 완료 알림 연결 여부. 질문이 아니므로 답을 기다리지 않습니다. 반영 대상도 묻지 않습니다(land 미정이면 현재 브랜치에 커밋만 하고 결정함에 남깁니다 — 정하는 것은 `/gusta init`).
 3. 멈추는 경우는 한 줄로 끝냅니다.
    - 기획 브랜치에 더 최근의 태스크 변경이 보이면(`planAhead`) 전용 작업 공간에서 `vibe plan-sync` 후 상태를 다시 봅니다. 요청도 실행할 태스크도 없으면 남은 기획·막힌 이유를 알립니다(미룬 구상·태스크로 안 쪼갠 SSOT 변경·채택된 review가 있으면 그 목록도). 여기서 기획·태스크를 만들지 않습니다.
    - 이 checkout이 디자인 중이면 `/gusta design-mode`로 마감한 뒤 다시 실행하라고 안내합니다.
@@ -182,16 +182,16 @@ gusta vibe ab run compare --all --prompt-dir approaches --share a:c:src/normaliz
 4. 시작 대화는 `vibe loop --dry-run --json`이 돌려주는 `launch`대로 loop를 시작하고 기다립니다. `launch.command`가 이번 실행의 loop 명령 줄이고 `launch.wait`가 기다리는 방법입니다: 하네스에 완료 알림을 주는 백그라운드 도구가 있으면 그것으로, 없으면 blocking 호출 한 번으로 기다립니다. sleep하며 반복 조회하지 않습니다.
 5. [`vibe loop`](autopilot.md#오래-맡기기--vibe-loop) 호스트가 실행 전 점검(`vibe preflight`: 디자인 중 여부·작업 트리·lint·검증 명령·절전 방지, push가 켜져 있으면 push 권한·CI 접근, 작업 묶음이면 헤드리스 워커의 명령 실행 권한 실측)을 하고, 태스크를 dep 순서로 단위 세션에 맡깁니다. 단위 세션이 gusta-implement-task로 구현합니다. 독립 줄기가 충분히 클 때만 [작업 묶음](parallel-work.md)으로 병렬 처리합니다.
 6. 실행 중 판단은 묻지 않고 추천안으로 정해 결정함·보고서에 남깁니다. 구현이 기획·기술 판단으로 막히면 호스트가 그 태스크를 풀 기획 단위(gusta-update-ssot + gusta-create-task)를 새 세션으로 돌려 해소하고 재개합니다 — 요청 실행이 아니면 새 기능의 기획은 하지 않습니다. 권한 확인 창도 질문이라 창이 뜰 만한 명령은 실행하지 않고 주차합니다.
-7. 단위 세션은 태스크마다 커밋합니다. 보고서는 태스크 3개(기본)·기획 조각 소진·세션 끝에 갱신하고, 전체 검증과 반영은 세션 끝에 한 번입니다([검증과 push](branching.md#검증과-push)). 원격이 있으면 기본적으로 ready 제출과 마감 보고 커밋을 작업 브랜치에 보존합니다. 선점은 SETTINGS push와 무관하게 조정 브랜치에서 합니다(`vibe task start` — 다른 세션이 잡았으면 거절되고 다른 태스크로 갑니다). 시작 대화가 `vibe task start`를 부르면 거절되고 `vibe loop --tag <tag> --json`을 안내받습니다. 1시간 넘는 작업은 `wip/<tag>`로 스냅샷합니다(원격에는 SETTINGS push가 켜져 있을 때만 올라갑니다).
+7. 단위 세션은 태스크마다 커밋합니다. 보고서는 태스크 3개(기본)·기획 조각 소진·세션 끝에 갱신하고, 태스크 경계마다 통합 브랜치에 병합하고, 전체 검사와 land 반영은 마지막 세션의 마감에서 한 번 합니다([통합 브랜치](branching.md#통합-브랜치)). 원격이 있으면 기본적으로 마감 보고 커밋을 작업 브랜치에 보존합니다. 선점은 SETTINGS push와 무관하게 조정 브랜치에서 합니다(`vibe task start` — 다른 세션이 잡았으면 거절되고 다른 태스크로 갑니다). 시작 대화가 `vibe task start`를 부르면 거절되고 `vibe loop --tag <tag> --json`을 안내받습니다. 1시간 넘는 작업은 `wip/<tag>`로 스냅샷합니다(원격에는 SETTINGS push가 켜져 있을 때만 올라갑니다).
 8. loop가 끝나면 시작 대화는 영수증을 판단해 보고합니다. `objectiveComplete`는 요청한 범위가 막힘 없이 끝났는지를 CLI가 계산한 값이고, `continuation`이 다음 할 일을 말합니다.
 
 | `continuation.kind` | 시작 대화가 하는 일 |
 | --- | --- |
 | `done` | 요청한 범위가 끝났습니다. 결과를 사용자에게 보고합니다 |
-| `run` | `continuation.command` 한 줄을 그대로 실행하고 다시 기다립니다. 새 단위 세션이 할 일이 남은 경우입니다: 대기 중인 수리 태스크, 리셋된 사용량 한도, 호스트가 다시 시도할 수 있는 보류된 관문 |
+| `run` | `continuation.command` 한 줄을 그대로 실행하고 다시 기다립니다. 새 단위 세션이 할 일이 남은 경우입니다: 대기 중인 수리 태스크, 리셋된 사용량 한도, 호스트가 다시 시도할 수 있는 보류된 마감 |
 | `user` | `continuation.next`가 말하는, 사람이 할 일을 사용자에게 보고합니다 |
 
-수리도 맡깁니다. 최종 관문이 실패하면 호스트가 실패한 명령을 담은 수리 태스크 하나를 대기열에 넣고 `kind: run`으로 끝내며, 다음 실행의 단위 세션이 고친 뒤 관문을 다시 돕니다. land와 충돌하면 호스트가 띄운 병합 단위 세션이 land를 세션 worktree에 merge해 풉니다(rebase 없음). 같은 관문이 두 번 실패하거나 병합 단위가 풀지 못하면 `kind: user`로 끝납니다. 시작 대화가 직접 병합하거나 실패한 관문을 고치는 경로는 없습니다.
+수리도 맡깁니다. 전체 검사가 실패하면 호스트가 실패한 명령을 담은 수리 태스크 하나를 대기열에 넣고 `kind: run`으로 끝내며, 다음 실행의 단위 세션이 고친 뒤 검사를 다시 돌립니다. land와 충돌하면 호스트가 띄운 병합 단위 세션이 세션 worktree에서 merge해 풉니다(rebase 없음). 수리를 두 번 이어 해도 실패가 줄지 않거나 병합 단위가 풀지 못하면 `kind: user`로 끝납니다. 시작 대화가 직접 병합하거나 실패한 검사를 고치는 경로는 없습니다. 멈춘 마감에서 할 일은 [마감](branching.md#마감)에 있습니다.
 
 | 결정 지점 | 실행 중 처리 |
 | --- | --- |
@@ -218,7 +218,7 @@ gusta vibe ab run compare --all --prompt-dir approaches --share a:c:src/normaliz
 1. `vibe design start`로 이 checkout이 디자인 중임을 표시합니다. land 같은 보호 브랜치에 있으면 미커밋 변경을 가진 채 `design/<tag>`로 옮겨 갑니다. 이 상태는 checkout의 Git 디렉터리에만 저장되고 STATE에는 쓰지 않으므로, 기획 커밋·plan-push를 타고 다른 worktree로 퍼지지 않습니다. 개발 서버(hot reload)를 띄워 두고 결과를 실시간으로 봅니다.
 2. 디자인하는 동안에는 테스트·e2e·typecheck·커밋·push를 하지 않습니다. 그 checkout에서는 `vibe push`가 거절되고, `/gusta start`의 preflight는 실패하며 `vibe loop`는 멈춥니다. 다른 worktree의 작업은 영향을 받지 않습니다. 지시를 반영하고 멈출 때마다 `vibe design save`가 작업 트리(미추적 파일 포함)를 커밋 없이 스냅샷해 원격의 `refs/gusta/design/<tag>`에 올립니다(SETTINGS `session-push` — 브랜치가 아니라서 브랜치 CI가 돌지 않습니다). 다른 기기에서는 `vibe design start --tag <tag>`가 같은 브랜치·같은 미커밋 편집·디자인 중 상태를 받아 옵니다. tag를 몰라도 됩니다 — 새로 시작하려는 `start`가 원격에 멈춰 있는 내 디자인을 알려 주고 거절합니다(별개의 디자인이면 `--new`). 다른 기기가 이어 간 디자인은 덮어쓰지 않고 거절하며, 마지막 저장 그대로인 checkout은 `start`가 원격 것을 따라갑니다. 원격이 없거나 `session-push`가 꺼져 있으면 이 기기에만 남고 결과가 그렇게 말합니다.
 3. 커밋·push가 필요해지면(직접 요청, 다른 스킬로 전환, 마감) 어떤 스킬이든 먼저 **"디자인 끝났나요?"** 를 묻습니다.
-4. 디자인이 끝나면 `vibe design verify`로 ARCH task의 영향 검사·빠른 검사를 미커밋 작업 트리에서 돌립니다(batch·CI는 디자인 커밋 뒤 공동 통합과 CI로 미룸, 같은 트리는 캐시). E2E는 디자인 마감에서도 실행하지 않습니다. 디자인 때문에 바뀐 기대값은 테스트를 고치고, 깨진 기능은 코드를 고칩니다. 검사가 하나도 돌지 않았으면 통과가 아닙니다(`no-task-checks`와 바뀐 파일 목록). 통과하면 `vibe design end`(원격 스냅샷을 끝난 디자인으로 표시 — 커밋이 원격에 닿기 전의 사본으로 일주일 남음) 후 디자인·테스트 수정을 커밋 하나로 남기고 `vibe log`에 `design <area>: <what>` 한 줄을 씁니다. SSOT와 어긋난 변경은 반영 전에 gusta-update-ssot로 문서를 맞춥니다. 반영은 `vibe integration finish`로 하고(요청했거나 SETTINGS land·push가 정해 둔 경우), push 없이 병합만 원하면 `--no-push`로 검수 뒤 로컬 land에만 반영합니다 — land에 직접 merge하지 않습니다.
+4. 디자인이 끝나면 `vibe design verify`로 ARCH task의 영향 검사·빠른 검사를 미커밋 작업 트리에서 돌립니다(batch·CI는 디자인 커밋 뒤 마감과 CI로 미룸, 같은 트리는 캐시). E2E는 디자인 마감에서도 실행하지 않습니다. 디자인 때문에 바뀐 기대값은 테스트를 고치고, 깨진 기능은 코드를 고칩니다. 검사가 하나도 돌지 않았으면 통과가 아닙니다(`no-task-checks`와 바뀐 파일 목록). 통과하면 `vibe design end`(원격 스냅샷을 끝난 디자인으로 표시 — 커밋이 원격에 닿기 전의 사본으로 일주일 남음) 후 디자인·테스트 수정을 커밋 하나로 남기고 `vibe log`에 `design <area>: <what>` 한 줄을 씁니다. SSOT와 어긋난 변경은 반영 전에 gusta-update-ssot로 문서를 맞춥니다. 반영은 `vibe integration finish`로 하고(요청했거나 SETTINGS land·push가 정해 둔 경우), 원격이 있고 `land-via: merge`, `push: false`(기본값)이면 `--no-push`를 붙여야 마감의 검수 뒤 이 기기의 land에 반영됩니다. `push: true`에서 붙이면 로컬 land에만 반영하고 원격 push는 보류합니다 — land에 직접 merge하지 않습니다.
 
 ## `/gusta`로 부르기
 

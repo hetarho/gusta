@@ -8,7 +8,7 @@ import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
 
 import { vibeBeat } from '../src/vibe.mjs'
 import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
-import { closeTasks, taskRow, updateTaskNext } from '../src/state-doc.mjs'
+import { closeTasks, dropDoneTasks, reopenTasks, taskRow, updateTaskNext } from '../src/state-doc.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { withSt } from '../src/task-doc.mjs'
@@ -221,6 +221,26 @@ test('updateTaskNext drops a closed task from an execution list with trailing or
   // prose and a nested handoff are not plain execution lists
   const kept = ['- gusta-implement-task T001 after the review ', '- gusta-implement-task T001 ', '  - keep the saved reproduction']
   assert.deepEqual(updateTaskNext(kept, ['T001']), kept)
+})
+
+const board = (rows, next) => `# STATE\n\n## tasks\n| id | title | ssot | dep | st |\n|---|---|---|---|---|\n${rows.map((id) => `| ${id} | a | ARCH | - | todo |\n`).join('')}\n## next\n${next.map((line) => `${line}\n`).join('')}`
+
+test('dropDoneTasks clears rows and next of done tasks, and leaves a STATE without them as it is', () => {
+  const none = '- no runnable task: resolve blocked, parked or deps'
+  assert.equal(dropDoneTasks(board(['T001', 'T002'], ['- gusta-implement-task T002 T001']), ['T002']), board(['T001'], ['- gusta-implement-task T001']))
+  // the row went already and only the line is left
+  assert.equal(dropDoneTasks(board(['T001'], ['- gusta-implement-task T002', none]), ['T002']), board(['T001'], [none]))
+  assert.equal(dropDoneTasks(board([], ['- gusta-implement-task T002']), ['T002']), board([], ['- no runnable task: plan next with gusta-sketch']))
+  const other = `${board(['T001'], [none])}\n\n`
+  assert.equal(dropDoneTasks(other, ['T002']), other)
+})
+
+test('reopenTasks undoes a close exactly and keeps the planning written with it', () => {
+  const before = board(['T001', 'T002', 'T003'], ['- gusta-implement-task T002 T001', '- ask the owner'])
+  const close = (text) => closeTasks(text, ['T002'], { next: (lines) => updateTaskNext(lines, ['T002'], ['- gusta-implement-task T001 T003']) }).text
+  assert.equal(reopenTasks(close(before), before, ['T002']), before)
+  const planned = close(before).replace('\n\n## next\n', '\n| T004 | a | ARCH | - | todo |\n\n## next\n- gusta-implement-task T004\n- a new note\n').replace('- ask the owner\n', '')
+  assert.equal(reopenTasks(planned, before, ['T002']), board(['T001', 'T002', 'T003', 'T004'], ['- gusta-implement-task T004', '- gusta-implement-task T002 T001', '- a new note']))
 })
 
 test('done refuses at and limits placeholders unless --at replaces at', async (t) => {

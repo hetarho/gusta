@@ -27,6 +27,8 @@ export const SETTINGS = {
     note: 'true = when work ends, delete the branches, worktrees and wip refs the CLI created once their work is merged, and sketch/* reference branches once only done tasks cite them; false = keep them' },
   land: { default: '?', required: true, ...branchOr('?', 'current'),
     note: 'branch finished work lands on (gusta-start session end, gusta-self-improve-remote, work groups); current = stay on the branch the work was done on' },
+  integration: { default: 'auto', ...branchOr('auto'),
+    note: 'branch every session starts from and merges finished work into; auto = <land>-next; none while land names no branch' },
   'land-via': { default: 'merge', ...oneOf('merge', 'pr'),
     note: 'merge = merge into land (on the remote when push is true); pr = push the work branch and open a PR into land' },
   push: { default: false, ...oneOf(true, false),
@@ -57,8 +59,6 @@ export const SETTINGS = {
     note: 'coordination branch: an orphan branch holding SESSIONS.md alone (running sessions and their claims, inbox, log, finished tasks not landed yet); the CLI reads and writes it with Git plumbing — never check it out, merge it or use it for code' },
   'coord-push': { default: true, ...oneOf(true, false),
     note: 'true = with a remote, push the coordination branch at every event (claim, release, inbox, task done, landed, checkpoint, session start and end) so other machines see work that is not pushed yet; false = this clone only, the remote is neither fetched nor pushed' },
-  'agent-check-expiry': { default: 'exclude', ...oneOf('exclude', 'hold'),
-    note: 'a shared gate whose required agent acceptance nobody observed by its deadline: exclude = the sessions those checks belong to are held out (vibe integration ready --rejoin returns them) and the rest of the cohort lands; hold = the gate waits for the owner (vibe integration approve)' },
   'yammy-hours': { default: '2', values: 'positive hours', accepts: (value) => /^\d+(?:\.\d+)?$/.test(value) && Number(value) * 3600000 >= 1 && Number(value) * 3600000 < 8e15,
     note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only' },
   'yammy-level': { default: 'performance', ...oneOf(...YAMMY_LEVELS),
@@ -157,6 +157,9 @@ export function effectiveSettings(text, stateText = null, globalText = null) {
     const value = fromFile ? parsed.values[key] : fromLegacy ? fallback[key] : inherited[key] ?? spec.default
     return { key, value, default: spec.default, source, values: spec.values, note: spec.note }
   })
+  // An explicit name that is already another branch's. `auto` is judged where the branch is opened.
+  const values = Object.fromEntries(settings.map((entry) => [entry.key, entry.value])), clash = values.integration === 'auto' ? null : integrationClash(branchPlan(values))
+  if (clash) parsed.errors.push(`integration: ${values.integration} (same branch as ${clash})`)
   const unset = settings.filter((entry) => SETTINGS[entry.key].required && entry.value === '?').map((entry) => entry.key)
   const legacyKeys = ['push', 'plan'].filter((key) => legacy[key] !== null)
   return { exists: text !== null, settings, errors: parsed.errors, unknown: parsed.unknown, unset, legacy: legacyKeys }
@@ -164,13 +167,14 @@ export function effectiveSettings(text, stateText = null, globalText = null) {
 
 // What the session tools act on. land/plan are branch names or null; pushTarget is the branch
 // `vibe push` publishes (land, or the current branch when land is current); coord is the
-// coordination branch, never one of the code branches.
+// coordination branch, never one of the code branches; integration is the branch sessions start from.
 export function branchPlan(values, { branch = null, defaultBranch = null } = {}) {
   const land = isBranch(values.land) && values.land !== 'current' ? values.land : null
   const plan = values.plan === '-' ? null : isBranch(values.plan) ? values.plan : land ?? defaultBranch
   const via = values['land-via']
   return {
-    land, via, push: values.push === true, deploy: isBranch(values.deploy) ? values.deploy : null, plan,
+    land, integration: !land ? null : isBranch(values.integration) && values.integration !== 'auto' ? values.integration : `${land}-next`,
+    via, push: values.push === true, deploy: isBranch(values.deploy) ? values.deploy : null, plan,
     sessionPush: values.push === true || via === 'pr' || (values['session-push'] !== false && values['coord-push'] !== false),
     pushTarget: values.push === true && via !== 'pr' ? land ?? branch : null,
     landTarget: land && land !== branch ? land : null,
@@ -178,6 +182,14 @@ export function branchPlan(values, { branch = null, defaultBranch = null } = {})
     // Session coordination (src/coord-branch.mjs): its own branch, pushed at every event unless coord-push is false.
     coord: isBranch(values.coord) ? values.coord : SETTINGS.coord.default, coordPush: values['coord-push'] !== false,
   }
+}
+
+// The branch of the plan the integration branch would share its name with (a settings key, or the
+// record of the coordination branch), or null.
+export function integrationClash(plan) {
+  if (!plan.integration) return null
+  const taken = { land: plan.land, deploy: plan.deploy, plan: plan.plan, coord: plan.coord, 'the coord record': `${plan.coord}-integration` }
+  return Object.keys(taken).find((key) => taken[key] === plan.integration) ?? null
 }
 
 async function readOptional(file) {

@@ -299,11 +299,11 @@ test('검증 단계 계약: 태스크 영향 검사·공동 후보 전체 검수
   assert.match(template, /behavioral evidence and owner\/stage:[^\n]*existing affected checks/)
   assert.doesNotMatch(template, /agent AC|agent-acceptance/)
   const arch = await read('gusta-create-architecture/SKILL.md')
-  for (const pattern of [/task\(변경 영향의 작은 결정론적 검사/, /batch\(살아 있는 참여 세션이 모두 ready인 고정 통합 후보/, /CI\(선언한 지원 브라우저 호환 검사\)/,
+  for (const pattern of [/task\(변경 영향의 작은 결정론적 검사/, /batch\(마지막 세션의 마감이 고정 통합 후보/, /CI\(선언한 지원 브라우저 호환 검사\)/,
     /production 전\(미정 포함\)에는 모든 단계와 CI에서 뺀다/, /production이면 최소 E2E를 CI에만 둔다\(0개도 된다\)/]) assert.match(arch, pattern)
   const format = await read('gusta-create-architecture/assets/FORMAT.md')
   for (const pattern of [/Each AC names one primary method \(deterministic or computer-use\), owner\/stage,[^\n]*affected evidence or explicit integration handoff[^\n]*not-run never means observed\/pass/,
-    /task = affected compact deterministic invariant checks/, /batch = one full deterministic gate on the fixed shared integration candidate/, /CI = compatibility for explicitly supported browsers only/,
+    /task = affected compact deterministic invariant checks/, /batch = one full deterministic gate on the fixed integration candidate, run by the closing of the last session/, /CI = compatibility for explicitly supported browsers only/,
     /automated E2E at product stage production only/, /Before production \(prototype, alpha, beta or undeclared\) no automated E2E/, /Narrow or remove the E2E coverage it replaces and never fall back to E2E/]) assert.match(format, pattern)
   assert.match(await read('gusta-update/references/project-rules.md'), /단계 선언이 없거나\(lint 검토 후보\) 태스크 단계에 느린 명령이 있으면\(`vibe status`의 `taskChecks\.slow`/)
   // The same contract reaches headless sessions through the CLI's prompt (a variant here: no skill files read).
@@ -329,5 +329,7 @@ test('Yammy는 시간 제한 안에서 독립된 후보를 만들고 선택한 S
   const handler = await read('gusta-self-improve/SKILL.md')
   for (const phrase of ['vibe yammy open', '--hours', '--level', 'vibe yammy status', 'vibe yammy next', 'vibe yammy close', '사용자가 고른 후보만']) assert.ok(handler.includes(phrase), phrase)
   const flow = await read('gusta-self-improve/references/workflow.md')
-  for (const phrase of ['--review all --push -', 'vibe yammy save', 'vibe yammy list', 'vibe yammy pick', 'integration finish --solo', '--verified-commit', '--diff-base']) assert.ok(flow.includes(phrase), phrase)
+  for (const phrase of ['--review all --push -', 'vibe yammy save', 'vibe yammy list', 'vibe yammy pick', 'integration finish --tag', '--verified-commit', '--diff-base']) assert.ok(flow.includes(phrase), phrase)
+  // The CLI refuses --solo, so a guide that names it stops the session that follows it.
+  for (const text of [flow, await read('gusta-start/references/verification.md')]) assert.doesNotMatch(text, /--solo/)
 })
