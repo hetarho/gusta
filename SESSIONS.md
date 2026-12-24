@@ -222,6 +222,7 @@ gusta-kind: sessions
 | T169 | chatux | gusta-session-start-chatux-648df014 | c9ca31674 | 2026-12-24T02:49Z |
 
 ## log
+- 261224 design site: photographic museum halls with steady light, five wall materials, nothing drawn in CSS
 - 261224 T169 done
 - 261224 T168 done
 - 261224 T167 done
@@ -241,4 +242,3 @@ gusta-kind: sessions
 - 261224 T162 done
 - 261224 T161 done
 - 261224 T152 done
-- 261224 sketch site-start-places done: SITE r1, T161-T165, plan pushed
