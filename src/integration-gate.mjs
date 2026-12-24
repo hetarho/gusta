@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { git as runGit, gitInput as runInput } from './workspace.mjs'
-import { mergeCheckout } from './git-merge.mjs'
+import { mergeCheckout, mergeTree } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { validateAgentAcceptance, summarizeAgentAcceptance, mergeAgentAcceptance, ownerKind } from './agent-acceptance.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
@@ -19,6 +19,10 @@ const terminal = new Set(['landed', 'withdrawn'])
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const empty = () => ({ schemaVersion: VERSION, participants: {}, gate: null, history: [] })
 const detail = (error) => String(error?.stderr || error?.message || error).slice(-1500)
+// Planning is a change under spec/ alone. It joins a verified candidate without another check (ARCH-26).
+const planningPath = (file) => file.startsWith('spec/')
+// How often one finish takes in planning that reached land between its merge and its push.
+const LAND_RETRIES = 3
 const validRef = (name) => typeof name === 'string' && /^[A-Za-z0-9][\w./-]*$/.test(name) && !/\.\.|\/\/|\.lock$|[./]$/.test(name)
 const validHead = (head) => /^[0-9a-f]{40,64}$/.test(head ?? '')
 const wait = (reason, extra = {}) => ({ ok: false, waiting: true, reason, ...extra })
@@ -217,6 +221,35 @@ export async function openIntegration(context, injected = {}) {
     if (!local || published && await ancestor(local, published)) return { base: published, tip: local }
     if (!published || await ancestor(published, local)) return { base: local, tip: local }
     return { base: local, upstream: published, tip: local }
+  }
+  // Every path that differs between two commits; a rename counts as both of its paths.
+  const changedPaths = async (from, to) => (await git(root, ['diff-tree', '-r', '--no-renames', '--name-only', '-z', from, to])).split('\0').filter(Boolean)
+  // What tip holds that commit lacks: 'none', 'planning' (changes under spec/ alone) or 'code'.
+  const gained = async (commit, tip) => {
+    if (await ancestor(tip, commit)) return 'none'
+    const fork = (await git(root, ['merge-base', commit, tip], [1]))?.trim()
+    const paths = fork ? await changedPaths(fork, tip) : []
+    return paths.length && paths.every(planningPath) ? 'planning' : 'code'
+  }
+  // A verified commit merged with land tips that gained planning alone, built without a checkout:
+  // { commit }, or { refused, tip } naming the files or spec errors that keep the merge from landing.
+  // Outside spec/ the merge is the verified commit, so only the spec checks run on it.
+  async function mergePlanning(verified, tips, land) {
+    let commit = verified
+    for (const tip of tips) {
+      if (await ancestor(tip, commit)) continue
+      const { tree, conflicts, duplicates } = await mergeTree(root, context.runtime, commit, tip)
+      if (!tree) return { tip, refused: `planning conflict: ${(duplicates.length ? duplicates : conflicts).join(', ')}` }
+      commit = (await git(root, ['commit-tree', tree, '-p', commit, '-p', tip, '-m', `Merge planning on ${land} into the verified candidate`])).trim()
+    }
+    if (commit === verified) return { commit }
+    const tip = tips.at(-1), outside = (await changedPaths(verified, commit)).filter((file) => !planningPath(file))
+    if (outside.length) return { tip, refused: `the merge differs from the candidate outside spec/: ${outside.join(', ')}` }
+    try { await injected.checkSpec(commit) } catch (error) {
+      if (!(error instanceof SkillPackageError)) throw error
+      return { tip, refused: [error.message, ...error.details].join('\n').slice(0, 1500) }
+    }
+    return { commit }
   }
   // The land tip (base or upstream) that already holds commit, or null.
   const holder = async (commit, { base, upstream } = {}) => {
@@ -662,7 +695,7 @@ export async function openIntegration(context, injected = {}) {
   async function recordContained(token, expected, tip) {
     return transaction((state, at) => {
       const past = state.history.find((entry) => entry.token === token && entry.phase === 'landed')
-      if (past && state.gate?.token !== token) return { gate: past, landed: expected, contained: past.contained ?? tip, unchanged: true }
+      if (past && state.gate?.token !== token) return { gate: past, landed: past.landed ?? expected, contained: past.contained ?? tip, unchanged: true }
       const owned = own(state, token)
       if (owned.ok === false) return owned
       if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')
@@ -679,58 +712,83 @@ export async function openIntegration(context, injected = {}) {
     return tip ? recordContained(gate.token, gate.candidate, tip) : { ok: true, value: { none: true } }
   }
   // hold (--no-push): the verified candidate lands on the local land branch only; the shared record
-  // keeps it as a held landing that a later finish publishes (publishHeld). A land that moved to a
-  // commit the candidate lacks can never fast-forward to it: the gate goes to history with its
-  // receipts, and the next finish claims a fresh candidate on that land (cached successes stay).
-  async function complete({ token, candidate: expected }, { localLand, hold = false } = {}) {
-    const current = await read()
-    if (!current.ok) return current
-    const gate = own(current.state, token)
-    if (gate.ok === false) return gate
-    if (gate.phase !== 'verified' || gate.candidate !== expected) return wait(gate.phase === 'waiting-agent' ? 'waiting-agent' : 'candidate-not-verified', { gate })
-    if (gate.via === 'pr' || context.branches.via === 'pr') return wait('pr-required', { gate, verified: true })
-    let land
-    try { land = await landBase(gate.land) } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
-    const tip = await holder(expected, land)
-    if (tip) return recordContained(token, expected, tip)
-    const publishes = shared && context.branches.push && context.branches.via !== 'pr'
-    if (land.tip && !await ancestor(land.tip, expected)) {
+  // keeps it as a held landing that a later finish publishes (publishHeld). Planning that land gained
+  // meanwhile is merged with the candidate and the merge lands (landed; candidate stays the verified
+  // SHA). A land that gained code, or planning that cannot be merged, releases the gate to history with
+  // its receipts, and the next finish claims a fresh candidate on that land (cached successes stay).
+  async function complete({ token, candidate: expected }, options = {}) {
+    let result, seen = null
+    for (let round = 0; round <= LAND_RETRIES; round++) {
+      const current = await read()
+      if (!current.ok) return current
+      const gate = own(current.state, token)
+      if (gate.ok === false) return gate
+      if (gate.phase !== 'verified' || gate.candidate !== expected) return wait(gate.phase === 'waiting-agent' ? 'waiting-agent' : 'candidate-not-verified', { gate })
+      if (gate.via === 'pr' || context.branches.via === 'pr') return wait('pr-required', { gate, verified: true })
+      let land
+      try { land = await landBase(gate.land) } catch (error) { return wait('coordination-unknown', { error: detail(error) }) }
+      const tip = await holder(expected, land)
+      if (tip) return recordContained(token, expected, tip)
+      // Refused at a land that did not move since: trying again changes nothing.
+      const tips = JSON.stringify(land)
+      if (tips === seen) return result
+      seen = tips
+      result = await landVerified(gate, land, options)
+      if (result.ok || result.reason !== 'land-moved' || result.released) return result
+    }
+    return { ...result, candidate: expected, nextAction: `${result.nextAction ? `${result.nextAction} ` : ''}Land kept moving while this verified candidate was landing. The gate stays verified: run vibe integration finish again. Do not force-push.` }
+  }
+  // One attempt to land a verified gate on the land just read.
+  async function landVerified(gate, land, { localLand, hold = false }) {
+    const { token, candidate: expected } = gate
+    const release = async (moved, refused = null) => {
       const released = await transaction((state, at) => {
         const owned = own(state, token)
         if (owned.ok === false) return owned
         if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')
-        return { gate: Object.assign(retire(state, 'land-moved', 'land-moved', at.now), { moved: land.tip }) }
+        return { gate: Object.assign(retire(state, 'land-moved', refused ?? 'land-moved', at.now), { moved }) }
       })
       if (!released.ok) return released
-      return wait('land-moved', { expected: gate.base, actual: land.tip, candidate: expected, released: token, automaticRecheck: false,
-        nextAction: `${gate.land} moved to a commit this verified candidate lacks, so it can never fast-forward: the gate and its receipts are in history. vibe integration finish claims a fresh candidate on the current ${gate.land}, reusing cached successes. Do not force-push.` })
+      return wait('land-moved', { expected: gate.base, actual: moved, candidate: expected, released: token, ...(refused ? { error: refused } : {}), automaticRecheck: false,
+        nextAction: refused ? `Planning on ${gate.land} cannot be merged with this verified candidate, so nothing landed: the gate and its receipts are in history. Merge ${gate.land} into the session branch, fix what error names and commit; vibe integration finish then claims a fresh candidate. Do not force-push.`
+          : `${gate.land} moved to a commit this verified candidate lacks, so it can never fast-forward: the gate and its receipts are in history. vibe integration finish claims a fresh candidate on the current ${gate.land}, reusing cached successes. Do not force-push.` })
     }
+    const publishes = shared && context.branches.push && context.branches.via !== 'pr'
+    // The land this landing advances has to be held. What only the remote land has joins a local
+    // landing when it is planning; code there is left to the next candidate.
+    const gain = land.tip ? await gained(expected, land.tip) : 'none'
+    if (gain === 'code' || gain === 'planning' && !injected.checkSpec) return release(land.tip)
+    const beyond = localLanding ? land.upstream ?? land.base : null
+    const planning = [...(beyond && beyond !== land.tip && injected.checkSpec && await gained(expected, beyond) === 'planning' ? [beyond] : []), ...(gain === 'planning' ? [land.tip] : [])]
     if (!land.tip && publishes) return wait('land-base-unavailable', { land: gate.land })
     if (gate.executor?.host === os.hostname() && ((await git(gate.path, ['rev-parse', 'HEAD'])).trim() !== expected || (await git(gate.path, ['status', '--porcelain', '--untracked-files=all'])).trim())) return wait('candidate-changed', { gate, automaticRecheck: false })
     if (!await ancestor(gate.base, expected)) return wait('candidate-not-fast-forward')
+    const merged = await mergePlanning(expected, planning, gate.land)
+    if (merged.refused) return release(merged.tip, merged.refused)
+    const landed = merged.commit
     if (!publishes || hold) {
       if (!localLand) return wait(context.branches.via === 'pr' ? 'pr-required' : 'local-land-required', { gate })
-      const landed = await localLand(gate)
-      if (landed?.ok === false) return landed
+      const moved = await localLand({ ...gate, landed })
+      if (moved?.ok === false) return moved
     }
     const held = publishes && hold
     return transaction((state) => {
       const owned = own(state, token)
       if (owned.ok === false) return owned
       if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')
-      for (const entry of owned.cohort) if (state.participants[entry.id]?.head === entry.head) { state.participants[entry.id].status = 'landed'; state.participants[entry.id].landed = expected }
-      state.history = [{ ...owned, phase: 'landed', ...(held ? { held: true } : {}), at: now() }, ...state.history].slice(0, 20)
+      for (const entry of owned.cohort) if (state.participants[entry.id]?.head === entry.head) { state.participants[entry.id].status = 'landed'; state.participants[entry.id].landed = landed }
+      state.history = [{ ...owned, phase: 'landed', landed, ...(held ? { held: true } : {}), at: now() }, ...state.history].slice(0, 20)
       state.gate = null
-      return { gate: { ...owned, phase: 'landed' }, landed: expected, ...(held ? { held: true } : {}) }
-    }, { publication: publishes && !hold ? { land: gate.land, base: land.tip, candidate: expected } : null })
+      return { gate: { ...owned, phase: 'landed', landed }, landed, ...(held ? { held: true } : {}) }
+    }, { publication: publishes && !hold ? { land: gate.land, base: land.tip, candidate: landed } : null })
   }
   // A landing held with --no-push goes out as it was verified, and only as a fast-forward of the
-  // remote land to exactly that candidate. A remote land that moved past it is reported, never merged.
+  // remote land to exactly the commit that landed here. A remote land that moved past it is reported, never merged.
   async function publishHeld(localTip, solo = null) {
     if (!shared || !context.branches.push || context.branches.via === 'pr' || !localTip) return { ok: true, value: { none: true } }
     const current = await read()
     if (!current.ok) return current
-    const held = current.state.history.find((entry) => entry.held && !entry.published && entry.candidate === localTip)
+    const held = current.state.history.find((entry) => entry.held && !entry.published && (entry.landed ?? entry.candidate) === localTip)
     if (!held) return { ok: true, value: { none: true } }
     let base
     try {
@@ -741,13 +799,13 @@ export async function openIntegration(context, injected = {}) {
       const entry = state.history.find((item) => item.token === held.token)
       if (!entry || entry.published) return { published: null }
       entry.published = at.now
-      return { published: held.candidate }
-    }, publish ? { publication: { land: held.land, base, candidate: held.candidate } } : {})
+      return { published: localTip }
+    }, publish ? { publication: { land: held.land, base, candidate: localTip } } : {})
     // A newer remote tip may already contain the held input. Record it without updating land.
-    if (base && await ancestor(held.candidate, base)) return mark()
-    if (solo && !onlyParticipant(held, solo)) return wait('solo-other-landing', { candidate: held.candidate, land: held.land })
-    if (!base || !await sha(base) || !await ancestor(base, held.candidate)) return wait('held-land-diverged', { candidate: held.candidate, remote: base, land: held.land, automaticRecheck: false,
-      nextAction: `The landing held with --no-push (${held.candidate}) is no longer a fast-forward of the remote ${held.land}. Merge the remote ${held.land} into a session branch that contains it and submit that with vibe integration ready; do not force-push.` })
+    if (base && await ancestor(localTip, base)) return mark()
+    if (solo && !onlyParticipant(held, solo)) return wait('solo-other-landing', { candidate: localTip, land: held.land })
+    if (!base || !await sha(base) || !await ancestor(base, localTip)) return wait('held-land-diverged', { candidate: localTip, remote: base, land: held.land, automaticRecheck: false,
+      nextAction: `The landing held with --no-push (${localTip}) is no longer a fast-forward of the remote ${held.land}. Merge the remote ${held.land} into a session branch that contains it and submit that with vibe integration ready; do not force-push.` })
     return mark(true)
   }
   async function settleMergedPR(token) {

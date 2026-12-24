@@ -8,6 +8,7 @@ import { runtimeRoot } from '../src/work-runtime.mjs'
 import { openIntegration, gateExpired } from '../src/integration-gate.mjs'
 import { finalizeIntegration, vibeIntegration, machinePaths, targetMissing } from '../src/integration-run.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
+import { assertSpecClose } from '../src/vibe.mjs'
 
 async function setup(t, { push = true } = {}) {
   const fixture = await machines(t)
@@ -179,6 +180,147 @@ test('land that moved to a commit the verified candidate lacks releases the gate
   assert.equal(fresh.ok, true, JSON.stringify(fresh))
   assert.notEqual(fresh.value.gate.token, gate.token)
   assert.equal(fresh.value.gate.base, outside)
+})
+
+// Planning reaches land after the candidate was fixed (ARCH-26).
+const withSpec = (context, extra = {}) => openIntegration(context, { checkSpec: (commit) => assertSpecClose(context.root, commit), ...extra })
+// One commit on a land branch, made beside every checkout: files maps a path to its text. It goes to
+// the remote land, or with local to this clone's land branch alone.
+async function advanceLand(fixture, files, { local = false } = {}) {
+  const root = fixture.contexts[0].root, tree = path.join(fixture.temporary, `land-${Math.random().toString(36).slice(2)}`)
+  await git(root, 'fetch', '-q', 'origin', 'delivery')
+  await git(root, 'worktree', 'add', '-q', '--detach', tree, local ? 'refs/heads/delivery' : 'FETCH_HEAD')
+  for (const [file, text] of Object.entries(files)) { await mkdir(path.dirname(path.join(tree, file)), { recursive: true }); await writeFile(path.join(tree, file), text) }
+  await git(tree, 'add', '-A'); await git(tree, 'commit', '-qm', `land gains ${Object.keys(files).join(' ')}`)
+  const commit = await git(tree, 'rev-parse', 'HEAD')
+  if (local) await git(root, 'update-ref', 'refs/heads/delivery', commit)
+  else await git(root, 'push', '-q', 'origin', `${commit}:refs/heads/delivery`)
+  await git(root, 'worktree', 'remove', '--force', tree)
+  return commit
+}
+const note = (name) => ({ [`spec/notes/${name}.md`]: `# ${name}\n` })
+const outsideSpec = (root, from, to) => git(root, 'diff', '--name-only', from, to, '--', ':(top,exclude)spec/')
+
+test('land that gained planning alone takes a merge of the verified candidate; the record names both commits', async (t) => {
+  const fixture = await verifiedGate(t), { gate, contexts: [context], remoteTip } = fixture, { root } = context
+  const planning = await advanceLand(fixture, note('plan')), store = await withSpec(context)
+  const completed = await store.complete({ token: gate.token, candidate: gate.candidate })
+  assert.equal(completed.ok, true, JSON.stringify(completed))
+  const { landed } = completed.value
+  assert.notEqual(landed, gate.candidate)
+  assert.equal(await remoteTip(), landed)
+  for (const commit of [planning, gate.candidate]) await git(root, 'merge-base', '--is-ancestor', commit, landed)
+  assert.equal(await outsideSpec(root, gate.candidate, landed), '')
+  assert.equal(await git(root, 'show', `${landed}:spec/notes/plan.md`), '# plan')
+  const { history: [entry], participants } = (await store.read()).state
+  assert.deepEqual([entry.phase, entry.landed, entry.candidate], ['landed', landed, gate.candidate])
+  assert.deepEqual(gate.cohort.map(({ id }) => [participants[id].status, participants[id].landed]), gate.cohort.map(() => ['landed', landed]))
+})
+
+test('code beside planning, also as a file moved into spec/, releases the gate and lands nothing', async (t) => {
+  const fixture = await verifiedGate(t), { gate, contexts: [context], remoteTip } = fixture, { root } = context
+  const store = await withSpec(context)
+  await advanceLand(fixture, note('plan'))
+  const both = await advanceLand(fixture, { 'src/late.js': 'export const late = true\n' })
+  const moved = await store.complete({ token: gate.token, candidate: gate.candidate })
+  assert.deepEqual([moved.reason, moved.released, moved.actual, moved.error], ['land-moved', gate.token, both, undefined])
+  assert.deepEqual([(await store.read()).state.history[0].reason, await remoteTip()], ['land-moved', both])
+  // The next candidate holds that file; land then moves it under spec/: still a change outside spec/.
+  const claimed = await store.claim({ tag: 'aaaa' }), next = (await store.candidate(claimed.value.gate.token)).gate
+  await store.checked(next.token, [{ ok: true, command: 'once' }])
+  const tree = path.join(fixture.temporary, 'rename')
+  await git(root, 'worktree', 'add', '-q', '--detach', tree, both)
+  await git(tree, 'mv', 'src/late.js', 'spec/late.js'); await git(tree, 'commit', '-qm', 'move'); await git(tree, 'push', '-q', 'origin', 'HEAD:delivery')
+  assert.deepEqual([(await store.complete({ token: next.token, candidate: next.candidate })).released, await outsideSpec(root, both, await remoteTip())], [next.token, 'src/late.js'])
+})
+
+test('planning that conflicts with the candidate, or breaks the spec, lands nothing and the record names why', async (t) => {
+  const fixture = await setup(t), { contexts: [context] } = fixture, { root } = context
+  await writeFile(path.join(root, 'spec/ideation.md'), 'ours\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'session note')
+  const store = await withSpec(context)
+  const verified = async () => {
+    await store.ready({ tag: 'aaaa' })
+    const claimed = await store.claim({ tag: 'aaaa' })
+    assert.equal(claimed.ok, true, JSON.stringify(claimed))
+    const { gate } = await store.candidate(claimed.value.gate.token)
+    await store.checked(gate.token, [{ ok: true, command: 'once' }])
+    return gate
+  }
+  const refused = async (gate, tip, reason) => {
+    const result = await store.complete({ token: gate.token, candidate: gate.candidate })
+    assert.deepEqual([result.reason, result.released, result.actual], ['land-moved', gate.token, tip])
+    assert.match(result.error, reason)
+    const { state } = await store.read()
+    assert.equal(state.gate, null)
+    assert.match(state.history[0].reason, reason)
+    assert.equal((await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0], tip)
+  }
+  const first = await verified()
+  await refused(first, await advanceLand(fixture, { 'spec/ideation.md': 'theirs\n' }), /spec\/ideation\.md/)
+  // The session takes land in, as the next action says, and a new candidate is claimed.
+  await git(root, 'fetch', '-q', 'origin', 'delivery'); await git(root, 'merge', '-q', '-X', 'ours', '-m', 'take land in', 'FETCH_HEAD')
+  const second = await verified()
+  assert.notEqual(second.token, first.token)
+  await refused(second, await advanceLand(fixture, { 'spec/STATE.md': '# broken\n' }), /spec lint[^]*STATE/)
+})
+
+test('planning that arrives between the merge and the push is merged again, three times at most, without force', async (t) => {
+  for (const late of [3, 4]) {
+    const fixture = await verifiedGate(t), { gate, contexts: [context], remoteTip } = fixture, { root } = context
+    const arrivals = [], checks = []
+    // The spec check runs between the merge and the push: planning reaches the remote land there.
+    const store = await withSpec(context, { checkSpec: async (commit) => {
+      checks.push(commit)
+      if (arrivals.length < late) arrivals.push(await advanceLand(fixture, note(`late-${arrivals.length}`)))
+    } })
+    const first = await advanceLand(fixture, note('first'))
+    const result = await store.complete({ token: gate.token, candidate: gate.candidate })
+    assert.equal(checks.length, 4)
+    if (late === 3) {
+      assert.equal(result.ok, true, JSON.stringify(result))
+      assert.equal(await remoteTip(), result.value.landed)
+      for (const commit of [first, ...arrivals, gate.candidate]) await git(root, 'merge-base', '--is-ancestor', commit, result.value.landed)
+    } else {
+      assert.deepEqual([result.reason, result.released, await remoteTip()], ['land-moved', undefined, arrivals.at(-1)])
+      assert.equal((await store.read()).state.gate.phase, 'verified')
+      const again = await store.complete({ token: gate.token, candidate: gate.candidate })
+      assert.equal(again.ok, true, JSON.stringify(again))
+    }
+  }
+})
+
+test('a merge held on this device with --no-push is found by its local tip and published as it landed', async (t) => {
+  const fixture = await verifiedGate(t), { gate, contexts: [context], remoteTip } = fixture, { root } = context
+  const planning = await advanceLand(fixture, note('plan')), store = await withSpec(context)
+  const held = await store.complete({ token: gate.token, candidate: gate.candidate }, { hold: true, localLand: async (entry) => { await git(root, 'update-ref', 'refs/heads/delivery', entry.landed) } })
+  assert.equal(held.ok, true, JSON.stringify(held))
+  assert.notEqual(held.value.landed, gate.candidate)
+  assert.deepEqual([held.value.held, await remoteTip()], [true, planning])
+  assert.equal((await store.publishHeld(held.value.landed)).value.published, held.value.landed)
+  assert.equal(await remoteTip(), held.value.landed)
+})
+
+test('with push false the local land takes planning of either land, and leaves code only the remote land has', async (t) => {
+  const run = async (change) => {
+    const fixture = await setup(t, { push: false }), { contexts: [context] } = fixture, { root } = context
+    const store = await withSpec(context)
+    await store.ready({ tag: 'aaaa' })
+    const { gate } = await store.candidate((await store.claim({ tag: 'aaaa' })).value.gate.token)
+    await store.checked(gate.token, [{ ok: true, command: 'once' }])
+    const commits = await change(fixture), published = (await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0]
+    const result = await store.complete({ token: gate.token, candidate: gate.candidate }, { localLand: async (entry) => { await git(root, 'update-ref', 'refs/heads/delivery', entry.landed) } })
+    assert.equal(result.ok, true, JSON.stringify(result))
+    const { landed } = result.value
+    assert.equal(await git(root, 'rev-parse', 'delivery'), landed)
+    assert.equal((await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0], published)
+    assert.equal(await outsideSpec(root, gate.candidate, landed), '')
+    const holds = await Promise.all(commits.map((commit) => git(root, 'merge-base', '--is-ancestor', commit, landed).then(() => true, () => false)))
+    return { holds, merged: landed !== gate.candidate }
+  }
+  assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, note('local'), { local: true }), await advanceLand(fixture, note('remote'))]), { holds: [true, true], merged: true })
+  assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, note('remote'))]), { holds: [true], merged: true })
+  assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, note('local'), { local: true }), await advanceLand(fixture, { 'late.js': '1\n' })]), { holds: [true, false], merged: true })
+  assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, { 'late.js': '1\n' })]), { holds: [false], merged: false })
 })
 
 test('a verified candidate land already holds is recorded landed without another publication', async (t) => {

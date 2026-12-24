@@ -208,7 +208,7 @@ export async function syncLand(options = {}) {
 
 // Final integration uses the candidate after sync/merge. A project without spec/ stays supported;
 // an existing but incomplete spec is an error. WIP checkpoint/handoff does not call this gate.
-async function assertSpecClose(root, commit) {
+export async function assertSpecClose(root, commit) {
   const spec = await git(root, ['ls-tree', '-z', commit, '--', 'spec'])
   if (!spec) return
   if (!spec.startsWith('040000 tree ')) fail('spec lint 실패: spec/은 디렉터리여야 합니다.')
