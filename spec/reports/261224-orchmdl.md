@@ -19,6 +19,7 @@ gusta-kind: report
 - task T188: completed · claude/opus@medium (62f173a7874e)
 - task T216: completed · claude (f366205dfaf6)
 - task T217: completed · claude (6de57fd7b3ce)
+- task T200: completed · claude/sonnet@high (be1159abb6ab)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -221,6 +222,7 @@ gusta-kind: report
 - 261224 parked HYPER-29: T193 반영 뒤 소유자 확인: 휴대폰에서 알림 패널이 위에서 부드럽게 내려오고 올라가는지, 손잡이를 위로 밀면 닫히는지, 작은 화면과 가장 큰 글자에서 잘리는 곳이 없는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked HYPER-37: T194 반영 뒤 소유자 확인: 휴대폰에서 알림 카드를 양쪽으로 밀어 넘길 때 부드러운지, 페이지 뒤로 가기가 일어나지 않는지, 긴 카드 안에서 세로로 잘 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked T188: T188: review findings remain after 2 fix rounds (P2 T217 · src/hyper-lobby.mjs:217–220); decide how to proceed
+- 261224 parked HYPER-38: T200 반영 뒤 소유자 확인: Android 휴대폰에서 제목 아래 줄이 엄지로 눌리는지, 머리줄이 버튼들 옆에 잘 들어가는지, 모델을 바꾼 다음 메시지에 그 모델이 대화를 알고 답하는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T184 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T201
@@ -237,6 +239,8 @@ gusta-kind: report
 - review T188 (unit 12): changes_requested by codex/gpt-6.1-terra@max, 3 findings → T216
 - review T216 (unit 13): changes_requested by codex, 2 findings → T217
 - review T217 (unit 14): changes_requested by codex, 2 findings → parked
+- phase gate 3 5d2c41e9: pass (-)
+- review T200 (unit 15): approved by codex/gpt-6.1-terra@high, 1 findings
 
 ## next
 - continue remaining work
