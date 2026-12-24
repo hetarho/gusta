@@ -194,6 +194,20 @@ test('the session that closes stays ended, and a claim whose answer was lost is 
   assert.equal((await participants(one))[one.id].status, 'landed')
 })
 
+test('a closing whose observation nobody made by its deadline holds no session, and the next one takes both over', async (t) => {
+  const { a, b } = await project(t), required = { ...CHECK, required: true }
+  const one = await session(a, 'one'), two = await session(b, 'two')
+  await merge(a, 'one.txt')
+  const { gate } = (await one.closing.endMerged({ tag: 'one', agentChecks: [required], deadline: ago(1) })).value
+  await one.store.candidate(gate.token)
+  assert.equal((await one.store.checked(gate.token, [{ ok: true, command: 'full check' }], [required])).value.gate.phase, 'waiting-agent')
+  const tip = await merge(b, 'two.txt')
+  const next = (await two.closing.endMerged({ tag: 'two' })).value.gate
+  assert.deepEqual([next.closing.tip, next.cohort.map((entry) => [entry.tag, entry.agentChecks.map(({ id }) => id)]).sort()], [tip, [['one', ['flow']], ['two', []]]])
+  const ended = (await participants(two))[one.id]
+  assert.deepEqual([ended.status, ended.reason, ended.hold], ['paused', 'merged', undefined])
+})
+
 test('a gate of a previous version is read, finished and released', async (t) => {
   const { a, b } = await project(t)
   const old = await session(b, 'old'), one = await session(a, 'one')

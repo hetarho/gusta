@@ -73,7 +73,7 @@ gusta-registered: true
 | T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
 | T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
-| T290 | Fix review findings of T241 | ARCH | - | todo |
+| T290 | Fix review findings of T241 | ARCH | - | doing@261224.gateflow |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
