@@ -416,7 +416,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (state.phase === 'home' && !state.external) void models.load(key);
   }
 
-  function chooseModel(key: string, tool: string, model: string | null) {
+  function chooseModel(key: string, tool: string | null, model?: string | null) {
     if (state.phase !== 'home' || state.external || state.dev || state.connection !== 'online') return;
     void models.choose(key, tool, model);
   }

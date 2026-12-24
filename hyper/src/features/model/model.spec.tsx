@@ -47,17 +47,17 @@ const gets = (path: string) => app!.get.mock.calls.filter(([called]) => called =
 it('names the status or the version and then the model, in the lobby and in each view of a room', async () => {
   const { app } = await open({ room: saved('model-small') });
   await app.open(lobbyView);
-  expect(line()!.textContent).toBe('GUSTA 1.2.3 · Automatic');
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · claude · Automatic');
   await answer('model-large', lobbyStream);
-  expect(line()!.textContent).toBe('GUSTA 1.2.3 · Automatic (model-large)');
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · claude · Automatic (model-large)');
 
   await app.open(roomView);
   for (const tab of ['Chat', 'Previews', 'Report']) {
     await app.click(tab);
-    expect(line()!.textContent, tab).toBe('Idle · model-small');
+    expect(line()!.textContent, tab).toBe('Idle · claude · model-small');
   }
   // The full text stays the name while the line is shortened to one row.
-  expect(line()!.getAttribute('aria-label')).toBe('Idle · model-small');
+  expect(line()!.getAttribute('aria-label')).toBe('Idle · claude · model-small');
   expect(line()!.querySelector('span')!.className).toContain('truncate');
   expect(app.host.querySelectorAll('.conversation-heading p')).toHaveLength(1);
 
@@ -75,11 +75,11 @@ it('offers automatic and the tool’s models and shows a pressed one before the 
   app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
   await pick('model-small');
   expect(dialog()).toBeNull();
-  expect(line()!.textContent).toBe('Idle · model-small');
+  expect(line()!.textContent).toBe('Idle · claude · model-small');
   expect(document.activeElement).toBe(line());
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: 'model-small' });
   await act(async () => done(saved('model-small')));
-  expect(line()!.textContent).toBe('Idle · model-small');
+  expect(line()!.textContent).toBe('Idle · claude · model-small');
 
   // The present choice saves nothing again. Automatic is sent as null.
   await openSheet();
@@ -90,7 +90,7 @@ it('offers automatic and the tool’s models and shows a pressed one before the 
   app.post.mockResolvedValueOnce(saved());
   await pick('Automatic');
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: null });
-  expect(line()!.textContent).toBe('Idle · Automatic');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic');
 });
 
 it('takes a refused or lost choice back with the reason in view', async () => {
@@ -100,7 +100,7 @@ it('takes a refused or lost choice back with the reason in view', async () => {
   answers[LOBBY] = saved(null, 'codex');
   app.post.mockRejectedValueOnce(new HttpError(409, { ...saved(null, 'codex'), error: 'Choose again.' }));
   await pick('model-small');
-  expect(line()!.textContent).toBe('GUSTA 1.2.3 · Automatic');
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · codex · Automatic');
   expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Choose again.');
   await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
   expect(dialog()).toBeNull();
@@ -110,8 +110,8 @@ it('takes a refused or lost choice back with the reason in view', async () => {
   await openSheet();
   app.post.mockRejectedValueOnce(new TypeError('lost'));
   await pick('model-small');
-  expect(line()!.textContent).toBe('GUSTA 1.2.3 · model-large');
-  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Could not save the model. Try again.');
+  expect(line()!.textContent).toBe('GUSTA 1.2.3 · claude · model-large');
+  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Could not save the choice. Try again.');
 });
 
 it('says while a turn works that the change applies from the next turn', async () => {
@@ -133,19 +133,19 @@ it('follows a change of another device, a move to another tool and a new convers
   await app.open(roomView);
   await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
   await answer('model-large');
-  expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic (model-large)');
 
   answers[ROOM] = saved('model-small');
   await changed();
-  expect(line()!.textContent).toBe('Idle · model-small');
+  expect(line()!.textContent).toBe('Idle · claude · model-small');
   // The last turn ran another tool: its model says nothing about this one.
   answers[ROOM] = saved(null, 'codex');
   await changed();
-  expect(line()!.textContent).toBe('Idle · Automatic');
+  expect(line()!.textContent).toBe('Idle · codex · Automatic');
   answers[ROOM] = saved();
   await changed();
   await app.frame({ type: 'history', messages: [] });
-  expect(line()!.textContent).toBe('Idle · Automatic');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic');
 });
 
 it('leaves the last model with the old conversation before the server answers a new one', async () => {
@@ -157,7 +157,7 @@ it('leaves the last model with the old conversation before the server answers a 
     '/api/rooms/sample/conversations?open=1', `/api/rooms/sample/conversations/${id}`].map((path) => [path, server.get(path)])),
   [`${ROOM}?conversation=${id}`]: saved() } });
   await app.open(roomView);
-  expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic (model-large)');
   let refuse!: (error: unknown) => void;
   app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
   await press(app.host.querySelector<HTMLElement>('[aria-label="New conversation"]')!);
@@ -165,7 +165,7 @@ it('leaves the last model with the old conversation before the server answers a 
   expect(line()!.textContent).toBe('Idle');
   // A refused one brings the conversation back, and its model with it.
   await act(async () => refuse(new HttpError(409, null)));
-  expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic (model-large)');
 });
 
 it('shows and changes the choice of the shown conversation only', async () => {
@@ -182,9 +182,9 @@ it('shows and changes the choice of the shown conversation only', async () => {
   const show = (id: string) => act(async () => app.store.showConversation(roomView.stream, id));
   await app.open(roomView);
   await show(first);
-  expect(line()!.textContent).toBe('Idle · model-large');
+  expect(line()!.textContent).toBe('Idle · claude · model-large');
   await show(second);
-  expect(line()!.textContent).toBe('Idle · model-small');
+  expect(line()!.textContent).toBe('Idle · claude · model-small');
 
   // A choice on its way keeps its own conversation as its target.
   await openSheet();
@@ -193,19 +193,19 @@ it('shows and changes the choice of the shown conversation only', async () => {
   await pick('Automatic');
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: null, conversation: second });
   await show(first);
-  expect(line()!.textContent).toBe('Idle · model-large');
+  expect(line()!.textContent).toBe('Idle · claude · model-large');
   answers[of(second)] = saved();
   await act(async () => done(saved()));
-  expect(line()!.textContent).toBe('Idle · model-large');
+  expect(line()!.textContent).toBe('Idle · claude · model-large');
   await show(second);
-  expect(line()!.textContent).toBe('Idle · Automatic');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic');
 
   // A change of another device is of the conversation its event names.
   answers[of(first)] = saved('model-small');
   await app.emit({ stream: roomView.stream, kind: 'model' as 'rooms', data: {}, conversation: first } as never);
-  expect(line()!.textContent).toBe('Idle · Automatic');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic');
   await show(first);
-  expect(line()!.textContent).toBe('Idle · model-small');
+  expect(line()!.textContent).toBe('Idle · claude · model-small');
 });
 
 it('reads the choice again after a reconnection', async () => {
@@ -214,7 +214,7 @@ it('reads the choice again after a reconnection', async () => {
   answers[ROOM] = saved('model-small');
   await app.connect('lost');
   await app.connect('online');
-  expect(line()!.textContent).toBe('Idle · model-small');
+  expect(line()!.textContent).toBe('Idle · claude · model-small');
 });
 
 it.each([
@@ -231,3 +231,119 @@ it.each([
   expect(app.post.mock.calls.filter(([path]) => path === ROOM)).toEqual([]);
 });
 
+
+type Unavailable = Record<string, string>;
+const offered = (choice: string | null = null, tool = choice ?? 'claude', unavailable: Unavailable = {}) => ({
+  ...saved(null, tool),
+  choice: { tool: choice },
+  tools: ['claude', 'codex', 'agy'].map((name) => ({ tool: name, available: !unavailable[name], reason: unavailable[name] ?? null })),
+});
+/** The buttons of the sheet's two groups, the tools first. */
+const groups = () => [...dialog()!.querySelectorAll('fieldset')]
+  .map((group) => [...group.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]);
+const texts = () => groups().map((group) => group.map((entry) => entry.textContent!.trim()));
+const pickTool = (name: string) => press(groups()[0].find((entry) => entry.textContent!.replace('✓', '').trim() === name)!);
+
+it('lists the tools above the models, marks the conversation’s and says what another one means', async () => {
+  const { app } = await open({ room: offered() });
+  await app.open(roomView);
+  expect(line()!.textContent).toBe('Idle · claude · Automatic');
+  expect(line()!.getAttribute('aria-label')).toBe('Idle · claude · Automatic');
+  await openSheet();
+  expect(texts()).toEqual([['✓Automatic', 'claude', 'codex', 'agy'], ['✓Automatic', ...models]]);
+  expect(dialog()!.textContent).toContain('from its saved history, in a new session of that tool');
+  expect(dialog()!.textContent).not.toContain('next turn');
+
+  await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
+  expect(dialog()!.textContent).toContain('from its saved history');
+  expect(dialog()!.textContent).toContain('The change applies from the next turn.');
+});
+
+it.each([
+  ['en', ['Not installed on the server.', 'Not signed in.', 'The agents policy does not allow it.', 'Cannot be used in a room.']],
+  ['ko', ['서버에 설치되어 있지 않습니다.', '로그인되어 있지 않습니다.', 'agents 정책이 허용하지 않습니다.', '작업방에서 쓸 수 없습니다.']],
+])('lists a tool that cannot run with its reason in words (%s)', async (language, reasons) => {
+  const codes = ['not-installed', 'signed-out', 'not-allowed', 'not-in-rooms'];
+  const { app } = await open({ language, room: { ...offered(), tools: codes.map((reason) => (
+    { tool: reason, available: false, reason })) } });
+  await app.open(roomView);
+  await openSheet();
+  const listed = groups()[0].slice(1);
+  expect(listed.map((entry) => entry.textContent)).toEqual(codes.map((code, index) => `${code} — ${reasons[index]}`));
+  expect(listed.every((entry) => entry.disabled)).toBe(true);
+  await press(listed[0]);
+  expect(app.post.mock.calls.filter(([path]) => path === ROOM)).toEqual([]);
+});
+
+it('moves the conversation to a pressed tool before the server answers', async () => {
+  const { app } = await open({ room: offered() });
+  await app.open(roomView);
+  await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
+  await answer('model-large');
+  await openSheet();
+  let done!: (value: unknown) => void;
+  app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
+  await pickTool('codex');
+  expect(dialog()).toBeNull();
+  expect(line()!.textContent).toBe('Idle · codex');
+  expect(document.activeElement).toBe(line());
+  expect(app.post).toHaveBeenLastCalledWith(ROOM, { choice: { tool: 'codex' } });
+  // The models of the new tool are not known yet.
+  await openSheet();
+  expect(texts()).toEqual([['Automatic', 'claude', '✓codex', 'agy']]);
+  await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
+  await act(async () => done({ ...offered('codex'), model: 'model-small' }));
+  expect(line()!.textContent).toBe('Idle · codex · model-small');
+
+  // The present tool saves nothing again. Automatic is sent as null.
+  await openSheet();
+  await pickTool('codex');
+  expect(app.post).toHaveBeenCalledTimes(1);
+  await openSheet();
+  app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
+  await pickTool('Automatic');
+  expect(app.post).toHaveBeenLastCalledWith(ROOM, { choice: { tool: null } });
+  expect(line()!.textContent).toBe('Idle · Automatic');
+  await act(async () => done(offered()));
+  expect(line()!.textContent).toBe('Idle · claude · Automatic (model-large)');
+});
+
+it('brings the earlier tool back with the reason when the choice is refused or lost', async () => {
+  const { app, answers } = await open({ room: offered() });
+  await app.open(roomView);
+  await openSheet();
+  const refused = offered(null, 'claude', { codex: 'signed-out' });
+  answers[ROOM] = refused;
+  app.post.mockRejectedValueOnce(new HttpError(409, { ...refused, reason: 'signed-out', error: 'This tool is not signed in.' }));
+  await pickTool('codex');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic');
+  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('This tool is not signed in.');
+  expect(texts()[0]).toEqual(['✓Automatic', 'claude', 'codex — Not signed in.', 'agy']);
+  await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
+
+  await openSheet();
+  app.post.mockRejectedValueOnce(new TypeError('lost'));
+  await pickTool('agy');
+  expect(line()!.textContent).toBe('Idle · claude · Automatic');
+  expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Could not save the choice. Try again.');
+});
+
+it('follows a tool chosen on another device', async () => {
+  const { app, answers } = await open({ room: offered() });
+  await app.open(roomView);
+  answers[ROOM] = offered('codex');
+  await changed();
+  expect(line()!.textContent).toBe('Idle · codex · Automatic');
+  await openSheet();
+  expect(texts()[0]).toEqual(['Automatic', 'claude', '✓codex', 'agy']);
+});
+
+it('shows the tools with their reasons and no models when none can run', async () => {
+  const all = { claude: 'signed-out', codex: 'not-installed', agy: 'not-in-rooms' };
+  const { app } = await open({ room: { ...offered(null, 'claude', all), tool: null, models: [] } });
+  await app.open(roomView);
+  expect(line()!.textContent).toBe('Idle · Automatic');
+  await openSheet();
+  expect(groups()).toHaveLength(1);
+  expect(dialog()!.textContent).toContain('No tool can run now.');
+});

@@ -1,11 +1,21 @@
-// The orchestrator's model of each conversation of the lobby and of a room (HYPER-38): the requests and what the page
-// knows of them. A key names one conversation, or the stream alone with a server that has one per place.
+// The orchestrator's tool and model of each conversation of the lobby and of a room (HYPER-38): the requests and what
+// the page knows of them. A key names one conversation, or the stream alone with a server that has one per place.
 import { isTemporary, splitKey } from '../../api/conversations';
 import { HttpError, lobbyStream, roomStream, routes, type Transport } from '../../api/transport';
 
+export type ToolState = {
+  tool: string;
+  available: boolean;
+  /** Why it cannot run here, one of the contract's toolReasons. */
+  reason: string | null;
+};
 export type SavedModel = {
-  /** null when no tool can run now. */
+  /** The tool of the conversation, the chosen one at once. null when no tool can run now. */
   tool: string | null;
+  /** The tool the owner chose. null is automatic. */
+  choice: string | null;
+  /** Missing with a server that offers no choice of tool. */
+  tools?: ToolState[];
   /** null is automatic: the tool's own setting. */
   model: string | null;
   models: string[];
@@ -13,18 +23,31 @@ export type SavedModel = {
 export type ModelChoice = {
   /** The server's last word. Missing until it was read. */
   saved?: SavedModel;
-  /** The choice on its way to the server, already shown (HYPER-35). */
-  pending?: { model: string | null };
+  /** The choice on its way to the server, already shown (HYPER-35). Without a model it is one of the tool. */
+  pending?: { tool: string | null; model?: string | null };
   /** Why the last choice was taken back. '' when the server gave no reason. */
   error?: string;
 };
 
+function readTools(tools: unknown[]): ToolState[] {
+  return tools.flatMap((entry) => {
+    const { tool, available, reason } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof tool !== 'string') return [];
+    return [{ tool, available: available === true, reason: typeof reason === 'string' ? reason : null }];
+  });
+}
+
 function readSaved(data: unknown): SavedModel | undefined {
-  const { tool, model, models } = (data ?? {}) as Record<string, unknown>;
+  const { tool, model, models, choice, tools } = (data ?? {}) as Record<string, unknown>;
   if ((tool !== null && typeof tool !== 'string') || (model !== null && typeof model !== 'string') || !Array.isArray(models)) {
     return undefined;
   }
-  return { tool, model, models: models.filter((entry): entry is string => typeof entry === 'string') };
+  const chosen = (choice as { tool?: unknown } | null | undefined)?.tool;
+  return {
+    tool, model, models: models.filter((entry): entry is string => typeof entry === 'string'),
+    choice: typeof chosen === 'string' ? chosen : null,
+    ...(Array.isArray(tools) ? { tools: readTools(tools) } : {}),
+  };
 }
 
 function pathOf(stream: string, choosing = false) {
@@ -76,12 +99,14 @@ export function createModelChoices(transport: Transport, page: {
     changed(key: string) {
       if (reads.has(key)) void load(key);
     },
-    async choose(key: string, tool: string, model: string | null) {
+    /** Without a model the choice is of the tool, and null is automatic. A model is chosen for the tool that runs. */
+    async choose(key: string, tool: string | null, model?: string | null) {
       const { stream, id } = splitKey(key);
       const latest = begin(writes, key);
-      patch(key, { pending: { model }, error: undefined });
+      patch(key, { pending: { tool, model }, error: undefined });
+      const change = model === undefined ? { choice: { tool } } : { tool, model };
       try {
-        const saved = readSaved(await transport.post(pathOf(stream, true), { tool, model, conversation: id }));
+        const saved = readSaved(await transport.post(pathOf(stream, true), { ...change, conversation: id }));
         if (!latest()) return;
         // A read sent before the change must not bring the earlier choice back.
         reads.set(key, Symbol());
