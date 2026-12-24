@@ -157,10 +157,13 @@ const TASK_CHECKS = [
   'Reuse existing evidence. Add a small deterministic test with small fixtures only for a real gap. Classify tests by isolation and dependencies.',
 ].join('\n')
 
+// The live sessions whose tasks declare files of this one (src/task-choice.mjs), as one line.
+const overlapLine = (overlap = []) => overlap.length ? `\nLive work on the same files: ${overlap.map(({ task, tag, host, files }) => `${task} (session ${tag} on ${host}) shares ${files.slice(0, 5).join(' ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}`).join('; ')}.` : ''
+
 // Tool configuration, usage logs and session handles belong to the runner.
 // In the model's copy each request, note and finding has one home.
 function assignmentData(job) {
-  const { allowTools, sessionFile, usageMeasurement, observe, headlessMcp, secrets, permissionMode, dispatchId, resume, route, ...data } = job
+  const { allowTools, sessionFile, usageMeasurement, observe, headlessMcp, secrets, permissionMode, dispatchId, resume, route, overlap, ...data } = job
   if (job.role === 'unit' && job.status) {
     // Scheduling and unrelated planning queues are host decisions. A planning
     // recovery still needs the dependency rows it will edit.
@@ -291,7 +294,7 @@ async function rolePrompt(job, provider) {
     const limit = job.timeLimit ? ` The host cuts this unit after ${job.timeLimit.minutes} minutes (${job.timeLimit.cutAt}) and hands uncommitted work to a fresh unit; write measurements and findings into the task result as you go.` : ''
     const { text, data } = splitBrief(job)
     // Without this note Codex units re-read the installed gusta-start first.
-    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit}\n${routed.text ? CHECK_LIMITS : TASK_CHECKS}\nUse cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex, agy) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${text}Assignment JSON:\n${JSON.stringify(data)}`
+    return `Run one gusta-start autopilot unit. Its unit contract is included below and already loaded: do not open gusta-start's SKILL.md or call a Skill tool for it; its relative links are under ${root}/gusta-start/references/.${routed.note}${recovery}${limit}\n${routed.text ? CHECK_LIMITS : TASK_CHECKS}\nUse cliCommand to call this installed CLI; do not download a different CLI. Long checks: one blocking call (Codex, agy) or a shell background completion notification (Claude), no model polling.${job.observe ? ` ${OBSERVE_HINT}` : ''}${job.secrets?.length ? ` ${secretHint(job.secrets)}` : ''} Return only the unit JSON schema.${overlapLine(job.overlap)}\n\nUnit contract (already loaded):\n${contract}${routed.text}\n\n${text}Assignment JSON:\n${JSON.stringify(data)}`
   }
   if (job.role === 'scout') {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('탐색은 workspace·prompt와 새 세션이 필요합니다.')

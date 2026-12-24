@@ -22,6 +22,7 @@ import { readTimings, recordTiming, timingKey, measured, workingTree, taskCheckR
 import { inspectWork } from './work-status.mjs'
 import { reserveTaskIds } from './vibe-plan.mjs'
 import { approvedTasks, overlaps, isTestPath } from './work-policy.mjs'
+import { declaredTouches, overlapping } from './task-choice.mjs'
 import { taskRow, closeTasks, updateTaskNext } from './state-doc.mjs'
 import { SESSION_TAG, TASK_ID, EFFORTS } from './spec-format.mjs'
 import { sections, tableRows, quoteLine, quoteFields } from './spec-format.mjs'
@@ -1828,11 +1829,14 @@ export async function vibeLoop(options = {}, injected = {}) {
       // What lint already reports is not this unit's doing: the spec gate looks only for new errors.
       const lintBefore = (await deps.lint({ targetRoot: root })).errors
       let dispatched = merging ? { reason: 'land-conflict', ...landConflict } : recovery
+      // Taken although a live session is on the same files: the unit is told which.
+      const shared = selected ? overlapping(await declaredTouches(context, selected).catch(() => null), status.others ?? []) : []
       const job = { schemaVersion: 1, role: 'unit', mode: 'autopilot', workspaceMode: 'single', workspace: root, tag: options.tag, report, status: merging ? { tag: options.tag } : unitStatus(status, selected, recovery), brief, route,
         cliCommand: [process.execPath, cli], allowTools: allowTool, permissionMode: mode, headlessMcp: mcp, diffBase: before.head, hostManaged: true,
         ...(measurementRun ? { usageMeasurement: measurementRun, unit: count + 1, ...(selected ? { taskId: selected } : {}) } : {}),
         ...(observeLog ? { observe: observeLog, ...(selected ? { taskId: selected } : {}) } : {}),
         ...(secretGuard?.names.length ? { secrets: secretGuard.names } : {}),
+        ...(shared.length ? { overlap: shared } : {}),
         timeLimit: { minutes: Math.max(1, Math.round(limitMs / 60000)), cutAt: new Date(Date.now() + limitMs).toISOString() },
         ...(dispatched ? { recovery: dispatched } : {}) }
       // A continuation consumes its snapshot; once the task is done the ref is dropped.
