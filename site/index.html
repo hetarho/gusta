@@ -11,10 +11,13 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="GUSTA — We are curators">
   <meta property="og:description" content="A kit for product engineers. AI makes several options and shows them to you. You choose. Our taste is the product.">
-  <meta property="og:image" content="https://gusta.haeram.me/assets/img/gusta.png">
-  <meta property="og:image:alt" content="The GUSTA mark, eight gold dots with a four-point star at the upper right">
+  <meta property="og:image" content="https://gusta.haeram.me/assets/img/og-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="“We are curators.” above a dark museum hall: one white jar stands under a single light and a visitor looks at it">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="assets/img/gusta.png">
-  <meta name="theme-color" content="#1d1510">
+  <meta name="theme-color" content="#060504">
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://gusta.haeram.me/">
   <link rel="alternate" hreflang="ko" href="https://gusta.haeram.me/ko/">
@@ -22,14 +25,12 @@
   <script src="assets/lang.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="image" href="assets/img/hero.webp" fetchpriority="high">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+  <link rel="preload" as="image" href="assets/img/hall.webp" fetchpriority="high">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500&amp;family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap">
   <link rel="stylesheet" href="assets/style.css">
   <script src="assets/main.js" defer></script>
 </head>
 <body>
-  <canvas class="dust" aria-hidden="true"></canvas>
-
   <header class="top">
     <div class="wrap">
       <a class="brand" href="./" aria-label="GUSTA home">
@@ -51,16 +52,15 @@
 
   <main>
     <section class="hero">
-      <div class="hero-art" aria-hidden="true"><div class="dim"></div><div class="lit"></div></div>
+      <div class="hall" aria-hidden="true"><canvas class="sky"></canvas><div class="plate"></div></div>
       <div class="wrap">
         <p class="label">A kit for product engineers</p>
-        <h1 class="foil">We are curators.</h1>
+        <h1>We are curators.</h1>
         <p class="motto" lang="la"><b>G</b>ustum <b>u</b>sque <b>s</b>ere, <b>t</b>uum <b>a</b>peri.</p>
         <p class="motto-meaning">Cultivate your taste continuously, and open yours to the world.</p>
         <p class="lead">AI makes several options and shows them to you. You choose. Our taste is the product.</p>
         <div class="entry-points">
           <a class="ticket" href="#start">
-            <span class="stub" aria-hidden="true">Admit one</span>
             <span class="pass">Where to start <span aria-hidden="true">↓</span></span>
           </a>
         </div>
@@ -69,6 +69,7 @@
     </section>
 
     <section class="room" id="philosophy">
+      <div class="scene wall-scene" aria-hidden="true" data-reveal><i class="visitor"></i></div>
       <div class="wrap">
         <p class="label" data-reveal>Room I — Philosophy</p>
         <h2 data-reveal>What reaches people is our taste.</h2>
@@ -101,21 +102,21 @@
       <div class="wrap">
         <section class="act" id="concept" data-reveal>
           <p class="step" aria-hidden="true">I</p>
-          <h3 class="foil">Set your concept.</h3>
+          <h3>Set your concept.</h3>
           <p class="what">what kind of show this is</p>
           <p class="how">Start with the big picture. Choose the wallpaper and the music, and this whole museum changes to match.</p>
           <fieldset class="options wallpapers">
             <legend>Wallpaper</legend>
-            <input type="radio" name="wallpaper" id="wp-walnut" value="walnut" data-title="Walnut"><label for="wp-walnut"><b>Walnut</b><span>Warm brown with a stripe</span></label>
-            <input type="radio" name="wallpaper" id="wp-midnight" value="midnight" data-title="Midnight"><label for="wp-midnight"><b>Midnight</b><span>Deep navy with a lattice</span></label>
-            <input type="radio" name="wallpaper" id="wp-forest" value="forest" data-title="Forest"><label for="wp-forest"><b>Forest</b><span>Dark green with fine dots</span></label>
-            <input type="radio" name="wallpaper" id="wp-ebony" value="ebony" data-title="Ebony"><label for="wp-ebony"><b>Ebony</b><span>Plain black, light on the works only</span></label>
+            <input type="radio" name="wallpaper" id="wp-walnut" value="walnut" data-title="Walnut"><label for="wp-walnut"><b>Walnut</b><span>Straight-grained walnut panels, deep brown</span></label>
+            <input type="radio" name="wallpaper" id="wp-midnight" value="midnight" data-title="Midnight"><label for="wp-midnight"><b>Midnight</b><span>Raw silk as blue as the night</span></label>
+            <input type="radio" name="wallpaper" id="wp-forest" value="forest" data-title="Forest"><label for="wp-forest"><b>Forest</b><span>Moss-green linen, dark and soft</span></label>
+            <input type="radio" name="wallpaper" id="wp-ebony" value="ebony" data-title="Ebony"><label for="wp-ebony"><b>Ebony</b><span>Charred black timber, so only the works stand out</span></label>
           </fieldset>
           <fieldset class="options musics">
             <legend>Music</legend>
-            <input type="radio" name="music" id="mu-serenade" value="serenade" data-title="Serenade"><label for="mu-serenade"><i aria-hidden="true">♪</i><b>Serenade</b><span>Slow and still, the lights low</span></label>
-            <input type="radio" name="music" id="mu-waltz" value="waltz" data-title="Waltz"><label for="mu-waltz"><i aria-hidden="true">♪</i><b>Waltz</b><span>Light and warm</span></label>
-            <input type="radio" name="music" id="mu-fanfare" value="fanfare" data-title="Fanfare"><label for="mu-fanfare"><i aria-hidden="true">♪</i><b>Fanfare</b><span>Loud and bright</span></label>
+            <input type="radio" name="music" id="mu-serenade" value="serenade" data-title="Serenade"><label for="mu-serenade"><b>Serenade</b><span>Slow and still, the lights low</span></label>
+            <input type="radio" name="music" id="mu-waltz" value="waltz" data-title="Waltz"><label for="mu-waltz"><b>Waltz</b><span>Light and warm</span></label>
+            <input type="radio" name="music" id="mu-fanfare" value="fanfare" data-title="Fanfare"><label for="mu-fanfare"><b>Fanfare</b><span>Loud and bright</span></label>
           </fieldset>
           <button type="button" class="sound" hidden aria-pressed="true" data-on="Sound on" data-off="Sound off">Sound on</button>
           <p class="gusta"><b>In GUSTA</b>A product starts with the big picture too. Say what you want in one sentence. GUSTA opens it up into directions you may have missed, then helps you settle what matters and what to leave out.</p>
@@ -123,30 +124,30 @@
 
         <section class="act" id="content" data-reveal>
           <p class="step" aria-hidden="true">II</p>
-          <h3 class="foil">Choose your content.</h3>
+          <h3>Choose your content.</h3>
           <p class="what">what goes in it</p>
           <p class="how">AI made these eighteen works. Choose up to five for this show. The ones you choose are stacked by the wall.</p>
           <p class="lock" data-lock="concept"><a href="#concept">Set the concept first.</a></p>
           <fieldset class="storage">
             <legend class="sr">Choose the works for this show</legend>
-            <input type="checkbox" id="w01" data-title="Harbour at Dawn" data-ratio="wide"><label for="w01"><img src="assets/img/works/01t.webp" alt="Harbour at Dawn" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w02" data-title="Orchard" data-ratio="square"><label for="w02"><img src="assets/img/works/02t.webp" alt="Orchard" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w03" data-title="Still Life with Pears" data-ratio="wide"><label for="w03"><img src="assets/img/works/03t.webp" alt="Still Life with Pears" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w04" data-title="Tide" data-ratio="square"><label for="w04"><img src="assets/img/works/04t.webp" alt="Tide" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w05" data-title="Pine and Mountain" data-ratio="wide"><label for="w05"><img src="assets/img/works/05t.webp" alt="Pine and Mountain" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w06" data-title="Shapes" data-ratio="square"><label for="w06"><img src="assets/img/works/06t.webp" alt="Shapes" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w07" data-title="After the Storm" data-ratio="wide"><label for="w07"><img src="assets/img/works/07t.webp" alt="After the Storm" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w08" data-title="Marble" data-ratio="square"><label for="w08"><img src="assets/img/works/08t.webp" alt="Marble" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w09" data-title="Mist over the Ridge" data-ratio="wide"><label for="w09"><img src="assets/img/works/09t.webp" alt="Mist over the Ridge" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w10" data-title="Nocturne" data-ratio="square"><label for="w10"><img src="assets/img/works/10t.webp" alt="Nocturne" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w11" data-title="Guitar and Bottle" data-ratio="wide"><label for="w11"><img src="assets/img/works/11t.webp" alt="Guitar and Bottle" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w12" data-title="Paper Moon" data-ratio="square"><label for="w12"><img src="assets/img/works/12t.webp" alt="Paper Moon" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w13" data-title="Gold Circle" data-ratio="wide"><label for="w13"><img src="assets/img/works/13t.webp" alt="Gold Circle" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w14" data-title="Velvet" data-ratio="square"><label for="w14"><img src="assets/img/works/14t.webp" alt="Velvet" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w15" data-title="Magnolia" data-ratio="wide"><label for="w15"><img src="assets/img/works/15t.webp" alt="Magnolia" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w16" data-title="Brass" data-ratio="square"><label for="w16"><img src="assets/img/works/16t.webp" alt="Brass" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w17" data-title="Two Fields" data-ratio="wide"><label for="w17"><img src="assets/img/works/17t.webp" alt="Two Fields" width="160" height="160" loading="lazy"></label>
-            <input type="checkbox" id="w18" data-title="Signal" data-ratio="square"><label for="w18"><img src="assets/img/works/18t.webp" alt="Signal" width="160" height="160" loading="lazy"></label>
+            <input type="checkbox" id="w01" data-title="Harbour at Dawn" data-ratio="wide"><label for="w01"><img src="assets/img/works/01t.webp" alt="Harbour at Dawn" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w02" data-title="Orchard" data-ratio="square"><label for="w02"><img src="assets/img/works/02t.webp" alt="Orchard" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w03" data-title="Still Life with Pears" data-ratio="wide"><label for="w03"><img src="assets/img/works/03t.webp" alt="Still Life with Pears" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w04" data-title="Tide" data-ratio="square"><label for="w04"><img src="assets/img/works/04t.webp" alt="Tide" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w05" data-title="Pine and Mountain" data-ratio="wide"><label for="w05"><img src="assets/img/works/05t.webp" alt="Pine and Mountain" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w06" data-title="Shapes" data-ratio="square"><label for="w06"><img src="assets/img/works/06t.webp" alt="Shapes" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w07" data-title="After the Storm" data-ratio="wide"><label for="w07"><img src="assets/img/works/07t.webp" alt="After the Storm" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w08" data-title="Marble" data-ratio="square"><label for="w08"><img src="assets/img/works/08t.webp" alt="Marble" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w09" data-title="Mist over the Ridge" data-ratio="wide"><label for="w09"><img src="assets/img/works/09t.webp" alt="Mist over the Ridge" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w10" data-title="Nocturne" data-ratio="square"><label for="w10"><img src="assets/img/works/10t.webp" alt="Nocturne" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w11" data-title="Guitar and Bottle" data-ratio="wide"><label for="w11"><img src="assets/img/works/11t.webp" alt="Guitar and Bottle" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w12" data-title="Paper Moon" data-ratio="square"><label for="w12"><img src="assets/img/works/12t.webp" alt="Paper Moon" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w13" data-title="Gold Circle" data-ratio="wide"><label for="w13"><img src="assets/img/works/13t.webp" alt="Gold Circle" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w14" data-title="Velvet" data-ratio="square"><label for="w14"><img src="assets/img/works/14t.webp" alt="Velvet" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w15" data-title="Magnolia" data-ratio="wide"><label for="w15"><img src="assets/img/works/15t.webp" alt="Magnolia" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w16" data-title="Brass" data-ratio="square"><label for="w16"><img src="assets/img/works/16t.webp" alt="Brass" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w17" data-title="Two Fields" data-ratio="wide"><label for="w17"><img src="assets/img/works/17t.webp" alt="Two Fields" width="320" height="320" loading="lazy"></label>
+            <input type="checkbox" id="w18" data-title="Signal" data-ratio="square"><label for="w18"><img src="assets/img/works/18t.webp" alt="Signal" width="320" height="320" loading="lazy"></label>
           </fieldset>
           <p class="full" hidden data-full>That is five. Put one back to choose another.</p>
           <p class="gusta"><b>In GUSTA</b>You decide what goes in by looking. GUSTA draws several wireframes with your project’s UI components and shows them side by side. You keep the ones you like.</p>
@@ -154,7 +155,7 @@
 
         <section class="act" id="order" data-reveal>
           <p class="step" aria-hidden="true">III</p>
-          <h3 class="foil">Arrange your exhibition.</h3>
+          <h3>Arrange your exhibition.</h3>
           <p class="what">the order people meet it in: the UX</p>
           <p class="how">Take the works off the stack one at a time and drag each to its place on the wall. Where you hang it is where people meet it. You can drag a hung work to move it, too.</p>
           <p class="lock" data-lock="content"><a href="#content">Choose the works first.</a></p>
@@ -165,10 +166,11 @@
       </div>
     </section>
 
-    <section class="room alt" id="show">
-      <div class="wrap" data-reveal>
-        <p class="label">Your show</p>
-        <div data-when="wallpaper music content order">
+    <section class="room" id="show">
+      <div class="wrap">
+        <p class="label" data-reveal>Your show</p>
+        <div class="stage waiting" data-when="wallpaper music content order">
+          <div class="scene wall-scene" aria-hidden="true" data-reveal></div>
           <h2>The show is not open yet.</h2>
           <ol class="checks">
             <li data-check="concept"><a href="#concept"><b>Concept</b><span data-concept data-none="Not set yet">Not set yet</span></a></li>
@@ -177,28 +179,31 @@
           </ol>
         </div>
         <div data-when="done" hidden>
-          <p class="plaque"><b data-title></b><span data-route></span></p>
-          <div class="gallery" role="list" aria-label="Your show, in order"></div>
+          <div class="stage">
+            <div class="scene wall-scene" aria-hidden="true"><i class="visitor"></i><i class="visitor other"></i></div>
+            <p class="plaque"><b data-title></b><span data-route></span></p>
+            <div class="gallery" role="list" aria-label="Your show, in order"></div>
+          </div>
           <p class="count">Four wallpapers, three pieces of music and eighteen works make 13,281,840 possible shows. This is the one you chose.</p>
           <button type="button" class="again" data-again>Start over</button>
         </div>
-        <p class="closing">So in GUSTA, AI makes and you choose. <span class="foil">Our taste is the product.</span></p>
+        <p class="closing" data-reveal>So in GUSTA, AI makes and you choose. <span class="gilt">Our taste is the product.</span></p>
       </div>
     </section>
 
-    <section class="room alt" id="see">
+    <section class="room" id="see">
       <div class="wrap">
         <p class="label" data-reveal>Room II — See and choose</p>
         <h2 data-reveal>Several options in front of you. You choose.</h2>
         <p class="prose" data-reveal>This is what sets GUSTA apart. You don’t have to ask for it: when something has to be decided, GUSTA offers several options, makes them and puts them in front of you. Options you don’t choose never reach the product.</p>
         <ol class="exhibits">
           <li data-reveal>
-            <figure class="frame"><div class="canvas"><img src="assets/img/see-wireframes.webp" alt="Three pencil wireframes in gilded frames, hung side by side. Only the middle one is brightly lit." width="1200" height="800" loading="lazy"></div></figure>
+            <figure class="view"><img src="assets/img/see-wireframes.webp" data-scene="see-wireframes" alt="Three large pencil wireframes of one app screen on a dark museum wall. One light falls on the middle sheet, and a visitor stands looking at it." width="1672" height="941" loading="lazy"></figure>
             <h3>Several wireframes</h3>
             <p>When a layout or a flow is still open, GUSTA offers to sketch it, then draws several wireframes with your project’s UI components. See them side by side on one page and keep the ones you like.</p>
           </li>
           <li data-reveal>
-            <figure class="frame"><div class="canvas"><img src="assets/img/see-prototypes.webp" alt="Two different screen designs in brass frames, side by side, each with a phone-sized version beside it." width="1200" height="800" loading="lazy"></div></figure>
+            <figure class="view"><img src="assets/img/see-prototypes.webp" data-scene="see-prototypes" alt="Three designs of the same app on stone plinths, each on a desktop screen with a phone beside it. One light falls on the middle one, and a visitor stands looking at it." width="1672" height="941" loading="lazy"></figure>
             <h3>Prototypes, side by side</h3>
             <p>For feel or performance, things you have to try, GUSTA offers a comparison, then builds two to six versions in real code. Open them side by side at desktop and mobile widths, try them, and pick one.</p>
           </li>
@@ -211,17 +216,17 @@
         <p class="label" data-reveal>Room III — The name</p>
         <h2 data-reveal><i lang="la">Gusta</i>: taste it. <i lang="es">Me gusta</i>: I like it.</h2>
         <p class="prose" data-reveal><i lang="la">Gusta</i> is Latin for “taste!”, and in Spanish <i lang="es">me gusta</i> means “I like it”. To taste, then pick what you like: the name stands for taste. The first letters of the motto spell GUSTA.</p>
-        <ol class="acrostic">
-          <li data-reveal><b class="foil">G</b><i lang="la">gustum</i><span>taste</span></li>
-          <li data-reveal><b class="foil">U</b><i lang="la">usque</i><span>continuously</span></li>
-          <li data-reveal><b class="foil">S</b><i lang="la">sere</i><span>sow and cultivate</span></li>
-          <li data-reveal><b class="foil">T</b><i lang="la">tuum</i><span>yours</span></li>
-          <li data-reveal><b class="foil">A</b><i lang="la">aperi</i><span>open</span></li>
+        <ol class="acrostic" data-reveal>
+          <li><b>G</b><i lang="la">gustum</i><span>taste</span></li>
+          <li><b>U</b><i lang="la">usque</i><span>continuously</span></li>
+          <li><b>S</b><i lang="la">sere</i><span>sow and cultivate</span></li>
+          <li><b>T</b><i lang="la">tuum</i><span>yours</span></li>
+          <li><b>A</b><i lang="la">aperi</i><span>open</span></li>
         </ol>
       </div>
     </section>
 
-    <section class="room alt" id="start">
+    <section class="room" id="start">
       <div class="wrap">
         <p class="label" data-reveal>Room IV — Start</p>
         <h2 data-reveal>Where would you like to start?</h2>
@@ -331,6 +336,7 @@
   </main>
 
   <footer class="foot">
+    <div class="scene door" aria-hidden="true" data-reveal></div>
     <div class="wrap">
       <p lang="la">Gustum usque sere, tuum aperi.</p>
       <ul>
