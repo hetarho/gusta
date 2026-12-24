@@ -12,6 +12,7 @@ gusta-kind: report
 - session T204: cancelled (stop-file) · claude/opus@medium (1e35c94da0c7)
 - task T218: completed · claude (ba36507466b9)
 - task T234: completed · claude (33cd81f3f0f9)
+- task T219: completed · claude (87271ee8aba5)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -206,6 +207,8 @@ gusta-kind: report
 - 261224 decided T218: T218: 코드가 아직 land에 없는 태스크의 완료 커밋을 plan-push할 때 거절할지, 완료만 빼고 올릴지 → 완료만 빼고 올린다(leftOpen으로 알림). 대안: 커밋 전체 거절. 이유: ARCH-28이 land에서 열린 채로 둔다고 정했고, 같은 커밋의 새 기획은 막지 않는다.
 - 261224 decided T199: Extend T199 touches to the accounts and memory screens: the required sign-in and pending rows live there (alternative: defer these acceptance requirements); this completes the existing task scope.
 - 261224 decided T234: T234: 부모 커밋에도 기획 브랜치에도 없는 태스크의 보관본을 새로 담은 기획 커밋을 plan-push가 어떻게 할지 → 거절하고 코드가 land에 반영된 뒤 올리게 함. 대안: T218처럼 그대로 발행. 이유: ARCH-28은 코드 없이 land에 완료로 보이는 것을 막는다.
+- 261224 decided T219: 기획 병합 커밋의 서명이 실패하면? → 반영하지 않고 sign-failed로 알리며 verified 관문을 남긴다(서명을 고친 뒤 finish를 다시 하면 재검수 없이 반영) (대안: 서명 없이 반영 | 관문을 놓고 새 후보 검수). 이유: 서명 없는 병합은 서명을 요구하는 land가 거절하고, 새 후보의 병합도 같은 서명에서 막힌다.
+- 261224 decided T232: T232 runs on codex instead of claude: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -230,6 +233,7 @@ gusta-kind: report
 - task checks: 10 runs, 8m
 - review T218 (unit 1): changes_requested by codex, 2 findings → T234
 - review T234 (unit 2): approved by codex, 1 findings
+- review T219 (unit 3): approved by codex, 2 findings
 
 ## next
 - loop stopped: stop-file
