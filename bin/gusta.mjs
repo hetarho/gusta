@@ -213,9 +213,30 @@ function printCounts(result, t) {
   }
 }
 
+// Commands that commit or start sessions in one repository. The hyper server serves many projects, so it is not one.
+const IN_REPOSITORY = [undefined, 'run', 'tui', 'chat', 'vibe', 'work', 'toolkit']
+
+// Where Git has no author in that repository, this process and everything it starts get GUSTA's (ARCH-25).
+async function applyIdentity(command, args) {
+  const own = args.includes('--') ? args.slice(0, args.indexOf('--')) : args
+  if (!IN_REPOSITORY.includes(command) || own.some((arg) => ['-h', '--help', '-v', '--version'].includes(arg))) return
+  const at = own.findIndex((arg) => arg === '--target' || arg.startsWith('--target='))
+  const folder = at < 0 ? process.cwd() : own[at] === '--target' ? own[at + 1] : own[at].slice('--target='.length)
+  const { git } = await import('../src/workspace.mjs')
+  // Outside a repository nothing is filled in: it would override the author a project configures for itself.
+  if (!folder || !await git(folder, ['rev-parse', '--git-dir']).catch(() => null)) return
+  const { identityEnvironment, identityNotice } = await import('../src/git-identity.mjs')
+  const filled = await identityEnvironment(folder)
+  if (!Object.keys(filled).length) return
+  Object.assign(process.env, filled)
+  const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
+  process.stderr.write(`${identityNotice(filled, translator(await readUiLanguage()))}\n`)
+}
+
 async function main() {
   const rawArgs = process.argv.slice(2)
   const command = rawArgs[0] && !rawArgs[0].startsWith('-') ? rawArgs.shift() : undefined
+  await applyIdentity(command, rawArgs)
   if (['new', 'setup', 'projects', 'outline'].includes(command)) return (await import('../src/project-cli.mjs')).projectCLI(command, rawArgs)
   if (command === 'hyper') return (await import('../src/hyper-cli.mjs')).hyperCLI(rawArgs)
   if (command === 'language') return (await import('../src/choice-cli.mjs')).languageCLI(rawArgs)

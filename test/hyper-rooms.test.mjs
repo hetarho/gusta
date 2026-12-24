@@ -496,7 +496,7 @@ test('with the two users a room starts its coordinator as the project user and w
 
   assert.deepEqual(await deps.runState({ root, tag: 'run01', works: [] }), { working: false })
   await deps.runSummary({ root, tag: 'run01', works: [], env })
-  assert.deepEqual(invoked.slice(1), [['./chat-yammy.mjs', 'runState', { root, tag: 'run01', works: [] }], ['./chat-yammy.mjs', 'runSummary', { root, tag: 'run01', works: [] }]])
+  assert.deepEqual(invoked.slice(1), [['./git-identity.mjs', 'identityEnvironment', root], ['./chat-yammy.mjs', 'runState', { root, tag: 'run01', works: [] }], ['./chat-yammy.mjs', 'runSummary', { root, tag: 'run01', works: [] }]])
 })
 
 test('a project room offers no tool whose sign-in the lobby keeps', { skip: process.platform === 'win32' }, async t => {

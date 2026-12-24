@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs'
 import os from 'node:os'
@@ -21,6 +22,8 @@ function machine(t, { shared = ['claude-default', 'claude-team', 'codex-default'
     project: { uid: process.getuid?.(), home: '/home/gusta-work' }, copy: '/opt/gusta-hyper-running',
     path: async () => '/opt/gusta-hyper/bin:/usr/bin',
     admin: async argv => { commands.push(['admin', ...argv]); return { code: 0 } },
+    // Git has an author for the project user, unless a test says otherwise.
+    invoke: async () => ({}),
     as: async argv => { commands.push(['project', ...argv]); return { code: 0 } },
   }
   const env = {
@@ -148,4 +151,30 @@ test('the service user never starts a project session itself', () => {
   const open = env => cliCoordinator({ root: '/srv/gusta/app', provider: 'claude', env, progress() {}, user: 'gusta' })
   assert.throws(() => open({ GUSTA_HYPER_PROJECT_TOKEN: TOKEN }), /does not start as gusta/)
   assert.ok(open({}), 'the lobby has no project token')
+})
+
+test('where Git has no author the launch environment carries the one the project user lacks', linux, async t => {
+  const { base, users, folder, prepare } = machine(t)
+  const project = path.join(base, 'app')
+  execFileSync('git', ['init', '-q', project])
+  execFileSync('git', ['-C', project, 'config', 'user.useConfigOnly', 'true'])
+  // The project user's own Git, which configures nothing.
+  const own = { PATH: process.env.PATH, HOME: base, GIT_CONFIG_NOSYSTEM: '1' }
+  const asked = []
+  users.invoke = async (module, name, root) => {
+    asked.push([module, name, root])
+    return (await import(new URL(module, new URL('../src/', import.meta.url))))[name](root, { env: own })
+  }
+  const identity = async () => {
+    const launched = await prepare({ cwd: project })
+    const lines = readFileSync(path.join(folder, readdirSync(folder)[0]), 'utf8').split('\n').filter(line => line.startsWith('GIT_')).sort()
+    launched.release()
+    return lines
+  }
+  assert.deepEqual(await identity(), ['GIT_AUTHOR_EMAIL="noreply@gusta.haeram.me"', 'GIT_AUTHOR_NAME="GUSTA"',
+    'GIT_COMMITTER_EMAIL="noreply@gusta.haeram.me"', 'GIT_COMMITTER_NAME="GUSTA"'])
+  assert.deepEqual(asked, [['./git-identity.mjs', 'identityEnvironment', project]])
+  execFileSync('git', ['-C', project, 'config', 'user.name', 'Owner'])
+  execFileSync('git', ['-C', project, 'config', 'user.email', 'owner@example.invalid'])
+  assert.deepEqual(await identity(), [], 'the owner\'s later setting takes over')
 })
