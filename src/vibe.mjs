@@ -215,13 +215,16 @@ export async function assertSpecClose(root, commit) {
   const entries = (await git(root, ['ls-tree', '--name-only', '-z', `${commit}:spec`])).split('\0').filter(Boolean)
   // SETTINGS alone configures branch movement without bootstrapping a spec document tree.
   if (entries.every((name) => name === 'SETTINGS.md')) return
-  // Publication sends this commit, not the index or working tree. Snapshot only Markdown spec
-  // inputs so unrelated dirty files remain supported and an unstaged repair cannot mask HEAD.
-  const files = (await git(root, ['ls-tree', '-r', '--name-only', '-z', commit, '--', 'spec'])).split('\0').filter((file) => file.endsWith('.md'))
+  // Publication sends this commit, not the index or working tree. Snapshot only its spec files so
+  // unrelated dirty files remain supported and an unstaged repair cannot mask HEAD. Lint reads
+  // Markdown; of any other file (a view, a file its folder may not hold) it reads the name alone.
+  const files = (await git(root, ['ls-tree', '-r', '--name-only', '-z', commit, '--', 'spec'])).split('\0').filter(Boolean)
   const candidate = await mkdtemp(path.join(os.tmpdir(), 'gusta-spec-close-'))
   try {
     const specs = files.map((file) => `${commit}:${file}`)
-    const contents = await batchShow(root, specs)
+    const documents = files.flatMap((file, index) => file.endsWith('.md') ? [index] : [])
+    const contents = files.map(() => '')
+    for (const [position, content] of (await batchShow(root, documents.map((index) => specs[index]))).entries()) contents[documents[position]] = content
     // In a temporary snapshot every destination is distinct. Bound fallback Git
     // subprocesses and wait for in-flight writes even if another file fails.
     const directories = new Map()

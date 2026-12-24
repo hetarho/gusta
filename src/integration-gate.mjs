@@ -12,6 +12,7 @@ import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { STALE_MINUTES } from './coord-doc.mjs'
 import { overlaps } from './work-policy.mjs'
 import { publishSessionBranch, runRemote } from './session-publish.mjs'
+import { commitTree, SignError } from './commit-tree.mjs'
 
 const FILE = 'INTEGRATION.json'
 const VERSION = 1
@@ -231,16 +232,26 @@ export async function openIntegration(context, injected = {}) {
     const paths = fork ? await changedPaths(fork, tip) : []
     return paths.length && paths.every(planningPath) ? 'planning' : 'code'
   }
+  // The last merge recorded for a local landing of this gate (landings) that is here and holds what
+  // was verified — and, with tip, that tip holds. null when there is none.
+  const landingOf = async (gate, tip = null) => {
+    for (const commit of (gate.landings ?? []).toReversed()) if (await sha(commit) && await ancestor(gate.candidate, commit) && (!tip || await ancestor(commit, tip))) return commit
+    return null
+  }
   // A verified commit merged with land tips that gained planning alone, built without a checkout:
-  // { commit }, or { refused, tip } naming the files or spec errors that keep the merge from landing.
+  // { commit }, or { refused, tip } naming the files or spec errors that keep the merge from landing,
+  // or { unsigned } with the signer's error. from: an earlier merge of it, taken further, not made twice.
   // Outside spec/ the merge is the verified commit, so only the spec checks run on it.
-  async function mergePlanning(verified, tips, land) {
-    let commit = verified
+  async function mergePlanning(verified, tips, land, from = verified) {
+    let commit = from
     for (const tip of tips) {
       if (await ancestor(tip, commit)) continue
       const { tree, conflicts, duplicates } = await mergeTree(root, context.runtime, commit, tip)
       if (!tree) return { tip, refused: `planning conflict: ${(duplicates.length ? duplicates : conflicts).join(', ')}` }
-      commit = (await git(root, ['commit-tree', tree, '-p', commit, '-p', tip, '-m', `Merge planning on ${land} into the verified candidate`])).trim()
+      try { commit = await commitTree(root, tree, [commit, tip], `Merge planning on ${land} into the verified candidate`) } catch (error) {
+        if (!(error instanceof SignError)) throw error
+        return { unsigned: error.message }
+      }
     }
     if (commit === verified) return { commit }
     const tip = tips.at(-1), outside = (await changedPaths(verified, commit)).filter((file) => !planningPath(file))
@@ -583,7 +594,7 @@ export async function openIntegration(context, injected = {}) {
       // Keep the old SHA's observations with its deterministic receipts when the new round starts.
       if (gate.agentChecks.length) gate.rounds.at(-1).agentChecks = gate.agentChecks
       if (gate.proposals?.length) gate.rounds.at(-1).proposals = gate.proposals
-      gate.agentChecks = []; delete gate.proposals; delete gate.waived; delete gate.runner
+      gate.agentChecks = []; delete gate.proposals; delete gate.waived; delete gate.runner; delete gate.landings
       gate.candidate = next
       if (!reuse) {
         gate.path = checkout
@@ -690,19 +701,23 @@ export async function openIntegration(context, injected = {}) {
       return { gate }
     })
   }
+  // The history entry of a gate another finish recorded landed first, or undefined.
+  const landedBefore = (state, token) => state.gate?.token === token ? undefined : state.history.find((entry) => entry.token === token && entry.phase === 'landed')
   // Land already holds a verified candidate (work landed outside the gate, or a landing stopped
-  // before its record): its cohort is landed, whoever records it.
+  // before its record): its cohort is landed, whoever records it — as the merge that landing made
+  // when land holds that.
   async function recordContained(token, expected, tip) {
-    return transaction((state, at) => {
-      const past = state.history.find((entry) => entry.token === token && entry.phase === 'landed')
-      if (past && state.gate?.token !== token) return { gate: past, landed: past.landed ?? expected, contained: past.contained ?? tip, unchanged: true }
+    return transaction(async (state, at) => {
+      const past = landedBefore(state, token)
+      if (past) return { gate: past, landed: past.landed ?? expected, contained: past.contained ?? tip, unchanged: true }
       const owned = own(state, token)
       if (owned.ok === false) return owned
       if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')
-      for (const entry of owned.cohort) if (state.participants[entry.id]?.head === entry.head) { state.participants[entry.id].status = 'landed'; state.participants[entry.id].landed = expected }
-      state.history = [{ ...owned, phase: 'landed', contained: tip, at: at.now }, ...state.history].slice(0, 20)
+      const landed = await landingOf(owned, tip) ?? expected
+      for (const entry of owned.cohort) if (state.participants[entry.id]?.head === entry.head) { state.participants[entry.id].status = 'landed'; state.participants[entry.id].landed = landed }
+      state.history = [{ ...owned, phase: 'landed', landed, contained: tip, at: at.now }, ...state.history].slice(0, 20)
       state.gate = null
-      return { gate: { ...owned, phase: 'landed', contained: tip }, landed: expected, contained: tip }
+      return { gate: { ...owned, phase: 'landed', landed, contained: tip }, landed, contained: tip }
     })
   }
   async function settleContained(gate) {
@@ -763,16 +778,30 @@ export async function openIntegration(context, injected = {}) {
     if (!land.tip && publishes) return wait('land-base-unavailable', { land: gate.land })
     if (gate.executor?.host === os.hostname() && ((await git(gate.path, ['rev-parse', 'HEAD'])).trim() !== expected || (await git(gate.path, ['status', '--porcelain', '--untracked-files=all'])).trim())) return wait('candidate-changed', { gate, automaticRecheck: false })
     if (!await ancestor(gate.base, expected)) return wait('candidate-not-fast-forward')
-    const merged = await mergePlanning(expected, planning, gate.land)
+    const merged = await mergePlanning(expected, planning, gate.land, await landingOf(gate) ?? expected)
+    if (merged.unsigned) return wait('sign-failed', { gate, verified: true, candidate: expected, error: merged.unsigned, automaticRecheck: false,
+      nextAction: `commit.gpgsign is on and the merge of the verified candidate with planning on ${gate.land} could not be signed (error), so nothing landed and the gate stays verified. Make git sign commits in this checkout, then run vibe integration finish again: it does not repeat the checks. Do not turn signing off or force-push.` })
     if (merged.refused) return release(merged.tip, merged.refused)
     const landed = merged.commit
     if (!publishes || hold) {
       if (!localLand) return wait(context.branches.via === 'pr' ? 'pr-required' : 'local-land-required', { gate })
+      // Land moves before the shared record says landed. A merge is recorded first, so whoever finds
+      // land there names the commit that landed, and a repeated finish lands it instead of another.
+      if (landed !== expected) {
+        const recorded = await mutateGate(token, (owned) => {
+          if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')
+          if (!owned.landings?.includes(landed)) owned.landings = [...(owned.landings ?? []), landed].slice(-20)
+          return { gate: owned }
+        })
+        if (!recorded.ok) return recorded
+      }
       const moved = await localLand({ ...gate, landed })
       if (moved?.ok === false) return moved
     }
     const held = publishes && hold
     return transaction((state) => {
+      const past = landedBefore(state, token)
+      if (past) return { gate: past, landed: past.landed ?? expected, ...(past.contained ? { contained: past.contained } : {}), ...(past.held ? { held: true } : {}), unchanged: true }
       const owned = own(state, token)
       if (owned.ok === false) return owned
       if (owned.phase !== 'verified' || owned.candidate !== expected) return wait('candidate-not-verified')

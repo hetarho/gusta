@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { writeFile, readFile, mkdir } from 'node:fs/promises'
+import { writeFile, readFile, mkdir, chmod } from 'node:fs/promises'
 import path from 'node:path'
 import { archiveTask, machines, git } from './helpers/vibe-fixture.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -321,6 +321,87 @@ test('with push false the local land takes planning of either land, and leaves c
   assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, note('remote'))]), { holds: [true], merged: true })
   assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, note('local'), { local: true }), await advanceLand(fixture, { 'late.js': '1\n' })]), { holds: [true, false], merged: true })
   assert.deepEqual(await run(async (fixture) => [await advanceLand(fixture, { 'late.js': '1\n' })]), { holds: [false], merged: false })
+})
+
+test('planning with a kept view lands; a file its view folder may not hold is a spec error on the merge', async (t) => {
+  const fixture = await verifiedGate(t), { gate, contexts: [context], remoteTip } = fixture, { root } = context
+  const state = (await git(root, 'show', 'delivery:spec/STATE.md')).replace('## ssot', '## ideation\n| id | st |\n|---|---|\n| layout | open@261201 |\n\n## ssot')
+  const text = '# IDEATION layout\n> st:open@261201 | stage:2 | Compare layouts\n\n## vision\nCompare layouts.\n\n## explored\n- [o] Compare\n\n## shape\n- flow: browse\n\n## views\n- [o] cards: Cards → layout/cards.html\n\n## domains\n- [?] VIEW: layouts\n\n## open\n- -\n'
+  await advanceLand(fixture, { 'spec/STATE.md': `${state}\n`, 'spec/ideation/layout.md': text, 'spec/ideation/layout/cards.html': '<p>cards</p>\n' })
+  const store = await withSpec(context), completed = await store.complete({ token: gate.token, candidate: gate.candidate })
+  assert.equal(completed.ok, true, JSON.stringify(completed))
+  assert.equal(await remoteTip(), completed.value.landed)
+  const stray = await advanceLand(fixture, { 'spec/ideation/layout/data.json': '{}\n' })
+  await assert.rejects(assertSpecClose(root, stray), (error) => /spec lint/.test(error.message) && error.details.some((line) => line.includes('ideation/layout/data.json')))
+})
+
+test('with commit.gpgsign the planning merge is signed; a failed signature lands nothing and keeps the verified gate', async (t) => {
+  const fixture = await verifiedGate(t), { gate, contexts: [context], remoteTip } = fixture, { root } = context
+  const planning = await advanceLand(fixture, note('plan')), store = await withSpec(context), gpg = path.join(fixture.temporary, 'fake-gpg.sh')
+  await writeFile(gpg, '#!/bin/sh\necho "gpg: signing failed: No secret key" >&2\nexit 2\n'); await chmod(gpg, 0o755)
+  for (const [key, value] of [['commit.gpgsign', 'true'], ['gpg.program', gpg]]) await git(root, 'config', key, value)
+  const refused = await store.complete({ token: gate.token, candidate: gate.candidate })
+  assert.deepEqual([refused.ok, refused.reason, refused.candidate, await remoteTip()], [false, 'sign-failed', gate.candidate, planning])
+  assert.match(refused.error, /sign|gpg/i)
+  assert.match(refused.nextAction, /nothing landed[^]*vibe integration finish again/)
+  assert.deepEqual([(await store.read()).state.gate.phase, (await store.read()).state.gate.token], ['verified', gate.token])
+  await writeFile(gpg, '#!/bin/sh\ncat >/dev/null\nprintf \'\\n[GNUPG:] SIG_CREATED D 1 8 00 1700000000 0000\\n\' >&2\nprintf -- \'-----BEGIN PGP SIGNATURE-----\\n\\nZmFrZQ==\\n-----END PGP SIGNATURE-----\\n\'\n')
+  const completed = await store.complete({ token: gate.token, candidate: gate.candidate })
+  assert.equal(completed.ok, true, JSON.stringify(completed))
+  assert.notEqual(completed.value.landed, gate.candidate)
+  assert.equal(await remoteTip(), completed.value.landed)
+  assert.match(await git(root, 'cat-file', 'commit', completed.value.landed), /^gpgsig /m)
+})
+
+// One verified session of this clone with planning on the remote land that the candidate lacks.
+async function mergedLocally(t, options) {
+  const fixture = await setup(t, options), { contexts: [context] } = fixture, { root } = context, store = await withSpec(context)
+  await store.ready({ tag: 'aaaa' })
+  const { token } = (await store.claim({ tag: 'aaaa' })).value.gate
+  await store.candidate(token)
+  const { gate } = (await store.checked(token, [{ ok: true, command: 'once' }])).value
+  await advanceLand(fixture, note('plan'))
+  const input = { token: gate.token, candidate: gate.candidate }, move = (entry) => git(root, 'update-ref', 'refs/heads/delivery', entry.landed)
+  const recorded = async (landed) => {
+    const { state } = await store.read(), entries = state.history.filter((entry) => entry.token === gate.token)
+    assert.deepEqual([state.gate, entries.map((entry) => [entry.phase, entry.landed, entry.candidate])], [null, [['landed', landed, gate.candidate]]])
+    assert.deepEqual(gate.cohort.map(({ id }) => [state.participants[id].status, state.participants[id].landed]), [['landed', landed]])
+  }
+  return { fixture, context, root, store, gate, input, move, recorded }
+}
+
+test('a finish that records a local landing before the one that made it names the merge, and both report it', async (t) => {
+  const { context, root, store, gate, input, move, recorded } = await mergedLocally(t, { push: false }), other = await withSpec(context)
+  let between = null
+  const result = await store.complete(input, { localLand: async (entry) => { await move(entry); between = await other.settleContained(gate) } })
+  const landed = await git(root, 'rev-parse', 'delivery')
+  assert.notEqual(landed, gate.candidate)
+  assert.deepEqual([between.ok, between.value.landed, result.ok, result.value.landed], [true, landed, true, landed], JSON.stringify(result))
+  await recorded(landed)
+})
+
+test('a local landing whose record failed is recovered as its merge, and finishing from it claims nothing', async (t) => {
+  const { context, root, store, gate, input, move, recorded } = await mergedLocally(t, { push: false })
+  await assert.rejects(store.complete(input, { localLand: async (entry) => { await move(entry); throw new Error('stopped') } }), /stopped/)
+  const landed = await git(root, 'rev-parse', 'delivery'), next = await withSpec(context)
+  assert.equal((await next.read()).state.gate.phase, 'verified')
+  const settled = await next.settleContained(gate)
+  assert.deepEqual([settled.value.landed, settled.value.contained], [landed, landed])
+  await recorded(landed)
+  await git(root, 'merge', '-q', '--ff-only', landed)
+  const again = await next.ready({ tag: 'aaaa' })
+  assert.deepEqual([again.value.alreadyLanded, again.value.landed, (await next.read()).state.gate], [true, landed, null])
+})
+
+test('a held merge whose record failed is taken up again with the planning that came later, not made anew', async (t) => {
+  const { fixture, root, store, input, move, recorded } = await mergedLocally(t)
+  await assert.rejects(store.complete(input, { hold: true, localLand: async (entry) => { await move(entry); throw new Error('stopped') } }), /stopped/)
+  const first = await git(root, 'rev-parse', 'delivery'), later = await advanceLand(fixture, note('later'))
+  const held = await store.complete(input, { hold: true, localLand: async (entry) => { await git(root, 'merge-base', '--is-ancestor', 'delivery', entry.landed); await move(entry) } })
+  assert.deepEqual([held.ok, held.value.held], [true, true], JSON.stringify(held))
+  for (const commit of [first, later]) await git(root, 'merge-base', '--is-ancestor', commit, held.value.landed)
+  await recorded(held.value.landed)
+  assert.equal((await store.publishHeld(held.value.landed)).value.published, held.value.landed)
 })
 
 test('a verified candidate land already holds is recorded landed without another publication', async (t) => {
