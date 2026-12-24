@@ -9,6 +9,7 @@ gusta-kind: report
 - task T231: completed · claude/opus@high (4fb8ec27f9f1)
 - task T238: completed · claude/opus@high (7eafe8711b24)
 - task T230: completed · claude/opus@high (ec8f3bb99e5d)
+- task T268: completed · claude/opus@high (7458dada25d3)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -208,6 +209,17 @@ gusta-kind: report
 - 261224 decided T204: T204 runs on codex/gpt-6.1-terra@max instead of claude/opus@medium: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261224 decided T204: The acceptance names regression files omitted from touches: update only those named test files and record the scope mismatch (alt: leave obsolete freeze expectations for a separate task).
 - 261224 decided T204: Who runs the real Git and batch regressions? The shared final gate runs them with all original scenarios retained (alt: run integration or the batch in this unit, contrary to the unit contract).
+- 261224 decided HYPER-2 T254: 넘겨받은 요청은 방의 어느 대화로 가나 → 마지막에 쓴 대화. 그 대화가 일하거나 답을 기다릴 때만 보내지 않는다. 이유: 이어지는 요청이 맥락을 잃지 않고 기존 HYPER-2 규칙이 유지된다 (alt: 넘길 때마다 새 대화 | 일하는 중이면 새 대화)
+- 261224 decided HYPER-41 T255: 같은 프로젝트의 대화들이 파일을 덮어쓰나 → 그렇다. 조정자가 프로젝트 폴더에서 직접 고치고 브랜치를 바꾼다. 첫 대화는 프로젝트 폴더를 쓰고 그다음 대화마다 land 브랜치에서 시작한 자기 worktree를 쓴다. 작업 공간은 서버가 지우지 않는다 (alt: 모든 대화가 worktree | 폴더는 함께 쓰고 지시문으로만 막기 | 반영된 작업 공간 자동 정리)
+- 261224 decided HYPER-41 T255: 커밋이 하나도 없는 프로젝트의 두 번째 대화 → worktree를 만들 수 없으므로 메시지를 이유와 함께 거절한다 (alt: 프로젝트 폴더를 함께 쓴다)
+- 261224 decided HYPER-33 T257: 외부 접속 표시는 언제 풀리나 → 신뢰 기기가 새 대화를 시작하고, 표시된 대화가 모두 닫혀 있고 일하지 않을 때만. 표시된 대화를 다시 열면 다시 붙는다. 이유: 이전 대화가 새 대화 옆에서 계속 돌므로 지금 규칙대로 풀면 권리가 늘어난다. 지금보다 엄격한 쪽만 골랐다 (alt: 새 대화만으로 풀기는 보안이 약해져 제외)
+- 261224 decided HYPER-32 T259: 외부 세션이 할 수 있는 일 → 범위 안 방의 열린 대화와 지난 대화를 읽고 메시지를 보낸다. 탭 닫기와 /clear는 거절한다. /clear는 지금 허용돼 있지만 지난 대화까지 지울 수 있게 되므로 뺐다. 로비 읽기가 허용돼도 열린 로비 대화만 본다 (alt: /clear 유지 | 로비의 지난 대화도 보임)
+- 261224 decided HYPER-25 T250 T251: 실패·중단·끊긴 턴도 저장하나 → 소유자의 메시지와 어떻게 끝났는지를 남긴다. 지금은 저장되지 않아 첫 답이 실패한 대화가 사라진다. 사진은 지금처럼 이름표만 남는다 (alt: 성공한 턴만 저장 | 사진 원본도 저장)
+- 261224 decided HYPER-25 T250: 저장 형식 → 대화마다 이어 쓰는 파일 하나와 목록 파일. 이전 파일은 그대로 두고 읽어 들인다. VS Code와 터미널 Chat에 보이는 양은 지금과 같다 (alt: 한 파일에서 상한만 없애기 | 이전 파일에도 계속 같이 쓰기). 이전 버전으로 되돌리면 그 뒤의 대화는 다시 올릴 때까지 보이지 않는다
+- 261224 decided HYPER-38 T253: 새 대화의 모델 → 같은 로비나 방에서 마지막에 고른 모델로 시작하고 그 뒤에는 대화마다 따로 (alt: 항상 자동으로 시작)
+- 261224 decided HYPER-39 T252 T262: 탭의 순서와 빈 대화 → 연 순서대로 새 탭이 끝에 온다. 빈 대화가 열려 있으면 새 대화 버튼은 그 대화로 간다. 마지막 탭을 닫으면 빈 대화가 열린다. 보고 있던 탭과 읽음 표시는 기기마다 따로다 (alt: 급한 순서로 정렬 | 새 탭을 앞에 | 읽음도 서버에 저장)
+- 261224 decided HYPER-40 T263: 지난 대화 버튼의 자리 → 탭 줄 끝에 고정하고, 닫은 대화가 답을 기다리거나 읽지 않은 결과가 있으면 표시를 단다 (alt: 헤더에 버튼 추가 | 답이 필요하면 닫은 탭을 다시 열기)
+- 261224 decided T261: 웹 태스크 T261~T265의 선행에 T194 T196 T197 T199를 걸었다: 끝났지만 main에 아직 없다(unlanded). hyuiend 세션이 반영하기 전에는 시작하지 못하고, 이 실행이 그 태스크를 다시 구현하지 않는다 (alt: 그 브랜치를 먼저 병합해 시작)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -226,6 +238,7 @@ gusta-kind: report
 - review T231 (unit 2): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T238
 - review T238 (unit 3): approved by codex/gpt-6.1-terra@ultra
 - review T230 (unit 4): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T268
+- review T268 (unit 5): approved by codex/gpt-6.1-terra@ultra
 
 ## next
 - continue remaining work
