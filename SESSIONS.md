@@ -270,6 +270,7 @@ gusta-kind: sessions
 | T205 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 245dd880f212 | 2026-12-24T07:23Z |
 
 ## log
+- 261224 fix loop: loop-made tasks take reserved numbers and a renumbered task is followed
 - 261224 T205 done
 - 261224 T192 done
 - 261224 T214 done
@@ -289,4 +290,3 @@ gusta-kind: sessions
 - 261224 design site: page stays clickable while walls change, floating 1-4 in the start room, new way out without a tree
 - 261224 T184 done
 - 261224 T209 done
-- 261224 T208 done
