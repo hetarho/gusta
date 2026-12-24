@@ -31,14 +31,14 @@ function Choices<T extends string | number>({ legend, options, value, name, pick
   );
 }
 
-// Mounted while the sheet is open, so each opening starts from the project's saved choices.
-function Form({ lang, info, error, reason, disabled, start, close }: {
-  lang: Language; info: YammySetup; error: string | null; reason: string | null; disabled: boolean;
+// Mounted while the sheet is open, so each opening starts from the project's saved choices, or from those of a refused run.
+function Form({ lang, info, choices, error, reason, disabled, start, close }: {
+  lang: Language; info: YammySetup; choices?: YammyChoices; error: string | null; reason: string | null; disabled: boolean;
   start: (choices: YammyChoices) => void; close: () => void;
 }) {
-  const [hours, setHours] = useState(info.hours);
-  const [level, setLevel] = useState(info.level);
-  const [text, setText] = useState('');
+  const [hours, setHours] = useState(choices?.hours ?? info.hours);
+  const [level, setLevel] = useState(choices?.level ?? info.level);
+  const [text, setText] = useState(choices?.text ?? '');
   const limit = textLimit(info);
   return (
     <form onSubmit={(event) => { event.preventDefault(); if (!disabled) start({ hours, level, text }); }}>
@@ -87,7 +87,7 @@ export function YammyStart({ lang, sheet, working, online, dev, sending, open, s
       {sheet ? createPortal(
         <Sheet title={title} close={close} dismissable>
           {sheet.info ? (
-            <Form lang={lang} info={sheet.info} error={error} reason={reason}
+            <Form lang={lang} info={sheet.info} choices={sheet.choices} error={error} reason={reason}
               disabled={Boolean(reason) || !online || sending} start={start} close={close} />
           ) : (
             <>

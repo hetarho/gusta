@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { isSendBlocked, type createStore, type State, type View } from '../app/store';
+import { isSendBlocked, shownConversation, type createStore, type State, type View } from '../app/store';
 import type { Room } from '../api/transport';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
@@ -26,7 +26,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const { lang } = state;
   // An external session changes no setting and answers no rights request (HYPER-32).
   const external = Boolean(state.external);
-  const conversation = state.conversations[view.stream] ?? emptyConversation;
+  const conversation = shownConversation(state, view.stream) ?? emptyConversation;
   const transcript = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -53,7 +53,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const waiting = conversation.waiting?.filter(({ id }) => !pressed.includes(`withdraw:${id}`));
   const stopping = pressed.includes('interrupt');
   const outbox = state.outbox[view.stream];
-  const outgoing = outbox?.filter(({ origin }) => origin !== 'yammy');
+  // A new conversation on its way shows only what was sent into it.
+  const fresh = state.fresh[view.stream] ?? 0;
+  const outgoing = outbox?.filter(({ origin, id }) => origin !== 'conversation' && id > fresh);
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(conversation.run);
   // An option answers only a free conversation: no turn works and no message waits to be delivered.

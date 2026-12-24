@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
-import { isSendBlocked, isWorking, ownerView, type createStore, type View } from './app/store';
+import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
 import { Screen } from './owner/Screen';
 import { Accounts } from './screens/Accounts';
@@ -34,7 +34,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const room = view?.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
   const screen = view?.screenId ? state.ownerScreens.find(({ id }) => id === view.screenId) : undefined;
   // A button of an owner's screen waits like the lobby's own send button.
-  const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(state.conversations[lobbyStream]);
+  const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
 
   useEffect(() => {
     void store.start();
@@ -147,15 +147,19 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     )}
                     {view.stream === lobbyStream && !external && (
                       <NewConversation lang={lang} question={t(lang, 'newConversationQuestion')}
-                        busy={t(lang, 'newConversationBusy')} working={Boolean(state.conversations[lobbyStream]?.active)}
-                        online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation} />
+                        busy={t(lang, 'newConversationBusy')} working={Boolean(shownConversation(state, lobbyStream)?.active)}
+                        online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation}
+                        refused={state.conversationErrors[lobbyStream]}
+                        dismiss={() => store.dismissConversationError(lobbyStream)} />
                     )}
                     {room && (
                       <NewConversation lang={lang} question={t(lang, 'newRoomConversationQuestion')}
                         busy={t(lang, 'newRoomConversationBusy')}
-                        working={isWorking(state.conversations[view.stream], room)}
+                        working={isWorking(shownConversation(state, view.stream), room)}
                         online={state.connection === 'online'} dev={state.dev}
-                        start={() => store.newRoomConversation(room.id)} />
+                        start={() => store.newRoomConversation(room.id)}
+                        refused={state.conversationErrors[view.stream]}
+                        dismiss={() => store.dismissConversationError(view.stream)} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (
@@ -193,7 +197,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       chat={<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
                         reduceMotion={Boolean(reduceMotion)} yammy={room && (
                           <YammyStart lang={lang} sheet={state.yammy?.stream === view.stream ? state.yammy : null}
-                            working={isWorking(state.conversations[view.stream], room)}
+                            // A run on its way counts: a second one is not started beside it.
+                            working={isWorking(shownConversation(state, view.stream), room)
+                              || Boolean(state.outbox[view.stream]?.some(({ origin }) => origin === 'yammy'))}
                             online={state.connection === 'online'} dev={state.dev} sending={state.sending}
                             open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(choices)}
                             close={store.closeYammy} />)} />}

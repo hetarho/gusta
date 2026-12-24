@@ -4,12 +4,14 @@ import { t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 
 /** A question inside the page. `confirm` closes the sheet itself or returns the refusal. */
-export function ConfirmSheet({ lang, title, question, action, online, confirm, close }: {
+export function ConfirmSheet({ lang, title, question, action, online, refusal, confirm, close }: {
   lang: Language; title: string; question: string; action: string; online: boolean;
+  /** Why an earlier confirmation was refused, shown from the start. */
+  refusal?: string;
   confirm: () => Promise<Answer> | void; close: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(refusal ?? null);
 
   async function run() {
     setBusy(true);

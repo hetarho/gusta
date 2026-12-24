@@ -115,7 +115,26 @@ it.each([
   expect(app!.store.getState().drafts[roomView.stream]).toBe('a draft');
 });
 
-it('keeps the sheet with the reason and the choices when the send is refused', async () => {
+const sending = () => [...app!.host.querySelectorAll('.owner-message')]
+  .filter((message) => message.querySelector('.waiting-mark')).map((message) => message.textContent);
+
+it.each([
+  ['on a trusted device', {}],
+  ['in an external session', { answers: { '/api/session':
+    { plane: 'external', state: 'active', projects: 'all', lobby: false, minutes: 30, language: 'en' } } }],
+])('closes the sheet and shows the message on its way before the server answers %s', async (name, options) => {
+  await open(options);
+  await press(button());
+  if (!name.endsWith('session')) await reply();
+  app!.post.mockImplementationOnce(() => new Promise(() => {}));
+  await press(inDialog('Start'));
+  expect(dialog()).toBeNull();
+  expect(sending()).toEqual([expect.stringContaining('/gusta-yammy')]);
+  // No second run is started beside the one on its way.
+  expect(button().getAttribute('aria-disabled')).toBe('true');
+});
+
+it('opens the sheet again with the reason and the choices when the send is refused', async () => {
   await open();
   await openSheet();
   await pick('4 h');
@@ -124,15 +143,19 @@ it('keeps the sheet with the reason and the choices when the send is refused', a
   app!.post.mockRejectedValueOnce(new HttpError(409, { state: 'idle', status: 'The engine is closing.' }));
   await press(inDialog('Start'));
   expect(alert()).toBe('The engine is closing.');
+  expect(sending()).toEqual([]);
+  expect(app!.store.getState().drafts[roomView.stream] ?? '').toBe('');
   expect(radios().map(({ checked }) => checked)).toEqual(['4 h', 'Product']);
   expect(dialog()!.querySelector('textarea')!.value).toBe('speed');
   expect(app!.store.getState().sendError).toBe(false);
 
+  // Without an answer the message keeps its mark: the conversation from the server decides.
   app!.post.mockRejectedValueOnce(new Error('offline'));
   await press(inDialog('Start'));
-  expect(alert()).toBe('Could not send the message. Try again.');
-  await press(inDialog('Start'));
   expect(dialog()).toBeNull();
+  expect(sending()).toHaveLength(1);
+  await app!.frame({ type: 'start', text: '/gusta-yammy 4h level:product\nspeed' });
+  expect(sending()).toEqual([]);
 });
 
 it.each([

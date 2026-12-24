@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { createStore, EXTERNAL_PAGE, orderRooms, ownerView } from './store';
+import { createStore, EXTERNAL_PAGE, orderRooms, ownerView, shownConversation } from './store';
 import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
+import { OUTBOX } from './outbox';
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -504,7 +505,7 @@ it('empties the lobby from the stream’s ready and empty history, never by itse
   const frame = (data: ChatFrame) => emit({ stream: 'lobby', kind: 'frame', data });
   const lobby = () => store.getState().conversations.lobby!;
   async function emptied() {
-    expect(await store.newLobbyConversation()).toMatchObject({ ok: true });
+    expect(await store.newLobbyConversation()).toBe(true);
     expect(lobby().messages).not.toEqual([]);
     await frame({ type: 'ready' });
     await frame({ type: 'history', messages: [] });
@@ -547,9 +548,10 @@ it('empties one room from its stream’s ready and empty history and leaves anot
   }
   const others = [conversation('room:two'), conversation('lobby')];
 
-  expect(await store.newRoomConversation('one')).toMatchObject({ ok: true });
+  expect(await store.newRoomConversation('one')).toBe(true);
   expect(post.mock.calls).toEqual([['/api/rooms/one/conversation', {}]]);
-  // The request alone changes nothing: the stream does, so a second device follows.
+  // Until the stream empties it, the empty conversation lies over the real one.
+  expect(shownConversation(store.getState(), 'room:one')!.messages).toEqual([]);
   expect(conversation('room:one').messages).not.toEqual([]);
   await frame('room:one', { type: 'ready' });
   await frame('room:one', { type: 'history', messages: [] });
@@ -564,6 +566,151 @@ it('empties one room from its stream’s ready and empty history and leaves anot
   expect([conversation('room:two'), conversation('lobby')]).toEqual(others);
   expect(conversation('room:two')).toMatchObject({ showRunSummary: true, questions: { count: 1 }, error: 'Old failure' });
   expect(store.getState().drafts).toMatchObject(Object.fromEntries(streams.map((stream) => [stream, `Draft of ${stream}`])));
+});
+
+// A room with an earlier conversation, and posts that answer when the test says so.
+async function startingAnew() {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const answers: { path: string; body: unknown; resolve: () => void; reject: (error: Error) => void }[] = [];
+  const post = vi.fn((path: string, body: unknown) => new Promise((resolve, reject) => {
+    answers.push({ path, body, resolve: () => resolve({}), reject });
+  }));
+  let now = 0;
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true }
+      : path === '/api/rooms' ? [{ id: 'one', name: 'One', state: 'idle', status: '' }] : []) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
+  }, undefined, { clock: () => now });
+  await store.start();
+  const view = { id: 'one', stream: 'room:one' };
+  let id = 0;
+  const frame = (data: ChatFrame) => emit({ id: ++id, stream: view.stream, kind: 'frame', data });
+  frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier' }] });
+  return {
+    store, view, frame, post, answers, connection: (state: Parameters<typeof connection>[0]) => connection(state),
+    advance: (ms: number) => { now += ms; },
+    send(text: string) {
+      store.editDraft(view.stream, text);
+      return store.send(view);
+    },
+    shown: () => shownConversation(store.getState(), view.stream)!.messages.map(({ text }) => text),
+    posted: () => answers.map(({ path, body }) => (body as { text?: string }).text ?? path.split('/').at(-1)),
+  };
+}
+
+it('shows a new conversation before the server answers and sends into it only after the confirmation', async () => {
+  const { store, frame, answers, posted, shown, send, view } = await startingAnew();
+  const started = store.newRoomConversation('one');
+  expect(shown()).toEqual([]);
+  expect(await store.newRoomConversation('one')).toBe(false);
+  const sent = send('First');
+  await settled();
+  expect(posted()).toEqual(['conversation']);
+  // What arrives meanwhile goes into the earlier conversation, and nothing of it settles the waiting message.
+  frame({ type: 'notice', text: 'Arrived meanwhile' });
+  expect(shown()).toEqual([]);
+  expect(store.getState().outbox[view.stream]).toHaveLength(2);
+
+  answers[0]!.resolve();
+  expect(await started).toBe(true);
+  await settled();
+  expect(posted()).toEqual(['conversation', 'First']);
+  answers[1]!.resolve();
+  expect(await sent).toBe(true);
+  // The ready of the new conversation can come after the message was taken: the message stays until its echo.
+  frame({ type: 'ready' });
+  expect(store.getState().outbox[view.stream]).toHaveLength(1);
+  frame({ type: 'history', messages: [] });
+  expect(store.getState().fresh).toEqual({});
+  expect(store.getState().outbox[view.stream]).toHaveLength(1);
+  frame({ type: 'start', text: 'First' });
+  expect(shown()).toEqual(['First']);
+  expect(store.getState().outbox).toEqual({});
+});
+
+it.each([
+  ['the server refuses', new HttpError(409, { error: 'The room is working.' }), 'The room is working.'],
+  ['the server cannot be reached', new Error('offline'), true],
+])('brings the earlier conversation back and returns the message when %s', async (_name, error, reason) => {
+  const { store, frame, answers, posted, shown, send, view } = await startingAnew();
+  const started = store.newRoomConversation('one');
+  const sent = send('Into the new one');
+  store.editDraft(view.stream, 'typed since');
+  frame({ type: 'notice', text: 'Arrived meanwhile' });
+  answers[0]!.reject(error);
+  expect(await started).toBe(false);
+  expect(await sent).toBe(false);
+  expect(shown()).toEqual(['Earlier', 'Arrived meanwhile']);
+  expect(posted()).toEqual(['conversation']);
+  expect(store.getState()).toMatchObject({
+    fresh: {}, outbox: {}, conversationErrors: { [view.stream]: reason }, messageErrors: { [view.stream]: false },
+    drafts: { [view.stream]: 'Into the new one\ntyped since' },
+  });
+  store.dismissConversationError(view.stream);
+  expect(store.getState().conversationErrors).toEqual({});
+});
+
+it('takes the empty history as the confirmation when the answer is lost', async () => {
+  const { store, frame, answers, posted, send } = await startingAnew();
+  const started = store.newRoomConversation('one');
+  void send('First');
+  frame({ type: 'ready' });
+  frame({ type: 'history', messages: [] });
+  answers[0]!.reject(new Error('cut off'));
+  expect(await started).toBe(true);
+  await settled();
+  expect(posted()).toEqual(['conversation', 'First']);
+  expect(store.getState().conversationErrors).toEqual({});
+});
+
+it('keeps a new conversation behind the messages sent before it, and takes it back with one that fails', async () => {
+  const { store, frame, answers, posted, shown, send, view } = await startingAnew();
+  const first = send('Earlier one');
+  await settled();
+  const started = store.newRoomConversation('one');
+  // An empty history while the request still waits is not the answer to it.
+  frame({ type: 'history', messages: [] });
+  expect(store.getState().fresh[view.stream]).toBeDefined();
+  expect(posted()).toEqual(['Earlier one']);
+  answers[0]!.reject(new HttpError(409, { error: 'Not now.' }));
+  expect([await first, await started]).toEqual([false, false]);
+  expect(posted()).toEqual(['Earlier one']);
+  expect(shown()).toEqual([]);
+  expect(store.getState()).toMatchObject({
+    fresh: {}, conversationErrors: { [view.stream]: 'Not now.' }, drafts: { [view.stream]: 'Earlier one' },
+  });
+});
+
+it('keeps a Yammy message marked after a lost answer, then lets it leave the input box alone and reopens its sheet', async () => {
+  vi.useFakeTimers();
+  try {
+    const { store, frame, answers, view, advance } = await startingAnew();
+    const openSheet = () => {
+      void store.openYammy(view);
+      const { request } = answers.at(-1)!.body as { request: number };
+      answers.at(-1)!.resolve();
+      frame({ type: 'setup', request, result: { levels: ['ux'], yammyLevel: 'ux' } });
+    };
+    const choices = { hours: 2, level: 'ux', text: 'speed' };
+    openSheet();
+    void store.startYammy(choices);
+    expect(store.getState().yammy).toBeNull();
+    answers.at(-1)!.reject(new Error('cut off'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState().outbox[view.stream]).toMatchObject([{ state: 'unsure', origin: 'yammy' }]);
+    advance(OUTBOX.settleMs);
+    await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+    expect(store.getState()).toMatchObject({
+      outbox: {}, drafts: { [view.stream]: '' }, yammy: { stream: view.stream, choices },
+    });
+    // The echo that comes late says that the run was taken after all.
+    frame({ type: 'start', text: '/gusta-yammy 2h level:ux\nspeed' });
+    expect(store.getState().yammy).toBeNull();
+    expect(store.getState().drafts[view.stream]).toBe('');
+  } finally { vi.useRealTimers(); }
 });
 
 const external = {

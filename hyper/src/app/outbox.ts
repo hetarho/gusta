@@ -7,7 +7,8 @@ export type Outgoing = {
   id: number;
   text: string;
   photos: Attachment[];
-  origin: 'draft' | 'option' | 'screen' | 'yammy';
+  /** 'conversation' is no message: the request of a new conversation, in the queue for its order. */
+  origin: 'draft' | 'option' | 'screen' | 'yammy' | 'conversation';
   state: 'queued' | 'posting' | 'taken' | 'unsure';
   draft?: string;
 };

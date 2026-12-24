@@ -42,6 +42,8 @@ export type View = {
 /** The Yammy sheet of a room. `pending` is the id of the `setup` frame that waits for its reply. */
 export type YammySheet = {
   stream: string; pending?: number; info?: YammySetup; error?: 'setupError' | 'sendError' | { text: string };
+  /** What the owner had chosen for a run that was refused. */
+  choices?: YammyChoices;
 };
 export type OwnerScreen = { id: string; title: string; definition: unknown };
 /** `interrupt`, `stopRun`, `dismissRun` or `withdraw:<id of the waiting message>`. */
@@ -72,6 +74,10 @@ export type State = {
   /** By stream, why a press was taken back. `true` when the server gave no reason. */
   pressErrors: Record<string, Record<PressKey, true | string>>;
   conversations: Record<string, Conversation>;
+  /** By stream, the queue id of a new conversation that shows as empty before the server's frames empty it. */
+  fresh: Record<string, number>;
+  /** By stream, why a new conversation was taken back. `true` when the server gave no reason. */
+  conversationErrors: Record<string, true | string>;
   notices: Notice[];
   unreadNotices: Notice[];
   attachments: Record<string, Attachment[]>;
@@ -191,6 +197,18 @@ export function isWorking(conversation?: Conversation, room?: Room) {
   return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
 }
 
+/** A new conversation on its way shows as an empty one, while the frames go on into the real one (HYPER-35). */
+export function shownConversation({ conversations, fresh }: Pick<State, 'conversations' | 'fresh'>, stream: string) {
+  const real = conversations[stream];
+  if (fresh[stream] === undefined) return real;
+  // Voice mode reads the answer of a turn it has not seen: the count stays.
+  const { images, canWait, finished, reply } = real ?? {};
+  return { ...emptyConversation, images, canWait, finished, reply };
+}
+
+const without = <T,>(record: Record<string, T>, key: string) =>
+  Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
+
 export function isSendBlocked(conversation?: Conversation, room?: Room) {
   // A server that keeps messages waiting takes them during a turn and a run (ARCH-13).
   return !conversation?.canWait && isWorking(conversation, room);
@@ -271,7 +289,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
-    pressed: {}, pressErrors: {}, conversations: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
+    pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -405,7 +423,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
-      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, notices: [], unreadNotices: [],
+      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -834,8 +852,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return conflict?.status || refusalText(error) || true;
   }
 
-  function messageRefusal(view: View, entry: Pick<Outgoing, 'text' | 'photos' | 'origin'>) {
-    const conversation = state.conversations[view.stream];
+  function messageRefusal(view: View, entry: Pick<Outgoing, 'text' | 'photos' | 'origin'> & { id?: number }) {
+    // A message sent before a new conversation goes into the earlier one.
+    const earlier = entry.id !== undefined && entry.id < (state.fresh[view.stream] ?? 0);
+    const conversation = earlier ? state.conversations[view.stream] : shownConversation(state, view.stream);
     const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
     if (!canPost() || (view.id && !room) || isSendBlocked(conversation, room)) return true;
     if (entry.origin === 'yammy' && isWorking(conversation, room)) return t(state.lang, 'yammyBusy');
@@ -897,14 +917,20 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     cancelSettlement(stream);
     posting.delete(stream);
+    // A new conversation that is not sent is taken back too. Its sheet covers the input box and gives the reason.
+    const request = failed.find(({ origin }) => origin === 'conversation');
     set({ outbox: box(stream, entries.filter(({ id }) => id < first.id)),
-      messageErrors: { ...state.messageErrors, [stream]: reason }, ...draftPatch(stream, restored) });
+      messageErrors: { ...state.messageErrors, [stream]: request === first ? false : reason }, ...draftPatch(stream, restored),
+      ...(request ? { fresh: without(state.fresh, stream),
+        conversationErrors: { ...state.conversationErrors, [stream]: reason || true } } : {}) });
   }
 
   function receiveMessage(stream: string, frame: ChatFrame, conversation: Conversation) {
     const entries = state.outbox[stream] ?? [];
     const previous = returned.get(stream);
-    const settled = reconcile(entries, frame);
+    const fresh = state.fresh[stream];
+    // Until the new conversation shows, no frame is about a message sent into it.
+    const settled = reconcile(fresh === undefined ? entries : entries.filter(({ id }) => id < fresh), frame);
     const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: conversation } };
     const late = previous && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame));
     if (late) {
@@ -913,8 +939,15 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (text === previous.restored.text && photos === previous.restored.photos) {
         Object.assign(patch, draftPatch(stream, previous.remaining));
       }
+      // The run was taken after all.
+      if (previous.entry.origin === 'yammy' && state.yammy?.stream === stream && state.yammy.choices) patch.yammy = null;
     } else if (settled) {
       patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
+    }
+    // The empty history ends the wait, unless the request has not left the queue yet.
+    if (fresh !== undefined && frame.type === 'history' && !frame.updated && !frame.messages.length
+      && (posting.get(stream) === fresh || !entries.some(({ id }) => id === fresh))) {
+      patch.fresh = without(state.fresh, stream);
     }
     set(patch);
     if (!late && settled?.state === 'unsure') {
@@ -948,6 +981,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const current = generation;
     const active = () => generation === current && posting.get(stream) === id;
     posting.set(stream, id);
+    if (entry.origin === 'conversation') return postNewConversation(view, entry, active);
     try {
       if (told.has(stream) ? told.get(stream) !== state.lang : state.lang !== cliLanguage) await tell(stream);
       if (!active()) return;
@@ -977,11 +1011,51 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         return acceptMessage(stream, id);
       }
       if (error instanceof HttpError) return failMessages(stream, entry, postRefusal(view, error));
-      // The Yammy confirmation still owns its error and retry until its optimistic sheet is implemented.
-      if (entry.origin === 'yammy') return failMessages(stream, entry, true);
       changeMessage(stream, id, 'unsure');
       settleAfterReconnect(stream, id);
     }
+  }
+
+  async function postNewConversation(view: View, entry: Outgoing, active: () => boolean) {
+    const { stream } = view;
+    const path = view.id ? routes.newRoomConversation.path.replace(':id', encodeURIComponent(view.id))
+      : routes.newLobbyConversation.path;
+    try {
+      await transport.post(path, {});
+    } catch (error) {
+      if (!active()) return;
+      if (error instanceof HttpError && error.status === 401) return unpair();
+      if (error instanceof HttpError) return failMessages(stream, entry, refusalText(error) || true);
+      // Without an answer, the empty history that came through says that the server started it.
+      if (state.fresh[stream] === entry.id) return failMessages(stream, entry, true);
+    }
+    if (!active()) return;
+    set({ outbox: box(stream, state.outbox[stream].filter(({ id }) => id !== entry.id)) });
+    acceptMessage(stream, entry.id);
+  }
+
+  function push(view: View, message: Omit<Outgoing, 'id' | 'state'>, patch: Partial<State>) {
+    const { stream } = view;
+    const entry: Outgoing = { ...message, id: ++nextMessage, state: 'queued' };
+    const result = new Promise<boolean>((resolve) => deliveries.set(entry.id, { view, resolve }));
+    set({ outbox: box(stream, [...state.outbox[stream] ?? [], entry]),
+      messageErrors: { ...state.messageErrors, [stream]: false }, sendError: false, ...patch });
+    void postNextMessage(stream);
+    return result;
+  }
+
+  /** Resolves to whether the server started it. The stream empties the conversation, so a second device follows. */
+  function newConversation(view: View) {
+    const { stream } = view;
+    if (!canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'conversation')) return Promise.resolve(false);
+    // The entry's id is the next one.
+    return push(view, { text: '', photos: [], origin: 'conversation' }, {
+      fresh: { ...state.fresh, [stream]: nextMessage + 1 }, conversationErrors: without(state.conversationErrors, stream),
+    });
+  }
+
+  function dismissConversationError(stream: string) {
+    set({ conversationErrors: without(state.conversationErrors, stream) });
   }
 
   function enqueue(view: View, message: Omit<Outgoing, 'id' | 'state'>) {
@@ -991,17 +1065,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (canPost()) set({ messageErrors: { ...state.messageErrors, [stream]: reason } });
       return Promise.resolve(false);
     }
-    const entry: Outgoing = { ...message, id: ++nextMessage, state: 'queued' };
-    const result = new Promise<boolean>((resolve) => deliveries.set(entry.id, { view, resolve }));
-    set({ outbox: box(stream, [...state.outbox[stream] ?? [], entry]),
-      messageErrors: { ...state.messageErrors, [stream]: false }, sendError: false,
-      ...(message.origin === 'draft' ? {
-        ...draftPatch(stream, { text: '', photos: [] }),
-        imageIssues: { ...state.imageIssues, [stream]: undefined },
-      } : {}),
-    });
-    void postNextMessage(stream);
-    return result;
+    return push(view, message, message.origin === 'draft' ? {
+      ...draftPatch(stream, { text: '', photos: [] }),
+      imageIssues: { ...state.imageIssues, [stream]: undefined },
+    } : {});
   }
 
   /** Resolves to whether the message was posted. */
@@ -1018,7 +1085,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   async function choose(view: View, text: string) {
-    const conversation = state.conversations[view.stream];
+    const conversation = shownConversation(state, view.stream);
     if (!conversation?.messages.at(-1)?.choices?.includes(text) || conversation.waiting?.length
       || state.outbox[view.stream]?.length || isWorking(conversation, state.rooms.find(({ id }) => id === view.id))) return false;
     return enqueue(view, { text, photos: [], origin: 'option' });
@@ -1026,7 +1093,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // The request of a button on an owner's screen travels in the lobby.
   async function sendRequest(text: string) {
-    if (state.dev || isSendBlocked(state.conversations[lobbyStream])) return false;
+    if (state.dev || isSendBlocked(shownConversation(state, lobbyStream))) return false;
     const view = { stream: lobbyStream };
     const entry = { text, photos: [], origin: 'screen' as const };
     if (!messageRefusal(view, entry)) return enqueue(view, entry);
@@ -1164,7 +1231,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   async function openYammy(view: View) {
-    if (state.yammy || state.dev || !view.id) return;
+    if (state.yammy?.stream === view.stream || state.dev || !view.id) return;
     // The server shows an external session no setting, so its sheet asks for none.
     if (state.external) return set({ yammy: { stream: view.stream, info: EXTERNAL_YAMMY } });
     const request = nextRequest();
@@ -1184,6 +1251,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // The owner's message like a typed one, beside the draft: the input box keeps what it holds.
+  // The sheet closes at once and opens again when the run is refused (HYPER-35).
   async function startYammy(choices: YammyChoices) {
     const yammy = state.yammy;
     if (!yammy?.info) return;
@@ -1191,15 +1259,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const id = stream.slice(roomPrefix.length);
     const room = state.rooms.find((entry) => entry.id === id);
     if (!room || !canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'yammy')
-      || isWorking(state.conversations[stream], room)) return;
-    set({ yammy: { stream, info } });
+      || isWorking(shownConversation(state, stream), room)) return;
+    const current = generation;
+    set({ yammy: null });
     const sent = await enqueue({ stream, id }, { text: yammyMessage(choices), photos: [], origin: 'yammy' });
-    // The sheet was closed, or opened again, while the message was on its way.
-    if (state.yammy?.info !== info) return;
-    if (sent) return set({ yammy: null });
+    // With another room's sheet open, the reason stays by this room's input box.
+    if (sent || current !== generation || state.yammy) return;
     const reason = state.messageErrors[stream];
     // The sheet covers the input box, so the reason shows in the sheet only.
-    set({ messageErrors: { ...state.messageErrors, [stream]: false }, yammy: { stream, info, error: typeof reason === 'string' ? { text: reason } : 'sendError' } });
+    set({ messageErrors: { ...state.messageErrors, [stream]: false },
+      yammy: { stream, info, choices, error: typeof reason === 'string' ? { text: reason } : 'sendError' } });
   }
 
   function closeYammy() {
@@ -1547,13 +1616,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     start, pair, enterExternal, logout, send, choose, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
-    startUpgrade, closeUpgrade,
+    startUpgrade, closeUpgrade, dismissConversationError,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
-    // The stream empties the lobby or the room, not this device, so a second device follows.
-    newLobbyConversation: () => ask(() => transport.post(routes.newLobbyConversation.path, {})),
-    newRoomConversation: (id: string) =>
-      ask(() => transport.post(routes.newRoomConversation.path.replace(':id', encodeURIComponent(id)), {})),
-    stop() { generation++; release(); disconnect(); resetOutbox(); set({ outbox: {}, pressed: {} }); },
+    newLobbyConversation: () => newConversation({ stream: lobbyStream }),
+    newRoomConversation: (id: string) => newConversation({ stream: roomStream(id), id }),
+    stop() { generation++; release(); disconnect(); resetOutbox(); set({ outbox: {}, fresh: {}, pressed: {} }); },
     readNotice(notice: Notice) {
       if (!noticeMarks) return;
       noticeMarks = markNoticeRead(noticeMarks, notice, state.notices);
@@ -1569,7 +1636,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // A history entry can name a screen that is gone.
       const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
       if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
-      if (state.yammy && state.yammy.stream !== view?.stream) closeYammy();
+      // A sheet that a refusal opened waits for its room.
+      if (state.yammy && state.yammy.stream !== view?.stream && !state.yammy.choices) closeYammy();
       if (view && !view.screen) {
         markRead(view.stream);
         opened.add(view.stream);
