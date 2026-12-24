@@ -647,10 +647,11 @@
       "branch": "gusta-session-start-gateflow-79bae76b",
       "head": "a2a55816a1797f9f8799d8c33a725106e3cac501",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T14:33:34.716Z",
+      "status": "paused",
+      "at": "2026-12-24T14:33:36.492Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "28a4dbe4b574e504c0885a14": {
       "id": "28a4dbe4b574e504c0885a14",
