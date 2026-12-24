@@ -335,6 +335,7 @@ gusta-kind: sessions
 - 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
 - 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
 - 261224 decided T313 ARCH-31: How does the host protect the workspace of a Codex reader without the OS sandbox? → check afterwards: loop sets files aside and undoes a commit or branch switch (review not run), work run rejects as today, scout only names the difference because others share the checkout (alt: run every reader in its own worktree | prompt contract alone). Limit: network, push and writes elsewhere on the machine are held by the prompt only
+- 261224 decided T312 ARCH-31: Do Codex readers drop the sandbox on every host and with permission-mode acceptEdits too? → yes, as the request states no exception, so under acceptEdits a Codex reader has more access than a Codex writer (alt: only where the sandbox cannot start | keep the sandbox under acceptEdits)
 
 ## unlanded
 | id | tag | branch | commit | at |
