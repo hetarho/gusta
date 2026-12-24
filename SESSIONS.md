@@ -249,4 +249,4 @@ gusta-kind: sessions
 - 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
 - 261224 fix hyper rooms: closing cut turns skips a room list frame without data
-- 261224 T166 done
+- 261224 release: separate the two website files that overlap active artwork, keep guide and chat together
