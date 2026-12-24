@@ -18,6 +18,7 @@ gusta-kind: report
 - task T289: completed · claude[default]/opus@high (a32cd9aada62)
 - task T291: completed · claude[default]/opus@high (abf1863f4280)
 - task T253: completed · claude[default]/opus@high (a9ecfbdae461)
+- task T293: completed · claude[default]/opus@high (438812d654a8)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -241,6 +242,8 @@ gusta-kind: report
 - 261224 decided T252: 대화 페이지에 무엇을 싣나 → 저장된 턴과 그 뒤 프레임에 더해 아직 유효한 프레임(standing: 계획·질문·실행·대기 메시지·마지막 답)을 싣는다 (alt: 저장된 턴과 그 뒤 프레임만). 선택 버튼과 제안은 저장소에 없어 그것만으로는 화면에서 사라진다
 - 261224 decided T241: T241: 마감 관문이 반영될 때 목록에 있지만 아직 일하는 세션(--now)을 landed로 적을까? 선택: 기록을 그대로 둠. 대안: 모두 landed로 적기. 이유: landed로 적으면 일하는 세션으로 세지 않아, 다른 세션이 자기가 마지막이라고 잘못 판단한다. 끝난 세션은 모두 landed가 된다.
 - 261224 decided T253: 대화별 도구 경로와 새 탭 id를 어떻게 두나 → 마지막 턴의 도구는 대화마다 따로 두고(모델 선택에 따라 달라진다), 서버가 만든 탭 id는 openConversation의 keepId로 그대로 쓴다. 모델을 바꾸면 자기 선택이 없던 다른 대화에는 그때까지의 값을 고정한다 (alt: 도구 경로를 로비 전체가 공유 / 엔진이 새 id를 만들고 탭을 옮기기)
+- 261224 decided T293: T253 리뷰가 샌드박스 오류로 diff를 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 테스트 249개를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 지적에 구체적 결함이 없고 되돌릴 수 있음
+- 261224 decided T242 ARCH-30: T242: how a run that ends with an unfinished task closes, and which finishes keep the old cohort. Chosen: the run lands what it merged before when nobody else works, and the open task stays on its own branch (alternative: land nothing until the task is done, which leaves finished work with nobody to close it). --solo and improvement sessions keep the old claim until T246, because they stay outside the integration branch. A last session that changed nothing itself also closes the merged work of others.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -277,6 +280,8 @@ gusta-kind: report
 - review T289 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T291
 - review T291 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T253 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T293
+- phase gate 2 c61c97b5: pass (-)
+- review T293 (unit 8): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T297
 
 ## next
 - continue remaining work
