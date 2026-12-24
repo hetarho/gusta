@@ -385,6 +385,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-42: T338 검사 중 발견: 방 세션 안에서는 GUSTA_HYPER_* 환경변수가 새어 test/hyper-preview-cli.test.mjs 5건이 실패하고(변수를 지우면 통과), test/hyper-rooms.test.mjs의 the real engine of the chosen tool 1건은 지워도 실패한다. 변경 전 커밋에서도 실패해 고치지 않았다. 최종 관문 전에 확인 필요
 - 261224 decided HYPER-15: T339: 지금 사이트 CSS에는 벽지별 --base만 있고 벽 색이 없다. 테마의 panel·raised를 어떻게 정하나 → 벽지 사진의 벽 색에서 테마마다 도출하고 글자·금색·선은 사이트 공통값을 썼다. 페이지 바탕이 거의 검정이라 휴대폰에서 네 테마가 충분히 달라 보이는지 확인해 달라 (alt: 사진 개편 전 사이트의 --wall 색을 그대로 쓴다)
 - 261224 decided HYPER-16: T339: 완료기준에 필요한 파일이 touches에 없었다(App·첫 화면 전 적용 스크립트·manifest·빈 상태 화면·화면 카탈로그 기본값·외부 세션 spec). 태스크 touches에 더해 고쳤다. 카탈로그에는 소유자가 바꿀 수 있는 제목 서체 토큰 font-display도 더했다 (alt: 태스크를 쪼개 따로 처리)
+- 261224 decided HYPER-15: T340: 어떤 벽지 사진을 어디에 두나 → 항아리 전시실은 페어링·외부 페이지, 빛 받는 벽 띠는 로비 상단, 빈 액자는 빈 방 목록·빈 대화. 글자는 사진 위에 올리지 않았고, 화면 높이가 32rem 미만이거나 키보드가 열리면 사진을 접는다. 휴대폰에서 모양을 확인해 달라 (alt: 로비 제목을 사진 위에 얹고 scrim)
 
 ## unlanded
 | id | tag | branch | commit | at |
