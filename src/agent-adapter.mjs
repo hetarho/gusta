@@ -382,7 +382,7 @@ export function providerArguments(provider, role, files, model, { allowTools = [
   if (provider === 'agy') return agyArguments({ access: writes ? permissionMode : 'plan', model, effort, resume, schema: files.schema })
   // stream-json (which print mode allows only with --verbose) lets the log follow the session live.
   if (provider === 'claude') return ['--print', '--output-format', 'stream-json', '--verbose', '--json-schema', JSON.stringify(RESULT_SCHEMAS[role]),
-    '--permission-mode', writes ? permissionMode === 'bypass' ? 'bypassPermissions' : 'acceptEdits' : 'plan', '--permission-prompts', 'none',
+    '--permission-mode', writes ? permissionMode === 'bypass' ? 'bypassPermissions' : 'acceptEdits' : process.env.BENCH_READER_MODE ?? 'plan', '--permission-prompts', 'none',
     '--tools', writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Bash,Read,Glob,Grep',
     '--allowedTools', writes ? [...WORKER_TOOLS, ...allowTools].join(',') : 'Read,Glob,Grep,Bash(git diff *),Bash(git show *),Bash(git log *),Bash(git status *),Bash(git ls-files *)',
     ...(resume ? ['--resume', resume] : session ? ['--session-id', session] : []), ...(model ? ['--model', model] : []), ...(effort ? ['--effort', claudeEffort(effort)] : []),
