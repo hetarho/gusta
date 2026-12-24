@@ -106,7 +106,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
-    onModel: name => { ranModel = name }, notify: text => send({ type: 'notice', text }), inlinePreview: false, language: () => language, conversation })
+    onModel: name => { ranModel = name }, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }

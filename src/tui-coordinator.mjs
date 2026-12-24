@@ -133,7 +133,8 @@ function claudeTurn(signal) {
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
 // `launcher` (src/hyper-launch.mjs) starts every turn as the project user of a hyper server.
-// `onModel` gets the model of the running turn when it is known, `notify` a line for the owner.
+// `onModel` gets the model of the running turn when it is known, `notify` a line for the owner alone:
+// it can name the tool and its model.
 export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, onModel, notify, language, observe, launcher, spawn: launch = spawn, user }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).

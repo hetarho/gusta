@@ -166,6 +166,8 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
       { type: 'ready', images: { count: 4 }, waiting: true })
     assert.deepEqual(cut(stream, { type: 'plan', snapshot: { plan: { steps: ['s'], completed: 0 }, work: null, check: null, setting: { key: 'agents' } } }),
       { type: 'plan', snapshot: { plan: { steps: ['s'], completed: 0 }, work: null, check: null } })
+    assert.deepEqual(cut(stream, { type: 'notice', text: 't' }), { type: 'notice', text: 't' })
+    assert.equal(cut(stream, { type: 'notice', text: 'This conversation stays on m.', private: true }), undefined)
     for (const type of ['setup', 'models', 'choices', 'monitor', 'unknown', undefined]) assert.equal(cut(stream, { type, result: {} }), undefined, String(type))
   }
 })

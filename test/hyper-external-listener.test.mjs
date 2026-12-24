@@ -288,6 +288,7 @@ test('the stream replays and sends only what the session may read', { timeout: 1
   const { headers } = await session()
   const write = mark => {
     const text = `${mark}`
+    for (const stream of ['lobby', 'room:a']) journal.append(stream, 'frame', { type: 'notice', text: SECRET, private: true })
     for (const stream of ['room:b', 'lobby', 'room:a']) journal.append(stream, 'frame', { type: 'notice', text, account: SECRET })
     journal.append('system', 'accounts', { signIn: SECRET })
     for (const stream of ['lobby', 'room:a']) journal.append(stream, 'model', { tool: 'claude', model: SECRET })
@@ -318,6 +319,16 @@ test('the stream replays and sends only what the session may read', { timeout: 1
   const got = await live
   assert.deepEqual(summary(got), of('live'))
   assert.ok(!JSON.stringify(got).includes(SECRET))
+
+  // A session that reads the lobby's conversation gets no private frame there either.
+  const reader = await session({ lobby: true })
+  const seen = [['lobby', 'frame', 'read'], ...of('read')], last = write('gap')
+  const stream = events(await open('GET', `/api/events?after=${last}`, { headers: reader.headers }), 2 * seen.length)
+  write('read')
+  write('read')
+  const read = await stream
+  assert.deepEqual(summary(read), [...seen, ...seen])
+  assert.ok(!JSON.stringify(read).includes(SECRET))
   assert.equal((await open('GET', '/api/events?after=x', { headers })).statusCode, 400)
 })
 

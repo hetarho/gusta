@@ -17,6 +17,7 @@ import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.m
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
+import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { chatDecoder, chatFrame, hideChoices, showChoices, splitChoices, withNote } from '../src/chat-frames.mjs'
@@ -299,7 +300,7 @@ test('a model chosen after a turn has started is for the next turn', async t => 
   assert.deepEqual(await turn(), ['codex', 'model-y'])
 })
 
-test('an own model that cannot be read is told in the conversation once', async t => {
+test('an own model that cannot be read is told in the conversation once, and never to an external session', async t => {
   const setup = await project(t)
   const { env } = await fakeCoordinator(setup.targetRoot, 'claude')
   await writeFile(path.join(setup.targetRoot, 'bin/claude'), `#!${process.execPath}
@@ -318,6 +319,12 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
   const notices = setup.events.filter(event => event.type === 'notice')
   assert.equal(notices.length, 1)
   assert.match(notices[0].text, /model-a/)
+  const grant = { id: 's', projects: new Set(['a']), lobby: true }
+  for (const stream of ['lobby', 'room:a']) {
+    const shown = setup.events.map(data => filterEvent({ id: 1, at: 'T', stream, kind: 'frame', data }, grant)).filter(Boolean)
+    assert.equal(shown.filter(({ data }) => data.type === 'answer').length, 3)
+    assert.doesNotMatch(JSON.stringify(shown), /model-a/)
+  }
 })
 
 test('progress names what each coordinator is doing, never its tool input or output', async t => {

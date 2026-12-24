@@ -177,26 +177,31 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const percent = usageShare(limits, entry.tool, now)
       return { ...entry, usage: percent === null ? null : { percent } }
     })
-    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) } }
+    const allowed = choices.policy.source ? policy : choices.policy
+    const unready = !tools.some(entry => entry.available && allowed.tools.includes(entry.tool))
+    // The owner can sign in or install a tool at any time, so this answer is not kept.
+    if (unready) setupRead = null
+    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: allowed }) }, unready }
   }
-  // The route a turn would take now.
+  // The route a turn would take now. `unready`: no tool can run, and a turn on this route lets the tool say why.
   const nextRoute = () => routing ??= ownerModels.turn(STREAM).then(models => select(undefined, models))
-    .then(({ route }) => route).finally(() => { routing = null })
+    .finally(() => { routing = null })
   const toolNow = {
     known: () => tool,
-    find: () => nextRoute().then(route => route.tool, error => {
+    find: () => nextRoute().then(({ route, unready }) => unready ? null : route.tool, error => {
       if (error.statusCode) return null
       throw error
     }),
   }
   async function open() {
-    const [route, skill, language] = await Promise.all([nextRoute(),
+    const [{ route }, skill, language] = await Promise.all([nextRoute(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
       provider: route.tool, account: route.account, modelChoice: () => ownerModels.turn(STREAM),
       async selectRoute(failed, models) {
-        used = (await select(failed, models)).route
-        tool = used.tool
+        const { route, unready } = await select(failed, models)
+        used = route
+        tool = unready ? null : route.tool
         ownerModels.ran(STREAM, tool)
         return used
       },

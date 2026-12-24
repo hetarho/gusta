@@ -66,7 +66,7 @@ gusta-registered: true
 | T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
 | T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
 | T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
-| T216 | Fix review findings of T188 | ARCH | - | todo |
+| T216 | Fix review findings of T188 | ARCH | - | doing@261224.orchmdl |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

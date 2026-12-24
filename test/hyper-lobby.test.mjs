@@ -826,6 +826,34 @@ test('no tool that can run leaves the lobby without a model to choose', async t 
   await assert.rejects(service.chooseModel({ tool: 'claude', model: null }), { statusCode: 409 })
 })
 
+test('a lobby whose tools are all signed out has no tool until one is signed in', async t => {
+  const none = { tool: null, model: null, models: [] }
+  const tools = ready('claude', 'codex')
+  for (const entry of tools) entry.available = false
+  const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: false, models: [{ model: 'opus', efforts: ['high'], context: null }] } })
+  const engine = fakeEngine(), opened = []
+  const { frames, start } = await lobby(t, { agentCatalog: catalog, readSetup: async () => ({ ...setup, tools: structuredClone(tools) }),
+    editorChat: options => { opened.push(options); return engine.editorChat(options) } })
+  const { service, post } = start()
+  const refused = () => assert.rejects(service.chooseModel({ tool: 'claude', model: 'opus' }), { statusCode: 409, data: none })
+  assert.deepEqual(await service.model(), none)
+  await refused()
+
+  // A turn still goes to a tool, which says that it is signed out. That makes it no tool that can run.
+  await post({ type: 'send', text: 'hi' })
+  assert.deepEqual(await opened[0].selectRoute(undefined, {}), { tool: 'claude' })
+  assert.deepEqual(await service.model(), none)
+  await refused()
+  assert.equal(frames.some(({ kind }) => kind === 'model'), false)
+
+  // A tool outside the agents policy does not count.
+  tools.push({ tool: 'other', available: true, usage: null })
+  assert.deepEqual(await service.model(), none)
+  tools[0].available = true
+  assert.deepEqual(await service.model(), { tool: 'claude', model: null, models: ['opus'] })
+  assert.equal((await service.chooseModel({ tool: 'claude', model: 'opus' })).model, 'opus')
+})
+
 test('a limit of the chosen model\'s family moves the lobby to another account, then to another tool', async t => {
   const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog({
     claude: { installed: true, loggedIn: true, models: ['opus', 'sonnet'].map(model => ({ model, efforts: ['high'], context: null })), accounts: ['default', 'backup'].map(label => ({ label, loggedIn: true })) },
