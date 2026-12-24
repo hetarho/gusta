@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-pushntf
-> mode:autopilot | host:srv2304254 | from:2026-12-24T05:37:01.579Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-24T05:37:01.579Z | to:2026-12-24T06:32:46.531Z | push:-
 
 ## done
 - task T179: completed · claude[default]/opus@medium (29005997dc45)
@@ -209,12 +209,12 @@ gusta-kind: report
 - review T182 (unit 2): changes_requested by claude[default]/sonnet@high, 3 findings → T183
 - review T183 (unit 3): approved by claude[default]
 - shared integration: landed (-); full verification is not repeated automatically.
-- time: 39m — implementation 12m/4 (model 12m, task checks 0m), gate 0m, CI 0m, host 27m; slowest T182 7m; input 5.9M tokens, cache read 94%
-- task checks: 5 runs, 0m
 - review T180 (unit 1): approved by claude[default]/sonnet@max, 1 findings
 - review T181 (unit 2): approved by claude[default]/sonnet@high, 2 findings
+- time: 16m — implementation 7m/2 (model 7m, task checks 0m), gate 0m, CI 0m, host 9m; slowest T181 4m; input 3.2M tokens, cache read 92%
+- task checks: 2 runs, 0m
 
 ## next
-- loop stopped: scope-blocked
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-pushntf-5dac41b4 at cba0ff8f3a5363c6503bb56bc7146f2c27eef6cc
+- session branch on origin: gusta-session-start-pushntf-5dac41b4 at 826bf7ac1d21548d6cdbad6d74029ca5f38e8e1c
