@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 23 | 23 | - | 0 |
-| HYPER | 18 | 18 | - | 1 |
+| ARCH | 25 | 25 | - | 0 |
+| HYPER | 19 | 19 | - | 1 |
 | SITE | 3 | 3 | - | 0 |
 
 ## review
@@ -60,7 +60,16 @@ gusta-registered: true
 | T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
 | T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
-| T201 | Fix review findings of T190 | ARCH | - | todo |
+| T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
+| T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
+| T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
+| T204 | Publish planning while a final check runs | ARCH | T203 | todo |
+| T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
+| T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
+| T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
+| T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
+| T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
+| T210 | Fix review findings of T190 | ARCH | T190 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -74,6 +83,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T201
-- gusta-implement-task T184
+- gusta-implement-task T210
+- gusta-implement-task T184 T201 T207
 - gusta-implement-task T179 T182
