@@ -16,6 +16,7 @@ import { runVibeCheck } from './vibe-check.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
+import { mergeCheckout } from './git-merge.mjs'
 import { designOf } from './interactive-state.mjs'
 import { readTimings, recordTiming, timingKey, measured, workingTree, taskCheckRows, taskCheckSummary } from './check-cache.mjs'
 import { inspectWork } from './work-status.mjs'
@@ -570,10 +571,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       const from = `${found.remote}/${found.record.branch}`
       if (behind) {
         if ((await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})을 합치기 전에 미커밋 변경을 정리하세요 — vibe checkpoint --tag ${options.tag}로 보존할 수 있습니다.`)
-        try { await git(root, ['merge', '--quiet', '--no-edit', '-m', `vibe ${options.tag}: continue from ${from}`, found.tip]) } catch {
-          const conflicts = (await git(root, ['diff', '--name-only', '--diff-filter=U'])).split('\n').filter(Boolean)
-          await git(root, ['merge', '--abort'], [1, 128])
-          throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})이 이 브랜치와 충돌해 합치지 못했습니다. 충돌 파일을 사용자에게 보고하세요.`, conflicts)
+        try { await mergeCheckout(root, context.runtime, ['--quiet', '--no-edit', '-m', `vibe ${options.tag}: continue from ${from}`], found.tip) } catch (error) {
+          throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})이 이 브랜치와 충돌해 합치지 못했습니다. 충돌 파일을 사용자에게 보고하세요.`, error.conflicts)
         }
       }
       await sawCopy(context, options.tag, found.state)

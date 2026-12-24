@@ -20,7 +20,7 @@ import { workerHandoffs } from './work-handoff.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
 import { turnReporter, reportWorkRun } from './chat-progress.mjs'
 import { workLimits, activeAttempt } from './work-policy.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { mergeCheckout } from './git-merge.mjs'
 import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
@@ -368,8 +368,7 @@ async function runGroup(options, deps, taken) {
       if (config.kind === 'builtin') await workInternals.requireClean(workspace)
       // An answered decision changed planning: bring the group branch (SSOT, inbox) in first.
       if (role === 'worker' && current.directive && !CONTINUED.includes(current.directive.kind)) {
-        try { await git(workspace, [...await stateMergeArgs(workspace, context.root), 'merge', '--no-edit', '--quiet', `refs/heads/${group.branch}`]) } catch (error) {
-          await git(workspace, ['merge', '--abort'], [128]).catch(() => {})
+        try { await mergeCheckout(workspace, context.root, ['--no-edit', '--quiet'], `refs/heads/${group.branch}`) } catch (error) {
           fail(`기획 브랜치를 워커 공간에 합치지 못했습니다: ${(error.stderr || error.message).trim().slice(-400)}`)
         }
       }

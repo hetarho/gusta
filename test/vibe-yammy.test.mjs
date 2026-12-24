@@ -4,7 +4,7 @@ import { writeFile, readFile, readdir, mkdir, rm } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
+import { fixture, execute, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { vibeSettings, parseSettings, readSettings, globalSettingsFile } from '../src/settings.mjs'
 import { policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
@@ -216,6 +216,36 @@ test('a selection can contain multiple independent commits but cannot reuse an o
   assert.equal(await git(root, 'rev-parse', 'main'), base)
   await git(a.targetRoot, 'commit', '--allow-empty', '-qm', 'unreviewed follow-up')
   await assert.rejects(run('pick', { commit: [one.saved] }), /선택한 SHA/)
+})
+
+test('a selection keeps a task that land archived after the candidate archived', async (t) => {
+  const { run, review, root } = await project(t, { remote: false })
+  await writeFile(path.join(root, 'spec/tasks/T001.example.md'), '# T001 Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:-\n\n## goal\nFix example.\n\n## acceptance\n- [ ] Works.\n\n## impl notes\n- -\n\n## result\n')
+  const state = path.join(root, 'spec/STATE.md')
+  await writeFile(state, (await readFile(state, 'utf8')).replace('## next', '| T001 | example | ARCH | - | todo |\n\n## next'))
+  await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'plan a task')
+  const item = await run('open')
+  const open = path.join(item.targetRoot, 'spec/tasks/T001.example.md')
+  await writeFile(open, (await readFile(open, 'utf8')).replace('## impl notes\n- -\n', '## impl notes\n- -\n- measured by a candidate\n'))
+  const saved = await run('save', { file: await review(item, 'one') })
+  assert.ok(await archiveTask(root, 'T001'))
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'finish the task')
+  const archived = await git(root, 'show', 'HEAD:spec/tasks/done/T001.example.md')
+  const picked = await run('pick', { commit: [saved.saved] })
+  assert.equal(await git(picked.targetRoot, 'show', 'HEAD:spec/tasks/done/T001.example.md'), archived)
+  assert.deepEqual((await git(picked.targetRoot, 'ls-tree', '-r', '--name-only', 'HEAD', 'spec/tasks')).split('\n'), ['spec/tasks/done/T001.example.md'])
+  assert.doesNotMatch(await git(picked.targetRoot, 'show', 'HEAD:spec/STATE.md'), /^\| T001 \|/m)
+})
+
+test('a selection that really conflicts with land stops without a session workspace', async (t) => {
+  const { run, review, root } = await project(t, { remote: false })
+  const item = await run('open')
+  const saved = await run('save', { file: await review(item, 'one') })
+  await writeFile(path.join(root, 'one'), 'land')
+  await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'land writes the same file')
+  const before = [await git(root, 'rev-parse', 'HEAD'), await git(root, 'worktree', 'list')]
+  await assert.rejects(run('pick', { commit: [saved.saved] }), /선택한 변경이 충돌합니다/)
+  assert.deepEqual([await git(root, 'rev-parse', 'HEAD'), await git(root, 'worktree', 'list')], before)
 })
 
 test('a rejected Yammy publication stays incomplete until the exact saved commit is retried', async (t) => {

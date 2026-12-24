@@ -15,7 +15,7 @@ import { readSetting } from './settings.mjs'
 import { progressSnapshot, progressState, workSummary, progressChecks } from './work-progress.mjs'
 import { planUnits, mainSessionTasks } from './task-graph.mjs'
 import { checkKey, commitTree, cachedPass, recordPass, withHeavyLock, recordTiming, timingKey } from './check-cache.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { mergeCheckout } from './git-merge.mjs'
 import { yammyBranch, yammyDeadline } from './yammy-policy.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordWrite, coordView, recordLanded, assertCoordinator } from './vibe-coord.mjs'
@@ -966,13 +966,13 @@ export async function integrateWork(options, injected = {}) {
     if (remoteAhead) {
       // The push branch moved since the last landing: take it in first, STATE merged by section.
       try {
-        await git(candidate, [...await stateMergeArgs(candidate, context.root), 'merge', '--no-edit', '-m', `Merge ${group.remote ?? 'origin'}/${group.push} into ${group.branch}`, remoteAhead])
+        await mergeCheckout(candidate, context.root, ['--no-edit', '-m', `Merge ${group.remote ?? 'origin'}/${group.push} into ${group.branch}`], remoteAhead)
       } catch (error) {
         fail(`${group.remote ?? 'origin'}/${group.push}를 합치다 충돌했습니다. 기획 공간에서 merge해 해결한 뒤 다시 통합하세요.`, [(error.stderr || error.stdout || error.message).slice(-4000)])
       }
     }
     const specBefore = await lintSpec({ targetRoot: candidate })
-    await git(candidate, ['merge', '--no-ff', '--no-commit', attempt.verifiedCommit])
+    await mergeCheckout(candidate, context.root, ['--no-ff', '--no-commit'], attempt.verifiedCommit)
     const tasks = current.tasks.map((entry) => entry.task)
     await archiveTasks(candidate, tasks, attempt, checks)
     const progress = await readRuntime(context.root)

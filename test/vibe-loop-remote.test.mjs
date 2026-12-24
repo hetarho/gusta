@@ -149,6 +149,45 @@ test('a session cut on one device goes on from that point on another: branch, ke
   assert.equal(await git(third.sessionWorkspace.root, 'show', 'HEAD:T001.txt'), 'done')
 })
 
+test('a session that goes on from another device copy keeps a task finished there archived', async (t) => {
+  const { root, remote, temporary } = await project(t, 1)
+  const tag = 'kept0001'
+  const first = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: cut })
+  // This device's branch moves on too, with the task still open and changed.
+  const mine = first.sessionWorkspace.root, open = path.join(mine, 'spec/tasks/T001.example.md')
+  await writeFile(open, (await readFile(open, 'utf8')).replace('## impl notes\n- -\n', '## impl notes\n- -\n- carried again\n'))
+  await git(mine, 'commit', '-qm', 'carry the open task again', '--', 'spec/tasks/T001.example.md')
+  const b = path.join(temporary, 'device-b')
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: complete })
+  assert.equal(second.ok, true, JSON.stringify([second.reason, second.error, second.operationalErrors]))
+  const archived = await git(second.sessionWorkspace.root, 'show', 'HEAD:spec/tasks/done/T001.example.md')
+  const third = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: () => assert.fail('nothing is left to do') })
+  assert.equal(third.continued?.branch, second.sessionWorkspace.branch, JSON.stringify([third.reason, third.error]))
+  const here = third.sessionWorkspace.root
+  assert.equal(await git(here, 'show', 'HEAD:spec/tasks/done/T001.example.md'), archived)
+  assert.deepEqual((await git(here, 'ls-tree', '-r', '--name-only', 'HEAD', 'spec/tasks')).split('\n'), ['spec/tasks/done/T001.example.md'])
+})
+
+test('a copy from another device that really conflicts is refused and the branch stays as it was', async (t) => {
+  const { root, remote, temporary } = await project(t, 1)
+  const tag = 'clash001'
+  const first = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: cut })
+  const mine = first.sessionWorkspace.root
+  await writeFile(path.join(mine, 'partial.txt'), 'this device\n')
+  await git(mine, 'commit', '-qm', 'this device goes its own way', '--', 'partial.txt')
+  const head = await git(mine, 'rev-parse', 'HEAD')
+  const b = path.join(temporary, 'device-b')
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: async (options, job) => {
+    await writeFile(path.join(options.targetRoot, 'partial.txt'), 'the other device\n')
+    return complete(options, job)
+  } })
+  await assert.rejects(vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: () => assert.fail('no unit') }),
+    (error) => /충돌해 합치지 못했습니다/.test(error.message) && error.details.includes('partial.txt'))
+  assert.deepEqual([await git(mine, 'rev-parse', 'HEAD'), await git(mine, 'status', '--porcelain')], [head, ''])
+})
+
 test('a host whose session another device went on with stops after its unit and overwrites nothing', async (t) => {
   const { root, remote } = await project(t)
   const tag = 'gone0001', land = await remoteHead(remote, 'delivery')
