@@ -21,7 +21,7 @@ import { readTimings, recordTiming, timingKey, measured, workingTree, taskCheckR
 import { inspectWork } from './work-status.mjs'
 import { approvedTasks, overlaps, isTestPath } from './work-policy.mjs'
 import { taskRow, closeTasks, updateTaskNext } from './state-doc.mjs'
-import { SESSION_TAG, TASK_ID, EFFORTS } from './spec-format.mjs'
+import { SESSION_TAG, TASK_ID, EFFORTS, parseRun } from './spec-format.mjs'
 import { sections, tableRows, quoteLine, quoteFields } from './spec-format.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { validateAgentResult, compactUsage } from './agent-adapter.mjs'
@@ -100,6 +100,9 @@ export function loopReviewRisk({ files = [], touches = [], decided = false, revi
   if (decided) reasons.push('autopilot decisions awaiting the owner')
   return reasons
 }
+// The run: a review fix inherits: the reviewed task's planned one, else the route its worker ran on (an
+// account is chosen per unit). A route with no model and effort is the tool's own setting, not a run:.
+export const reviewFixRun = (planned, workerRoute) => [planned, runLabel({ ...workerRoute, account: undefined })].find(parseRun) ?? null
 // The rung for a task whose unit ended unfinished: continue from the snapshot, then split it once
 // into tasks that fit a unit, then park it. A split restarts the count for the narrowed task.
 export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split && cuts === 2 ? 'split' : 'park'
@@ -913,14 +916,15 @@ export async function vibeLoop(options = {}, injected = {}) {
   // concrete repair task with its evidence and keep it ahead of the normal queue, even though
   // its ID was allocated last. The fresh session needs no output from this conversation.
   // gate: a gate or CI repair (the closing window runs only it); otherwise just the next task.
-  const queueRepair = async (slug, title, goal, notes, { gate = true, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
+  // run: the task's run:, which routes its unit; without one the unit runs at the tool's own setting.
+  const queueRepair = async (slug, title, goal, notes, { gate = true, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.', run = null } = {}) => {
     const file = path.join(root, 'spec/STATE.md')
     let text = await readFile(file, 'utf8')
     const names = [...await readdir(path.join(root, 'spec/tasks')).catch(() => []), ...await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])]
     const id = `T${String(Math.max(0, ...names.map((name) => Number(name.match(/^T(\d+)\./)?.[1] ?? 0))) + 1).padStart(3, '0')}`
     const rev = tableRows(sections(text).get('ssot')).find(([id]) => id === 'ARCH')?.[1] ?? '1'
     const taskPath = `spec/tasks/${id}.${slug}.md`
-    await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
+    await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:-${run ? ` | run:${run}` : ''}\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
     text = text.replace(/(## tasks\n[\s\S]*?)(?=\n## |$)/, (section) => `${section.trimEnd()}\n| ${id} | ${title} | ARCH | - | todo |\n`)
     text = closeTasks(text, [], { next: (lines) => updateTaskNext(lines, [], [`- gusta-implement-task ${id}`]) }).text
     await writeFile(file, text)
@@ -999,7 +1003,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const notes = [`Review of ${taskId} (${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
           ...blocking.map((finding) => `${finding.priority} ${finding.where}: ${String(finding.message).replace(/\s+/g, ' ')}`)]
         entry.fix = await queueRepair(`review-${origin.toLowerCase()}`, `Fix review findings of ${taskId}`, `Fix the P1/P2 review findings of ${taskId}'s commits ${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}; keep its accepted behavior.`, notes,
-          { gate: false, acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
+          { gate: false, acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.', run: reviewFixRun(runOf(status, taskId), workerRoute) })
         reviewOrigin.set(entry.fix, origin)
       }
     }
