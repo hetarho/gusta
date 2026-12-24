@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-hypsess
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:38:54.112Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:38:54.112Z | to:2026-12-24T19:24:47.297Z | push:-
 
 ## done
 - planning T250 T251 T252 T253 T254 T255 T256 T257 T258 T259 T260 T261 T262 T263 T264 T265 T269: completed · claude/opus@high (693382c9992b)
@@ -379,8 +379,6 @@ gusta-kind: report
 - review T256 (unit 19): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T315
 - phase gate 5 40171649: pass (-)
 - shared integration: integration-conflict (-); full verification is not repeated automatically.
-- time: 2h43m — implementation 2h32m/19 (model 2h09m, task checks 22m), gate 0m, CI 0m, host 12m, phase gates 31m/5 (beside units); slowest T256 27m; input 24.2M tokens, cache read 94%
-- task checks: 21 runs, 22m
 - review T269 (unit 1): approved by claude[default]/haiku@max, 2 findings
 - review T257 (unit 3): approved by claude[default]/opus@high, 1 findings
 - review T258 (unit 4): approved by claude[default]/sonnet@high, 2 findings
@@ -412,10 +410,10 @@ gusta-kind: report
 - review T328 (unit 24): approved by claude[default]/sonnet@high, 3 findings
 - phase gate 7 6ccc9610: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-2e4c3270-b64c-4ee9-942a-03296929853c.log)
 - review T337 (unit 25): approved by claude[default]/opus@high, 1 findings
+- time: 4h31m — implementation 3h06m/25 (model 2h50m, task checks 16m), gate 0m, CI 0m, host 1h25m, phase gates 42m/7 (beside units); slowest T269 27m; input 45.4M tokens, cache read 94%
+- task checks: 38 runs, 16m
 
 ## next
-- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- priority task: T315
-- landing waits: integration-conflict
-- session branch on origin: gusta-session-start-hypsess-731b15a1 at 2f43551fce615a7eae98cc7d87e330219453a5f4
+- session branch on origin: gusta-session-start-hypsess-731b15a1 at 733384ff54af4b1b43a7ff3c708cb0361db41408
