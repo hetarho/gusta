@@ -258,7 +258,7 @@ async function runGroup(options, deps, taken) {
   let interrupted = false
   const abort = new AbortController()
   let heartbeatError = null
-  let snapshot = null, snapshotError = null, finish = null, finishError = null, pruned = null, pruneError = null, published = null
+  let snapshot = null, snapshotError = null, finish = null, joined = false, finishError = null, pruned = null, pruneError = null, published = null
   const decisions = []
   let lastActivity = Date.now()
   let decisionTimedOut = false
@@ -270,7 +270,7 @@ async function runGroup(options, deps, taken) {
   // task, and the group cannot finish before that unit is released.
   const settledAll = (board) => !finishError && !board.attempts.some(activeAttempt)
   const outcomeFor = (board) => interrupted || heartbeatError ? 'interrupted' : settledAll(board) && board.tasks.length === 0 ? 'completed'
-    : settledAll(board) && board.tasks.every((task) => task.mainSession) ? 'main-session' : limitStopped ?? (integrationStalled ? 'needs-attention' : dispatched >= config.maxDispatches ? 'dispatch-limit'
+    : settledAll(board) && board.tasks.every((task) => task.mainSession) ? 'main-session' : settledAll(board) && joined ? 'completed' : limitStopped ?? (integrationStalled ? 'needs-attention' : dispatched >= config.maxDispatches ? 'dispatch-limit'
       : decisionTimedOut ? 'decision-wait' : 'needs-attention')
   const recordDecisionWait = async (attempts) => {
     if (JSON.stringify(run.decisionWait?.attempts ?? []) === JSON.stringify(attempts)) return
@@ -830,7 +830,7 @@ async function runGroup(options, deps, taken) {
     if (finalBoard?.ok) progress?.update(finalBoard.summary)
     if (groupVerify.length && !interrupted && !heartbeatError && finalBoard && !finalBoard.tasks.some((task) => !task.st?.startsWith('blocked@') && !task.mainSession) &&
         !finalBoard.attempts.some(activeAttempt)) {
-      try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready } catch (error) {
+      try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready; joined = Boolean(finished.ready?.merged) } catch (error) {
         finishError = error.message
         failures.push({ role: 'finish', error: error.message, details: error.details ?? [] })
       }

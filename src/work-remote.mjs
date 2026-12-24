@@ -281,8 +281,9 @@ export async function dropGroupRemote(link, state, id, groupTip) {
 }
 // The group branch's remote copy goes only once the remote's base or push branch holds that tip: a
 // merge on this device alone cannot replace the last remote copy.
-async function mergedOnRemote(link, group, tip) {
-  for (const base of [...new Set([group.baseRef, group.push].filter(Boolean))]) {
+async function mergedOnRemote(link, group, branchTip) {
+  const { merged, land } = group.ready ?? {}, tip = await workInternals.groupResult(link.root, group, branchTip)
+  for (const base of merged ? [land] : [...new Set([group.baseRef, group.push].filter(Boolean))]) {
     const tracking = `refs/remotes/${link.remote}/${base}`
     if (await runRemote(link, ['fetch', '--quiet', '--no-tags', link.remote, `+refs/heads/${base}:${tracking}`]).then(() => true, () => false) && await within(link.root, tip, tracking)) return true
   }

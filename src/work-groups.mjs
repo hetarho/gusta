@@ -22,6 +22,7 @@ import { coordWrite, coordView, recordLanded, assertCoordinator } from './vibe-c
 import { readSessions, applyEvent, GROUP_TAG } from './coord-doc.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { finalizeIntegration } from './integration-run.mjs'
+import { openIntegrationBranch, startCommit } from './integration-branch.mjs'
 import { assertImplementationWorkspace, sessionWorkspacePolicy } from './session-workspace.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { runCheckCommand, prepareWorkspace, prepareFailure } from './workspace-prepare.mjs'
@@ -554,6 +555,19 @@ async function briefFor(context, group, attempt, { worker = false } = {}) {
     verify: { stage, task: group.verify?.task ?? [], unit: group.verify?.unit ?? [] }, correction: attempt.correction ?? null, directive: attempt.directive ?? null, ...rest }
 }
 
+// Where a new group starts: the integration branch with what this checkout has committed beyond it,
+// like any session. A group of a session starts from that session's own branch, an explicit base stays
+// the start, and without a reachable integration branch it is this checkout's commit (reason says why).
+async function groupStart(context, from) {
+  const session = await vibeSession({ targetRoot: context.cwd, inspection: context.workspace })
+  const opened = await openIntegrationBranch(session)
+  if (!opened) return { baseCommit: from }
+  const { tip, ...integrationBranch } = opened
+  if (!tip) return { baseCommit: from, integrationBranch }
+  const { start, ...unmerged } = await startCommit(session, tip, from)
+  return { baseCommit: start, integrationBranch: { ...integrationBranch, tip, ...unmerged } }
+}
+
 export async function startWork(options, injected = {}) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.name ?? '') || options.name.length > 60) fail('작업 이름은 60자 이하의 kebab-case로 지정하세요.')
   const context = await repository(options)
@@ -565,22 +579,25 @@ export async function startWork(options, injected = {}) {
   const branch = adopted ? context.workspace.git.branch : options.branch ?? `work/${options.name}`
   if (!branch) fail('작업 묶음은 브랜치가 필요합니다. detached HEAD에서는 new 모드를 사용하세요.')
   await git(context.cwd, ['check-ref-format', '--branch', branch])
+  const savedBefore = '같은 이름의 작업 묶음 이력이 이미 저장돼 있습니다. 이력을 보존하려면 새 이름으로 시작하세요.'
   const baseRef = adopted ? null : options.base ?? context.workspace.git.branch
   if (!adopted && !baseRef) fail('분기 기준을 --base로 지정하세요.')
-  const baseCommit = await head(context.cwd, baseRef ?? 'HEAD')
-  if (options.expectedHead && options.expectedHead !== baseCommit) fail('승인한 커밋이 바뀌었습니다. 다시 요청하세요.')
-  if (await blob(context.cwd, baseCommit, `spec/work/${options.name}.json`) !== null) fail('같은 이름의 작업 묶음 이력이 이미 저장돼 있습니다. 이력을 보존하려면 새 이름으로 시작하세요.')
+  const from = await head(context.cwd, baseRef ?? 'HEAD')
+  if (options.expectedHead && options.expectedHead !== from) fail('승인한 커밋이 바뀌었습니다. 다시 요청하세요.')
+  if (await blob(context.cwd, from, `spec/work/${options.name}.json`) !== null) fail(savedBefore)
   // Avoid silently omitting the user's uncommitted planning documents.
   await requireClean(context.cwd)
   // A group of this name another device left on the remote is pulled, never started a second time.
   // (Loaded on use: the remote copy is built on this module.)
   const twin = await (await import('./work-remote.mjs')).remoteTwin(options, options.name)
   if (twin) fail(`같은 이름의 작업 묶음이 원격 ${twin.remote}에 있습니다. work pull --work ${options.name}로 받아 이어 가거나 다른 이름으로 시작하세요.`)
-  await e2eGate(context.cwd, { task: verify.task, unit: verify.unit }, injected, { readSource: commitSource(context.cwd, baseCommit).read })
   const target = adopted ? context.cwd : await destination(context, `${options.name}-plan`, options.path)
   const sourceOwner = await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then(JSON.parse).catch(() => null)
   const ownerSession = sourceOwner?.root === context.cwd && sourceOwner.branch === context.workspace.git.branch ? { root: context.cwd, branch: sourceOwner.branch, tag: sourceOwner.tag } : null
-  const group = { id: options.name, branch, baseRef, baseCommit, path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify,
+  const { baseCommit, integrationBranch } = adopted || ownerSession || options.base || yammyBranch(context.workspace.git.branch) ? { baseCommit: from } : await groupStart(context, from)
+  if (baseCommit !== from && await blob(context.cwd, baseCommit, `spec/work/${options.name}.json`) !== null) fail(savedBefore)
+  await e2eGate(context.cwd, { task: verify.task, unit: verify.unit }, injected, { readSource: commitSource(context.cwd, baseCommit).read })
+  const group = { id: options.name, branch, baseRef, baseCommit, ...(integrationBranch ? { integrationBranch } : {}), path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify,
     review: 'risky', ownerSession, integrationTag: digest(`${options.name}\n${branch}`).slice(0, 8), ...storedPolicy(options) }
   if (yammyBranch(context.workspace.git.branch) || yammyBranch(branch)) {
     if (!adopted || !ownerSession || !group.taskScope || group.push || group.review !== 'all') fail('Yammy는 후보 안에서 --workspace current --tasks <IDs> --review all --push -로만 실행합니다.')
@@ -1287,6 +1304,34 @@ async function groupReadiness(context, group) {
   return { ...group.ready, current: changed !== null && !changed.trim() }
 }
 
+// The commit land has to hold before a finished group can go: its last merge into the integration
+// branch when only progress was saved after it, else `tip`.
+async function groupResult(root, group, tip) {
+  const merged = group.ready?.merged
+  if (!merged || (await git(root, ['merge-base', '--is-ancestor', merged, tip], [1, 128])) === null) return tip
+  const later = await git(root, ['diff', '--name-only', merged, tip, '--', '.', ':(exclude)spec/STATE.md', `:(exclude)${progressFile(group)}`])
+  return later.trim() ? tip : merged
+}
+
+// The open tasks that are this group's to finish. A finish that did not merge may have taken the others'
+// work in since (a conflict resolved on the group branch), and their open tasks came along.
+async function ownTasks(group, tasks) {
+  if (!group.ready || !tasks.length) return tasks
+  const session = await vibeSession({ targetRoot: group.path })
+  const tip = (await openIntegrationBranch(session, {}, { create: false }))?.tip
+  if (!tip) return tasks
+  const theirs = await blobsAt(group.path, tip, tasks.map((task) => task.file)), files = await Promise.all(tasks.map((task) => theirs(task.file)))
+  return tasks.filter((_, index) => files[index] === null)
+}
+
+// What of the group is on the integration branch after `finalize`: { merged, land }, or {} while nothing
+// is. A closing that did not land still leaves the work merged.
+async function mergedResult(group, integration) {
+  const { landed, gate } = integration, tip = await head(group.path), { land } = (await vibeSession({ targetRoot: group.path })).branches
+  const merged = integration.merged ?? (gate?.closing && await git(group.path, ['merge-base', '--is-ancestor', tip, gate.closing.tip], [1, 128]) !== null ? tip : landed ?? null)
+  return merged && land ? { merged, land } : {}
+}
+
 // Only actual passes go into the checks array of a verification receipt. Keep policy skips and
 // warnings even when reducing plan receipts to the compact, persistent work snapshot.
 function groupResults(results) {
@@ -1297,12 +1342,17 @@ function groupResults(results) {
     ...(!checks.length && skipped.length ? { status: 'skipped', reason: 'e2e-policy', hint: NOTHING_RAN } : {}) }
 }
 
-// The group gate runs the full verification once, after every unit is integrated.
+// After every unit is integrated the group ends like any session: its branch merges into the integration
+// branch, and its --group-verify commands go on its record for the closing that lands it. That closing
+// runs here only when no other session works. A group of a session hands both to that session.
 export async function finishWork(options, injected = {}) {
   if (options.verify?.length) commands(options)
   const timeout = verifyTimeout(options)
   const context = await repository(options)
-  const checks = tierChecks(options, groupOf(await readRuntime(context.root), options.work), 'group')
+  const finalize = Object.hasOwn(injected, 'integration') ? injected.integration : finalizeIntegration
+  const stored = groupOf(await readRuntime(context.root), options.work)
+  // A closing always runs the project's own full check, so a group needs no command of its own there.
+  const checks = finalize && !options.verify?.length ? stored.verify?.group ?? [] : tierChecks(options, stored, 'group')
   const token = randomUUID()
   const group = await transaction(context.root, (state) => {
     const entry = groupOf(state, options.work)
@@ -1321,9 +1371,8 @@ export async function finishWork(options, injected = {}) {
     const board = scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: commit }), group)
     if (!board.ok || board.warnings.length) fail('작업 브랜치의 태스크/STATE를 먼저 정리하세요.', [...board.errors, ...board.warnings])
     const deferred = mainSessionTasks(board.tasks)
-    const remaining = board.tasks.filter((task) => !task.st?.startsWith('blocked@') && !deferred.has(task.id))
+    const remaining = await ownTasks(group, board.tasks.filter((task) => !task.st?.startsWith('blocked@') && !deferred.has(task.id)))
     if (remaining.length) fail('남은 태스크가 있습니다. 모두 통합한 뒤 finish하세요.', remaining.map((task) => `${task.id} ${task.st}`))
-    const finalize = Object.hasOwn(injected, 'integration') ? injected.integration : finalizeIntegration
     if (finalize) {
       const current = groupOf(await readRuntime(context.root), group.id)
       const agentChecks = current.agentChecks ?? []
@@ -1335,18 +1384,19 @@ export async function finishWork(options, injected = {}) {
         integration = { pending: true, reason: 'owning-session-working', coordination: submitted.ok ? 'registered' : submitted.reason }
       } else {
         integration = await finalize({ targetRoot: group.path, tag: group.integrationTag ?? digest(group.id).slice(0, 8), verify: checks, agentChecks, signal: options.signal, timeoutMs: timeout })
-        ready = { commit, at: now(), verified: Boolean(integration.ok && integration.verified), owner: { tag: group.integrationTag, branch: group.branch }, checks, agentChecks }
         if (integration.ok && integration.verified && integration.landed) {
           await requireClean(group.path)
           await git(group.path, ['merge', '--ff-only', '--quiet', integration.landed])
           verified = { commit: integration.landed, ...groupResults(integration.gate?.checks ?? []), at: now(), excluded: [...(board.excludedTasks ?? []), ...board.tasks.map((task) => task.id)] }
         }
+        // The last merge took the others' work in first, so the group branch moved with it.
+        ready = { commit: await head(group.path), at: now(), verified: Boolean(integration.ok && integration.verified), ...await mergedResult(group, integration), owner: { tag: group.integrationTag, branch: group.branch }, checks, agentChecks }
       }
       await transaction(context.root, (state) => {
         const entry = groupOf(state, group.id)
         if (entry.operation?.token !== token) fail('finish 소유권이 변경됐습니다.')
         entry.ready = ready
-        entry.integration = { reason: integration.reason ?? 'landed', candidate: integration.gate?.candidate ?? integration.landed ?? null, verified: Boolean(integration.verified), scope: integration.scope ?? null }
+        entry.integration = { reason: integration.reason ?? 'landed', candidate: integration.gate?.candidate ?? integration.landed ?? null, verified: Boolean(integration.verified), scope: integration.scope ?? null, ...(ready.merged ? { merged: ready.merged } : {}) }
         if (verified) entry.verified = verified
         delete entry.finishFailure
       })
@@ -1484,4 +1534,4 @@ export async function unlockWork(options) {
 }
 
 // Shared protocol primitives; only public lifecycle APIs are re-exported by index.mjs.
-export const workInternals = { repository, groupOf, attemptOf, noOperation, notIntegrating, requireStopped, destination, requireClean, assertWorkspace, checkWorker, head, clean, now, creator, fail, verify, commands, tierChecks, approvalHolds, groupVerification, groupReadiness, storedPolicy, pushLanded, briefFor, specGate, e2eGate }
+export const workInternals = { repository, groupOf, attemptOf, noOperation, notIntegrating, requireStopped, destination, requireClean, assertWorkspace, checkWorker, head, clean, now, creator, fail, verify, commands, tierChecks, approvalHolds, groupVerification, groupReadiness, groupResult, storedPolicy, pushLanded, briefFor, specGate, e2eGate }

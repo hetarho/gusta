@@ -30,20 +30,26 @@ const exists = (file) => access(file).then(() => true, () => false)
 export const dispatchLogDir = (root, attemptId) => path.join(root, 'logs', attemptId)
 
 // A finished group is unused once its branch is merged into the branch it came from or the
-// branch it pushes to (local, or as last fetched).
+// branch it pushes to (local, or as last fetched). One that merged into the integration branch
+// waits for land instead.
+const goal = (group) => group.ready?.merged ? [group.ready.land] : [...new Set([group.baseRef, group.push].filter(Boolean))]
 async function mergedInto(root, group) {
   const tip = await commitOf(root, `refs/heads/${group.branch}`)
   if (!tip) return 'missing'
-  for (const name of [...new Set([group.baseRef, group.push].filter(Boolean))]) {
+  const result = await workInternals.groupResult(root, group, tip)
+  for (const name of goal(group)) {
     for (const ref of [`refs/heads/${name}`, `refs/remotes/${group.remote ?? 'origin'}/${name}`]) {
       const at = await commitOf(root, ref)
-      if (at && await contains(root, tip, at)) return ref
+      if (at && await contains(root, result, at)) return ref
     }
   }
   return null
 }
 
 async function tasksLeft(context, group) {
+  // Its finish proved that none was left. What is open since came in with the others' work.
+  const tip = group.ready?.merged && await commitOf(context.cwd, `refs/heads/${group.branch}`)
+  if (tip && await workInternals.groupResult(context.cwd, group, tip) === group.ready.merged) return false
   const board = scopedBoard(await readTaskBoard({ targetRoot: context.cwd, inspection: context.workspace, ref: `refs/heads/${group.branch}` }), group)
   const deferred = mainSessionTasks(board.tasks)
   return !board.ok || board.tasks.some((task) => !deferred.has(task.id))
@@ -68,7 +74,7 @@ async function pruneGroup(context, id, options) {
   }
   if (context.cwd === group.path) return { kept: '지금 이 묶음의 기획 공간에서 실행 중입니다.' }
   const into = await mergedInto(context.cwd, group)
-  if (!into) return { kept: `${group.branch}가 ${[group.baseRef, group.push].filter(Boolean).join('·')}에 아직 합쳐지지 않았습니다.` }
+  if (!into) return { kept: `${group.branch}가 ${goal(group).join('·')}에 아직 합쳐지지 않았습니다.` }
   if (into !== 'missing' && await tasksLeft(context, group)) return { kept: '남은 태스크가 있습니다.' }
   const pruned = []
   let kept = null
@@ -98,6 +104,7 @@ function lastMoved(state, group) {
 // A peer may land the exact submission without writing a verification receipt on this device.
 // An explicit withdrawal ends the submission but never counts as a passed check.
 async function pendingFinish(context, group, participants) {
+  if (group.ready?.merged && (await workInternals.groupReadiness(context, group))?.current) return await mergedInto(context.cwd, group) ? null : `${group.branch}는 통합 브랜치에 합쳐졌고 ${group.ready.land} 반영을 기다립니다. 다른 세션이 없으면 vibe integration finish가 반영합니다.`
   if (!group.finishFailure && (await workInternals.groupVerification(context, group))?.current) return null
   const participant = participants.find(p => p.branch === group.branch && p.tag === group.integrationTag)
   if (participant && (await workInternals.groupReadiness(context, group))?.current) {
