@@ -354,19 +354,6 @@ if (curate) {
     for (const element of document.querySelectorAll(selector)) element.textContent = text
   }
 
-  // Two visitors stand in front of the finished show, in the gaps of its (lowest) row, or beside it when there are not enough gaps.
-  const people = stage ? [...stage.querySelectorAll('.visitor')] : []
-  const stand = () => {
-    const lowest = gallery.lastElementChild?.offsetTop
-    const row = [...gallery.children].filter((item) => item.offsetTop === lowest).map((item) => ({ from: item.offsetLeft, to: item.offsetLeft + item.offsetWidth }))
-    if (!row.length || !row[0].to) return
-    const gaps = row.slice(1).map((item, index) => (row[index].to + item.from) / 2)
-    const wide = people[0].offsetWidth
-    const places = [gaps[0] ?? row[0].from - wide * 0.62, gaps[1] ? gaps.at(-1) : row.at(-1).to + wide * 0.62]
-    people.forEach((person, index) => (person.style.left = `${clamp(places[index], wide / 2, stage.clientWidth - wide / 2)}px`))
-  }
-  if (gallery && 'ResizeObserver' in window) new ResizeObserver(stand).observe(gallery)
-
   // Puts the page in step with the state. Works glide from where they were (from: where a newly chosen one comes from).
   const sync = (from) => {
     const before = new Map()
@@ -475,7 +462,6 @@ if (curate) {
       }
       stage.querySelector('.mirror')?.remove()
       gallery.after(mirror)
-      stand()
     }
 
     band.classList.toggle('done', now === 'done')
@@ -717,6 +703,23 @@ if (curate) {
     )
     for (const act of curate.querySelectorAll('.act')) steps.observe(act)
   }
+}
+
+// Room 2: the wall is wider than a phone, so it opens on the middle work and brings the chosen one to the middle. A choice sounds one note of the chosen music. The style sheet turns the lights.
+for (const wall of document.querySelectorAll('.three')) {
+  const view = wall.parentElement
+  const choices = [...wall.querySelectorAll('input')]
+  const works = [...wall.querySelectorAll('label')]
+  const face = (place) => {
+    view.scrollLeft = works[place].offsetLeft + works[place].offsetWidth / 2 - view.clientWidth / 2
+  }
+  const kept = choices.findIndex((choice) => choice.checked)
+  face(kept < 0 ? 1 : kept)
+  wall.addEventListener('change', (event) => {
+    const place = choices.indexOf(event.target)
+    face(place)
+    ping(root.dataset.music, place)
+  })
 }
 
 // With a mouse, the hall shifts a little as you look around.

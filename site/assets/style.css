@@ -336,13 +336,13 @@ code {
 }
 
 .scene[data-reveal],
-.exhibits [data-reveal],
+.view[data-reveal],
 .acrostic[data-reveal] {
   transition: opacity 2.6s var(--slow);
 }
 
 .scene.pre,
-.exhibits .pre,
+.view.pre,
 .acrostic.pre {
   transform: none;
 }
@@ -613,16 +613,6 @@ code {
 
 .wall-scene {
   background: linear-gradient(rgb(5 4 3 / calc(1 - var(--wash))) 0 0), var(--gallery) 50% 100% / cover no-repeat;
-}
-
-/* A visitor for scale, with the reflection on the floor in the same picture. */
-.visitor {
-  position: absolute;
-  bottom: 1%;
-  left: 13%;
-  height: 46%;
-  aspect-ratio: 211 / 770;
-  background: url("img/visitor-2.webp") center / 100% 100% no-repeat;
 }
 
 /* Room 1 */
@@ -1190,7 +1180,8 @@ code {
   cursor: pointer;
 }
 
-.options b {
+.options b,
+.three b {
   position: relative;
   padding-bottom: 0.45rem;
   color: #d9cfbd;
@@ -1198,12 +1189,14 @@ code {
   transition: color 1s;
 }
 
-:lang(ko) .options b {
+:lang(ko) .options b,
+:lang(ko) .three b {
   font: 400 1.2rem/1.5 var(--serif-ko);
 }
 
 /* The choice is underlined, drawn from the middle out. */
-.options b::after {
+.options b::after,
+.three b::after {
   content: "";
   position: absolute;
   inset: auto -0.6rem 0;
@@ -1622,38 +1615,6 @@ code {
   transform: scaleY(-1);
 }
 
-.stage .visitor {
-  left: 24%;
-  z-index: 1;
-  height: 43%;
-  pointer-events: none;
-  translate: -50% 0;
-  aspect-ratio: 248 / 770;
-  background-image: url("img/visitor-1.webp");
-}
-
-.stage .visitor.other {
-  left: 67%;
-  height: 41%;
-  bottom: 2%;
-  aspect-ratio: 211 / 770;
-  background-image: url("img/visitor-2.webp");
-}
-
-@media (max-width: 48rem) {
-  .visitor {
-    height: 13.5rem;
-  }
-
-  .stage .visitor {
-    height: 13rem;
-  }
-
-  .stage .visitor.other {
-    height: 12.4rem;
-  }
-}
-
 .count {
   max-width: 35rem;
   margin: 1.5rem auto 0;
@@ -1677,35 +1638,19 @@ code {
   letter-spacing: -0.03em;
 }
 
-/* Room 2: two rooms, one light in each */
+/* Room 2: one work made three times, on one wall, each under a light of its own. The chosen one keeps its light and it goes down over the other two.
+   The photograph is as lit as it gets: what changes is only the dark laid over each third. The radios hold the choice, so it works without scripts. */
 
 .exhibits {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(4rem, 9vw, 8rem);
-  margin: clamp(1.5rem, 4vw, 3rem) 0 0;
+  gap: clamp(6.5rem, 13vw, 11rem);
+  margin: clamp(4.5rem, 9vw, 7.5rem) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.view {
-  width: 100vw;
-  margin: 0 calc(50% - 50vw);
-  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
-  mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
-}
-
-.view img {
-  display: block;
-  width: 100%;
-  height: clamp(19rem, 53vw, 84rem);
-  object-fit: cover;
-}
-
-/* The title stands on the dark floor of the photograph, in front of it. */
 .exhibits h3 {
-  position: relative;
-  margin-top: clamp(-3.5rem, -4vw, -1rem);
   font: 400 clamp(2rem, 3.6vw, 2.9rem)/1.2 var(--serif);
 }
 
@@ -1714,10 +1659,233 @@ code {
   letter-spacing: -0.03em;
 }
 
-.exhibits p {
+.exhibits h3 + p {
   max-width: 35rem;
-  margin: 1rem auto 0;
+  margin: 0.9rem auto 0;
   color: #d9cfbd;
+}
+
+/* The whole wall fits in the window, so the three can be compared at a glance. */
+.view {
+  --w: min(100vw, 124rem, 165svh);
+  width: var(--w);
+  margin: clamp(1rem, 2vw, 2rem) calc(50% - var(--w) / 2) 0;
+  overflow: clip;
+  -webkit-mask-image: linear-gradient(transparent, #000 13%, #000 88%, transparent), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(transparent, #000 13%, #000 88%, transparent), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+/* Measured in the photograph: the middle of each work, and the height at which its name stands. The columns meet halfway between the works. */
+.three {
+  --first: 20.24%;
+  --second: 49.97%;
+  --third: 79.81%;
+  --name: 75.4%;
+  position: relative;
+  display: grid;
+  grid-template-columns: 35.1fr 29.8fr 35.1fr;
+  aspect-ratio: 2508 / 1412;
+}
+
+.three[aria-labelledby="jars"] {
+  --first: 19.68%;
+  --third: 80.08%;
+  --name: 80.6%;
+}
+
+.three img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.three label {
+  z-index: 1;
+  cursor: pointer;
+}
+
+.three :nth-of-type(1) {
+  --at: var(--first);
+  --turn: 0;
+}
+
+.three :nth-of-type(2) {
+  --at: var(--second);
+  --turn: 1;
+}
+
+.three :nth-of-type(3) {
+  --at: var(--third);
+  --turn: 2;
+}
+
+.three input {
+  position: absolute;
+  top: 45%;
+  left: var(--at);
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.three b {
+  position: absolute;
+  top: var(--name);
+  left: var(--at);
+  white-space: nowrap;
+  translate: -50% -50%;
+}
+
+/* The dark over one third. Its edges run out in the gap between two works, so the lights do not meet in a line. */
+.three label::before {
+  --edge: transparent, rgb(0 0 0 / 0.1) 4.5%, rgb(0 0 0 / 0.35) 9%, rgb(0 0 0 / 0.65) 13.4%, rgb(0 0 0 / 0.9) 17.8%, #000 22.3%;
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--turn) * 29.8%);
+  width: 40.4%;
+  background: #000;
+  -webkit-mask-image: linear-gradient(90deg, var(--edge)), linear-gradient(-90deg, var(--edge));
+  mask-image: linear-gradient(90deg, var(--edge)), linear-gradient(-90deg, var(--edge));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  opacity: 0.1;
+  pointer-events: none;
+  transition: opacity 1.6s var(--slow);
+}
+
+.three label:first-of-type::before {
+  -webkit-mask-image: linear-gradient(-90deg, var(--edge));
+  mask-image: linear-gradient(-90deg, var(--edge));
+}
+
+.three label:last-of-type::before {
+  -webkit-mask-image: linear-gradient(90deg, var(--edge));
+  mask-image: linear-gradient(90deg, var(--edge));
+}
+
+/* When you arrive the lights come up one after another. */
+.view:not(.pre) label::before {
+  animation: dark-lifts 2.6s var(--slow) calc(var(--turn) * 0.45s) backwards;
+}
+
+@keyframes dark-lifts {
+  from {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) {
+  .three:hover label::before {
+    opacity: 0.38;
+  }
+
+  .three label:hover::before {
+    opacity: 0;
+  }
+
+  .three label:hover b {
+    color: #fff3d6;
+  }
+}
+
+.three input:checked ~ label::before {
+  opacity: 0.76;
+}
+
+.three input:checked ~ label b {
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .three input:checked ~ label:hover::before {
+    opacity: 0.4;
+  }
+
+  .three input:checked ~ label:hover b {
+    color: #f4e8cd;
+  }
+}
+
+.three input:nth-of-type(1):checked ~ label:nth-of-type(1)::before,
+.three input:nth-of-type(2):checked ~ label:nth-of-type(2)::before,
+.three input:nth-of-type(3):checked ~ label:nth-of-type(3)::before {
+  opacity: 0;
+}
+
+.three input:nth-of-type(1):checked ~ label:nth-of-type(1) b,
+.three input:nth-of-type(2):checked ~ label:nth-of-type(2) b,
+.three input:nth-of-type(3):checked ~ label:nth-of-type(3) b {
+  color: #fff3d6;
+}
+
+.three input:nth-of-type(1):checked ~ label:nth-of-type(1) b::after,
+.three input:nth-of-type(2):checked ~ label:nth-of-type(2) b::after,
+.three input:nth-of-type(3):checked ~ label:nth-of-type(3) b::after {
+  transform: none;
+}
+
+.three input:nth-of-type(1):focus-visible ~ label:nth-of-type(1) b,
+.three input:nth-of-type(2):focus-visible ~ label:nth-of-type(2) b,
+.three input:nth-of-type(3):focus-visible ~ label:nth-of-type(3) b {
+  outline: 1px solid var(--gold);
+  outline-offset: 0.5rem;
+}
+
+/* On a phone you walk along the wall sideways: one work fills the screen and the next ones look in from both sides. */
+@media (max-width: 47.99rem) {
+  .view {
+    --w: 100vw;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-behavior: smooth;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .view::-webkit-scrollbar {
+    display: none;
+  }
+
+  .three {
+    width: 56.8rem;
+  }
+
+  .three label {
+    scroll-snap-align: center;
+  }
+}
+
+.verdict {
+  position: relative;
+  display: grid;
+  max-width: 35rem;
+  margin: clamp(-1.6rem, -1.6vw, -0.6rem) auto 0;
+  color: var(--muted);
+}
+
+.verdict span {
+  grid-area: 1 / 1;
+  transition: opacity 1.4s var(--slow), visibility 1.4s;
+}
+
+.verdict span + span,
+.exhibits li:has(input:checked) .verdict span {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.exhibits li:has(input:checked) .verdict span + span {
+  color: var(--gold);
+  opacity: 1;
+  visibility: visible;
+}
+
+.exhibits .gusta {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
 }
 
 /* Room 3: five bronze letters. The photograph shows them; the letters in the text are for those who listen. */
@@ -2200,7 +2368,7 @@ code {
 }
 
 @supports (animation-timeline: view()) {
-  .view img,
+  .three,
   .door {
     animation: nearer linear both;
     animation-timeline: view();
@@ -2208,7 +2376,8 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html,
+  .view {
     scroll-behavior: auto;
   }
 

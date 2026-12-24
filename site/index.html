@@ -14,7 +14,7 @@
   <meta property="og:image" content="https://gusta.haeram.me/assets/img/og-en.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="“We are curators.” above a dark museum hall: one white jar stands under a single light and a visitor looks at it">
+  <meta property="og:image:alt" content="“We are curators.” above a dark museum hall: a single light falls on one white jar in the middle of the room">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="assets/img/gusta.png">
   <meta name="theme-color" content="#060504">
@@ -69,7 +69,7 @@
     </section>
 
     <section class="room" id="philosophy">
-      <div class="scene wall-scene" aria-hidden="true" data-reveal><i class="visitor"></i></div>
+      <div class="scene wall-scene" aria-hidden="true" data-reveal></div>
       <div class="wrap">
         <p class="label" data-reveal>Room I — Philosophy</p>
         <h2 data-reveal>What reaches people is our taste.</h2>
@@ -183,8 +183,6 @@
             <div class="scene wall-scene" aria-hidden="true"></div>
             <p class="plaque"><b data-title></b><span data-route></span></p>
             <div class="gallery" role="list" aria-label="Your show, in order"></div>
-            <i class="visitor" aria-hidden="true"></i>
-            <i class="visitor other" aria-hidden="true"></i>
           </div>
           <p class="count">Four wallpapers, three pieces of music and eighteen works make 13,281,840 possible shows. This is the one you chose.</p>
           <button type="button" class="again" data-again>Start over</button>
@@ -197,17 +195,41 @@
       <div class="wrap">
         <p class="label" data-reveal>Room II — See and choose</p>
         <h2 data-reveal>Several options in front of you. You choose.</h2>
-        <p class="prose" data-reveal>This is what sets GUSTA apart. You don’t have to ask for it: when something has to be decided, GUSTA offers several options, makes them and puts them in front of you. Options you don’t choose never reach the product.</p>
+        <p class="prose" data-reveal>This is what sets GUSTA apart. You don’t have to ask for it: when something has to be decided, GUSTA offers several options, makes them and puts them in front of you. Options you don’t choose never reach the product. Try it below: choose one work on each wall.</p>
         <ol class="exhibits">
-          <li data-reveal>
-            <figure class="view"><img src="assets/img/see-wireframes.webp" data-scene="see-wireframes" alt="Three large pencil wireframes of one app screen on a dark museum wall. One light falls on the middle sheet, and a visitor stands looking at it." width="1672" height="941" loading="lazy"></figure>
-            <h3>Several wireframes</h3>
-            <p>When a layout or a flow is still open, GUSTA offers to sketch it, then draws several wireframes with your project’s UI components. See them side by side on one page and keep the ones you like.</p>
+          <li>
+            <h3 data-reveal id="paintings">One lake, composed three ways</h3>
+            <p data-reveal>Only the moon, the pine and the boat have moved. Choose the one you like best.</p>
+            <div class="view" data-reveal>
+              <div class="three" role="radiogroup" aria-labelledby="paintings">
+                <img src="assets/img/see-paintings.webp" data-scene="see-paintings" alt="Three oil paintings in gilded frames, side by side on a dark museum wall. They show the same moonlit lake, but the moon, the pine and the boat stand in slightly different places. Each painting has a light of its own from above." width="2508" height="1412" loading="lazy">
+                <input type="radio" name="paintings" id="paintings-1">
+                <input type="radio" name="paintings" id="paintings-2">
+                <input type="radio" name="paintings" id="paintings-3">
+                <label for="paintings-1"><b>Moonrise</b></label>
+                <label for="paintings-2"><b>High moon</b></label>
+                <label for="paintings-3"><b>Moon in the pine</b></label>
+              </div>
+            </div>
+            <p class="verdict" role="status"><span>Nothing chosen yet.</span><span>You chose this one. The two you did not choose stay out of the show.</span></p>
+            <p class="gusta" data-reveal><b>In GUSTA</b>Screens are chosen the same way. When a layout or a flow is still open, GUSTA offers to sketch it, then draws several wireframes with your project’s UI components. See them side by side and keep the ones you like.</p>
           </li>
-          <li data-reveal>
-            <figure class="view"><img src="assets/img/see-prototypes.webp" data-scene="see-prototypes" alt="Three designs of the same app on stone plinths, each on a desktop screen with a phone beside it. One light falls on the middle one, and a visitor stands looking at it." width="1672" height="941" loading="lazy"></figure>
-            <h3>Prototypes, side by side</h3>
-            <p>For feel or performance, things you have to try, GUSTA offers a comparison, then builds two to six versions in real code. Open them side by side at desktop and mobile widths, try them, and pick one.</p>
+          <li>
+            <h3 data-reveal id="jars">One jar, finished three ways</h3>
+            <p data-reveal>The clay and the size are the same, and only the decoration changes. Choose the one you would want to live with.</p>
+            <div class="view" data-reveal>
+              <div class="three" role="radiogroup" aria-labelledby="jars">
+                <img src="assets/img/see-jars.webp" data-scene="see-jars" alt="Three white porcelain moon jars, side by side on a black stone table. Their shape is the same: one is plain, one carries a blue plum branch and one a spray of brown wild grass." width="2508" height="1412" loading="lazy">
+                <input type="radio" name="jars" id="jars-1">
+                <input type="radio" name="jars" id="jars-2">
+                <input type="radio" name="jars" id="jars-3">
+                <label for="jars-1"><b>Plain</b></label>
+                <label for="jars-2"><b>Plum blossom</b></label>
+                <label for="jars-3"><b>Wild grass</b></label>
+              </div>
+            </div>
+            <p class="verdict" role="status"><span>Nothing chosen yet.</span><span>You chose this one. The two you did not choose stay out of the show.</span></p>
+            <p class="gusta" data-reveal><b>In GUSTA</b>What you have to try is chosen the same way. For feel or performance, GUSTA offers a comparison, then builds two to six versions in real code. Open them side by side at desktop and mobile widths, try them, and pick one.</p>
           </li>
         </ol>
       </div>
