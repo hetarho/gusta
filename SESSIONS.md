@@ -296,6 +296,7 @@ gusta-kind: sessions
 | T198 | hyui | gusta-session-start-hyui-997f0843 | 455e5d9c08f9 | 2026-12-24T08:11Z |
 
 ## log
+- 261224 fix hyper lobby: a usage limit leaves the tool and its models to choose from
 - 261224 T188 review P2 fixed: a usage limit of the chosen model keeps the lobby tool (f40a51cc, 8682ee09), reviewed by codex
 - 261224 gusta-update-ssot ARCH start
 - 261224 T198 done
@@ -315,4 +316,3 @@ gusta-kind: sessions
 - 261224 T194 done
 - 261224 T215 done
 - 261224 T201 done
-- 261224 T193 done
