@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| nowait | srv2304254 | autopilot | 2026-12-24T13:30Z | 2026-12-24T13:59Z | - | gusta-session-start-nowait-be445488 | 308210b9c3a5 | 1235eeb5365b244243db4505 |
 | gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T15:26Z | T245 | gusta-session-start-gateflow-79bae76b | 02a9400bf4be | 31bfeac155b0639d35e2e353 |
 | hypsess | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T15:27Z | T257 | gusta-session-start-hypsess-731b15a1 | 86b6f26e1680 | 28a4dbe4b574e504c0885a14 |
 
@@ -342,6 +341,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-9: test/hyper-lobby.test.mjs: 맡김 단위 세션에서 base 커밋(3c2de9b1)도 14~15건 실패하고 끝나지 않으며 가짜 claude --version 프로세스가 남는다(T256 관측, 원인 미확인). 추천: 세션 환경에서 분리하고 남는 자식을 끝내는 태스크를 만든다
 - 261224 decided T244 ARCH-30: T244: what happens to a checked candidate when its closing session goes quiet. Chosen: the session that takes over lands it under a new token, and closes again only when the candidate never left the other device (alternative: always check again, which repeats a full check for nothing). A landing in the shared record also stops a second closing of the same work on a device whose own land lacks it.
 - 261224 suggest ARCH-30: ARCH-30 calls a session quiet after 30 minutes without a signal, but STALE_MINUTES in src/coord-doc.mjs is 90 with a signal every 30. Align them: change the decision to 90, or lower the constant and the signal interval together.
+- 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
 
 ## unlanded
 | id | tag | branch | commit | at |
