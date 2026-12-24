@@ -55,6 +55,7 @@ gusta-kind: report
 - task T248: completed · claude[default]/sonnet@high (d63c6f32a571)
 - task T333: completed · claude[default]/opus@high (d0a954a7a35b)
 - task T266: completed · claude[default]/sonnet@medium (07d8cec01d37)
+- task T334: completed · claude[default]/opus@high (626461d50a21)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -403,6 +404,7 @@ gusta-kind: report
 - review T248 (unit 17): changes_requested by claude[default]/sonnet@high, 1 findings → T333
 - review T333 (unit 18): approved by claude[default]/opus@high, 1 findings
 - review T266 (unit 19): changes_requested by claude[default]/haiku@max, 2 findings → T334
+- review T334 (unit 20): approved by claude[default]/opus@high
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
