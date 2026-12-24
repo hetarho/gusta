@@ -10,6 +10,7 @@ gusta-kind: report
 - task T280: completed · claude[default]/opus@high (1a971930c9bb)
 - task T278: completed · claude[default]/sonnet@high (9f77cbc7a354)
 - task T281: completed · claude[default]/opus@high (136541ff4c39)
+- task T282: completed · claude[default]/opus@high (b1e6b638c217)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -241,6 +242,7 @@ gusta-kind: report
 - 261224 parked T250: T250: review findings remain after 2 fix rounds (P1 src/conversations.mjs:100); decide how to proceed
 - 261224 parked T220: T220: review findings remain after 2 fix rounds (P2 T274 · src/git-merge.mjs:96–97, 156–167 / src/work-groups.mjs:402); decide how to proceed
 - 261224 parked T277: T277: review findings remain after 2 fix rounds (P2 T280 — 1a971930c9bbe12ed49fe66b4e6204a6bc59cdda); decide how to proceed
+- 261224 parked T278: T278: review findings remain after 2 fix rounds (P2 T282 — 커밋 b1e6b638c217eec0e27b018cb8787c9c631c0a9b 및 작업자 테스트 증거); decide how to proceed
 
 ## checks
 - review T277 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T279
@@ -248,6 +250,7 @@ gusta-kind: report
 - review T280 (unit 3): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T278 (unit 4): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T281
 - review T281 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T282
+- review T282 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 
 ## next
 - loop stopped: host-lost
