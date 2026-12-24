@@ -345,6 +345,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-33: T257: 외부 세션이 연 빈 대화가 방의 유일한 탭이면 그 탭은 닫을 수 없고 새 대화도 같은 빈 대화를 돌려주므로, 신뢰 기기가 그 대화에 메시지를 보내거나 다른 탭을 연 뒤에야 방의 외부 표시를 끝낼 수 있다(권한은 더 열리지 않는다) → 새 대화가 표시된 빈 대화를 건너뛰게 할지 /gusta sketch에서 검토
 - 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
 - 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
+- 261224 suggest T246: T246 scope conflict: removing the old claim requires changes to test/integration-closing.test.mjs and test/integration-acceptance.test.mjs, both outside its touches; the latter also contains a reason that the task requires absent from all tests. Reconcile the task scope before removing the claim.
 
 ## unlanded
 | id | tag | branch | commit | at |
