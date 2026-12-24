@@ -38,6 +38,7 @@ gusta-kind: report
 - task T249: completed · claude[default]/opus@medium (aa1633e402bf)
 - task T244: completed · claude[default]/opus@medium (d79889273d53)
 - fix -: completed · claude[default]/opus@high (506f79e3b091)
+- task T316: completed · claude[default]/opus@high (d0ddfcaf73cf)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -352,6 +353,7 @@ gusta-kind: report
 - time: 2h29m — implementation 2h13m/18 (model 1h09m, task checks 1h04m), gate 0m, CI 0m, host 16m, phase gates 24m/5 (beside units); slowest T243 20m; input 31.2M tokens, cache read 92%
 - task checks: 86 runs, 1h04m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` avg 74s ×2 — suggested for the batch gate (inbox)
 - review T244 (unit 1): changes_requested by claude[default]/sonnet@max, 2 findings → T316
+- review T316 (unit 3): approved by claude[default]/opus@high, 1 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
