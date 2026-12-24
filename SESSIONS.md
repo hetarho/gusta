@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T05:25Z | - | gusta-session-start-chatux-648df014 | f2fc871bcaf8 | 906e3629db95376deb55d8a0 |
-| orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:07Z | T184 | gusta-session-start-orchmdl-b71e0fbd | 21f0bbac8351 | 16bf53420d944c0b85f876f1 |
+| orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:25Z | - | gusta-session-start-orchmdl-b71e0fbd | 283f9674d7fa | 16bf53420d944c0b85f876f1 |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:20Z | T201 | gusta-session-start-hyui-997f0843 | 21ea1b1f1f45 | b85ac88296c521a51610dc11 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:22Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:19Z | - | gusta-session-start-pushntf-5dac41b4 | 5356a320bcb1 | bbb5aae87a3219fd98019aec |
@@ -247,8 +247,10 @@ gusta-kind: sessions
 | T208 | exidle | gusta-session-start-exidle-96ec2622 | 4ddc0b4769cc | 2026-12-24T06:19Z |
 | T180 | pushntf | gusta-session-start-pushntf-5dac41b4 | 5356a320bcb1 | 2026-12-24T06:19Z |
 | T209 | exidle | gusta-session-start-exidle-96ec2622 | a10e26999b2a | 2026-12-24T06:22Z |
+| T184 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 283f9674d7fa | 2026-12-24T06:25Z |
 
 ## log
+- 261224 T184 done
 - 261224 T209 done
 - 261224 T208 done
 - 261224 T207 done
@@ -268,4 +270,3 @@ gusta-kind: sessions
 - 261224 gusta-update-ssot ARCH HYPER start
 - 261224 T183 done
 - 261224 T182 done
-- 261224 sketch hyper-ui-polish start
