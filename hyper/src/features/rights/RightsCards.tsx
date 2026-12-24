@@ -9,7 +9,7 @@ export type AnswerRights = (project: string, id: string, answer: RightsAnswer, w
 const outcomes = { allowed: 'rightsAllowed', refused: 'rightsRefused', done: 'rightsDone', failed: 'rightsFailed' } as const;
 
 function Card({ lang, request, online, answer }: {
-  lang: Language; request: RightsRequest; online: boolean; answer: AnswerRights;
+  lang: Language; request: RightsRequest; online: boolean; answer?: AnswerRights;
 }) {
   const { id, project, kind, reason, state } = request;
   const [words, setWords] = useState('');
@@ -20,6 +20,7 @@ function Card({ lang, request, online, answer }: {
   const detail = state === 'refused' ? request.words : state === 'done' || state === 'failed' ? request.result : '';
 
   async function send(choice: RightsAnswer) {
+    if (!answer) return;
     setSent(true);
     setError(null);
     const reply = await answer(project, id, choice, choice === 'refuse' ? words.trim() : undefined);
@@ -32,7 +33,7 @@ function Card({ lang, request, online, answer }: {
     <section className="chat-card rights-card" aria-label={`${t(lang, 'rightsRequest')} · ${kindName(lang, kind)}`}>
       <p><strong>{t(lang, 'rightsRequest')}</strong> <span className="code-chip">{kindName(lang, kind)}</span></p>
       <p className="approval-preview">{reason}</p>
-      {state === 'waiting' ? (
+      {state === 'waiting' && !answer ? <p role="status">{t(lang, 'rightsTrustedDevice')}</p> : state === 'waiting' ? (
         <>
           <label className="block">
             {t(lang, 'refuseWords')}
@@ -58,9 +59,9 @@ function Card({ lang, request, online, answer }: {
   );
 }
 
-/** Every request the server keeps that the owner was asked about, newest last. */
+/** Every request the server keeps that the owner was asked about, newest last. Without `answer` a card only shows. */
 export function RightsCards({ lang, requests, online, answer }: {
-  lang: Language; requests: RightsRequest[]; online: boolean; answer: AnswerRights;
+  lang: Language; requests: RightsRequest[]; online: boolean; answer?: AnswerRights;
 }) {
   return requests.filter((request) => !automatic(request)).map((request) =>
     <Card key={request.id} lang={lang} request={request} online={online} answer={answer} />);

@@ -1,4 +1,5 @@
-// The DNS provider's API for the preview domain: check a token, keep and remove the wildcard records.
+// The DNS provider's API for the preview domain and the external host name: check a token, keep and remove
+// the address records of the wildcard or of one exact name.
 // Every export answers with a result. A reason carries our own words and numbers only, never the
 // provider's text or an exception's, either of which can repeat the token.
 import { isIP } from 'node:net'
@@ -70,8 +71,8 @@ function client(token, { fetch = globalThis.fetch, language } = {}) {
     }
   }
 
-  // The wildcard's address records, split into those this module made and those it did not.
-  async function wildcard(zone, name) {
+  // The address records of one name, split into those this module made and those it did not.
+  async function recordsOf(zone, name) {
     const route = PROVIDER.records(zone.id)
     // Every page is read before anything is written, so no change shifts the pages still to come.
     const result = []
@@ -88,11 +89,11 @@ function client(token, { fetch = globalThis.fetch, language } = {}) {
 
   const write = (method, route, body) => onRecords(() => call(route, { method, body }))
   const conflict = name => t(
-    `A record for ${name} that GUSTA did not make already exists. It was left alone: remove it in ${PROVIDER.name} or choose another preview base.`,
-    `GUSTA가 만들지 않은 ${name} 레코드가 이미 있어 그대로 두었습니다. ${PROVIDER.name}에서 지우거나 다른 미리보기 기준 이름을 고르세요.`,
+    `A record for ${name} that GUSTA did not make already exists. It was left alone: remove it in ${PROVIDER.name} or choose another name.`,
+    `GUSTA가 만들지 않은 ${name} 레코드가 이미 있어 그대로 두었습니다. ${PROVIDER.name}에서 지우거나 다른 이름을 고르세요.`,
   )
 
-  return { t, call, list, wildcard, write, conflict }
+  return { t, call, list, recordsOf, write, conflict }
 }
 
 async function answered(work) {
@@ -106,13 +107,13 @@ export function checkToken({ token, base }, deps) {
   const { t, call, list } = client(token, deps)
   return answered(async () => {
     const name = hostName(base)
-    if (!isHostName(name)) throw new Refusal(t('The preview base is not a host name.', '미리보기 기준 이름이 호스트 이름이 아닙니다.'))
+    if (!isHostName(name)) throw new Refusal(t('This is not a host name.', '호스트 이름이 아닙니다.'))
     const inactive = () => new Refusal(t(`${PROVIDER.name} does not accept this token as active.`, `${PROVIDER.name}가 이 토큰을 활성 상태로 인정하지 않습니다.`))
     const verified = await call(PROVIDER.verify).catch(error => { throw [400, 401, 403].includes(error.status) ? inactive() : error })
     if (verified.result?.status !== 'active') throw inactive()
     const zones = await list(PROVIDER.zones)
     const count = Math.max(zones.result.length, zones.result_info?.total_count ?? 0)
-    if (count === 0) throw new Refusal(t('The token sees no zone. Give it DNS edit rights on the zone of the preview base.', '토큰으로 보이는 zone이 없습니다. 미리보기 기준 이름이 속한 zone의 DNS 편집 권한을 주세요.'))
+    if (count === 0) throw new Refusal(t('The token sees no zone. Give it DNS edit rights on the zone of the host name.', '토큰으로 보이는 zone이 없습니다. 호스트 이름이 속한 zone의 DNS 편집 권한을 주세요.'))
     if (count > 1) throw new Refusal(t(...PROVIDER.zoneLimited))
     const zone = { id: zones.result[0].id, name: hostName(zones.result[0].name) }
     if (!inZone(name, zone.name)) throw new Refusal(t(`${name} is outside the token's zone ${zone.name}.`, `${name}은(는) 토큰의 zone ${zone.name} 밖에 있습니다.`))
@@ -121,13 +122,13 @@ export function checkToken({ token, base }, deps) {
 }
 
 // A failure partway can leave some records made: putting again converges and removing clears them.
-export function putWildcard({ token, zone, base, addresses }, deps) {
-  const { t, wildcard, write, conflict } = client(token, deps)
+// `host` is checked against the zone; `name` is the record's own name, the host or the wildcard under it.
+function put({ token, zone, host, name, addresses }, deps) {
+  const { t, recordsOf, write, conflict } = client(token, deps)
   return answered(async () => {
-    const name = `*.${hostName(base)}`
-    if (!isHostName(hostName(base)) || !inZone(hostName(base), zone.name)) throw new Refusal(t('The preview base is outside the zone.', '미리보기 기준 이름이 zone 밖에 있습니다.'))
+    if (!isHostName(host) || !inZone(host, zone.name)) throw new Refusal(t('The host name is outside the zone.', '호스트 이름이 zone 밖에 있습니다.'))
     if (!addresses?.length || !addresses.every(address => isIP(address))) throw new Refusal(t('A public IP address is needed.', '공개 IP 주소가 필요합니다.'))
-    const { route, ours, foreign } = await wildcard(zone, name)
+    const { route, ours, foreign } = await recordsOf(zone, name)
     if (foreign.length) throw new Refusal(conflict(name))
     const stale = []
     for (const [type, family] of [['A', 4], ['AAAA', 6]]) {
@@ -152,12 +153,17 @@ export function putWildcard({ token, zone, base, addresses }, deps) {
 }
 
 // A record the owner made does not fail the removal: it stays and is named in `conflict`.
-export function removeWildcard({ token, zone, base }, deps) {
-  const { wildcard, write, conflict } = client(token, deps)
+function removeRecords({ token, zone, name }, deps) {
+  const { recordsOf, write, conflict } = client(token, deps)
   return answered(async () => {
-    const name = `*.${hostName(base)}`
-    const { route, ours, foreign } = await wildcard(zone, name)
+    const { route, ours, foreign } = await recordsOf(zone, name)
     for (const record of ours) await write('DELETE', `${route}/${encodeURIComponent(record.id)}`)
     return { ok: true, ...(foreign.length ? { conflict: conflict(name) } : {}) }
   })
 }
+
+const wildcard = base => `*.${hostName(base)}`
+export const putWildcard = ({ base, ...input }, deps) => put({ ...input, host: hostName(base), name: wildcard(base) }, deps)
+export const removeWildcard = ({ base, ...input }, deps) => removeRecords({ ...input, name: wildcard(base) }, deps)
+export const putRecord = ({ host, ...input }, deps) => put({ ...input, host: hostName(host), name: hostName(host) }, deps)
+export const removeRecord = ({ host, ...input }, deps) => removeRecords({ ...input, name: hostName(host) }, deps)

@@ -21,24 +21,25 @@ const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 
 // Fixed words only: the header is the device's own text and the list is printed in a terminal.
-function deviceLabel(agent = '') {
+export function deviceLabel(agent = '') {
   const find = names => names.find(([pattern]) => pattern.test(agent))?.[1]
   const browser = find([[/Edg/, 'Edge'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox/, 'Firefox'], [/Chrome/, 'Chrome'], [/Safari/, 'Safari']])
   const system = find([[/Android/, 'Android'], [/iPhone|iPad/, 'iOS'], [/Windows/, 'Windows'], [/Mac OS X/, 'macOS'], [/Linux/, 'Linux']])
   return [browser ?? 'Unknown browser', system].filter(Boolean).join(' on ')
 }
 
-function randomCode(random) {
-  let code = ''
-  while (code.length < PAIRING.codeLength) {
+export function randomDigits(random, length) {
+  let digits = ''
+  while (digits.length < length) {
     // 250 and up would make the low digits more likely.
-    for (const byte of random(PAIRING.codeLength)) if (byte < 250 && code.length < PAIRING.codeLength) code += byte % 10
+    for (const byte of random(length)) if (byte < 250 && digits.length < length) digits += byte % 10
   }
-  return code
+  return digits
 }
 
-function cookieTokens(header = '') {
-  return header.split(';').map(part => part.trim()).filter(part => part.startsWith(`${DEVICE_COOKIE}=`)).map(part => part.slice(DEVICE_COOKIE.length + 1))
+// Every value a `Cookie` header gives for `name`.
+export function cookieValues(header = '', name) {
+  return header.split(';').map(part => part.trim()).filter(part => part.startsWith(`${name}=`)).map(part => part.slice(name.length + 1))
 }
 
 function deviceCookie(token, headers) {
@@ -86,7 +87,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
   function find(headers) {
     // A separate dev process must see pairings and revocations made by prod immediately.
     if (instance === 'dev') devices = load()
-    for (const token of cookieTokens(headers.cookie)) {
+    for (const token of cookieValues(headers.cookie, DEVICE_COOKIE)) {
       const hash = digest(token)
       const device = devices.find(({ tokenHash }) => timingSafeEqual(Buffer.from(tokenHash, 'hex'), hash))
       if (device) return { device, token }
@@ -97,7 +98,7 @@ export async function create({ env, clock, deps, instance = 'prod' }) {
   return {
     mint() {
       if (instance === 'dev') throw refuse(409, 'The dev instance is view-only.')
-      const code = randomCode(random)
+      const code = randomDigits(random, PAIRING.codeLength)
       pending = { digest: digest(code), expiresAt: clock() + PAIRING.codeTtlMs, triesLeft: PAIRING.maxAttempts }
       return { code, expiresAt: new Date(pending.expiresAt).toISOString() }
     },
@@ -155,10 +156,10 @@ export function routes(context, pairing) {
   const { pairCode, devices } = CONTRACT.localRoutes
   return [
     { ...session, handler: async (request, { headers, setHeader }) => {
-      if (context.instance === 'dev') return { paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev', protocol: context.protocol }
+      if (context.instance === 'dev') return { plane: 'control', paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev', protocol: context.protocol }
       const cookie = pairing.renew(headers)
       if (cookie) setHeader('set-cookie', cookie)
-      return { paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol }
+      return { plane: 'control', paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {
       setHeader('set-cookie', pairing.pair(body?.code, headers))

@@ -17,7 +17,8 @@ export type RightsRequest = {
   /** What the administrator reported. */
   result: string;
 };
-export type RoomRights = { requests: RightsRequest[]; always: string[] };
+/** `external`: an external session commanded the room, so nothing is always allowed there (HYPER-33). */
+export type RoomRights = { requests: RightsRequest[]; always: string[]; external: boolean };
 
 /** The longest refusal message the server keeps. */
 export const WORDS_LENGTH = 500;
@@ -35,12 +36,19 @@ export function readRightsRequest(data: unknown): RightsRequest | undefined {
 const oldestFirst = (requests: RightsRequest[]) => requests.sort((a, b) => a.at.localeCompare(b.at));
 
 export function readRights(data: unknown): RoomRights | undefined {
-  const { requests, always } = (data ?? {}) as Record<string, unknown>;
+  const { requests, always, external } = (data ?? {}) as Record<string, unknown>;
   if (!Array.isArray(requests) || !Array.isArray(always)) return undefined;
   return {
     requests: oldestFirst(requests.flatMap((item) => readRightsRequest(item) ?? [])),
     always: always.filter((kind) => typeof kind === 'string'),
+    external: external === true,
   };
+}
+
+/** The room of an event that only says its external mark changed. */
+export function readRightsMark(data: unknown): string | undefined {
+  const { project, external } = (data ?? {}) as Record<string, unknown>;
+  return typeof project === 'string' && typeof external === 'boolean' ? project : undefined;
 }
 
 const progress: Record<RightsState, number> = { waiting: 0, allowed: 1, refused: 2, done: 2, failed: 2 };

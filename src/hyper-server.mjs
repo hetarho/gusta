@@ -12,6 +12,7 @@ import { SkillPackageError } from './errors.mjs'
 import { CLIENT_DIST, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
 import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
+import { createExternalListener } from './hyper-external-listener.mjs'
 import { serveHttps } from './hyper-network.mjs'
 import * as pairingModule from './hyper-pairing.mjs'
 import { renewRuntime } from './hyper-users.mjs'
@@ -39,16 +40,16 @@ const NOT_BUILT = 'The web client is not built. Run npm run build:hyper in the G
 // The only /api/ routes a device may call before it is paired.
 const OPEN = new Set([CONTRACT.routes.session, CONTRACT.routes.pair].map(({ method, path }) => `${method} ${path}`))
 
-const refuse = (statusCode, message) => Object.assign(new Error(message), { statusCode })
+export const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 const digest = value => createHash('sha256').update(value).digest()
-const under = (pathname, folder) => pathname === folder || pathname.startsWith(`${folder}/`)
+export const under = (pathname, folder) => pathname === folder || pathname.startsWith(`${folder}/`)
 const ASSETS = new Set(Object.values(CONTRACT.assets))
 
 // One spelling per host, as in a URL: lower case, IPv6 shortened and in brackets.
-const canonicalHost = host => new URL(`http://${isIP(host) === 6 ? `[${host.split('%')[0]}]` : host}`).hostname
+export const canonicalHost = host => new URL(`http://${isIP(host) === 6 ? `[${host.split('%')[0]}]` : host}`).hostname
 const isAllInterfaces = address => ['0.0.0.0', '[::]', '[::ffff:0:0]'].includes(canonicalHost(address))
 
-function requestHost(header = '') {
+export function requestHost(header = '') {
   if (!/^(?:\[[\da-f:.]+\]|[a-z\d.-]+)(?::\d{1,5})?$/i.test(header)) return null
   try { return new URL(`http://${header}`).hostname } catch { return null }
 }
@@ -100,16 +101,16 @@ function matchRoute({ segments }, pathname) {
   return params
 }
 
-async function readBody(req) {
+export async function readBody(req, limit = SERVER.maxBodyBytes) {
   const tooLarge = () => refuse(413, 'The request is too large.')
-  if (Number(req.headers['content-length']) > SERVER.maxBodyBytes) throw tooLarge()
+  if (Number(req.headers['content-length']) > limit) throw tooLarge()
   const chunks = []
   let size = 0
   // Leaving this loop early would destroy the socket before the refusal is sent.
   await new Promise((resolve, reject) => {
     req.on('data', chunk => {
       size += chunk.length
-      if (size > SERVER.maxBodyBytes) {
+      if (size > limit) {
         req.pause()
         reject(tooLarge())
       } else chunks.push(chunk)
@@ -120,15 +121,15 @@ async function readBody(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { throw refuse(400, 'The body is not valid JSON.') }
 }
 
-function send(res, status, body, headers = {}) {
+export function send(res, status, body, headers = {}) {
   if (res.destroyed || res.headersSent) return
   res.writeHead(status, { 'cache-control': 'no-store', ...headers })
   res.end(body)
 }
-const sendJSON = (res, status, value) => send(res, status, JSON.stringify(value), { 'content-type': TYPES['.json'] })
+export const sendJSON = (res, status, value) => send(res, status, JSON.stringify(value), { 'content-type': TYPES['.json'] })
 
 // Any path that names no file gets index.html, so the client can route it.
-async function sendStatic(res, pathname, dist, fs) {
+export async function sendStatic(res, pathname, dist, fs) {
   const read = async file => {
     try { return await fs.promises.readFile(file) } catch (error) {
       if (['ENOENT', 'EISDIR', 'ENOTDIR', 'ENAMETOOLONG'].includes(error.code)) return null
@@ -149,16 +150,17 @@ async function sendStatic(res, pathname, dist, fs) {
   send(res, 200, bytes, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': cache })
 }
 
-// Returns the function that ends the stream.
-function startStream(req, res, query, { journal, clock }) {
+// Returns the function that ends the stream. `filter` maps each event, replayed or live, to what is sent; null sends nothing.
+export function startStream(req, res, query, { journal, clock }, { streams = query.get('streams')?.split(','), filter = event => event } = {}) {
   const from = req.headers['last-event-id'] || query.get('after') || '0'
   if (!/^\d{1,15}$/.test(from)) throw refuse(400, 'The event id is not valid.')
-  const streams = query.get('streams')?.split(',')
   // Nothing can append between these two calls, so no event is lost or sent twice.
-  const queue = journal.since(Number(from), streams)
+  const queue = journal.since(Number(from), streams).map(filter).filter(Boolean)
   const unsubscribe = journal.subscribe(event => {
     if (streams && !streams.includes(event.stream)) return
-    queue.push(event)
+    const shown = filter(event)
+    if (!shown) return
+    queue.push(shown)
     flush()
   })
   let blockedAt = null
@@ -183,6 +185,53 @@ function startStream(req, res, query, { journal, clock }) {
   res.flushHeaders()
   flush()
   return stop
+}
+
+// Runs a route's handler. Only a refusal it chose reaches the caller.
+export async function runHandler(call, label, log) {
+  try { return await call() } catch (error) {
+    if (Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 499) throw error
+    // The message can quote the request, so only the kind and the place are logged.
+    const frames = String(error?.stack).split('\n').filter(line => /^\s+at /.test(line)).join('\n')
+    log(`${label} failed: ${error?.name} ${error?.code ?? ''}\n${frames}\n`)
+    throw refuse(500, 'The server could not finish the request.')
+  }
+}
+
+// The request listener of a plane: the security headers, then `answer`, whose refusals become JSON.
+export const requestListener = (answer, log) => (req, res) => {
+  for (const [name, value] of Object.entries(HEADERS)) res.setHeader(name, value)
+  // A client that leaves is not an error of the server.
+  res.on('error', () => {})
+  answer(req, res).catch(error => {
+    if (res.destroyed) return
+    if (!error?.statusCode) log(`${req.method} request failed: ${error?.name} ${error?.code ?? ''}\n`)
+    const status = error?.statusCode ?? 500
+    // The rest of a refused body is not read.
+    if (status === 413 && !res.headersSent) res.setHeader('connection', 'close')
+    sendJSON(res, status, { ...error?.data, error: error?.statusCode ? error.message : 'The server could not finish the request.' })
+  })
+}
+
+// `portKey` is the setting that chose the port, for the refusal of one in use.
+export async function listenOn(server, { host, port }, portKey, t) {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen({ host, port }, () => { server.off('error', reject); resolve() })
+  }).catch(error => {
+    if (error.code !== 'EADDRINUSE') throw error
+    throw new SkillPackageError(t(
+      `Port ${port} on ${host} is in use. Choose another: gusta config set --global ${portKey} <port>`,
+      `${host}의 포트 ${port}을(를) 이미 쓰고 있습니다. 다른 포트를 정하세요: gusta config set --global ${portKey} <포트>`,
+    ))
+  })
+}
+
+export async function closeListener(server) {
+  if (!server?.listening) return
+  const closed = new Promise(resolve => server.close(resolve))
+  server.closeAllConnections()
+  await closed
 }
 
 // A process recorded before the last boot is gone, even when its pid is in use again.
@@ -307,42 +356,18 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     if (!match) throw refuse(405, 'The route does not take this method.')
     const { route, params } = match
     const request = { params, query, body: method === 'GET' ? undefined : await readBody(req), ...(channel && { project }) }
-    let result
-    try {
-      result = await (route.own ? route.handler(request, { headers, setHeader: (name, value) => res.setHeader(name, value) }) : route.handler(request))
-    } catch (error) {
-      if (Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 499) throw error
-      // The message can quote the request, so only the kind and the place are logged.
-      const frames = String(error?.stack).split('\n').filter(line => /^\s+at /.test(line)).join('\n')
-      log(`${method} ${route.pattern} failed: ${error?.name} ${error?.code ?? ''}\n${frames}\n`)
-      throw refuse(500, 'The server could not finish the request.')
-    }
+    const own = { headers, setHeader: (name, value) => res.setHeader(name, value) }
+    const result = await runHandler(() => route.own ? route.handler(request, own) : route.handler(request), `${method} ${route.pattern}`, log)
     if (result === undefined) send(res, 204)
     else sendJSON(res, 200, result)
   }
 
-  function handle(req, res) {
-    for (const [name, value] of Object.entries(HEADERS)) res.setHeader(name, value)
-    // A client that leaves is not an error of the server.
-    res.on('error', () => {})
-    answer(req, res).catch(error => {
-      if (res.destroyed) return
-      if (!error?.statusCode) log(`${req.method} request failed: ${error?.name} ${error?.code ?? ''}\n`)
-      const status = error?.statusCode ?? 500
-      // The rest of a refused body is not read.
-      if (status === 413 && !res.headersSent) res.setHeader('connection', 'close')
-      sendJSON(res, status, { ...error?.data, error: error?.statusCode ? error.message : 'The server could not finish the request.' })
-    })
-  }
+  const handle = requestListener(answer, log)
 
   async function shutdown() {
     for (const { stop } of streams) stop()
-    for (const listener of [loopback, server]) {
-      if (!listener?.listening) continue
-      const closed = new Promise(resolve => listener.close(resolve))
-      listener.closeAllConnections()
-      await closed
-    }
+    await context.externalListener?.close()
+    for (const listener of [loopback, server]) await closeListener(listener)
     for (const service of started.reverse()) {
       try { await service?.dispose?.() } catch (error) { log(`A hyper service did not stop cleanly: ${error?.name} ${error?.code ?? ''}\n`) }
     }
@@ -382,16 +407,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     server = createServer(handle)
     const portKey = instance === 'dev' ? 'hyper-dev-port' : 'hyper-port'
     const port = Number(settings[portKey])
-    await new Promise((resolve, reject) => {
-      server.once('error', reject)
-      server.listen({ host: bind, port }, () => { server.off('error', reject); resolve() })
-    }).catch(error => {
-      if (error.code !== 'EADDRINUSE') throw error
-      throw new SkillPackageError(t(
-        `Port ${port} on ${bind} is in use. Choose another: gusta config set --global ${portKey} <port>`,
-        `${bind}의 포트 ${port}을(를) 이미 쓰고 있습니다. 다른 포트를 정하세요: gusta config set --global ${portKey} <포트>`,
-      ))
-    })
+    await listenOn(server, { host: bind, port }, portKey, t)
     const { address, port: bound } = server.address()
     // The private-network HTTPS helper targets IPv4 loopback even if hyper-bind is another address.
     if (instance === 'dev' && address !== '127.0.0.1') {
@@ -404,6 +420,11 @@ export async function createHyperServer({ env = process.env, root, settings, ins
     const control = { host: address, port: bound }
     context.controlUrl = `http://${canonicalHost(address)}:${bound}`
     if (instance === 'dev') await deps.beforeDevRecord?.(control)
+    else if (context.services.external) {
+      // On the context, so a service can open and close it while the server runs.
+      context.externalListener = createExternalListener(context, { external: context.services.external, routes, clientDist, createServer, fs, log, t })
+      await context.externalListener.listen()
+    }
     record(file, {
       pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['hyper-preview-port']) }, localToken } : { instance, serverId: identity }),
       startedAt: new Date(clock()).toISOString(),

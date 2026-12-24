@@ -1,7 +1,7 @@
 import contract from '@contract';
 import type { ChatFrame } from '../chat/reduce';
 
-export const { routes } = contract;
+export const { routes, externalRoutes } = contract;
 const [lobby, room, system] = contract.streams;
 export const lobbyStream = lobby;
 export const systemStream = system;
@@ -19,7 +19,20 @@ export type Notice = {
   links?: { room?: string | null; report?: string; previews?: (string | { url: string; name?: string })[] };
 };
 export type Connection = 'connecting' | 'online' | 'lost';
-export type Session = { paired: boolean; language?: string };
+export type Session = {
+  /** Absent in an answer of the external listener. */
+  paired?: boolean;
+  language?: string;
+  instance?: string;
+  /** 'external' under the external host name (ARCH-22). The fields below are of that answer only. */
+  plane?: 'control' | 'external';
+  state?: 'none' | 'waiting' | 'active';
+  confirm?: string;
+  projects?: 'all' | { id: string; name: string }[];
+  lobby?: boolean;
+  minutes?: number;
+  endsAt?: string;
+};
 export type PairResult = { paired?: boolean; error?: string; triesLeft?: number; remaining?: number };
 type Payloads = { rooms: Room | Room[] | { rooms: Room[] } | null; notice: Notice; frame: ChatFrame };
 export type HyperEvent = {
@@ -47,10 +60,22 @@ export function createTransport({
   EventStream = globalThis.EventSource,
   retryMs = 1500,
 } = {}): Transport {
+  // The session answer says which listener this is.
+  let external = false;
+  // Ends each open event stream.
+  const live = new Set<() => void>();
+
   async function json<T>(path: string, init?: RequestInit): Promise<T> {
+    // A refusal ends only the streams of the session that sent the request.
+    const sending = [...live];
     const response = await request(path, { ...init, credentials: 'same-origin', cache: 'no-store' });
     const data = await response.json().catch(() => undefined);
-    if (!response.ok) throw new HttpError(response.status, data);
+    if (!response.ok) {
+      // An external session that was refused has ended: nothing reconnects its stream (HYPER-31).
+      if (external && response.status === 401) sending.forEach((end) => end());
+      throw new HttpError(response.status, data);
+    }
+    if (path === routes.session.path) external = (data as Session | undefined)?.plane === 'external';
     return data;
   }
 
@@ -70,7 +95,7 @@ export function createTransport({
         try {
           const session = await json<Session>(routes.session.path);
           if (disposed) return;
-          if (!session.paired) {
+          if (session.plane === 'external' ? session.state !== 'active' : !session.paired) {
             onState('unpaired');
             return;
           }
@@ -105,13 +130,22 @@ export function createTransport({
         };
       }
 
-      onState('connecting');
-      open();
-      return () => {
+      function dispose() {
         disposed = true;
         clearTimeout(timer);
         source.close();
-      };
+        live.delete(end);
+      }
+
+      function end() {
+        dispose();
+        onState('unpaired');
+      }
+
+      onState('connecting');
+      open();
+      live.add(end);
+      return dispose;
     },
   };
 }

@@ -45,6 +45,8 @@ function machine({ base = '-', answers = {} } = {}) {
       ensureProxy: call('ensureProxy'), configure: call('configure', { ok: true, ownerOnly: 'Open TCP 443.' }),
       refresh: call('refresh', { ok: true, changed: false }),
       waitCertificate: call('waitCertificate'), remove: call('remove'),
+      connectedSites: async () => world.external ? { external: world.external } : {},
+      writtenAddresses: async () => world.written ?? null,
     } },
   }
   const start = () => create(context)
@@ -89,7 +91,8 @@ test('connecting runs the steps in order, reports each and gives previews their 
   assert.deepEqual(called(world), ['checkToken', 'networkInterfaces', 'putWildcard', 'ensureProxy', 'networkAddresses', 'configure', 'waitCertificate'])
   const input = name => world.calls.find(call => call[0] === name)[1]
   assert.deepEqual(input('putWildcard'), { token: TOKEN, zone: ZONE, base: BASE, addresses: ['203.0.113.7'] })
-  assert.deepEqual(input('configure'), { base: BASE, previewPort: previews.port, tokenFile: TOKEN_FILE, bind: [] })
+  assert.deepEqual(input('configure'), { preview: { base: BASE, port: previews.port, tokenFile: TOKEN_FILE }, bind: [] })
+  assert.deepEqual(input('waitCertificate'), { name: `check.${BASE}` })
   assert.equal(world.base, BASE)
   const { url } = await previews.open({ project: 'shop', kind: 'branch', name: 'one', port: 5001 })
   assert.equal(url, `https://one--shop.${BASE}`)
@@ -126,7 +129,7 @@ test('a server start with a connected domain refreshes the proxy, and other runs
   const service = all.start()
   while (!finish) await new Promise(resolve => setImmediate(resolve))
   const [, input] = all.world.calls.find(([name]) => name === 'refresh')
-  assert.deepEqual([input.base, input.previewPort, input.tokenFile], [BASE, 4601, TOKEN_FILE])
+  assert.deepEqual(input.preview, { base: BASE, port: 4601, tokenFile: TOKEN_FILE })
   const disconnecting = service.disconnect()
   for (let n = 0; n < 20; n++) await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(called(all.world), ['refresh', 'networkInterfaces', 'networkAddresses'])
@@ -242,6 +245,52 @@ test('a disconnect that fails partway goes on, deletes the token and can be repe
   world.answers = {}
   assert.deepEqual(await service.disconnect(), { base: '-', state: 'none' })
   assert.equal(world.files.size, 0)
+})
+
+const EXTERNAL = { host: 'home.example.net', port: 4603, tokenFile: '/private/external-token' }
+const sent = (world, name) => world.calls.find(call => call[0] === name)?.[1]
+
+test('connecting, refreshing and disconnecting the preview domain keep a connected external site', async () => {
+  const all = machine({ answers: { networkAddresses: () => ['100.101.102.103'] } })
+  const { world, start } = all
+  world.external = EXTERNAL
+  const first = start()
+  await first.connect({ base: BASE, token: TOKEN })
+  await settled(first)
+  const preview = { base: BASE, port: 4601, tokenFile: TOKEN_FILE }
+  assert.deepEqual(sent(world, 'configure'), { preview, external: EXTERNAL, bind: ['127.0.0.1', '203.0.113.7'] })
+
+  await restarted(all)
+  const { bind, ...sites } = sent(world, 'refresh')
+  assert.deepEqual(sites, { preview, external: EXTERNAL })
+
+  const service = start()
+  assert.deepEqual(await service.disconnect(), { base: '-', state: 'none' })
+  const { bind: rebind, ...left } = sent(world, 'remove')
+  assert.deepEqual(left, { external: EXTERNAL, written: undefined })
+  assert.deepEqual(await rebind(), ['127.0.0.1', '203.0.113.7'])
+
+  // The external site alone is refreshed too.
+  await restarted(all)
+  assert.deepEqual(sent(world, 'refresh').external, EXTERNAL)
+  assert.equal('preview' in sent(world, 'refresh'), false)
+})
+
+test('a failed connection gives the proxy back to the external site with the addresses it had', async () => {
+  const { world, start } = machine({ answers: { waitCertificate: () => ({ ok: false, reason: 'No.' }) } })
+  Object.assign(world, { external: EXTERNAL, written: ['127.0.0.1', '203.0.113.7'] })
+  const service = start()
+  await service.connect({ base: BASE, token: TOKEN })
+  assert.equal((await settled(service)).state, 'failed')
+  const { external, written, preview } = sent(world, 'remove')
+  assert.deepEqual([external, written, preview], [EXTERNAL, ['127.0.0.1', '203.0.113.7'], undefined])
+})
+
+test('without an external site the disconnect leaves no site to the proxy', async () => {
+  const { world, service } = await connected()
+  await service.disconnect()
+  const { external, preview } = sent(world, 'remove')
+  assert.deepEqual([external, preview], [undefined, undefined])
 })
 
 test('a base set by hand is manual and is replaced only with the confirmation', async () => {

@@ -1,5 +1,7 @@
 import { act } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { HttpError } from '../api/transport';
+import { EXTERNAL_PAGE } from '../app/store';
 import { mount, roomView } from '../test/harness';
 import { tables } from './strings';
 
@@ -15,6 +17,7 @@ let app: Awaited<ReturnType<typeof mount>> | undefined;
 afterEach(async () => {
   await app?.unmount();
   app = undefined;
+  vi.useRealTimers();
 });
 
 function memory(initial: Record<string, string> = {}) {
@@ -30,13 +33,25 @@ function english(host: HTMLElement) {
   for (const element of host.querySelectorAll('[aria-label], [alt], [title], [placeholder]')) {
     for (const name of ['aria-label', 'alt', 'title', 'placeholder']) found.push(element.getAttribute(name) ?? '');
   }
-  return found.join(' ').replace(/GUSTA Hyper|English|Claude|Codex|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
+  return found.join(' ').replace(/GUSTA Hyper|English|Claude|Codex|DNS|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
 }
 
 const room = { id: 'sample', name: '샘플', state: 'idle', status: '' };
 const answers = {
   '/api/previews?project=sample': [{ id: 'a', project: 'sample', name: '가', kind: 'branch', url: 'https://example.test/' }],
   '/api/accounts': [{ tool: 'claude', label: '업무', loggedIn: true, usage: 10 }],
+  '/api/external/host': {
+    host: '바깥.한국', state: 'failed',
+    steps: ['token', 'address', 'record', 'proxy', 'certificate', 'host', 'listener', 'sessions']
+      .map((step, index) => ({ action: 'connect', step, state: index ? 'done' : 'started' }))
+      .concat({ action: 'connect', step: 'token', state: 'failed' }),
+  },
+  '/api/external': {
+    host: '바깥.한국', code: null,
+    request: { id: 'r', confirm: '123456', device: '휴대폰', projects: 'all', lobby: true, minutes: 30 },
+    sessions: [{ id: 's', device: '노트북', projects: ['sample'], lobby: false, minutes: 240,
+      startedAt: '2026-01-05T00:00:00.000Z', endsAt: '2026-01-05T04:00:00.000Z' }],
+  },
 };
 const view = { ...roomView, name: room.name, title: room.name };
 
@@ -70,6 +85,53 @@ it('switches every visible string and keeps the choice on this device', async ()
   expect(app.host.querySelector('#rooms-heading')!.textContent).toBe('작업방');
   await app.click('설정');
   expect(app.host.querySelector('[aria-pressed="true"]')!.textContent).toBe('한국어');
+});
+
+it('has no English left on the external page', async () => {
+  const page = { plane: 'external', state: 'none', language: 'ko' };
+  app = await mount({ answers: { '/api/session': page } });
+  vi.useFakeTimers();
+  expect(english(app.host)).toEqual([]);
+  for (const error of [{ status: 429 }, { status: 403, triesLeft: 0 }, { status: 0 }]) {
+    app.post.mockRejectedValueOnce(error.status ? new HttpError(error.status, error) : new TypeError('offline'));
+    await act(async () => app!.store.enterExternal('00000000'));
+    expect(app.host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(english(app.host)).toEqual([]);
+  }
+  Object.assign(page, { state: 'waiting', confirm: '482913', minutes: 240, lobby: true, projects: 'all' });
+  await act(async () => app!.store.start());
+  expect(app.host.textContent).toContain('482913');
+  expect(english(app.host)).toEqual([]);
+  // The request ends, and then a session that was open.
+  Object.assign(page, { state: 'none' });
+  await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs));
+  expect(app.host.querySelector('[role="status"]')).not.toBeNull();
+  expect(english(app.host)).toEqual([]);
+  Object.assign(page, { state: 'active', endsAt: '2026-01-05T00:30:00.000Z' });
+  await act(async () => app!.store.start());
+  await app.connect('unpaired' as never);
+  expect(app.host.querySelector('[role="status"]')).not.toBeNull();
+  expect(english(app.host)).toEqual([]);
+});
+
+it('has no English left in an external session', async () => {
+  const page = { plane: 'external', state: 'active', language: 'ko', lobby: false, minutes: 30,
+    endsAt: '2026-01-05T00:30:00.000Z' };
+  const waiting = { id: 'r1', project: 'sample', kind: 'system-package', reason: '필요', state: 'waiting',
+    at: '2026-01-05T00:00:00.000Z' };
+  app = await mount({ rooms: [room], answers: { '/api/session': page, '/api/rooms/sample/rights': { requests: [waiting] } } });
+  expect(english(app.host)).toEqual([]);
+  app.post.mockRejectedValueOnce(new TypeError('offline'));
+  await app.click('로그아웃');
+  expect(app.host.querySelector('[role="alert"]')).not.toBeNull();
+  expect(english(app.host)).toEqual([]);
+  await app.open({ stream: 'lobby' });
+  expect(english(app.host)).toEqual([]);
+  await app.open(view);
+  expect(app.host.querySelector('.rights-card')).not.toBeNull();
+  // The kind of a request is a code name in both languages.
+  app.host.querySelector('.code-chip')!.remove();
+  expect(english(app.host)).toEqual([]);
 });
 
 it('starts in the CLI language and tells each engine the chosen one', async () => {

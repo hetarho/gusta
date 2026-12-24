@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { CONTRACT } from '../src/hyper-contract.mjs'
+import { allowFrame, allowRoute, filterAnswer, filterEvent, streamsFor } from '../src/hyper-external-allow.mjs'
+
+const GRANT = { id: 's', projects: new Set(['a']), lobby: false }
+const READER = { ...GRANT, lobby: true }
+const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }, QUIET = { action: false, marks: false }
+
+// Every route of the contract is in one of the two lists, so a new one fails until it is decided here.
+const ALLOWED = {
+  events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
+  report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET,
+}
+const REFUSED = [
+  'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
+  'accounts', 'addAccount', 'removeAccount', 'signIn', 'signInState', 'signInInput', 'signInCancel', 'answerRights', 'withdrawRights',
+  'external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions',
+  'externalHost', 'connectExternalHost', 'disconnectExternalHost',
+  'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
+]
+// Every parameter is the id of a room in scope, the most a request can claim.
+const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
+
+test('every route of the contract is named, and only the allowed ones open', () => {
+  assert.deepEqual(Object.keys(CONTRACT.routes).sort(), [...Object.keys(ALLOWED), ...REFUSED].sort())
+  for (const [name, { method, path }] of Object.entries(CONTRACT.routes)) {
+    const entry = allowRoute(method, pathOf(path), GRANT)
+    if (!ALLOWED[name]) { assert.equal(entry, null, name); continue }
+    const { params, frame, ...rest } = entry
+    assert.deepEqual(rest, { name, ...ALLOWED[name] })
+    assert.equal(frame, name === 'roomFrame')
+    for (const other of ['GET', 'POST', 'DELETE', 'HEAD', 'PUT'].filter(other => other !== method)) {
+      assert.notEqual(allowRoute(other, pathOf(path), GRANT)?.name, name)
+    }
+    if (!path.includes(':id')) continue
+    assert.equal(params.id, 'a')
+    assert.equal(allowRoute(method, pathOf(path, 'b'), GRANT), null, `${name} out of scope`)
+  }
+})
+
+test('local, project, asset and unknown paths are refused', () => {
+  const paths = [...Object.values(CONTRACT.localRoutes), ...Object.values(CONTRACT.projectRoutes), ...Object.values(CONTRACT.assets),
+    '/', '/api', '/api/unknown', '/api/rooms/', '/api/rooms/a', '/api/rooms//rights', '/api/rooms/a/rights/', '/api/rooms/%zz/rights', '/api/rooms/a%2Frights']
+  for (const path of paths) for (const method of ['GET', 'POST', 'DELETE']) assert.equal(allowRoute(method, path, GRANT), null, `${method} ${path}`)
+  assert.equal(allowRoute('GET', '/api/rooms/a/reports/a%20b.md', GRANT).params.name, 'a b.md')
+})
+
+test('a frame passes by its kind, with its action and mark', () => {
+  const frames = [
+    [{ type: 'send', text: 'hello', images: 1 }, YES],
+    [{ type: 'attach', index: 0, mediaType: 'image/png', data: 'x' }, YES],
+    [{ type: 'interrupt' }, ACTS], [{ type: 'stopRun' }, ACTS], [{ type: 'dismissRun' }, ACTS],
+    [{ type: 'withdraw', id: 'w' }, ACTS], [{ type: 'runStatus' }, QUIET],
+  ]
+  for (const [frame, expected] of frames) assert.deepEqual(allowFrame(frame), { name: frame.type, ...expected })
+  for (const type of ['language', 'setup', 'saveSetup', 'models', 'choices', 'monitor', 'unknown', 'constructor', undefined, null]) {
+    assert.equal(allowFrame({ type }), null, String(type))
+  }
+  for (const body of [undefined, null, 'send', [], {}]) assert.equal(allowFrame(body), null)
+  for (const extra of [{ access: 'bypass' }, { 'permission-mode': 'bypass' }, { provider: 'x' }]) {
+    for (const [frame] of frames) assert.equal(allowFrame({ ...frame, ...extra }), null)
+  }
+})
+
+test('a message runs a named command only', () => {
+  for (const text of ['', 'read /config', '/gusta-yammy 2h', '/reply plan T1 yes', '/stop plan', ' /clear ']) assert.ok(allowFrame({ type: 'send', text }), text)
+  for (const text of ['/config', ' /config hyper-external-host', '/agents', '/approve', '/unknown', '/', undefined, {}]) assert.equal(allowFrame({ type: 'send', text }), null, String(text))
+})
+
+test('a decision passes only for a known proposal', () => {
+  const decide = (proposal, fields) => allowFrame({ type: 'decision', id: 'p', approve: true, ...fields }, proposal)
+  for (const action of ['reply', 'stop']) {
+    assert.deepEqual(decide({ id: 'p', action }), { name: 'decision', ...YES })
+    assert.ok(decide({ id: 'p', action }, { approve: false }))
+    assert.equal(decide({ id: 'other', action }), null)
+    for (const fields of [{ access: 'bypass' }, { approve: 'always' }, { approve: undefined }]) assert.equal(decide({ id: 'p', action }, fields), null)
+  }
+  for (const action of ['permission', 'access', 'permission-mode', 'tool', undefined]) assert.equal(decide({ id: 'p', action }), null)
+  assert.equal(decide(null), null)
+  assert.equal(decide(undefined), null)
+  // The client drops staged images with a decision on nothing.
+  assert.ok(decide(null, { id: '', approve: false }))
+  assert.equal(decide(null, { id: '', approve: true }), null)
+})
+
+const request = (project, state) => ({ id: `${project}-${state}`, project, kind: 'other', reason: 'why', at: 'T', state })
+const secret = { answer: 'always', words: 'secret', result: 'secret' }
+const noticeData = (kind, id = 'a') => ({
+  project: id && { id, name: id, root: '/secret' }, kind, summary: 's', links: { room: `/rooms/${id}`, previews: ['u'], accounts: true }, at: 'T',
+})
+const shownNotice = kind => ({ project: { id: 'a', name: 'a' }, kind, summary: 's', links: { room: '/rooms/a', previews: ['u'] }, at: 'T' })
+const event = (stream, kind, data, id = 1) => ({ id, at: 'T', stream, kind, data })
+const NOTICE_SHOWN = ['done', 'question', 'stopped', 'preview-failed', 'rights']
+const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-returned']
+
+test('each allowed answer is reduced to the scope', () => {
+  const room = id => ({ id, name: id, state: 'idle', status: '' })
+  assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), root: '/secret' }, room('b')], GRANT), [room('a')])
+  const preview = project => ({ id: 'p', project, kind: 'branch', name: 'n', url: 'u', openedAt: 'T', lastSeenAt: 'T' })
+  assert.deepEqual(filterAnswer('previews', [{ ...preview('a'), port: 5000 }, preview('b')], GRANT), [preview('a')])
+  const rights = { requests: [{ ...request('a', 'waiting'), ...secret }, request('a', 'done'), request('b', 'waiting')], always: ['other'], external: true }
+  assert.deepEqual(filterAnswer('rights', rights, GRANT), { requests: [request('a', 'waiting')] })
+  assert.deepEqual(filterAnswer('notices', [
+    event('lobby', 'notice', noticeData('done')), event('lobby', 'notice', noticeData('done', 'b')),
+    event('lobby', 'notice', noticeData('sign-in')), event('lobby', 'frame', { type: 'notice', text: 'x' }),
+  ], READER), [event('lobby', 'notice', shownNotice('done'))])
+  assert.deepEqual(filterAnswer('report', { name: 'r.md', text: 't', root: '/secret' }, GRANT), { name: 'r.md', text: 't' })
+  assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', extra: 1 }, GRANT), { state: 'idle', status: '' })
+  assert.equal(filterAnswer('newRoomConversation', { extra: 1 }, GRANT), undefined)
+})
+
+test('an answer without a filter is never passed', () => {
+  for (const name of ['events', ...REFUSED, 'unknown', 'constructor']) assert.throws(() => filterAnswer(name, { secret: 1 }, GRANT), /no filter/, name)
+})
+
+// One case per kind of the contract, so a new kind fails until it is decided here. `null` = never passes.
+const KINDS = {
+  frame: { stream: 'room:a', data: { type: 'notice', text: 'x' } },
+  notice: { stream: 'lobby', data: noticeData('done'), shown: shownNotice('done') },
+  rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
+  previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
+  rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null,
+}
+
+test('an event passes only by a named stream and kind', () => {
+  assert.deepEqual(Object.keys(KINDS).sort(), [...CONTRACT.eventKinds].sort())
+  const streams = ['room:a', 'room:b', 'room:', 'lobby', 'system', 'other']
+  for (const [kind, allowed] of Object.entries({ ...KINDS, unknown: null })) {
+    for (const stream of streams) {
+      const data = allowed?.data ?? { id: 'a', project: 'a', type: 'notice', text: 'x' }
+      const passes = allowed?.stream === stream || (kind === 'rooms' && stream === 'system')
+      assert.deepEqual(filterEvent(event(stream, kind, data), GRANT), passes ? event(stream, kind, allowed.shown ?? data) : null, `${stream} ${kind}`)
+    }
+    assert.equal(filterEvent(event('system', kind, null), GRANT), null)
+  }
+})
+
+test('an event of a room out of scope does not exist', () => {
+  const change = project => ({ id: 'p', project, name: 'n' })
+  for (const data of [{ opened: change('b') }, { closed: change('b') }, { failed: { project: 'b', name: 'n', reason: 'r' } }, {}, null]) {
+    assert.equal(filterEvent(event('system', 'previews', data), GRANT), null)
+  }
+  assert.deepEqual(filterEvent(event('system', 'previews', { opened: { ...change('a'), port: 5000 } }), GRANT).data, { opened: change('a') })
+  for (const data of [{ id: 'b', name: 'b' }, null]) assert.equal(filterEvent(event('lobby', 'rooms', data), GRANT), null)
+  for (const id of ['b', null]) assert.equal(filterEvent(event('lobby', 'notice', noticeData('done', id)), GRANT), null)
+})
+
+test('every notice kind is decided', () => {
+  assert.deepEqual([...NOTICE_SHOWN, ...NOTICE_HIDDEN].sort(), [...CONTRACT.noticeKinds].sort())
+  for (const kind of NOTICE_SHOWN) assert.deepEqual(filterEvent(event('lobby', 'notice', noticeData(kind)), GRANT).data, shownNotice(kind))
+  for (const kind of [...NOTICE_HIDDEN, 'unknown']) assert.equal(filterEvent(event('lobby', 'notice', noticeData(kind)), READER), null)
+})
+
+test('the lobby conversation needs the grant, and no frame shows accounts or settings', () => {
+  const frame = { type: 'progress', text: 'x' }
+  assert.equal(filterEvent(event('lobby', 'frame', frame), GRANT), null)
+  assert.deepEqual(filterEvent(event('lobby', 'frame', frame), READER).data, frame)
+  const cut = (stream, data) => filterEvent(event(stream, 'frame', data), READER)?.data
+  for (const stream of ['lobby', 'room:a']) {
+    assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, failure: { account: 'secret' } }),
+      { type: 'answer', text: 't', error: true, approval: null })
+    assert.deepEqual(cut(stream, { type: 'ready', images: { count: 4 }, waiting: true, provider: 'x', model: 'm', access: 'bypass' }),
+      { type: 'ready', images: { count: 4 }, waiting: true })
+    assert.deepEqual(cut(stream, { type: 'plan', snapshot: { plan: { steps: ['s'], completed: 0 }, work: null, check: null, setting: { key: 'agents' } } }),
+      { type: 'plan', snapshot: { plan: { steps: ['s'], completed: 0 }, work: null, check: null } })
+    for (const type of ['setup', 'models', 'choices', 'monitor', 'unknown', undefined]) assert.equal(cut(stream, { type, result: {} }), undefined, String(type))
+  }
+})
+
+test('a replay reads the streams of the scope, whatever the request names', () => {
+  assert.deepEqual(streamsFor(GRANT), ['lobby', 'system', 'room:a'])
+  assert.deepEqual(streamsFor(GRANT, 'room:a,room:b,other,*'), ['room:a'])
+  for (const requested of ['', 'room:b', 'room:']) assert.deepEqual(streamsFor(GRANT, requested), [])
+  // `after` only moves the start: the same filter stands behind any position.
+  const journal = [event('room:b', 'frame', { type: 'notice', text: 'x' }, 1), event('system', 'accounts', {}, 2), event('room:a', 'frame', { type: 'notice', text: 'x' }, 3)]
+  for (const after of [0, 1, 2]) {
+    assert.deepEqual(journal.filter(({ id }) => id > after).map(entry => filterEvent(entry, GRANT)).filter(Boolean).map(({ id }) => id), [3])
+  }
+})

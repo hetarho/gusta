@@ -24,6 +24,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode;
 }) {
   const { lang } = state;
+  // An external session changes no setting and answers no rights request (HYPER-32).
+  const external = Boolean(state.external);
   const conversation = state.conversations[view.stream] ?? emptyConversation;
   const transcript = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -50,7 +52,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   };
   const fill = (text: string) => store.editDraft(view.stream, text);
   const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
-  const suggestion = !locked && !conversation.active && !conversation.approval && state.connection === 'online'
+  const suggestion = !external && !locked && !conversation.active && !conversation.approval && state.connection === 'online'
     ? conversation.suggestion : undefined;
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
   const rights = view.id ? state.rights[view.id] : undefined;
@@ -70,6 +72,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     <>
       {children}
       {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
+        marked={!external && rights.external}
         online={state.connection === 'online'} withdraw={store.withdrawRights} />}
       <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
@@ -98,7 +101,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           </section>
         )}
         {rights && <RightsCards lang={lang} requests={rights.requests} online={state.connection === 'online'}
-          answer={store.answerRights} />}
+          answer={external ? undefined : store.answerRights} />}
       </div>
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
       <motion.div layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>

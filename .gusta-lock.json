@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
   "packageVersion": "0.25.4",
-  "installedAt": "2026-12-23T18:13:30.199Z",
+  "installedAt": "2026-12-24T01:00:05.744Z",
   "agents": [
     "claude",
     "shared"
@@ -22,7 +22,7 @@
       "sha256": "0e4499fbed6e5f9c2e440560a132cf9e0f63c506a5f5dbe005ae6e4e567bdaa2"
     },
     ".agents/gusta/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "224ef57ec7678cee8ff3ad2bcd778a0c0960ce537351d1b5adf20f7005c9be91"
+      "sha256": "6881ad64d6504ee29d9deb04321f8f693c1498d1a4f800b1883c097ed5168e41"
     },
     ".agents/gusta/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"
@@ -136,7 +136,7 @@
       "sha256": "89f0a54f9a1ac0d7740a85c716ce33886c1679415ba828b5932166af6e3ac64a"
     },
     ".agents/gusta/gusta-hyper/SKILL.md": {
-      "sha256": "697582c5c89d7ac487209c8185eea00e743830e5dc3a60a9dbf411e10a6ae342"
+      "sha256": "8b3f94f8db3623d80dc28bd1a3511d5a50908c331dc8a89e846afdde592d29cf"
     },
     ".agents/gusta/gusta-implement-task/agents/openai.yaml": {
       "sha256": "468fb3acae15875787de2d0d86cc4be3a85ef132b0a3498d8b707c1710238973"
@@ -340,7 +340,7 @@
       "sha256": "998bb7e8463a9537777b8f978acaf9e0e842caad51b9c69e6d58eca6fe7951d5"
     },
     ".claude/skills/gusta-create-architecture/assets/FORMAT.md": {
-      "sha256": "224ef57ec7678cee8ff3ad2bcd778a0c0960ce537351d1b5adf20f7005c9be91"
+      "sha256": "6881ad64d6504ee29d9deb04321f8f693c1498d1a4f800b1883c097ed5168e41"
     },
     ".claude/skills/gusta-create-architecture/assets/STATE.md": {
       "sha256": "3fe27bd63418ec619becb74356bc2b330df4ead5cd1fc71e9ac240e6fe79100c"
@@ -433,7 +433,7 @@
       "sha256": "89f0a54f9a1ac0d7740a85c716ce33886c1679415ba828b5932166af6e3ac64a"
     },
     ".claude/skills/gusta-hyper/SKILL.md": {
-      "sha256": "94acd8b0dbe706dcaab8840e4e97cf37a02c0a32407e1d870c9178b36db6b86c"
+      "sha256": "d1ee9fbf389791b60f74a820f1dea64e2186a98f415a9cde98b3a97ac4213c61"
     },
     ".claude/skills/gusta-implement-task/references/work-group.md": {
       "sha256": "b9643a423070b66e4bf4f0e313ce9179d4d9a84e15925dddc9aab496aa0dde51"

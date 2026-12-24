@@ -36,10 +36,11 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
     throw new HttpError(404, null);
   });
   const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
+  const del = vi.fn(async (_path: string): Promise<unknown> => { throw new HttpError(404, null); });
   const store = createStore({
     get: get as Transport['get'],
     post: post as Transport['post'],
-    del: async () => { throw new HttpError(404, null); },
+    del: del as Transport['del'],
     events: (_streams, _after, onEvent, onState) => { deliver = onEvent; connection = onState; onState('online'); return () => {}; },
   }, storage, { prepare, clock: () => 1000 });
   const initialHistory = window.history.state;
@@ -53,7 +54,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
   const button = (name: string) => [...host.querySelectorAll('button')]
     .find((element) => element.getAttribute('aria-label') === name || element.textContent === name);
   return {
-    host, store, get, post, emit, button,
+    host, store, get, post, del, emit, button,
     connect: (state: Connection) => act(async () => connection(state)),
     frame: (data: ChatFrame, stream = roomView.stream) => emit({ stream, kind: 'frame', data }),
     open: (view = roomView as Parameters<typeof store.navigate>[0]) => act(async () => store.navigate(view)),

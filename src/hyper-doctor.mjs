@@ -9,6 +9,7 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { CLIENT_DIST, loadModule } from './hyper-contract.mjs'
 import { networkStatus } from './hyper-network.mjs'
 import { containerStatus } from './hyper-containers.mjs'
+import { connectedSites } from './hyper-sites.mjs'
 import { HYPER_RUNTIME, HYPER_USERS } from './hyper-users.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -109,6 +110,12 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   row('containers', containers.ready ? 'ready' : 'owner-only', containers.ready ? 'Rootless containers are ready.' : `After an approved container request, run gusta hyper containers prepare. Missing: ${detail}`, containers.ready ? 'rootless 컨테이너가 준비되었습니다.' : `컨테이너 요청을 허용한 뒤 gusta hyper containers prepare를 실행하세요. 필요: ${detail}`, containers.ready ? {} : { later: true })
   await gitRows({ call, platform, users, uid, row })
   row('hyper-hosts', hosts ? 'ready' : 'owner-only', hosts ? 'hyper-hosts is configured.' : `Owner: join the private network and run ${setHosts} with its HTTPS host name.`, hosts ? 'hyper-hosts 설정됨.' : `소유자: 사설 네트워크에 연결하고 ${setHosts} 명령으로 HTTPS 호스트 이름을 설정하세요.`)
+  // Off is as good as on, so this row is always ready (HYPER-30).
+  const outside = settings['hyper-external-host'] ?? '-'
+  const connected = outside !== '-' && (await (deps.connectedSites ?? connectedSites)({ env, settings })).external
+  row('external-access', 'ready', ...(outside === '-' ? ['External access is off.', '외부 접속이 꺼져 있습니다.']
+    : connected ? [`External access is connected under ${outside}.`, `외부 접속이 ${outside}에 연결되어 있습니다.`]
+      : [`External access uses ${outside}, set by hand. Its channel is your own.`, `외부 접속은 직접 설정한 ${outside}을(를) 씁니다. 채널은 소유자가 관리합니다.`]))
   return rows
 }
 

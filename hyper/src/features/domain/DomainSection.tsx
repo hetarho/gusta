@@ -8,6 +8,16 @@ export type DomainProps = {
   domain: Domain | null; progress: DomainProgress | null; failed: boolean; actions: DomainActions;
 };
 
+export function OwnerSteps({ lang, lines }: { lang: Language; lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <div>
+      <p><strong>{t(lang, 'ownerStep')}</strong></p>
+      {lines.map((line) => <p className="approval-preview" key={line}>{line}</p>)}
+    </div>
+  );
+}
+
 function Status({ lang, domain: { base, state }, progress }: {
   lang: Language; domain: Domain; progress: DomainProgress | null;
 }) {
@@ -27,12 +37,7 @@ function Status({ lang, domain: { base, state }, progress }: {
         {state === 'failed' && progress?.reason && <p className="approval-preview">{progress.reason}</p>}
         {state === 'failed' && base && <p>{fill(t(lang, 'domainKept'), { base })}</p>}
       </div>
-      {state !== 'none' && state !== 'manual' && Boolean(progress?.ownerOnly.length) && (
-        <div>
-          <p><strong>{t(lang, 'ownerStep')}</strong></p>
-          {progress!.ownerOnly.map((line) => <p className="approval-preview" key={line}>{line}</p>)}
-        </div>
-      )}
+      {state !== 'none' && state !== 'manual' && <OwnerSteps lang={lang} lines={progress?.ownerOnly ?? []} />}
     </>
   );
 }
@@ -73,7 +78,9 @@ export function DomainSection({ lang, online, domain, progress, failed, actions 
           action={t(lang, 'replace')} online={online} confirm={() => setSheet('replace')} close={close} />
       )}
       {(sheet === 'connect' || sheet === 'replace') && (
-        <ConnectSheet lang={lang} replace={sheet === 'replace'} online={online} connect={actions.connect} close={close} />
+        <ConnectSheet lang={lang} title={t(lang, 'connectDomain')} field="base" label={t(lang, 'domainBase')}
+          hint={t(lang, 'domainBaseHint')} online={online} close={close}
+          connect={(base, token) => actions.connect({ base, token, ...(sheet === 'replace' ? { replace: true } : {}) })} />
       )}
       {sheet === 'disconnect' && (
         <ConfirmSheet key="disconnect" lang={lang} title={t(lang, 'disconnect')} question={t(lang, 'disconnectQuestion')}

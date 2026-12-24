@@ -1,5 +1,5 @@
 import {
-  HttpError, lobbyStream, roomStream, routes,
+  externalRoutes, HttpError, lobbyStream, roomStream, routes,
   type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
 } from '../api/transport';
 import {
@@ -9,11 +9,15 @@ import {
 import {
   applyDomainEvent, readDomain, type Domain, type DomainActions, type DomainProgress,
 } from '../api/domain';
+import {
+  applyHostStep, readExternal, readExternalCode, readExternalHost, readHostEvent,
+  type External, type ExternalActions, type ExternalHost,
+} from '../api/external';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import {
-  applyRightsChange, readRights, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
+  applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
 import {
   emptyConversation, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
@@ -23,7 +27,7 @@ import {
 } from '../features/attach/image';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import {
-  readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
+  EXTERNAL_YAMMY, readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 
@@ -42,7 +46,10 @@ export type Addition = { name: string; purpose: string; off: boolean };
 
 export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
 export type State = {
-  phase: 'loading' | 'unavailable' | 'pair' | 'home';
+  /** 'external': the code and waiting screens of the external page. */
+  phase: 'loading' | 'unavailable' | 'pair' | 'external' | 'home';
+  /** The page is under the external host name (HYPER-31). null on a trusted device. */
+  external: ExternalMode | null;
   lang: Language;
   connection: Connection;
   rooms: Room[];
@@ -72,6 +79,10 @@ export type State = {
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
+  externalAccess: External | null;
+  externalAccessError: boolean;
+  externalHost: ExternalHost | null;
+  externalHostError: boolean;
   ownerScreens: OwnerScreen[];
   additions: Addition[] | null;
   additionsError: boolean;
@@ -90,6 +101,36 @@ export type State = {
 };
 /** `latest` is null when the server does not know it. */
 export type Version = { running: string; latest: string | null };
+
+/** The requests of the external page's own rules: the waiting poll, and the touch of an owner who acts. */
+export const EXTERNAL_PAGE = { pollMs: 2000, touchMs: 60_000 };
+// What counts as the owner's action, when the browser made the event.
+const ACTIONS = ['pointerdown', 'keydown'];
+
+export type ExternalMode = {
+  state: 'none' | 'waiting' | 'active';
+  /** While waiting, the number a trusted device shows for the same request. */
+  confirm: string;
+  projects: NonNullable<Session['projects']>;
+  lobby: boolean;
+  /** The chosen length. 0 until the session answer tells it. */
+  minutes: number;
+  /** '' unless active. */
+  endsAt: string;
+  /** Why the code screen is shown again. */
+  notice: 'ended' | 'unapproved' | null;
+  /** Why the last code was not taken. `status` is 0 when the server did not answer. */
+  error: { status: number; refusal: string; triesLeft?: number } | null;
+  entering: boolean;
+};
+const externalMode = (patch: Partial<ExternalMode> = {}): ExternalMode => ({
+  state: 'none', confirm: '', projects: [], lobby: false, minutes: 0, endsAt: '',
+  notice: null, error: null, entering: false, ...patch,
+});
+const readMode = ({ state, confirm, projects, lobby, minutes, endsAt }: Session) => externalMode({
+  state: state === 'waiting' || state === 'active' ? state : 'none',
+  confirm: confirm ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0, endsAt: endsAt ?? '',
+});
 
 const upgradeStates = ['idle', 'running', 'waiting', 'moving', 'done', 'failed'] as const;
 const additionResults = ['kept', 'changed', 'not-possible'] as const;
@@ -190,16 +231,21 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
 }
 
 export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>,
-  { prepare = prepareImage, clock = Date.now }: { prepare?: ImagePreparer; clock?: () => number } = {}) {
+  { prepare = prepareImage, clock = Date.now, page = globalThis.document }: {
+    prepare?: ImagePreparer; clock?: () => number;
+    /** Where the owner's pointer and key events arrive. */
+    page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+  } = {}) {
   // The language the owner chose on this device wins over the CLI's display language.
   let chosen = readLanguage();
   let cliLanguage: Language = 'en';
   let state: State = {
-    phase: 'loading', lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
+    phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
-    domain: null, domainError: false, domainProgress: null,
+    domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
+    externalHost: null, externalHostError: false,
     ownerScreens: [], additions: null, additionsError: false,
     memory: null, memoryError: null, dev: false, version: null,
     upgrade: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
@@ -223,10 +269,20 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const rightsLoads = new Map<string, symbol>();
   let accountsLoad: symbol | undefined;
   let domainLoad: symbol | undefined;
+  let externalLoad: symbol | undefined;
+  let hostLoad: symbol | undefined;
   let memoryLoad: symbol | undefined;
   let versionLoad: symbol | undefined;
   let upgradeRefresh: { generation: number; pending: boolean } | undefined;
   let lastRequest = 0;
+  let pollTimer: ReturnType<typeof setTimeout> | undefined;
+  let touchedAt = -Infinity;
+
+  // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
+  function keep(key: string, value: string) {
+    if (state.external) return;
+    try { storage?.setItem(key, value); } catch { /* Keep it for this page only. */ }
+  }
 
   function readLanguage(): Language | undefined {
     try {
@@ -257,7 +313,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const id = results.get(stream) ?? 0;
     if (id <= seenId(stream)) return;
     seen.set(stream, id);
-    try { storage?.setItem(`hyper:seen:${stream}`, String(id)); } catch { /* Keep the in-memory mark. */ }
+    keep(`hyper:seen:${stream}`, String(id));
   }
 
   function updateUnread() {
@@ -273,18 +329,48 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     statusRequests.clear();
   }
 
+  // What a page does by itself in one session: the waiting poll and the watch for the owner's actions.
+  function release() {
+    clearTimeout(pollTimer);
+    watch(false);
+  }
+
+  function watch(on: boolean) {
+    for (const type of ACTIONS) page?.[on ? 'addEventListener' : 'removeEventListener'](type, onAction, true);
+  }
+
+  // A script's event, a timer and a stream event are no action of the owner (HYPER-31).
+  function onAction({ isTrusted }: Event) {
+    if (!isTrusted || clock() - touchedAt < EXTERNAL_PAGE.touchMs) return;
+    touchedAt = clock();
+    void ask(() => transport.post(externalRoutes.touch.path, {}));
+  }
+
+  // In an external session there is nothing to pair: a refusal says the session ended.
   function unpair() {
+    if (state.external) leave('ended');
+    else clear({ phase: 'pair', external: null });
+  }
+
+  function leave(notice: ExternalMode['notice']) {
+    clear({ phase: 'external', external: externalMode({ notice }) });
+  }
+
+  // Everything read or typed in a pairing or a session leaves the store with it.
+  function clear(next: Pick<State, 'phase' | 'external'>) {
     generation++;
+    release();
     disconnect();
     cursor = 0;
     results.clear();
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
-    accountsLoad = domainLoad = undefined;
-    set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
+    accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
+    set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
-      domain: null, domainError: false, domainProgress: null,
+      domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
+      externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
       upgrade: null, upgradeStarting: false, upgradeRefusal: null });
   }
@@ -296,6 +382,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
     if (event.kind === 'domain') onDomain(event.data);
+    // The transport's event type does not name this kind either.
+    if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
     if (event.kind === 'owner') void loadOwner();
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
@@ -400,7 +488,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // The owner's screens and additions. Replayed events share one more read instead of one each.
   async function loadOwner() {
-    if (state.phase !== 'home') return;
+    if (state.phase !== 'home' || state.external) return;
     if (ownerRefresh?.generation === generation) {
       ownerRefresh.pending = true;
       return;
@@ -459,6 +547,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current !== generation) return;
       set({ phase: 'home', rooms: roomList(response), connection: 'connecting' });
       subscribeEvents();
+      if (state.external) {
+        touchedAt = -Infinity;
+        watch(true);
+      }
       void loadOwner();
       void loadVersion();
       void loadUpgrade();
@@ -471,20 +563,86 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function start() {
     const current = ++generation;
+    release();
     disconnect();
     set({ phase: 'loading' });
     try {
       const session = await transport.get<Session>(routes.session.path);
       if (current !== generation) return;
       cliLanguage = language(session.language);
-      set({ lang: chosen ?? cliLanguage, dev: (session as Session & { instance?: unknown }).instance === 'dev' });
-      if (session.paired) await loadHome(current);
+      // The external page follows the session answer alone.
+      set({ lang: session.plane === 'external' ? cliLanguage : chosen ?? cliLanguage, dev: session.instance === 'dev' });
+      if (session.plane === 'external') await applyMode(current, readMode(session));
+      else if (session.paired) await loadHome(current);
       else unpair();
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
       else set({ phase: 'unavailable' });
     }
+  }
+
+  async function applyMode(current: number, next: ExternalMode) {
+    if (next.state === 'active') {
+      set({ phase: 'loading', external: next });
+      await loadHome(current);
+      return;
+    }
+    const unapproved = next.state === 'none' && state.external?.state === 'waiting';
+    set({ phase: 'external', external: unapproved ? externalMode({ notice: 'unapproved' }) : next });
+    // The server never counts this request as the owner's action.
+    if (next.state === 'waiting') poll(current);
+  }
+
+  function poll(current: number) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(() => void readWaiting(current), EXTERNAL_PAGE.pollMs);
+  }
+
+  async function readWaiting(current: number) {
+    let session: Session;
+    try {
+      session = await transport.get<Session>(routes.session.path);
+    } catch {
+      if (current === generation) poll(current);
+      return;
+    }
+    if (current === generation) await applyMode(current, readMode(session));
+  }
+
+  async function enterExternal(code: string) {
+    const mode = state.external;
+    if (state.phase !== 'external' || mode?.state !== 'none' || mode.entering) return;
+    const current = generation;
+    set({ external: externalMode({ entering: true }) });
+    let answer: { confirm?: string } | undefined;
+    try {
+      answer = await transport.post(externalRoutes.enter.path, { code });
+    } catch (error) {
+      if (current !== generation) return;
+      const refused = error instanceof HttpError ? error : undefined;
+      set({ external: externalMode({ error: {
+        status: refused?.status ?? 0, refusal: refused ? refusalText(refused) : '',
+        triesLeft: (refused?.data as { triesLeft?: number } | null | undefined)?.triesLeft,
+      } }) });
+      return;
+    }
+    if (current !== generation) return;
+    set({ external: externalMode({ state: 'waiting', confirm: answer?.confirm ?? '' }) });
+    await readWaiting(current);
+  }
+
+  /** Resolves to false when the server did not hear it: the session is then still open. */
+  async function logout() {
+    if (!state.external) return false;
+    const current = generation;
+    try {
+      await transport.post(externalRoutes.logout.path, {});
+    } catch (error) {
+      if (current === generation && !(error instanceof HttpError && error.status === 401)) return false;
+    }
+    if (current === generation) leave(null);
+    return true;
   }
 
   async function pair(code: string) {
@@ -663,7 +821,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function setLanguage(lang: Language) {
     if (lang === state.lang) return;
     chosen = lang;
-    try { storage?.setItem(LANGUAGE_KEY, lang); } catch { /* Keep the choice for this page. */ }
+    keep(LANGUAGE_KEY, lang);
     set({ lang });
     // Only streams that have an engine: telling another room would open one.
     for (const stream of new Set([...told.keys(), ...[...opened].filter((stream) => state.conversations[stream])])) void tell(stream);
@@ -748,6 +906,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function openYammy(view: View) {
     if (state.yammy || state.dev || !view.id) return;
+    // The server shows an external session no setting, so its sheet asks for none.
+    if (state.external) return set({ yammy: { stream: view.stream, info: EXTERNAL_YAMMY } });
     const request = nextRequest();
     set({ yammy: { stream: view.stream, pending: request } });
     // A later sheet has another id, so a timer that outlives its own sheet changes nothing.
@@ -824,7 +984,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const latest = () => current === generation && rightsLoads.get(project) === request;
     const failed = (value: boolean) => set({ rightsErrors: { ...state.rightsErrors, [project]: value } });
     try {
-      const rights = readRights(await transport.get(rightsPath(routes.rights.path, { id: project })));
+      const data = await transport.get<object>(rightsPath(routes.rights.path, { id: project }));
+      // An external session's answer has no always-allowed list (HYPER-32).
+      const rights = readRights(state.external ? { ...data, always: [] } : data);
       if (!latest()) return;
       if (rights) set({ rights: { ...state.rights, [project]: rights } });
       failed(!rights);
@@ -838,12 +1000,15 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function onRights(data: unknown) {
     const change = readRightsRequest(data);
+    const project = change?.project ?? readRightsMark(data);
     // Only a room that was opened: opening one reads the whole list.
-    if (!change || !rightsLoads.has(change.project)) return;
-    const { requests = [], always = [] } = state.rights[change.project] ?? {};
-    set({ rights: { ...state.rights, [change.project]: { always, requests: applyRightsChange(requests, change) } } });
+    if (!project || !rightsLoads.has(project)) return;
+    if (change) {
+      const { requests = [], always = [], external = false } = state.rights[project] ?? {};
+      set({ rights: { ...state.rights, [project]: { always, external, requests: applyRightsChange(requests, change) } } });
+    }
     // The event does not say what is always allowed now.
-    void loadRights(change.project);
+    void loadRights(project);
   }
 
   async function answerRights(project: string, request: string, answer: RightsAnswer, words?: string) {
@@ -898,6 +1063,70 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     disconnect: () => changeDomain(() => transport.del(routes.disconnectDomain.path)),
   };
 
+  async function loadExternal() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = externalLoad = Symbol();
+    try {
+      const external = readExternal(await transport.get(routes.external.path));
+      if (current !== generation || externalLoad !== request) return;
+      set(external ? { externalAccess: external, externalAccessError: false } : { externalAccessError: true });
+    } catch (error) {
+      if (current !== generation || externalLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ externalAccessError: true });
+    }
+  }
+
+  async function loadExternalHost() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = hostLoad = Symbol();
+    try {
+      const externalHost = readExternalHost(await transport.get(routes.externalHost.path));
+      if (current !== generation || hostLoad !== request) return;
+      set(externalHost ? { externalHost, externalHostError: false } : { externalHostError: true });
+    } catch (error) {
+      if (current !== generation || hostLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ externalHostError: true });
+    }
+  }
+
+  // The event says only that something changed, but for a step of the host name.
+  function onExternal(data: unknown) {
+    const step = readHostEvent(data);
+    if (step && state.externalHost) set({ externalHost: applyHostStep(state.externalHost, step) });
+    if (step && hostLoad) void loadExternalHost();
+    if (externalLoad) void loadExternal();
+  }
+
+  async function changeExternalHost(request: () => Promise<unknown>) {
+    const answer = await ask(request);
+    void loadExternalHost();
+    void loadExternal();
+    return answer;
+  }
+
+  // Read again after a refusal too: it can say the request or the session is already gone.
+  async function changeExternal<T>(request: () => Promise<unknown>, read?: (data: unknown) => T | undefined) {
+    const answer = await ask<T>(request, read);
+    void loadExternal();
+    return answer;
+  }
+
+  const externalActions: ExternalActions = {
+    load: () => { void loadExternal(); void loadExternalHost(); },
+    connect: (host, token) => changeExternalHost(() => transport.post(routes.connectExternalHost.path, { host, token })),
+    disconnect: () => changeExternalHost(() => transport.del(routes.disconnectExternalHost.path)),
+    issue: (grant) => changeExternal(() => transport.post(routes.issueExternalCode.path, grant), readExternalCode),
+    cancel: () => changeExternal(() => transport.del(routes.cancelExternalCode.path)),
+    answer: (id, approve) => changeExternal(() =>
+      transport.post(routes.answerExternal.path.replace(':id', encodeURIComponent(id)), { approve })),
+    end: (id) => changeExternal(() => transport.del(routes.endExternalSession.path.replace(':id', encodeURIComponent(id)))),
+    endAll: () => changeExternal(() => transport.del(routes.endExternalSessions.path)),
+  };
+
   // One request of a view. Its answer goes to the view that asked and is not kept here.
   async function ask<T = unknown>(request: () => Promise<unknown>, read = (data: unknown) => (data ?? null) as T | undefined): Promise<Answer<T>> {
     const none = { ok: false, refusal: '', status: 0 } as const;
@@ -933,7 +1162,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   };
 
   function closeUpgrade(version: string) {
-    try { storage?.setItem(UPGRADE_CLOSED_KEY, version); } catch { /* Keep the choice for this page. */ }
+    keep(UPGRADE_CLOSED_KEY, version);
     set({ upgradeClosed: version, upgradeRefusal: null });
   }
 
@@ -946,7 +1175,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // Events that arrive during a read, replayed ones too, share one more read: the last word is the server's.
   async function loadUpgrade() {
-    if (state.phase !== 'home') return;
+    if (state.phase !== 'home' || state.external) return;
     if (upgradeRefresh?.generation === generation) {
       upgradeRefresh.pending = true;
       return;
@@ -998,7 +1227,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // No line for a server without the route, or one that cannot answer.
   async function loadVersion() {
-    if (state.phase !== 'home') return;
+    if (state.phase !== 'home' || state.external) return;
     const current = generation;
     const request = versionLoad = Symbol();
     const latestRequest = () => current === generation && versionLoad === request;
@@ -1055,16 +1284,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
+    start, pair, enterExternal, logout, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
-    loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
+    loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     // The stream empties the lobby or the room, not this device, so a second device follows.
     newLobbyConversation: () => ask(() => transport.post(routes.newLobbyConversation.path, {})),
     newRoomConversation: (id: string) =>
       ask(() => transport.post(routes.newRoomConversation.path.replace(':id', encodeURIComponent(id)), {})),
-    stop() { generation++; disconnect(); },
+    stop() { generation++; release(); disconnect(); },
     getState: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);

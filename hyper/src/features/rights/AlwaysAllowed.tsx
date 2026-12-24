@@ -5,14 +5,12 @@ import { kindName } from './kinds';
 
 export type WithdrawRights = (project: string, kind: string) => Promise<Answer>;
 
-/** One collapsed line, and nothing while the list is empty. */
-export function AlwaysAllowed({ lang, project, kinds, online, withdraw }: {
-  lang: Language; project: string; kinds: string[]; online: boolean; withdraw: WithdrawRights;
+/** The line of a room marked external (HYPER-33), then the list as one collapsed line while it has an entry. */
+export function AlwaysAllowed({ lang, project, kinds, marked, online, withdraw }: {
+  lang: Language; project: string; kinds: string[]; marked: boolean; online: boolean; withdraw: WithdrawRights;
 }) {
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (!kinds.length) return null;
-
   async function send(kind: string) {
     setSending(kind);
     setError(null);
@@ -21,7 +19,12 @@ export function AlwaysAllowed({ lang, project, kinds, online, withdraw }: {
     if (!reply.ok) setError(reply.refusal || t(lang, 'actionFailed'));
   }
 
-  return (
+  const mark = marked && (
+    <p className="lobby-notices external-mark px-3 py-2 text-small" role="status">
+      {fill(t(lang, 'externalMark'), { button: t(lang, 'newConversation') })}
+    </p>
+  );
+  const list = kinds.length > 0 && (
     <details className="lobby-notices always-allowed">
       <summary>{fill(t(lang, 'alwaysAllowed'), { n: kinds.length })}</summary>
       {error !== null && <p className="chat-card error" role="alert">{error}</p>}
@@ -38,4 +41,5 @@ export function AlwaysAllowed({ lang, project, kinds, online, withdraw }: {
       </ul>
     </details>
   );
+  return <>{mark}{list}</>;
 }

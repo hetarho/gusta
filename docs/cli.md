@@ -390,6 +390,16 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 
 그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
 
+### hyper 외부 접속
+
+사설망 밖에서 hyper 서버에 접속할 호스트 이름을 연결합니다. 서버를 실행하는 `gusta` 사용자로 실행합니다. 쓰는 방법과 한계는 [hyper 서버 준비 안내의 외부 접속](hyper-setup.md#외부-접속)에 있습니다.
+
+| 명령 | 용도 |
+| --- | --- |
+| `gusta hyper external connect <host> --token-file <file \| ->` | 호스트 이름 연결. 그 zone의 DNS 편집 토큰을 파일 또는 표준 입력(`-`)으로 받음 |
+| `gusta hyper external disconnect` | 연결 해제. 모든 외부 세션이 끝남 |
+| `gusta hyper external status` | 호스트 이름과 상태(`none`·`connecting`·`connected`·`manual`·`failed`) |
+
 ## 툴킷
 
 여러 프로젝트에서 반복하는 일을 작업 템플릿으로 묶어 두면 다음 프로젝트에서 다시 기획할 필요가 없습니다. `/gusta create-toolkit`에 어떤 작업을 묶을지 알려 주세요. 이전에 시도한 방법과 실패한 이유, 효과가 있었던 방법, 다시 확인할 검사를 추려 새 템플릿을 만듭니다.

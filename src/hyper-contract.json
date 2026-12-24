@@ -1,11 +1,13 @@
 {
   "streams": ["lobby", "room:<projectId>", "system"],
-  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
   "noticeKinds": ["done", "question", "stopped", "account-switch", "sign-in", "preview-failed", "rights", "screen-skipped", "owner-returned"],
   "previewKinds": ["branch", "variant", "sketch"],
   "rightsKinds": ["containers", "system-package", "network-port", "other"],
   "rightsAnswers": ["once", "always", "refuse"],
+  "externalLengths": [30, 60, 240, 480],
+  "externalCodeLength": 8,
   "instances": ["prod", "dev"],
   "routes": {
     "events": { "method": "GET", "path": "/api/events" },
@@ -35,6 +37,15 @@
     "rights": { "method": "GET", "path": "/api/rooms/:id/rights" },
     "answerRights": { "method": "POST", "path": "/api/rooms/:id/rights/:request" },
     "withdrawRights": { "method": "DELETE", "path": "/api/rooms/:id/rights/always/:kind" },
+    "external": { "method": "GET", "path": "/api/external" },
+    "issueExternalCode": { "method": "POST", "path": "/api/external/code" },
+    "cancelExternalCode": { "method": "DELETE", "path": "/api/external/code" },
+    "answerExternal": { "method": "POST", "path": "/api/external/requests/:id" },
+    "endExternalSession": { "method": "DELETE", "path": "/api/external/sessions/:id" },
+    "endExternalSessions": { "method": "DELETE", "path": "/api/external/sessions" },
+    "externalHost": { "method": "GET", "path": "/api/external/host" },
+    "connectExternalHost": { "method": "POST", "path": "/api/external/host" },
+    "disconnectExternalHost": { "method": "DELETE", "path": "/api/external/host" },
     "domain": { "method": "GET", "path": "/api/domain" },
     "connectDomain": { "method": "POST", "path": "/api/domain" },
     "disconnectDomain": { "method": "DELETE", "path": "/api/domain" },
@@ -45,6 +56,12 @@
     "startUpgrade": { "method": "POST", "path": "/api/upgrade" },
     "memory": { "method": "GET", "path": "/api/memory" },
     "deleteMemory": { "method": "DELETE", "path": "/api/memory/:id" }
+  },
+  "externalRoutes": {
+    "session": { "method": "GET", "path": "/api/session" },
+    "enter": { "method": "POST", "path": "/api/external/enter" },
+    "logout": { "method": "POST", "path": "/api/external/logout" },
+    "touch": { "method": "POST", "path": "/api/external/touch" }
   },
   "assets": {
     "ownerTheme": "/owner/theme.css"
@@ -59,6 +76,7 @@
     "accounts": "/local/accounts",
     "rights": "/local/rights",
     "domain": "/local/domain",
+    "external": "/local/external",
     "owner": "/local/owner",
     "upgrade": "/local/upgrade",
     "memory": "/local/memory"

@@ -1,0 +1,194 @@
+// What an external session may call and receive (HYPER-32, ARCH-22). Pure: the external listener applies it.
+// Everything is an allow-list. A route, frame, field, command, stream or kind that is not named here is refused,
+// so one that is added elsewhere stays closed until this module names it.
+import { CONTRACT } from './hyper-contract.mjs'
+
+/**
+ * @typedef {{id: string, projects: Set<string>, lobby: boolean}} Grant what `authenticate` of the external service answers
+ * @typedef {object} Entry
+ * @property {string} name the key in CONTRACT.routes, or the type of a frame
+ * @property {boolean} action the owner acted, so the session's idle time starts again
+ * @property {boolean} marks the room is marked external (HYPER-33)
+ * @property {{[name: string]: string}} [params] of a route: its URL-decoded `:name` segments. `id` is a room in scope.
+ * @property {boolean} [frame] of a route: its body is a frame, and `allowFrame` decides it, its `action` and its `marks`
+ */
+
+const quiet = { action: false, marks: false }
+const acts = { action: true, marks: false }
+const commands = { action: true, marks: true }
+
+// `/api/rooms/:id…` routes need the room in scope. `answer` reduces what the handler returned.
+const ROUTES = {
+  events: quiet,
+  rooms: { ...quiet, answer: (rooms, grant) => rooms.filter(({ id }) => inScope(grant, id)).map(room) },
+  roomFrame: { ...quiet, frame: true, answer: now => pick(now, ['state', 'status']) },
+  newRoomConversation: { ...commands, answer: () => undefined },
+  report: { ...acts, answer: report => pick(report, ['name', 'text']) },
+  notices: { ...quiet, answer: (events, grant) => events.filter(({ kind }) => kind === 'notice').map(event => filterEvent(event, grant)).filter(Boolean) },
+  previews: { ...quiet, answer: (previews, grant) => previews.filter(({ project }) => inScope(grant, project)).map(preview) },
+  rights: { ...quiet, answer: ({ requests }, grant) => ({
+    requests: requests.filter(({ project, state }) => state === 'waiting' && inScope(grant, project)).map(rightsRequest),
+  }) },
+}
+
+// Client frame → the fields it may carry besides `type`. Another field, such as an access mode, refuses the frame.
+const FRAMES = {
+  send: { ...commands, fields: ['text', 'images'] },
+  attach: { ...commands, fields: ['index', 'mediaType', 'data'] },
+  decision: { ...commands, fields: ['id', 'approve'] },
+  interrupt: { ...acts, fields: [] },
+  stopRun: { ...acts, fields: [] },
+  runStatus: { ...quiet, fields: [] },
+  dismissRun: { ...acts, fields: [] },
+  withdraw: { ...acts, fields: ['id'] },
+}
+// The Chat commands of a message. `/config` and `/agents` are not named: they print the server's settings and tools.
+const COMMANDS = new Set(['/gusta-yammy', '/reply', '/stop', '/cancel', '/clear', '/choices', '/board', '/status', '/monitor', '/share', '/help', '/usage'])
+// The proposals of src/chat-actions.mjs: an answer to a worker's question and the stop of a plan's run.
+const PROPOSALS = new Set(['reply', 'stop'])
+
+// Engine frame → the fields shown. Accounts, tools, models, access modes and settings are left out.
+const SHOWN = {
+  ready: ['images', 'waiting'],
+  history: ['messages', 'updated'],
+  start: ['text', 'speaker'],
+  waiting: ['id', 'text', 'withdrawn', 'delivered'],
+  progress: ['text', 'activity'],
+  plan: ['snapshot'],
+  answer: ['text', 'error', 'stopped', 'approval'],
+  questions: ['questions'],
+  run: ['state', 'status', 'unreadable', 'stopFailed', 'summary'],
+  notice: ['text'],
+  fatal: ['text'],
+}
+const NOTICES = new Set(['done', 'question', 'stopped', 'preview-failed', 'rights'])
+
+const ROOM = 'room:'
+const named = (table, name) => typeof name === 'string' && Object.hasOwn(table, name) ? table[name] : null
+const inScope = (grant, id) => typeof id === 'string' && grant.projects.has(id)
+const pick = (value, fields) => Object.fromEntries(fields.filter(field => value?.[field] !== undefined).map(field => [field, value[field]]))
+
+const room = value => pick(value, ['id', 'name', 'state', 'status'])
+const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'openedAt', 'lastSeenAt'])
+// Without the owner's answer, their words and the administrator's result.
+const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', 'at', 'state'])
+
+function paramsOf(pattern, pathname) {
+  const names = pattern.split('/'), parts = pathname.split('/')
+  if (names.length !== parts.length) return null
+  const params = {}
+  for (const [index, name] of names.entries()) {
+    if (!name.startsWith(':')) {
+      if (name !== parts[index]) return null
+      continue
+    }
+    try { params[name.slice(1)] = decodeURIComponent(parts[index]) } catch { return null }
+    if (!params[name.slice(1)]) return null
+  }
+  return params
+}
+
+/** @returns {Entry | null} null refuses: the route is not named here or its room is out of scope */
+export function allowRoute(method, pathname, grant) {
+  for (const [name, { action, marks, frame = false }] of Object.entries(ROUTES)) {
+    const route = CONTRACT.routes[name]
+    const params = route.method === method && paramsOf(route.path, pathname)
+    if (!params) continue
+    return 'id' in params && !inScope(grant, params.id) ? null : { name, action, marks, frame, params }
+  }
+  return null
+}
+
+/**
+ * @param {any} body what the client sent to `roomFrame`
+ * @param {{id: string, action: string} | null} [proposal] the `approval` of the room's last `answer` frame. A decision
+ *   frame says only yes or no to an id, so without the proposal it is refused.
+ * @returns {Entry | null} null refuses
+ */
+export function allowFrame(body, proposal = null) {
+  const entry = named(FRAMES, body?.type)
+  if (!entry || !Object.keys(body).every(field => field === 'type' || entry.fields.includes(field))) return null
+  if (body.type === 'send' && !sendable(body.text)) return null
+  if (body.type === 'decision' && !decidable(body, proposal)) return null
+  return { name: body.type, action: entry.action, marks: entry.marks }
+}
+
+function sendable(text) {
+  if (typeof text !== 'string') return false
+  const [first] = text.trim().split(/\s/, 1)
+  return !first.startsWith('/') || COMMANDS.has(first)
+}
+
+function decidable({ id, approve }, proposal) {
+  if (typeof id !== 'string' || typeof approve !== 'boolean') return false
+  // The client's way to drop the images of an unfinished send. No proposal has an empty id, so it decides nothing.
+  if (!id) return !approve
+  return proposal?.id === id && PROPOSALS.has(proposal.action)
+}
+
+// Reduces the answer of an allowed route. It throws for a route without a filter, so its answer is never sent whole.
+export function filterAnswer(name, value, grant) {
+  const answer = named(ROUTES, name)?.answer
+  if (!answer) throw new Error(`The external allow-list has no filter for the answer of ${name}.`)
+  return answer(value, grant)
+}
+
+/**
+ * @param {import('./hyper-contract.mjs').HyperEvent} event replayed or live
+ * @returns {import('./hyper-contract.mjs').HyperEvent | null} the event with the data an external session may read
+ */
+export function filterEvent(event, grant) {
+  const data = eventData(event, grant)
+  return data && { id: event.id, at: event.at, stream: event.stream, kind: event.kind, data }
+}
+
+function eventData({ stream, kind, data }, grant) {
+  if (stream.startsWith(ROOM)) {
+    if (!inScope(grant, stream.slice(ROOM.length))) return null
+    if (kind === 'frame') return shownFrame(data)
+    return kind === 'rights' ? rightsRequest(data) : null
+  }
+  if (stream !== 'lobby' && stream !== 'system') return null
+  // An event without a room says only that the list of projects changed, which can be one out of scope.
+  if (kind === 'rooms') return inScope(grant, data?.id) ? room(data) : null
+  if (stream === 'system') return kind === 'previews' ? previewChange(data, grant) : null
+  if (kind === 'frame') return grant.lobby ? shownFrame(data) : null
+  return kind === 'notice' ? notice(data, grant) : null
+}
+
+function shownFrame(frame) {
+  const fields = named(SHOWN, frame?.type)
+  if (!fields) return null
+  const shown = { type: frame.type, ...pick(frame, fields) }
+  // A plan can carry the coordinator's suggestion to change a setting.
+  if (shown.snapshot) shown.snapshot = pick(shown.snapshot, ['plan', 'work', 'check'])
+  return shown
+}
+
+function notice(data, grant) {
+  if (!NOTICES.has(data?.kind) || !inScope(grant, data.project?.id)) return null
+  return {
+    ...pick(data, ['kind', 'summary', 'at']),
+    project: pick(data.project, ['id', 'name']),
+    links: pick(data.links, ['room', 'report', 'previews']),
+  }
+}
+
+function previewChange(data, grant) {
+  const { opened, closed, failed } = data ?? {}
+  if (inScope(grant, opened?.project)) return { opened: preview(opened) }
+  if (inScope(grant, closed?.project)) return { closed: pick(closed, ['id', 'project', 'kind', 'name', 'reason']) }
+  if (inScope(grant, failed?.project)) return { failed: pick(failed, ['project', 'name', 'reason']) }
+  return null
+}
+
+/**
+ * The journal streams of a session, for a replay and for live events. Each event still goes through `filterEvent`.
+ * @param {string} [requested] the comma-separated `streams` of the query. It narrows the answer and never widens it.
+ */
+export function streamsFor(grant, requested) {
+  const streams = ['lobby', 'system', ...[...grant.projects].map(id => ROOM + id)]
+  if (requested === undefined || requested === null) return streams
+  const wanted = new Set(requested.split(','))
+  return streams.filter(stream => wanted.has(stream))
+}

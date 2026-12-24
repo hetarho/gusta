@@ -1,0 +1,396 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { callLocal } from '../src/hyper-cli.mjs'
+import { CONTRACT, SERVICES } from '../src/hyper-contract.mjs'
+import { PROTOCOL } from '../src/hyper-dev.mjs'
+import * as externalModule from '../src/hyper-external.mjs'
+import { createHyperServer } from '../src/hyper-server.mjs'
+import { readUiLanguage } from '../src/ui-language.mjs'
+
+const { EXTERNAL, EXTERNAL_COOKIE } = externalModule
+const HOST = 'remote.example.com'
+const ORIGIN = `https://${HOST}`
+const MINUTE = 60_000
+const PHONE = { 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36' }
+const PROJECTS = [{ id: 'a', name: 'One' }, { id: 'b', name: 'Two' }]
+const SECRET = 'hidden-value'
+const refusal = (statusCode, data) => Object.assign(new Error('refused'), { statusCode, data })
+
+// prod with the real external service and stub modules for the rest. `made` lists every listener that was asked for.
+async function start(t, { settings, instance, rooms = {} } = {}) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-external-listener-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(path.join(dir, 'dist/assets'), { recursive: true })
+  for (const [name, text] of [['index.html', 'index'], ['assets/a.js', 'script'], ['manifest.webmanifest', 'manifest']]) writeFileSync(path.join(dir, 'dist', name), text)
+  const env = { XDG_STATE_HOME: dir }
+  const time = { now: Date.now() }, calls = [], logs = [], made = []
+  const note = (name, answer) => (...args) => { calls.push([name, ...args]); return answer?.(...args) }
+  const { rooms: list, roomFrame, newRoomConversation, report, notices, previews, rights } = CONTRACT.routes
+  // Every route of the contract that no stub names answers a secret, so one that is mounted by mistake shows.
+  const named = new Set([list, roomFrame, newRoomConversation, report, notices, previews, rights])
+  const own = new Set([CONTRACT.routes.events, CONTRACT.routes.session, CONTRACT.routes.pair, CONTRACT.routes.pairCode])
+  const rest = Object.entries(CONTRACT.routes).filter(([name, route]) => !named.has(route) && !own.has(route) && !/external/i.test(name)).map(([, route]) => route)
+  const stubs = {
+    projects: { create: () => ({ list: async () => PROJECTS }), routes: () => rest.map(route => ({ ...route, handler: note('closed', () => ({ secret: SECRET })) })) },
+    rooms: {
+      create: () => ({ newConversation: note('newConversation'), receive: note('receive', rooms.receive ?? (() => ({ state: 'working', status: 'now', account: SECRET }))) }),
+      routes: (context, service) => [
+        { ...list, handler: () => PROJECTS.map(project => ({ ...project, state: 'idle', status: '', root: SECRET })) },
+        { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
+        { ...newRoomConversation, handler: note('control newConversation') },
+        { ...report, handler: ({ params }) => ({ name: params.name, text: 'report', root: SECRET }) },
+      ],
+    },
+    notices: { create: () => ({}), routes: ({ journal }) => [{ ...notices, handler: () => journal.since(0).filter(({ kind }) => kind === 'notice') }] },
+    previews: { create: () => ({}), routes: () => [{ ...previews, handler: () => PROJECTS.map(({ id }) => ({ id: `p-${id}`, project: id, url: `https://${id}.example`, port: SECRET })) }] },
+    rights: {
+      create: () => ({ markExternal: note('markExternal') }),
+      routes: () => [{ ...rights, handler: ({ params }) => ({ always: [SECRET], requests: [{ id: 'r', project: params.id, kind: 'other', reason: 'why', state: 'waiting', words: SECRET }] }) }],
+    },
+    owner: { create: () => ({}), routes: () => [{ method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: () => ({ type: 'text/css', body: SECRET }) }] },
+    external: externalModule,
+  }
+  const server = await createHyperServer({
+    env, root: dir, instance,
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-dev-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601', 'hyper-external-host': HOST, 'hyper-external-port': '0', ...settings },
+    deps: {
+      clock: () => time.now, clientDist: path.join(dir, 'dist'), log: text => logs.push(text),
+      loadModule: async specifier => stubs[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)] ?? null,
+      createDevOwner: async () => ({}),
+      createServer: handler => {
+        const listener = http.createServer(handler), { listen } = listener
+        // A fixed port is recorded and replaced, so no test takes a real one.
+        listener.listen = (options, done) => { made.push(options); return listen.call(listener, { ...options, port: 0 }, done) }
+        return listener
+      },
+    },
+  })
+  t.after(() => server.close())
+  const { context } = server
+  const open = (method, target, { headers = {}, body, port = context.externalListener.port } = {}) => new Promise((resolve, reject) => {
+    const sent = { host: HOST, ...(method === 'GET' ? {} : { origin: ORIGIN }), ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers }
+    for (const name of Object.keys(sent)) if (sent[name] === undefined) delete sent[name]
+    http.request({ host: '127.0.0.1', port, method, path: target, agent: false, headers: sent }, resolve).on('error', reject).end(body === undefined ? undefined : JSON.stringify(body))
+  })
+  const call = async (...args) => {
+    const response = await open(...args)
+    let text = ''
+    for await (const chunk of response) text += chunk
+    return { status: response.statusCode, headers: response.headers, text, json: () => JSON.parse(text) }
+  }
+  const { external } = context.services
+  // Enters a code issued with `scope`. The returned cookie waits until `approve`.
+  const enter = async scope => {
+    const { code } = await external.issue({ projects: ['a'], lobby: false, minutes: 30, ...scope })
+    const entered = await call('POST', '/api/external/enter', { body: { code }, headers: PHONE })
+    assert.equal(entered.status, 200)
+    const { id } = external.view().request
+    return { entered, id, headers: { cookie: entered.headers['set-cookie'][0].split(';')[0] }, approve: () => external.answer(id, true) }
+  }
+  const session = async scope => {
+    const { id, headers, approve } = await enter(scope)
+    await approve()
+    return { id, headers }
+  }
+  return { server, context, external, env, time, calls, logs, made, open, call, enter, session }
+}
+
+// Reads events until `count` have come.
+async function events(response, count) {
+  let text = ''
+  for await (const chunk of response) {
+    text += chunk
+    const found = [...text.matchAll(/^id: (\d+)\ndata: (.*)\n\n/gm)]
+    if (found.length >= count) return found.map(([, , data]) => JSON.parse(data))
+  }
+  throw new Error('the stream ended early')
+}
+const cut = response => new Promise(resolve => { response.on('error', () => {}).on('close', resolve).resume() })
+
+test('prod opens a loopback listener while a host name is set, and dev never does', async t => {
+  const on = await start(t, { settings: { 'hyper-external-port': '4703' } })
+  assert.deepEqual(on.made, [{ host: '127.0.0.1', port: 0 }, { host: '127.0.0.1', port: 4703 }])
+  const usual = await start(t, { settings: { 'hyper-external-port': undefined } })
+  assert.equal(usual.made[1].port, 4603)
+  const off = await start(t, { settings: { 'hyper-external-host': '-' } })
+  assert.equal(off.made.length, 1)
+  assert.equal(off.context.externalListener.port, null)
+  const dev = await start(t, { instance: 'dev' })
+  assert.equal(dev.made.length, 1)
+  assert.equal(dev.context.externalListener, undefined)
+
+  // The host name is connected and disconnected while the server runs.
+  const { context, call, made } = off, { externalListener: listener } = context
+  context.settings['hyper-external-host'] = HOST
+  await listener.listen()
+  await listener.listen()
+  assert.equal(made.length, 2)
+  assert.equal((await call('GET', '/')).text, 'index')
+  const { port } = listener
+  await listener.close()
+  assert.equal(listener.port, null)
+  await assert.rejects(call('GET', '/', { port }), { code: 'ECONNREFUSED' })
+  await listener.listen()
+  assert.equal((await call('GET', '/')).text, 'index')
+})
+
+test('only the external host name and its own origin are accepted', async t => {
+  const { call, context, session } = await start(t)
+  const { headers } = await session()
+  for (const host of ['127.0.0.1', 'localhost', 'evil.example', `x.${HOST}`, `${HOST}.`, `${HOST}@evil.example`]) {
+    assert.equal((await call('GET', '/', { headers: { host } })).status, 403, host)
+  }
+  assert.equal((await call('GET', '/', { headers: { host: '127.0.0.1', 'x-forwarded-host': HOST } })).status, 403)
+  assert.equal((await call('GET', '/', { headers: { host: 'Remote.Example.com' } })).status, 200)
+  const send = origin => call('POST', '/api/rooms/a/frame', { headers: { ...headers, origin }, body: { type: 'send', text: 'hi' } })
+  for (const origin of [undefined, 'null', `http://${HOST}`, `${ORIGIN}:8443`, 'https://evil.example']) assert.equal((await send(origin)).status, 403, String(origin))
+  for (const target of ['/api/external/enter', '/api/external/touch', '/api/external/logout']) {
+    assert.equal((await call('POST', target, { headers: { ...headers, origin: undefined } })).status, 403)
+  }
+  assert.equal((await send(ORIGIN)).status, 200)
+  context.settings['hyper-external-host'] = '-'
+  assert.equal((await call('GET', '/')).status, 403)
+})
+
+test('before a session only the client files, the session state and the entry answer', async t => {
+  const { call, calls, env } = await start(t)
+  assert.equal((await call('GET', '/')).text, 'index')
+  assert.equal((await call('GET', '/rooms/a')).text, 'index')
+  const script = await call('GET', '/assets/a.js')
+  assert.equal(script.text, 'script')
+  assert.match(script.headers['content-security-policy'], /default-src 'self'/)
+  assert.equal((await call('POST', '/')).status, 405)
+  const state = await call('GET', '/api/session')
+  assert.deepEqual(state.json(), { plane: 'external', state: 'none', language: await readUiLanguage(), protocol: PROTOCOL })
+  assert.equal(state.headers['cache-control'], 'no-store')
+
+  const { externalRoutes: { session, enter, ...own } } = CONTRACT
+  const targets = [...Object.values(CONTRACT.routes).filter(({ path }) => path !== session.path), ...Object.values(own),
+    { method: 'GET', path: '/api' }, { method: 'GET', path: '/api/none' }, { method: 'HEAD', path: session.path }, { method: 'GET', path: enter.path }]
+  for (const { method, path: target } of targets) assert.equal((await call(method, target.replace(/:\w+/g, 'a'))).status, 401, `${method} ${target}`)
+
+  // The right local token opens nothing here either.
+  const { localToken } = JSON.parse(readFileSync(path.join(env.XDG_STATE_HOME, 'gusta/hyper/server.json'), 'utf8'))
+  const closed = [...Object.values(CONTRACT.localRoutes), ...Object.values(CONTRACT.projectRoutes), '/local', '/project', '//local/status', '/%6cocal/status',
+    '/manifest.webmanifest', '/%6danifest.webmanifest', '/assets/..%2fmanifest.webmanifest', '//manifest.webmanifest', CONTRACT.assets.ownerTheme]
+  for (const target of closed) for (const method of ['GET', 'POST']) for (const origin of [ORIGIN, undefined]) {
+    const response = await call(method, target, { headers: { origin, 'x-gusta-local': localToken, 'x-gusta-project': 'x' } })
+    assert.equal(response.status, 404, `${method} ${target}`)
+    assert.ok(!/manifest|hidden-value/.test(response.text))
+  }
+  assert.deepEqual(calls, [])
+})
+
+test('a right code waits with the confirmation number and becomes active on approval', async t => {
+  const { call, enter, external, time } = await start(t)
+  assert.equal((await call('POST', '/api/external/enter', { body: { code: '1' } })).status, 400)
+  assert.equal((await call('POST', '/api/external/enter', { body: { code: '1'.repeat(5000) } })).status, 413)
+  const { entered, headers, approve } = await enter()
+  const [cookie, ...more] = entered.headers['set-cookie']
+  assert.equal(more.length, 0)
+  assert.match(cookie, new RegExp(`^${EXTERNAL_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict$`))
+  const { confirm } = external.view().request
+  assert.deepEqual(entered.json(), { confirm, expiresAt: new Date(time.now + EXTERNAL.approvalMs).toISOString() })
+  const shown = { plane: 'external', device: 'Chrome on Android', minutes: 30, lobby: false, projects: [{ id: 'a', name: 'One' }], language: await readUiLanguage(), protocol: PROTOCOL }
+  assert.deepEqual((await call('GET', '/api/session', { headers })).json(), { ...shown, state: 'waiting', confirm })
+  const early = await call('GET', '/api/rooms', { headers })
+  // The cookie of a waiting request stays.
+  assert.deepEqual([early.status, early.headers['set-cookie']], [401, undefined])
+  await approve()
+  const active = await call('GET', '/api/session', { headers })
+  assert.deepEqual(active.json(), { ...shown, state: 'active', endsAt: new Date(time.now + 30 * MINUTE).toISOString() })
+  assert.equal(active.headers['set-cookie'], undefined)
+
+  const all = await enter({ projects: 'all' })
+  assert.equal((await call('GET', '/api/session', { headers: all.headers })).json().projects, 'all')
+  // Leaving ends the waiting request too.
+  assert.equal((await call('POST', '/api/external/logout', { headers: all.headers })).status, 204)
+  assert.equal(external.view().request, null)
+})
+
+test('the device cookie opens nothing here', async t => {
+  const { server, env, call } = await start(t)
+  const { code } = await callLocal('/local/pair-code', {}, { env })
+  const { host, port } = server.control
+  const paired = await call('POST', '/api/pair', { port, headers: { host, origin: undefined }, body: { code } })
+  const device = { cookie: paired.headers['set-cookie'][0].split(';')[0] }
+  assert.equal((await call('GET', '/api/rooms', { port, headers: { host, ...device } })).status, 200)
+  assert.equal((await call('GET', '/api/rooms', { headers: device })).status, 401)
+  const state = await call('GET', '/api/session', { headers: device })
+  assert.deepEqual([state.json().state, state.headers['set-cookie']], ['none', undefined])
+})
+
+test('an active session reaches the allowed routes of its rooms only, with reduced answers', async t => {
+  const { call, calls, context, session } = await start(t)
+  const { headers } = await session()
+  for (const [id, name] of [['a', 'One'], ['b', 'Two']]) context.journal.append('lobby', 'notice', { kind: 'done', summary: id, at: 'now', project: { id, name }, account: SECRET })
+  const get = target => call('GET', target, { headers })
+  assert.deepEqual((await get('/api/rooms')).json(), [{ id: 'a', name: 'One', state: 'idle', status: '' }])
+  assert.deepEqual((await get('/api/previews')).json(), [{ id: 'p-a', project: 'a', url: 'https://a.example' }])
+  assert.deepEqual((await get('/api/notices')).json().map(({ data }) => data), [{ kind: 'done', summary: 'a', at: 'now', project: { id: 'a', name: 'One' }, links: {} }])
+  assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
+  assert.deepEqual((await get('/api/rooms/a/reports/x%20y.md')).json(), { name: 'x y.md', text: 'report' })
+
+  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'report', 'notices', 'previews', 'rights'])
+  for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
+    const inside = target.replace(/:\w+/g, 'a')
+    if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)
+    if (target.startsWith('/api/rooms/:id')) assert.equal((await call(method, target.replace(':id', 'b').replace(/:\w+/g, 'a'), { headers })).status, 404, name)
+  }
+  assert.deepEqual(calls, [])
+  assert.equal((await call('HEAD', '/api/rooms', { headers })).status, 404)
+})
+
+test('a frame is checked before the room is marked, and marked before the room receives it', async t => {
+  const answers = [() => ({ state: 'working', status: 'now', account: SECRET }), () => { throw refusal(409, { state: 'working', status: 's', account: SECRET }) }, () => { throw new Error(SECRET) }]
+  const { call, calls, context, session, logs } = await start(t, { rooms: { receive: () => answers.shift()() } })
+  const { headers } = await session()
+  const send = body => call('POST', '/api/rooms/a/frame', { headers, body })
+  for (const body of [{ type: 'models' }, { type: 'send', text: 'hi', access: 'bypass' }, { type: 'send', text: '/config' }, { type: 'decision', id: 'x', approve: true }, undefined]) {
+    assert.equal((await send(body)).status, 403)
+  }
+  assert.deepEqual(calls, [])
+  const message = { type: 'send', text: 'hi' }
+  assert.deepEqual((await send(message)).json(), { state: 'working', status: 'now' })
+  // Again after it: the room can have changed its conversation while it opened.
+  assert.deepEqual(calls.splice(0), [['markExternal', 'a'], ['receive', 'a', message], ['markExternal', 'a']])
+  const refused = await send(message)
+  assert.deepEqual([refused.status, refused.json()], [409, { state: 'working', status: 's', error: 'refused' }])
+  const failed = await send(message)
+  assert.equal(failed.status, 500)
+  assert.ok(!(failed.text + logs.join('')).includes(SECRET))
+  calls.length = 0
+
+  assert.equal((await call('POST', '/api/rooms/a/conversation', { headers })).status, 204)
+  assert.deepEqual(calls.splice(0), [['markExternal', 'a'], ['newConversation', 'a', { external: true }]])
+
+  // Only the proposal that the room asks about now can be decided, and a Stop marks nothing.
+  answers.push(() => ({}), () => ({}))
+  const ask = approval => context.journal.append('room:a', 'frame', { type: 'answer', text: '', approval })
+  const decide = id => send({ type: 'decision', id, approve: true })
+  ask({ id: 'one', action: 'settings' })
+  assert.equal((await decide('one')).status, 403)
+  ask({ id: 'two', action: 'reply' })
+  assert.equal((await decide('two')).status, 200)
+  ask(null)
+  assert.equal((await decide('two')).status, 403)
+  calls.length = 0
+  assert.equal((await send({ type: 'interrupt' })).status, 200)
+  assert.deepEqual(calls, [['receive', 'a', { type: 'interrupt' }]])
+})
+
+test('the stream replays and sends only what the session may read', { timeout: 10_000 }, async t => {
+  const { context: { journal }, open, session } = await start(t)
+  const { headers } = await session()
+  const write = mark => {
+    const text = `${mark}`
+    for (const stream of ['room:b', 'lobby', 'room:a']) journal.append(stream, 'frame', { type: 'notice', text, account: SECRET })
+    journal.append('system', 'accounts', { signIn: SECRET })
+    journal.append('lobby', 'rooms', { id: 'b', name: 'Two', state: 'idle' })
+    return journal.append('lobby', 'rooms', { id: 'a', name: 'One', state: 'idle', root: SECRET })
+  }
+  const summary = list => list.map(({ stream, kind, data }) => [stream, kind, data.text ?? data.id])
+  const of = mark => [['room:a', 'frame', mark], ['lobby', 'rooms', 'a']]
+  const from = write('old')
+  write('tail')
+  for (const [query, last, expected] of [
+    ['', undefined, [...of('old'), ...of('tail')]],
+    [`after=${from}`, undefined, of('tail')],
+    ['', from, of('tail')],
+    ['streams=lobby,room:b,system,room:a', from, of('tail')],
+    [`after=${from}&streams=room:a,room:b`, undefined, of('tail').slice(0, 1)],
+  ]) {
+    const response = await open('GET', `/api/events?${query}`, { headers: { ...headers, 'last-event-id': last } })
+    assert.equal(response.headers['content-type'], 'text/event-stream')
+    const got = await events(response, expected.length)
+    assert.deepEqual(summary(got), expected, `${query} ${last}`)
+    assert.ok(!JSON.stringify(got).includes(SECRET))
+  }
+
+  // Live events pass the same filter. The replay is empty here.
+  const live = events(await open('GET', `/api/events?after=${write('gap')}&streams=lobby,room:b,system,room:a`, { headers }), 2)
+  write('live')
+  const got = await live
+  assert.deepEqual(summary(got), of('live'))
+  assert.ok(!JSON.stringify(got).includes(SECRET))
+  assert.equal((await open('GET', '/api/events?after=x', { headers })).statusCode, 400)
+})
+
+test('every end of a session cuts its stream and clears its cookie, and stops no work', { timeout: 10_000 }, async t => {
+  const { call, calls, external, open, session, time } = await start(t)
+  const ends = {
+    length: () => {
+      for (let minute = 0; minute < 30; minute += 10) { external.touch(current.id); time.now += 10 * MINUTE }
+    },
+    idle: () => { time.now += EXTERNAL.idleMs },
+    'log-out': () => call('POST', '/api/external/logout', { headers: current.headers }),
+    device: () => external.end(current.id),
+    all: () => external.endAll(),
+  }
+  let current
+  for (const [name, end] of Object.entries(ends)) {
+    current = await session()
+    const other = name === 'log-out' || name === 'device' ? await session() : null
+    const stream = await open('GET', '/api/events', { headers: current.headers })
+    const closed = cut(stream)
+    await end()
+    // A timer finds the end by itself; with a stub clock any call does.
+    external.view()
+    await closed
+    const next = await call('GET', '/api/rooms', { headers: current.headers })
+    assert.equal(next.status, 401, name)
+    assert.deepEqual(next.headers['set-cookie'], [`${EXTERNAL_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`])
+    assert.equal((await call('GET', '/api/session', { headers: current.headers })).json().state, 'none')
+    if (other) assert.equal((await call('GET', '/api/rooms', { headers: other.headers })).status, 200)
+  }
+  assert.deepEqual(calls, [])
+})
+
+test('a session that ends while a body arrives sends nothing to the room', { timeout: 10_000 }, async t => {
+  const { calls, context, external, session } = await start(t)
+  const { id, headers } = await session()
+  const status = await new Promise((resolve, reject) => {
+    const request = http.request({
+      host: '127.0.0.1', port: context.externalListener.port, method: 'POST', path: '/api/rooms/a/frame', agent: false,
+      headers: { ...headers, host: HOST, origin: ORIGIN, 'content-type': 'application/json', expect: '100-continue' },
+    }, response => resolve(response.resume().statusCode)).on('error', reject)
+    // The server has the request now and waits for its body.
+    request.on('continue', () => {
+      external.end(id)
+      request.end(JSON.stringify({ type: 'send', text: 'hi' }))
+    }).flushHeaders()
+  })
+  assert.equal(status, 401)
+  assert.deepEqual(calls, [])
+})
+
+test('only an action of the owner starts the idle time again', { timeout: 10_000 }, async t => {
+  const { call, open, session, time } = await start(t)
+  // Asks once near the end of the idle time and says whether the session outlives it.
+  const outlives = async (method, target, body) => {
+    const { headers } = await session()
+    time.now += EXTERNAL.idleMs - 1000
+    const response = await open(method, target, { headers, body })
+    assert.ok(response.statusCode < 300, target)
+    response.destroy()
+    time.now += 2000
+    return (await call('GET', '/api/session', { headers })).json().state === 'active'
+  }
+  for (const [method, target, body] of [
+    ['POST', '/api/external/touch'], ['POST', '/api/rooms/a/frame', { type: 'send', text: 'hi' }], ['POST', '/api/rooms/a/frame', { type: 'interrupt' }],
+    ['POST', '/api/rooms/a/conversation'], ['GET', '/api/rooms/a/reports/x.md'],
+  ]) assert.equal(await outlives(method, target, body), true, target)
+  for (const [method, target, body] of [
+    ['GET', '/api/events'], ['GET', '/api/session'], ['GET', '/api/rooms'], ['GET', '/api/notices'], ['GET', '/api/previews'], ['GET', '/api/rooms/a/rights'],
+    ['POST', '/api/rooms/a/frame', { type: 'runStatus' }],
+  ]) assert.equal(await outlives(method, target, body), false, target)
+  const { headers } = await session()
+  time.now += EXTERNAL.idleMs - 1000
+  assert.equal((await call('POST', '/api/rooms/a/frame', { headers, body: { type: 'models' } })).status, 403)
+  time.now += 2000
+  assert.equal((await call('GET', '/api/session', { headers })).json().state, 'none')
+})

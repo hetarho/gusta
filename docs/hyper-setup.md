@@ -18,7 +18,7 @@ Do only the steps it shows as yours:
 - Sign in to the agent tool, and to any other tool you asked for.
 - Sign in to GitHub for project work, or skip it. The first run installs the `gh` client for this step. If the client is still missing, the step says so and offers to check again or to skip, and `gusta hyper doctor` reports `git-client` as `missing`: install `gh`, or give the project user an SSH key. The server starts either way.
 - Approve the server's join to your private network with the link it shows, and turn on the network's HTTPS certificates if it asks.
-- If your provider has a firewall and you connect a preview domain, open port 443 there.
+- If your provider has a firewall and you connect a preview domain or an external host name, open port 443 there.
 - For a preview domain, make the DNS token.
 
 `gusta hyper doctor` reports each requirement as `ready`, `missing` or `owner-only` without calling a model.
@@ -78,13 +78,83 @@ Without a domain, preview addresses are `http://<label>.<host>:4601` on the addr
 
 To open previews publicly under your own domain, using Cloudflare:
 
-1. While the GUSTA package records no SHA-256 for your server's architecture, put a Caddy build that has the Cloudflare DNS module at `/usr/local/bin/caddy`. None is recorded yet, so every architecture needs this step.
+1. Only on a server that is neither x64 nor arm64, the architectures with a recorded SHA-256, put a Caddy build that has the Cloudflare DNS module at `/usr/local/bin/caddy`.
 2. In Cloudflare, make a token from the "Edit zone DNS" template and select only that one zone. The server cannot see a token's other permissions.
 3. In Settings in the web client, enter the preview base, such as `preview.example.com`, and the token.
 
 A Caddy with that module that is already on the server is used as it is. Without one, on x64 or arm64 with a recorded SHA-256, the server downloads the binary this project builds, and runs it only after its SHA-256 equals the recorded one.
 
 The server creates the wildcard record, gets the certificate and sets the base. It never shows the token again. The automatic setup needs the server's public address on one of its own network interfaces; behind address translation, set the channel up by hand (below). Disconnect in the same place to close the previews to the public. The lobby can use `gusta hyper domain`; that command works only as the user `gusta`, not from your own shell.
+
+## External access
+
+The private network stays the way in for your trusted devices, the paired ones. External access is for a place where you cannot use that network. It gives a temporary session with limited rights under a host name of your own, such as `remote.example.com`. It is off until you connect a host name, and it works with or without a preview domain.
+
+### Connect a host name
+
+The automatic setup uses Cloudflare and needs the server's public address on one of its own network interfaces.
+
+1. Choose a name that is not listed in `hyper-hosts` and is not under the preview base, including a preview base you connect later.
+2. In Cloudflare, make a token from the "Edit zone DNS" template and select only that one zone. It is kept apart from the preview token.
+3. If your provider has a firewall, open port 443 there. The proxy binary is the one of the preview domain, step 1 above.
+4. In Settings on a trusted device, under external access, choose to connect a host name and enter the name and the token.
+
+The server creates the DNS record, gets a certificate for that name and shows each step. A step that fails says why.
+
+Instead of step 4 you can connect in a terminal on the server. Run the command as the user `gusta`; it does not work from your own shell:
+
+```sh
+sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bin:/bin gusta hyper external connect remote.example.com --token-file - < token-file
+```
+
+`--token-file` takes a file that holds only the token, or `-` for standard input. `gusta hyper external status` and `gusta hyper external disconnect` run the same way. Disconnecting here or in Settings ends every external session and closes the external page. A connected preview domain stays.
+
+### Set up the channel by hand
+
+With another DNS provider, behind address translation or with your own proxy:
+
+- Create the DNS record and the certificate for the name yourself.
+- Have your proxy or tunnel on the server forward HTTPS for that name to `127.0.0.1:4603`, and never to the control port 4600.
+- The proxy passes `Host` on unchanged (many replace it by default), and passes `Origin`, `Cookie` and `Set-Cookie` on.
+- It does not buffer the event stream or cut it while it is open, and it accepts request bodies of 1 MB.
+- Set `hyper-external-host` to the name, and `hyper-external-port` if 4603 is taken, then restart the server:
+
+```sh
+sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bin:/bin gusta config set --global hyper-external-host remote.example.com
+```
+
+GUSTA then installs no proxy and creates no DNS record. Settings shows the name as set by hand. To turn it off, set `hyper-external-host` to `-` the same way and restart.
+
+### Use it
+
+1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversation is readable (no unless you choose it) and the length: 30 minutes (the default), 1 hour, 4 hours or 8 hours. Then issue an external code.
+2. On the other device, open `https://remote.example.com` and enter the code. It has 8 digits, works once and expires after 2 minutes. Five wrong entries discard it, and a new code replaces it. The server takes at most 10 entries a minute.
+3. Both screens show the same 6-digit confirmation number, and your trusted device also shows the external device, the length and the scope. Approve within 2 minutes, only if the numbers match. If they differ or you did not ask, refuse.
+
+The session ends by whichever comes first: its length, 15 minutes without an action of yours, **Log out** on the external page, ending it in Settings (one or all), disconnecting the host name, or a stop or restart of the server. A page left open does not keep it alive. Work it started in a room goes on.
+
+### What it allows and where it stops
+
+In a room in scope you can read the conversation and history, send a message with images, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and read reports and preview addresses. From outside, a preview address opens only with a connected preview domain.
+
+- **The lobby is read-only.** You see the room list and notices of the rooms in scope, and the lobby's conversation only if the code allowed it. It takes no message, hand-over or button.
+- **Never from an external session:** accounts and sign-ins; the preview domain and the external host name; server administration and upgrades; adding or removing a project; memory and procedures; your own screens, their buttons and the look; tool, model and language settings; pairing, pairing codes, external codes and the list of external sessions; opening or closing a preview; answering a rights request, withdrawing an always-allowed kind or changing any other permission. The `/config` and `/agents` commands are refused.
+- **Always allow pauses.** Once an external session sends a message, answers a question, chooses on a plan, starts a new conversation or runs Yammy in a room, every rights request of that room waits for a trusted device, also for work you send from there. The pause survives the end of the session and a restart. It ends only when a trusted device starts a new conversation in the room.
+- **The scope limits the web, not the server.** Every project runs as the one user `gusta-work`, so work started in a room in scope can still reach another project's files. A project added after the approval is out of scope.
+- **Sessions end at a restart** of the server.
+- **The host name is public:** it appears in certificate logs.
+- **Nothing is kept on the external device** but the session's cookie: no draft, offline copy or home-screen install.
+- **The external page has the default look,** without your colours, typefaces or screens.
+
+### Check it on first use
+
+No connection has been made on a real server yet, and these screens have not been opened in a browser. The first time:
+
+1. Run `gusta hyper external status` as above and expect `connected` (`manual` for a name set by hand).
+2. Open the external page from a device that is off the private network. Issue a code, compare the number and approve.
+3. Send a message in a room and see the answer arrive without reloading.
+4. End the session in Settings and see the external page return to the code entry.
+5. With a preview domain connected too, open a preview as well. The one proxy serves both, and the two together have not been tried.
 
 ## Change the screens (dev and prod)
 
@@ -105,13 +175,13 @@ The lobby saves what you tell it about yourself and the server, and the steps of
 GUSTA is at the alpha stage.
 
 - Server: Linux with systemd, Git and Node.js 20 or newer.
-- Automatic setup: Tailscale for the private network and Cloudflare for the preview domain.
+- Automatic setup: Tailscale for the private network and Cloudflare for the preview domain and the external host name.
 - Web client: the latest stable Chrome on Android and desktop. Other browsers are not supported.
 - One owner per server.
 
 **An older server that ran under your own account is set up again.** The first run says so and asks before it goes on. Projects, devices and accounts are added again under the new users; nothing is moved or deleted.
 
-Not yet tried on a real server: the whole first run, account sharing between the two users, containers, changing screens and upgrading through dev and prod, and the preview proxy, including its download and running next to Tailscale's HTTPS on port 443.
+Not yet tried on a real server: the whole first run, account sharing between the two users, containers, changing screens and upgrading through dev and prod, the preview proxy, including its download and running next to Tailscale's HTTPS on port 443, and external access.
 
 ## Set up by hand
 
@@ -120,7 +190,7 @@ With another private network or DNS provider. dev needs Tailscale to serve its H
 - Private network: serve an HTTPS name that forwards to `127.0.0.1:4600`, and set `hyper-hosts` to it. `gusta hyper doctor` shows the command that sets it for the server's user.
 - Previews: forward a wildcard HTTPS name such as `*.preview.example.com` to `127.0.0.1:4601` with your own certificate and proxy or tunnel, then set `hyper-preview-base` to `preview.example.com` the same way, or ask the lobby to.
 
-The hyper settings are global settings of `gusta`: `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base` and `hyper-preview-limit`. After changing one by hand, run `gusta hyper stop` and then `gusta hyper start` in `/srv/gusta`.
+The hyper settings are global settings of `gusta`: `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base`, `hyper-preview-limit`, `hyper-external-host` and `hyper-external-port`. After changing one by hand, run `gusta hyper stop` and then `gusta hyper start` in `/srv/gusta`.
 
 ## 한국어
 
@@ -142,7 +212,7 @@ gusta hyper
 - 에이전트 도구에 로그인합니다. 추가로 고른 도구도 마찬가지입니다.
 - 프로젝트 작업에 쓸 GitHub에 로그인합니다. 건너뛸 수도 있습니다. 이 단계에 쓰는 `gh` 클라이언트는 첫 실행이 설치합니다. 그래도 클라이언트가 없으면 단계에서 그 사실을 알리고 다시 확인하거나 건너뛰게 합니다. 이때 `gusta hyper doctor`는 `git-client`를 `missing`으로 알려 주므로, `gh`를 설치하거나 프로젝트 사용자에게 SSH 키를 만드세요. 어느 쪽이든 서버는 시작됩니다.
 - 표시되는 링크로 서버의 사설망 참여를 승인하고, 요청이 있으면 사설망의 HTTPS 인증서를 켭니다.
-- 서버 업체에 방화벽이 있고 미리보기 도메인을 연결한다면 거기서 443 포트를 엽니다.
+- 서버 업체에 방화벽이 있고 미리보기 도메인이나 외부 호스트 이름을 연결한다면 거기서 443 포트를 엽니다.
 - 미리보기 도메인을 쓰려면 DNS 토큰을 만듭니다.
 
 `gusta hyper doctor`는 모델을 부르지 않고 항목마다 `ready`, `missing`, `owner-only`를 알려 줍니다.
@@ -202,13 +272,83 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음을 합니다.
 
-1. GUSTA 패키지에 서버 구조의 SHA-256이 기록되어 있지 않으면 Cloudflare DNS 모듈이 든 Caddy를 `/usr/local/bin/caddy`에 둡니다. 아직 기록된 값이 없어 모든 구조에서 이 단계가 필요합니다.
+1. SHA-256이 기록된 x64·arm64가 아닌 서버에서만 Cloudflare DNS 모듈이 든 Caddy를 `/usr/local/bin/caddy`에 둡니다.
 2. Cloudflare에서 "Edit zone DNS" 템플릿으로 토큰을 만들고 그 zone 하나만 선택합니다. 서버는 토큰의 다른 권한을 볼 수 없습니다.
 3. 웹 클라이언트의 설정에서 `preview.example.com` 같은 미리보기 기준 이름과 토큰을 넣습니다.
 
 서버에 그 모듈이 든 Caddy가 이미 있으면 그대로 씁니다. 없고 SHA-256이 기록된 x64·arm64라면 서버가 이 프로젝트에서 빌드한 실행 파일을 내려받고, SHA-256이 기록된 값과 같을 때만 실행합니다.
 
 서버가 와일드카드 레코드를 만들고 인증서를 받은 뒤 기준 이름을 설정합니다. 토큰은 다시 보여 주지 않습니다. 자동 설정은 서버의 공인 주소가 자신의 네트워크 인터페이스에 있어야 합니다. 주소 변환(NAT) 뒤라면 아래처럼 직접 설정하세요. 같은 곳에서 연결을 해제하면 공개 미리보기가 닫힙니다. 로비는 `gusta hyper domain`을 쓸 수 있습니다. 이 명령은 `gusta` 사용자로만 동작하며 소유자의 셸에서는 안 됩니다.
+
+### 외부 접속
+
+신뢰 기기(연결한 기기)가 서버에 들어오는 길은 계속 사설망입니다. 외부 접속은 그 사설망을 쓸 수 없는 곳을 위한 것입니다. `remote.example.com` 같은 내 호스트 이름에서 권한이 제한된 임시 세션을 엽니다. 호스트 이름을 연결하기 전에는 꺼져 있고, 미리보기 도메인이 없어도 쓸 수 있습니다.
+
+#### 호스트 이름 연결하기
+
+자동 설정은 Cloudflare를 쓰며, 서버의 공인 주소가 자신의 네트워크 인터페이스에 있어야 합니다.
+
+1. `hyper-hosts`에 없고 미리보기 기준 이름(나중에 연결할 것 포함)에 속하지 않는 이름을 고릅니다.
+2. Cloudflare에서 "Edit zone DNS" 템플릿으로 토큰을 만들고 그 zone 하나만 선택합니다. 미리보기 토큰과 따로 보관합니다.
+3. 서버 업체에 방화벽이 있으면 거기서 443 포트를 엽니다. 프록시 실행 파일은 위 미리보기 도메인의 1번과 같습니다.
+4. 신뢰 기기의 설정에서 외부 접속의 호스트 이름 연결을 고르고 이름과 토큰을 넣습니다.
+
+서버가 DNS 레코드를 만들고 그 이름의 인증서를 받으며 단계를 보여 줍니다. 실패한 단계는 이유를 알려 줍니다.
+
+4번 대신 서버의 터미널에서 연결할 수도 있습니다. `gusta` 사용자로 실행하며, 소유자의 셸에서는 동작하지 않습니다.
+
+```sh
+sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bin:/bin gusta hyper external connect remote.example.com --token-file - < token-file
+```
+
+`--token-file`에는 토큰만 담은 파일이나 표준 입력 `-`를 줍니다. `gusta hyper external status`와 `gusta hyper external disconnect`도 같은 방식으로 실행합니다. 여기나 설정에서 연결을 해제하면 모든 외부 세션이 끝나고 외부 페이지가 닫힙니다. 연결한 미리보기 도메인은 남습니다.
+
+#### 채널 직접 설정하기
+
+다른 DNS 업체를 쓰거나, 주소 변환(NAT) 뒤에 있거나, 직접 준비한 프록시를 쓸 때입니다.
+
+- 그 이름의 DNS 레코드와 인증서를 직접 만듭니다.
+- 서버의 프록시나 터널이 그 이름의 HTTPS를 `127.0.0.1:4603`으로 넘기게 합니다. 제어 포트 4600으로는 넘기지 않습니다.
+- 프록시는 `Host`를 바꾸지 않고(기본으로 바꾸는 것이 많습니다), `Origin`·`Cookie`·`Set-Cookie`를 그대로 넘깁니다.
+- 이벤트 스트림을 모아 두거나 열려 있는 동안 끊지 않고, 1 MB의 요청 본문을 받습니다.
+- `hyper-external-host`에 이름을 넣고, 4603을 이미 쓰면 `hyper-external-port`도 바꾼 뒤 서버를 다시 시작합니다.
+
+```sh
+sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bin:/bin gusta config set --global hyper-external-host remote.example.com
+```
+
+이때 GUSTA는 프록시를 설치하지 않고 DNS 레코드도 만들지 않습니다. 설정에는 직접 설정한 이름으로 보입니다. 끄려면 같은 방식으로 `hyper-external-host`를 `-`로 하고 다시 시작합니다.
+
+#### 사용하기
+
+1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화 읽기(고르지 않으면 불가), 이용 시간(30분(기본)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
+2. 다른 기기에서 `https://remote.example.com`을 열고 코드를 입력합니다. 코드는 8자리이고 한 번만 쓸 수 있으며 2분 뒤 만료됩니다. 다섯 번 틀리면 버려지고, 새 코드를 발급하면 이전 코드는 없어집니다. 서버는 1분에 10번까지만 입력을 받습니다.
+3. 두 화면에 같은 6자리 확인 번호가 보이고, 신뢰 기기에는 외부 기기·이용 시간·범위도 보입니다. 번호가 같을 때만 2분 안에 승인합니다. 다르거나 내가 요청하지 않았으면 거절합니다.
+
+세션은 다음 중 먼저 오는 것에 끝납니다. 이용 시간, 내 조작 없이 15분, 외부 페이지의 **로그아웃**, 설정에서 종료(하나 또는 모두), 호스트 이름 연결 해제, 서버 중지나 재시작. 페이지를 열어 두기만 해서는 유지되지 않습니다. 세션이 방에서 시작한 작업은 계속됩니다.
+
+#### 할 수 있는 것과 한계
+
+범위 안의 방에서는 대화와 이력 읽기, 이미지를 포함한 메시지 보내기, 질문에 답하기, 계획에서 선택하기, 중지, 새 대화, Yammy 실행, 보고서와 미리보기 주소 보기를 할 수 있습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
+
+- **로비는 읽기 전용입니다.** 범위 안 방의 목록과 알림이 보이고, 로비 대화는 코드에서 허용한 경우에만 보입니다. 메시지·작업 넘기기·버튼은 받지 않습니다.
+- **외부 세션에서는 절대 할 수 없는 것:** 계정과 로그인, 미리보기 도메인과 외부 호스트 이름, 서버 관리와 업그레이드, 프로젝트 추가·제거, 기억과 절차, 소유자 화면·그 버튼·모습, 도구·모델·언어 설정, 페어링·페어링 코드·외부 코드·외부 세션 목록, 미리보기 열기·닫기, 권한 요청에 답하기·항상 허용 철회·그 밖의 권한 부여와 변경. `/config`와 `/agents` 명령은 거절됩니다.
+- **항상 허용이 멈춥니다.** 외부 세션이 어떤 방에 메시지를 보내거나, 질문에 답하거나, 계획에서 선택하거나, 새 대화를 시작하거나, Yammy를 실행하면 그 방의 모든 권한 요청은 신뢰 기기를 기다립니다. 신뢰 기기에서 보낸 작업도 같습니다. 세션이 끝나거나 서버를 재시작해도 남고, 신뢰 기기가 그 방에서 새 대화를 시작할 때만 풀립니다.
+- **범위는 웹을 제한할 뿐 서버를 격리하지 않습니다.** 모든 프로젝트가 `gusta-work` 사용자 하나로 실행되므로, 범위 안 방에서 시작한 작업이 다른 프로젝트의 파일에 닿을 수 있습니다. 승인 뒤에 추가한 프로젝트는 범위 밖입니다.
+- **서버를 재시작하면 세션이 끝납니다.**
+- **호스트 이름은 공개됩니다.** 인증서 공개 로그에 남습니다.
+- **외부 기기에는 세션 쿠키만 남습니다.** 초안, 오프라인 사본, 홈 화면 설치가 없습니다.
+- **외부 페이지는 기본 모습입니다.** 내 색·글꼴·화면은 적용되지 않습니다.
+
+#### 처음 쓸 때 확인하기
+
+아직 실제 서버에서 연결한 적이 없고, 이 화면들을 브라우저에서 열어 보지 않았습니다. 처음에는 다음을 확인하세요.
+
+1. 위 방식으로 `gusta hyper external status`를 실행해 `connected`(직접 설정한 이름은 `manual`)를 확인합니다.
+2. 사설망 밖의 기기에서 외부 페이지를 엽니다. 코드를 발급해 번호를 비교하고 승인합니다.
+3. 방에 메시지를 보내고 새로 고침 없이 답이 오는지 봅니다.
+4. 설정에서 세션을 종료하고 외부 페이지가 코드 입력으로 돌아가는지 봅니다.
+5. 미리보기 도메인도 연결했다면 미리보기도 하나 엽니다. 프록시 하나가 둘을 함께 제공하며, 둘을 함께 시험한 적은 없습니다.
 
 ### 화면 바꾸기 (dev와 prod)
 
@@ -229,13 +369,13 @@ Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음�
 GUSTA는 alpha 단계입니다.
 
 - 서버: systemd가 있는 Linux, Git, Node.js 20 이상.
-- 자동 설정: 사설망은 Tailscale, 미리보기 도메인은 Cloudflare.
+- 자동 설정: 사설망은 Tailscale, 미리보기 도메인과 외부 호스트 이름은 Cloudflare.
 - 웹 클라이언트: Android와 데스크톱의 최신 안정 Chrome. 다른 브라우저는 지원하지 않습니다.
 - 서버 하나에 소유자 한 사람.
 
 **소유자 계정으로 실행하던 이전 서버는 다시 설정합니다.** 첫 실행이 이를 알리고 계속할지 묻습니다. 프로젝트·기기·계정은 새 사용자 아래에 다시 추가하며, 옮기거나 지우는 것은 없습니다.
 
-실제 서버에서 아직 시험하지 않은 것: 첫 실행 전체, 두 사용자의 계정 공유, 컨테이너, dev와 prod를 거치는 화면 변경과 업그레이드, 미리보기 프록시(내려받기와 443 포트의 Tailscale HTTPS와 함께 쓰는 경우 포함).
+실제 서버에서 아직 시험하지 않은 것: 첫 실행 전체, 두 사용자의 계정 공유, 컨테이너, dev와 prod를 거치는 화면 변경과 업그레이드, 미리보기 프록시(내려받기와 443 포트의 Tailscale HTTPS와 함께 쓰는 경우 포함), 외부 접속.
 
 ### 직접 설정하기
 
@@ -244,4 +384,4 @@ GUSTA는 alpha 단계입니다.
 - 사설망: `127.0.0.1:4600`으로 넘기는 HTTPS 이름을 만들고 `hyper-hosts`에 넣습니다. 서버 사용자에게 설정하는 명령은 `gusta hyper doctor`가 보여 줍니다.
 - 미리보기: 직접 준비한 인증서와 프록시(또는 터널)로 `*.preview.example.com` 같은 와일드카드 HTTPS 이름을 `127.0.0.1:4601`에 넘긴 뒤, 같은 방식으로 `hyper-preview-base`를 `preview.example.com`으로 설정하거나 로비에 요청합니다.
 
-hyper 설정은 `gusta`의 전역 설정인 `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base`, `hyper-preview-limit`입니다. 직접 바꾼 뒤에는 `gusta hyper stop`을 실행하고 `/srv/gusta`에서 `gusta hyper start`를 실행하세요.
+hyper 설정은 `gusta`의 전역 설정인 `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base`, `hyper-preview-limit`, `hyper-external-host`, `hyper-external-port`입니다. 직접 바꾼 뒤에는 `gusta hyper stop`을 실행하고 `/srv/gusta`에서 `gusta hyper start`를 실행하세요.

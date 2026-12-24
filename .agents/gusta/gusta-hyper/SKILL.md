@@ -23,7 +23,7 @@ description: >-
 - 서버에서 바꾼 것은 로비에 보고한다.
 - 데이터를 지우거나, 돈이 들거나, 주인의 접속(사설망·페어링·제어 주소)을 끊을 수 있는 단계는 먼저 말하고 로비에서 주인의 승낙을 기다린다.
 - `Approved rights request`로 시작하는 메시지를 받으면 [rights.md](references/rights.md)를 읽고 따른다. 실행 중인 `gusta.mjs` 패키지의 `skills/gusta-hyper/` 아래에 있다.
-- 도메인 연결은 `gusta hyper domain connect`다. DNS 토큰은 주인이 웹 클라이언트에 넣고, 로비로는 받지 않는다.
+- 도메인 연결은 `gusta hyper domain connect`, 외부 접속의 호스트 이름 연결은 `gusta hyper external connect`다. DNS 토큰은 주인이 웹 클라이언트에 넣고, 로비로는 받지 않는다.
 - 계정 추가는 웹 클라이언트의 계정 화면이나 `gusta agents accounts add <tool> <label>`이다. 로그인은 주인이 한다.
 - 화면·테마의 변경·제거·되돌리기, 그 keep·drop 답, GUSTA 업그레이드는 [screens.md](references/screens.md)를 읽고 따른다. 위치는 `rights.md`와 같다.
 - 스스로 떠올린 화면 변경은 제안이다. `screens.md`의 '화면 변경'대로 dev에 올려 로비에 알리고 주인의 keep·drop을 기다린다. 스스로 keep하지 않는다.

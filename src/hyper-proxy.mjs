@@ -1,6 +1,8 @@
-// The public reverse proxy in front of the preview listener: install, configure, wait for its
+// The public reverse proxy in front of the preview and external listeners: install, configure, wait for a
 // certificate, remove. docs/design-notes.md ("Wildcard preview proxy exploration") records the choices.
-// The token file is an env file the caller writes, one line `CF_API_TOKEN=<token>`. Only the proxy reads it.
+// It serves one or two sites: `preview: { base, port, tokenFile }`, a wildcard, and `external: { host, port, tokenFile }`,
+// one exact name. Every call names all sites that are to be served (src/hyper-sites.mjs reads the connected ones).
+// A token file is an env file the caller writes, one line `<the site's token variable>=<token>`. Only the proxy reads it.
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -13,6 +15,7 @@ import { translator } from './ui-language.mjs'
 
 export const PROXY = { certificateMs: 5 * 60_000, pollMs: 3000 }
 export const TOKEN_VARIABLE = 'CF_API_TOKEN'
+export const EXTERNAL_TOKEN_VARIABLE = 'CF_EXTERNAL_API_TOKEN'
 
 // The pinned build: versions, the release that holds it and one SHA-256 per architecture. Without a
 // SHA-256 for the architecture nothing is downloaded and the owner supplies the binary.
@@ -39,7 +42,7 @@ const runCommand = (command, args) => new Promise(resolve => {
     resolve({ code: !error ? 0 : typeof error.code === 'number' ? error.code : 1, stdout, stderr }))
 })
 
-// A handshake with a name under the wildcard proves the served certificate, its chain and its host.
+// A handshake proves the served certificate, its chain and its host.
 const handshake = ({ servername }) => new Promise(resolve => {
   const socket = tls.connect({ host: '127.0.0.1', port: 443, servername, timeout: 5000 })
   const done = ready => { socket.destroy(); resolve(ready) }
@@ -184,25 +187,35 @@ export function listenAddresses({ interfaces, excluded }) {
 
 // No admin endpoint: any local user, the project user included, could load a configuration through it.
 // No redirect listener: the proxy's only entry is port 443.
-const configText = (base, previewPort, bind) => `{
+const configText = (sites, bind) => `{
     admin off
     auto_https disable_redirects${bind.length ? `\n    default_bind ${bind.map(address => isIP(address) === 6 ? `[${address}]` : address).join(' ')}` : ''}
 }
-
-*.${base} {
+${sites.map(({ address, variable, port }) => `
+${address} {
     tls {
-        dns cloudflare {env.${TOKEN_VARIABLE}}
+        dns cloudflare {env.${variable}}
     }
-    reverse_proxy 127.0.0.1:${previewPort}
+    reverse_proxy 127.0.0.1:${port}
 }
-`
+`).join('')}`
+
+// The addresses the written configuration listens on: [] = every address, null = no configuration.
+export async function writtenAddresses(deps = {}) {
+  const text = await writtenText(context(deps).fs)
+  return text === null ? null : (/^ *default_bind (.+)$/m.exec(text)?.[1].split(' ') ?? []).map(address => address.replace(/^\[|\]$/g, ''))
+}
+
+async function writtenText(fs) {
+  try { return await fs.readFile(CONFIG, 'utf8') } catch (error) { if (error.code === 'ENOENT') return null; throw error }
+}
 
 // The token forms the DNS module accepts. It prints any other value in its error, so a silent check
 // goes before every start: one here for a clear reason, one in the unit for a token changed later.
-const tokenCheck = tokenFile => ['-Eqsx', `${TOKEN_VARIABLE}=([A-Za-z0-9_-]{35,50}|cf(ut|at)_[A-Za-z0-9_-]{32,256})`, tokenFile]
+const tokenCheck = ({ variable, tokenFile }) => ['-Eqsx', `${variable}=([A-Za-z0-9_-]{35,50}|cf(ut|at)_[A-Za-z0-9_-]{32,256})`, tokenFile]
 
 const quote = value => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('$', '$$$$')}"`
-const unitText = ({ binary, tokenFile, user }) => `[Unit]
+const unitText = ({ binary, sites, user }) => `[Unit]
 Description=GUSTA preview proxy
 Wants=network-online.target
 After=network-online.target
@@ -210,8 +223,8 @@ After=network-online.target
 [Service]
 Type=notify
 User=${user}
-ExecStartPre=grep ${tokenCheck(tokenFile).map(quote).join(' ')}
-ExecStart=${binary} run --envfile ${quote(tokenFile)} --config ${CONFIG} --adapter caddyfile
+${sites.map(site => `ExecStartPre=grep ${tokenCheck(site).map(quote).join(' ')}`).join('\n')}
+ExecStart=${binary} run ${sites.map(({ tokenFile }) => `--envfile ${quote(tokenFile)}`).join(' ')} --config ${CONFIG} --adapter caddyfile
 StateDirectory=${NAME}
 StateDirectoryMode=0700
 Environment=XDG_DATA_HOME=/var/lib/${NAME} XDG_CONFIG_HOME=/var/lib/${NAME}
@@ -230,7 +243,13 @@ WantedBy=multi-user.target
 const hostName = base => String(base).toLowerCase().replace(/\.$/, '')
 const isHostName = name => name.length <= 251 && name.includes('.') && name.split('.').every(label => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
 
-// `bind` comes from listenAddresses.
+// The sites in the order they are written.
+const siteList = ({ preview, external }) => [
+  ...(preview ? [{ name: hostName(preview.base), address: `*.${hostName(preview.base)}`, variable: TOKEN_VARIABLE, port: preview.port, tokenFile: preview.tokenFile }] : []),
+  ...(external ? [{ name: hostName(external.host), address: hostName(external.host), variable: EXTERNAL_TOKEN_VARIABLE, port: external.port, tokenFile: external.tokenFile }] : []),
+]
+
+// `input` is the sites and `bind`, which comes from listenAddresses.
 export function configure(input, deps = {}) {
   const ctx = context(deps)
   return answered(() => install(input, ctx, deps))
@@ -240,40 +259,45 @@ export function configure(input, deps = {}) {
 // without a configuration file asks for none. Unchanged text writes nothing and sends no command.
 // No address (the private network's client is absent, stopped or not up yet) keeps the written text: a start
 // never widens a limited proxy to every address, only a connection does.
-export function refresh({ base, previewPort, tokenFile, bind }, deps = {}) {
+export function refresh({ bind, ...sites }, deps = {}) {
   const ctx = context(deps)
   return answered(async () => {
-    let previous
-    try { previous = await ctx.fs.readFile(CONFIG, 'utf8') } catch (error) {
-      if (error.code === 'ENOENT') return { ok: true, changed: false }
-      throw error
-    }
+    const previous = await writtenText(ctx.fs)
+    if (previous === null) return { ok: true, changed: false }
     const addresses = await bind()
     if (!addresses.length) return { ok: true, changed: false }
-    if (configText(hostName(base), previewPort, addresses) === previous) return { ok: true, changed: false }
-    const result = await install({ base, previewPort, tokenFile, bind: addresses }, ctx, deps, previous)
+    if (configText(siteList(sites), addresses) === previous) return { ok: true, changed: false }
+    const result = await install({ ...sites, bind: addresses }, ctx, deps, previous)
     return result.ok ? { ok: true, changed: true } : result
   })
 }
 
 // `previous` is the text to go back to when the proxy does not start with the new one.
-async function install({ base, previewPort, tokenFile, bind = [] }, ctx, deps, previous) {
+async function install({ preview, external, bind = [] }, ctx, deps, previous) {
   const { run, t, admin } = ctx
-  const name = hostName(base)
-  if (!isHostName(name)) throw new Refusal(t('The preview base is not a host name.', '미리보기 기준 이름이 호스트 이름이 아닙니다.'))
-  if (!Number.isInteger(previewPort) || previewPort < 1 || previewPort > 65535) throw new Refusal(t('The preview port is not a port number.', '미리보기 포트가 포트 번호가 아닙니다.'))
-  if (!path.isAbsolute(tokenFile) || /[\x00-\x1f\x7f]/.test(tokenFile)) throw new Refusal(t('The token file needs an absolute path.', '토큰 파일은 절대 경로여야 합니다.'))
+  const sites = siteList({ preview, external })
+  if (!sites.length) throw new Refusal(t('The proxy has no site to serve.', '프록시가 제공할 사이트가 없습니다.'))
+  for (const { name, port, tokenFile } of sites) {
+    if (!isHostName(name)) throw new Refusal(t('The name to serve is not a host name.', '제공할 이름이 호스트 이름이 아닙니다.'))
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Refusal(t('The port to forward to is not a port number.', '전달할 포트가 포트 번호가 아닙니다.'))
+    if (!path.isAbsolute(tokenFile) || /[\x00-\x1f\x7f]/.test(tokenFile)) throw new Refusal(t('The token file needs an absolute path.', '토큰 파일은 절대 경로여야 합니다.'))
+  }
   if (!bind.every(address => isIP(address))) throw new Refusal(t('A listening address is not an IP address.', '수신 주소가 IP 주소가 아닙니다.'))
   const binary = await findBinary(run)
   if (!binary) throw new Refusal(t('The proxy is not installed.', '프록시가 설치되어 있지 않습니다.'))
-  if ((await run('grep', tokenCheck(tokenFile))).code !== 0)
-    throw new Refusal(t('The token file does not hold a token in the form the proxy accepts.', '토큰 파일에 프록시가 받는 형식의 토큰이 없습니다.'))
+  for (const site of sites) {
+    if ((await run('grep', tokenCheck(site))).code !== 0) throw new Refusal(t(
+      `The token file of ${site.name} does not hold a token in the form the proxy accepts.`,
+      `${site.name}의 토큰 파일에 프록시가 받는 형식의 토큰이 없습니다.`,
+    ))
+  }
   const configFile = content => ({ file: CONFIG, content, mode: '0644' })
   let restarting = false
   try {
+    // The unit first: refresh compares the configuration, so a run cut between the two is repeated at the next start.
     await place(ctx, [
-      configFile(configText(name, previewPort, bind)),
-      { file: UNIT_FILE, content: unitText({ binary, tokenFile, user: deps.user ?? userInfo().username }), mode: '0644' },
+      { file: UNIT_FILE, content: unitText({ binary, sites, user: deps.user ?? userInfo().username }), mode: '0644' },
+      configFile(configText(sites, bind)),
     ])
     await admin('systemctl', 'daemon-reload')
     await admin('systemctl', 'enable', UNIT)
@@ -304,7 +328,8 @@ async function install({ base, previewPort, tokenFile, bind = [] }, ctx, deps, p
   }
 }
 
-export async function waitCertificate({ base }, deps = {}) {
+// `name` is a name the certificate has to cover: the external host name, or any name under the preview base.
+export async function waitCertificate({ name }, deps = {}) {
   const ctx = context(deps)
   const { t } = ctx
   const probe = deps.probe ?? handshake
@@ -312,7 +337,7 @@ export async function waitCertificate({ base }, deps = {}) {
   const sleep = deps.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)))
   const deadline = now() + PROXY.certificateMs
   while (true) {
-    if (await probe({ servername: `check.${hostName(base)}` })) return { ok: true }
+    if (await probe({ servername: hostName(name) })) return { ok: true }
     const left = deadline - now()
     if (left <= 0) break
     await sleep(Math.min(PROXY.pollMs, left))
@@ -321,9 +346,18 @@ export async function waitCertificate({ base }, deps = {}) {
 }
 
 // The proxy's own certificate store stays: issuing again on every reconnect would meet the issuer's limits.
-export function remove(deps = {}) {
-  const { admin, fs } = context(deps)
+// With a remaining site the proxy goes on with that one. `bind` is a function as in refresh. When it answers no
+// address the proxy keeps `written`, by default the addresses in its configuration: a removal never widens it.
+export function remove({ bind, written, ...remaining } = {}, deps = {}) {
+  const ctx = context(deps)
+  const { admin, fs } = ctx
   return answered(async () => {
+    if (siteList(remaining).length) {
+      const now = await bind()
+      const addresses = now.length ? now : written ?? await writtenAddresses(deps) ?? []
+      const result = await install({ ...remaining, bind: addresses }, ctx, deps)
+      return result.ok ? { ok: true } : result
+    }
     const exists = file => fs.access(file).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error })
     if (await exists(UNIT_FILE)) await admin('systemctl', 'disable', '--now', UNIT)
     await admin('rm', '-f', UNIT_FILE, CONFIG, BINARY)

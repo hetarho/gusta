@@ -41,18 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T149 | Hyper server: external codes, approvals and sessions in memory | HYPER ARCH | - | todo |
-| T150 | Hyper server: the allow-list of an external session | HYPER ARCH | T149 | todo |
-| T151 | Hyper server: a room marked external gets no always-allowed answer | HYPER ARCH | - | todo |
-| T152 | Hyper server: the external listener | HYPER ARCH | T149 T150 T151 | todo |
-| T153 | Hyper server: the proxy serves the preview base and the external host name as two sites | HYPER ARCH | - | todo |
-| T154 | Hyper server: connecting and disconnecting the external host name | HYPER ARCH | T152 T153 | todo |
-| T155 | Web client: the external access section on a trusted device | HYPER ARCH | T149 | todo |
-| T156 | Web client: connecting the external host name in Settings | HYPER ARCH | T154 T155 | todo |
-| T157 | Web client: entering and leaving an external session | HYPER ARCH | T152 | todo |
-| T158 | Web client: what the screens show in an external session | HYPER ARCH | T157 | todo |
-| T159 | Web client: rights cards and the external mark | HYPER | T151 T158 | todo |
-| T160 | Docs: how to use external access and where it stops | HYPER ARCH SITE | T154 T155 T156 T158 T159 | todo |
 | T161 | Site: philosophy only until the start room | SITE | - | todo |
 | T162 | Site: the four places as tabs | SITE | T161 | todo |
 | T163 | Site: one light on each framed picture | SITE | T162 | todo |
@@ -71,6 +59,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T149
 - gusta-implement-task T161
 - no runnable task: plan next with gusta-sketch
+- gusta-implement-task T165

@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { roomStream, type Notice } from '../api/transport';
 import { reportName } from '../api/reports';
 import type { View } from '../app/store';
+import { Messages } from '../chat/Messages';
+import { emptyConversation, type Conversation } from '../chat/reduce';
 import { safeLink } from '../chat/Report';
 import { Sheet } from '../features/accounts/Sheet';
 import { UpgradeNotice, type UpgradeProps } from '../features/upgrade/UpgradeNotice';
@@ -15,13 +17,38 @@ const noticeLabels = {
 } as const;
 
 export function Lobby({ notices, lang, open, upgrade }: {
-  notices: Notice[]; lang: Language; open: (view: View) => void; upgrade: UpgradeProps;
+  notices: Notice[]; lang: Language; open: (view: View) => void;
+  /** None in an external session. */
+  upgrade?: UpgradeProps;
 }) {
   return (
     <>
-      <UpgradeNotice lang={lang} {...upgrade} />
+      {upgrade && <UpgradeNotice lang={lang} {...upgrade} />}
       {notices.length > 0 && <Notices notices={notices} lang={lang} open={open} />}
     </>
+  );
+}
+
+// The lobby of an external session: no input, no button and no setting card (HYPER-32).
+export function LobbyRecord({ lang, readable, conversation = emptyConversation }: {
+  lang: Language; readable: boolean; conversation?: Conversation;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    if (list.current && follow.current) list.current.scrollTop = list.current.scrollHeight;
+  });
+  if (!readable) return <div className="chat-scroll"><p className="chat-card">{t(lang, 'externalNoLobby')}</p></div>;
+  const { questions } = conversation;
+  return (
+    <div ref={list} className="chat-scroll" onScroll={({ currentTarget }) => {
+      follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
+    }}>
+      {/* A message still waiting has a button to take it back. Without actions a command is text. */}
+      <Messages lang={lang} conversation={{ ...conversation, waiting: undefined }} actions={{}}
+        online={false} withdraw={() => {}} />
+      {Array.isArray(questions) && questions.map(({ text }, index) => <p className="chat-card" key={index}>{text}</p>)}
+    </div>
   );
 }
 

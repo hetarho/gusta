@@ -87,3 +87,67 @@ it('delivers rights, domain and owner events and drops a kind the contract does 
   expect(kinds).toEqual(['rights', 'domain', 'owner']);
   stop();
 });
+
+// The external listener: its session answer has no `paired`, and a session that ended is refused.
+function externalPlane() {
+  const server = { state: 'active', status: 200 };
+  const request = vi.fn(async (path: RequestInfo | URL) => path === '/api/session'
+    ? Response.json({ plane: 'external', state: server.state })
+    : Response.json({}, { status: server.status }));
+  const transport = createTransport({ request, EventStream: FakeSource as unknown as typeof EventSource, retryMs: 10 });
+  return { server, request, transport };
+}
+
+it('reopens an external stream while the session lives, and never after it ended', async () => {
+  vi.useFakeTimers();
+  const { server, transport } = externalPlane();
+  await transport.get('/api/session');
+  const states: (Connection | 'unpaired')[] = [];
+  const stop = transport.events([], 0, () => {}, (state) => states.push(state));
+  FakeSource.opened[0].onerror?.();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(FakeSource.opened).toHaveLength(2);
+
+  // The stream of an ended session is refused; the event source does not tell the status, the session answer does.
+  server.state = 'none';
+  FakeSource.opened[1].onerror?.();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(FakeSource.opened).toHaveLength(2);
+  expect(states).toEqual(['connecting', 'lost', 'lost', 'unpaired']);
+  stop();
+});
+
+it('ends the external stream when any request answers 401', async () => {
+  vi.useFakeTimers();
+  const { server, transport } = externalPlane();
+  await transport.get('/api/session');
+  const onState = vi.fn();
+  transport.events([], 0, () => {}, onState);
+  server.status = 403;
+  await expect(transport.post('/api/rooms/sample/frame', {})).rejects.toMatchObject({ status: 403 });
+  expect(FakeSource.opened[0].close).not.toHaveBeenCalled();
+
+  server.status = 401;
+  await expect(transport.post('/api/external/touch', {})).rejects.toMatchObject({ status: 401 });
+  expect(onState).toHaveBeenLastCalledWith('unpaired');
+  expect(FakeSource.opened[0].close).toHaveBeenCalledOnce();
+  // A late error of the closed source starts no retry.
+  FakeSource.opened[0].onerror?.();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(FakeSource.opened).toHaveLength(1);
+});
+
+it('leaves the stream of a paired device to the store after a 401', async () => {
+  const transport = createTransport({
+    request: async (path) => path === '/api/session' ? Response.json({ plane: 'control', paired: true })
+      : Response.json({}, { status: 401 }),
+    EventStream: FakeSource as unknown as typeof EventSource,
+  });
+  await transport.get('/api/session');
+  const onState = vi.fn();
+  const stop = transport.events([], 0, () => {}, onState);
+  await expect(transport.get('/api/rooms')).rejects.toMatchObject({ status: 401 });
+  expect(onState.mock.calls).toEqual([['connecting']]);
+  expect(FakeSource.opened[0].close).not.toHaveBeenCalled();
+  stop();
+});

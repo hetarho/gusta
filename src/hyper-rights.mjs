@@ -57,7 +57,8 @@ export async function create(context) {
   // `queue`: ids of allowed requests the administrator has not been given, oldest first.
   // `given`: id of the request that the administrator's turn works on now.
   // `folders`: project id → the folder its requests and grants are for.
-  let { always, folders, requests, untold, queue, given } = load()
+  // `external`: ids of projects whose room an external session commanded. No always-allowed entry counts there (HYPER-33).
+  let { always, folders, requests, untold, queue, given, external } = load()
   const waiters = new Map() // request id → the resolvers of `settled`
   const timers = new Map() // request id → the time its command has left to read the end
   const due = new Set() // ids that the room has to be told
@@ -71,6 +72,7 @@ export async function create(context) {
       return {
         always: new Map(Object.entries(stored.always)), folders: new Map(Object.entries(stored.folders ?? {})), requests: [...stored.requests],
         untold: [...stored.untold ?? []], queue: [...stored.queue ?? []], given: stored.given ?? null,
+        external: new Set(stored.external ?? []),
       }
     } catch (error) {
       if (error.code !== 'ENOENT') {
@@ -78,18 +80,28 @@ export async function create(context) {
         // Without the lists every request waits for the owner, which is the safe side.
         process.emitWarning(`${file} is damaged. Rights requests and the always-allowed lists start empty.`)
       }
-      return { always: new Map(), folders: new Map(), requests: [], untold: [], queue: [], given: null }
+      return { always: new Map(), folders: new Map(), requests: [], untold: [], queue: [], given: null, external: new Set() }
     }
   }
 
   function commit(next) {
-    const state = { always, folders, requests, untold, queue, given, ...next }
+    const state = { always, folders, requests, untold, queue, given, external, ...next }
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
     const draft = `${file}.tmp`
     fs.rmSync(draft, { force: true })
-    fs.writeFileSync(draft, JSON.stringify({ ...state, always: Object.fromEntries(state.always), folders: Object.fromEntries(state.folders) }) + '\n', { flag: 'wx', mode: 0o600 })
+    fs.writeFileSync(draft, JSON.stringify({ ...state, always: Object.fromEntries(state.always), folders: Object.fromEntries(state.folders), external: [...state.external] }) + '\n', { flag: 'wx', mode: 0o600 })
     fs.renameSync(draft, file)
-    ;({ always, folders, requests, untold, queue, given } = state)
+    ;({ always, folders, requests, untold, queue, given, external } = state)
+  }
+
+  const report = (project, data) => journal.append(`room:${project}`, 'rights', { ...data, external: external.has(project) })
+
+  // An event without a request says only that the mark changed.
+  function mark(project, on) {
+    if (external.has(project) === on) return
+    const others = [...external].filter(id => id !== project)
+    commit({ external: new Set(on ? [...others, project] : others) })
+    report(project, { project })
   }
 
   // Stores a new or changed request and tells the room.
@@ -107,7 +119,7 @@ export async function create(context) {
       // A closed request needs no recovery.
       given: ended && given === request.id ? null : given,
     })
-    journal.append(`room:${request.project}`, 'rights', request)
+    report(request.project, request)
     if (ended) {
       for (const resolve of waiters.get(request.id) ?? []) resolve(request)
       waiters.delete(request.id)
@@ -219,22 +231,22 @@ export async function create(context) {
     }
   }
 
-  // Ends what was made for a folder that another one replaced.
+  // Ends what was made for a folder that another one replaced. The room keeps its conversation, so its mark stays.
   async function renew(project) {
     const folder = await folderOf(project)
-    if (folder && folders.has(project) && folders.get(project) !== folder) await forget(project)
+    if (folder && folders.has(project) && folders.get(project) !== folder) await forget(project, external)
     return folder
   }
 
   // The project is removed: its grants and requests end, so none reaches a later one at the same path.
-  async function forget(project) {
+  async function forget(project, marked = new Set([...external].filter(id => id !== project))) {
     const gone = requests.filter(entry => entry.project === project)
-    if (!gone.length && !always.has(project) && !folders.has(project)) return
+    if (!gone.length && !always.has(project) && !folders.has(project) && marked.size === external.size) return
     const ids = new Set(gone.map(entry => entry.id))
     const without = map => new Map([...map].filter(([key]) => key !== project))
     commit({
       always: without(always), folders: without(folders), requests: requests.filter(entry => !ids.has(entry.id)),
-      untold: untold.filter(id => !ids.has(id)), queue: queue.filter(id => !ids.has(id)),
+      untold: untold.filter(id => !ids.has(id)), queue: queue.filter(id => !ids.has(id)), external: marked,
     })
     for (const request of gone) {
       clearTimeout(timers.get(request.id))
@@ -242,7 +254,7 @@ export async function create(context) {
       due.delete(request.id)
       if (FINISHED.has(request.state)) continue
       const ended = { ...request, state: 'failed', result: REMOVED }
-      journal.append(`room:${project}`, 'rights', ended)
+      report(project, ended)
       for (const resolve of waiters.get(request.id) ?? []) resolve(ended)
       waiters.delete(request.id)
     }
@@ -323,6 +335,7 @@ export async function create(context) {
     // Oldest first.
     requests: requests.filter(entry => entry.project === project).sort((a, b) => a.at.localeCompare(b.at)),
     always: [...always.get(project) ?? []],
+    external: external.has(project),
   })
 
   // Requests that waited when the server stopped.
@@ -340,7 +353,11 @@ export async function create(context) {
 
   return {
     list,
-    forget,
+    forget: project => forget(project),
+    // An external session commanded the room. Only a new conversation from a trusted device clears it (HYPER-33).
+    markExternal: project => mark(project, true),
+    clearExternal: project => mark(project, false),
+    isExternal: project => external.has(project),
     // The session's command reads its request here. A read is no receipt: the response can be lost on the way.
     get: (project, id) => find(id, project),
     // The command has the end, so the room needs no message.
@@ -364,13 +381,13 @@ export async function create(context) {
       retries.clear()
       due.clear()
     },
-    /** @returns {Promise<RightsRequest>} `allowed` at once when the owner always allows the kind for this project */
+    /** @returns {Promise<RightsRequest>} `allowed` at once when the owner always allows the kind for this project and its room is not marked external */
     async request({ project, kind, reason }) {
       checkKind(kind)
       if (typeof reason !== 'string' || !reason.trim()) throw refuse(400, 'Give a reason.')
       if (reason.length > RIGHTS.reasonChars) throw refuse(400, `The reason is longer than ${RIGHTS.reasonChars} characters.`)
       const folder = await renew(project)
-      const allowed = Boolean(folder && always.get(project)?.includes(kind))
+      const allowed = Boolean(folder && !external.has(project) && always.get(project)?.includes(kind))
       return put({
         id: random(8).toString('hex'), project, kind, reason, at: new Date(clock()).toISOString(),
         // `answer` is only what the owner answered, so a request the list let through has none.

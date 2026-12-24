@@ -15,6 +15,11 @@ export function savedHours(result: unknown) {
   return hours > 0 ? hours : YAMMY_HOURS[0]!;
 }
 
+/** The sheet of an external session, which reads no setting: every scope, the narrowest and shortest chosen. */
+export const EXTERNAL_YAMMY: YammySetup = {
+  levels: ['performance', 'quality', 'design', 'ux', 'product'], level: 'performance', hours: YAMMY_HOURS[0]!,
+};
+
 export function readYammySetup(result: unknown): YammySetup | undefined {
   const { levels, yammyLevel } = (result ?? {}) as { levels?: unknown; yammyLevel?: unknown };
   if (!Array.isArray(levels) || !levels.length || !levels.every((level) => typeof level === 'string')

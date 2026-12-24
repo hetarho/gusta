@@ -6,6 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT, serverFile, SERVICES } from '../src/hyper-contract.mjs'
+import * as externalModule from '../src/hyper-external.mjs'
 import { pairingCLI } from '../src/hyper-pairing.mjs'
 import { createPreviewServer } from '../src/hyper-preview-server.mjs'
 import { createHyperServer, SERVER } from '../src/hyper-server.mjs'
@@ -75,7 +76,7 @@ test('an unpaired device gets 401 from every route but session and pair', async 
     assert.ok(!response.text.includes('secret'))
   }
   assert.equal(calls, 0)
-  assert.deepEqual((await call('GET', session.path)).json(), { paired: false, language: 'en', instance: 'prod', protocol: PROTOCOL })
+  assert.deepEqual((await call('GET', session.path)).json(), { plane: 'control', paired: false, language: 'en', instance: 'prod', protocol: PROTOCOL })
   assert.equal((await call(pairRoute.method, pairRoute.path, { body: { code: '000000' } })).status, 403)
 
   const headers = await pair()
@@ -389,4 +390,30 @@ test('closing disposes the services once, last first', async t => {
   const { server } = await start(t, { services: { rooms: fake('rooms'), previews: fake('previews'), projects: { create: () => undefined } } })
   await Promise.all([server.close(), server.close()])
   assert.deepEqual(order, ['previews', 'rooms'])
+})
+
+test('the external cookie opens nothing on the control listener, and closing ends the external listener with its streams', { timeout: 10000 }, async t => {
+  const projects = { create: () => ({ list: async () => [{ id: 'a', name: 'One' }] }), routes: () => [{ ...CONTRACT.routes.rooms, handler: () => [] }] }
+  const { server, call } = await start(t, {
+    services: { projects, external: externalModule }, settings: { 'hyper-external-host': 'remote.example.com', 'hyper-external-port': '0' },
+  })
+  const { services: { external }, externalListener: { port } } = server.context
+  const { code } = await external.issue({ projects: 'all', lobby: false, minutes: 30 })
+  const { token } = external.enter(code)
+  await external.answer(external.view().request.id, true)
+  const headers = { cookie: `${externalModule.EXTERNAL_COOKIE}=${token}` }
+  const outside = target => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: target, agent: false, headers: { ...headers, host: 'remote.example.com' } }, resolve).on('error', reject)
+  })
+  assert.equal((await outside('/api/rooms')).resume().statusCode, 200)
+  assert.equal((await call('GET', '/api/rooms', { headers })).status, 401)
+  const state = await call('GET', '/api/session', { headers })
+  assert.deepEqual([state.json().plane, state.json().paired, state.headers['set-cookie']], ['control', false, undefined])
+
+  const stream = await outside('/api/events')
+  assert.equal(stream.statusCode, 200)
+  const cut = new Promise(resolve => { stream.on('error', () => {}).on('close', resolve).resume() })
+  await server.close()
+  await cut
+  await assert.rejects(outside('/'), { code: 'ECONNREFUSED' })
 })
