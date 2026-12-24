@@ -10,6 +10,7 @@ gusta-kind: report
 - task T202: completed · claude/sonnet@high (6ee5ae475962)
 - task T203: completed · claude/opus@medium (52026ab1d1af)
 - session T204: cancelled (stop-file) · claude/opus@medium (1e35c94da0c7)
+- task T218: completed · claude (ba36507466b9)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -200,6 +201,8 @@ gusta-kind: report
 - 261224 decided HYPER-29 T193: 알림의 미리보기 링크를 연 뒤 그 카드를 어떻게 둘까 → 읽음으로 표시하되 넘길 때까지 맨 위에 둔다 (alt: 바로 다음 카드로 넘김). 이유: 미리보기가 여럿일 수 있고 패널도 열린 채로 남는다
 - 261224 decided T215: 턴 시작 시점의 모델 선택을 어떻게 고정할지: modelChoice()가 턴 시작 때 도구별 선택 전체를 한 번에 돌려주게 계약을 바꿈. 대안은 도구 하나씩 묻는 기존 modelChoice(tool) 유지. 도구는 라우팅 뒤에 정해져 시작 시점에 물을 수 없어서 택하지 않음. T188 메모도 맞춤.
 - 261224 decided HYPER-29: T194: 넘기기 버튼은 카드를 어느 쪽으로 보낼까, 방향키를 누르고 있으면 어떻게 할까 → 버튼은 왼쪽, 누르고 있는 키의 반복은 무시 (alt: 오른쪽 / 반복마다 한 장). 이유: 왼쪽 밀기가 다음으로 넘기는 익숙한 방향이고, 키를 오래 눌러 읽지 않은 알림이 모두 사라지면 안 된다
+- 261224 decided T198: Expand T198 touches to Chat.tsx so proposal decisions retain postFrame failure results; alternative leaving recovery for later would leave the assigned acceptance incomplete.
+- 261224 decided T218: T218: 코드가 아직 land에 없는 태스크의 완료 커밋을 plan-push할 때 거절할지, 완료만 빼고 올릴지 → 완료만 빼고 올린다(leftOpen으로 알림). 대안: 커밋 전체 거절. 이유: ARCH-28이 land에서 열린 채로 둔다고 정했고, 같은 커밋의 새 기획은 막지 않는다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -212,6 +215,7 @@ gusta-kind: report
 - 261224 parked HYPER-29: T193 반영 뒤 소유자 확인: 휴대폰에서 알림 패널이 위에서 부드럽게 내려오고 올라가는지, 손잡이를 위로 밀면 닫히는지, 작은 화면과 가장 큰 글자에서 잘리는 곳이 없는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked HYPER-37: T194 반영 뒤 소유자 확인: 휴대폰에서 알림 카드를 양쪽으로 밀어 넘길 때 부드러운지, 페이지 뒤로 가기가 일어나지 않는지, 긴 카드 안에서 세로로 잘 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked T188: T188: review findings remain after 2 fix rounds (P2 T217 · src/hyper-lobby.mjs:217–220); decide how to proceed
+- 261224 parked HYPER-38: T200 반영 뒤 소유자 확인: Android 휴대폰에서 제목 아래 줄이 엄지로 눌리는지, 머리줄이 버튼들 옆에 잘 들어가는지, 모델을 바꾼 다음 메시지에 그 모델이 대화를 알고 답하는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
@@ -221,6 +225,7 @@ gusta-kind: report
 - phase gate 1 02394589: pass (-)
 - time: 47m — implementation 34m/4 (model 26m, task checks 8m), failed 0m/1, gate 0m, CI 0m, host 13m, phase gates 5m/1 (beside units); slowest T202 13m; input 4.9M tokens, cache read 92%
 - task checks: 10 runs, 8m
+- review T218 (unit 1): changes_requested by codex, 2 findings → T234
 
 ## next
 - loop stopped: stop-file
