@@ -325,6 +325,7 @@ gusta-kind: sessions
 - 261224 parked T254: T254: review findings remain after 2 fix rounds (P2 T304 — 검토 환경); decide how to proceed
 - 261224 decided T255 HYPER-41: 새 작업 공간의 prepare 명령이 실패하면 메시지를 막을까 → 막지 않고 대화에 명령과 종료 코드만 알린다 (alt: 메시지 거절). 이유: 작업 공간은 이미 있고 조정자가 스스로 고칠 수 있다. 출력은 비밀 값이 섞일 수 있어 싣지 않는다
 - 261224 suggest T255: test/hyper-e2e.test.mjs의 첫 테스트(a paired device works in a room)가 T255 이전 커밋 6931d601에서도 실패한다: 방 스트림의 conversations 사건까지 세어 frame 목록과 비교한다. kind가 frame인 사건만 세게 고쳐야 최종 관문이 통과한다
+- 261224 decided T243: T243 ARCH-30: when a failed closing gives up. Chosen: the gate is also freed at once when the run has no unit left, was stopped by the owner, or its repair is parked (alternative: hold the gate until its deadline), and the closing reserve now counts the full check twice, for the check after one repair (alternative: once, which leaves a repair no room).
 
 ## unlanded
 | id | tag | branch | commit | at |
