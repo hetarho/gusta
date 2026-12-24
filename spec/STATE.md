@@ -72,6 +72,7 @@ gusta-registered: true
 | T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
 | T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
+| T296 | Fix review findings of T242 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -85,6 +86,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T296
 - gusta-implement-task T243 T244
 - gusta-implement-task T248
 - gusta-implement-task T276
