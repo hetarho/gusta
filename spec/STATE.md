@@ -79,7 +79,6 @@ gusta-registered: true
 | T249 | Let a work group join as one session | ARCH | T242 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
-| T275 | Fix review findings of T251 | ARCH | - | doing@261224.hypsess |
 | T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
 | T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
@@ -96,5 +95,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T275
+- gusta-implement-task T252
 - gusta-implement-task T201 T205
