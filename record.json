@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "tag": "nowait",
+  "branch": "gusta-session-start-nowait-be445488",
+  "host": "srv2304254",
+  "report": "spec/reports/261224-nowait.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T294",
+    "T295",
+    "T299",
+    "T301",
+    "T302",
+    "T303"
+  ],
+  "requiredVerificationTiers": true
+}
