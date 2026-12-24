@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r28 | Development and verification rules for the GUSTA kit.
+> r29 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -264,8 +264,18 @@ gusta-first: [1, 3, 5]
   - A required observation that nobody has made keeps the candidate from landing but holds no session. The closing session ends, and `vibe status` names the observation. The owner makes or waives it, or the next closing takes over both the work and the observation. ← merged work cannot be taken out of a shared branch, and landing it unseen would call it checked
   - `land-via: pr`: the closing opens one pull request from the verified candidate and ends without waiting for the merge. While it is open, the next closing moves the same pull request forward.
   - `push: false`: the landing moves land on the device that closed and nowhere else. The other devices get the landed commit through the integration branch, and their land follows once the owner pushes it. ← limit: the owner publishes land by hand there
+- ARCH-31 [o] A delegated session that only reads runs in Codex without Codex's operating-system sandbox.
+  - It covers every role the CLI starts that does not write: reviewers and scouts now, and any such role added later. It holds on every host and with every `permission-mode`. ← on a host that forbids unprivileged user namespaces the sandbox cannot start, and the reader then cannot read even the commit it reviews
+  - The session never asks for approval. Its prompt tells it to edit nothing, change no Git state and update no runtime. ← nobody is there to answer
+  - The host checks what a reader left, whichever tool ran it.
+    - `vibe loop`: files a reviewer changed are set aside on a local ref and its verdict counts. When it made a commit or switched the branch, the host keeps that on a local ref, returns the checkout to the reviewed commit and branch, and reports the review as not run.
+    - `work run`: a review whose own worktree has changed files or another commit is rejected.
+    - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
+  - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
+  - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 
 ## chg
+- r29 261224 ARCH-31+ A Codex reviewer or scout started in the read-only sandbox → without a sandbox, read-only by its prompt, and the host checks what it left in the checkout.
 - r28 261224 ARCH-13✎ A message could wait while the session stayed open after its answer, while the turn started or closed, or behind another waiting message → it waits only when the tool takes no input, in a Yammy or local command turn, while a proposal is open or past 24,000 characters in one turn.
 - r27 261224 ARCH-5✎ ARCH-26✎ ARCH-27✎ ARCH-28✎ ARCH-30+ Sessions meet in a final check that waits for those begun earlier → each finished task is merged into one integration branch, a session ends at once, the last one checks, repairs and lands. Full check every few tasks → only at the closing. `--solo` → `--now`. Unobserved check: its session held out → landing held, nobody waits.
 - r26 261224 ARCH-28✎ Publishing planning archives a task on land → land shows it done only once its code landed. A task one side opened again after the common ancestor archived it: unstated → stays open. Two differing archives: unstated → merged or reported as a conflict.

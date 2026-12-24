@@ -65,13 +65,10 @@ jobs:
     strategy:
       matrix:
         include:
-          # Hosted macOS arm64 runners can stay unavailable for a whole run. The Intel runner builds both macOS
-          # readers and runs the x64 one; the arm64 reader is not run before publication.
-          - os: macos-15-intel
-            platform: darwin-x64
-            cross-target: aarch64-apple-darwin
-            cross-platform: darwin-arm64
-            cross-arch: arm64
+          # Hosted macOS runners can stay unavailable for a whole run, so a Linux runner builds both macOS readers.
+          # Neither is run before publication.
+          - os: ubuntu-latest
+            platform: darwin
           - os: windows-2025
             platform: win32-x64
     runs-on: ${{ matrix.os }}
@@ -85,25 +82,37 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci
-      - run: npm run test:native
-      - name: Build the reader of the other architecture
-        if: matrix.cross-target
+      - if: matrix.platform != 'darwin'
+        run: npm run test:native
+      - name: Build the macOS readers
+        if: matrix.platform == 'darwin'
         run: |
           set -euo pipefail
-          rustup target add "${{ matrix.cross-target }}"
-          node scripts/build-native.mjs --cross "${{ matrix.cross-target }}" "${{ matrix.cross-platform }}"
-          test "$(lipo -archs "bin/native/${{ matrix.cross-platform }}/gusta")" = "${{ matrix.cross-arch }}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+          python3 -m venv "$RUNNER_TEMP/cross"
+          "$RUNNER_TEMP/cross/bin/pip" install --require-hashes --only-binary :all: -r scripts/cross-requirements.txt
+          export PATH="$RUNNER_TEMP/cross/bin:$PATH"
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          node scripts/build-native.mjs --cross x86_64-apple-darwin darwin-x64
+          node scripts/build-native.mjs --cross aarch64-apple-darwin darwin-arm64
+      - if: matrix.platform != 'darwin'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.platform }}
           path: bin/native/${{ matrix.platform }}/
           if-no-files-found: error
           retention-days: 1
-      - if: matrix.cross-target
+      - if: matrix.platform == 'darwin'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ${{ matrix.cross-platform }}
-          path: bin/native/${{ matrix.cross-platform }}/
+          name: darwin-x64
+          path: bin/native/darwin-x64/
+          if-no-files-found: error
+          retention-days: 1
+      - if: matrix.platform == 'darwin'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: darwin-arm64
+          path: bin/native/darwin-arm64/
           if-no-files-found: error
           retention-days: 1
 

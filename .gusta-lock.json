@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.25.8",
-  "installedAt": "2026-12-24T12:07:58.417Z",
+  "packageVersion": "0.25.9",
+  "installedAt": "2026-12-24T14:55:09.739Z",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.25.8",
-    "shared": "0.25.8"
+    "claude": "0.25.9",
+    "shared": "0.25.9"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
@@ -277,7 +277,7 @@
       "sha256": "c5ae30127ec25cab8b215ec6d102b19dfacf53247a04b5553a27e30d48f64296"
     },
     ".agents/gusta/gusta-start/references/coordinator.md": {
-      "sha256": "918be2a021186c8cc39a1455a621de6dd29c896fd0f87988ed6f484a478418f9"
+      "sha256": "284717e81e1a6c0a299a87715c9ec7b01b686d7c1c53bc655cbaeb37c377266a"
     },
     ".agents/gusta/gusta-start/references/loop-control.md": {
       "sha256": "e698cd4c2cc306895b8ff31784eed8f4d3a60e82694ce839934d1525baae4cbf"
@@ -541,7 +541,7 @@
       "sha256": "c5ae30127ec25cab8b215ec6d102b19dfacf53247a04b5553a27e30d48f64296"
     },
     ".claude/skills/gusta-start/references/coordinator.md": {
-      "sha256": "918be2a021186c8cc39a1455a621de6dd29c896fd0f87988ed6f484a478418f9"
+      "sha256": "284717e81e1a6c0a299a87715c9ec7b01b686d7c1c53bc655cbaeb37c377266a"
     },
     ".claude/skills/gusta-start/references/loop-control.md": {
       "sha256": "e698cd4c2cc306895b8ff31784eed8f4d3a60e82694ce839934d1525baae4cbf"

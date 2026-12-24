@@ -178,9 +178,8 @@ export function objectiveBlockers(facts = {}) {
   if (facts.gate === null) add('gate-unknown')
   else if (facts.gate?.failedCommit || facts.gate?.pendingRepairTasks?.length) add('gate', facts.gate.pendingRepairTasks?.length ? `repair ${listed(facts.gate.pendingRepairTasks)}` : `failed on ${String(facts.gate.failedCommit).slice(0, 12)}`)
   const landing = facts.integration
-  if (landing?.heldSession || landing?.held) add('integration', 'agent-checks-held')
   // Merged and not last: the session that ends last lands it, and nothing is left for this one.
-  else if (landing && !mergedOnly(landing) && (landing.ok !== true || landing.waiting || landing.pending || landing.verified === false || !landing.landed)) add('integration', landing.reason ?? 'not verified')
+  if (landing && !mergedOnly(landing) && (landing.ok !== true || landing.waiting || landing.pending || landing.verified === false || !landing.landed)) add('integration', landing.reason ?? 'not verified')
   if (!Number.isSafeInteger(facts.specErrors)) add('spec-unknown')
   else if (facts.specErrors) add('spec', `${facts.specErrors} error(s)`)
   if (facts.ci && (facts.ci.ok !== true || !['success', 'neutral', 'skipped'].includes(facts.ci.outcome))) add('ci', facts.ci.outcome ?? 'failed')
@@ -226,7 +225,6 @@ const STOPPED = {
   'spec-repair-unavailable': () => 'a spec repair that another session holds blocks the queue and this run may not take it: the owner lets that session finish or releases it' }
 const LANDING = {
   'waiting-agent': (landing) => `the landing waits on required acceptance nobody has observed on candidate ${landing.gate?.candidate ?? '-'}: the report's landing waits line and vibe integration pending list the checks and the owner's commands`,
-  'agent-checks-held': () => 'the session is held out of the landing for required acceptance nobody observed: the report\'s landing waits line and vibe integration pending list the checks and the owner\'s commands',
   'land-unset': () => 'SETTINGS land is unset, so the work stays on the session branch and nothing landed: the owner sets the branch strategy with /gusta init',
   'waiting-publication': () => 'the candidate is verified and waits for a publication this run may not make: the owner pushes it or allows the push',
   'session-head-unpublished': () => 'the work branch is not on the remote. Keep the session checkout, check remote access and retry integration ready from that checkout',
@@ -255,7 +253,6 @@ export function loopContinuation(facts = {}) {
     return { ...user(`every available AI tool is at a usage limit${Number.isFinite(reset) ? ` until ${new Date(reset).toISOString()}` : ''}. The owner can request a new run after the reset`),
       ...(facts.command && room && reset < until ? { after: { at: new Date(reset).toISOString(), until: new Date(until).toISOString(), command: facts.command } } : {}) }
   }
-  if (facts.integration?.heldSession) return user(LANDING['agent-checks-held']())
   if (reason === 'gate-failed' && facts.gateRepair?.again) return user(LANDING['integration-failed'](facts.integration ?? {}, facts))
   if (rerunTasks.length) {
     if (room) return run(`run the command and wait: the host starts a fresh unit for the queued repair ${listed(rerunTasks)} and re-checks at its close`)

@@ -73,7 +73,7 @@ Check each value and its source in **Config** in VS Code or **Settings** in the 
 
 | Setting | Default behavior | How to change it |
 | --- | --- | --- |
-| Permissions | Unattended coding sessions use `permission-mode: bypass`. They can run commands without approval or a sandbox, independently of your chat settings. | Set `permission-mode` to `acceptEdits`. |
+| Permissions | Unattended coding sessions use `permission-mode: bypass`. They can run commands without approval or a sandbox, independently of your chat settings. | Set `permission-mode` to `acceptEdits`. Codex reviewers and scouts run without a sandbox in either mode; only their prompt stops them from using the network, pushing or writing outside the checkout. |
 | Remote branches | Even with `push: false`, GUSTA pushes completed work and reviewed Yammy candidates to separate remote branches. This can trigger CI. | In merge mode with `push: false`, set `session-push` to `false` to disable these copies. |
 | Automatic use | Optional instructions in `CLAUDE.md` or `AGENTS.md` ask the agent to use GUSTA for project changes and answer questions directly. | Set `auto-call` to `false` for opt-in use. |
 

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { HttpError, type Connection, type HyperEvent, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
+import type { ChatFrame } from '../../chat/reduce';
 
 const project = 'sample';
 const list = `/api/rooms/${project}/rights`;
@@ -56,6 +57,9 @@ async function open({ failing = false, session = { paired: true, language: 'en' 
     click: (name: string) => act(async () => button(name).click()),
     connect: (state: Connection) => act(async () => connection(state)),
     emit: (data: object) => act(async () => deliver({ id: ++id, stream: `room:${project}`, kind: 'rights', data })),
+    frame: (data: ChatFrame) => act(async () => deliver({ id: ++id, stream: `room:${project}`, kind: 'frame', data })),
+    shown: () => [...host.querySelectorAll('.message-list > *')]
+      .map((line) => line.matches('.rights-card') ? `card: ${line.querySelector('.approval-preview')!.textContent}` : line.textContent),
     cards: () => [...host.querySelectorAll('.rights-card')],
     async type(value: string) {
       const field = host.querySelector<HTMLTextAreaElement>('.rights-card textarea')!;
@@ -78,6 +82,8 @@ afterEach(async () => {
 });
 
 const actions = ['Allow once', 'Always allow this kind for this project', 'Refuse'];
+const endOf = (id: string, state = 'done') => `Rights request ${id} (system-package): ${state} — Told in the room.`;
+const tell = (...texts: string[]) => app.frame({ type: 'history', messages: texts.map((text) => ({ who: 'user', text })) });
 const answered = (state: string, extra: object = {}) => ({ ...request, state, answer: 'once', ...extra });
 
 it('shows a waiting request with its kind and reason as text, above the composer', async () => {
@@ -138,20 +144,83 @@ it('shows the refusal of the server and lets the owner answer again', async () =
   expect(app.button('Allow once').disabled).toBe(false);
 });
 
-it('keeps every answered request the server retains, newest last', async () => {
+it('keeps unfinished requests at the end and shows every finished one where its end is told', async () => {
   server.requests = Array.from({ length: 6 }, (_, at) => ({
     ...request, id: `r${at}`, at: `2026-01-0${at + 1}T00:00:00.000Z`, reason: `reason ${at}`,
     state: at === 0 ? 'waiting' : 'done', answer: at === 0 ? null : 'once', result: at === 0 ? null : 'Ready.',
   })).reverse();
   app = await open();
-  expect(app.cards().map((card) => card.querySelector('.approval-preview')!.textContent))
-    .toEqual(['reason 0', 'reason 1', 'reason 2', 'reason 3', 'reason 4', 'reason 5']);
+  const reasons = () => app.cards().map((card) => card.querySelector('.approval-preview')!.textContent);
+  expect(reasons()).toEqual(['reason 0']);
+  await tell(...[1, 2, 3, 4, 5].map((at) => endOf(`r${at}`)));
+  expect(reasons()).toEqual(['reason 1', 'reason 2', 'reason 3', 'reason 4', 'reason 5', 'reason 0']);
+});
+
+it.each(['waiting', 'allowed'])('keeps the card of a %s request after the last message', async (state) => {
+  server.requests = [{ ...request, state, answer: state === 'waiting' ? null : 'once' }];
+  app = await open();
+  // Even a message in the form of an end leaves a request that has not ended where it is.
+  await tell(endOf('r1'), 'Later message');
+  expect(app.cards()).toHaveLength(1);
+  const list = app.host.querySelector('.message-list')!;
+  expect(list.contains(app.cards()[0])).toBe(false);
+  expect(list.compareDocumentPosition(app.cards()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it.each(['refused', 'done', 'failed', 'interrupted'])('shows the card of a %s request in place of the message that tells its end', async (state) => {
+  server.requests = [answered(state)];
+  app = await open();
+  // A retry after a failed turn tells the same end again.
+  await tell('Before', endOf('r1', state), 'After', endOf('r1', state));
+  expect(app.shown()).toEqual(['Before', `card: ${request.reason}`, 'After', endOf('r1', state)]);
+  expect(app.cards()).toHaveLength(1);
+  expect(app.cards()[0].getAttribute('aria-label')).toBe('Rights request · System package');
+  expect(app.cards()[0].querySelector('[role="status"]')).not.toBeNull();
+});
+
+it('moves the card up once its request ends', async () => {
+  app = await open();
+  await tell('Before');
+  server = { requests: [answered('done')], always: [] };
+  await app.emit(server.requests[0]);
+  await app.frame({ type: 'start', text: endOf('r1') });
+  await app.frame({ type: 'answer', text: 'Continuing.' });
+  expect(app.shown()).toEqual(['Before', `card: ${request.reason}`, 'Continuing.']);
+  expect(app.cards()).toHaveLength(1);
+});
+
+it('shows no card for a finished request whose end the conversation does not tell', async () => {
+  server.requests = [answered('done')];
+  app = await open();
+  await tell('Before', 'After');
+  expect(app.cards()).toEqual([]);
+});
+
+it.each([
+  ['names a request the server does not keep', endOf('gone')],
+  ['names the request elsewhere than at the start', `See ${endOf('r1')}`],
+])('shows as plain text a message that %s', async (_case, text) => {
+  server.requests = [answered('done')];
+  app = await open();
+  await tell(text);
+  expect(app.shown()).toEqual([text]);
+  expect(app.cards()).toEqual([]);
+});
+
+it('shows an end that the coordinator quotes as plain text', async () => {
+  server.requests = [answered('done')];
+  app = await open();
+  await app.frame({ type: 'history', messages: [{ who: 'assistant', text: endOf('r1') }] });
+  expect(app.shown()).toEqual([endOf('r1')]);
+  expect(app.cards()).toEqual([]);
 });
 
 it('shows no card for a request the server allowed by itself', async () => {
   server = { requests: [answered('done', { answer: null, result: 'Ready.' })], always: ['system-package'] };
   app = await open();
+  await tell(endOf('r1'));
   expect(app.cards()).toEqual([]);
+  expect(app.shown()).toEqual([endOf('r1')]);
   const later = answered('allowed', { id: 'r2', answer: null });
   server = { requests: [...server.requests, later], always: ['system-package'] };
   await app.emit(later);
@@ -161,7 +230,21 @@ it('shows no card for a request the server allowed by itself', async () => {
 it('shows the outcome of a request the owner always allowed on another device', async () => {
   server = { requests: [answered('done', { answer: 'always', result: 'Ready.' })], always: ['system-package'] };
   app = await open();
+  await tell(endOf('r1'));
   expect(app.cards()[0].textContent).toContain('Ready.');
+});
+
+it.each([
+  ['en', 'interrupted', 'Interrupted by a server restart. The outcome is not known.'],
+  ['ko', 'interrupted', '서버가 다시 시작되어 중단됐습니다. 결과를 알 수 없습니다.'],
+  ['en', 'failed', 'The administrator could not do it.'],
+])('shows in %s the status line of a request that ended as %s, then its result', async (language, state, line) => {
+  server = { requests: [answered(state, { result: 'What the server knows.' })], always: [] };
+  app = await open({ session: { paired: true, language } });
+  await tell(endOf('r1', state));
+  const status = app.cards()[0].querySelector('[role="status"]')!;
+  expect(status.textContent).toBe(line);
+  expect(status.nextElementSibling!.textContent).toBe('What the server knows.');
 });
 
 it('withdraws an always-allowed kind once the server confirms', async () => {
@@ -224,6 +307,14 @@ it('says only that a request waits for a trusted device in an external session',
   expect(card.querySelector('button, textarea')).toBeNull();
   expect(app.host.querySelector('.always-allowed')).toBeNull();
   expect(mark()).toBeUndefined();
+});
+
+it('shows a finished card without answer buttons in an external session', async () => {
+  server.requests = [answered('refused', { words: 'Not now.' })];
+  app = await open({ session: externalSession });
+  await tell(endOf('r1', 'refused'));
+  expect(app.cards()[0].textContent).toContain('Not now.');
+  expect(app.cards()[0].querySelector('button, textarea')).toBeNull();
 });
 
 it('shows the mark of a room an external session commanded and keeps the three answers', async () => {

@@ -4,11 +4,12 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { machines, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
-import { openClosing, stalledRepairs, closingEnd } from '../src/integration-closing.mjs'
+import { openClosing, mergedWork, stalledRepairs, closingEnd } from '../src/integration-closing.mjs'
 import { openIntegrationBranch } from '../src/integration-branch.mjs'
 import { recordLanded, recordTaskDone, coordView } from '../src/vibe-coord.mjs'
 import { runRemote } from '../src/session-publish.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
+import { finalizeIntegration } from '../src/integration-run.mjs'
 import { STALE_MINUTES } from '../src/coord-doc.mjs'
 
 const NAME = 'main-next', NOW = '2026-01-10T12:00:00.000Z'
@@ -35,9 +36,9 @@ async function merge(root, file) {
   return git(root, 'rev-parse', 'HEAD')
 }
 // Two clones of a project that lands on main, with the integration branch GUSTA created.
-async function project(t) {
+async function project(t, { push = true } = {}) {
   const value = await machines(t), { a, b } = value
-  await commit(a, 'spec/SETTINGS.md', '# SETTINGS\n- land: main\n- push: true\n')
+  await commit(a, 'spec/SETTINGS.md', `# SETTINGS\n- land: main\n- push: ${push}\n`)
   await git(a, 'push', '-q', 'origin', 'main'); await git(b, 'pull', '-q', '--ff-only')
   await openIntegrationBranch(await vibeSession({ targetRoot: a }))
   return { ...value, land: await git(a, 'rev-parse', 'HEAD') }
@@ -248,14 +249,18 @@ test('the session that closes stays ended, and a claim whose answer was lost is 
   assert.equal((await participants(one))[one.id].status, 'landed')
 })
 
-test('a closing whose observation nobody made by its deadline holds no session, and the next one takes both over', async (t) => {
+test('a closing whose observation nobody made holds no session, and the next one takes both over', async (t) => {
   const { a, b } = await project(t), required = { ...CHECK, required: true }
   const one = await session(a, 'one'), two = await session(b, 'two')
   await merge(a, 'one.txt')
-  const { gate } = (await one.closing.endMerged({ tag: 'one', agentChecks: [required], deadline: ago(1) })).value
+  const { gate } = (await one.closing.endMerged({ tag: 'one', agentChecks: [required] })).value
   await one.store.candidate(gate.token)
   assert.equal((await one.store.checked(gate.token, [{ ok: true, command: 'full check' }], [required])).value.gate.phase, 'waiting-agent')
+  const closing = async () => (await mergedWork(two.context, (await two.store.read()).state, { now: () => NOW })).closing?.phase
+  await git(b, 'fetch', '-q', 'origin')
+  assert.equal(await closing(), 'waiting-agent')
   const tip = await merge(b, 'two.txt')
+  assert.equal(await closing(), undefined, 'the waiting closing does not hold the newer work')
   const next = (await two.closing.endMerged({ tag: 'two' })).value.gate
   assert.deepEqual([next.closing.tip, next.cohort.map((entry) => [entry.tag, entry.agentChecks.map(({ id }) => id)]).sort()], [tip, [['one', ['flow']], ['two', []]]])
   const ended = (await participants(two))[one.id]
@@ -270,7 +275,7 @@ test('a gate of a previous version is read, finished and released', async (t) =>
   // As that version wrote it: the candidate is made of the heads of its cohort.
   const claimed = async (fields = {}) => old.store.transaction((state) => {
     const member = state.participants[old.id]
-    state.gate = { token: 'old-gate', owner: 'old', ownerId: old.id, agentExpiry: 'exclude', via: 'merge', executor: { host: 'elsewhere', pid: 1 }, phase: 'preparing', land: 'main', base: member.base, cohort: [{ id: old.id, tag: 'old', host: member.host, branch: 'old', head, agentChecks: [], verificationCommands: [], publication: 'merge' }], at: NOW, deadline: null, candidate: null, checks: [], agentChecks: [], rounds: [], ...fields }
+    state.gate = { token: 'old-gate', owner: 'old', ownerId: old.id, via: 'merge', executor: { host: 'elsewhere', pid: 1 }, phase: 'preparing', land: 'main', base: member.base, cohort: [{ id: old.id, tag: 'old', host: member.host, branch: 'old', head, agentChecks: [], verificationCommands: [], publication: 'merge' }], at: NOW, deadline: null, candidate: null, checks: [], agentChecks: [], rounds: [], ...fields }
     return {}
   })
   const base = await git(b, 'rev-parse', 'origin/main')
@@ -315,4 +320,153 @@ test('a failed gate ends its closing for the environment, the time, a cancellati
   assert.deepEqual([1, 2, 3].map((rounds) => closingEnd(gate([failed], rounds), at)), [null, null, 'no-progress'])
   assert.deepEqual(['environment', 'timedOut', 'cancelled'].map((fact) => closingEnd(gate([{ ...failed, [fact]: true }]), at)), ['environment', 'no-time', 'cancelled'])
   assert.equal(closingEnd(gate([failed]), Date.parse(NOW)), 'no-time')
+})
+
+// A clock the sessions of a test share, in minutes from NOW.
+const clock = () => { const value = { minutes: 0, now: () => ago(-value.minutes), ms: () => Date.parse(value.now()) }; return value }
+
+test('a quiet closing is taken over by the next session that ends last or by finish, and its late results are refused', async (t) => {
+  for (const [name, phase, take] of [
+    ['checking, by the last session', 'checking', ({ closing }) => closing.endMerged({ tag: 'two' })],
+    ['preparing, by finish', 'preparing', ({ closing }) => closing.closeNow({ tag: 'idle', whenIdle: true })],
+    ['failed, by finish --now', 'failed', ({ closing }) => closing.closeNow({ tag: 'two' })],
+  ]) await t.test(name, async (t) => {
+    const { a, b } = await project(t), time = clock(), deps = { now: time.now }
+    const one = await session(a, 'one', deps), two = await session(b, 'two', deps)
+    await merge(a, 'one.txt')
+    const { gate } = (await one.closing.endMerged({ tag: 'one' })).value
+    const built = phase === 'preparing' ? null : await one.store.candidate(gate.token)
+    if (phase === 'failed') await one.store.checked(gate.token, [{ ok: false, command: 'full check' }])
+    const tip = await merge(b, 'two.txt')
+    time.minutes = STALE_MINUTES - 1
+    assert.equal((await two.closing.closeNow({ tag: 'two' })).reason, 'integration-owned')
+    time.minutes = STALE_MINUTES
+    // A session that is not last leaves it, and a signal of somebody else does not release it.
+    const three = await session(b, 'three', deps); await three.store.register({ tag: 'three' })
+    assert.deepEqual((await two.closing.endMerged({ tag: 'two' })).value.working.map(({ tag }) => tag), ['three'])
+    assert.equal((await one.store.read()).state.gate.token, gate.token)
+    await three.store.close({ tag: 'three' }); await git(b, 'switch', '-q', 'two')
+    const taken = (await take(two)).value.gate, { state } = await one.store.read()
+    assert.deepEqual([taken.closing.tip, taken.cohort.map(({ tag }) => tag).filter((tag) => tag !== 'three').sort(), taken.token === gate.token], [tip, ['one', 'two'], false])
+    assert.deepEqual([state.history[0].token, state.history[0].phase, state.history[0].reason, state.gate.token], [gate.token, 'abandoned', 'no-signal', taken.token])
+    const late = [await one.store.signal(gate.token), await one.store.candidate(gate.token), await one.store.checked(gate.token, [{ ok: true, command: 'full check' }]), await one.store.complete({ token: gate.token, candidate: built?.gate.candidate ?? tip })]
+    assert.deepEqual(late.map(({ ok, reason }) => [ok, reason]), late.map(() => [false, 'integration-owner-changed']))
+    assert.match(late[2].nextAction, /another one took it over.*vibe integration finish/)
+    assert.equal((await land(two, taken)).landed, tip)
+  })
+})
+
+test('a verified closing goes on under the session that takes it over; only a quiet one refuses its former session', async (t) => {
+  for (const quiet of [true, false]) await t.test(quiet ? 'quiet' : 'its session gave a signal', async (t) => {
+    const { a, b, remote } = await project(t), time = clock(), deps = { now: time.now }
+    const one = await session(a, 'one', deps), two = await session(b, 'two', deps), tip = await merge(a, 'one.txt')
+    const { gate } = (await one.closing.endMerged({ tag: 'one' })).value
+    await one.store.candidate(gate.token); await one.store.checked(gate.token, [{ ok: true, command: 'full check' }])
+    time.minutes = STALE_MINUTES
+    if (!quiet) await one.store.register({ tag: 'one' })
+    assert.equal((await two.closing.closeNow({ tag: 'two' })).reason, 'integration-owned')
+    const adopted = (await two.store.adopt({ token: gate.token, tag: 'two', participant: two.id })).value.gate
+    assert.deepEqual([adopted.owner, adopted.candidate, adopted.token === gate.token], ['two', tip, !quiet])
+    if (quiet) {
+      const late = await one.store.complete({ token: gate.token, candidate: tip })
+      assert.equal(late.reason, 'integration-owner-changed'); assert.match(late.nextAction, /took it over/)
+    }
+    await git(b, 'fetch', '-q', 'origin')
+    assert.equal((await two.store.complete({ token: adopted.token, candidate: tip })).ok, true)
+    assert.equal(await git(remote, 'rev-parse', 'main'), tip)
+  })
+})
+
+test('between two checks the signals of the closing session keep its gate, during a check only the check does', async (t) => {
+  const { a, b } = await project(t), time = clock(), deps = { now: time.now }
+  const one = await session(a, 'one', deps), two = await session(b, 'two', deps)
+  await merge(a, 'one.txt')
+  const { gate } = (await one.closing.endMerged({ tag: 'one' })).value, signal = async () => (await one.store.read()).state.gate.signal
+  time.minutes = 10; await one.store.register({ tag: 'one' })
+  assert.equal(await signal(), NOW)
+  await one.store.candidate(gate.token); await one.store.checked(gate.token, [{ ok: false, command: 'full check' }])
+  time.minutes = 80; await two.store.register({ tag: 'two' })
+  assert.equal(await signal(), ago(-10))
+  await one.store.register({ tag: 'one' })
+  time.minutes = 80 + STALE_MINUTES - 1
+  assert.equal((await two.closing.closeNow({ tag: 'two' })).reason, 'integration-owned')
+  time.minutes = 80 + STALE_MINUTES
+  assert.equal((await two.closing.closeNow({ tag: 'two' })).value.gate.owner, 'two')
+})
+
+const VERIFIED = '# ARCH architecture\n> r1 | architecture\n\n## decisions\n- ARCH-1 [o] Verification.\n  - task: `node --version`.\n  - batch: `node --version`.\n\n## chg\n- r1 261012 initial\n'
+
+test('a check that runs longer than the quiet time keeps its closing', async (t) => {
+  const { a, b } = await project(t), time = clock(), deps = { now: time.now }
+  const one = await session(a, 'one', deps), two = await session(b, 'two', deps)
+  await commit(a, 'spec/ssot/ARCH.md', VERIFIED); await commit(a, 'one.txt')
+  let during
+  const landed = await finalizeIntegration({ targetRoot: a, tag: 'one', timeoutMs: 24 * 3600000 }, { now: time.ms, store: deps, signalMs: 5, check: async () => {
+    for (let step = 0; step < 4; step++) {
+      time.minutes += STALE_MINUTES / 2
+      for (let tries = 0; (await one.store.read()).state.gate.signal !== time.now(); tries++) { assert.ok(tries < 200, 'no signal'); await new Promise((done) => setTimeout(done, 25)) }
+    }
+    during = [await two.closing.closeNow({ tag: 'two' }), (await one.store.read()).state.gate.phase]
+    return { ok: true }
+  } })
+  assert.deepEqual([during[0].reason, during[1], time.minutes], ['integration-owned', 'checking', 2 * STALE_MINUTES])
+  assert.equal(landed.ok, true, JSON.stringify(landed)); assert.equal(await holds(b, 'origin/main', landed.landed) || landed.pushed === landed.landed, true)
+})
+
+test('a quiet closing whose checked candidate never left its device is closed again on another one', async (t) => {
+  const { a, b } = await project(t, { push: false }), time = clock(), deps = { now: time.now }
+  await commit(a, 'spec/ssot/ARCH.md', VERIFIED); await git(a, 'push', '-q', 'origin', 'main'); await git(b, 'pull', '-q', '--ff-only')
+  const one = await session(a, 'one', deps), two = await session(b, 'two', deps)
+  await merge(a, 'one.txt')
+  // Land of this device alone has a commit, so the candidate is a merge no branch of the remote holds.
+  await git(a, 'switch', '-q', 'main'); await commit(a, 'here.txt'); await git(a, 'switch', '-q', 'one')
+  const { gate } = (await one.closing.endMerged({ tag: 'one' })).value
+  await one.store.candidate(gate.token); await one.store.checked(gate.token, [{ ok: true, command: 'full check' }])
+  let checks = 0
+  const finish = () => finalizeIntegration({ targetRoot: b, tag: 'two', noPush: true }, { now: time.ms, store: deps, check: async () => { checks++; return { ok: true } } })
+  await commit(b, 'two.txt')
+  const early = await finish()
+  assert.deepEqual([early.reason, early.closing.token, checks], ['merged', gate.token, 0], JSON.stringify(early))
+  time.minutes = STALE_MINUTES
+  const landed = await finish()
+  assert.deepEqual([landed.ok, checks, await git(b, 'rev-parse', 'main')], [true, 1, landed.landed], JSON.stringify(landed))
+  assert.deepEqual([await holds(b, 'main', await git(a, 'rev-parse', 'one')), (await one.store.complete({ token: gate.token, candidate: gate.closing.tip })).reason], [true, 'integration-owner-changed'])
+})
+
+test('when the last session died before its final merge, the next one that ends last or finish closes the work of the others', async (t) => {
+  for (const by of ['the next session', 'finish']) await t.test(by, async (t) => {
+    const { a, b } = await project(t), time = clock(), deps = { now: time.now }
+    const one = await session(a, 'one', deps), dead = await session(b, 'dead', deps)
+    await dead.store.register({ tag: 'dead' })
+    const tip = await merge(a, 'one.txt')
+    assert.deepEqual((await one.closing.endMerged({ tag: 'one' })).value.working.map(({ tag }) => tag), ['dead'])
+    const next = await session(b, 'next', deps)
+    assert.deepEqual((await next.closing.closeNow({ tag: 'idle', whenIdle: true })).value.working.map(({ tag }) => tag), ['dead'])
+    time.minutes = STALE_MINUTES
+    const { gate } = (await (by === 'finish' ? next.closing.closeNow({ tag: 'idle', whenIdle: true }) : next.closing.endMerged({ tag: 'next' }))).value
+    assert.deepEqual([gate.closing.tip, gate.cohort.some(({ tag }) => tag === 'one')], [tip, true])
+    assert.equal((await land(next, gate)).landed, tip)
+  })
+})
+
+test('with push false, what another device landed is not closed again here', async (t) => {
+  const { a, b } = await project(t, { push: false }), one = await session(a, 'one')
+  const tip = await merge(a, 'one.txt'), { gate } = (await one.closing.endMerged({ tag: 'one' })).value
+  const built = await one.store.candidate(gate.token); await one.store.checked(gate.token, [{ ok: true, command: 'full check' }])
+  await one.store.complete({ token: gate.token, candidate: built.gate.candidate }, { localLand: async ({ landed }) => { await git(a, 'update-ref', 'refs/heads/main', landed); return { ok: true } } })
+  await git(b, 'fetch', '-q', 'origin')
+  const two = await session(b, 'two')
+  assert.equal(await holds(b, 'main', tip), false)
+  assert.deepEqual((await two.closing.closeNow({ tag: 'two' })).value, { nothing: true })
+  const newer = await merge(b, 'two.txt')
+  assert.equal((await two.closing.endMerged({ tag: 'two' })).value.gate.closing.tip, newer)
+})
+
+test('with push false, a closing taken over is told the finish that lands here', async (t) => {
+  const { a, b } = await project(t, { push: false }), one = await session(a, 'one', { at: ago(STALE_MINUTES) })
+  await merge(a, 'one.txt')
+  const { gate } = (await one.closing.endMerged({ tag: 'one' })).value, two = await session(b, 'two')
+  await merge(b, 'two.txt')
+  assert.notEqual((await two.closing.endMerged({ tag: 'two' })).value.gate.token, gate.token)
+  assert.match((await one.store.candidate(gate.token)).nextAction, /another one took it over.*vibe integration finish --no-push closes/)
 })

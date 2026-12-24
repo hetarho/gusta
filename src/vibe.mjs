@@ -28,7 +28,8 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
-import { openIntegration, integrationAttention } from './integration-gate.mjs'
+import { openIntegration, integrationAttention, finishCommand } from './integration-gate.mjs'
+import { mergedWork } from './integration-closing.mjs'
 import { openIntegrationBranch, outsideIntegration } from './integration-branch.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
@@ -635,7 +636,14 @@ export async function vibeStatus(options = {}, injected = {}) {
   const settings = context?.settings ?? await readSettings({ root }, text)
   // What waits on a person at the shared gate comes first, with the commands to paste.
   const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
-  const attention = shared?.ok ? integrationAttention(shared.state) : []
+  // The code branches are fetched once, for the whole status alone; a section reads them as fetched last.
+  const fetching = Boolean(context?.remote) && options.fetch !== false && !options.section
+  let fetchError = null
+  if (fetching) {
+    try { await git(root, ['fetch', '--quiet', context.remote]) } catch (error) { fetchError = (error.stderr || error.message).trim() }
+  }
+  const merged = shared?.ok ? await mergedWork(context, shared.state).catch(() => null) : null
+  const attention = shared?.ok ? integrationAttention(shared.state, { merged, finish: finishCommand(context) }) : []
   const result = { schemaVersion: 1, ...(attention.length ? { attention } : {}), tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
     settings: { 'ab-mode': settings.values['ab-mode'], land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, sessionPush: context?.branches.sessionPush, ...(settings.values['usage-measurement'] ? { 'usage-measurement': true } : {}), deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
     ...(settings.values.observe ? { observe: OBSERVE_HINT } : {}) }
@@ -672,11 +680,6 @@ export async function vibeStatus(options = {}, injected = {}) {
   let view = null
   const landed = new Set()
   if (context) {
-    const fetching = Boolean(context.remote) && options.fetch !== false
-    let fetchError = null
-    if (fetching) {
-      try { await git(root, ['fetch', '--quiet', context.remote]) } catch (error) { fetchError = (error.stderr || error.message).trim() }
-    }
     const { branch, head: remoteHead } = await upstreamOf(context)
     const [distance, remoteText, porcelain] = await Promise.all([
       remoteHead && workspace.git.head ? git(root, ['rev-list', '--left-right', '--count', `HEAD...${remoteHead}`]) : '0 0',
@@ -756,7 +759,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   const integration = shared && { scope: shared.scope, fresh: shared.fresh, ...(shared.reason ? { reason: shared.reason } : {}), phase: shared.state?.gate?.phase ?? null,
     candidate: shared.state?.gate?.candidate ?? null, owner: shared.state?.gate?.owner ?? null,
     participants: Object.values(shared.state?.participants ?? {}).filter((entry) => !['landed', 'withdrawn'].includes(entry.status)).map(({ id, tag, host, branch, head, status, at }) => ({ id, tag, host, branch, head, status, at })) }
-  return { ...result, ...(coordination ? { coordination, held } : {}), ...(integration ? { integration } : {}), ...(taskChecks ? { taskChecks } : {}),
+  return { ...result, ...(coordination ? { coordination, held } : {}), ...(integration ? { integration } : {}), ...(merged ? { mergedWork: merged } : {}), ...(taskChecks ? { taskChecks } : {}),
     concurrency: (result.others ?? []).some((row) => !row.stale) || (result.orphanDoing ?? []).length > 0 ? 'strict' : 'solo',
     next: (sections(text).get('next') ?? []).filter((line) => line.startsWith('- ')).slice(0, 3),
     counts: { inbox: inbox.length, parked: inbox.filter((entry) => entry.kind === 'parked').length, waiting: inbox.filter((entry) => entry.kind === 'waiting').length, remaining: local.tasks.length },

@@ -17,7 +17,7 @@ export async function workStatus(options = {}) {
   const attempts = state.attempts.filter((attempt) => groupIds.has(attempt.group) && (options.work || !['integrated', 'released'].includes(attempt.status)) && !attempt.cleanedAt)
   if (options.details) return options.work ? { ...state, groups, attempts: state.attempts.filter((attempt) => attempt.group === options.work) } : state
   const pick = (record, fields) => record ? Object.fromEntries(fields.filter((field) => record[field] !== undefined).map((field) => [field, record[field]])) : null
-  const group = (entry) => entry && ({ ...pick(entry, ['id', 'branch', 'path', 'status', 'createdAt', 'integration', 'agentChecks']), ...(entry.ready ? { ready: pick(entry.ready, ['commit', 'at', 'verified', 'owner']) } : {}) })
+  const group = (entry) => entry && ({ ...pick(entry, ['id', 'branch', 'path', 'status', 'createdAt', 'integration', 'agentChecks']), ...(entry.ready ? { ready: pick(entry.ready, ['commit', 'at', 'verified', 'merged', 'owner']) } : {}) })
   const review = (entry) => pick(entry, ['id', 'owner', 'status', 'workspace', 'commit'])
   const attempt = (entry) => entry ? { ...pick(entry, ['id', 'group', 'owner', 'tag', 'workspace', 'branch', 'taskId', 'lane', 'status', 'heartbeatAt']), tasks: unitTasks(entry),
     reason: typeof entry.reason === 'string' ? entry.reason.slice(0, 800) : null, reasonTruncated: typeof entry.reason === 'string' && entry.reason.length > 800,

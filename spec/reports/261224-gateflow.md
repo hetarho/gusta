@@ -32,6 +32,16 @@ gusta-kind: report
 - task T242: completed · claude[default]/opus@high (50df800f61ab)
 - task T296: completed · claude[default]/opus@high (bc19221499d7)
 - task T298: completed · claude[default]/opus@high (93de5b85139e)
+- task T243: completed · claude[default]/opus@medium (afaf4241f3a3)
+- task T308: completed · claude[default]/opus@high (4607db902943)
+- task T311: completed · claude[default]/opus@high (f79837933fa7)
+- task T249: completed · claude[default]/opus@medium (aa1633e402bf)
+- task T244: completed · claude[default]/opus@medium (d79889273d53)
+- fix -: completed · claude[default]/opus@high (506f79e3b091)
+- task T316: completed · claude[default]/opus@high (d0ddfcaf73cf)
+- task T245: completed · claude[default]/opus@medium (d9c868bf8ab9)
+- task T246: continue · codex/gpt-6.1-terra@high (cd924eea5e7d)
+- task T246: continue · codex/gpt-6.1-terra@high (9d8577d2468b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -261,6 +271,19 @@ gusta-kind: report
 - 261224 decided T254 T257 HYPER-33: 신뢰 기기의 새 대화가 방의 외부 표시를 끝내던 것 → 선택: T257 전까지 어떤 새 대화도 표시를 끝내지 않는다. 대안: 지금처럼 끝낸다. 이유: 표시된 대화가 이제 새 대화 옆에서 계속 일하므로 끝내면 밖에서 입력한 글이 항상 허용으로 관리자 권한에 닿는다. T257이 끝내는 조건을 넣기 전에 반영하면 표시가 남아 매번 카드로 묻는다
 - 261224 decided T299: T294 리뷰가 샌드박스 오류로 diff를 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체와 호출부를 직접 검토하고 관련 테스트를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 지적에 구체적 결함이 없고 되돌릴 수 있음
 - 261224 decided T301: T299 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T294 소스 diff와 테스트 265개를 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided ARCH-13: 턴 한도(24,000자)에 걸려 대기 중인 메시지 뒤에 온 짧은 메시지 → 선택: 보낸 순서를 지켜 함께 대기하고, 앞의 긴 메시지를 철회하면 바로 전달(T295). 대안: 짧은 메시지를 먼저 전달. 이유: ARCH-13이 앞선 대기 메시지를 순서대로 전달한 뒤에 전달하라고 정했다.
+- 261224 decided T304: T300 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T300의 근거(T254 소스, 테스트 171개, 로비 실패 14개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T254와 T300은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided T255 HYPER-41: 새 작업 공간의 prepare 명령이 실패하면 메시지를 막을까 → 막지 않고 대화에 명령과 종료 코드만 알린다 (alt: 메시지 거절). 이유: 작업 공간은 이미 있고 조정자가 스스로 고칠 수 있다. 출력은 비밀 값이 섞일 수 있어 싣지 않는다
+- 261224 decided T243: T243 ARCH-30: when a failed closing gives up. Chosen: the gate is also freed at once when the run has no unit left, was stopped by the owner, or its repair is parked (alternative: hold the gate until its deadline), and the closing reserve now counts the full check twice, for the check after one repair (alternative: once, which leaves a repair no room).
+- 261224 decided T308: T243 리뷰가 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 소스와 테스트 diff 전체를 직접 검토하고 바뀐 테스트 파일 5개(140개 통과)를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T243은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided T310: T309 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 바뀐 테스트가 잘못된 재개를 실제로 잡는지 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T307과 T309는 다른 도구의 리뷰를 받지 못했다. T307 → T309 → T310으로 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided T306: T305 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T305의 근거(T255 소스 diff, 테스트 파일 4개, 실패 2개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T255와 T305는 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided T313 ARCH-31: How does the host protect the workspace of a Codex reader without the OS sandbox? → check afterwards: loop sets files aside and undoes a commit or branch switch (review not run), work run rejects as today, scout only names the difference because others share the checkout (alt: run every reader in its own worktree | prompt contract alone). Limit: network, push and writes elsewhere on the machine are held by the prompt only
+- 261224 decided T312 ARCH-31: Do Codex readers drop the sandbox on every host and with permission-mode acceptEdits too? → yes, as the request states no exception, so under acceptEdits a Codex reader has more access than a Codex writer (alt: only where the sandbox cannot start | keep the sandbox under acceptEdits)
+- 261224 decided T244 ARCH-30: T244: what happens to a checked candidate when its closing session goes quiet. Chosen: the session that takes over lands it under a new token, and closes again only when the candidate never left the other device (alternative: always check again, which repeats a full check for nothing). A landing in the shared record also stops a second closing of the same work on a device whose own land lacks it.
+- 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
+- 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
+- 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -286,6 +309,12 @@ gusta-kind: report
 - 261224 parked T253: T253: review findings remain after 2 fix rounds (P2 T297 · commit 66b445dfd49205e44689d1aad73f4b6818cf9a36); decide how to proceed
 - 261224 parked T294: T294: review findings remain after 2 fix rounds (P2 T301 · 검토 근거); decide how to proceed
 - 261224 parked T242: T242: review findings remain after 2 fix rounds (P2 T298 — commit 93de5b85139eb1ad2e80e92e2634721c74cfdd6c); decide how to proceed
+- 261224 parked T295: T295: review findings remain after 2 fix rounds (P2 T303 review evidence); decide how to proceed
+- 261224 parked T254: T254: review findings remain after 2 fix rounds (P2 T304 — 검토 환경); decide how to proceed
+- 261224 parked T307: T307: review findings remain after 2 fix rounds (P2 T310 review evidence); decide how to proceed
+- 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
+- 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
+- 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
@@ -293,8 +322,6 @@ gusta-kind: report
 - review T202 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T203 (unit 4): changes_requested by codex/gpt-6.1-terra@max, 3 findings → T211
 - phase gate 1 02394589: pass (-)
-- time: 47m — implementation 34m/4 (model 26m, task checks 8m), failed 0m/1, gate 0m, CI 0m, host 13m, phase gates 5m/1 (beside units); slowest T202 13m; input 4.9M tokens, cache read 92%
-- task checks: 10 runs, 8m
 - review T218 (unit 1): changes_requested by codex, 2 findings → T234
 - review T234 (unit 2): approved by codex, 1 findings
 - review T219 (unit 3): approved by codex, 2 findings
@@ -323,9 +350,22 @@ gusta-kind: report
 - review T296 (unit 13): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T298
 - phase gate 4 50ad74f8: pass (-)
 - review T298 (unit 14): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T243 (unit 15): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T308
+- review T308 (unit 16): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T311
+- review T311 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- phase gate 5 805de677: pass (-)
+- review T249 (unit 18): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T314
+- shared integration: unregistered-sessions (-); full verification is not repeated automatically.
+- time: 2h29m — implementation 2h13m/18 (model 1h09m, task checks 1h04m), gate 0m, CI 0m, host 16m, phase gates 24m/5 (beside units); slowest T243 20m; input 31.2M tokens, cache read 92%
+- task checks: 86 runs, 1h04m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` avg 74s ×2 — suggested for the batch gate (inbox)
+- review T244 (unit 1): changes_requested by claude[default]/sonnet@max, 2 findings → T316
+- review T316 (unit 3): approved by claude[default]/opus@high, 1 findings
+- review T245 (unit 4): approved by claude[default]/sonnet@max, 5 findings
+- phase gate 1 02a9400b: pass (-)
 
 ## next
-- loop stopped: stop-file
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- priority task: T211
-- session branch on origin: gusta-session-start-gateflow-94d4e3c7 at 3f75534ab752e78a0d6ffdbe796d27890f8c8d6c
+- priority task: T314
+- landing waits: unregistered-sessions — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
+- session branch on origin: gusta-session-start-gateflow-79bae76b at 7f88fd2e48f4240fa9c58ac8712ebd340767e65c

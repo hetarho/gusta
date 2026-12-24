@@ -15,17 +15,18 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 전용 하위 브랜치·worktree를 준비하고 root를 반환. 계획·구현은 그 경로에서만.
                                                 같은 checkout에서 같은 kind·tag로 다시 열면 그 세션을 created:false로 돌려준다.
                                                 원래 checkout에 미커밋 변경이 있으면 거절, --from-head면 HEAD에서 열고 빠진 파일을 excluded로
-  vibe integration status|ready|finish --tag <tag> [--token <token>] [--now] [--no-push] [--solo] [--verify <command> ...]
+  vibe integration status|ready|finish --tag <tag> [--token <token>] [--now] [--no-push] [--verify <command> ...]
+                                                ready: 마지막 merge 전에 이 세션의 관찰과 검수 명령을 기록한다
                                                 finish: 끝낸 작업을 통합 브랜치에 합치고 세션을 끝낸다. 일하는 세션이 남았으면 working에 그 세션을 알리고,
                                                 마지막 세션이면 합친 상태를 고정해 전체 검수 한 번 뒤 land에 반영한다. 세션 없는 checkout에서는(--tag 없이)
                                                 일하는 세션이 없을 때 합쳐진 작업을 반영한다
                                                 finish --now: 다른 세션이 일하는 중에도 지금까지 합친 작업을 검수해 반영한다. 그 세션들은 그대로 계속한다
+                                                마감 세션이 조용해지면 마지막 세션이나 finish가 마감을 이어받는다
                                                 finish --no-push: 검수 뒤 로컬 land에만 반영(held). 다음 finish·push가 검증된 그대로 발행
                                                 로컬 반영 커밋은 작업 사본으로 원격에 남긴다(session-push, 결과 landedCopy)
                                                 push: false(원격 있음)면 기준점은 이 clone의 land이고, 원격 land에만 있는 커밋은 후보에 함께 merge
                                                 검수된 관문: 후보가 이미 land에 있으면 누구의 finish든 landed로 기록, land가 후보에 없는 커밋으로
                                                 움직였으면 소유자(--token)의 finish가 기록으로 옮기고 다음 finish가 새 후보를 잡는다
-                                                finish --solo: 후보=land+이 세션. 다른 세션의 변경·doing 태스크 touches와 겹치면 solo-overlap으로 대기
                                                 --verify: 후보에서 함께 돌릴 이 세션의 명령. 이 기기에만 있는 경로(홈·임시·npx 캐시)는 거절,
                                                 저장소 기준 상대 경로나 설치된 명령으로. 대상 스크립트·패키지가 없으면 환경 실패
   vibe integration merge --tag <tag>           끝낸 작업을 통합 브랜치(SETTINGS integration)에 합친다. 통합 브랜치와 land를 먼저 받고 spec lint만 돌린 뒤
@@ -44,7 +45,6 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe integration approve [--token <token>] [--file <accept JSON>] [--decide <id>=pass|fail ...] [--waive <id> ...]
                                                 주인의 한 번 승인: 일치하는 제안을 받아들이고(--file 직접 관찰, --decide 상충 선택, --waive 필수 해제)
                                                 검수가 끝나면 같은 호출에서 반영(landed)까지 간다
-  vibe integration ready --tag <tag> --rejoin   마감까지 관찰되지 않은 검수로 보류(agent-checks-held)된 세션을 다시 참여시킨다
   vibe integration repair --token <token> --target <candidate worktree>
                                                 실패·영향 범위만 수정해 커밋한 후보. 원래 cohort·마감과 성공 캐시 유지
   vibe integration abandon --token <token> [--reason <text>]
@@ -237,7 +237,7 @@ const allowed = {
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'difficulty', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   sketch: ['port', 'ttl-ms', 'remote'],
 }
-const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async options => {
