@@ -298,6 +298,7 @@ gusta-kind: sessions
 | T198 | hyui | gusta-session-start-hyui-997f0843 | 455e5d9c08f9 | 2026-12-24T08:11Z |
 
 ## log
+- 261224 gusta-update-ssot ARCH start
 - 261224 T198 done
 - 261224 T218 done
 - 261224 T197 done
@@ -317,4 +318,3 @@ gusta-kind: sessions
 - 261224 T201 done
 - 261224 T193 done
 - 261224 T187 done
-- 261224 fix loop: loop-made tasks take reserved numbers and a renumbered task is followed
