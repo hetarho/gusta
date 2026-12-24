@@ -166,6 +166,8 @@ gusta-kind: report
 - 261224 decided T152 HYPER-31: 승인 전 로그아웃과 외부 세션의 상태 답에 무엇을 담나? → 대기 중인 쿠키의 로그아웃은 받아 요청을 끝낸다(쿠키가 없거나 죽었으면 401). /api/session은 범위를 프로젝트 이름과 함께, 길이를 분으로 답한다 (대안: 대기 중 로그아웃도 401, 범위를 id로만). 이유: 대기 중 나가면 요청도 끝난다는 T149 결정과, 외부 페이지가 범위와 길이를 보여야 한다는 HYPER-31을 따른다
 - 261224 decided T154: 손으로 정한 외부 호스트 이름이 있을 때 connect·disconnect는? → 둘 다 거절하고 해제 명령을 알린다 (대안: 도메인처럼 --replace로 바꾸기). 이유: 손으로 만든 채널은 소유자 것이고 실패 때 설정이 항상 비워진다. 해제 때 설정은 리스너를 닫은 직후 비운다 (대안: 맨 끝). 이유: 도중에 멈춰도 다음 시작에 다시 열리지 않는다
 - 261224 decided T165: README 네 번째 장소 이름: 웹사이트 패널 제목은 Hyper server·하이퍼 서버, 탭은 Hyper. 완료기준에 적힌 Hyper·하이퍼를 따름(대안: 패널 제목과 일치)
+- 261224 decided T157: T157: 로그아웃 요청이 서버에 닿지 않으면? → 코드 화면으로 넘기지 않고 세션 화면에 남긴다(store.logout()이 false, 버튼과 실패 표시는 T158) (대안: 화면만 비우고 로그아웃한 것처럼 보이기). 이유: 남의 기기에서 세션 쿠키가 살아 있는데 나간 것으로 보이면 안 된다
+- 261224 decided HYPER-28: T158: 외부 세션의 Yammy 시트는 서버가 setup 프레임을 거절해 프로젝트 설정을 읽지 않는다 → 다섯 범위를 모두 보이고 가장 좁은 performance·1시간을 선택해 둔다 (대안: 서버가 외부에 yammy 설정만 답하게 넓힌다). 이유: HYPER-32는 외부에 설정을 주지 않는다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -176,10 +178,12 @@ gusta-kind: report
 
 ## checks
 - phase gate 1 75c7833b: cancelled (-)
-- time: 10m — implementation 9m/5 (model 9m, task checks 0m), gate 0m, CI 0m, host 1m, phase gates 4m/1 (beside units); slowest T164 3m; input 3.9M tokens, cache read 92%
+- shared integration: unregistered-sessions (-); full verification is not repeated automatically.
+- time: 23m — implementation 9m/5 (model 9m, task checks 0m), gate 0m, CI 0m, host 14m, phase gates 4m/1 (beside units); slowest T164 3m; input 3.9M tokens, cache read 92%
 - task checks: 5 runs, 0m
 
 ## next
-- loop stopped: scope-done
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-sitetabs-76989176 at 5fbf26fe60fd09c124d277057fe3470759bed0b3
+- landing waits: unregistered-sessions — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
+- session branch on origin: gusta-session-start-sitetabs-76989176 at dc60ff2f406fb7dff53419b7eb9cfe6d28fa0734
