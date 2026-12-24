@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T08:07Z | T200 | gusta-session-start-orchmdl-b71e0fbd | a6a8846c9bfa | 16bf53420d944c0b85f876f1 |
+| orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T08:07Z | - | gusta-session-start-orchmdl-b71e0fbd | a6a8846c9bfa | 16bf53420d944c0b85f876f1 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T07:41Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:46Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T08:02Z | T197 | gusta-session-start-hyui-997f0843 | 92c38b61d691 | b85ac88296c521a51610dc11 |
@@ -288,8 +288,10 @@ gusta-kind: sessions
 | T203 | gateflow | gusta-session-start-gateflow-94d4e3c7 | fd1ef48410e8 | 2026-12-24T07:58Z |
 | T217 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 94def376ab44 | 2026-12-24T07:59Z |
 | T196 | hyui | gusta-session-start-hyui-997f0843 | 9de1e64bf471 | 2026-12-24T08:01Z |
+| T200 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | a6a8846c9bfa | 2026-12-24T08:07Z |
 
 ## log
+- 261224 T200 done
 - 261224 T196 done
 - 261224 T217 done
 - 261224 T203 done
@@ -309,4 +311,3 @@ gusta-kind: sessions
 - 261224 T205 done
 - 261224 T192 done
 - 261224 T214 done
-- 261224 T201 released from hyui by the owner: taken back out in 9881d702, gateflow does it
