@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T12:17Z | T284 | gusta-session-start-gateflow-79bae76b | 245d713f0851 | 31bfeac155b0639d35e2e353 |
+| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T12:18Z | - | gusta-session-start-gateflow-79bae76b | 245d713f0851 | 31bfeac155b0639d35e2e353 |
 | hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T12:04Z | T275 | gusta-session-start-hypsess-731b15a1 | 5cf3175c652b | 28a4dbe4b574e504c0885a14 |
 | roomfix | srv2304254 | autopilot | 2026-12-24T12:04Z | 2026-12-24T12:16Z | - | gusta-session-start-roomfix-fb9da3eb | fb437af18cd6 | d5ca18bbe0a18080290b14ce |
 
@@ -320,8 +320,10 @@ gusta-kind: sessions
 | T236 | gateflow | gusta-session-start-gateflow-79bae76b | 670ce891f55b | 2026-12-24T12:14Z |
 | T282 | roomfix | gusta-session-start-roomfix-fb9da3eb | 45b7268905d2 | 2026-12-24T12:15Z |
 | T283 | gateflow | gusta-session-start-gateflow-79bae76b | 7a27b27750c0 | 2026-12-24T12:16Z |
+| T284 | gateflow | gusta-session-start-gateflow-79bae76b | 245d713f0851 | 2026-12-24T12:18Z |
 
 ## log
+- 261224 T284 done
 - 261224 T283 done
 - 261224 T282 done
 - 261224 T236 done
@@ -341,4 +343,3 @@ gusta-kind: sessions
 - 261224 T271 done
 - 261224 T220 done
 - 261224 T250 done
-- 261224 T270 done
