@@ -347,6 +347,7 @@ gusta-kind: sessions
 | T293 | hypsess | gusta-session-start-hypsess-731b15a1 | 683d6c044f1b | 2026-12-24T13:27Z |
 
 ## log
+- 261224 sketch session-steer: ARCH r28 ARCH-13, T294 T295, ideation converted
 - 261224 T293 done
 - 261224 gusta-update-ssot ARCH start
 - 261224 T253 done
@@ -366,4 +367,3 @@ gusta-kind: sessions
 - 261224 T275 done
 - 261224 T237 done
 - 261224 T284 done
-- 261224 T283 done
