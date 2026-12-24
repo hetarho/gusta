@@ -191,6 +191,7 @@ gusta-kind: sessions
 - 261224 decided ARCH-22 T154: 외부 호스트 연결 방법은? → 고정 명령 gusta hyper external connect·disconnect·status와 Settings 화면, 수동은 hyper-external-host 설정과 소유자 프록시 (대안: 도메인 명령에 옵션 추가). 이유: preview와 독립이다. preview base 아래 이름과 hyper-hosts 이름은 외부 호스트로 거절한다
 - 261224 decided ARCH-22 T149 T152: 외부 페이지 구분과 세션 목록 알림 방식은? → 같은 빌드가 /api/session의 plane 값으로 외부 페이지를 구분하고, 세션 목록은 데이터 없는 external 이벤트 뒤 다시 읽는다 (대안: 별도 빌드, 이벤트에 세션 정보). 이유: 빌드 하나를 유지하고 저널 파일에 세션 정보를 남기지 않는다
 - 261224 decided HYPER-31 T149: 승인 전 요청이 남은 채 새 코드를 발급하거나 코드를 취소하면? → 그 요청도 함께 끝낸다. 대기 중에는 외부 페이지에서 나가도 끝난다 (대안: 요청은 2분 만료까지 남긴다). 이유: 요청은 이전 코드에 속하고, 소유자가 버린 코드로 세션이 열리면 안 된다
+- 261224 suggest HYPER-5 T152: 미리보기로 열 수 없는 서버 자신의 포트 목록(src/hyper-previews.mjs의 isOwnPort)에 hyper-external-port가 없다. T149 touches 밖이라 고치지 않았다. 외부 리스너가 생기는 T152에서 키 하나를 더하기를 추천
 
 ## unlanded
 | id | tag | branch | commit | at |
