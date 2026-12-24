@@ -65,7 +65,6 @@ gusta-registered: true
 | T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | todo |
 | T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
 | T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
-| T249 | Let a work group join as one session | ARCH | T242 | doing@261224.gateflow |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
 | T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
@@ -86,7 +85,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T249
 - gusta-implement-task T244
 - gusta-implement-task T248
 - gusta-implement-task T276
