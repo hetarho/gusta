@@ -45,7 +45,6 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T195 | Show a sent message at once and take it back when it fails | ARCH HYPER | - | doing@261224.hyui |
 | T196 | Show Stop and taking a message back at once | ARCH HYPER | T189 T195 | todo |
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
