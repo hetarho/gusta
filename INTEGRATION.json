@@ -679,8 +679,8 @@
       "branch": "gusta-session-start-nowait-be445488",
       "head": "308210b9c3a586434d51e197cb42dcc6ad5434b0",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T13:59:50.557Z",
+      "status": "ready",
+      "at": "2026-12-24T13:59:53.728Z",
       "agentChecks": [],
       "verificationCommands": []
     }
