@@ -72,8 +72,23 @@ function Surface({ notices, unread, lang, read, open, close, opener, now = () =>
     tabRow.current!.querySelectorAll<HTMLElement>('[role="tab"]')[next].focus();
   };
 
+  // What lies behind the panel is covered, and Escape would not reach the panel from there.
+  const keepFocus = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const stops = [...dialog.current!.querySelectorAll<HTMLElement>('button, a[href]')]
+      .filter((stop) => stop.tabIndex >= 0 && !stop.closest('[inert]'));
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    const { activeElement } = document;
+    const leaves = event.shiftKey ? activeElement === first || activeElement === dialog.current : activeElement === last;
+    if (!leaves) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  };
+
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') close();
+    if (event.key === 'Tab') keepFocus(event);
     // The tabs use the same keys. A key held down must not empty the stack, and with a modifier it is the browser's.
     if (tab !== 'unread' || event.defaultPrevented || event.repeat
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

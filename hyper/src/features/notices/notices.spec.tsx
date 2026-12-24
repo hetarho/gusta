@@ -105,6 +105,36 @@ it('opens on a press only, takes the focus and returns it whichever way it close
   }
 });
 
+it('keeps the focus inside while it is open, so that Escape always closes it', async () => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  /** Whether the panel moved the focus itself. The browser does it for every other press, which jsdom does not. */
+  const tab = async (shiftKey = false, ctrlKey = false) => {
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, ctrlKey, bubbles: true, cancelable: true });
+    await act(async () => { document.activeElement!.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  // From the panel itself, which holds the focus when it opens.
+  expect(await tab()).toBe(false);
+  expect(await tab(true)).toBe(true);
+  expect(document.activeElement).toBe(inPanel('Next'));
+  expect(await tab(true)).toBe(false);
+  expect(await tab(false, true)).toBe(false);
+  expect(await tab()).toBe(true);
+  expect(document.activeElement).toBe(inPanel('Close'));
+  expect(await tab()).toBe(false);
+  expect(await tab(true)).toBe(true);
+  expect(document.activeElement).toBe(inPanel('Next'));
+  // The last row of the list is the last stop there.
+  await press(inPanel('All'));
+  inPanel('Close')!.focus();
+  expect(await tab(true)).toBe(true);
+  expect(document.activeElement).toBe([...panel()!.querySelectorAll('.notice-row')].at(-1));
+  await key(document.activeElement!, 'Escape');
+  expect(panel()).toBeNull();
+  expect(document.activeElement).toBe(line());
+});
+
 it('closes on a push upwards on the grip and stays open after a short one', async () => {
   await lobby([notice(1)]);
   await press(line());
