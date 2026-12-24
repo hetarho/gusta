@@ -629,10 +629,11 @@
       "branch": "gusta-session-start-roomfix-fb9da3eb",
       "head": "3eb74219299d26044ca4161f2664a9cc40c811ca",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T12:02:08.105Z",
+      "status": "paused",
+      "at": "2026-12-24T12:02:09.721Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     }
   },
   "gate": null,
