@@ -230,6 +230,7 @@ gusta-kind: sessions
 | T166 | upgfix | gusta-session-start-upgfix-d4d41d0a | af9ff3e9e3ff | 2026-12-24T01:04Z |
 
 ## log
+- 261224 fix hyper rooms: closing cut turns skips a room list frame without data
 - 261224 T166 done
 - 261224 T160 done
 - 261224 T159 done
@@ -249,4 +250,3 @@ gusta-kind: sessions
 - 261224 T155 done
 - 261224 gusta-create-task SITE start
 - 261224 ideation site-start-places converted
-- 261224 gusta-create-ssot SITE r1: philosophy only until the start room, places as tabs
