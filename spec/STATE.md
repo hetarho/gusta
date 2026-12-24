@@ -62,7 +62,6 @@ gusta-registered: true
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 | T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
-| T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | doing@261224.gateflow |
 | T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
@@ -85,5 +84,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
-- gusta-implement-task T201
 - gusta-implement-task T207
