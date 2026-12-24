@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T12:04Z | T236 | gusta-session-start-gateflow-79bae76b | 4d00d3a543d4 | 31bfeac155b0639d35e2e353 |
 | hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T12:04Z | T275 | gusta-session-start-hypsess-731b15a1 | 5cf3175c652b | 28a4dbe4b574e504c0885a14 |
-| roomfix | srv2304254 | autopilot | 2026-12-24T12:04Z | 2026-12-24T12:10Z | T278 | gusta-session-start-roomfix-fb9da3eb | eb4e11e9e5fc | d5ca18bbe0a18080290b14ce |
+| roomfix | srv2304254 | autopilot | 2026-12-24T12:04Z | 2026-12-24T12:12Z | - | gusta-session-start-roomfix-fb9da3eb | 3d35156a0fbc | d5ca18bbe0a18080290b14ce |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -313,8 +313,10 @@ gusta-kind: sessions
 | T277 | roomfix | gusta-session-start-roomfix-fb9da3eb | ac3cda421d75 | 2026-12-24T12:06Z |
 | T279 | roomfix | gusta-session-start-roomfix-fb9da3eb | 7cbcaa0cee9c | 2026-12-24T12:08Z |
 | T280 | roomfix | gusta-session-start-roomfix-fb9da3eb | 7514f9e75072 | 2026-12-24T12:09Z |
+| T278 | roomfix | gusta-session-start-roomfix-fb9da3eb | 3d35156a0fbc | 2026-12-24T12:12Z |
 
 ## log
+- 261224 T278 done
 - 261224 T280 done
 - 261224 T279 done
 - 261224 T277 done
@@ -334,4 +336,3 @@ gusta-kind: sessions
 - 261224 T228 done
 - 261224 T229 done
 - 261224 T268 done
-- 261224 gusta-create-task HYPER r19..r20 → T250-T265 T269
