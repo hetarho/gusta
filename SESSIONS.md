@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T17:58Z | T248 | gusta-session-start-gateflow-79bae76b | 7bee75e01817 | 31bfeac155b0639d35e2e353 |
+| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T17:58Z | - | gusta-session-start-gateflow-79bae76b | 7bee75e01817 | 31bfeac155b0639d35e2e353 |
 | hypsess | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T17:54Z | - | gusta-session-start-hypsess-731b15a1 | 7597b41aec6c | 28a4dbe4b574e504c0885a14 |
 
 ## inbox
@@ -452,8 +452,10 @@ gusta-kind: sessions
 | T264 | hypsess | gusta-session-start-hypsess-731b15a1 | 97b4c62f9fd9 | 2026-12-24T17:37Z |
 | T265 | hypsess | gusta-session-start-hypsess-731b15a1 | 6881064bb5f7 | 2026-12-24T17:43Z |
 | T321 | hypsess | gusta-session-start-hypsess-731b15a1 | f56c42eda063 | 2026-12-24T17:51Z |
+| T248 | gateflow | gusta-session-start-gateflow-79bae76b | 7bee75e01817 | 2026-12-24T17:58Z |
 
 ## log
+- 261224 T248 done
 - 261224 T321 done
 - 261224 T265 done
 - 261224 T264 done
@@ -473,4 +475,3 @@ gusta-kind: sessions
 - 261224 T258 done
 - 261224 T247 done
 - 261224 sketch room-progress-and-tool-choice converted: HYPER r22, T321-T328
-- 261224 T320 done
