@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
   "packageVersion": "0.25.9",
-  "installedAt": "2026-12-24T14:55:09.739Z",
+  "installedAt": "2026-12-24T15:59:11.282Z",
   "agents": [
     "claude",
     "shared"
@@ -235,7 +235,7 @@
       "sha256": "2809581e9f25283731d21423b406a208fbcfcb3e569b97b6c15b5ce77d998573"
     },
     ".agents/gusta/gusta-self-improve/references/workflow.md": {
-      "sha256": "e50d960d3ef621f10b0f7a5f7afa818331b22c76baeb46a4f031966f15520e99"
+      "sha256": "01094e6ae3e3454bab89ac5e17b3607a9b786e1e22e2f88bf1afd850dd9ac3d6"
     },
     ".agents/gusta/gusta-self-improve/SKILL.md": {
       "sha256": "48af0239b8b3888be8a815b73f1897b345b0d236d2b8cf549a7410f1d8536199"
@@ -295,7 +295,7 @@
       "sha256": "04526bdb35ef4e52520fea314ce95d01b7cceaceeac05768342a0bfaafa49eee"
     },
     ".agents/gusta/gusta-start/references/verification.md": {
-      "sha256": "bfee49fa1c6c762fa91c4b40efaf011b89b89947dde4ede0d379f4b24db11cce"
+      "sha256": "9c9fc6cb066f74f10f05a6e07baeaf2e8decd5c2d7848d79bf5abfca1f34cee6"
     },
     ".agents/gusta/gusta-start/SKILL.md": {
       "sha256": "f31a42d17ec7ee761c51f70f313d6463a7f764914c4513684f84eb4390ae1a31"
@@ -508,7 +508,7 @@
       "sha256": "2809581e9f25283731d21423b406a208fbcfcb3e569b97b6c15b5ce77d998573"
     },
     ".claude/skills/gusta-self-improve/references/workflow.md": {
-      "sha256": "e50d960d3ef621f10b0f7a5f7afa818331b22c76baeb46a4f031966f15520e99"
+      "sha256": "01094e6ae3e3454bab89ac5e17b3607a9b786e1e22e2f88bf1afd850dd9ac3d6"
     },
     ".claude/skills/gusta-self-improve/SKILL.md": {
       "sha256": "02ebf20f3959fbdd284104e4d2e373cc96c7ec7c14e40be8aba939720ebe00c8"
@@ -559,7 +559,7 @@
       "sha256": "04526bdb35ef4e52520fea314ce95d01b7cceaceeac05768342a0bfaafa49eee"
     },
     ".claude/skills/gusta-start/references/verification.md": {
-      "sha256": "bfee49fa1c6c762fa91c4b40efaf011b89b89947dde4ede0d379f4b24db11cce"
+      "sha256": "9c9fc6cb066f74f10f05a6e07baeaf2e8decd5c2d7848d79bf5abfca1f34cee6"
     },
     ".claude/skills/gusta-start/SKILL.md": {
       "sha256": "ad300b4e12990dd97d968ef0c381722a27cba1025f4a3a9b3aca70d7b58086ad"

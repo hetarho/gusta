@@ -13,6 +13,17 @@ const execute = promisify(execFile)
 export const runRemote = async (context, args, signal) => (await execute('git', ['-C', context.root, ...args], { encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS, signal,
   env: remoteEnv(process.env, (await git(context.root, ['config', '--get', 'core.sshCommand'], [1]))?.trim()) })).stdout
 
+const FETCH_ATTEMPTS = 3
+// Fetches a branch into its tracking ref. Another process or worktree of this clone may move that ref
+// meanwhile. Git then refuses the slower write, in words that depend on its version, and a second fetch goes through.
+export async function fetchTracking(remoteGit, remote, ref, tracking) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await remoteGit(['fetch', '--quiet', '--no-tags', remote, `+${ref}:${tracking}`]) } catch (error) {
+      if (attempt === FETCH_ATTEMPTS || !/cannot lock ref|incorrect old value/i.test(String(error?.stderr || error?.message || error))) throw error
+    }
+  }
+}
+
 // Why this checkout's branch carries no work copy, known before any remote call; null when it may.
 export function workCopyRefusal(context) {
   const { branch, branches } = context

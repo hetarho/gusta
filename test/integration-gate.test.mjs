@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { writeFile, readFile, mkdir, chmod } from 'node:fs/promises'
 import path from 'node:path'
 import { archiveTask, machines, git } from './helpers/vibe-fixture.mjs'
-import { inspectWorkspace } from '../src/workspace.mjs'
+import { git as runGit, inspectWorkspace } from '../src/workspace.mjs'
+import { runRemote } from '../src/session-publish.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
 import { openIntegration, gateExpired } from '../src/integration-gate.mjs'
 import { finalizeIntegration, vibeIntegration, machinePaths, targetMissing } from '../src/integration-run.mjs'
@@ -44,6 +45,33 @@ test('two remote coordinators elect one owner only after every registered sessio
   await next.register({ tag: 'next' })
   assert.equal((await first.read()).state.gate.cohort.length, 2)
   assert.equal(Object.values((await first.read()).state.participants).filter((entry) => entry.status === 'working').length, 1)
+})
+
+test('a tracking ref another process of the clone moves meanwhile neither hides the record nor undoes a landing', async (t) => {
+  const { contexts: [context], stores: [store] } = await setup(t)
+  await store.register({ tag: 'one' })
+  for (const words of ['cannot lock ref', 'incorrect old value provided']) {
+    let races = 1, fetches = 0
+    const racing = await openIntegration(context, { remote: async (args) => {
+      if (args[0] === 'fetch') { fetches++; if (races-- > 0) throw new Error(`error: fetching ref failed: ${words}`) }
+      return runRemote(context, args)
+    } })
+    const seen = await racing.read()
+    assert.deepEqual([seen.ok, fetches, Object.values(seen.state?.participants ?? {}).map(({ tag }) => tag)], [true, 2, ['one']], JSON.stringify(seen))
+    races = Infinity; fetches = 0
+    assert.deepEqual([(await racing.read()).reason, fetches], ['coordination-unknown', 3])
+  }
+  // The record and land are published in one push. A tracking ref that is held after it does not undo that.
+  let refused = 0
+  const held = await openIntegration(context, { git: async (root, args, ...rest) => {
+    if (args[0] === 'update-ref' && args[1].startsWith('refs/remotes/')) { refused++; throw new Error('cannot lock ref') }
+    return runGit(root, args, ...rest)
+  } })
+  await store.ready({ tag: 'one' })
+  const { gate } = (await store.claim({ tag: 'one' })).value, built = await store.candidate(gate.token)
+  await store.checked(gate.token, [{ ok: true, command: 'full check' }])
+  const landed = await held.complete({ token: gate.token, candidate: built.gate.candidate })
+  assert.deepEqual([landed.ok, refused > 0], [true, true], JSON.stringify(landed))
 })
 
 test('same tag, hostname and branch in separate clones cannot overwrite participant identity', async (t) => {
@@ -741,4 +769,25 @@ test('a session row without a participant record is judged by its start minute, 
   assert.deepEqual([claimed.value.gate.cohort.map((entry) => entry.tag), reasons(claimed.value.gate.deferred)], [['aaaa'], [['bbbb', 'began-later']]])
   await aaaa.store.transaction((state) => { state.gate = null; delete state.participants[record.id].since })
   assert.equal((await aaaa.claim(7, { active: [busy] })).reason, 'unregistered-sessions')
+})
+
+test('when the pull request was merged before its newest commit arrived, only the older one is landed', async (t) => {
+  const { contexts: [context] } = await setup(t), { root } = context
+  const store = await openIntegration({ ...context, branches: { ...context.branches, via: 'pr' } })
+  const { participant: id } = await store.register({ tag: 'aaaa' }), first = await git(root, 'rev-parse', 'HEAD'), base = await git(root, 'rev-parse', 'delivery')
+  const verified = (token, candidate) => store.transaction((state) => { state.gate = { token, owner: 'aaaa', ownerId: id, via: 'pr', land: 'delivery', base, phase: 'verified', candidate, closing: { branch: 'delivery-next', tip: candidate }, cohort: [{ id, tag: 'aaaa', head: candidate }], checks: [], agentChecks: [], rounds: [] } })
+  await verified('one', first)
+  const hand = (token, candidate, moves) => store.handToPull({ token, candidate, branch: 'integration/one', pr: 'https://example.invalid/pull/1', moves })
+  assert.equal((await hand('one', first, true)).reason, 'pull-request-changed')
+  assert.equal((await hand('one', first, false)).ok, true)
+  await writeFile(path.join(root, 'newer.js'), 'export {}\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'newer')
+  const second = await git(root, 'rev-parse', 'HEAD')
+  await store.register({ tag: 'aaaa' }); await verified('two', second)
+  assert.equal((await hand('two', second, true)).ok, true)
+  await git(root, 'push', '-q', 'origin', `${first}:refs/heads/delivery`)
+  const { landed } = (await store.inspectPull(async () => assert.fail('land answers alone'))).value
+  assert.deepEqual([landed.head.candidate, landed.commit, landed.direct], [first, first, true])
+  await store.endPull({ branch: 'integration/one', landed })
+  const { state } = await store.read()
+  assert.deepEqual([state.pull, state.history[0].candidate, state.history[0].closing.tip, state.participants[id].status], [undefined, first, first, 'working'])
 })

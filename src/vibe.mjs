@@ -635,12 +635,21 @@ export async function vibeStatus(options = {}, injected = {}) {
   const context = preview ?? (workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true, state: text }) : null)
   const settings = context?.settings ?? await readSettings({ root }, text)
   // What waits on a person at the shared gate comes first, with the commands to paste.
-  const shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
+  let shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
   // The code branches are fetched once, for the whole status alone; a section reads them as fetched last.
   const fetching = Boolean(context?.remote) && options.fetch !== false && !options.section
   let fetchError = null
   if (fetching) {
     try { await git(root, ['fetch', '--quiet', context.remote]) } catch (error) { fetchError = (error.stderr || error.message).trim() }
+  }
+  // An open pull request may be merged by now: the first full status after that records the landing.
+  if (shared?.ok && shared.state.pull && fetching && !fetchError && !options.dryRun) {
+    const { settlePull } = await import('./integration-run.mjs')
+    const settled = await settlePull(context, injected).catch(() => null)
+    if (settled?.landed || settled?.closed) {
+      const next = await (await openIntegration(context)).read()
+      if (next.ok) shared = next
+    }
   }
   const merged = shared?.ok ? await mergedWork(context, shared.state).catch(() => null) : null
   const attention = shared?.ok ? integrationAttention(shared.state, { merged, finish: finishCommand(context) }) : []

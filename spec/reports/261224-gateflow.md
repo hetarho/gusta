@@ -42,6 +42,12 @@ gusta-kind: report
 - task T245: completed · claude[default]/opus@medium (d9c868bf8ab9)
 - task T246: continue · codex/gpt-6.1-terra@high (cd924eea5e7d)
 - task T246: continue · codex/gpt-6.1-terra@high (9d8577d2468b)
+- planning T246: completed · codex/gpt-6.1-terra@high (c787ae72dea3)
+- task T246: completed · codex/gpt-6.1-terra@high (ef8e7b7e594a)
+- task T320: completed · claude[default]/opus@high (5dde73d221d4)
+- task T247: completed · claude[default]/opus@medium (9ae458f7b8dc)
+- task T329: completed · claude[default]/opus@high (7babd2b0648e)
+- task T317: completed · claude[default]/sonnet@high (eddc16dc51ab)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -284,6 +290,11 @@ gusta-kind: report
 - 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
 - 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
 - 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
+- 261224 decided T246: Split remaining legacy-claim removal: first preserve planning-fence coverage on the closing API, then remove the finish cohort path, then remove the unused claim and its remaining tests; downstream work waits for the last task (alternative: one large removal unit, which has exceeded two unit cuts).
+- 261224 decided ARCH-30: T247 needs vibe status to record a merged pull request, but src/vibe.mjs was not in its touches. Chosen: add that file to the touches and call the new settlement there, in the full status with fetch alone (alternative: hide a write inside the read-only mergedWork of integration-closing.mjs). A pull request step that fails keeps the verified gate, and the result of an opened one stays waiting-pr so that the run tells the owner to merge.
+- 261224 decided T259: 외부 페이지는 닫힌 로비 탭과 새 대화를 어떻게 아나? → 닫힌 탭은 아무 이벤트도 보내지 않고 목록이나 404로 알게 하며, 새 대화 요청은 204 대신 그 대화의 기록을 답한다. 저장된 턴의 도구 이름은 뺀다 (대안: 닫힘 이벤트 전송, 204 유지, 도구 이름 표시). 이유: 닫힌 로비 대화는 아무것도 보이지 않는다는 HYPER-32와, 여러 대화 중 어느 것이 새로 생겼는지 알아야 하는 T265
+- 261224 decided T317: T317: the closing API has no land-base-moved reply for a claim that lost to a planning publication. Chosen: the test asserts one refused write and the retry on the moved base inside the same call (alternative: add the reply to the closing, a product change outside this test task).
+- 261224 decided T260: T260 완료기준 3의 "이전 버전 파일의 바이트 유지"에 rights.json도 드는가 → 예외로 적었다. 첫 시작이 표시에 속한 대화(commanded)를 더하고 이전 키와 값은 그대로다(T257). 이전 버전은 그 파일을 계속 읽는다 (alt: 별도 파일로 옮겨 rights.json을 쓰지 않기)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -362,6 +373,12 @@ gusta-kind: report
 - review T316 (unit 3): approved by claude[default]/opus@high, 1 findings
 - review T245 (unit 4): approved by claude[default]/sonnet@max, 5 findings
 - phase gate 1 02a9400b: pass (-)
+- review T246 (unit 8): changes_requested by claude[default]/sonnet@high, 3 findings → T320
+- review T320 (unit 9): approved by claude[default]/opus@high, 1 findings
+- review T247 (unit 10): approved by claude[default]/sonnet@max, 4 findings
+- phase gate 2 6fdb2406: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-91e41d42-461e-4f9b-a6ef-f2e56ef700a0.log)
+- review T329 (unit 11): approved by claude[default]/opus@high, 1 findings
+- review T317 (unit 12): approved by claude[default]/sonnet@high, 1 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
