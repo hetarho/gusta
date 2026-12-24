@@ -521,10 +521,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-gateflow-94d4e3c7",
-      "head": "49b7ce2ef3c1b56db38d9a9d3566c6e040162813",
+      "head": "5da77b4d22913e136c74fc0369e4e3147e75e83e",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-24T08:02:18.812Z",
+      "status": "working",
+      "at": "2026-12-24T08:03:41.171Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
