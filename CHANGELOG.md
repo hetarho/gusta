@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.9
+
+Released: 2026-12-24.
+
+- A message you send while Claude is answering reaches it at once in more cases. A Claude session that stays open after its answer, for example while a background run goes on, now takes your message. A message no longer waits because a turn was just starting or closing, or because an earlier message was waiting.
+- Codex sessions that only read, such as reviewers and scouts, start without the Codex sandbox, and GUSTA checks what they left in the checkout. On a Linux server that forbids the sandbox, every Codex review used to fail without reading the commit and asked for a change.
+- Recording a taste no longer makes a project's `spec/STATE.md` or `spec/TASTE.md` readable by its owner alone. On a Hyper server with two users, the room could not open after that.
+- In Hyper, a rights request cut by a server restart ends as interrupted, not failed, and a finished rights card stands where the conversation tells its end.
+- These changes passed the full test suite together. The Codex change was reviewed by a second session. The others were not: their reviews failed on the sandbox this release works around. None of them was looked at in a browser or on a phone.
+
 ## 0.25.8
 
 Released: 2026-12-24.

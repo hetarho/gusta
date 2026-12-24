@@ -25,6 +25,8 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
 // The parts of a message. Its conversation needs its own place to work before the engine takes one (HYPER-41).
 const MESSAGE_FRAMES = ['attach', 'send']
+// What puts something into the conversation.
+const COMMAND_FRAMES = [...MESSAGE_FRAMES, 'decision']
 // The most urgent first (HYPER-10). `locked`: a run works.
 const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
@@ -176,7 +178,8 @@ export function create(context) {
     // `talks`: conversation id → its state here. An engine stays until the server stops, also with its tab closed: its
     // native session is the context of the conversation.
     // `ready`: what an engine said it can do, for the frames of a new conversation.
-    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), installing: Promise.resolve() }
+    // `unknown`: run of an unknown conversation → the conversation its question was put in.
+    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), installing: Promise.resolve() }
     rooms.set(id, room)
     settle(room)
     return room
@@ -240,6 +243,31 @@ export function create(context) {
     journal.append('lobby', 'rooms', { id, name, state, status })
   }
 
+  // Every engine reports the questions of all work runs of the project. Each stands once, in the conversation that
+  // started its run (HYPER-39). One of an unknown conversation stays where it was first put.
+  // `asked`: what the conversation was told last, undefined before the first report of its engine.
+  async function placeQuestions(room, reporter, runs) {
+    const last = conversations.last(room.place), unknown = new Map(), asked = new Map()
+    for (const { work, conversation, count } of runs) {
+      const known = conversation && await conversations.resolve(room.place, conversation).catch(() => null)
+      const id = known || (room.unknown.get(work) ?? last)
+      if (!known) unknown.set(work, id)
+      const there = asked.get(id)
+      asked.set(id, { count: (there?.count ?? 0) + count, work: there?.work ?? work })
+    }
+    if (!alive(room)) return
+    room.unknown = unknown
+    const before = [...room.talks.values()].filter(talk => talk.asked).map(talk => talk.id)
+    for (const id of new Set([reporter, ...before, ...asked.keys()])) {
+      const talk = talkOf(room, id), questions = asked.get(id) ?? null
+      const report = questions && JSON.stringify(questions)
+      if (talk.asked === report && talk.questions === Boolean(questions)) continue
+      Object.assign(talk, { asked: report, questions: Boolean(questions), seen: false })
+      journal.append(room.place, 'frame', { type: 'questions', questions }, id)
+      settle(room, talk)
+    }
+  }
+
   function drop(talk) {
     const { session } = talk
     talk.session = null
@@ -250,11 +278,18 @@ export function create(context) {
   function onFrame(room, talk, session, frame) {
     if (talk.session !== session) return
     const { id, name } = room.project
+    if (frame.type === 'questions' && frame.runs) {
+      // One report at a time: a later one must not be overtaken.
+      inOrder(room, () => placeQuestions(room, talk.id, frame.runs)).catch(() => { /* The room was closed. */ })
+      return
+    }
     // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
     journal.append(room.place, 'frame', frame.type === 'answer' && frame.error && talk.interrupted ? { ...frame, stopped: true } : frame, talk.id)
     switch (frame.type) {
       case 'ready':
         room.ready = frame
+        // It empties what the client shows: the next report puts the questions back.
+        Object.assign(talk, { asked: undefined, questions: false })
         break
       case 'start':
         talk.turn = true
@@ -285,7 +320,7 @@ export function create(context) {
         }
         if (frame.failure?.kind === 'auth') {
           session.account = frame.failure.account
-          journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: { id, name } } })
+          journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: { id, name } } }, talk.id)
         }
         break
       case 'questions':
@@ -294,6 +329,7 @@ export function create(context) {
         talk.seen = false
         break
       case 'run':
+        session.run = frame.state
         talk.locked = frame.state === 'working'
         talk.status = runLine(frame)
         break
@@ -390,7 +426,8 @@ export function create(context) {
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
     if (talk.session !== session) throw new Error('The room was closed.')
-    const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl }
+    const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl,
+      [PROJECT_ENV.conversation]: talk.id }
     const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
     const launcher = projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns })
     await launcher?.ensure(provider)
@@ -399,7 +436,8 @@ export function create(context) {
     session.engine = await openChat({
       targetRoot: session.folder, project: root, env: roomEnv, provider, access: values['permission-mode'],
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model'],
+      // The room places the questions of work runs (HYPER-39).
+      language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model', 'runs'],
       modelChoice: () => ownerModels.turn(talk.key), emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,
@@ -465,6 +503,31 @@ export function create(context) {
     return taken ? { ok: true, ...now } : { ok: false, state: now.state, status: session.notice ?? now.status }
   }
 
+  // Something goes into the conversation. From an external session it marks the conversation and its room, and into a
+  // marked conversation it marks the room again, whoever sends it (HYPER-33). A mark that is not stored stops it.
+  function markFor(room, talk, external = false) {
+    const { rights } = context.services
+    if (external) rights?.markExternal(room.project.id, talk.id)
+    else rights?.remark(room.project.id, talk.id)
+  }
+
+  // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
+  // something in it works.
+  async function endMark(room) {
+    const { id, root } = room.project, { rights } = context.services
+    if (!rights?.isExternal(id)) return
+    const store = await (deps.openConversation ?? openConversation)(root), stored = new Set()
+    for (const conversation of rights.commanded(id)) if (await store.runs(conversation)) stored.add(conversation)
+    const { conversations: tabs } = await conversations.list(room.place, { open: true })
+    rights.endExternal(id, conversation => {
+      const talk = room.talks.get(conversation)
+      if (tabs.some(tab => tab.id === conversation) || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
+      if (talk?.session && !talk.session.engine) return false
+      // A stored run works until its engine says that it ended. It stays stored until the coordinator has heard of it.
+      return !stored.has(conversation) || talk?.session?.run === 'ended'
+    })
+  }
+
   return {
     async list() {
       return (await projects()).map(({ id, name }) => ({ id, name, ...roomView(id) }))
@@ -475,20 +538,26 @@ export function create(context) {
       const room = await roomOf(id), talk = await target(room, conversation)
       const free = () => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
       if (!free()) return { ok: false, ...view(room, talk) }
+      markFor(room, talk)
       conversations.used(room.place, talk.id)
       const session = await open(room, talk, true)
       // Opening can show a question. A run that still works shows when the engine refuses.
       if (!free()) return { ok: false, ...view(room, talk) }
+      markFor(room, talk)
       return deliver(room, talk, session, { type: 'send', text })
     },
-    async receive(id, body) {
+    async receive(id, body, { external = false } = {}) {
       const { conversation, ...frame } = body ?? {}
       if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
       const room = await roomOf(id), talk = await target(room, conversation)
       // A closed conversation is a tab again before its engine opens.
       const works = MESSAGE_FRAMES.includes(frame.type)
+      const mark = () => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
+      mark()
       if (works) conversations.used(room.place, talk.id)
       const session = await open(room, talk, works)
+      // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
+      mark()
       // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
       if (frame.type === 'send' && !busy(talk)) {
         const { ok, ...now } = await deliver(room, talk, session, frame)
@@ -501,12 +570,13 @@ export function create(context) {
       return view(room, talk)
     },
     // A new, empty conversation beside the others, or the open empty one (HYPER-27). Its first message opens an engine.
-    // One from an external session marks the room (HYPER-33). None ends the mark here: the marked conversation goes on.
+    // One from an external session is marked, and one from a trusted device can end the mark of the room (HYPER-33).
     async newConversation(id, { external = false } = {}) {
       const room = await roomOf(id)
       // Marked before the change, so a failure in between leaves the mark on.
       if (external) context.services.rights?.markExternal(id)
       const record = await inOrder(room, () => conversations.create(room.place))
+      if (external) context.services.rights?.markExternal(id, record.id)
       const talk = room.talks.get(record.id)
       // An engine that opened without a message keeps the tool of that time. The message opens one with the settings of now.
       if (talk?.session?.engine && !busy(talk) && stateOf(room, talk) === 'idle') drop(talk)
@@ -514,6 +584,8 @@ export function create(context) {
       // `ready` would hide its questions.
       if (!talk?.session) journal.append(room.place, 'frame', { ...room.ready, conversation: record.id }, record.id)
       journal.append(room.place, 'frame', { type: 'history', messages: [] }, record.id)
+      // The conversation is there. A mark that cannot be ended now stays.
+      if (!external) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
       return record
     },
     // The model the owner chose for the coordinator of a conversation (HYPER-38): { tool, model, models }.

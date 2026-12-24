@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { readLimits } from '../src/provider-limits.mjs'
 import { runWorkCLI } from '../src/work-cli.mjs'
 import path from 'node:path'
@@ -212,4 +212,49 @@ test('after a usage limit the next account of the tool takes the same model', as
   assert.deepEqual(calls.map(call => call.route), [['claude', 'sonnet', 'low'], ['claude', 'sonnet', 'low']])
   assert.equal(result.earlier.error, 'limit reached')
   assert.deepEqual((await readLimits(path.join(options.targetRoot, '.git/gusta/v1'))).entries.map(entry => entry.account), ['default'])
+})
+
+test('a scout names what changed in the checkout while it ran and reverts nothing', async t => {
+  const { options, deps } = await repeats(t, [])
+  const root = options.targetRoot, file = name => path.join(root, name)
+  const read = async (...args) => (await git(root, ...args)).stdout.trim()
+  const during = (change, extra = {}) => workScout({ ...options, ...extra }, { ...deps, execute: async () => { await change(); return { summary: 'found', proposals: [] } } })
+  await writeFile(file('shared.txt'), 'changed before\n')
+  assert.equal((await during(async () => {})).checkoutChanged, undefined)
+
+  // Already changed before the run: the same status, other contents.
+  const head = await read('rev-parse', 'HEAD')
+  const edited = (await during(() => writeFile(file('shared.txt'), 'changed again\n'))).checkoutChanged
+  assert.deepEqual([edited.head, edited.paths, edited.branch], [{ before: head, after: head }, ['shared.txt'], undefined])
+  assert.match(edited.note, /checkout이 바뀌었습니다/)
+  assert.equal(await readFile(file('shared.txt'), 'utf8'), 'changed again\n')
+
+  // Only the index moves.
+  assert.deepEqual((await during(() => git(root, 'add', 'shared.txt'))).checkoutChanged.paths, ['shared.txt'])
+
+  const committed = (await during(() => git(root, 'commit', '-qm', 'during'))).checkoutChanged
+  const after = await read('rev-parse', 'HEAD')
+  assert.deepEqual([committed.head, committed.paths], [{ before: head, after }, ['shared.txt']])
+
+  const switched = (await during(() => git(root, 'checkout', '-q', '-b', 'other'))).checkoutChanged
+  assert.deepEqual([switched.branch, switched.paths], [{ before: 'trunk', after: 'other' }, []])
+  assert.equal(await read('symbolic-ref', '--short', 'HEAD'), 'other')
+
+  const many = (await during(async () => { for (let i = 0; i < 25; i++) await writeFile(file(`new-${i}`), 'x') })).checkoutChanged
+  assert.deepEqual([many.paths.length, many.pathCount], [20, 25])
+
+  // A slot carries it, a failed one too; a single failed scout says it in its details.
+  const fail = name => async () => { await writeFile(file(name), 'x'); throw new Error('boom') }
+  const { slots: [ok] } = await during(() => writeFile(file('in-slot'), 'x'), { providers: 'claude' })
+  assert.deepEqual([ok.ok, ok.checkoutChanged.paths], [true, ['in-slot']])
+  const { slots: [failed] } = await workScout({ ...options, providers: 'claude' }, { ...deps, execute: fail('failed-slot') })
+  assert.deepEqual([failed.ok, failed.checkoutChanged.paths], [false, ['failed-slot']])
+  await assert.rejects(workScout({ ...options, provider: 'claude' }, { ...deps, execute: fail('failed-one') }), error => error.details.some(line => line.includes('failed-one')))
+})
+
+test('a scout in a folder without Git answers as before', async t => {
+  const { options, deps } = await repeats(t, [])
+  await rm(path.join(options.targetRoot, '.git'), { recursive: true, force: true })
+  const result = await workScout(options, { ...deps, execute: async () => { await writeFile(path.join(options.targetRoot, 'new'), 'x'); return { summary: 'found', proposals: [] } } })
+  assert.deepEqual([result.ok, result.checkoutChanged], [true, undefined])
 })

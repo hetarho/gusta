@@ -59,7 +59,20 @@ if (agy) {
 } else if (args.includes('--json-schema')) {
   send({type:'result', subtype:'success', is_error:false, structured_output:{summary:'claude report', proposals:[]}})
 } else if (prompt.endsWith('wait')) setInterval(()=>{}, 1000)
-else if (args.includes('--print')) {
+else if (args.includes('--print') && prompt.endsWith('in background')) {
+  // The session answers, stays open for its background task, reads one more line and ends with its input.
+  const tasks = list => send({type:'system', subtype:'background_tasks_changed', tasks:list})
+  const result = text => send({type:'result', subtype:'success', session_id:'example-session', result:text})
+  tasks([{task_id:'task-1', task_type:'local_bash'}])
+  result('Started.')
+  const content = ${claudeLine}
+  send({type:'user', isReplay:true, message:{role:'user', content}})
+  result('Read: ' + content[0].text)
+  tasks([])
+  send({type:'system', subtype:'init', model:'test'})
+  result('Finished.')
+  fs.readFileSync(0)
+} else if (args.includes('--print')) {
   send({type:'stream_event',event:{type:'content_block_start',content_block:{type:'tool_use',name:'Read',input:{file_path:'/private tool input'}}}})
   send({type:'user',message:{content:[{type:'tool_result',content:'private tool output'}]}})
   send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text: prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60cho' : 'partial'}}})

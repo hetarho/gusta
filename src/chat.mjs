@@ -60,7 +60,7 @@ function runningNote({ tag, works, status, unreadable }, guard) {
 // `whole`: an answer is shown at its full length too.
 export function createChat({ root, project = root, whole = false, provider, env, coordinator, coordinatorForTurn, currentRoute, inlinePreview = true, language = 'en', conversation }) {
   let pending, last, exchange, cachedTurn, evidence
-  // The ordinary turn that works, if any: what a passed message needs, and those the session has read.
+  // The ordinary turn that works, if any: `guard` once its session takes messages, and those the session has read.
   let taking
   // The accepted message of a turn that has no answer yet, with the passed ones its session read.
   let unanswered
@@ -70,7 +70,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     last = visible(text, t)
     return last
   }
-  async function ask(request, shared, signal, yammy = false, images = [], running) {
+  async function ask(request, shared, signal, yammy = false, images = [], running, onReady) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
     const guard = await agentGuard([project, root], env)
     guard(request)
@@ -107,7 +107,10 @@ export function createChat({ root, project = root, whole = false, provider, env,
     let text
     try {
       const answering = yammy ? coordinator.askYammy(sent, signal, history) : coordinator.ask(sent, shared, signal, history, images)
-      taking?.open(guard)
+      if (taking) {
+        taking.guard = guard
+        onReady?.()
+      }
       text = await answering
       guard(text)
       guard(clean(text))
@@ -134,21 +137,14 @@ export function createChat({ root, project = root, whole = false, provider, env,
   }
 
   const savedRequest = (input, read = []) => [typedText(spoken(input)), ...read].join('\n\n')
-  function openTurn() {
-    let open
-    const ready = new Promise(resolve => { open = resolve })
-    return { ready, open, read: [] }
-  }
-  // Hands a message to the session that is answering (ARCH-13). Resolves true when the turn takes it, and
-  // `onRead` is called when the session has read it. false: the caller keeps the message for the next turn.
-  // Rejects, as a turn does, when the message holds a secret.
-  async function pass(text, onRead) {
+  // Hands a message to the session that is answering (ARCH-13). Returns true when the turn takes it, and
+  // `onRead` is called when the session has read it. false: the caller keeps the message, for `onReady` of
+  // this turn or for the next turn. Throws, as a turn does, when the message holds a secret.
+  function pass(text, onRead) {
     const turn = taking, message = typedText(text)
-    if (!turn || !message || message.startsWith('/')) return false
-    const guard = await turn.ready
-    if (!guard || turn !== taking) return false
-    guard(message)
-    guard(clean(message))
+    if (!turn?.guard || !message || message.startsWith('/')) return false
+    turn.guard(message)
+    turn.guard(clean(message))
     return coordinator.pass?.(message, () => {
       turn.read.push(typedText(spoken(message)))
       onRead?.()
@@ -156,8 +152,8 @@ export function createChat({ root, project = root, whole = false, provider, env,
   }
 
   // Images go only with a message to the coordinator, never with a command.
-  // `running` goes with this one message and is not kept.
-  async function turn(line, signal, expectedDecision, images = [], running) {
+  // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.
+  async function turn(line, signal, expectedDecision, images = [], running, onReady) {
     exchange = unanswered = undefined
     const input = typedText(line)
     if (!input) return ''
@@ -212,12 +208,11 @@ export function createChat({ root, project = root, whole = false, provider, env,
     if (!signal?.aborted) last = undefined
     const request = share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input
     // A command takes no message. /share is one of them: its turn is not saved, so a passed message would be lost.
-    const working = taking = input.startsWith('/') ? undefined : openTurn()
+    const working = taking = input.startsWith('/') ? undefined : { read: [] }
     let intent
     try {
-      intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy, images, running)
+      intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy, images, running, onReady)
     } finally {
-      working?.open(null)
       taking = undefined
     }
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision

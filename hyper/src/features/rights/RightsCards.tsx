@@ -1,16 +1,39 @@
 import { useState } from 'react';
 import { automatic, WORDS_LENGTH, type RightsAnswer, type RightsRequest } from '../../api/rights';
 import type { Answer } from '../../api/accounts';
+import type { Message } from '../../chat/reduce';
 import { t, type Language } from '../../i18n/strings';
 import { kindName } from './kinds';
 import { PendingButton } from '../../ui/PendingButton';
 
 export type AnswerRights = (project: string, id: string, answer: RightsAnswer, words?: string) => Promise<Answer>;
 
-const outcomes = { allowed: 'rightsAllowed', refused: 'rightsRefused', done: 'rightsDone', failed: 'rightsFailed' } as const;
+const outcomes = { allowed: 'rightsAllowed', refused: 'rightsRefused', done: 'rightsDone', failed: 'rightsFailed', interrupted: 'rightsInterrupted' } as const;
 
-function Card({ lang, request, online, answer }: {
-  lang: Language; request: RightsRequest; online: boolean; answer?: AnswerRights;
+/** A request that still needs the owner or the administrator. */
+const unfinished = ({ state }: RightsRequest) => state === 'waiting' || state === 'allowed';
+
+// The room hears an end as `Rights request <id> (<kind>): <state>` (src/hyper-request-cli.mjs). Only the id is read.
+const END = /^Rights request (\S+) \(/;
+
+/** The finished requests whose end a shown message tells, by the place of the first message that tells it. */
+export function toldEnds(messages: Message[], finished: RightsRequest[]) {
+  const left = new Map(finished.map((request) => [request.id, request]));
+  const ends = new Map<number, RightsRequest>();
+  messages.forEach(({ who, text }, index) => {
+    const id = who === 'user' ? END.exec(text)?.[1] : undefined;
+    const request = id === undefined ? undefined : left.get(id);
+    if (request && left.delete(request.id)) ends.set(index, request);
+  });
+  return ends;
+}
+
+/** The finished requests the owner was asked about. Their cards stand in the conversation. */
+export const finishedRequests = (requests: RightsRequest[]) =>
+  requests.filter((request) => !automatic(request) && !unfinished(request));
+
+export function RightsCard({ lang, request, online, answer, className = '' }: {
+  lang: Language; request: RightsRequest; online: boolean; answer?: AnswerRights; className?: string;
 }) {
   const { id, project, kind, reason, state } = request;
   const [words, setWords] = useState('');
@@ -18,7 +41,7 @@ function Card({ lang, request, online, answer }: {
   const [sent, setSent] = useState<RightsAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const disabled = !online || sent !== null;
-  const detail = state === 'refused' ? request.words : state === 'done' || state === 'failed' ? request.result : '';
+  const detail = state === 'refused' ? request.words : state === 'waiting' || state === 'allowed' ? '' : request.result;
 
   async function send(choice: RightsAnswer) {
     if (!answer) return;
@@ -31,7 +54,7 @@ function Card({ lang, request, online, answer }: {
   }
 
   return (
-    <section className="chat-card rights-card" aria-label={`${t(lang, 'rightsRequest')} · ${kindName(lang, kind)}`}>
+    <section className={`chat-card rights-card ${className}`} aria-label={`${t(lang, 'rightsRequest')} · ${kindName(lang, kind)}`}>
       <p><strong>{t(lang, 'rightsRequest')}</strong> <span className="code-chip">{kindName(lang, kind)}</span></p>
       <p className="approval-preview">{reason}</p>
       {state === 'waiting' && !answer ? <p role="status">{t(lang, 'rightsTrustedDevice')}</p> : state === 'waiting' ? (
@@ -60,10 +83,10 @@ function Card({ lang, request, online, answer }: {
   );
 }
 
-/** Every request the server keeps that the owner was asked about, newest last. Without `answer` a card only shows. */
+/** The unfinished requests the owner was asked about, newest last. Without `answer` a card only shows. */
 export function RightsCards({ lang, requests, online, answer }: {
   lang: Language; requests: RightsRequest[]; online: boolean; answer?: AnswerRights;
 }) {
-  return requests.filter((request) => !automatic(request)).map((request) =>
-    <Card key={request.id} lang={lang} request={request} online={online} answer={answer} />);
+  return requests.filter((request) => !automatic(request) && unfinished(request)).map((request) =>
+    <RightsCard key={request.id} lang={lang} request={request} online={online} answer={answer} />);
 }

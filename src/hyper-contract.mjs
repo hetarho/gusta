@@ -30,8 +30,9 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
  * @property {(id: string, text: string, conversation?: string) => Promise<{ok: boolean, state: RoomState, status: string}>} send
  *   a hand-over. Refuses while that conversation works or needs an answer, and answers its state.
- * @property {(id: string, frame: object) => Promise<{state: RoomState, status: string}>} receive takes a client frame with
- *   its `conversation` and answers the state of that conversation
+ * @property {(id: string, frame: object, options?: {external?: boolean}) => Promise<{state: RoomState, status: string}>} receive
+ *   takes a client frame with its `conversation` and answers the state of that conversation. `external`: a command of an
+ *   external session, which marks the conversation and the room (HYPER-33)
  * @property {(id: string, options?: {external?: boolean}) => Promise<ConversationRecord>} newConversation
  * @property {(id: string, name: string, on: boolean, conversation?: string) => Promise<void>} flag something waits for the
  *   owner outside the engine
@@ -141,11 +142,17 @@ import { fileURLToPath } from 'node:url'
 const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 
 export const CONTRACT = JSON.parse(readFileSync(new URL('./hyper-contract.json', import.meta.url), 'utf8'))
+// The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).
+export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupted'])
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 export const LOCAL_TOKEN_HEADER = 'x-gusta-local'
 export const PROJECT_TOKEN_HEADER = 'x-gusta-project'
 // What a project session finds in its environment to reach its own project channel.
-export const PROJECT_ENV = { token: 'GUSTA_HYPER_PROJECT_TOKEN', control: 'GUSTA_HYPER_CONTROL', project: 'GUSTA_HYPER_PROJECT' }
+export const PROJECT_ENV = { token: 'GUSTA_HYPER_PROJECT_TOKEN', control: 'GUSTA_HYPER_CONTROL', project: 'GUSTA_HYPER_PROJECT',
+  conversation: 'GUSTA_HYPER_CONVERSATION' }
+// The id of the conversation a session works for, or undefined. A project session can set it: it only places something
+// and gives no right (ARCH-18).
+export const conversationOfEnv = env => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(env[PROJECT_ENV.conversation] ?? '') ? env[PROJECT_ENV.conversation] : undefined
 // Holds one of CONTRACT.instances.
 export const INSTANCE_ENV = 'GUSTA_HYPER_INSTANCE'
 

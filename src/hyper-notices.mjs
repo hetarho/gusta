@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
+import { projectAccess } from './hyper-users.mjs'
+import { findWorkspace } from './hyper-workspaces.mjs'
 
 export const NOTICE = { summaryChars: 240, signInCheckMs: 10 * 60_000 }
 
@@ -23,9 +25,22 @@ const rightsText = ({ kind, reason }) => summary(`${kind}: ${reason.trim().split
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 
+// The newest report in the folder's own `spec/reports/`. Exported for the call as the project user.
+export async function latestReport(folder, files = fs) {
+  const dir = path.join(folder, 'spec', 'reports')
+  try {
+    const names = (await files.readdir(dir)).filter(name => name.endsWith('.md'))
+    const stats = await Promise.all(names.map(async name => ({ name, stat: await files.stat(path.join(dir, name)) })))
+    stats.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs || b.name.localeCompare(a.name))
+    return stats[0] ? `spec/reports/${stats[0].name}` : undefined
+  } catch { return undefined }
+}
+
 export function create(context) {
   const { journal, services } = context
   const files = context.deps?.fs ?? fs
+  const workspaces = { findWorkspace, ...context.deps?.workspaces }
+  const access = () => (context.deps?.projectAccess ?? projectAccess)({ env: context.env })
   const states = new Map()
   // Accounts whose sign-in notice still stands, by tool and label. `id` and `at` are those of the last rejection.
   const rejected = new Map()
@@ -35,6 +50,13 @@ export function create(context) {
   const endedBy = ({ signedIn, removed }) => removed ? accountOf({ tool: removed.tool, account: removed.label })
     : signedIn && signedIn.after === undefined ? accountOf(signedIn) : null
   const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, ended: new Set() })
+  // Each conversation of a room has its own (HYPER-39). An earlier version named none in its events: it had the one in
+  // the project folder.
+  function stateOf({ stream, conversation }) {
+    const key = `${stream}/${conversation ?? services.conversations?.folder(stream) ?? ''}`
+    if (!states.has(key)) states.set(key, newState())
+    return states.get(key)
+  }
   for (const event of journal.since(0)) {
     if (event.stream === 'system' && event.kind === 'accounts') {
       const { signIn, signedIn } = event.data ?? {}
@@ -54,9 +76,7 @@ export function create(context) {
       for (const entry of rejected.values()) if (event.data.at === entry.at && event.data.summary === signInText(entry)) entry.told = true
     }
     if (event.stream.startsWith('room:') && event.kind === 'frame') {
-      const id = event.stream.slice(5)
-      const state = states.get(id) ?? newState()
-      states.set(id, state)
+      const state = stateOf(event)
       const frame = event.data ?? {}
       if (frame.type === 'run') {
         state.run = frame.state
@@ -72,23 +92,36 @@ export function create(context) {
   let queue = Promise.resolve()
   let disposed = false
 
-  async function report(project) {
+  // In the workspace of the conversation first, where its run wrote (HYPER-41), then in the project folder.
+  async function report(project, conversation) {
     if (!project?.root) return undefined
-    const dir = path.join(project.root, 'spec', 'reports')
-    try {
-      const names = (await files.readdir(dir)).filter(name => name.endsWith('.md'))
-      const stats = await Promise.all(names.map(async name => ({ name, stat: await files.stat(path.join(dir, name)) })))
-      stats.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs || b.name.localeCompare(a.name))
-      return stats[0] ? `spec/reports/${stats[0].name}` : undefined
-    } catch { return undefined }
+    if (conversation) {
+      try {
+        const folder = (await workspaces.findWorkspace(project.root, conversation))?.folder
+        if (folder) {
+          // Git of the project named this folder, so the server's own rights do not open it.
+          const users = await access()
+          const found = await (users ? users.invoke('./hyper-notices.mjs', 'latestReport', folder) : latestReport(folder, files))
+          if (found) return found
+        }
+      } catch { /* The project folder is looked at all the same. */ }
+    }
+    return latestReport(project.root, files)
+  }
+
+  // What a notice says of the conversation it comes from: its id and the title its lists show, '' when that is unread.
+  async function about(project, id) {
+    if (!project?.id || !id) return {}
+    const listed = await services.conversations?.list(`room:${project.id}`, { limit: Infinity }).catch(() => null)
+    return { conversation: { id, title: listed?.conversations.find(entry => entry.id === id)?.title ?? '' } }
   }
 
   // `alert` marks what a device is notified of (HYPER-34). A notice without it stays in the lobby only.
-  async function post(project, kind, text, at, { alert, ended = false, failed = false, accounts = false } = {}) {
+  async function post(project, kind, text, at, { conversation, alert, ended = false, failed = false, accounts = false } = {}) {
     const id = project?.id
     const links = { room: roomLink(id), ...(accounts && { accounts }) }
     if (ended) {
-      const found = await report(project)
+      const found = await report(project, conversation)
       if (found) links.report = found
     }
     if (id && !failed && services.previews) {
@@ -96,7 +129,7 @@ export function create(context) {
       const urls = previews.map(preview => preview.url).filter(Boolean)
       if (urls.length) links.previews = urls
     }
-    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, kind, summary: summary(text), links, at, ...(alert && { alert }) })
+    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: summary(text), links, at, ...(alert && { alert }) })
   }
 
   function endRejection({ tool, account, id }) {
@@ -121,7 +154,7 @@ export function create(context) {
       if (event.kind === 'accounts') rejected.delete(endedBy(data))
       if (event.kind === 'accounts' && data.switch) {
         const { project, tool, from, to } = data.switch
-        await post(project, 'account-switch', `${tool}: ${label(from)} → ${label(to)}`, event.at)
+        await post(project, 'account-switch', `${tool}: ${label(from)} → ${label(to)}`, event.at, { conversation: event.conversation })
       } else if (event.kind === 'accounts' && data.signIn) {
         const { project, tool, account } = data.signIn
         const key = accountOf(data.signIn), standing = rejected.get(key)
@@ -129,7 +162,7 @@ export function create(context) {
         if (standing && services.accounts && !await signedInAgain(standing)) return void Object.assign(standing, { id: event.id, at: event.at })
         const entry = { tool, account: label(account), id: event.id, at: event.at, signedOut: false }
         // Kept only once the notice is out: after a failed post the next rejection posts it.
-        await post(project, 'sign-in', signInText(entry), event.at, { accounts: true })
+        await post(project, 'sign-in', signInText(entry), event.at, { accounts: true, conversation: event.conversation })
         rejected.set(key, entry)
         if (services.accounts) await signedInAgain(entry)
       } else if (event.kind === 'previews' && data.failed) {
@@ -145,13 +178,12 @@ export function create(context) {
       // An always-allowed request never waits.
       if (event.data?.state !== 'waiting') return
       const project = await services.projects?.find(id)
-      if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, kind: 'rights', summary: rightsText(event.data), links: { room: roomLink(id) }, at: event.at, alert: 'rights' })
+      if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, ...await about(project, event.conversation), kind: 'rights', summary: rightsText(event.data), links: { room: roomLink(id) }, at: event.at, alert: 'rights' })
       return
     }
     if (event.kind !== 'frame') return
     const frame = event.data ?? {}
-    const state = states.get(id) ?? newState()
-    states.set(id, state)
+    const state = stateOf(event)
     if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }
     let kind, text, alert, ended = false
     if (frame.type === 'answer') {
@@ -190,7 +222,7 @@ export function create(context) {
       kind = 'stopped'; text = frame.text
     } else return
     const project = await services.projects?.find(id)
-    if (project) await post(project, kind, text, event.at, { alert, ended })
+    if (project) await post(project, kind, text, event.at, { conversation: event.conversation, alert, ended })
   }
   const enqueue = task => { queue = queue.then(task).catch(error => { process.emitWarning(`Notice processing failed: ${error.message}`) }) }
   const unsubscribe = journal.subscribe(event => enqueue(() => handle(event)))

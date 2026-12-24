@@ -172,6 +172,12 @@ test('chat is scoped to its working directory, is not recursive and binds each a
   assert.equal(setup.events.at(-2).text, 'after it')
   await session.receive({ type: 'send', text: '/stop sample' })
   assert.notEqual(setup.events.at(-1).approval.id, approval.id)
+  // While the proposal is open a message waits, and it can be withdrawn.
+  const open = setup.events.length
+  await session.receive({ type: 'send', text: 'during it' })
+  const { id: held } = setup.events.at(-1)
+  await session.receive({ type: 'withdraw', id: held })
+  assert.deepEqual(setup.events.splice(open), [{ type: 'waiting', id: held, text: 'during it' }, { type: 'waiting', id: held, withdrawn: true }])
   await session.receive({ type: 'decision', id: approval.id, approve: true })
   assert.ok((await workRunStatus(group)).running)
   const { id } = setup.events.at(-1).approval
@@ -1706,4 +1712,107 @@ test('a conversation of a project runs its coordinator in another folder', async
   await open(conversation, { targetRoot: side, project: root })
   await until(() => run.queries.length)
   assert.equal(run.queries[0].tag, 'run01')
+})
+
+const step = ({ type, text, ...rest }) => [type, text ?? Object.keys(rest).find(key => rest[key] === true)]
+
+test('messages sent while a turn starts wait only until its session is ready, then pass in the order sent', async t => {
+  const { events, run, open, until, prompts } = await reportingChat(t)
+  const session = await open('new', PASSING)
+  await session.send('open a run')
+  let ready
+  const reading = new Promise(resolve => { ready = resolve })
+  run.reading = () => reading
+  const from = events.length
+  const turn = session.send('read on')
+  for (const text of ['first', 'dropped', 'second']) await session.send(text)
+  const [first, dropped, second] = moved(events)
+  await session.receive({ type: 'withdraw', id: dropped.id })
+  assert.equal((await prompts()).length, 1, 'the session has not started')
+  ready()
+  await until(() => events.filter(event => event.read).length === 2)
+  await session.send('third')
+  const of = id => moved(events).filter(event => event.id === id).map(step)
+  for (const { id, text } of [first, second]) assert.deepEqual(of(id), [['waiting', text], ['waiting', 'withdrawn'], ['passed', text], ['passed', 'read']])
+  assert.deepEqual(of(dropped.id), [['waiting', 'dropped'], ['waiting', 'withdrawn']])
+  assert.deepEqual(moved(events).filter(event => event.type === 'passed' && event.text).map(event => event.text), ['first', 'second', 'third'])
+  // A message too long for the turn holds those behind it only while it waits.
+  await session.send('x'.repeat(23970))
+  const long = moved(events).at(-1)
+  await session.send('behind')
+  assert.deepEqual(step(moved(events).findLast(event => event.text)), ['waiting', 'behind'])
+  await session.receive({ type: 'withdraw', id: long.id })
+  assert.deepEqual(step(moved(events).findLast(event => event.text)), ['passed', 'behind'])
+  await session.send('last')
+  await turn
+  assert.equal(events.slice(from).filter(event => event.type === 'answer').length, 1)
+  assert.equal((await prompts()).length, 2)
+  assert.deepEqual(saved(events), ['open a run', ['read on', 'first', 'second', 'third', 'behind', 'last'].join('\n\n')])
+})
+
+test('a message sent while a turn closes starts the next turn without another message', async t => {
+  const { events, open, prompts } = await reportingChat(t)
+  let late
+  const session = await open('new', { ...PASSING, emit: event => {
+    events.push(event)
+    // The answer is saved, and the turn has not ended.
+    if (event.type === 'history' && event.updated) late ??= session.send('late')
+  } })
+  await session.send('before')
+  await late
+  assert.deepEqual(events.filter(event => event.type === 'start').map(event => event.text), ['before', 'late'])
+  assert.equal(moved(events).at(-1).delivered, true)
+  assert.equal((await prompts()).length, 2)
+  assert.deepEqual(saved(events), ['before', 'late'])
+})
+
+test('a waiting message starts its turn before the first status of a new run is read', async t => {
+  const { events, run, open, until, prompts, release } = await reportingChat(t)
+  const session = await open()
+  let ready
+  const reading = new Promise(resolve => { ready = resolve })
+  run.reading = () => reading
+  const turn = session.send('open a run until released')
+  await until(() => events.some(event => event.type === 'plan'))
+  await session.send('and this')
+  await release()
+  await until(() => events.some(event => event.type === 'start' && event.text === 'and this'))
+  assert.equal(events.filter(event => event.type === 'run').length, 0)
+  ready()
+  await turn
+  assert.match((await prompts())[1], RUNNING)
+})
+
+test('a message of a turn that ends before its session starts waits again and is the next turn', async t => {
+  const { events, open, prompts } = await reportingChat(t)
+  const session = await open('new', { ...PASSING, emit: event => {
+    events.push(event)
+    // Taken by the session's input, while its process does not run yet.
+    if (event.type === 'passed' && event.text) session.receive({ type: 'interrupt' })
+  } })
+  await Promise.all([session.send('read on'), session.send('early')])
+  assert.deepEqual(moved(events).map(step), [['waiting', 'early'], ['waiting', 'withdrawn'], ['passed', 'early'],
+    ['passed', 'returned'], ['waiting', 'early'], ['waiting', 'delivered']])
+  assert.equal(new Set(moved(events).map(event => event.id)).size, 1)
+  assert.equal((await prompts()).length, 1)
+  assert.deepEqual(saved(events), ['early'])
+  session.dispose()
+
+  // The turn fails before it has a session at all.
+  events.length = 0
+  let choices = 0
+  const failing = await open('new', { ...PASSING, modelChoice: async () => { if (!choices++) throw new Error('unreadable choice'); return {} } })
+  await Promise.all([failing.send('read on'), failing.send('early')])
+  assert.deepEqual(moved(events).map(step), [['waiting', 'early'], ['waiting', 'delivered']])
+  assert.deepEqual(events.filter(event => event.type === 'answer').map(event => event.error), [true, false])
+})
+
+test('a message waits for the end of the turn when the tool takes no input', async t => {
+  const setup = await project(t)
+  const { env } = await fakeCoordinator(setup.targetRoot, 'codex')
+  const session = await editorChat({ ...setup, env, provider: 'codex', ...PASSING })
+  t.after(() => session.dispose())
+  await Promise.all(['one', 'two'].map(text => session.receive({ type: 'send', text })))
+  assert.deepEqual(moved(setup.events).map(step), [['waiting', 'two'], ['waiting', 'delivered']])
+  assert.deepEqual(saved(setup.events), ['one', 'two'])
 })

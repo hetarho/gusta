@@ -259,3 +259,55 @@ test('question watcher sends an empty first snapshot only once', async t => {
   assert.deepEqual(values, [null])
   dispose()
 })
+
+test('a run keeps the conversation that started it, and the watcher names it with its questions', async t => {
+  const setup = await fixture(t)
+  const { root } = setup
+  for (const [id, file] of [['T001', 'T001.first.md'], ['T002', 'T002.second.md'], ['T003', 'T003.after.md']]) {
+    const document = path.join(root, 'spec/tasks', file)
+    await writeFile(document, (await readFile(document, 'utf8')).replace(/(dep:\S+)/, `$1 | touches:${id}.txt`))
+  }
+  await commit(root)
+  const conversation = '11111111-2222-3333-4444-555555555555'
+  // As the coordinator's session does it, through the CLI.
+  await execute(process.execPath, [cli, 'work', 'start', 'asked','--verify', 'node -v'], { cwd: root, env: { ...process.env, GUSTA_HYPER_CONVERSATION: conversation } })
+  await startWork({ ...setup, name: 'forged', env: { GUSTA_HYPER_CONVERSATION: '../' + conversation } })
+  await startWork({ ...setup, name: 'plain', env: {} })
+  const workspace = await inspectWorkspace(setup)
+  const record = async () => JSON.parse(await readFile(path.join(runtimeRoot(workspace), 'state.json'), 'utf8')).groups
+  const groups = await record()
+  assert.equal(groups.asked.conversation, conversation)
+  assert.deepEqual([Object.hasOwn(groups.forged, 'conversation'), Object.hasOwn(groups.plain, 'conversation')], [false, false])
+
+  const decisionFile = path.join(setup.temporary, 'question.json')
+  await writeFile(decisionFile, JSON.stringify({ question: 'Which?', options: ['a', 'b'], recommendation: 'a' }))
+  const ask = async (work, task) => {
+    const attempt = await claimWork({ ...setup, work, task, owner: 'planner' })
+    await updateWork({ ...setup, attempt: attempt.id, status: 'blocked', reason: 'choose', decisionFile })
+  }
+  await ask('asked', 'T001')
+  await ask('plain', 'T002')
+  const watched = async byRun => {
+    const reports = []
+    let poll
+    const dispose = watchQuestions(workspace, (...report) => reports.push(report), { byRun, watch(file, options, listener) { poll = listener }, unwatch() {} })
+    await poll()
+    return { reports, poll, dispose }
+  }
+  const whole = await watched(false), placed = await watched(true)
+  const total = { count: 2, work: 'asked' }
+  assert.deepEqual(whole.reports, [[total, []]])
+  assert.deepEqual(placed.reports, [[total, [{ work: 'asked', conversation, count: 1 }, { work: 'plain', conversation: null, count: 1 }]]])
+
+  // The count and the oldest run stay, and another run asks: only a caller that places questions hears of it.
+  await transaction(runtimeRoot(workspace), state => {
+    const entry = Object.values(state.attempts).find(entry => entry.group === 'plain')
+    entry.group = 'forged'
+  })
+  await whole.poll()
+  await placed.poll()
+  assert.equal(whole.reports.length, 1)
+  assert.deepEqual(placed.reports.at(-1), [total, [{ work: 'asked', conversation, count: 1 }, { work: 'forged', conversation: null, count: 1 }]])
+  whole.dispose()
+  placed.dispose()
+})

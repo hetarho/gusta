@@ -214,6 +214,100 @@ test('a sign-in from the accounts view or a removal ends the standing sign-in no
   await service.dispose()
 })
 
+const FIRST = '11111111-1111-4111-8111-111111111111', SECOND = '22222222-2222-4222-8222-222222222222'
+
+// Two conversations of one room. `folder` is the one that works in the project folder.
+function twoConversations({ files, workspaces } = {}) {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data, conversation) { const event = { id: events.length + 1, at: 'now', stream, kind, data, ...(conversation && { conversation }) }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const project = { id: 'a', name: 'A', root: '/project' }
+  const conversations = { list: async () => ({ conversations: [{ id: FIRST, title: 'One' }, { id: SECOND, title: 'Two' }] }), folder: () => FIRST }
+  const context = {
+    journal, services: { projects: { find: async () => project }, conversations },
+    deps: { fs: files ?? { readdir: async () => [] }, projectAccess: async () => null, workspaces: workspaces ?? { findWorkspace: async () => null } },
+  }
+  const frame = (conversation, data) => journal.append('room:a', 'frame', data, conversation)
+  return { context, journal, project, frame }
+}
+
+test('a notice names the conversation it comes from, and each conversation keeps its own states', async () => {
+  const { context, journal, project, frame } = twoConversations()
+  const service = create(context)
+  const one = { id: FIRST, title: 'One' }, two = { id: SECOND, title: 'Two' }
+  // Both turns are open at once and end together.
+  frame(FIRST, { type: 'start' }); frame(SECOND, { type: 'start' })
+  frame(FIRST, { type: 'answer', text: 'First done.' }); frame(SECOND, { type: 'answer', text: 'Second done.' })
+  frame(FIRST, { type: 'questions', questions: { count: 1, work: 'w' } }); frame(SECOND, { type: 'questions', questions: { count: 1, work: 'w' } })
+  journal.append('room:a', 'rights', { id: 'r', kind: 'other', reason: 'why', state: 'waiting' }, SECOND)
+  frame(FIRST, { type: 'run', state: 'working' }); frame(SECOND, { type: 'run', state: 'working' })
+  frame(FIRST, { type: 'run', state: 'ended', summary: 'First run.' }); frame(SECOND, { type: 'run', state: 'ended', summary: 'Second run.' })
+  journal.append('system', 'previews', { failed: { project, name: 'p', reason: 'r' } })
+  journal.append('system', 'accounts', { signIn: { tool: 't', account: 'two', project: null } })
+  const notices = (await service.list()).map(({ data }) => data)
+  assert.deepEqual(notices.map(({ kind, conversation }) => [kind, conversation]), [
+    ['done', one], ['done', two], ['question', one], ['question', two], ['rights', two], ['done', one], ['done', two],
+    ['preview-failed', undefined], ['sign-in', undefined],
+  ])
+  assert.deepEqual(notices.map(data => Object.keys(data).includes('conversation')).slice(-2), [false, false])
+  assert.equal(notices[0].summary, 'First done.', 'the title is not part of the text')
+  await service.dispose()
+})
+
+test('the states of each conversation are read back from the journal after a start', async () => {
+  const { context, frame } = twoConversations()
+  let service = create(context)
+  // An earlier version named no conversation: it had the one in the project folder.
+  frame(undefined, { type: 'run', state: 'working' })
+  frame(SECOND, { type: 'questions', questions: { count: 1, work: 'w' } })
+  frame(SECOND, { type: 'run', state: 'ended', summary: { choice: 'c' } })
+  const before = (await service.list()).at(-1).id
+  await service.dispose()
+  service = create(context)
+  frame(FIRST, { type: 'questions', questions: { count: 1, work: 'w' } })
+  frame(SECOND, { type: 'questions', questions: { count: 1, work: 'w' } })
+  frame(SECOND, { type: 'run', state: 'ended', summary: { choice: 'c' } })
+  frame(SECOND, { type: 'run', state: 'ended', summary: 'Nothing worked here.' })
+  frame(FIRST, { type: 'run', state: 'ended', summary: 'The earlier run.' })
+  assert.deepEqual((await service.list(before)).map(({ data }) => [data.kind, data.conversation.id]), [['question', FIRST], ['done', FIRST]])
+  await service.dispose()
+})
+
+test('the report of an ended run is looked up in the workspace of its conversation first', async () => {
+  const reports = { '/project/spec/reports': ['project.md'], '/workspace/spec/reports': ['workspace.md'], '/empty/spec/reports': [] }
+  const files = {
+    readdir: async dir => { if (!reports[dir]) throw Object.assign(new Error('none'), { code: 'ENOENT' }); return reports[dir] },
+    stat: async () => ({ mtimeMs: 1 }),
+  }
+  let folder
+  const workspaces = { findWorkspace: async (root, id) => { assert.deepEqual([root, id], ['/project', SECOND]); if (folder instanceof Error) throw folder; return folder } }
+  const { context, frame } = twoConversations({ files, workspaces })
+  const service = create(context)
+  const link = async () => {
+    const after = (await service.list()).at(-1)?.id ?? 0
+    frame(SECOND, { type: 'run', state: 'working' }); frame(SECOND, { type: 'run', state: 'ended', summary: 'Ran.' })
+    return (await service.list(after))[0].data.links.report
+  }
+  // Without a workspace, with an empty one, a removed one, a broken one and a filled one.
+  for (const [found, expected] of [[null, 'project'], [{ folder: '/empty' }, 'project'], [{ folder: null }, 'project'], [new Error('git'), 'project'], [{ folder: '/workspace' }, 'workspace']]) {
+    folder = found
+    assert.equal(await link(), `spec/reports/${expected}.md`)
+  }
+  // On a server with two users the workspace is read as the project user.
+  const calls = []
+  context.deps.projectAccess = async () => ({ invoke: async (...args) => { calls.push(args); return 'spec/reports/invoked.md' } })
+  await service.dispose()
+  const second = create(context)
+  const after = (await second.list()).at(-1).id
+  frame(SECOND, { type: 'run', state: 'working' }); frame(SECOND, { type: 'run', state: 'ended', summary: 'Ran.' })
+  assert.equal((await second.list(after))[0].data.links.report, 'spec/reports/invoked.md')
+  assert.deepEqual(calls, [['./hyper-notices.mjs', 'latestReport', '/workspace']])
+  await second.dispose()
+})
+
 // Real rooms, lobby and notices over one journal. `editorChat` replaces the engine; without it the real one
 // runs `claude` from the fixture, which fails the way the message asks for.
 function composed(t, { editorChat, resetsAt } = {}) {
@@ -258,12 +352,17 @@ test('an engine answer that reports a rejected sign-in posts a sign-in notice th
   const { context, rooms, notices, lobby, answer } = composed(t)
   await answer('room:a', () => rooms.send('a', 'expired'))
   await answer('lobby', () => lobby.receive({ type: 'send', text: 'expired' }))
-  const posted = (await notices.list()).filter(({ data }) => data.kind === 'sign-in').map(({ data: { project, summary, links } }) => ({ project, summary, links }))
+  const signIns = (await notices.list()).filter(({ data }) => data.kind === 'sign-in')
+  // The title comes from the real conversations of the room.
+  assert.deepEqual(signIns[0].data.conversation, { id: context.services.conversations.last('room:a'), title: 'expired' })
+  const posted = signIns.map(({ data: { project, summary, links } }) => ({ project, summary, links }))
   const summary = 'claude: default — sign in again from the accounts view'
   assert.deepEqual(posted, [
     { project: { id: 'a', name: 'app' }, summary, links: { room: '/rooms/a', accounts: true } },
     { project: null, summary, links: { room: null, accounts: true } },
   ])
+  // A sign-in of the lobby names no conversation.
+  assert.equal(signIns[1].data.conversation, undefined)
   assert.doesNotMatch(JSON.stringify(context.journal.since(0)), /private detail/)
 })
 

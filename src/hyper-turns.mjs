@@ -2,11 +2,12 @@
 // start shows them as cut.
 import { readFileSync } from 'node:fs'
 import { openConversation } from './conversations.mjs'
+import { PROJECT_ENV } from './hyper-contract.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { languageFile, translator } from './ui-language.mjs'
 
 // What a session finds in its environment: the id of its conversation. It names a place and gives no right.
-export const CONVERSATION_ENV = 'GUSTA_HYPER_CONVERSATION'
+export const CONVERSATION_ENV = PROJECT_ENV.conversation
 
 // Ends the cut turns of the streams that `belongs` picks, before any of them is served. The server that ran a turn
 // writes no end for it: a killed one cannot. Each conversation of a stream can have one. An event of an earlier

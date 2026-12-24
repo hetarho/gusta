@@ -97,15 +97,18 @@ export function create(context) {
       await sessionOf(id).relay?.cancel()
     },
     async dispose() { await cancel(running()) },
-    async switched({ tool, from, to, project, pid } = {}) {
+    async switched({ tool, from, to, project, pid, conversation } = {}) {
       const room = await checked('account switch', { tool, project }, [from, to])
       context.journal.append('system', 'accounts', { switch: { tool, from, to, project: room } })
       // A room's own engine runs in this process. A loop of the same project does not.
-      if (room && pid === process.pid) context.services.rooms?.routed?.(room.id, to)
+      if (room && pid === process.pid) context.services.rooms?.routed?.(room.id, to, conversation)
     },
-    async rejected({ tool, account, project } = {}) {
+    async rejected({ tool, account, project, conversation } = {}) {
       const room = await checked('sign-in report', { tool, project }, [account])
-      context.journal.append('system', 'accounts', { signIn: { tool, account, project: room } })
+      // The event names only a conversation of its room. A project session can report any id.
+      const met = room && typeof conversation === 'string'
+        ? await context.services.conversations?.resolve(`room:${room.id}`, conversation).catch(() => undefined) : undefined
+      context.journal.append('system', 'accounts', { signIn: { tool, account, project: room } }, ...(met ? [met] : []))
     },
     async worked({ tool, account, startedAt, project } = {}) {
       await checked('sign-in report', { tool, project }, [account])
@@ -139,12 +142,12 @@ export function create(context) {
 }
 
 // Takes {tool, from, to, project} for a switch or {signIn: {tool, account, project}} for a rejected sign-in
-// or {signedIn: {tool, account, startedAt, project}} for a session that worked.
+// or {signedIn: {tool, account, startedAt, project}} for a session that worked. Each may name its `conversation` beside it.
 const announced = (service, body) =>
-  body?.signIn ? service.rejected(body.signIn) : body?.signedIn ? service.worked(body.signedIn) : service.switched(body ?? {})
+  body?.signIn ? service.rejected({ ...body.signIn, conversation: body.conversation }) : body?.signedIn ? service.worked(body.signedIn) : service.switched(body ?? {})
 
 // The same body over the project channel, with the token's project in place of the one it names.
-const own = (body, project) => body?.signIn ? { signIn: { ...body.signIn, project } }
+const own = (body, project) => body?.signIn ? { signIn: { ...body.signIn, project }, conversation: body.conversation }
   : body?.signedIn ? { signedIn: { ...body.signedIn, project } } : { ...body, project }
 
 export const routes = (_context, service) => [

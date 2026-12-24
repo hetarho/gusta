@@ -128,3 +128,88 @@ test('a merge that renumbers a fix task: the run follows the task, not the numbe
   assert.deepEqual([...manifest.scope].sort(), ['T001', 'T002', 'T010'])
   assert.ok((await readdir(tasks)).includes('T003.elsewhere.md'))
 })
+
+// Runs one reviewed task, then a second unit. The first review does `meddle` and answers `receipt`.
+async function meddled(t, meddle, receipt = review('changes_requested', [{ priority: 'P1', where: 'app.js:1', message: 'Wrong.' }])) {
+  const { root } = await fixture(t, 2)
+  const starts = []
+  let reviewed
+  const result = await vibeLoop(opts(root, { review: 'all' }), { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
+    execute: async (options, job) => {
+      if (job.role !== 'reviewer') {
+        starts.push([job.brief.taskId, await git(root, 'symbolic-ref', 'HEAD'), await git(root, 'rev-parse', 'HEAD'), await git(root, 'status', '--porcelain', '--', 'app.js', 'review.txt', 'notes.txt')])
+        return completeTask(root, job.brief.taskId)
+      }
+      if (job.taskId !== 'T001') return review('approved')
+      reviewed = { commit: job.commit, branch: await git(root, 'symbolic-ref', 'HEAD') }
+      await meddle(root)
+      return receipt
+    } })
+  assert.equal(result.ok, true, result.error)
+  const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
+  return { root, result, manifest, starts, reviewed, first: manifest.reviews[0] }
+}
+async function commitAs(root, name) {
+  await writeFile(path.join(root, name), `${name}\n`)
+  await git(root, 'add', name)
+  await git(root, 'commit', '-q', '-m', `reviewer ${name}`)
+  return git(root, 'rev-parse', 'HEAD')
+}
+// The review did not count, its work is on the ref, and the next unit started from the reviewed commit.
+async function assertSetBack({ root, manifest, starts, reviewed, first, result }, commits, files = []) {
+  assert.equal(first.verdict, 'not-run', JSON.stringify(first))
+  assert.match(first.ref, /^refs\/gusta\/units\/rev01\/.+-review$/)
+  assert.ok(first.reason.includes(first.ref), first.reason)
+  assert.equal(first.fix, undefined)
+  assert.deepEqual(starts.map(([task]) => task), ['T001', 'T002'])
+  // Only the loop's own report commit may sit between the reviewed commit and the next unit.
+  const [, branch, head, left] = starts[1]
+  assert.deepEqual([branch, left], [reviewed.branch, ''])
+  await git(root, 'merge-base', '--is-ancestor', reviewed.commit, head)
+  assert.equal(await git(root, 'diff', '--name-only', reviewed.commit, head, '--', '.', ':(exclude)spec/'), '')
+  for (const commit of commits) await assert.rejects(git(root, 'merge-base', '--is-ancestor', commit, head))
+  for (const commit of commits) await git(root, 'merge-base', '--is-ancestor', commit, first.ref)
+  for (const file of files) assert.equal(await git(root, 'show', `${first.ref}:${file}`), file)
+  assert.equal(manifest.reviews.length, 2)
+  assert.ok((await readFile(path.join(root, result.report), 'utf8')).includes(first.ref))
+}
+
+test('a commit of a reviewer goes to a local ref with its uncommitted files; the review is not run', async (t) => {
+  let commit
+  const run = await meddled(t, async (root) => { commit = await commitAs(root, 'review.txt'); await writeFile(path.join(root, 'notes.txt'), 'notes.txt\n') })
+  await assertSetBack(run, [commit], ['review.txt', 'notes.txt'])
+})
+
+test('a reviewer that switches the branch or detaches HEAD is put back, its commits kept', async (t) => {
+  for (const meddle of [
+    async (root, made) => { await git(root, 'checkout', '-q', '-b', 'elsewhere'); made.push(await commitAs(root, 'review.txt')) },
+    async (root, made) => { await git(root, 'checkout', '-q', '--detach'); made.push(await commitAs(root, 'review.txt')) },
+    // Only a switch: nothing of the reviewer's own to keep.
+    async (root) => { await git(root, 'checkout', '-q', '-b', 'older', 'HEAD~1') },
+    // A commit on the loop's branch, then away from it.
+    async (root, made) => { made.push(await commitAs(root, 'review.txt')); await git(root, 'checkout', '-q', '-b', 'away', 'HEAD~1'); await writeFile(path.join(root, 'notes.txt'), 'notes.txt\n') },
+  ]) {
+    const made = []
+    const run = await meddled(t, (root) => meddle(root, made))
+    await assertSetBack(run, made)
+  }
+})
+
+test('a failed or stopped reviewer that committed is set back the same way', async (t) => {
+  for (const receipt of [{ exitCode: 1, result: null, error: 'reviewer crashed' }, { exitCode: 1, result: null, stopped: 'timeout' }]) {
+    let commit
+    const run = await meddled(t, async (root) => { commit = await commitAs(root, 'review.txt') }, receipt)
+    await assertSetBack(run, [commit])
+  }
+})
+
+test('files a reviewer only changed are set aside and its verdict counts', async (t) => {
+  const { root, first, starts, reviewed } = await meddled(t, async (root) => { await writeFile(path.join(root, 'app.js'), 'changed\n') })
+  assert.equal(first.verdict, 'changes_requested')
+  assert.equal(first.fix, 'T003')
+  assert.equal(first.ref, undefined)
+  assert.deepEqual([starts[1][1], starts[1][3]], [reviewed.branch, ''])
+  const [ref] = (await git(root, 'for-each-ref', '--format=%(refname)', 'refs/gusta/units/rev01')).split('\n')
+  assert.match(ref, /-review$/)
+  assert.equal(await git(root, 'show', `${ref}:app.js`), 'changed')
+})
