@@ -189,6 +189,7 @@ gusta-kind: sessions
 - 261224 decided HYPER-31 T158: 외부 기기에 무엇을 남기나? → 세션 쿠키만 남긴다. 초안 저장·오프라인 사본·홈 화면 설치가 없다 (대안: 초안 저장 유지). 이유: 남의 기기일 수 있는 임시 세션이다
 - 261224 decided ARCH-22 T153 T154: 외부 호스트의 DNS 토큰과 인증서는? → 자체 토큰 파일과 그 호스트 이름만 담은 인증서 (대안: preview 토큰 공유, 상위 도메인 와일드카드). 이유: 요청문이 preview와 독립된 연결·해제를 정했고 와일드카드는 서버가 쓰지 않는 이름까지 인증한다. 한계: 호스트 이름이 인증서 공개 로그에 남는다
 - 261224 decided ARCH-22 T154: 외부 호스트 연결 방법은? → 고정 명령 gusta hyper external connect·disconnect·status와 Settings 화면, 수동은 hyper-external-host 설정과 소유자 프록시 (대안: 도메인 명령에 옵션 추가). 이유: preview와 독립이다. preview base 아래 이름과 hyper-hosts 이름은 외부 호스트로 거절한다
+- 261224 decided ARCH-22 T149 T152: 외부 페이지 구분과 세션 목록 알림 방식은? → 같은 빌드가 /api/session의 plane 값으로 외부 페이지를 구분하고, 세션 목록은 데이터 없는 external 이벤트 뒤 다시 읽는다 (대안: 별도 빌드, 이벤트에 세션 정보). 이유: 빌드 하나를 유지하고 저널 파일에 세션 정보를 남기지 않는다
 
 ## unlanded
 | id | tag | branch | commit | at |
