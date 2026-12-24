@@ -10,7 +10,7 @@ gusta-kind: sessions
 | chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T05:25Z | - | gusta-session-start-chatux-648df014 | f2fc871bcaf8 | 906e3629db95376deb55d8a0 |
 | pushntf | srv2304254 | autopilot | 2026-12-24T05:37Z | 2026-12-24T05:55Z | - | gusta-session-start-pushntf-5dac41b4 | c732b5525342 | bbb5aae87a3219fd98019aec |
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:07Z | T184 | gusta-session-start-orchmdl-b71e0fbd | 21f0bbac8351 | 16bf53420d944c0b85f876f1 |
-| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:08Z | T190 | gusta-session-start-hyui-997f0843 | 6a6378b49834 | b85ac88296c521a51610dc11 |
+| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:13Z | - | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | b85ac88296c521a51610dc11 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:12Z | - | gusta-session-start-exidle-96ec2622 | da843eaec821 | 6921799436381c1786188bad |
 
 ## inbox
@@ -230,13 +230,20 @@ gusta-kind: sessions
 - 261224 decided HYPER-38 T187: 자동으로 되돌리면 어느 모델로 도나 → 선택: 도구 자신의 설정 모델을 모델 호출 없이 읽어 넘기고, 못 읽으면 마지막 모델로 계속하며 대화에 알린다. 대안: 모델을 안 넘긴다(Claude·Codex는 마지막 모델에 머문다), 새 세션을 연다(맥락을 잃는다).
 - 261224 decided HYPER-38 T200: 모델 선택을 화면 어디에 두나 → 선택: 머리줄 제목 아래 줄에 지금 모델을 적고, 누르면 시트에서 고른다. 자동이면 마지막 턴의 모델도 도구가 알려 줄 때 함께 적는다. 대안: 머리줄에 버튼 추가, 머리줄 아래 새 줄, 입력창 도구 줄. 이유: 휴대폰 폭에서 자리를 더 쓰지 않고 Yammy 버튼을 옮길 여지를 남긴다.
 - 261224 decided T189: <progress>를 hyper/src에 남기지 않는 완료기준 → touches 밖의 계정 사용량·업그레이드 알림도 공용 ProgressBar로 바꿨다 (alt: 두 곳은 남기고 완료기준을 계획 카드로 좁힘). 이유: 완료기준이 명시했고 바 모양이 하나로 모인다
+- 261224 parked HYPER-37: T190 반영 뒤 소유자 확인: 휴대폰에서 새 대화·Yammy·설정 시트를 열고 닫을 때 부드러운지, 버튼을 누를 때 반응이 보이는지 확인한다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261224 decided ARCH-22 T208: 외부 페이지는 소유자의 누름·키 입력을 서버에 언제 알리나? → 처음은 바로, 그 뒤는 10초에 한 번, 마지막 조작은 늦어도 10초 안에(화면이 숨으면 바로) 알린다. 이유: 지금은 60초 안의 다음 조작을 버려 마지막 사용보다 최대 1분 일찍 끊긴다. 결과로 종료가 최대 10초 늦을 수 있다. 대안: 조작마다 전송(요청이 많음), 조작 시각을 함께 전송(정확하지만 복잡). 사용으로 세는 조작은 지금 구분 그대로라 마우스 휠로 읽기만 하는 것은 세지 않는다.
+- 261224 decided HYPER-31 T209: 외부 세션의 끝을 어떻게 보여 주나? → 종료 시각 대신 "마지막 사용 후 30분이 지나면 끝납니다"처럼 규칙으로 보여 주고, 신뢰 기기 목록에는 시작 시각과 이 규칙을 둔다. 이유: 쓸 때마다 끝이 밀려 시각 표시는 곧 틀린다. 대안: 시각을 계속 갱신(주기적 조회나 이벤트가 늘어남).
 
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T189 | hyui | gusta-session-start-hyui-997f0843 | 936b81dd1e6e | 2026-12-24T06:08Z |
+| T190 | hyui | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | 2026-12-24T06:13Z |
 
 ## log
+- 261224 gusta-update-ssot HYPER ARCH start
+- 261224 T190 done
+- 261224 gusta-create-task ARCH start
 - 261224 gusta-update-ssot ARCH r24: ARCH-26+ ARCH-27+ ARCH-28+ planning lands during a final check, later sessions are not waited for, done tasks stay done
 - 261224 gusta-update-ssot ARCH start
 - 261224 sketch gate-plan-flow start
@@ -254,6 +261,3 @@ gusta-kind: sessions
 - 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
 - 261224 design site: room 2 is a choice among real works (three lakes, three jars); no person in any room (725366b0)
 - 261224 fix release: deploy only the VPS guide and website, keeping the current npm version
-- 261224 release: prepare 0.25.6 for the fresh VPS guide and site
-- 261224 fix hyper: start both setup guides and site instructions from a fresh Ubuntu VPS before npm
-- 261224 T174 done
