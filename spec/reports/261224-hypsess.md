@@ -411,13 +411,13 @@ gusta-kind: report
 - review T328 (unit 24): approved by claude[default]/sonnet@high, 3 findings
 - phase gate 7 6ccc9610: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-2e4c3270-b64c-4ee9-942a-03296929853c.log)
 - review T337 (unit 25): approved by claude[default]/opus@high, 1 findings
-- shared integration: integration-conflict (-); full verification is not repeated automatically.
 - review T314 (unit 1): approved by codex/gpt-6.1-terra@ultra
 - review T315 (unit 2): approved by codex/gpt-6.1-terra@ultra
-- time: 10m — implementation 8m/2 (model 8m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T314 6m; input 2.0M tokens, cache read 90%
+- shared integration: landed (b2c37aef842ae3b3f083ae2e3c125a053aab102d); full verification is not repeated automatically.
+- time: 16m — implementation 8m/2 (model 8m, task checks 0m), gate 0m, CI 0m, host 8m; slowest T314 6m; input 2.0M tokens, cache read 90%
 - task checks: 1 runs, 0m
 
 ## next
 - loop stopped: needs-sketch — /gusta sketch로 태스크까지 만든 뒤 다시 실행하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-hypsess-731b15a1 at d36f5000ec088e096d7482b7a3ea0c74fff5cef6
+- session branch on origin: gusta-session-start-hypsess-731b15a1 at b2c37aef842ae3b3f083ae2e3c125a053aab102d
