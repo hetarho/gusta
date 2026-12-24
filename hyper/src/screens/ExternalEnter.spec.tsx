@@ -98,7 +98,7 @@ it('shows the number, the scope and the length while a trusted device decides', 
 it('goes to home when the request is approved', async () => {
   vi.useFakeTimers();
   const { app, answers } = await openPage(waiting);
-  answers['/api/session'] = { ...waiting, state: 'active', endsAt: '2026-01-05T00:30:00.000Z' };
+  answers['/api/session'] = { ...waiting, state: 'active' };
   await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs));
   expect(app.host.querySelector('#rooms-heading')).not.toBeNull();
 });

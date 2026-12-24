@@ -574,7 +574,7 @@ const external = {
   },
   active: {
     plane: 'external', state: 'active', minutes: 30, lobby: true, projects: 'all',
-    endsAt: '2026-01-05T00:30:00.000Z', language: 'en',
+    language: 'en',
   },
 };
 

@@ -202,7 +202,7 @@ test('a right code waits with the confirmation number and becomes active on appr
   assert.deepEqual([early.status, early.headers['set-cookie']], [401, undefined])
   await approve()
   const active = await call('GET', '/api/session', { headers })
-  assert.deepEqual(active.json(), { ...shown, state: 'active', endsAt: new Date(time.now + 30 * MINUTE).toISOString() })
+  assert.deepEqual(active.json(), { ...shown, state: 'active' })
   assert.equal(active.headers['set-cookie'], undefined)
 
   const all = await enter({ projects: 'all' })

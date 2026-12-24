@@ -170,7 +170,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
       if (!found) return { state: 'none' }
       const { device, minutes, projects, lobby } = found
       const shown = { device, minutes, scope: copyScope(projects), lobby }
-      return waiting ? { state: 'waiting', confirm: waiting.confirm, ...shown } : { state: 'active', ...shown, endsAt: iso(endOf(session)) }
+      return waiting ? { state: 'waiting', confirm: waiting.confirm, ...shown } : { state: 'active', ...shown }
     },
 
     // Never extends the session: only `touch` does.
@@ -226,7 +226,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
         },
         sessions: [...sessions.values()].map(session => {
           const { id, device, projects, lobby, minutes, startedAt } = session
-          return { id, device, projects: copyScope(projects), lobby, minutes, startedAt: iso(startedAt), endsAt: iso(endOf(session)) }
+          return { id, device, projects: copyScope(projects), lobby, minutes, startedAt: iso(startedAt) }
         }),
       }
     },

@@ -170,11 +170,11 @@ GUSTA then installs no proxy and creates no DNS record. Settings shows the name 
 
 ### Use it
 
-1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversation is readable (no unless you choose it) and the length: 30 minutes (the default), 1 hour, 4 hours or 8 hours. Then issue an external code.
+1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversation is readable (no unless you choose it) and the time under **Ends after no use for**: 30 minutes (chosen beforehand), 1 hour, 4 hours or 8 hours. Then issue an external code.
 2. On the other device, open `https://remote.example.com` and enter the code. It has 8 digits, works once and expires after 2 minutes. Five wrong entries discard it, and a new code replaces it. The server takes at most 10 entries a minute.
-3. Both screens show the same 6-digit confirmation number, and your trusted device also shows the external device, the length and the scope. Approve within 2 minutes, only if the numbers match. If they differ or you did not ask, refuse.
+3. Both screens show the same 6-digit confirmation number, and your trusted device also shows the external device, “Ends {time} after the last use.” with the chosen time, and the scope. Approve within 2 minutes, only if the numbers match. If they differ or you did not ask, refuse.
 
-The session ends by whichever comes first: its length, 15 minutes without an action of yours, **Log out** on the external page, ending it in Settings (one or all), disconnecting the host name, or a stop or restart of the server. A page left open does not keep it alive. Work it started in a room goes on.
+A session stays open while you use it and ends the chosen time after the last use. Before that, only these close it: **Log out** on the external page, ending it in Settings (one or all), disconnecting the host name, or a stop or restart of the server. A page left open does not count as use. Settings lists each active session with its start and the same rule. Work a session started in a room goes on.
 
 ### What it allows and where it stops
 
@@ -407,11 +407,11 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 #### 사용하기
 
-1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화 읽기(고르지 않으면 불가), 이용 시간(30분(기본)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
+1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화 읽기(고르지 않으면 불가), **사용하지 않으면 끝나는 시간**(30분(미리 선택됨)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
 2. 다른 기기에서 `https://remote.example.com`을 열고 코드를 입력합니다. 코드는 8자리이고 한 번만 쓸 수 있으며 2분 뒤 만료됩니다. 다섯 번 틀리면 버려지고, 새 코드를 발급하면 이전 코드는 없어집니다. 서버는 1분에 10번까지만 입력을 받습니다.
-3. 두 화면에 같은 6자리 확인 번호가 보이고, 신뢰 기기에는 외부 기기·이용 시간·범위도 보입니다. 번호가 같을 때만 2분 안에 승인합니다. 다르거나 내가 요청하지 않았으면 거절합니다.
+3. 두 화면에 같은 6자리 확인 번호가 보이고, 신뢰 기기에는 외부 기기, 고른 시간을 넣은 “마지막 사용 후 {time}이 지나면 끝납니다.”, 범위도 보입니다. 번호가 같을 때만 2분 안에 승인합니다. 다르거나 내가 요청하지 않았으면 거절합니다.
 
-세션은 다음 중 먼저 오는 것에 끝납니다. 이용 시간, 내 조작 없이 15분, 외부 페이지의 **로그아웃**, 설정에서 종료(하나 또는 모두), 호스트 이름 연결 해제, 서버 중지나 재시작. 페이지를 열어 두기만 해서는 유지되지 않습니다. 세션이 방에서 시작한 작업은 계속됩니다.
+세션은 사용하는 동안 열려 있고, 마지막 사용 후 고른 시간이 지나면 끝납니다. 그 전에 세션을 닫는 것은 외부 페이지의 **로그아웃**, 설정에서 종료(하나 또는 모두), 호스트 이름 연결 해제, 서버 중지나 재시작뿐입니다. 페이지를 열어 두기만 한 것은 사용이 아닙니다. 설정에는 활성 세션마다 시작 시각과 같은 규칙이 보입니다. 세션이 방에서 시작한 작업은 계속됩니다.
 
 #### 할 수 있는 것과 한계
 

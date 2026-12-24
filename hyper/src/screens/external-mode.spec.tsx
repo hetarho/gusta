@@ -11,7 +11,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const endsAt = '2026-01-05T04:00:00.000Z';
 const rights = `/api/rooms/${project.id}/rights`;
 const report = `/api/rooms/${project.id}/reports/261223-a.md`;
 const previews = `/api/previews?project=${project.id}`;
@@ -21,7 +20,7 @@ type Stored = Pick<Storage, 'getItem' | 'setItem'>;
 async function openPage({ lobby = false, language = 'en', storage }: {
   lobby?: boolean; language?: string; storage?: Stored;
 } = {}) {
-  const session = { plane: 'external', state: 'active', language, lobby, minutes: 240, endsAt,
+  const session = { plane: 'external', state: 'active', language, lobby, minutes: 240,
     projects: [{ id: project.id, name: project.name }] };
   app = await mount({ storage, answers: {
     '/api/session': session,
