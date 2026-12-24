@@ -247,6 +247,7 @@ gusta-kind: sessions
 - 261224 suggest T214: vibe ab bench fails with ENOENT on its log file when no session, setup or server ran in the comparison before it: benchRun (src/vibe-ab.mjs) opens the log without creating the comparison's runtime folder. Found in T214, outside its finding. Recommendation: create the folder first, as headless does
 - 261224 decided T205: With --solo the ready line is this session alone (its candidate holds nobody else), and a later ready session is left out too, so overlap never blocks. Alternative: earliest ready time of all ready sessions, which would skip the overlap check for sessions begun before this one was ready.
 - 261224 decided HYPER-29 T193: 알림의 미리보기 링크를 연 뒤 그 카드를 어떻게 둘까 → 읽음으로 표시하되 넘길 때까지 맨 위에 둔다 (alt: 바로 다음 카드로 넘김). 이유: 미리보기가 여럿일 수 있고 패널도 열린 채로 남는다
+- 261224 parked HYPER-29: T193 반영 뒤 소유자 확인: 휴대폰에서 알림 패널이 위에서 부드럽게 내려오고 올라가는지, 손잡이를 위로 밀면 닫히는지, 작은 화면과 가장 큰 글자에서 잘리는 곳이 없는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## unlanded
 | id | tag | branch | commit | at |
