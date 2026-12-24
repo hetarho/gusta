@@ -434,10 +434,11 @@
       "branch": "gusta-session-start-orchmdl-b71e0fbd",
       "head": "c02dd93b873d96d3d840bd93f45a78d462d17ae0",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T08:13:52.893Z",
+      "status": "paused",
+      "at": "2026-12-24T08:14:02.526Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "b85ac88296c521a51610dc11": {
       "id": "b85ac88296c521a51610dc11",
