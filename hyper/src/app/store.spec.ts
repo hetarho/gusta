@@ -925,6 +925,37 @@ it('takes what is typed before the tabs are known into the shown conversation, a
   expect(page.sends()).toEqual([[id, 'Early'], [conversationId(2), 'Hello']]);
 });
 
+it('opens the Yammy sheet before the tabs are known in the open conversation, and in a new one only where none is open', async () => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('room:one', [['Q', 'A']]); });
+  const setups = () => page.posts.filter(({ body }) => body.type === 'setup').map(({ path, body }) => [path, body.conversation]);
+  const creations = () => page.posts.filter(({ path }) => isCreation('POST', path)).map(({ path }) => path);
+  page.hold((_method, path) => path.endsWith('?open=1'));
+  await page.open('room:one');
+  void page.store.openYammy({ stream: 'room:one', id: 'one' });
+  await settled();
+  expect(page.posts).toEqual([]);
+  page.release();
+  page.held[0]!.settle();
+  await settled();
+  expect(creations()).toEqual([]);
+  expect(setups()).toEqual([['/api/rooms/one/frame', id]]);
+  expect(page.tabs('room:one')).toEqual([id]);
+  expect(page.shown('room:one')).toBe(id);
+  expect(page.state().yammy[`room:one/${id}`]?.pending).toBeDefined();
+
+  const bare = await conversing();
+  bare.hold((_method, path) => path.endsWith('?open=1'));
+  await bare.open('room:one');
+  void bare.store.openYammy({ stream: 'room:one', id: 'one' });
+  bare.release();
+  bare.held[0]!.settle();
+  await settled();
+  expect(bare.posts.map(({ path, body }) => [path, body.conversation])).toEqual([
+    ['/api/rooms/one/conversation', undefined], ['/api/rooms/one/frame', conversationId(1)],
+  ]);
+});
+
 it('closes and opens a tab at once, stops nothing, and takes both back with the reason when refused', async () => {
   let a = '', b = '', past = '';
   const page = await conversing({}, (server) => {

@@ -1458,7 +1458,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const stop = subscribe(() => {
         if (state.phase === 'home' && state.places[stream] && !state.places[stream].listed) return;
         stop();
-        resolve(creationOf(key) ?? state.phase === 'home');
+        // This is told while the list is being taken. Only after that is it known whether a tab stands in.
+        queueMicrotask(() => resolve(creationOf(key) ?? state.phase === 'home'));
       });
     });
   }
