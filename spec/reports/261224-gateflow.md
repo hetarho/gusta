@@ -35,6 +35,7 @@ gusta-kind: report
 - task T243: completed · claude[default]/opus@medium (afaf4241f3a3)
 - task T308: completed · claude[default]/opus@high (4607db902943)
 - task T311: completed · claude[default]/opus@high (f79837933fa7)
+- task T249: completed · claude[default]/opus@medium (aa1633e402bf)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -271,6 +272,8 @@ gusta-kind: report
 - 261224 decided T308: T243 리뷰가 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 소스와 테스트 diff 전체를 직접 검토하고 바뀐 테스트 파일 5개(140개 통과)를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T243은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 - 261224 decided T310: T309 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 바뀐 테스트가 잘못된 재개를 실제로 잡는지 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T307과 T309는 다른 도구의 리뷰를 받지 못했다. T307 → T309 → T310으로 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 - 261224 decided T306: T305 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T305의 근거(T255 소스 diff, 테스트 파일 4개, 실패 2개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T255와 T305는 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided T313 ARCH-31: How does the host protect the workspace of a Codex reader without the OS sandbox? → check afterwards: loop sets files aside and undoes a commit or branch switch (review not run), work run rejects as today, scout only names the difference because others share the checkout (alt: run every reader in its own worktree | prompt contract alone). Limit: network, push and writes elsewhere on the machine are held by the prompt only
+- 261224 decided T312 ARCH-31: Do Codex readers drop the sandbox on every host and with permission-mode acceptEdits too? → yes, as the request states no exception, so under acceptEdits a Codex reader has more access than a Codex writer (alt: only where the sandbox cannot start | keep the sandbox under acceptEdits)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -301,6 +304,7 @@ gusta-kind: report
 - 261224 parked T307: T307: review findings remain after 2 fix rounds (P2 T310 review evidence); decide how to proceed
 - 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
 - 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
+- 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
@@ -341,6 +345,8 @@ gusta-kind: report
 - review T243 (unit 15): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T308
 - review T308 (unit 16): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T311
 - review T311 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- phase gate 5 805de677: pass (-)
+- review T249 (unit 18): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T314
 
 ## next
 - loop stopped: stop-file
