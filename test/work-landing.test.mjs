@@ -6,10 +6,11 @@ import path from 'node:path'
 import test from 'node:test'
 import { vibePush } from './helpers/unit-policy.mjs'
 import { promisify } from 'node:util'
-import { startWork, claimWork, claimNextWork, submitWork, integrateWork, workBoard, workBrief, updateWork, syncWork } from '../src/work-groups.mjs'
+import { startWork, claimWork, claimNextWork, submitWork, integrateWork, releaseWork, workBoard, workBrief, updateWork, syncWork } from '../src/work-groups.mjs'
 import { finishWork } from './helpers/group-unit-policy.mjs'
 import { nextWork } from '../src/work-wait.mjs'
 import { claimReview, finishReview, resumeWork } from '../src/work-review.mjs'
+import { inspectWork } from '../src/work-status.mjs'
 import { vibeStatus, vibeClaim } from '../src/vibe.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
@@ -322,4 +323,67 @@ test('발행 브랜치와 실제로 충돌하면 통합은 거절하고 기획 �
   await assert.rejects(integrateWork({ ...setup, attempt: second.id }), (error) => error.details.some((line) => /합치다 충돌했습니다/.test(line)))
   assert.equal((await git(group.path, 'rev-parse', 'HEAD')).stdout.trim(), head)
   assert.equal((await git(group.path, 'status', '--porcelain', '--untracked-files=no')).stdout, '')
+})
+
+test('같은 파일을 쓴 두 단위: 둘째의 통합 거절과 자동 수정 요청이 충돌 파일을 말한다', async (t) => {
+  const setup = await fixture(t, [{ id: 'T001', title: 'first' }, { id: 'T002', title: 'second' }])
+  const group = await startWork({ ...setup, name: 'feature', verify: [always] })
+  const first = await claimWork({ ...setup, work: group.id, task: 'T001' })
+  const second = await claimWork({ ...setup, work: group.id, task: 'T002' })
+  for (const [attempt, text] of [[first, 'first\n'], [second, 'second\n']]) {
+    await implement(attempt, { 'shared.txt': text })
+    await submitWork({ ...setup, attempt: attempt.id })
+  }
+  await approve(setup, first)
+  await integrateWork({ ...setup, attempt: first.id })
+  await approve(setup, second)
+  const head = (await git(group.path, 'rev-parse', 'HEAD')).stdout.trim()
+  const named = (error) => error.details.includes('충돌 파일: shared.txt') && error.details.some((line) => /합치지 못했습니다.*merge해 해결/.test(line))
+  await assert.rejects(integrateWork({ ...setup, attempt: second.id }), named)
+  await assert.rejects(integrateWork({ ...setup, attempt: second.id, autoCorrect: true }), named)
+  const after = (await inspectWork(setup)).attempts.find((entry) => entry.id === second.id)
+  assert.equal(after.status, 'changes_requested')
+  assert.match(after.review.findings[0].message, /충돌 파일: shared\.txt/)
+  assert.equal((await git(group.path, 'rev-parse', 'HEAD')).stdout.trim(), head)
+})
+
+test('발행 브랜치가 이미 보관한 태스크의 단위는 이유와 할 일을 말하고 통합하지 않는다', async (t) => {
+  const setup = await fixture(t, [{ id: 'T001', title: 'first' }])
+  const remote = path.join(setup.temporary, 'remote.git')
+  await execute('git', ['init', '-q', '--bare', '-b', 'trunk', remote])
+  await git(setup.root, 'remote', 'add', 'origin', remote)
+  await git(setup.root, 'push', '-q', 'origin', 'trunk')
+  const group = await startWork({ ...setup, name: 'feature', verify: [always], push: 'trunk' })
+  const attempt = await claimWork({ ...setup, work: group.id, task: 'T001' })
+  await implement(attempt)
+  await submitWork({ ...setup, attempt: attempt.id })
+  await approve(setup, attempt)
+  // Another device finished the task and published it on the push branch.
+  const other = path.join(setup.temporary, 'other')
+  await execute('git', ['clone', '-q', remote, other])
+  for (const [key, value] of [['user.name', 'Other'], ['user.email', 'other@example.com'], ['commit.gpgsign', 'false']]) await git(other, 'config', key, value)
+  await mkdir(path.join(other, 'spec/tasks/done'))
+  await git(other, 'mv', 'spec/tasks/T001.first.md', 'spec/tasks/done/T001.first.md')
+  const archive = path.join(other, 'spec/tasks/done/T001.first.md'), state = path.join(other, 'spec/STATE.md')
+  await writeFile(archive, (await readFile(archive, 'utf8')).replace('st:todo', 'st:done@261012'))
+  await writeFile(state, (await readFile(state, 'utf8')).replace(/^\| T001 .*\n/m, ''))
+  await commit(other, 'finished elsewhere')
+  await git(other, 'push', '-q', 'origin', `+HEAD:refs/heads/${group.branch}`)
+  const head = (await git(group.path, 'rev-parse', 'HEAD')).stdout.trim()
+  await assert.rejects(integrateWork({ ...setup, attempt: attempt.id, autoCorrect: true }), (error) => {
+    const text = error.details.join('\n')
+    assert.match(text, /T001: .*이미 완료·보관된 태스크/)
+    assert.ok(text.includes(`work release --attempt ${attempt.id}`), text)
+    assert.ok(text.includes(`origin/${group.branch}를 merge`), text)
+    assert.doesNotMatch(text, /ENOENT/)
+    return true
+  })
+  assert.equal((await git(group.path, 'rev-parse', 'HEAD')).stdout.trim(), head)
+  assert.match(await readFile(path.join(group.path, 'spec/tasks/T001.first.md'), 'utf8'), /st:todo/)
+  // Nothing for the worker to correct: the unit waits, and following the message settles it.
+  const after = (await inspectWork(setup)).attempts.find((entry) => entry.id === attempt.id)
+  assert.deepEqual([after.status, after.prepareFailure.reason], ['approved', 'task-archived'])
+  await git(group.path, 'merge', '-q', '--no-edit', `origin/${group.branch}`)
+  assert.equal((await releaseWork({ ...setup, attempt: attempt.id })).status, 'released')
+  assert.equal((await nextWork({ ...setup, work: group.id, owner: 'a' })).action, 'complete')
 })

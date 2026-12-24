@@ -575,6 +575,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (behind) {
         if ((await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})을 합치기 전에 미커밋 변경을 정리하세요 — vibe checkpoint --tag ${options.tag}로 보존할 수 있습니다.`)
         try { await mergeCheckout(root, context.runtime, ['--quiet', '--no-edit', '-m', `vibe ${options.tag}: continue from ${from}`], found.tip) } catch (error) {
+          // A refusal of its own (one task number, two tasks) says what to do; the rest is Git's.
+          if (error instanceof SkillPackageError) throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})을 합치지 못했습니다. ${error.message}`, error.conflicts)
           throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})이 이 브랜치와 충돌해 합치지 못했습니다. 충돌 파일을 사용자에게 보고하세요.`, error.conflicts)
         }
       }

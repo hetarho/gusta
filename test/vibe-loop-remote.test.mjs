@@ -188,6 +188,29 @@ test('a copy from another device that really conflicts is refused and the branch
   assert.deepEqual([await git(mine, 'rev-parse', 'HEAD'), await git(mine, 'status', '--porcelain')], [head, ''])
 })
 
+test('a copy whose new task took a number this device gave to another task is refused as a number collision', async (t) => {
+  const { root, remote, temporary } = await project(t, 1)
+  const tag = 'number01'
+  const first = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: cut })
+  const mine = first.sessionWorkspace.root
+  const plan = async (dir, name) => {
+    const file = `spec/tasks/T900.${name}.md`
+    await writeFile(path.join(dir, file), (await readFile(path.join(root, 'spec/tasks/T001.example.md'), 'utf8')).replaceAll('T001', 'T900'))
+    await git(dir, 'add', file); await git(dir, 'commit', '-qm', `plan ${name}`)
+  }
+  await plan(mine, 'here')
+  const head = await git(mine, 'rev-parse', 'HEAD')
+  const b = path.join(temporary, 'device-b')
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: async (options, job) => { await plan(options.targetRoot, 'there'); return complete(options, job) } })
+  await assert.rejects(vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: () => assert.fail('no unit') }), (error) => {
+    assert.match(error.message, /태스크 ID 충돌: 같은 번호의 서로 다른 태스크.*다시 채번/)
+    assert.deepEqual([...error.details].sort(), ['spec/tasks/T900.here.md', 'spec/tasks/T900.there.md'])
+    return true
+  })
+  assert.deepEqual([await git(mine, 'rev-parse', 'HEAD'), await git(mine, 'status', '--porcelain')], [head, ''])
+})
+
 test('a host whose session another device went on with stops after its unit and overwrites nothing', async (t) => {
   const { root, remote } = await project(t)
   const tag = 'gone0001', land = await remoteHead(remote, 'delivery')

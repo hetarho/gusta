@@ -911,6 +911,20 @@ async function specGate(root, before, message) {
   return spec.warnings.length
 }
 
+// What a refused merge says: the files that stopped it, then Git's own report.
+const mergeRefusal = (error) => [...(error.conflicts?.length ? [`충돌 파일: ${error.conflicts.join(', ')}`] : []), (error.stderr || error.stdout || error.message).slice(-4000)]
+
+// The push branch closed a task of this unit: the merge keeps that archive (ARCH-28), so there is
+// nothing left to integrate. No correction by the worker changes that, so the unit stays approved
+// and the gate waits for the group branch to move, as for a candidate it could not prepare.
+async function refuseArchived(candidate, tasks, { group, attempt, upstream }) {
+  const present = (file) => access(path.join(candidate, file)).then(() => true, () => false)
+  const archived = []
+  for (const task of tasks) if (!await present(task.file) && await present(`spec/tasks/done/${path.basename(task.file)}`)) archived.push(task.id)
+  if (archived.length) throw Object.assign(new SkillPackageError(`${archived.join(', ')}: ${upstream}에서 이미 완료·보관된 태스크라 이 단위를 통합하지 않았습니다.`,
+    [`기획 공간(${group.path})에서 ${upstream}를 merge한 뒤 work release --attempt ${attempt.id}로 이 단위를 해제하세요. 단위 작업 공간은 남습니다. 그쪽 결과에 없는 변경은 새 태스크로 옮기세요.`]), { environment: true, reason: 'task-archived' })
+}
+
 async function archiveTasks(root, tasks, attempt, integration) {
   const steps = new Map((attempt.steps ?? []).map((step) => [step.taskId, step]))
   const quoted = (entries) => entries.map((entry) => JSON.stringify(entry.command ?? entry)).join('; ')
@@ -955,6 +969,8 @@ export async function integrateWork(options, injected = {}) {
     if (current.workerCommit !== attempt.verifiedCommit) fail('제출 이후 워커 HEAD가 바뀌었습니다. submit으로 다시 검증하세요.')
     if (await head(group.path) !== current.commit) fail('기획 공간의 HEAD와 작업 브랜치가 다릅니다.')
     const landed = await remoteBranch(context.cwd, group)
+    // The branch remoteBranch fetched, which a person can merge by this name.
+    const upstream = `${group.remote ?? 'origin'}/${group.branch}`
     const remoteAhead = landed && !(await ancestor(context.cwd, landed, current.commit)) ? landed : null
     candidate = await destination(context, `${group.id}-integrate-${randomUUID().slice(0, 8)}`)
     await transaction(context.root, (state) => {
@@ -968,12 +984,15 @@ export async function integrateWork(options, injected = {}) {
       try {
         await mergeCheckout(candidate, context.root, ['--no-edit', '-m', `Merge ${group.remote ?? 'origin'}/${group.push} into ${group.branch}`], remoteAhead)
       } catch (error) {
-        fail(`${group.remote ?? 'origin'}/${group.push}를 합치다 충돌했습니다. 기획 공간에서 merge해 해결한 뒤 다시 통합하세요.`, [(error.stderr || error.stdout || error.message).slice(-4000)])
+        fail(`${upstream}를 합치다 충돌했습니다. 기획 공간에서 merge해 해결한 뒤 다시 통합하세요.`, mergeRefusal(error))
       }
     }
-    const specBefore = await lintSpec({ targetRoot: candidate })
-    await mergeCheckout(candidate, context.root, ['--no-ff', '--no-commit'], attempt.verifiedCommit)
     const tasks = current.tasks.map((entry) => entry.task)
+    if (remoteAhead) await refuseArchived(candidate, tasks, { group, attempt, upstream })
+    const specBefore = await lintSpec({ targetRoot: candidate })
+    try { await mergeCheckout(candidate, context.root, ['--no-ff', '--no-commit'], attempt.verifiedCommit) } catch (error) {
+      fail(`단위를 ${group.branch}에 합치지 못했습니다. ${remoteAhead ? `기획 공간에서 ${upstream}를 merge하고, 이어서 ` : ''}단위 작업 공간에서 ${group.branch}를 merge해 해결한 뒤 다시 제출하세요.`, mergeRefusal(error))
+    }
     await archiveTasks(candidate, tasks, attempt, checks)
     const progress = await readRuntime(context.root)
     Object.assign(progress.attempts[attempt.id], { status: 'integrated', reason: null })
