@@ -61,7 +61,6 @@ gusta-registered: true
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
 | T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
-| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
 | T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
@@ -85,7 +84,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T267
 - gusta-implement-task T314
 - gusta-implement-task T248
 - gusta-implement-task T250
