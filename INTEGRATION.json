@@ -407,7 +407,7 @@
       "host": "srv2298706",
       "pid": 3671559
     },
-    "phase": "checking",
+    "phase": "failed",
     "land": "main",
     "base": "877cdcefc785f8406e4001aeb5b7890f08f63cf6",
     "cohort": [
@@ -536,14 +536,39 @@
     "at": "2026-12-24T03:59:57.585Z",
     "deadline": "2026-12-24T09:55:05.512Z",
     "candidate": "f2fc871bcaf8ec7f336705335d2c51d4981f2145",
-    "checks": [],
+    "checks": [
+      {
+        "ok": false,
+        "cancelled": true,
+        "reason": "owner-cancelled-release",
+        "error": "Owner excluded the retiring VPS from the release. Cancel acceptance of its pending result. Remote process status unknown, no test result claimed. Recheck all inputs in the combined release 1bc9bd4e991962a00cd090980bd94c0687b2cc39.",
+        "command": "Release authorization for previous candidate",
+        "status": "cancelled"
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "f2fc871bcaf8ec7f336705335d2c51d4981f2145",
+        "checks": [
+          {
+            "ok": false,
+            "cancelled": true,
+            "reason": "owner-cancelled-release",
+            "error": "Owner excluded the retiring VPS from the release. Cancel acceptance of its pending result. Remote process status unknown, no test result claimed. Recheck all inputs in the combined release 1bc9bd4e991962a00cd090980bd94c0687b2cc39.",
+            "command": "Release authorization for previous candidate",
+            "status": "cancelled"
+          }
+        ],
+        "at": "2026-12-24T05:32:41.422Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-40ef0774-6432-4a56-bd54-1b339899e707",
     "branch": "integration/40ef0774-6432-4a56-bd54-1b339899e707",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
