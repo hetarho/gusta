@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-24T01:00Z | - | gusta-session-start-extweb-8c42f022 | 7c29d616e3d5 | f4a147ff285aed1706f38f89 |
 | sitetabs | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T01:00Z | 2026-12-24T01:00Z | - | gusta-session-start-sitetabs-76989176 | 0a8f36c5a24f | 99553a94fea1b9d7271f94b6 |
-| upgfix | srv2298706 | autopilot | 2026-12-24T01:02Z | 2026-12-24T01:04Z | T166 | gusta-session-start-upgfix-d4d41d0a | af9ff3e9e3ff | 7e0aae8f41b806da8ed30aa4 |
+| upgfix | srv2298706 | autopilot | 2026-12-24T01:02Z | 2026-12-24T01:04Z | - | gusta-session-start-upgfix-d4d41d0a | af9ff3e9e3ff | 7e0aae8f41b806da8ed30aa4 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -228,8 +228,10 @@ gusta-kind: sessions
 | T158 | extweb | gusta-session-start-extweb-8c42f022 | d49ee5810068 | 2026-12-24T00:55Z |
 | T159 | extweb | gusta-session-start-extweb-8c42f022 | 1512bdeba893 | 2026-12-24T00:56Z |
 | T160 | extweb | gusta-session-start-extweb-8c42f022 | a0935dba08b3 | 2026-12-24T01:00Z |
+| T166 | upgfix | gusta-session-start-upgfix-d4d41d0a | af9ff3e9e3ff | 2026-12-24T01:04Z |
 
 ## log
+- 261224 T166 done
 - 261224 T160 done
 - 261224 T159 done
 - 261224 T158 done
@@ -249,4 +251,3 @@ gusta-kind: sessions
 - 261224 gusta-create-task SITE start
 - 261224 ideation site-start-places converted
 - 261224 gusta-create-ssot SITE r1: philosophy only until the start room, places as tabs
-- 261224 T153 done
