@@ -346,6 +346,7 @@ gusta-kind: sessions
 - 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
 - 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
 - 261224 suggest T246: T246 scope conflict: removing the old claim requires changes to test/integration-closing.test.mjs and test/integration-acceptance.test.mjs, both outside its touches; the latter also contains a reason that the task requires absent from all tests. Reconcile the task scope before removing the claim.
+- 261224 suggest T246: T246 scope repair also needs test/vibe-plan-fence.test.mjs: it calls the legacy claim in eight scenarios, including planning-publication races. FORMAT makes doing-task touches immutable; create a follow-up scope task before removing claim, and preserve the planning fence coverage.
 
 ## unlanded
 | id | tag | branch | commit | at |
