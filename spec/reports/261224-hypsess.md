@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-hypsess
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:38:54.112Z | to:2026-12-24T14:47:28.463Z | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:38:54.112Z | to:- | push:-
 
 ## done
 - planning T250 T251 T252 T253 T254 T255 T256 T257 T258 T259 T260 T261 T262 T263 T264 T265 T269: completed · claude/opus@high (693382c9992b)
