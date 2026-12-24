@@ -1,9 +1,12 @@
+import { Fragment, type ReactNode } from 'react';
+import type { RightsRequest } from '../api/rights';
+import { toldEnds } from '../features/rights/RightsCards';
 import { formatText, type ChipActions } from './format';
 import { transcriptText, type Outgoing } from '../app/outbox';
 import type { Conversation, Message } from './reduce';
 import { t, type Language } from '../i18n/strings';
 
-export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [] }: {
+export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
   /** Why taking back this waiting message failed. */
   withdrawError?: (id: string) => string | undefined;
@@ -12,20 +15,27 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   /** No option can be pressed now. */
   held?: boolean;
   outgoing?: Outgoing[];
+  /** The card of a finished request takes the place of the message that tells its end. */
+  rights?: { finished: RightsRequest[]; card: (request: RightsRequest) => ReactNode };
 }) {
   const { messages } = conversation;
+  const ends = rights && toldEnds(messages, rights.finished);
   const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text }) => ({ who: 'user', text }));
   return (
     <div className="message-list">
-      {messages.map(({ who, text, choices, passed }, index) => (
-        <article className={who === 'user' ? 'message owner-message' : 'message'}
-          aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
-          {formatText(text, actions)}
-          {choices && <Choices lang={lang} options={choices} later={[...messages.slice(index + 1), ...afterTranscript]}
-            choose={choose} held={held} />}
-          {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
-        </article>
-      ))}
+      {messages.map(({ who, text, choices, passed }, index) => {
+        const ended = ends?.get(index);
+        if (ended) return <Fragment key={`rights-${ended.id}`}>{rights!.card(ended)}</Fragment>;
+        return (
+          <article className={who === 'user' ? 'message owner-message' : 'message'}
+            aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
+            {formatText(text, actions)}
+            {choices && <Choices lang={lang} options={choices} later={[...messages.slice(index + 1), ...afterTranscript]}
+              choose={choose} held={held} />}
+            {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
+          </article>
+        );
+      })}
       {conversation.partial && <article className="message">{formatText(conversation.partial, actions)}</article>}
       {conversation.error && <p className="error" role="alert">{conversation.error}</p>}
       {conversation.waiting?.map(({ id, text }) => (

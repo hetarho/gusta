@@ -5,7 +5,7 @@ import type { Room } from '../api/transport';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
 import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
-import { RightsCards } from '../features/rights/RightsCards';
+import { finishedRequests, RightsCard, RightsCards } from '../features/rights/RightsCards';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
@@ -103,7 +103,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
-          held={held} outgoing={outgoing} choose={(text) => void store.choose(view, text)} />
+          held={held} outgoing={outgoing} choose={(text) => void store.choose(view, text)}
+          rights={rights && { finished: finishedRequests(rights.requests), card: (request) =>
+            <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
         {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} stopping={stopping} />}

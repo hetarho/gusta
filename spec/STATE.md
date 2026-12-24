@@ -81,7 +81,7 @@ gusta-registered: true
 | T249 | Let a work group join as one session | ARCH | T242 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
-| T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
+| T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | doing@261224.roomfix |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
