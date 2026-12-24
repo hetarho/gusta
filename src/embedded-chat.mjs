@@ -13,8 +13,9 @@ import { translator } from './ui-language.mjs'
 
 // A new provider or account owns a fresh native session. Chat supplies the saved
 // history to its first turn, as it does when another client has moved the conversation on.
-// `modelChoice(tool)` resolves to the owner's model for the turn that starts, or null for the tool's own setting. It
-// replaces `model`, which stays for the whole conversation.
+// `modelChoice()` is called once as a turn starts and resolves to the owner's models at that moment, { [tool]: model }.
+// A tool without one runs on its own setting. It replaces `model`, which stays for the whole conversation.
+// `selectRoute(failed, models)` gets the same models.
 export function embeddedChat({ root, orchestrator: provider, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, notify, inlinePreview, language, conversation }) {
   const options = { root, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   let current = { tool: provider, account }
@@ -41,7 +42,7 @@ export function embeddedChat({ root, orchestrator: provider, model, modelChoice,
     const { resetAt } = await recordLimit(dir, failure)
     return { ...failure, resetAt }
   }
-  async function fixedTool(failed, chosenModel) {
+  async function fixedTool(failed, models) {
     const entries = accounts(provider)
     const { settings } = await readSettings({ root })
     const policy = policyFromSettings(settings)
@@ -50,12 +51,12 @@ export function embeddedChat({ root, orchestrator: provider, model, modelChoice,
     const dir = await runtime(), now = Date.now()
     const limits = dir ? await readLimits(dir) : { entries: [] }
     const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
-    const model = await chosenModel(provider)
+    const selected = modelChoice ? models?.[provider] ?? undefined : model
     const active = activeLimits(limits, now).filter(limit => limit.tool === provider)
     const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(active)
     const toolLimits = held.filter(limit => !limit.family)
     const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model },
+      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model: selected },
         blocked: [...blocks, ...signedOut] }).chosen
       // A fixed chat has no alternate model to select. Let the CLI handle a
       // family limit if it is the only obstacle to an eligible account.
@@ -75,17 +76,16 @@ export function embeddedChat({ root, orchestrator: provider, model, modelChoice,
   let native = AGENT_TOOLS.includes(provider) ? open(current) : undefined
   let started = false
   async function coordinatorForTurn() {
-    let choice
-    // Asked once per turn, for the tool that runs it.
-    const chosenModel = tool => choice ??= modelChoice ? modelChoice(tool).then(chosen => chosen ?? undefined) : Promise.resolve(model)
-    if (pick) await followRoute(chosenModel)
-    if (modelChoice) native?.use(await chosenModel(current.tool))
+    // Before the route, which takes time and settles the tool: a later change is for the next turn (HYPER-38).
+    const models = await modelChoice?.()
+    if (pick) await followRoute(models)
+    if (modelChoice) native?.use(models?.[current.tool])
     return native
   }
-  async function followRoute(chosenModel) {
+  async function followRoute(models) {
     const lastFailure = failed
     failed = undefined
-    const next = await pick(lastFailure, chosenModel)
+    const next = await pick(lastFailure, models)
     if (!native || current.tool !== next.tool || (current.account ?? DEFAULT_ACCOUNT) !== (next.account ?? DEFAULT_ACCOUNT)) {
       if (started) await announceAccountSwitch(current, next, { root, env, lobby })
       native = open(next)

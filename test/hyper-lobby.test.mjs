@@ -583,7 +583,7 @@ else {
   assert.equal(await turn('sonnet'), 'default/sonnet')
   assert.equal(await turn('opus'), 'backup/opus')
   // A choice that is asked for at each turn counts as the selected model too.
-  const chosen = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory, modelChoice: async tool => tool === 'claude' ? 'opus' : null })
+  const chosen = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory, modelChoice: async () => ({ claude: 'opus', codex: 'model-c' }) })
   assert.equal(await chosen.turn('Go', new AbortController().signal), 'backup/opus')
   await limit('backup', 'opus')
   assert.equal(await turn('opus'), 'default/opus')
@@ -599,10 +599,10 @@ test('a changed model alone goes on in the same coordinator, a changed tool or a
   await addAccount('claude', 'backup')
   const { env, calls } = await fakeCoordinator(root, 'claude')
   await fakeCoordinator(root, 'codex')
-  let route = { tool: 'claude' }, choice = null
-  const asked = []
+  let route = { tool: 'claude' }, choice = null, asked = 0
+  const offered = []
   const chat = embeddedChat({ root, env, orchestrator: 'claude', lobby: true, limitsDirectory: path.join(root, 'limits'), instructions: 'Role.',
-    selectRoute: async () => route, modelChoice: async tool => { asked.push(tool); return choice } })
+    selectRoute: async (failed, models) => { offered.push(models); return route }, modelChoice: async () => { asked++; return { claude: choice, codex: 'model-c' } } })
   async function turn(next, model) {
     route = next
     choice = model
@@ -615,8 +615,8 @@ test('a changed model alone goes on in the same coordinator, a changed tool or a
   assert.deepEqual(await turn({ tool: 'claude', account: 'default' }, 'model-b'), ['claude', 'model-b', true, false])
   assert.deepEqual(await turn({ tool: 'claude', account: 'backup' }, 'model-b'), ['claude', 'model-b', false, true])
   assert.deepEqual(await turn({ tool: 'codex' }, 'model-c'), ['codex', 'model-c', false, true])
-  // Once per turn, for the tool that runs it.
-  assert.deepEqual(asked, ['claude', 'claude', 'claude', 'claude', 'codex'])
+  assert.equal(asked, 5, 'once per turn')
+  assert.deepEqual(offered[1], { claude: 'model-a', codex: 'model-c' }, 'the route gets the choices of the turn')
 })
 
 for (const kind of ['lobby', 'room']) {

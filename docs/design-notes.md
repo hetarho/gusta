@@ -239,7 +239,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - 돌아온 메시지는 이미 기다리던 메시지보다 앞에 전달한다. 이미 기다리는 메시지가 있으면 새 메시지는 넘기지 않고 그 뒤에 둔다 — 보낸 순서를 지킨다.
   - 한 턴의 메시지 합이 24,000자를 넘게 되는 메시지는 넘기지 않고 대기시킨다. 비밀 값이 든 메시지는 알림으로 거절한다.
   - 기록에는 턴의 메시지와 읽힌 메시지를 합친 `chat.history.request` 하나를 답변과 함께 남긴다.
-- 조정자의 모델(HYPER-38)은 `embeddedChat`이 턴마다 `modelChoice(tool)`로 묻고 같은 네이티브 세션에 `--model`로 넘긴다. 모델만 바뀌면 조정자를 새로 열지 않는다. `modelChoice`가 없는 VS Code와 터미널은 대화 내내 `model` 하나를 쓴다.
+- 조정자의 모델(HYPER-38)은 턴이 시작할 때 `modelChoice()`로 도구별 선택(`{ [tool]: model }`)을 한 번 받고 같은 네이티브 세션에 `--model`로 넘긴다. 도구는 라우팅 뒤에 정해지므로 도구 하나의 모델이 아니라 선택 전체를 받는다 — 라우팅이나 Yammy 상태를 기다리는 사이에 바뀐 선택은 다음 턴의 것이다. 모델만 바뀌면 조정자를 새로 열지 않는다. `modelChoice`가 없는 VS Code와 터미널은 대화 내내 `model` 하나를 쓴다.
   - 실측(261224, Claude Code 2.1.357·codex-cli 0.179.0·agy 1.6.4, 짧은 턴 세 번씩): `claude --resume <id> --model <m>`, `codex exec resume <id> --model <m>`, `agy --conversation <id> --model <m>`은 세션 ID와 기록을 그대로 두고 새 모델로 돈다.
   - 모델 없이 이어 가면 Claude와 Codex는 마지막 턴의 모델에 머물고 agy는 자기 설정의 모델을 쓴다. 그래서 자동으로 되돌린 첫 턴에만 `src/own-model.mjs`가 도구 설정의 모델을 읽어 넘긴다. `claude --model default`는 설정이 아니라 계정의 기본 모델로 돌아 쓰지 않는다.
   - 설정 모델 읽기는 모델을 부르지 않는다. Claude는 `-p /usage`의 `init` 이벤트(비용 0, 이 기기에서 5.2초), Codex는 `app-server`의 `config/read`(0.6초)이고 값이 없으면 `model/list`의 `isDefault`다. `USAGE_COMMANDS`와 달리 설정 출처를 끊지 않는다 — 그 설정을 묻는 것이다.

@@ -58,7 +58,7 @@ export async function checkChatFolder(requested, cwd) {
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (HYPER-38).
-// `modelChoice(tool)`: see src/embedded-chat.mjs.
+// `modelChoice()`: see src/embedded-chat.mjs.
 export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
@@ -74,7 +74,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider && !instructions ? await coordinatorSkill(root, provider) : {}
   let active, approval, suggestion = null, disposed = false
-  let painted = 0, shown, ranModel
+  let painted = 0, shown, ranModel, turnModels
   const send = event => { if (!disposed) emit(event) }
   const shows = name => Array.isArray(accepts) && accepts.includes(name)
   const buttons = shows('choices'), passes = shows('passed'), namesModel = shows('model')
@@ -105,7 +105,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, modelChoice, account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
+  const chat = embeddedChat({ root, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
     onModel: name => { ranModel = name }, notify: text => send({ type: 'notice', text }), inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
@@ -406,6 +406,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     interrupted = false
     sent = [{ text: line, read: true }]
     const { signal } = active
+    // The turn keeps the choices it starts with, whatever it waits for before its tool runs (HYPER-38).
+    turnModels = fromCoordinator ? modelChoice?.() : undefined
+    turnModels?.catch(() => {}) // A failure is reported when the turn takes them.
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     send({ type: 'start', text: line, speaker })
     let text, setting, failure, started, followed, error = false

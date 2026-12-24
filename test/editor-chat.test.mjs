@@ -253,7 +253,7 @@ console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 
 `, { mode: 0o755 })
   let choice = null
   const open = async (provider, accepts) => {
-    const session = await editorChat({ ...setup, env, provider, accepts, conversation: 'new', modelChoice: async () => choice })
+    const session = await editorChat({ ...setup, env, provider, accepts, conversation: 'new', modelChoice: async () => ({ [provider]: choice }) })
     t.after(() => session.dispose())
     return async (text, model) => {
       choice = model
@@ -275,6 +275,30 @@ console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 
   assert.ok(!Object.hasOwn(await plain('one', 'model-a'), 'model'))
 })
 
+test('a model chosen after a turn has started is for the next turn', async t => {
+  const setup = await project(t)
+  const { env, calls } = await fakeCoordinator(setup.targetRoot, 'claude')
+  await fakeCoordinator(setup.targetRoot, 'codex')
+  let models = { claude: 'model-a', codex: 'model-x' }, tool = 'claude', later
+  const change = moment => { if (later?.moment === moment) models = later.models }
+  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => models,
+    emit(event) { setup.emit(event); change(event.type) },
+    async selectRoute() { await delay(20); change('route'); return { tool } } })
+  t.after(() => session.dispose())
+  async function turn(next) {
+    later = next
+    await session.receive({ type: 'send', text: 'Go' })
+    const { tool, args } = (await calls()).at(-1)
+    return [tool, args[args.indexOf('--model') + 1]]
+  }
+  assert.deepEqual(await turn({ moment: 'start', models: { ...models, claude: 'model-b' } }), ['claude', 'model-a'])
+  assert.deepEqual(await turn({ moment: 'route', models: { ...models, claude: 'model-c' } }), ['claude', 'model-b'])
+  // The route settles the tool after the turn has started.
+  tool = 'codex'
+  assert.deepEqual(await turn({ moment: 'route', models: { ...models, codex: 'model-y' } }), ['codex', 'model-x'])
+  assert.deepEqual(await turn(), ['codex', 'model-y'])
+})
+
 test('an own model that cannot be read is told in the conversation once', async t => {
   const setup = await project(t)
   const { env } = await fakeCoordinator(setup.targetRoot, 'claude')
@@ -283,7 +307,7 @@ if (process.argv.includes('/usage')) process.exit(1)
 console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: process.argv.includes('--resume') ? 'resumed' : 'new' }))
 `, { mode: 0o755 })
   let choice = 'model-a'
-  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => choice })
+  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => ({ claude: choice }) })
   t.after(() => session.dispose())
   await session.receive({ type: 'send', text: 'one' })
   choice = null
@@ -952,6 +976,7 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
     pollMs: 20,
     runState: async query => {
       run.queries.push(query)
+      await run.reading?.()
       if (run.unreadable) throw run.unreadable
       return { working: run.working, ...status }
     },
@@ -1023,6 +1048,26 @@ test('a message during a run starts a turn that carries its status, then the res
   assert.equal(events.at(-1).state, 'ended')
   await session.send('next')
   assert.doesNotMatch((await prompts()).at(-1), /Yammy run result/)
+})
+
+test('a model chosen while a turn reads the status of a run is for the next turn', async t => {
+  const { events, run, open } = await reportingChat(t)
+  let models = async () => ({ claude: 'model-a' })
+  const session = await open(undefined, { accepts: ['model'], modelChoice: () => models() })
+  await session.send('open a run')
+  async function turn(next) {
+    const answered = session.send('Go')
+    run.reading = async () => { models = next; await delay(20) }
+    await answered
+    return events.findLast(event => event.type === 'answer')
+  }
+  const unread = async () => { throw new Error('unreadable choice') }
+  assert.equal((await turn(async () => ({ claude: 'model-b' }))).model, 'model-a')
+  assert.equal((await turn(unread)).model, 'model-b')
+  // Choices that fail while the turn still waits fail that turn only.
+  const failed = await turn(async () => ({}))
+  assert.deepEqual([failed.error, failed.text], [true, 'unreadable choice'])
+  assert.equal((await turn(models)).error, false)
 })
 
 test('reopening a chat restores its run, and Stop ends the run and keeps the result for the next message', async t => {
