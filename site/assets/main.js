@@ -25,120 +25,125 @@ for (const link of document.querySelectorAll('[data-lang]')) {
   link.addEventListener('click', () => store.set('gusta-lang', link.dataset.lang))
 }
 
-// Dust in the lamplight, and a burst of gold where something is chosen. The music sets how fast the dust drifts.
-const air = (() => {
-  const canvas = document.querySelector('.dust')
-  const pen = canvas && !calm ? canvas.getContext('2d') : null
-  if (!pen) return { burst() {}, tempo() {} }
+// The ceiling of the entrance hall: a few thousand still points of light over the photograph, in its perspective. Nothing twinkles: they move only when you do.
+const hero = document.querySelector('.hero')
+// The lettering sinks and fades as you walk past it.
+const lettering = (share) => ({ light: clamp(1.15 - share * 2, 0, 1), down: share * 70 })
+const ceiling = (() => {
+  const canvas = hero?.querySelector('.sky')
+  const plate = hero?.querySelector('.plate')
+  const pen = canvas?.getContext('2d')
+  if (!pen) return null
 
-  const motes = []
-  const sparks = []
-  let width = 0
-  let height = 0
-  let lookX = 0.5
-  let lookY = 0.5
-  let pace = 1
-  let last = performance.now()
+  // Measured in the photograph, 2172 pixels wide: eye level is 372 down and the wall begins at 163. The wall stands 20.6 m away, the ceiling 2.62 m above the eye.
+  const photo = { width: 2172, eye: 372, wall: 163, lens: 1689, far: 20.6, high: 2.62 }
+  const points = []
+  let seed = 11
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let z = 2.4; z < photo.far; z += 0.3) {
+    for (let x = -18; x < 18; x += 0.32) points.push([x + random() * 0.32, z + random() * 0.3, (0.25 + random() * 0.75) ** 1.6])
+  }
+
+  let ratio = 1
+  let share = 0 // how much of the hall you have scrolled past
+  let walked = 0 // metres into the hall
+  let side = 0 // metres to the side, on its way to look
+  let look = 0
   let frame = 0
+  let lines = []
 
-  const resize = () => {
-    const ratio = Math.min(devicePixelRatio || 1, 2)
-    width = innerWidth
-    height = innerHeight
-    canvas.width = width * ratio
-    canvas.height = height * ratio
-    pen.setTransform(ratio, 0, 0, ratio, 0, 0)
-  }
-
-  for (let i = Math.round(clamp(innerWidth / 20, 24, 72)); i > 0; i--) {
-    motes.push({
-      x: Math.random(),
-      y: Math.random(),
-      depth: 0.3 + Math.random() * 0.7,
-      size: 0.5 + Math.random() * 1.2,
-      driftX: (Math.random() - 0.5) * 0.000012,
-      driftY: -(0.000004 + Math.random() * 0.000016),
-      phase: Math.random() * 6.283,
-    })
-  }
-
-  const draw = (now) => {
-    const passed = Math.min(now - last, 50)
-    last = now
-    pen.clearRect(0, 0, width, height)
-    for (const mote of motes) {
-      mote.x = (mote.x + mote.driftX * passed * pace + 1) % 1
-      mote.y = (mote.y + mote.driftY * passed * pace + 1) % 1
-      mote.phase += passed * 0.0011 * pace
-      const alpha = (0.1 + 0.22 * (0.5 + 0.5 * Math.sin(mote.phase))) * mote.depth
-      pen.fillStyle = `rgb(255 233 184 / ${alpha})`
-      pen.beginPath()
-      pen.arc(mote.x * width - (lookX - 0.5) * 36 * mote.depth, mote.y * height - (lookY - 0.5) * 24 * mote.depth, mote.size * mote.depth, 0, 6.283)
-      pen.fill()
+  // A point right beside the lettering would read as a stray full stop, so the ceiling stays dark around every line.
+  const words = hero.querySelector('.wrap')
+  const read = () => {
+    const base = words.getBoundingClientRect()
+    const range = document.createRange()
+    lines = []
+    for (const piece of words.children) {
+      range.selectNodeContents(piece)
+      for (const box of range.getClientRects()) lines.push([box.left, box.top - base.top + words.offsetTop, box.right, box.bottom - base.top + words.offsetTop].map((value) => value * ratio))
     }
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const spark = sparks[i]
-      spark.life -= passed / 900
-      if (spark.life <= 0) {
-        sparks.splice(i, 1)
-        continue
+  }
+
+  const draw = () => {
+    const scale = plate.offsetWidth / photo.width
+    const lens = photo.lens * scale * ratio
+    const middle = canvas.width / 2
+    const eye = (plate.offsetTop + photo.eye * scale) * ratio
+    const edge = 16 * ratio
+    const sunk = lettering(share).down * ratio
+    const shown = lettering(share).light
+    pen.clearRect(0, 0, canvas.width, canvas.height)
+    pen.fillStyle = 'rgb(255, 237, 204)'
+    for (const [x, z, light] of points) {
+      const away = z - walked
+      if (away < 1.2) continue
+      const left = middle + (lens * (x - side)) / away
+      const top = eye - (lens * photo.high) / away
+      if (left < 0 || left > canvas.width || top < 0 || top > canvas.height) continue
+      let clear = 1
+      for (const [from, above, to, below] of lines) {
+        const across = Math.max(from - left, 0, left - to)
+        const down = Math.max(above + sunk - top, 0, top - below - sunk)
+        if (across < edge && down < edge) clear = Math.min(clear, Math.hypot(across, down) / edge)
       }
-      spark.x += spark.speedX * passed
-      spark.y += spark.speedY * passed
-      spark.speedY += 0.00035 * passed
-      pen.fillStyle = `rgb(255 236 190 / ${spark.life})`
+      const size = (lens * 0.0052) / away
+      const dot = Math.max(size, 0.55)
+      // Far points are smaller than a pixel, so they get fainter instead. The ones over the menu are held back.
+      pen.globalAlpha = 0.85 * light * (size / dot) ** 2 * (0.45 + 0.55 * Math.min(1, top / (canvas.height * 0.2))) * (1 - (1 - clear) * shown)
       pen.beginPath()
-      pen.arc(spark.x, spark.y, spark.size * spark.life, 0, 6.283)
+      pen.arc(left, top, dot, 0, 6.283)
       pen.fill()
     }
-    frame = requestAnimationFrame(draw)
+    plate.style.transform = `translateX(-50%) translateX(${((-lens * side) / photo.far / ratio).toFixed(2)}px) scale(${(photo.far / (photo.far - walked)).toFixed(4)})`
   }
-
-  addEventListener('resize', resize)
-  addEventListener(
-    'pointermove',
-    (event) => {
-      lookX = event.clientX / width
-      lookY = event.clientY / height
-    },
-    { passive: true },
-  )
-  document.addEventListener('visibilitychange', () => {
-    cancelAnimationFrame(frame)
-    if (document.hidden) return
-    last = performance.now()
-    frame = requestAnimationFrame(draw)
-  })
-  resize()
-  frame = requestAnimationFrame(draw)
+  const step = () => {
+    side += (look - side) * 0.05
+    draw()
+    frame = Math.abs(look - side) > 0.0004 ? requestAnimationFrame(step) : 0
+  }
+  const ask = () => {
+    frame ||= requestAnimationFrame(step)
+  }
+  const fit = () => {
+    ratio = Math.min(devicePixelRatio || 1, 2)
+    const height = Math.max(1, Math.ceil(plate.offsetTop + photo.wall * 1.06 * (plate.offsetWidth / photo.width)))
+    canvas.width = Math.round(hero.clientWidth * ratio)
+    canvas.height = Math.round(height * ratio)
+    canvas.style.width = `${hero.clientWidth}px`
+    canvas.style.height = `${height}px`
+    read()
+    draw()
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(hero)
+  else addEventListener('resize', fit)
+  fit()
+  document.fonts?.ready.then(fit)
 
   return {
-    burst(x, y, count = 20) {
-      for (let i = 0; i < count; i++) {
-        const angle = Math.random() * 6.283
-        const speed = 0.05 + Math.random() * 0.2
-        sparks.push({ x, y, speedX: Math.cos(angle) * speed, speedY: Math.sin(angle) * speed - 0.07, size: 1 + Math.random() * 1.8, life: 1 })
-      }
+    walk(now) {
+      share = now
+      walked = share * 3.4
+      ask()
     },
-    tempo(value) {
-      pace = value
+    lean(now) {
+      look = now * 0.34
+      ask()
     },
   }
 })()
 
 // The music of the show. notes: [semitones above the base (or a chord), beats]. steps: the note each place on the wall sounds.
 const musics = {
-  serenade: { wave: 'sine', base: 220, beat: 0.36, ring: 2.4, drift: 0.6, notes: [[0, 1], [7, 1], [12, 1], [15, 1], [14, 1], [12, 1], [7, 2]], steps: [0, 7, 12, 15, 19] },
+  serenade: { wave: 'sine', base: 220, beat: 0.36, ring: 2.4, notes: [[0, 1], [7, 1], [12, 1], [15, 1], [14, 1], [12, 1], [7, 2]], steps: [0, 7, 12, 15, 19] },
   waltz: {
     wave: 'triangle',
     base: 293.66,
     beat: 0.24,
     ring: 1.7,
-    drift: 1.4,
     notes: [[0, 1], [[4, 7], 1], [[4, 7], 1], [-1, 1], [[2, 7], 1], [[2, 7], 1], [0, 1], [4, 1], [7, 1], [[0, 4, 12], 3]],
     steps: [0, 4, 7, 9, 12],
   },
-  fanfare: { wave: 'sawtooth', base: 233.08, beat: 0.2, ring: 1.1, cut: 1500, drift: 2.6, notes: [[0, 1.5], [0, 0.5], [4, 1], [7, 1], [[0, 7, 12], 3]], steps: [0, 4, 7, 12, 16] },
+  fanfare: { wave: 'sawtooth', base: 233.08, beat: 0.2, ring: 1.1, cut: 1500, notes: [[0, 1.5], [0, 0.5], [4, 1], [7, 1], [[0, 7, 12], 3]], steps: [0, 4, 7, 12, 16] },
 }
 const loudness = { sine: 0.2, triangle: 0.16, sawtooth: 0.07 }
 const Synth = window.AudioContext || window.webkitAudioContext
@@ -147,19 +152,18 @@ let voice
 let busy = 0
 let soundOn = store.get('gusta-sound') !== 'off'
 
-// Plays the whole phrase, or just the notes given, when sound is on. Returns the length in seconds.
+// Plays the whole phrase, or just the notes given, when sound is on.
 function play(name, notes) {
   const music = musics[name]
-  if (!music) return 0
+  if (!music || !soundOn || !Synth) return
   const phrase = notes || music.notes
   const length = phrase.reduce((sum, [, beats]) => sum + beats, 0) * music.beat
-  if (!soundOn || !Synth) return length
   audio ||= new Synth()
   if (audio.state === 'suspended') audio.resume()
   const now = audio.currentTime
   if (notes) {
     // A single note never talks over the phrase.
-    if (now < busy) return length
+    if (now < busy) return
   } else {
     if (voice) voice.gain.setTargetAtTime(0, now, 0.04)
     busy = now + length
@@ -207,10 +211,9 @@ function play(name, notes) {
     echo.disconnect()
     feedback.disconnect()
   }, (length + 5) * 1000)
-  return length
 }
 
-const ping = (name, place) => (musics[name] ? play(name, [[musics[name].steps[place % musics[name].steps.length], 1.6]]) : 0)
+const ping = (name, place) => musics[name] && play(name, [[musics[name].steps[place % musics[name].steps.length], 1.6]])
 
 for (const button of document.querySelectorAll('.sound')) {
   if (!Synth) continue
@@ -232,7 +235,8 @@ for (const button of document.querySelectorAll('.sound')) {
 const curate = document.querySelector('.curate')
 if (curate) {
   const most = 5
-  const ease = 'cubic-bezier(0.2, 0.7, 0.2, 1)'
+  const ease = 'cubic-bezier(0.22, 0.61, 0.24, 1)'
+  const glide = 720
   const band = curate.querySelector('.band')
   const wall = curate.querySelector('.wall')
   const pile = wall.querySelector('.pile')
@@ -242,6 +246,8 @@ if (curate) {
   const full = curate.querySelector('[data-full]')
   const route = curate.querySelector('.route')
   const gallery = document.querySelector('.gallery')
+  const stage = gallery?.closest('.stage')
+  const scenes = document.querySelectorAll('img[data-scene]')
   const tint = document.querySelector('meta[name="theme-color"]')
   const works = new Map()
   for (const box of storage.querySelectorAll('input')) {
@@ -254,9 +260,8 @@ if (curate) {
   let stacked = [] // chosen, not hung yet (bottom of the stack first)
   let hung = [] // on the wall, in viewing order
   let drag = null
-  let stage = ''
+  let stood = ''
   let touched = null
-  let ringing = 0
 
   // The wall is a drawer under the status line. Only the visitor folds it; it starts folded where the window is too short for both it and the page.
   const handle = band.querySelector('.pull')
@@ -272,7 +277,7 @@ if (curate) {
     clearTimeout(sliding)
     if (calm || quick) return
     band.classList.add('moving')
-    sliding = setTimeout(() => band.classList.remove('moving'), 480)
+    sliding = setTimeout(() => band.classList.remove('moving'), 760)
   }
   const nudge = () => {
     if (!folded || calm) return
@@ -349,19 +354,18 @@ if (curate) {
     for (const element of document.querySelectorAll(selector)) element.textContent = text
   }
 
-  const celebrate = () => {
-    for (const id of folded ? [] : hung) {
-      const at = seen(works.get(id).item)
-      air.burst(at.x, at.y - at.h / 2, 16)
-    }
-    ring(play(tune))
+  // Two visitors stand in front of the finished show, in the gaps of its (lowest) row, or beside it when there are not enough gaps.
+  const people = stage ? [...stage.querySelectorAll('.visitor')] : []
+  const stand = () => {
+    const lowest = gallery.lastElementChild?.offsetTop
+    const row = [...gallery.children].filter((item) => item.offsetTop === lowest).map((item) => ({ from: item.offsetLeft, to: item.offsetLeft + item.offsetWidth }))
+    if (!row.length || !row[0].to) return
+    const gaps = row.slice(1).map((item, index) => (row[index].to + item.from) / 2)
+    const wide = people[0].offsetWidth
+    const places = [gaps[0] ?? row[0].from - wide * 0.62, gaps[1] ? gaps.at(-1) : row.at(-1).to + wide * 0.62]
+    people.forEach((person, index) => (person.style.left = `${clamp(places[index], wide / 2, stage.clientWidth - wide / 2)}px`))
   }
-
-  const ring = (length) => {
-    tunes.classList.add('playing')
-    clearTimeout(ringing)
-    ringing = setTimeout(() => tunes.classList.remove('playing'), (length + 1) * 1000)
-  }
+  if (gallery && 'ResizeObserver' in window) new ResizeObserver(stand).observe(gallery)
 
   // Puts the page in step with the state. Works glide from where they were (from: where a newly chosen one comes from).
   const sync = (from) => {
@@ -409,7 +413,7 @@ if (curate) {
             { transform: `translate(${moveX}px, ${moveY}px) scale(${size})`, rotate: was.tilt || tilt },
             { transform: 'none', rotate: tilt },
           ],
-          { duration: 520, easing: ease },
+          { duration: glide, easing: ease },
         )
       }
     }
@@ -451,6 +455,7 @@ if (curate) {
     for (const line of document.querySelectorAll('[data-content]')) total ? fill(line, 'some', { n: total }) : (line.textContent = line.dataset.none)
     for (const line of document.querySelectorAll('[data-order]')) hung.length ? fill(line, 'some', { n: total, k: hung.length }) : (line.textContent = line.dataset.none)
     if (gallery && now === 'done') {
+      stage.style.setProperty('--n', hung.length)
       gallery.replaceChildren(
         ...hung.map((id, index) => {
           const item = picture(id, true)
@@ -458,36 +463,58 @@ if (curate) {
           return item
         }),
       )
+      // The same row again, for the dark floor in front of it.
+      const mirror = document.createElement('div')
+      mirror.className = 'mirror'
+      mirror.setAttribute('aria-hidden', 'true')
+      for (const id of hung) {
+        const image = document.createElement('img')
+        image.src = works.get(id).src
+        image.alt = ''
+        mirror.append(image)
+      }
+      stage.querySelector('.mirror')?.remove()
+      gallery.after(mirror)
+      stand()
     }
 
     band.classList.toggle('done', now === 'done')
-    const opened = now === 'done' && stage && stage !== 'done'
-    stage = now
-    if (opened) celebrate()
+    const opened = now === 'done' && stood && stood !== 'done'
+    stood = now
+    if (opened) play(tune)
   }
 
-  // The concept dresses the whole museum. A new wallpaper spreads from where it was chosen.
+  // The concept dresses the whole building. A new wall spreads from where it was chosen: the style sheet moves it, this says from where.
   const dress = () => {
     if (paper) root.dataset.wall = paper
     else delete root.dataset.wall
     if (tune) root.dataset.music = tune
     else delete root.dataset.music
-    if (tint) tint.content = getComputedStyle(root).getPropertyValue('--wall-deep').trim()
-    air.tempo(tune ? musics[tune].drift : 1)
+    for (const image of scenes) {
+      const src = image.src.replace(/[^/]+$/, `${image.dataset.scene}${paper ? `-${paper}` : ''}.webp`)
+      if (image.src !== src) image.src = src
+    }
+    if (tint) tint.content = getComputedStyle(root).getPropertyValue('--base').trim()
+  }
+  // The pictures of a wall, fetched once. A new wall waits for them (a second at most), so it never flashes in.
+  const walls = new Map()
+  const fetchWall = (name) => {
+    if (!walls.has(name)) {
+      const hall = document.querySelector('link[rel="preload"][as="image"]').href
+      const pictures = ['gallery', 'lit'].map((room) => {
+        const image = new Image()
+        image.src = hall.replace('hall.webp', `${room}-${name}.webp`)
+        return image.decode?.().catch(() => {})
+      })
+      walls.set(name, Promise.all(pictures))
+    }
+    return walls.get(name)
   }
   const repaint = (change, from) => {
     if (calm || !document.startViewTransition) return change()
-    const sweep = document.startViewTransition(change)
-    sweep.ready.then(
-      () => {
-        const reach = Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y))
-        root.animate(
-          { clipPath: [`circle(0px at ${from.x}px ${from.y}px)`, `circle(${reach}px at ${from.x}px ${from.y}px)`] },
-          { duration: 950, easing: ease, pseudoElement: '::view-transition-new(root)' },
-        )
-      },
-      () => {},
-    )
+    root.style.setProperty('--from-x', `${from.x}px`)
+    root.style.setProperty('--from-y', `${from.y}px`)
+    document.startViewTransition(change).ready.catch(() => {})
   }
   const origin = (event) => {
     if (touched && event.timeStamp - touched.at < 1200) return touched
@@ -497,21 +524,23 @@ if (curate) {
   curate.addEventListener('pointerdown', (event) => (touched = { x: event.clientX, y: event.clientY, at: event.timeStamp }), true)
 
   // I. Concept
-  papers.addEventListener('change', (event) => {
+  papers.addEventListener('change', async (event) => {
     const from = origin(event)
-    paper = event.target.value
+    const chosen = event.target.value
+    await Promise.race([fetchWall(chosen), new Promise((late) => setTimeout(late, 1000))])
+    if (!event.target.checked) return
+    paper = chosen
     repaint(() => {
       dress()
       sync()
     }, from)
-    air.burst(from.x, from.y, 34)
-    if (tune) ring(play(tune))
+    if (tune) play(tune)
   })
   tunes.addEventListener('change', (event) => {
     tune = event.target.value
     dress()
     sync()
-    ring(play(tune))
+    play(tune)
   })
 
   // II. Content: a chosen work flies from storage onto the stack.
@@ -529,7 +558,6 @@ if (curate) {
     }
     const from = seen(box.nextElementSibling)
     stacked.push(box.id)
-    air.burst(from.x, from.y)
     sync(new Map([[box.id, from]]))
     nudge()
   })
@@ -540,21 +568,19 @@ if (curate) {
     hung = hung.filter((other) => other !== id)
     hung.splice(place, 0, id)
   }
-  const settle = (item) => {
-    if (!item.isConnected) return
-    const at = seen(item)
-    item.classList.remove('swing')
+  // The light on a newly hung work comes up slowly.
+  const light = (item) => {
+    item.classList.remove('arrive')
     void item.offsetWidth
-    if (!calm) item.classList.add('swing')
-    air.burst(at.x, at.y - at.h / 2, 14)
-    ping(tune, hung.indexOf(item.dataset.id))
+    item.classList.add('arrive')
   }
+  wall.addEventListener('animationend', (event) => event.target.classList.remove('arrive'))
   // A tap, or Enter, hangs the work at the end of the row.
   const pull = (id) => {
     hang(id, hung.length)
     sync()
-    const item = works.get(id).item
-    setTimeout(() => settle(item), calm ? 0 : 520)
+    light(works.get(id).item)
+    setTimeout(() => ping(tune, hung.indexOf(id)), calm ? 0 : glide)
   }
   // The place a carried work would take: in the row nearest the pointer, after every work to its left.
   const spot = (x, y) => {
@@ -621,12 +647,13 @@ if (curate) {
       item.classList.remove('slot')
       drag = null
       sync()
-      settle(item)
+      light(item)
+      ping(tune, hung.indexOf(id))
     }
     if (calm) return land()
     const to = rest(item)
     ghost
-      .animate({ translate: [getComputedStyle(ghost).translate, `calc(${to.x}px - 50%) calc(${to.y}px - 50%)`], scale: [1.07, 1] }, { duration: 240, easing: ease })
+      .animate({ translate: [getComputedStyle(ghost).translate, `calc(${to.x}px - 50%) calc(${to.y}px - 50%)`], scale: [1.06, 1] }, { duration: 380, easing: ease })
       .finished.then(land, land)
   }
   wall.addEventListener('pointerup', release)
@@ -675,8 +702,7 @@ if (curate) {
   sync()
 
   if ('IntersectionObserver' in window) {
-    // The stack spreads out when you reach the step that orders it. The other halls are fetched once the concept is near.
-    let fetched = false
+    // The stack spreads out when you reach the step that orders it. The other walls are fetched once the concept is near.
     const steps = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -684,10 +710,7 @@ if (curate) {
           band.classList.toggle('arranging', entry.target.id === 'order')
           // Ordering needs the wall, so a wall that started folded opens here.
           if (entry.target.id === 'order' && stacked.length && !asked) slide(true)
-          const first = document.querySelector('link[rel="preload"][as="image"]')
-          if (fetched || !first) continue
-          fetched = true
-          for (const name of ['midnight', 'forest', 'ebony']) new Image().src = first.href.replace('hero.webp', `hero-${name}.webp`)
+          for (const input of papers.querySelectorAll('input')) fetchWall(input.value)
         }
       },
       { rootMargin: '-45% 0px -50% 0px' },
@@ -696,31 +719,25 @@ if (curate) {
   }
 }
 
-// With a mouse: the entrance lamp follows the pointer and the gold leaf catches the light.
+// With a mouse, the hall shifts a little as you look around.
 if (mouse && !calm) {
-  const hero = document.querySelector('.hero')
-  hero?.addEventListener('pointermove', (event) => {
-    const box = hero.getBoundingClientRect()
-    hero.classList.add('hand')
-    hero.style.setProperty('--mx', `${(((event.clientX - box.left) / box.width) * 100).toFixed(1)}%`)
-    hero.style.setProperty('--my', `${(((event.clientY - box.top) / box.height) * 100).toFixed(1)}%`)
-  })
-
-  addEventListener(
-    'pointermove',
-    (event) => root.style.setProperty('--sheen', `${(100 - (event.clientX / innerWidth) * 100).toFixed(1)}%`),
-    { passive: true },
-  )
+  hero?.addEventListener('pointermove', (event) => ceiling?.lean(event.clientX / innerWidth - 0.5), { passive: true })
 }
 
-// Scrolling: the top bar settles, and a gold line shows how far you have read.
+// Scrolling: you walk into the hall, the top bar settles, and a thin line shows how far you have read.
 const bar = document.querySelector('.top')
+const words = hero?.querySelector('.wrap')
 let queued = false
 const measure = () => {
   queued = false
   const depth = root.scrollHeight - innerHeight
   bar.classList.toggle('scrolled', scrollY > 24)
   bar.style.setProperty('--read', depth > 0 ? clamp(scrollY / depth, 0, 1).toFixed(4) : '0')
+  if (calm || !hero || scrollY > hero.offsetHeight) return
+  const share = scrollY / hero.offsetHeight
+  ceiling?.walk(share)
+  words.style.opacity = lettering(share).light.toFixed(3)
+  words.style.transform = `translateY(${lettering(share).down.toFixed(1)}px)`
 }
 const schedule = () => {
   if (queued) return
@@ -732,7 +749,7 @@ addEventListener('resize', schedule)
 measure()
 
 if ('IntersectionObserver' in window) {
-  // What is still below the fold waits out of sight and arrives when you reach it.
+  // What is still below the fold waits in the dark and the light comes up when you reach it.
   if (!calm) {
     const arrive = new IntersectionObserver(
       (entries) => {
@@ -751,6 +768,18 @@ if ('IntersectionObserver' in window) {
     }
   }
 
+  // The captures of the other places are fetched when the start room is near, so each place opens with its picture.
+  const room = document.getElementById('start')
+  const near = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      near.disconnect()
+      for (const image of room.querySelectorAll('img')) image.loading = 'eager'
+    },
+    { rootMargin: '100% 0px' },
+  )
+  if (room) near.observe(room)
+
   // The menu marks the room you are in.
   const links = new Map()
   for (const link of document.querySelectorAll('.nav .sections a')) links.set(link.hash.slice(1), link)
@@ -767,8 +796,8 @@ if ('IntersectionObserver' in window) {
     { rootMargin: '-45% 0px -50% 0px' },
   )
   for (const id of links.keys()) {
-    const room = document.getElementById(id)
-    if (room) here.observe(room)
+    const section = document.getElementById(id)
+    if (section) here.observe(section)
   }
 }
 

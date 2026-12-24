@@ -1,141 +1,139 @@
-/* GUSTA website: a small museum. Static files, no build step: Netlify publishes site/ as it is. */
+/* GUSTA website: a museum at night. Static files, no build step: Netlify publishes site/ as it is.
+   The rooms are photographs of one building (img/). CSS places them, sets the lettering and raises the light; it draws no lamp, light cone or wall, only the slim black frame of a hung work. */
 
-@property --mx {
-  syntax: "<percentage>";
+/* The light changes slowly, like a dimmer. Registered, so a new piece of music can ease from one level to the next. */
+@property --glow {
+  syntax: "<number>";
   inherits: true;
-  initial-value: 26%;
+  initial-value: 0.86;
 }
 
-@property --my {
-  syntax: "<percentage>";
+@property --wash {
+  syntax: "<number>";
   inherits: true;
-  initial-value: 40%;
+  initial-value: 0.62;
+}
+
+@property --sweep {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 :root {
   color-scheme: dark;
-  /* The hall before anyone has curated it. A chosen wallpaper replaces these: see "Wallpapers". */
-  --wall: #2e231c;
-  --wall-deep: #1d1510;
-  --wall-lit: #3b2e25;
-  --base: #140e0a;
-  --veil: 20 14 10;
-  --paper: none, none;
-  --paper-size: auto, auto;
-  --paper-at: 0 0, 0 0;
-  --hero: url("img/hero.webp");
-  --hero-dim: 0.62;
-  /* The light on the works. The chosen music sets it: see "Music". */
-  --glow: 0.3;
-  --shine: 1;
+  /* The building before anyone has curated it: clay walls. A chosen wallpaper replaces these photographs: see "Wallpapers". */
+  --hall: url("img/hall.webp");
+  --gallery: url("img/gallery.webp");
+  --lit: url("img/lit.webp");
+  --letters: url("img/letters.webp");
+  --start: url("img/start.webp");
+  --exit: url("img/exit.webp");
+  --base: #060504;
+  /* How strong the light on each work is, and how much of the wall around it shows. The chosen music sets both: see "Music". */
+  --glow: 0.86;
+  --wash: 0.62;
   /* Lettering */
-  --text: #efe6d3;
-  --muted: #cdbea3;
-  --gold: #e0c283;
-  --gold-hi: #f8e9c0;
-  --gold-lo: #b08c47;
-  --ink: #23160e;
-  --rule: rgb(224 194 131 / 0.26);
-  --case: #130d08;
-  --panel: rgb(0 0 0 / 0.3);
-  --foil: linear-gradient(105deg, #c9a65f 0%, #f6e6b8 20%, #d9b873 38%, #fff4d2 52%, #d0ad66 66%, #f3dfab 84%, #c39f58 100%);
-  --brass: linear-gradient(160deg, #f5e3ad 0%, #d7b76f 42%, #b8934c 100%);
+  --text: #ece3d3;
+  --muted: #b0a591;
+  --gold: #dcc698;
+  --gold-dim: #94805a;
+  --rule: rgb(220 198 152 / 0.2);
+  /* The small paper label beside a work */
+  --paper: radial-gradient(100% 175% at 50% -25%, #ddd3bf, #92876f);
+  --ink: #1f1912;
+  --ink-soft: #54452c;
   /* Type */
-  --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --caps: "Cinzel", "Trajan Pro", "Instrument Serif", Georgia, serif;
+  --serif: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --caps: "Cinzel", "Trajan Pro", "Cormorant Garamond", Georgia, serif;
   --serif-ko: "Noto Serif KR", "AppleMyungjo", "Batang", serif;
-  --sans: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  --sans: "IBM Plex Sans", "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "D2Coding", monospace;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --bar: 3.5rem;
-  /* Below this the place tabs sit two by two. Media queries cannot read it, so they repeat the value. */
-  --places-narrow: 46rem;
-  /* The light on a framed picture: how long it takes to come on, how soft it is and its colour. See "Exhibit light". */
-  --spot-on: 1.1s;
-  --spot-blur: 14px;
-  --spot: var(--gold-hi);
-  /* Every work on the wall is this tall. The wall stays low so the page under it can be read, and five of the widest fit in one row (a framed 4:3 work is 1.513 times as wide). */
-  --gap: clamp(0.5rem, 2.2vw, 1.9rem);
-  --h: clamp(2.6rem, (min(100vw, 72rem) - 2rem - 4 * var(--gap)) / 7.7, min(4.5rem, 13vh));
+  --ease: cubic-bezier(0.22, 0.61, 0.24, 1);
+  --slow: cubic-bezier(0.33, 0, 0.2, 1);
+  --bar: 3.75rem;
+  /* The photograph of the entrance hall is three times as wide as it is tall and always covers the window, with a little to spare for the parallax. */
+  --hall-h: max(34.6vw, min(90vw, 50svh));
+  /* How much of its height, bare floor, stays below the edge of the window. */
+  --sunk: 0.11;
+  /* Every work on the working wall is this tall. The wall stays low so the page under it can be read, and five of the widest fit in one row (a framed 4:3 work is 1.41 times as wide). */
+  --gap: clamp(0.6rem, 2.4vw, 2.2rem);
+  --h: clamp(2.6rem, (min(100vw, 72rem) - 2rem - 4 * var(--gap)) / 7.2, min(4.6rem, 13vh));
+  --rail: 0.036;
+  transition: --glow 1.8s var(--slow), --wash 1.8s var(--slow);
 }
 
-/* Wallpapers. main.js sets data-wall, so it can sweep the new wall in; without scripts the checked radio does it. */
+/* Wallpapers: the same rooms with another wall. main.js sets data-wall, so it can let the new wall spread; without scripts the checked radio does it. */
 
 :root[data-wall="walnut"],
 :root:not(.js):has(#wp-walnut:checked) {
-  --wall: #4b2d1b;
-  --wall-deep: #2b180d;
-  --wall-lit: #64412a;
-  --base: #1a0e07;
-  --veil: 26 14 7;
-  --hero-dim: 0.8;
-  --paper: repeating-linear-gradient(90deg, rgb(255 236 200 / 0.04) 0 1.1rem, transparent 1.1rem 2.2rem), none;
+  --hall: url("img/hall-walnut.webp");
+  --gallery: url("img/gallery-walnut.webp");
+  --lit: url("img/lit-walnut.webp");
+  --letters: url("img/letters-walnut.webp");
+  --start: url("img/start-walnut.webp");
+  --exit: url("img/exit-walnut.webp");
+  --base: #070504;
 }
 
 :root[data-wall="midnight"],
 :root:not(.js):has(#wp-midnight:checked) {
-  --wall: #152244;
-  --wall-deep: #0b142c;
-  --wall-lit: #20346a;
-  --base: #070d1e;
-  --veil: 7 13 30;
-  --hero: url("img/hero-midnight.webp");
-  --hero-dim: 0.74;
-  --paper:
-    repeating-linear-gradient(45deg, rgb(190 208 255 / 0.055) 0 1px, transparent 1px 1.7rem),
-    repeating-linear-gradient(-45deg, rgb(190 208 255 / 0.055) 0 1px, transparent 1px 1.7rem);
+  --hall: url("img/hall-midnight.webp");
+  --gallery: url("img/gallery-midnight.webp");
+  --lit: url("img/lit-midnight.webp");
+  --letters: url("img/letters-midnight.webp");
+  --start: url("img/start-midnight.webp");
+  --exit: url("img/exit-midnight.webp");
+  --base: #040609;
 }
 
 :root[data-wall="forest"],
 :root:not(.js):has(#wp-forest:checked) {
-  --wall: #17382b;
-  --wall-deep: #0c2119;
-  --wall-lit: #224d3b;
-  --base: #07150f;
-  --veil: 7 21 15;
-  --hero: url("img/hero-forest.webp");
-  --hero-dim: 0.74;
-  --paper:
-    radial-gradient(circle, rgb(225 255 235 / 0.1) 0 1.5px, transparent 2px),
-    radial-gradient(circle, rgb(225 255 235 / 0.055) 0 1px, transparent 1.5px);
-  --paper-size: 1.5rem 1.5rem, 1.5rem 1.5rem;
-  --paper-at: 0 0, 0.75rem 0.75rem;
+  --hall: url("img/hall-forest.webp");
+  --gallery: url("img/gallery-forest.webp");
+  --lit: url("img/lit-forest.webp");
+  --letters: url("img/letters-forest.webp");
+  --start: url("img/start-forest.webp");
+  --exit: url("img/exit-forest.webp");
+  --base: #050604;
 }
 
 :root[data-wall="ebony"],
 :root:not(.js):has(#wp-ebony:checked) {
-  --wall: #141211;
-  --wall-deep: #090807;
-  --wall-lit: #262220;
-  --base: #040404;
-  --veil: 4 4 4;
-  --hero: url("img/hero-ebony.webp");
-  --hero-dim: 0.78;
-  --paper:
-    radial-gradient(30% 62% at 20% 0%, rgb(255 228 160 / 0.13), transparent 70%),
-    radial-gradient(30% 62% at 80% 0%, rgb(255 228 160 / 0.13), transparent 70%);
+  --hall: url("img/hall-ebony.webp");
+  --gallery: url("img/gallery-ebony.webp");
+  --lit: url("img/lit-ebony.webp");
+  --letters: url("img/letters-ebony.webp");
+  --start: url("img/start-ebony.webp");
+  --exit: url("img/exit-ebony.webp");
+  --base: #050505;
 }
 
 /* Music */
 
 :root[data-music="serenade"],
 :root:not(.js):has(#mu-serenade:checked) {
-  --glow: 0.16;
-  --shine: 0.86;
+  --glow: 0.6;
+  --wash: 0.4;
 }
 
 :root[data-music="waltz"],
 :root:not(.js):has(#mu-waltz:checked) {
-  --glow: 0.36;
+  --glow: 0.86;
+  --wash: 0.62;
 }
 
 :root[data-music="fanfare"],
 :root:not(.js):has(#mu-fanfare:checked) {
-  --glow: 0.62;
-  --shine: 1.08;
+  --glow: 1;
+  --wash: 0.92;
 }
 
-/* A new wallpaper spreads from where it was chosen (main.js animates the circle). */
+/* A new wallpaper spreads over the building from where it was chosen, with a soft edge (main.js sets --from-x and --from-y). */
+
+::view-transition {
+  pointer-events: none;
+}
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -149,6 +147,19 @@
 
 ::view-transition-new(root) {
   z-index: 1;
+  -webkit-mask-image: radial-gradient(circle at var(--from-x, 50%) var(--from-y, 50%), #000 calc(var(--sweep) * 0.6), transparent var(--sweep));
+  mask-image: radial-gradient(circle at var(--from-x, 50%) var(--from-y, 50%), #000 calc(var(--sweep) * 0.6), transparent var(--sweep));
+  animation: repaint 2.4s var(--slow) both;
+}
+
+@keyframes repaint {
+  from {
+    --sweep: 0px;
+  }
+
+  to {
+    --sweep: 250vmax;
+  }
 }
 
 *,
@@ -159,17 +170,19 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  background: var(--base);
   scroll-behavior: smooth;
-  scroll-padding-top: 4.5rem;
+  scroll-padding-top: 5rem;
 }
 
 body {
   margin: 0;
   background: var(--base);
   color: var(--text);
-  font: 400 1.0625rem/1.75 var(--sans);
+  font: 400 1.0625rem/1.85 var(--sans);
   text-align: center;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
@@ -178,22 +191,29 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* The photographs run past the text column to both edges of the window. */
+main,
+.foot {
+  overflow-x: clip;
+}
+
 a {
   color: inherit;
-  text-decoration-color: var(--gold-lo);
+  text-decoration-color: var(--gold-dim);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.24em;
-  transition: color 0.2s;
+  text-underline-offset: 0.3em;
+  transition: color 0.5s, text-decoration-color 0.5s;
 }
 
 a:hover {
-  color: var(--gold-hi);
+  color: #fff6e2;
+  text-decoration-color: var(--gold);
 }
 
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--gold-hi);
-  outline-offset: 3px;
+  outline: 1px solid var(--gold);
+  outline-offset: 5px;
 }
 
 img {
@@ -201,6 +221,7 @@ img {
 }
 
 .wrap {
+  position: relative;
   width: min(100% - 2.5rem, 72rem);
   margin-inline: auto;
 }
@@ -214,32 +235,55 @@ img {
   white-space: nowrap;
 }
 
-/* Gold leaf lettering: the sheen follows the pointer (--sheen is set in main.js). */
+/* Lettering */
 
-.foil {
-  color: var(--gold);
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: #f2e8d5;
+  font-weight: 400;
+  text-wrap: balance;
 }
 
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .foil {
-    background: var(--foil) var(--sheen, 32%) 50% / 240% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0.04em 0 rgb(0 0 0 / 0.45));
-    transition: background-position 0.5s var(--ease);
-  }
+h1 {
+  font: 400 clamp(3.3rem, 7.4vw, 6.6rem)/1.02 var(--serif);
+  letter-spacing: -0.018em;
+}
+
+:lang(ko) h1 {
+  font: 300 clamp(2.55rem, 5.5vw, 4.9rem)/1.25 var(--serif-ko);
+  letter-spacing: -0.035em;
+  word-spacing: 0.06em;
+}
+
+h2 {
+  max-width: 20ch;
+  margin: 1.9rem auto 0;
+  font: 400 clamp(2.3rem, 4.7vw, 4rem)/1.12 var(--serif);
+  letter-spacing: -0.012em;
+}
+
+h2 i {
+  color: var(--gold);
+  font: italic 400 1.06em/1 var(--serif);
+}
+
+:lang(ko) h2 {
+  max-width: 19em;
+  font: 300 clamp(1.7rem, 3.4vw, 2.85rem)/1.5 var(--serif-ko);
+  letter-spacing: -0.035em;
 }
 
 .label {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.9rem;
+  gap: 1.1rem;
   margin: 0;
   color: var(--gold);
-  font: 500 0.78rem/1.5 var(--caps);
-  letter-spacing: 0.22em;
+  font: 400 0.8rem/1.6 var(--caps);
+  letter-spacing: 0.24em;
   text-transform: uppercase;
 }
 
@@ -247,25 +291,60 @@ img {
 .label::after {
   content: "";
   flex: none;
-  width: 2.25rem;
+  width: clamp(1.5rem, 5vw, 3.5rem);
   height: 1px;
-  background: var(--gold-lo);
+  background: linear-gradient(90deg, transparent, var(--gold-dim));
+}
+
+.label::after {
+  transform: scaleX(-1);
 }
 
 :lang(ko) .label {
-  font: 600 0.86rem/1.5 var(--sans);
-  letter-spacing: 0.14em;
+  font: 400 0.88rem/1.6 var(--sans);
+  letter-spacing: 0.16em;
 }
 
-/* Floating dust in the light, drawn by main.js */
+.prose {
+  max-width: 35rem;
+  margin: 1.7rem auto 0;
+  color: #d9cfbd;
+}
 
-.dust {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+.gilt {
+  color: var(--gold);
+}
+
+code {
+  padding: 0.14em 0.42em;
+  border-radius: 2px;
+  background: rgb(255 238 205 / 0.08);
+  color: #ecd9ac;
+  font: 0.86em/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+/* What is still ahead of you is dark. The light comes up once, slowly, when you arrive (main.js adds .pre to what is below the fold). */
+
+[data-reveal] {
+  transition: opacity 1.5s var(--slow), transform 1.5s var(--ease);
+}
+
+.pre {
+  opacity: 0;
+  transform: translateY(1.1rem);
+}
+
+.scene[data-reveal],
+.exhibits [data-reveal],
+.acrostic[data-reveal] {
+  transition: opacity 2.6s var(--slow);
+}
+
+.scene.pre,
+.exhibits .pre,
+.acrostic.pre {
+  transform: none;
 }
 
 /* Top bar */
@@ -275,22 +354,30 @@ img {
   inset: 0 0 auto;
   z-index: 50;
   text-align: left;
-  transition: background-color 0.4s, box-shadow 0.4s;
 }
 
-.top.scrolled {
-  background: rgb(var(--veil) / 0.9);
-  box-shadow: 0 1px 0 var(--rule);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+.top::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(6 5 4 / 0.9);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.top.scrolled::before {
+  opacity: 1;
 }
 
 .top::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 2px;
-  background: var(--foil);
+  height: 1px;
+  background: var(--gold-dim);
   transform: scaleX(var(--read, 0));
   transform-origin: left;
 }
@@ -306,16 +393,16 @@ img {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
-  color: var(--gold);
-  font: 600 1.15rem/1 var(--caps);
-  letter-spacing: 0.3em;
+  gap: 0.75rem;
+  color: #eadbb9;
+  font: 500 1.05rem/1 var(--caps);
+  letter-spacing: 0.34em;
   text-decoration: none;
 }
 
 .brand img {
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 1.5rem;
+  height: 1.5rem;
   flex: none;
 }
 
@@ -323,27 +410,36 @@ img {
 .nav .sections {
   display: flex;
   align-items: center;
-  gap: 1.6rem;
+  gap: 1.9rem;
 }
 
 .nav {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 .nav a {
+  position: relative;
   color: var(--muted);
   text-decoration: none;
 }
 
 .nav a:hover,
 .nav a[aria-current] {
-  color: var(--gold-hi);
+  color: #f4e8cd;
 }
 
-.nav .sections a[aria-current] {
-  text-decoration: underline;
-  text-decoration-color: var(--gold);
-  text-underline-offset: 0.5em;
+.nav .sections a::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -0.35rem;
+  height: 1px;
+  background: var(--gold);
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.nav .sections a[aria-current]::after {
+  opacity: 0.8;
 }
 
 .nav .sections {
@@ -356,75 +452,55 @@ img {
   }
 }
 
-/* Entrance hall: the pointer is the lamp */
+/* Entrance hall: the photograph stands on the floor of the window; the ceiling above it carries the points of light main.js draws, and the lettering. */
 
 .hero {
   position: relative;
   isolation: isolate;
   display: grid;
-  align-items: center;
+  align-content: start;
   min-height: 100svh;
-  padding-block: 7rem 7.5rem;
+  padding: calc(var(--bar) + clamp(1.5rem, 6svh, 4.5rem)) 0 calc(var(--hall-h) * (0.78 - var(--sunk)) + 1.25rem);
   overflow: hidden;
-  background: var(--base);
-  animation: wander 18s ease-in-out infinite alternate;
 }
 
-.hero.hand {
-  animation: none;
-}
-
-@keyframes wander {
-  from {
-    --mx: 12%;
-    --my: 36%;
-  }
-
-  to {
-    --mx: 88%;
-    --my: 44%;
-  }
-}
-
-.hero-art {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-}
-
-.hero-art div {
-  position: absolute;
-  inset: 0;
-  background: var(--hero) center / cover no-repeat;
-}
-
-.hero-art .dim {
-  filter: brightness(var(--hero-dim)) saturate(0.85);
-}
-
-.hero-art .lit {
-  filter: brightness(1.3);
-  -webkit-mask-image: radial-gradient(circle 24rem at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.55) 38%, transparent 72%);
-  mask-image: radial-gradient(circle 24rem at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.55) 38%, transparent 72%);
-}
-
-/* A veil keeps the middle of the hall dark behind the lettering, wherever the lamp points. */
-.hero::before {
-  content: "";
+.hall {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(0deg, var(--base) 0%, transparent 24%),
-    radial-gradient(ellipse 46% 64% at 50% 48%, rgb(var(--veil) / 0.94) 0%, rgb(var(--veil) / 0.86) 55%, rgb(var(--veil) / 0.2) 100%);
+  animation: lights-up 3s var(--slow) both;
 }
 
-@media (max-width: 52rem) {
-  .hero::before {
-    background:
-      linear-gradient(0deg, var(--base) 0%, transparent 26%),
-      linear-gradient(180deg, rgb(var(--veil) / 0.5) 0%, rgb(var(--veil) / 0.86) 26%, rgb(var(--veil) / 0.9) 100%);
+@keyframes lights-up {
+  from {
+    opacity: 0;
   }
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+}
+
+.plate {
+  position: absolute;
+  bottom: calc(var(--hall-h) * var(--sunk) * -1);
+  left: 50%;
+  width: calc(var(--hall-h) * 3);
+  height: var(--hall-h);
+  background: var(--hall) center / 100% 100% no-repeat;
+  transform: translateX(-50%);
+  transform-origin: 50% 51.4%;
+}
+
+/* The floor runs on into the dark of the next room. */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: calc(var(--hall-h) * 0.2);
+  background: linear-gradient(transparent, var(--base));
 }
 
 .hero .wrap {
@@ -432,282 +508,163 @@ img {
   justify-items: center;
 }
 
-h1 {
-  margin: 1.4rem 0 0;
-  font: 400 clamp(3.4rem, 10vw, 8.5rem)/0.96 var(--serif);
-  letter-spacing: -0.02em;
+.hero .wrap > * {
+  animation: lights-up 1.9s var(--slow) 0.3s both;
 }
 
-:lang(ko) h1 {
-  font-family: var(--serif-ko);
-  font-weight: 600;
-  font-size: clamp(2.6rem, 7.6vw, 6.4rem);
-  line-height: 1.14;
-  letter-spacing: -0.035em;
-  word-spacing: 0.08em;
+.hero .label {
+  margin-bottom: clamp(0.9rem, 2.2svh, 1.5rem);
 }
 
 .motto {
-  margin: clamp(1.75rem, 4.5vw, 3rem) 0 0;
-  color: var(--text);
-  font: italic 400 clamp(1.6rem, 3.2vw, 2.5rem)/1.2 var(--serif);
+  margin: clamp(0.9rem, 2.4svh, 1.6rem) 0 0;
+  color: var(--gold);
+  font: italic 400 clamp(1.5rem, 2.6vw, 2.15rem)/1.3 var(--serif);
 }
 
 .motto b {
-  color: var(--gold-hi);
-  font-weight: 400;
-  text-shadow: 0 0 1.1rem rgb(248 233 192 / 0.5);
+  color: #fff3d6;
+  font-weight: 500;
 }
 
 .motto-meaning {
-  margin: 0.5rem 0 0;
+  margin: 0.15rem 0 0;
   color: var(--muted);
+  text-wrap: balance;
 }
 
 .lead {
-  max-width: 40rem;
-  margin: clamp(1.75rem, 4.5vw, 2.75rem) 0 0;
-  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
-  line-height: 1.5;
+  max-width: 34rem;
+  margin: clamp(0.9rem, 2.6svh, 1.7rem) 0 0;
+  font-size: clamp(1.0625rem, 1.35vw, 1.2rem);
+  line-height: 1.75;
+  text-wrap: balance;
 }
 
-/* Entry points */
+.entry-points {
+  margin-top: clamp(1.2rem, 3.2svh, 2.1rem);
+}
 
 .ticket {
   display: inline-flex;
-  align-items: stretch;
   max-width: 100%;
-  background: var(--brass);
-  color: var(--ink);
+  border: 1px solid rgb(220 198 152 / 0.5);
+  background: rgb(16 12 8 / 0.5);
+  color: #f4e8cd;
   text-decoration: none;
-  filter: drop-shadow(0 0.9rem 1.2rem rgb(0 0 0 / 0.55));
-  -webkit-mask:
-    radial-gradient(circle 0.5rem at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 0.5rem at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle 0.5rem at 0 50%, transparent 97%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 0.5rem at 100% 50%, transparent 97%, #000) right / 51% 100% no-repeat;
-}
-
-.ticket .stub {
-  display: none;
-  align-items: center;
-  padding: 0 0.95rem 0 1.5rem;
-  border-right: 2px dashed rgb(35 22 14 / 0.45);
-  font: 700 0.68rem/1.2 var(--caps);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-:lang(ko) .ticket .stub {
-  font: 700 0.78rem/1.2 var(--sans);
-  letter-spacing: 0.16em;
+  transition: background-color 0.8s, border-color 0.8s, color 0.8s;
 }
 
 .ticket .pass {
   display: flex;
   align-items: center;
   gap: 0.9rem;
-  padding: 0.8rem 1.6rem;
-  font: 700 1rem/1.5 var(--sans);
+  padding: 0.72rem 1.75rem;
+  font: 500 0.98rem/1.5 var(--sans);
+  letter-spacing: 0.01em;
 }
 
 .ticket:hover,
 .ticket:focus-visible {
-  color: var(--ink);
-  filter: brightness(1.12);
-}
-
-.ticket:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: -0.4rem;
-}
-
-@media (min-width: 34rem) {
-  .ticket .stub {
-    display: flex;
-  }
-}
-
-.entry-points {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.85rem 1.75rem;
-  margin-top: 2.1rem;
+  border-color: #f1dfb4;
+  background: rgb(220 198 152 / 0.16);
+  color: #fffaf0;
 }
 
 .enter {
   position: absolute;
-  bottom: 1.75rem;
+  bottom: 1.4rem;
   left: 50%;
-  display: grid;
-  justify-items: center;
-  gap: 0.6rem;
-  color: var(--gold);
-  font: 500 0.72rem/1 var(--caps);
-  letter-spacing: 0.24em;
+  color: var(--muted);
+  font: 400 0.84rem/1 var(--sans);
+  letter-spacing: 0.08em;
   text-decoration: none;
-  text-transform: uppercase;
   transform: translateX(-50%);
+  animation: lights-up 2.4s var(--slow) 1.6s both;
 }
 
-:lang(ko) .enter {
-  font: 600 0.8rem/1 var(--sans);
-  letter-spacing: 0.14em;
-}
-
-.enter::after {
-  content: "";
-  width: 1px;
-  height: 2.4rem;
-  background: linear-gradient(var(--gold), transparent);
-  animation: drip 2.2s var(--ease) infinite;
-  transform-origin: top;
-}
-
-@keyframes drip {
-  0% {
-    transform: scaleY(0);
-    opacity: 1;
-  }
-
-  70% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-
-  100% {
-    transform: scaleY(1);
-    opacity: 0;
+@media (max-width: 40rem) {
+  .hero {
+    --sunk: 0.03;
   }
 }
 
-@media (max-height: 44rem) {
+@media (max-height: 42rem) {
   .enter {
     display: none;
   }
 }
 
-/* Rooms: papered in the chosen wallpaper and lit from above. Every other room stands a little further from the light. */
+/* Rooms: each stands in the dark, and its photograph sinks into the dark at both ends (its uppermost part is black ceiling). */
 
 .room {
   position: relative;
   isolation: isolate;
-  padding-block: clamp(4.5rem, 10vw, 8rem);
-  border-top: 1px solid var(--rule);
-  background-color: var(--wall);
-  background-image: var(--paper), radial-gradient(120% 70% at 50% 0%, var(--wall-lit) 0%, var(--wall) 46%, var(--wall-deep) 100%);
-  background-position: var(--paper-at), 0 0;
-  background-size: var(--paper-size), auto;
-  box-shadow: inset 0 5px 0 -4px rgb(224 194 131 / 0.14);
+  padding-block: clamp(6rem, 13vw, 11rem);
 }
 
-.room.alt {
-  background-color: var(--wall-deep);
-  background-image: var(--paper), radial-gradient(120% 70% at 50% 0%, var(--wall) 0%, var(--wall-deep) 52%, var(--base) 100%);
-}
-
-.room::before {
-  content: "";
+.scene {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("img/grain.png");
-  opacity: 0.5;
-  mix-blend-mode: overlay;
-  pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 5%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 5%, #000 78%, transparent);
 }
 
-h2 {
-  max-width: 18ch;
-  margin: 1.5rem auto 0;
-  font: 400 clamp(2.2rem, 5.2vw, 4.25rem)/1.04 var(--serif);
-  letter-spacing: -0.015em;
+.wall-scene {
+  background: linear-gradient(rgb(5 4 3 / calc(1 - var(--wash))) 0 0), var(--gallery) 50% 100% / cover no-repeat;
 }
 
-h2 i {
-  color: var(--gold);
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 400;
+/* A visitor for scale, with the reflection on the floor in the same picture. */
+.visitor {
+  position: absolute;
+  bottom: 1%;
+  left: 13%;
+  height: 46%;
+  aspect-ratio: 211 / 770;
+  background: url("img/visitor-2.webp") center / 100% 100% no-repeat;
 }
 
-:lang(ko) h2 {
-  max-width: 17em;
-  font-family: var(--serif-ko);
-  font-weight: 600;
-  font-size: clamp(1.8rem, 4.2vw, 3.2rem);
-  line-height: 1.3;
-  letter-spacing: -0.04em;
+/* Room 1 */
+
+#philosophy {
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+  padding-block: clamp(8rem, 20svh, 12rem) clamp(15rem, 38svh, 22rem);
 }
 
-.prose {
-  max-width: 36rem;
-  margin: 1.5rem auto 0;
+#philosophy .wall-scene {
+  --wash: 0.74;
 }
 
-/* Things arrive as you walk past (main.js adds .pre to what is still below the fold). */
-
-[data-reveal] {
-  transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
-}
-
-.pre {
-  opacity: 0;
-  transform: translateY(1.75rem);
-}
-
-/* A gilded frame: bevelled borders make the mitred corners. */
-
-.frame {
-  position: relative;
-  margin: 0;
-  padding: 0.4rem;
-  border: 0.45rem solid;
-  border-color: #f3dfa6 #a8843f #8a6627 #dcbf7c;
-  background: url("img/grain.png"), linear-gradient(135deg, #d6b56c, #b6914a 34%, #e3c98c 56%, #ab8640 100%);
-  background-blend-mode: overlay;
-  box-shadow:
-    0 0 0 1px #4a3412,
-    0 1.6rem 2.2rem -0.9rem rgb(0 0 0 / 0.8),
-    0 0.6rem 1rem rgb(0 0 0 / 0.42);
-}
-
-.canvas {
-  border: 0.22rem solid;
-  border-color: #7c5a20 #d2b169 #efd89a #98742f;
-  background: var(--case);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
-  overflow: hidden;
-}
-
-.canvas img {
-  display: block;
+@media (min-width: 62rem) {
+  #philosophy {
+    min-height: max(100svh, 54vw);
+    padding-bottom: 13rem;
+  }
 }
 
 /* Curating: a concept, the content, then the order. The wall stays in view while you decide. */
 
 .curate {
   position: relative;
-  border-top: 1px solid var(--rule);
-  background: var(--base);
+  padding-bottom: 3rem;
 }
 
 .band {
+  --wide: max(100vw, 90rem);
   position: sticky;
   top: var(--bar);
   z-index: 5;
   isolation: isolate;
-  padding-block: 0.5rem 0.55rem;
-  border-bottom: 1px solid var(--rule);
-  background-color: var(--wall-deep);
-  background-image: url("img/grain.png"), var(--paper), radial-gradient(120% 130% at 50% 0%, var(--wall-lit) 0%, var(--wall) 55%, var(--wall-deep) 100%);
-  background-position: 0 0, var(--paper-at), 0 0;
-  background-size: auto, var(--paper-size), auto;
-  background-blend-mode: overlay, normal, normal, normal;
-  box-shadow: 0 1.4rem 2rem -1rem rgb(0 0 0 / 0.7);
+  padding-block: 0.4rem 0.6rem;
+  background:
+    linear-gradient(180deg, rgb(5 4 3 / calc(0.72 - var(--wash) * 0.72)) 0%, rgb(5 4 3 / 0.86) 100%),
+    var(--gallery) 50% calc(var(--wide) * -0.0415) / var(--wide) auto no-repeat var(--base);
+  box-shadow: 0 1.8rem 2.6rem -1rem rgb(0 0 0 / 0.95);
+  /* The lights on the works end where the wall does. Works still fly in from below. */
+  clip-path: inset(0 -100vw -200vh);
 }
 
 /* Without scripts the wall cannot be folded away, so in a short window it scrolls off with the page. */
@@ -717,24 +674,21 @@ h2 i {
   }
 }
 
-/* When the last work is hung, light runs along the wall. */
+/* When the last work is hung, the light on the wall swells once and settles. */
 .band.done::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 40%, rgb(255 240 200 / 0.24) 50%, transparent 60%) no-repeat;
-  background-size: 250% 100%;
+  z-index: -1;
+  background: linear-gradient(rgb(255 236 200 / 0.2), transparent 80%);
+  opacity: 0;
   pointer-events: none;
-  animation: sweep 1.6s var(--ease) both;
+  animation: swell 4.5s var(--slow);
 }
 
-@keyframes sweep {
-  from {
-    background-position: 180% 0;
-  }
-
-  to {
-    background-position: -80% 0;
+@keyframes swell {
+  35% {
+    opacity: 1;
   }
 }
 
@@ -742,7 +696,7 @@ h2 i {
 .drawer {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 0.45s var(--ease);
+  transition: grid-template-rows 0.7s var(--slow);
 }
 
 .drawer .inside {
@@ -760,7 +714,7 @@ h2 i {
 
 .band.closed .inside {
   visibility: hidden;
-  transition: visibility 0s 0.45s;
+  transition: visibility 0s 0.7s;
 }
 
 .pull {
@@ -770,32 +724,29 @@ h2 i {
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.55rem;
   margin: 0;
-  padding: 0.1rem 0.9rem 0.22rem;
-  border: 1px solid var(--rule);
-  border-top: 0;
-  border-radius: 0 0 0.7rem 0.7rem;
-  background: var(--wall-deep);
-  color: var(--gold);
-  font: 500 0.72rem/1.6 var(--sans);
+  padding: 0.3rem 1.1rem 0.4rem;
+  border: 0;
+  background: #0b0907;
+  color: var(--muted);
+  font: 400 0.76rem/1.5 var(--sans);
   letter-spacing: 0.04em;
   white-space: nowrap;
   cursor: pointer;
   translate: -50% 0;
-  box-shadow: 0 0.6rem 0.9rem -0.4rem rgb(0 0 0 / 0.75);
-  transition: color 0.25s, border-color 0.25s;
+  transition: color 0.6s, background-color 0.6s;
 }
 
 .pull::before {
   content: "";
-  width: 0.4rem;
-  height: 0.4rem;
+  width: 0.36rem;
+  height: 0.36rem;
   border: solid currentColor;
-  border-width: 1.5px 0 0 1.5px;
+  border-width: 1px 0 0 1px;
   rotate: 45deg;
-  translate: 0 0.12rem;
-  transition: rotate 0.35s var(--ease), translate 0.35s var(--ease);
+  translate: 0 0.1rem;
+  transition: rotate 0.7s var(--slow), translate 0.7s var(--slow);
 }
 
 .band.closed .pull::before {
@@ -804,26 +755,23 @@ h2 i {
 }
 
 .pull:hover {
-  border-color: var(--gold);
-  color: var(--gold-hi);
+  color: #f4e8cd;
 }
 
 .pull:focus-visible {
-  outline: 2px solid var(--gold-hi);
+  outline: 1px solid var(--gold);
   outline-offset: 2px;
 }
 
 /* A work chosen while the wall is folded away: the pull lights up, so the choice is not silent. */
 .pull.nudge {
-  animation: nudge 0.8s var(--ease);
+  animation: nudge 2.4s var(--slow);
 }
 
 @keyframes nudge {
-  30% {
-    border-color: var(--gold-hi);
-    background: var(--wall-lit);
-    color: var(--gold-hi);
-    box-shadow: 0 0 1.4rem rgb(255 228 160 / 0.55);
+  35% {
+    background: #3a2f1f;
+    color: #fff3d6;
   }
 }
 
@@ -834,18 +782,30 @@ h2 i {
   align-content: center;
   align-items: flex-end;
   justify-content: center;
-  gap: 1.3rem var(--gap);
-  min-height: calc(var(--h) * 1.28 + 1.5rem);
-  padding: calc(var(--h) * 0.1 + 0.6rem) 0.25rem 0.9rem;
+  gap: 1.5rem var(--gap);
+  min-height: calc(var(--h) * 1.07 + 3.1rem);
+  padding: calc(var(--h) * 0.18 + 0.9rem) 0.25rem 1.15rem;
 }
 
 /* An empty wall: one lit place, waiting. */
-.wall:not(:has(.work))::before {
+.wall:not(:has(.work))::before,
+.work::before {
   content: "";
-  width: calc(var(--h) * 1.513);
-  height: calc(var(--h) * 1.18);
-  border: 1px dashed var(--rule);
-  background: radial-gradient(70% 90% at 50% 0%, rgb(255 228 160 / 0.1), transparent 72%);
+  position: absolute;
+  z-index: -1;
+  background: var(--lit) 50% 45% / max(30rem, var(--h) * 5) auto;
+  -webkit-mask-image: radial-gradient(ellipse 50% 40% at 50% 40%, #000 0%, rgb(0 0 0 / 0.8) 24%, rgb(0 0 0 / 0.42) 50%, rgb(0 0 0 / 0.13) 76%, transparent 100%), radial-gradient(ellipse 46% 50% at 50% 50%, rgb(0 0 0 / 0.2), transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 40% at 50% 40%, #000 0%, rgb(0 0 0 / 0.8) 24%, rgb(0 0 0 / 0.42) 50%, rgb(0 0 0 / 0.13) 76%, transparent 100%), radial-gradient(ellipse 46% 50% at 50% 50%, rgb(0 0 0 / 0.2), transparent 100%);
+  opacity: var(--glow);
+  pointer-events: none;
+}
+
+.wall:not(:has(.work))::before {
+  top: -0.4rem;
+  left: 50%;
+  width: calc(var(--h) * 5);
+  height: 100%;
+  translate: -50% 0;
 }
 
 .work {
@@ -853,7 +813,7 @@ h2 i {
   flex: none;
   display: grid;
   justify-items: center;
-  gap: 0.5rem;
+  gap: 0.8rem;
   cursor: grab;
   -webkit-user-select: none;
   user-select: none;
@@ -862,70 +822,67 @@ h2 i {
 }
 
 .work:focus-visible {
-  outline: 2px solid var(--gold-hi);
-  outline-offset: 4px;
+  outline: 1px solid var(--gold);
+  outline-offset: 6px;
 }
 
-/* Each hung work has its own lamp, and the light it throws on the wall. */
+/* Each hung work has one light of its own, falling on it and on the wall around it. */
 .work::before {
-  content: "";
-  position: absolute;
-  top: calc(var(--h) * -0.1);
-  left: 50%;
-  z-index: 1;
-  width: 46%;
-  height: max(0.22rem, var(--h) * 0.035);
-  border-radius: 0.15rem 0.15rem 0.4rem 0.4rem;
-  background: linear-gradient(#f8e9c0, #c9a65f 55%, #7b5a24);
-  box-shadow: 0 0.4rem 1.1rem 0.15rem rgb(255 228 160 / var(--glow));
-  transform: translateX(-50%);
+  top: calc(var(--h) * -0.86);
+  left: calc(var(--h) * -0.62);
+  right: calc(var(--h) * -0.62);
+  height: calc(var(--h) * 2.35);
 }
 
-.work::after {
-  content: "";
-  position: absolute;
-  inset: -0.9rem 0 18%;
-  z-index: -1;
-  background: radial-gradient(68% 92% at 50% 0%, rgb(255 228 160 / var(--glow)), transparent 72%);
-  -webkit-mask-image: linear-gradient(transparent, #000 1.6rem);
-  mask-image: linear-gradient(transparent, #000 1.6rem);
-  pointer-events: none;
+/* The light on a newly hung work comes up slowly. */
+.work.arrive::before {
+  animation: lights-up 2.2s var(--slow);
 }
 
-/* The frame is as thick as the work is tall, so a small work keeps its proportions. */
+/* Slim black frames. The rail is as thick as the work is tall, so a small work keeps its proportions. */
 .work .frame,
 .ghost .frame {
-  padding: calc(var(--h) * 0.03);
-  border-width: calc(var(--h) * 0.04);
+  position: relative;
+  margin: 0;
+  padding: calc(var(--h) * var(--rail));
+  background: linear-gradient(#17130f, #0a0806);
   box-shadow:
-    0 0 0 1px #4a3412,
-    0 calc(var(--h) * 0.12) calc(var(--h) * 0.16) calc(var(--h) * -0.06) rgb(0 0 0 / 0.8),
-    0 calc(var(--h) * 0.05) calc(var(--h) * 0.08) rgb(0 0 0 / 0.42);
-}
-
-.work .frame {
-  filter: brightness(var(--shine));
-}
-
-/* Hovering lights a work and lifts its frame. The work's own box does not move, so the pointer cannot lose it. */
-@media (hover: hover) {
-  .wall .work .frame {
-    transition: translate 0.3s var(--ease), filter 0.3s;
-  }
-
-  .wall .work:hover .frame {
-    filter: brightness(calc(var(--shine) * 1.16));
-    translate: 0 -4%;
-  }
+    0 0 0 1px rgb(0 0 0 / 0.85),
+    inset 0 1px 0 rgb(244 220 176 / 0.42),
+    0 calc(var(--h) * 0.1) calc(var(--h) * 0.12) calc(var(--h) * -0.03) rgb(0 0 0 / 0.88),
+    0 calc(var(--h) * 0.03) calc(var(--h) * 0.05) rgb(0 0 0 / 0.6);
 }
 
 .work .canvas,
 .ghost .canvas {
-  border-width: calc(var(--h) * 0.02);
+  position: relative;
+  overflow: hidden;
+  background: #0b0907;
+}
+
+/* The light comes from above, so the lower part of a work is a little darker. */
+.work .canvas::after,
+.ghost .canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(255 240 212 / 0.08), transparent 34%, rgb(0 0 0 / 0.34));
+}
+
+/* Hovering lights a work. Its box does not move, so the pointer cannot lose it. */
+.wall .work .frame {
+  transition: filter 0.8s;
+}
+
+@media (hover: hover) {
+  .wall .work:hover .frame {
+    filter: brightness(1.16);
+  }
 }
 
 .work img,
 .ghost img {
+  display: block;
   width: auto;
   max-width: none;
   height: var(--h);
@@ -933,31 +890,7 @@ h2 i {
   -webkit-user-drag: none;
 }
 
-/* A work settles after it is hung. */
-.work.swing {
-  animation: swing 0.9s var(--ease);
-  transform-origin: 50% calc(var(--h) * -0.1);
-}
-
-@keyframes swing {
-  0% {
-    transform: rotate(-3.5deg);
-  }
-
-  40% {
-    transform: rotate(2.2deg);
-  }
-
-  72% {
-    transform: rotate(-1deg);
-  }
-
-  100% {
-    transform: none;
-  }
-}
-
-/* The place a carried work would take: its lamp is on, the frame is in your hand. */
+/* The place a carried work would take: its light is on, the frame is in your hand. */
 .work.slot .frame {
   visibility: hidden;
 }
@@ -974,15 +907,15 @@ h2 i {
   pointer-events: none;
   translate: calc(var(--x, 0px) - 50%) calc(var(--y, 0px) - 50%);
   rotate: var(--r, 0deg);
-  scale: 1.07;
-  transition: rotate 0.25s var(--ease);
+  scale: 1.06;
+  transition: rotate 0.4s var(--ease);
 }
 
 .ghost .frame {
   box-shadow:
-    0 0 0 1px #4a3412,
-    0 2.4rem 2.8rem -1rem rgb(0 0 0 / 0.9),
-    0 0 2rem rgb(255 228 160 / 0.4);
+    0 0 0 1px rgb(0 0 0 / 0.85),
+    inset 0 1px 0 rgb(244 220 176 / 0.5),
+    0 2.6rem 2.6rem -0.9rem rgb(0 0 0 / 0.9);
 }
 
 .carrying,
@@ -994,43 +927,28 @@ h2 i {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   width: 0;
   min-width: 100%;
   margin: 0;
-  color: var(--text);
-  font-size: 0.8rem;
-  line-height: 1.4;
+  color: #d9cfbd;
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 
 .tag b {
   color: var(--gold);
-  font: 700 0.78rem/1.4 var(--caps);
+  font: 500 0.78rem/1.5 var(--caps);
 }
 
-.tag span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A hung work wears its place in the order as a brass number. Its title is read out, and shown in the route and the finished show. */
+/* A hung work wears its place in the order as a small number under it. Its title is read out, and shown in the route and the finished show. */
 .wall .tag {
   position: absolute;
-  bottom: -0.55rem;
+  bottom: -1.3rem;
   left: 50%;
   width: auto;
   min-width: 1.25rem;
-  padding: 0 0.25rem;
-  border-radius: 999px;
-  background: var(--brass);
   translate: -50% 0;
-}
-
-.wall .tag b {
-  color: var(--ink);
-  font-size: 0.7rem;
-  line-height: 1.25rem;
 }
 
 .wall .tag span {
@@ -1059,63 +977,51 @@ h2 i {
 .pile .work {
   rotate: var(--tilt, 0deg);
   translate: 0 var(--drop, 0%);
-  transition: margin-left 0.45s var(--ease), rotate 0.3s var(--ease), translate 0.3s var(--ease);
+  transition: margin-left 0.8s var(--ease), rotate 0.6s var(--ease), translate 0.6s var(--ease);
 }
 
 .pile .work::before,
-.pile .work::after,
 .pile .tag {
   display: none;
 }
 
 .pile .work.wide + .work {
-  margin-left: calc(var(--h) * (var(--step) - 1.513));
+  margin-left: calc(var(--h) * (var(--step) - 1.405));
 }
 
 .pile .work.square + .work {
-  margin-left: calc(var(--h) * (var(--step) - 1.18));
+  margin-left: calc(var(--h) * (var(--step) - 1.072));
 }
 
 .pile .work:nth-child(5n + 1) {
-  --tilt: -5deg;
+  --tilt: -3deg;
 }
 
 .pile .work:nth-child(5n + 2) {
-  --tilt: 4deg;
-  --drop: -3%;
-}
-
-.pile .work:nth-child(5n + 3) {
-  --tilt: -2deg;
-  --drop: 2%;
-}
-
-.pile .work:nth-child(5n + 4) {
-  --tilt: 6deg;
+  --tilt: 2.4deg;
   --drop: -2%;
 }
 
-.pile .work:nth-child(5n + 5) {
-  --tilt: -4deg;
-  --drop: 3%;
+.pile .work:nth-child(5n + 3) {
+  --tilt: -1.2deg;
+  --drop: 1%;
 }
 
-@media (max-width: 40rem) {
-  /* Two lines are kept for the status, so the wall does not move when it wraps. */
-  .band:not(.closed) .show {
-    min-height: 3.1em;
-  }
+.pile .work:nth-child(5n + 4) {
+  --tilt: 3.4deg;
+  --drop: -1%;
+}
 
-  .show {
-    font-size: 0.84rem;
-  }
+.pile .work:nth-child(5n + 5) {
+  --tilt: -2.2deg;
+  --drop: 2%;
 }
 
 .show {
-  margin: 0.15rem 0 0;
-  color: var(--gold);
-  font-size: 0.88rem;
-  letter-spacing: 0.02em;
+  margin: 0.1rem 0 0;
+  color: #d9cfbd;
+  font-size: 0.9rem;
+  line-height: 1.7;
 }
 
 .band.closed .show {
@@ -1124,121 +1030,120 @@ h2 i {
 }
 
 .show b {
-  color: var(--gold-hi);
-  font: 600 1rem/1.4 var(--caps);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  color: var(--gold);
+  font: 500 1.16rem/1.4 var(--serif);
 }
 
 :lang(ko) .show b {
-  font: 600 1.05rem/1.4 var(--serif-ko);
-  letter-spacing: 0.02em;
+  font: 400 1.02rem/1.4 var(--serif-ko);
+}
+
+@media (max-width: 40rem) {
+  .show {
+    font-size: 0.84rem;
+  }
+
+  /* Two lines are kept for the status, so the wall does not move when it wraps. */
+  .band:not(.closed) .show {
+    min-height: 3.4em;
+  }
 }
 
 /* The three decisions */
 
 .act {
-  max-width: 48rem;
+  position: relative;
+  max-width: 60rem;
   margin-inline: auto;
-  padding-block: clamp(3.5rem, 8vw, 5.5rem);
-  scroll-margin-top: calc(var(--bar) + var(--h) * 1.28 + 5.2rem);
+  padding-block: clamp(4.5rem, 10vw, 8rem) clamp(3.5rem, 7vw, 6rem);
+  scroll-margin-top: calc(var(--bar) + var(--h) * 1.07 + 6rem);
 }
 
-.act + .act {
-  border-top: 1px solid var(--rule);
+/* The wall behind each heading catches a little light from above. */
+.act::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 50vw) auto;
+  z-index: -1;
+  height: 40rem;
+  background: var(--lit) 50% 0 / 60rem auto;
+  -webkit-mask-image: radial-gradient(ellipse min(38rem, 60vw) 34rem at 50% 0, rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.12) 48%, transparent);
+  mask-image: radial-gradient(ellipse min(38rem, 60vw) 34rem at 50% 0, rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.12) 48%, transparent);
+  pointer-events: none;
 }
 
 .step {
-  display: grid;
-  place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
-  margin: 0 auto;
-  border-radius: 50%;
-  background: var(--brass);
-  box-shadow: inset 0 0 0 1px rgb(255 247 222 / 0.6), 0 0.4rem 0.8rem rgb(0 0 0 / 0.5);
-  color: var(--ink);
-  font: 700 0.95rem/1 var(--caps);
+  margin: 0;
+  color: var(--gold);
+  font: 400 1.35rem/1 var(--caps);
+  letter-spacing: 0.1em;
+}
+
+.step::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: clamp(2.5rem, 6vw, 4.5rem);
+  margin: 0 auto 1.4rem;
+  background: linear-gradient(transparent, var(--gold-dim));
 }
 
 .act h3 {
-  margin: 1.1rem 0 0;
-  font: 400 clamp(2.8rem, 6.4vw, 4.75rem)/1.02 var(--serif);
+  margin-top: 1.5rem;
+  font: 400 clamp(2.5rem, 5.2vw, 4.2rem)/1.08 var(--serif);
+  letter-spacing: -0.015em;
 }
 
 :lang(ko) .act h3 {
-  font: 600 clamp(2.1rem, 5vw, 3.5rem)/1.2 var(--serif-ko);
-  letter-spacing: -0.03em;
+  font: 300 clamp(1.95rem, 4vw, 3.15rem)/1.4 var(--serif-ko);
+  letter-spacing: -0.035em;
 }
 
 .what {
-  margin: 0.4rem 0 0;
-  font: italic 400 clamp(1.3rem, 2.4vw, 1.75rem)/1.3 var(--serif);
+  margin: 0.6rem 0 0;
+  color: var(--gold);
+  font: italic 400 clamp(1.3rem, 2.2vw, 1.6rem)/1.4 var(--serif);
 }
 
 :lang(ko) .what {
   color: var(--muted);
-  font: 400 clamp(1.05rem, 2vw, 1.25rem)/1.5 var(--sans);
+  font: 400 clamp(1rem, 1.6vw, 1.125rem)/1.6 var(--sans);
 }
 
 .how {
-  max-width: 38rem;
-  margin: 1.4rem auto 0;
+  max-width: 35rem;
+  margin: 1.6rem auto 0;
+  color: #d9cfbd;
 }
 
-/* What the same decision is in GUSTA */
+/* What the same decision is in GUSTA: the paper label on the wall beside a work. */
 .gusta {
-  position: relative;
-  max-width: 36rem;
-  margin: 2.5rem auto 0;
-  padding: 1.25rem 1.5rem 1.35rem;
-  border: 1px solid var(--rule);
-  background: var(--panel);
-}
-
-.gusta::before,
-.gusta::after,
-.commands article::before,
-.commands article::after {
-  content: "";
-  position: absolute;
-  width: 0.9rem;
-  height: 0.9rem;
-  border: 2px solid var(--gold);
-}
-
-.gusta::before,
-.commands article::before {
-  top: -1px;
-  left: -1px;
-  border-right: 0;
-  border-bottom: 0;
-}
-
-.gusta::after,
-.commands article::after {
-  right: -1px;
-  bottom: -1px;
-  border-top: 0;
-  border-left: 0;
+  max-width: 34rem;
+  margin: clamp(3.5rem, 8vw, 6rem) auto 0;
+  padding: 1.75rem clamp(1.4rem, 4vw, 2.4rem) 1.9rem;
+  background: var(--paper);
+  box-shadow:
+    inset 0 1px 0 rgb(255 250 238 / 0.6),
+    inset 0 -1px 0 rgb(40 30 18 / 0.45),
+    0 0.25rem 0.5rem rgb(0 0 0 / 0.75),
+    0 2.4rem 2.6rem -1.5rem #000;
+  color: var(--ink);
+  font-size: 0.98rem;
+  line-height: 1.8;
 }
 
 .gusta b {
   display: block;
-  margin-bottom: 0.35rem;
-  color: var(--gold);
-  font: 600 0.76rem/1.5 var(--caps);
+  margin-bottom: 0.6rem;
+  color: var(--ink-soft);
+  font: 500 0.78rem/1.5 var(--caps);
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
 :lang(ko) .gusta b {
-  font: 600 0.84rem/1.5 var(--sans);
+  font: 500 0.86rem/1.5 var(--sans);
   letter-spacing: 0.1em;
-}
-
-.gusta code {
-  color: var(--gold-hi);
 }
 
 /* I. Concept: the wallpaper and the music */
@@ -1246,28 +1151,25 @@ h2 i {
 .options {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem;
   min-width: 0;
-  max-width: 46rem;
-  margin: 2.2rem auto 0;
+  margin: clamp(3rem, 6vw, 4.5rem) auto 0;
   padding: 0;
   border: 0;
 }
 
 .options legend {
   width: 100%;
-  margin-bottom: 0.8rem;
+  margin-bottom: 1.5rem;
   padding: 0;
   color: var(--gold);
-  font: 500 0.78rem/1.5 var(--caps);
-  letter-spacing: 0.22em;
+  font: 400 0.8rem/1.5 var(--caps);
+  letter-spacing: 0.24em;
   text-transform: uppercase;
 }
 
 :lang(ko) .options legend {
-  font: 600 0.9rem/1.5 var(--sans);
-  letter-spacing: 0.14em;
+  font: 400 0.92rem/1.5 var(--sans);
+  letter-spacing: 0.16em;
 }
 
 .options input,
@@ -1283,153 +1185,145 @@ h2 i {
 .options label {
   position: relative;
   display: grid;
-  align-content: end;
-  gap: 0.15rem;
-  padding: 1rem 0.7rem 0.95rem;
-  border: 1px solid var(--rule);
+  align-content: start;
+  justify-items: center;
   cursor: pointer;
-  overflow: hidden;
-  transition: border-color 0.25s, box-shadow 0.25s;
 }
 
-.options label:hover {
-  border-color: var(--gold);
-  box-shadow: 0 0.9rem 1.4rem -0.9rem rgb(0 0 0 / 0.9), 0 0 1.2rem rgb(255 228 160 / 0.12);
+.options b {
+  position: relative;
+  padding-bottom: 0.45rem;
+  color: #d9cfbd;
+  font: 400 1.6rem/1.3 var(--serif);
+  transition: color 1s;
 }
 
-.options input:checked + label {
-  border-color: var(--gold-hi);
-  box-shadow: 0 0 0 2px var(--gold), 0 0 1.6rem rgb(255 228 160 / 0.3);
+:lang(ko) .options b {
+  font: 400 1.2rem/1.5 var(--serif-ko);
+}
+
+/* The choice is underlined, drawn from the middle out. */
+.options b::after {
+  content: "";
+  position: absolute;
+  inset: auto -0.6rem 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  transform: scaleX(0);
+  transition: transform 1.4s var(--slow);
+}
+
+.options input:checked + label b {
+  color: #fff3d6;
+}
+
+.options input:checked + label b::after {
+  transform: none;
+}
+
+.options span {
+  margin-top: 0.45rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 
 .options input:focus-visible + label,
 .storage input:focus-visible + label {
-  outline: 2px solid var(--gold-hi);
-  outline-offset: 3px;
+  outline: 1px solid var(--gold);
+  outline-offset: 6px;
 }
 
-.options b {
-  color: var(--gold-hi);
-  font: 400 1.8rem/1.2 var(--serif);
+.wallpapers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.2rem 1rem;
 }
 
-:lang(ko) .options b {
-  font: 600 1.35rem/1.4 var(--serif-ko);
-}
-
-.options span {
-  font-size: 0.88rem;
-  line-height: 1.45;
-}
-
-@media (min-width: 40rem) {
+@media (min-width: 46rem) {
   .wallpapers {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.5rem;
   }
 }
 
-/* Each sample is a piece of its own wall, with a lamp over it. */
-.wallpapers label {
-  min-height: 10rem;
-}
-
+/* Each sample is a piece of the real wall. It stands in half-light until you choose it, and then the light rests on it. */
 .wallpapers label::before {
   content: "";
-  position: absolute;
-  top: 0.9rem;
-  left: 50%;
-  width: 2.6rem;
-  height: 0.28rem;
-  border-radius: 0.1rem 0.1rem 0.3rem 0.3rem;
-  background: linear-gradient(#f8e9c0, #c9a65f 55%, #7b5a24);
-  box-shadow: 0 0.5rem 1.6rem 0.5rem rgb(255 228 160 / 0.28);
-  translate: -50% 0;
+  width: 100%;
+  margin-bottom: 1.2rem;
+  aspect-ratio: 4 / 5;
+  background: var(--sample) center / cover no-repeat;
+  box-shadow: 0 1.8rem 1.8rem -1.2rem #000;
+  filter: brightness(0.62) saturate(0.9);
+  transition: filter 1.4s var(--slow);
+}
+
+.wallpapers label:hover::before {
+  filter: brightness(0.98);
+}
+
+.wallpapers input:checked + label::before {
+  filter: brightness(1.3);
 }
 
 .wallpapers label[for="wp-walnut"] {
-  background:
-    repeating-linear-gradient(90deg, rgb(255 236 200 / 0.055) 0 0.55rem, transparent 0.55rem 1.1rem),
-    radial-gradient(130% 100% at 50% 0%, #64412a 0%, #4b2d1b 50%, #2b180d 100%);
+  --sample: url("img/sample-walnut.webp");
 }
 
 .wallpapers label[for="wp-midnight"] {
-  background:
-    repeating-linear-gradient(45deg, rgb(190 208 255 / 0.08) 0 1px, transparent 1px 1rem),
-    repeating-linear-gradient(-45deg, rgb(190 208 255 / 0.08) 0 1px, transparent 1px 1rem),
-    radial-gradient(130% 100% at 50% 0%, #20346a 0%, #152244 50%, #0b142c 100%);
+  --sample: url("img/sample-midnight.webp");
 }
 
 .wallpapers label[for="wp-forest"] {
-  background:
-    radial-gradient(circle, rgb(225 255 235 / 0.14) 0 1.5px, transparent 2px) 0 0 / 0.9rem 0.9rem,
-    radial-gradient(130% 100% at 50% 0%, #224d3b 0%, #17382b 50%, #0c2119 100%);
+  --sample: url("img/sample-forest.webp");
 }
 
 .wallpapers label[for="wp-ebony"] {
-  background:
-    radial-gradient(46% 70% at 50% 0%, rgb(255 228 160 / 0.26), transparent 72%),
-    #100e0d;
+  --sample: url("img/sample-ebony.webp");
 }
 
 .musics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 38rem;
+  max-width: 46rem;
 }
 
 .musics label {
-  align-content: start;
-  background: var(--panel);
+  padding: 1.5rem clamp(0.5rem, 2.5vw, 1.6rem) 1.6rem;
 }
 
-.musics i {
-  color: var(--gold);
-  font-size: 1.5rem;
-  font-style: normal;
-  line-height: 1.2;
+.musics label + input + label {
+  border-left: 1px solid var(--rule);
 }
 
-.musics.playing input:checked + label i {
-  animation: beat 0.42s ease-in-out infinite alternate;
-}
-
-@keyframes beat {
-  to {
-    color: var(--gold-hi);
-    transform: translateY(-0.2rem) scale(1.25);
-  }
+.musics label:hover b {
+  color: #fff3d6;
 }
 
 .sound,
 .again {
-  margin-top: 1.25rem;
-  padding: 0.45rem 1rem;
+  margin-top: 2rem;
+  padding: 0.55rem 1.4rem;
   border: 1px solid var(--rule);
-  border-radius: 999px;
   background: transparent;
   color: var(--muted);
-  font: 500 0.85rem/1.3 var(--sans);
+  font: 400 0.88rem/1.4 var(--sans);
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s;
-}
-
-.sound::before {
-  content: "♪";
-  margin-right: 0.5rem;
-  color: var(--gold);
+  transition: color 0.8s, border-color 0.8s;
 }
 
 .sound:hover,
 .sound[aria-pressed="true"],
 .again:hover {
-  border-color: var(--gold);
-  color: var(--gold-hi);
+  border-color: var(--gold-dim);
+  color: #f4e8cd;
 }
 
 /* A step waits until the one before it is decided. */
 
 .lock {
   display: none;
-  margin: 1.4rem 0 0;
+  margin: 1.6rem 0 0;
   color: var(--gold);
   font-size: 0.95rem;
 }
@@ -1443,7 +1337,7 @@ h2 i {
 
 .curate:not(:has(.wallpapers input:checked)) .storage,
 .curate:not(:has(.musics input:checked)) .storage {
-  opacity: 0.3;
+  opacity: 0.42;
   pointer-events: none;
 }
 
@@ -1452,20 +1346,19 @@ h2 i {
 .storage {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
   min-width: 0;
-  max-width: 30rem;
-  margin: 2rem auto 0;
+  margin: clamp(2.5rem, 6vw, 4rem) auto 0;
   padding: 0;
   border: 0;
-  transition: opacity 0.4s;
+  transition: opacity 1.6s var(--slow);
 }
 
-@media (min-width: 52rem) {
+@media (min-width: 42rem) {
   .storage {
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-    max-width: 46rem;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.9rem;
   }
 }
 
@@ -1473,11 +1366,10 @@ h2 i {
   position: relative;
   display: block;
   aspect-ratio: 1;
-  border: 1px solid rgb(224 194 131 / 0.3);
-  background: var(--case);
+  background: #0b0907;
+  box-shadow: 0 0 0 1px #000, 0 1.1rem 1.1rem -0.8rem #000;
   cursor: pointer;
-  overflow: hidden;
-  transition: border-color 0.25s, box-shadow 0.25s, transform 0.35s var(--ease), opacity 0.3s;
+  transition: opacity 0.8s;
 }
 
 .storage img {
@@ -1485,51 +1377,49 @@ h2 i {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(0.74) saturate(0.85);
-  transition: filter 0.35s, transform 0.6s var(--ease);
-}
-
-.storage label:hover {
-  border-color: var(--gold);
+  filter: brightness(0.6) saturate(0.88);
+  transition: filter 1.1s var(--slow);
 }
 
 .storage label:hover img {
-  filter: none;
-  transform: scale(1.07);
-}
-
-.storage input:checked + label {
-  border-color: var(--gold-hi);
-  box-shadow: 0 0 0 2px var(--gold), 0 0 1.2rem rgb(255 228 160 / 0.4);
+  filter: brightness(0.96);
 }
 
 .storage input:checked + label img {
-  filter: none;
+  filter: brightness(1.06);
 }
 
-/* The badge is the work's place on the wall, once it has one (set by main.js). */
+.storage input:checked + label::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid var(--gold);
+  pointer-events: none;
+  animation: lights-up 1.2s var(--slow);
+}
+
+/* The paper number is the work's place on the wall, once it has one (set by main.js). */
 .storage label[data-n]::after {
   content: attr(data-n);
   position: absolute;
-  top: 0;
-  right: 0;
-  min-width: 1.3rem;
-  padding: 0 0.3rem;
-  background: var(--gold);
+  right: -5px;
+  bottom: -5px;
+  min-width: 1.7rem;
+  padding: 0 0.4rem;
+  background: var(--paper);
   color: var(--ink);
-  font: 700 0.72rem/1.3rem var(--mono);
+  font: 500 0.82rem/1.7rem var(--caps);
 }
 
 .storage input:disabled + label {
   cursor: not-allowed;
-  opacity: 0.4;
-  transform: none;
+  opacity: 0.45;
 }
 
 .full {
-  margin: 1.1rem 0 0;
+  margin: 1.7rem 0 0;
   color: var(--gold);
-  font-size: 0.92rem;
+  font-size: 0.95rem;
 }
 
 /* III. Order: the route so far */
@@ -1538,46 +1428,76 @@ h2 i {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.45rem 0.5rem;
-  max-width: 42rem;
-  margin: 1.8rem auto 0;
+  gap: 0.7rem 2.2rem;
+  max-width: 46rem;
+  margin: 2.6rem auto 0;
   padding: 0;
+  font: 400 1.3rem/1.5 var(--serif);
   list-style: none;
   counter-reset: stop;
 }
 
+:lang(ko) .route {
+  font: 400 1.05rem/1.6 var(--serif-ko);
+}
+
 .route li {
   display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.3rem 0.85rem 0.3rem 0.35rem;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--panel);
-  font-size: 0.9rem;
-  line-height: 1.4;
+  align-items: baseline;
+  gap: 0.6rem;
   counter-increment: stop;
 }
 
 .route li::before {
   content: counter(stop);
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: var(--brass);
-  color: var(--ink);
-  font: 700 0.74rem/1 var(--caps);
+  color: var(--gold);
+  font: 400 0.95rem/1 var(--caps);
 }
 
-/* Your show: what is still open, then the finished wall */
+/* Your show: a full hall. What is still open stands on the dark wall; when it is done, the lights come up on your works. */
+
+#show {
+  padding-top: clamp(4rem, 8vw, 7rem);
+}
+
+.stage {
+  /* As many across as were chosen (main.js sets --n), or two and two on a phone. */
+  --n: 5;
+  --gap: clamp(1.4rem, 3.2vw, 3.8rem);
+  --h: min(max(16rem, 17vw), (100vw - 4rem - (var(--n) - 1) * var(--gap)) / (var(--n) * 1.42));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 100vw;
+  min-height: clamp(36rem, 56vw, 92rem);
+  margin: 2rem calc(50% - 50vw) 0;
+  padding: clamp(6rem, 9.5vw, 16rem) 1.25rem clamp(12rem, 17vw, 28rem);
+}
+
+/* These rows are shown and hidden by main.js, and display:grid would win over the attribute. */
+.stage[hidden] {
+  display: none;
+}
+
+.stage.waiting {
+  align-content: center;
+}
+
+.stage.waiting .wall-scene {
+  --wash: 0.34;
+}
+
+.stage h2 {
+  margin-top: 0;
+}
 
 .checks {
   display: grid;
-  gap: 0.7rem;
-  max-width: 46rem;
-  margin: 2.4rem auto 0;
+  gap: 2rem;
+  width: min(100%, 48rem);
+  margin: 3.2rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1585,38 +1505,38 @@ h2 i {
 @media (min-width: 44rem) {
   .checks {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .checks li + li {
+    border-left: 1px solid var(--rule);
   }
 }
 
 .checks a {
   display: grid;
-  gap: 0.2rem;
-  height: 100%;
-  padding: 1.1rem 1rem 1.15rem;
-  border: 1px solid var(--rule);
-  background: var(--panel);
+  gap: 0.35rem;
+  padding: 0.6rem 1rem;
   text-decoration: none;
-  transition: border-color 0.25s;
-}
-
-.checks a:hover {
-  border-color: var(--gold);
 }
 
 .checks b {
-  color: var(--gold);
-  font: 400 1.6rem/1.2 var(--serif);
+  color: #d9cfbd;
+  font: 400 1.6rem/1.3 var(--serif);
+  transition: color 1s;
 }
 
 :lang(ko) .checks b {
-  font: 600 1.25rem/1.4 var(--serif-ko);
+  font: 400 1.2rem/1.5 var(--serif-ko);
 }
 
-.checks .ok b::after {
-  content: "✓";
-  margin-left: 0.4rem;
-  color: var(--gold-hi);
-  font: 700 1rem/1 var(--sans);
+.checks a:hover b,
+.checks .ok b {
+  color: #fff3d6;
+}
+
+.checks .ok span {
+  color: var(--gold);
 }
 
 .checks span {
@@ -1624,23 +1544,43 @@ h2 i {
   font-size: 0.92rem;
 }
 
-/* The finished show hangs larger than the working wall: five across, or three and two on a phone. */
-.gallery {
-  --hang: clamp(0.8rem, 2.4vw, 2rem);
-  --h: min(10.5rem, (min(100vw - 2.5rem, 72rem) - 4 * var(--hang)) / 7.7);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2.4rem var(--hang);
-  margin: 3rem auto 0;
-  padding-top: 1.2rem;
+.plaque {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 46rem;
+  margin: 0;
 }
 
-@media (max-width: 40rem) {
-  .gallery {
-    --h: min(7rem, (100vw - 2.5rem - 2 * var(--hang)) / 4.7);
+.plaque b {
+  color: #f7ecd6;
+  font: 400 clamp(2.2rem, 4.6vw, 3.8rem)/1.15 var(--serif);
+}
+
+:lang(ko) .plaque b {
+  font: 300 clamp(1.8rem, 3.6vw, 3rem)/1.4 var(--serif-ko);
+  letter-spacing: -0.03em;
+}
+
+.plaque span {
+  color: #cfc4b0;
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+@media (max-width: 48rem) {
+  .stage {
+    --h: min(9.5rem, (100vw - 2.5rem - var(--gap)) / 2.86);
   }
+}
+
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3.4rem var(--gap);
+  width: 100%;
+  margin: clamp(3.8rem, 7vw, 11rem) 0 0;
 }
 
 .gallery .work {
@@ -1648,259 +1588,242 @@ h2 i {
   touch-action: auto;
 }
 
-.again {
-  margin-top: 2rem;
+.gallery .work::before {
+  animation: lights-up 3.2s var(--slow) both;
 }
 
-.plaque {
-  display: inline-grid;
-  gap: 0.15rem;
-  max-width: 100%;
-  margin: 2.5rem 0 0;
-  padding: 0.85rem 2.4rem 0.9rem;
-  border-radius: 2px;
-  background:
-    radial-gradient(circle at 0.9rem 50%, #6f5121 0 0.14rem, transparent 0.2rem),
-    radial-gradient(circle at calc(100% - 0.9rem) 50%, #6f5121 0 0.14rem, transparent 0.2rem),
-    var(--brass);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 247 222 / 0.6),
-    inset 0 0 0 2px rgb(90 62 20 / 0.45),
-    0 0.7rem 1.3rem -0.35rem rgb(0 0 0 / 0.65);
-  color: var(--ink);
+/* The works in the dark floor, soft and faint. Only where they hang in one row. */
+.mirror {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  display: none;
+  justify-content: center;
+  gap: var(--gap);
+  height: 15.4%;
+  overflow: hidden;
+  opacity: calc(var(--glow) * 0.4);
+  -webkit-mask-image: linear-gradient(#000, transparent 92%);
+  mask-image: linear-gradient(#000, transparent 92%);
 }
 
-.plaque b {
-  font: 700 1.25rem/1.4 var(--caps);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+@media (min-width: 62rem) {
+  .mirror {
+    display: flex;
+  }
 }
 
-:lang(ko) .plaque b {
-  font: 600 1.3rem/1.4 var(--serif-ko);
-  letter-spacing: 0.04em;
+.mirror img {
+  width: auto;
+  max-width: none;
+  height: var(--h);
+  margin-inline: calc(var(--h) * var(--rail));
+  filter: blur(16px);
+  transform: scaleY(-1);
 }
 
-.plaque span {
-  font-size: 0.9rem;
-  font-weight: 500;
-  line-height: 1.6;
+.stage .visitor {
+  left: 24%;
+  z-index: 1;
+  height: 43%;
+  pointer-events: none;
+  translate: -50% 0;
+  aspect-ratio: 248 / 770;
+  background-image: url("img/visitor-1.webp");
+}
+
+.stage .visitor.other {
+  left: 67%;
+  height: 41%;
+  bottom: 2%;
+  aspect-ratio: 211 / 770;
+  background-image: url("img/visitor-2.webp");
+}
+
+@media (max-width: 48rem) {
+  .visitor {
+    height: 13.5rem;
+  }
+
+  .stage .visitor {
+    height: 13rem;
+  }
+
+  .stage .visitor.other {
+    height: 12.4rem;
+  }
 }
 
 .count {
-  max-width: 34rem;
-  margin: 1.75rem auto 0;
+  max-width: 35rem;
+  margin: 1.5rem auto 0;
   color: var(--muted);
+}
+
+.closing .gilt {
+  display: inline-block;
 }
 
 .closing {
-  max-width: 22em;
-  margin: 3rem auto 0;
-  font: 400 clamp(1.7rem, 3.4vw, 2.75rem)/1.2 var(--serif);
+  max-width: 24em;
+  margin: clamp(4rem, 9vw, 7rem) auto 0;
+  color: #f2e8d5;
+  font: 400 clamp(1.8rem, 3.4vw, 2.9rem)/1.3 var(--serif);
+  text-wrap: balance;
 }
 
 :lang(ko) .closing {
-  font-family: var(--serif-ko);
-  font-weight: 600;
-  font-size: clamp(1.35rem, 2.7vw, 2.1rem);
-  line-height: 1.45;
+  font: 300 clamp(1.4rem, 2.7vw, 2.2rem)/1.65 var(--serif-ko);
   letter-spacing: -0.03em;
 }
 
-/* Name: five letters cut into the wall */
-
-.acrostic {
-  display: grid;
-  max-width: 60rem;
-  margin: 3.25rem auto 0;
-  padding: 0;
-  border-top: 1px solid var(--rule);
-  list-style: none;
-}
-
-.acrostic li {
-  display: grid;
-  grid-template-columns: clamp(3rem, 12vw, 5rem) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: baseline;
-  gap: 1rem;
-  padding: 0.6rem 0 0.8rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.acrostic b {
-  font: 500 clamp(2.6rem, 9vw, 4rem)/1 var(--caps);
-  transition: transform 0.45s var(--ease), filter 0.45s;
-}
-
-.acrostic i {
-  font: italic 400 clamp(1.5rem, 3.2vw, 2.2rem)/1.2 var(--serif);
-}
-
-.acrostic span {
-  color: var(--muted);
-}
-
-.acrostic li:nth-child(2) {
-  transition-delay: 0.09s;
-}
-
-.acrostic li:nth-child(3) {
-  transition-delay: 0.18s;
-}
-
-.acrostic li:nth-child(4) {
-  transition-delay: 0.27s;
-}
-
-.acrostic li:nth-child(5) {
-  transition-delay: 0.36s;
-}
-
-@media (min-width: 52rem) {
-  .acrostic {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    border-top: 0;
-  }
-
-  .acrostic li {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 0.35rem;
-    padding: 1.5rem 0.75rem 1.75rem;
-    border-bottom: 0;
-    border-left: 1px solid var(--rule);
-  }
-
-  .acrostic li:last-child {
-    border-right: 1px solid var(--rule);
-  }
-
-  .acrostic b {
-    font-size: clamp(5rem, 10vw, 8.5rem);
-  }
-
-  .acrostic li:hover b {
-    filter: drop-shadow(0 0 1.4rem rgb(255 228 160 / 0.55));
-    transform: translateY(-0.5rem) scale(1.05);
-  }
-
-  .acrostic i {
-    margin-top: 0.75rem;
-  }
-}
-
-/* See and choose: options hung side by side */
+/* Room 2: two rooms, one light in each */
 
 .exhibits {
   display: grid;
-  gap: 3.5rem 3rem;
-  max-width: 60rem;
-  margin: 3.5rem auto 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(4rem, 9vw, 8rem);
+  margin: clamp(1.5rem, 4vw, 3rem) 0 0;
   padding: 0;
   list-style: none;
 }
 
-@media (min-width: 46rem) {
-  .exhibits {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.view {
+  width: 100vw;
+  margin: 0 calc(50% - 50vw);
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
 }
 
-.exhibits li {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 0.9rem;
-}
-
-.exhibits .frame {
+.view img {
+  display: block;
   width: 100%;
-  max-width: 30rem;
-  transition: filter 0.5s var(--ease), transform 0.5s var(--ease);
+  height: clamp(19rem, 53vw, 84rem);
+  object-fit: cover;
 }
 
-.exhibits li:hover .frame {
-  filter: brightness(1.12);
-  transform: translateY(-0.3rem);
-}
-
-.exhibits img {
-  width: 100%;
-  height: auto;
-}
-
+/* The title stands on the dark floor of the photograph, in front of it. */
 .exhibits h3 {
-  margin: 0.7rem 0 0;
-  color: var(--gold);
-  font: 400 2rem/1.15 var(--serif);
+  position: relative;
+  margin-top: clamp(-3.5rem, -4vw, -1rem);
+  font: 400 clamp(2rem, 3.6vw, 2.9rem)/1.2 var(--serif);
 }
 
 :lang(ko) .exhibits h3 {
-  font: 600 1.45rem/1.4 var(--serif-ko);
+  font: 300 clamp(1.45rem, 2.6vw, 2.05rem)/1.5 var(--serif-ko);
   letter-spacing: -0.03em;
 }
 
 .exhibits p {
-  max-width: 26rem;
-  margin: 0;
-}
-
-/* Both skills share the same frame. */
-
-.skills {
-  display: grid;
-  gap: 2rem;
-  max-width: 58rem;
-  margin: 3rem auto 0;
-}
-
-.skills h3 {
-  margin: 0;
-  color: var(--gold-hi);
-  font: 400 clamp(1.9rem, 3.2vw, 2.4rem)/1.25 var(--serif);
-  text-wrap: balance;
-}
-
-.skills article {
-  padding: clamp(1.25rem, 3.5vw, 2.5rem);
-  border-block: 1px solid var(--rule);
-}
-
-.skills p {
+  max-width: 35rem;
   margin: 1rem auto 0;
-  max-width: 25rem;
-  text-wrap: pretty;
+  color: #d9cfbd;
 }
 
-.skills .invitation {
-  font-size: 1.1rem;
-  font-weight: 600;
-  line-height: 1.55;
+/* Room 3: five bronze letters. The photograph shows them; the letters in the text are for those who listen. */
+
+.acrostic {
+  position: relative;
+  display: grid;
+  margin: clamp(1.5rem, 4vw, 3rem) calc(50% - 50vw) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acrostic b {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.acrostic li {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+}
+
+.acrostic i {
   color: var(--gold);
-  text-wrap: balance;
+  font: italic 400 clamp(1.5rem, 2.3vw, 2rem)/1.3 var(--serif);
 }
 
-@media (min-width: 46rem) {
-  .skills {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto 1fr;
-    row-gap: 0;
+.acrostic span {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* On a phone each letter is a crop of the same photograph, one under another. */
+@media (max-width: 47.99rem) {
+  .acrostic li {
+    position: relative;
+    isolation: isolate;
+    padding-top: 52vw;
   }
 
-  .skills article {
-    display: grid;
-    grid-template-rows: subgrid;
-    grid-row: span 3;
+  .acrostic li::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 58vw;
+    background: var(--letters) calc(50vw - var(--c) * 210vw) 0 / 210vw auto no-repeat;
+    -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 74%, transparent), linear-gradient(90deg, transparent 26%, #000 36%, #000 64%, transparent 74%);
+    mask-image: linear-gradient(transparent, #000 14%, #000 74%, transparent), linear-gradient(90deg, transparent 26%, #000 36%, #000 64%, transparent 74%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+
+  .acrostic li:nth-child(1) {
+    --c: 0.1128;
+  }
+
+  .acrostic li:nth-child(2) {
+    --c: 0.3108;
+  }
+
+  .acrostic li:nth-child(3) {
+    --c: 0.4995;
+  }
+
+  .acrostic li:nth-child(4) {
+    --c: 0.6883;
+  }
+
+  .acrostic li:nth-child(5) {
+    --c: 0.884;
   }
 }
 
-/* Start */
+@media (min-width: 48rem) {
+  .acrostic {
+    --w: min(100vw, 120rem);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: var(--w);
+    margin-inline: calc(50% - var(--w) / 2);
+    padding: calc(var(--w) * 0.252) calc(var(--w) * 0.0195) 0 calc(var(--w) * 0.016);
+  }
 
-/* The places to start, one at a time. The checked radio picks the tab and its panel, so it works without scripts. */
+  .acrostic::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    aspect-ratio: 3;
+    background: var(--letters) center / 100% 100% no-repeat;
+    -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 70%, transparent), linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    mask-image: linear-gradient(transparent, #000 16%, #000 70%, transparent), linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}
+
+/* Room 4: the places to start, one at a time. The checked radio picks the tab and its panel, so it works without scripts. */
+
 .places {
   position: relative;
-  max-width: 60rem;
-  margin: 3rem auto 0;
+  margin: clamp(3rem, 7vw, 5rem) 0 0;
 }
 
 .places > input {
@@ -1913,119 +1836,185 @@ h2 i {
 }
 
 .places-tabs {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  gap: 1.4rem 0;
+  max-width: 60rem;
+  margin-inline: auto;
 }
 
-/* --places-narrow */
 @media (min-width: 46rem) {
   .places-tabs {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  .places-tabs label + label {
+    border-left: 1px solid var(--rule);
+  }
 }
 
 .places-tabs label {
+  position: relative;
   display: grid;
   align-content: start;
   justify-items: center;
-  padding: 0.8rem 0.6rem 0.9rem;
-  border: 1px solid var(--rule);
-  line-height: 1.45;
+  padding: 0.35rem 0.75rem 1.05rem;
+  line-height: 1.5;
   cursor: pointer;
-  transition: border-color 0.25s, box-shadow 0.25s;
 }
 
-.places-tabs label:hover {
-  border-color: var(--gold);
+.places-tabs label::after {
+  content: "";
+  position: absolute;
+  inset: auto 18% 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  transform: scaleX(0);
+  transition: transform 1.4s var(--slow);
 }
 
 .places-tabs .no {
-  color: var(--gold);
-  font: 500 0.75rem/1.6 var(--caps);
+  color: var(--gold-dim);
+  font: 400 0.86rem/1.8 var(--caps);
+  transition: color 1s;
 }
 
 .places-tabs b {
-  color: var(--gold-hi);
-  font: 400 1.45rem/1.3 var(--serif);
+  color: var(--muted);
+  font: 400 1.6rem/1.3 var(--serif);
+  transition: color 1s;
 }
 
 :lang(ko) .places-tabs b {
-  font: 600 1.15rem/1.5 var(--serif-ko);
+  font: 400 1.2rem/1.6 var(--serif-ko);
 }
 
 .places-tabs .where {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.86rem;
 }
 
-#place-skills:checked ~ .places-tabs [for="place-skills"],
-#place-vscode:checked ~ .places-tabs [for="place-vscode"],
-#place-terminal:checked ~ .places-tabs [for="place-terminal"],
-#place-hyper:checked ~ .places-tabs [for="place-hyper"] {
-  border-color: var(--gold-hi);
-  background: var(--panel);
-  box-shadow: 0 0 0 1px var(--gold);
+.places-tabs label:hover b {
+  color: #f4e8cd;
+}
+
+#place-skills:checked ~ .places-tabs [for="place-skills"] b,
+#place-vscode:checked ~ .places-tabs [for="place-vscode"] b,
+#place-terminal:checked ~ .places-tabs [for="place-terminal"] b,
+#place-hyper:checked ~ .places-tabs [for="place-hyper"] b {
+  color: #fff3d6;
+}
+
+#place-skills:checked ~ .places-tabs [for="place-skills"] .no,
+#place-vscode:checked ~ .places-tabs [for="place-vscode"] .no,
+#place-terminal:checked ~ .places-tabs [for="place-terminal"] .no,
+#place-hyper:checked ~ .places-tabs [for="place-hyper"] .no {
+  color: var(--gold);
+}
+
+#place-skills:checked ~ .places-tabs [for="place-skills"]::after,
+#place-vscode:checked ~ .places-tabs [for="place-vscode"]::after,
+#place-terminal:checked ~ .places-tabs [for="place-terminal"]::after,
+#place-hyper:checked ~ .places-tabs [for="place-hyper"]::after {
+  transform: none;
 }
 
 #place-skills:focus-visible ~ .places-tabs [for="place-skills"],
 #place-vscode:focus-visible ~ .places-tabs [for="place-vscode"],
 #place-terminal:focus-visible ~ .places-tabs [for="place-terminal"],
 #place-hyper:focus-visible ~ .places-tabs [for="place-hyper"] {
-  outline: 2px solid var(--gold-hi);
+  outline: 1px solid var(--gold);
   outline-offset: 3px;
 }
 
 .place {
   display: none;
-  justify-items: center;
-  gap: 2rem;
 }
 
 #place-skills:checked ~ .places-panels #cli-skills,
 #place-vscode:checked ~ .places-panels #vscode,
 #place-terminal:checked ~ .places-panels #terminal,
 #place-hyper:checked ~ .places-panels #hyper {
-  display: grid;
+  display: block;
 }
 
+/* One wall, one frame, one light, in the photograph. The capture hangs in the empty frame, whose place was measured there.
+   Every tab shows the same photograph, so changing the place changes the picture while the light stays as it is. */
 .place-work {
-  width: 100%;
-  max-width: 40rem;
+  --w: min(100vw, 92rem);
+  position: relative;
+  width: var(--w);
+  margin: clamp(-2.5rem, -3vw, -1rem) calc(50% - var(--w) / 2) 0;
+  aspect-ratio: 1536 / 1071;
+}
+
+.place-work::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--start) center / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(transparent, #000 15%, #000 78%, transparent 97%), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(transparent, #000 15%, #000 78%, transparent 97%), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .place .frame {
-  display: block;
-  border-width: 0.24rem;
-  padding: 0.25rem;
+  position: absolute;
+  top: 19.4%;
+  left: 18.7%;
+  width: 62.52%;
+  aspect-ratio: 16 / 9;
   cursor: zoom-in;
 }
 
 .place .canvas {
+  position: relative;
   display: block;
-  border-width: 0.12rem;
+  height: 100%;
+  overflow: hidden;
 }
 
 .place .canvas img {
+  display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
+  animation: lights-up 1.6s var(--slow);
+}
+
+/* The one light from above also falls on the picture. */
+.place .canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(255 238 208 / 0.07), transparent 30%, rgb(0 0 0 / 0.2));
+  pointer-events: none;
+}
+
+@media (max-width: 48rem) {
+  .place-work {
+    --w: 150vw;
+    margin-top: -0.5rem;
+  }
 }
 
 .place-plaque {
+  position: relative;
   display: grid;
   justify-items: center;
-  gap: 0.9rem;
-  max-width: 34rem;
+  gap: 0.5rem;
+  margin-top: clamp(-7rem, -7vw, -2.5rem);
 }
 
 .place h3 {
-  margin: 0;
-  color: var(--gold);
-  font: 400 2rem/1.15 var(--serif);
+  font: 400 clamp(2rem, 3.4vw, 2.8rem)/1.2 var(--serif);
 }
 
 :lang(ko) .place h3 {
-  font: 600 1.45rem/1.4 var(--serif-ko);
+  font: 300 clamp(1.45rem, 2.5vw, 1.95rem)/1.5 var(--serif-ko);
   letter-spacing: -0.03em;
 }
 
@@ -2034,162 +2023,188 @@ h2 i {
   text-wrap: balance;
 }
 
-.steps {
-  margin: 0;
-  padding: 0;
-  list-style: decimal inside;
+.place .adds {
+  color: var(--gold);
 }
 
-.steps code {
-  overflow-wrap: anywhere;
+.steps {
+  display: grid;
+  gap: 1.8rem;
+  width: min(100%, 60rem);
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: way;
+}
+
+.steps li {
+  padding-inline: 1.2rem;
+  color: #d9cfbd;
+  font-size: 0.98rem;
+  text-wrap: balance;
+  counter-increment: way;
+}
+
+.steps li::before {
+  content: counter(way, upper-roman);
+  display: block;
+  margin-bottom: 0.45rem;
+  color: var(--gold);
+  font: 400 0.95rem/1.6 var(--caps);
+}
+
+@media (min-width: 46rem) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .steps li + li {
+    border-left: 1px solid var(--rule);
+  }
 }
 
 .steps b {
-  white-space: nowrap;
+  color: #f4e8cd;
+  font-weight: 500;
+}
+
+.place .ticket {
+  margin-top: 2.2rem;
 }
 
 .place .needs {
-  font-size: 0.9rem;
+  margin-top: 0.6rem;
   color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.places + .prose {
+  margin-top: clamp(6rem, 12vw, 9rem);
+  color: #f2e8d5;
+  font: 400 clamp(1.7rem, 3vw, 2.4rem)/1.35 var(--serif);
+  text-wrap: balance;
+}
+
+:lang(ko) .places + .prose {
+  font: 300 clamp(1.35rem, 2.4vw, 1.9rem)/1.6 var(--serif-ko);
+  letter-spacing: -0.03em;
+}
+
+.skills {
+  display: grid;
+  gap: 4rem;
+  max-width: 60rem;
+  margin: clamp(3rem, 6vw, 4.5rem) auto 0;
+}
+
+.skills h3 {
+  color: var(--gold);
+  font: 400 clamp(1.7rem, 2.6vw, 2.1rem)/1.3 var(--caps);
+  letter-spacing: 0.12em;
+}
+
+.skills article {
+  padding-inline: clamp(0rem, 3vw, 2.5rem);
+}
+
+.skills p {
+  max-width: 25rem;
+  margin: 1rem auto 0;
+  color: #d9cfbd;
+  text-wrap: pretty;
+}
+
+.skills .invitation {
+  color: #f2e8d5;
+  font: 400 1.5rem/1.4 var(--serif);
+  text-wrap: balance;
+}
+
+:lang(ko) .skills .invitation {
+  font: 400 1.15rem/1.6 var(--serif-ko);
+}
+
+@media (min-width: 46rem) {
+  .skills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .skills article + article {
+    border-left: 1px solid var(--rule);
+  }
 }
 
 .note {
-  max-width: 38rem;
-  margin: 1.75rem auto 0;
-  padding-top: 1.25rem;
-  border-top: 2px solid var(--gold);
-  font-size: 0.95rem;
+  max-width: 36rem;
+  margin: clamp(4rem, 8vw, 6rem) auto 0;
+  color: var(--muted);
+  font-size: 0.93rem;
 }
 
-/* Exhibit light */
-
-/* One lamp and one cone for each framed picture: the shown place in the start room, and both exhibits of room 2.
-   A place without a picture gets the dark wall but no lamp. The chosen music does not change this light. */
-
-.place {
-  position: relative;
-  isolation: isolate;
-  margin-top: 1.2rem;
-  padding: 3.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
-  background: color-mix(in srgb, var(--base) 80%, #000);
-  overflow: clip;
-}
-
-/* Isolated here and not on each exhibit, so a cone wider than its column stays behind the neighbour too. */
-.exhibits {
-  isolation: isolate;
-}
-
-.exhibits li {
-  position: relative;
-  padding-top: 3rem;
-}
-
-#see {
-  overflow-x: clip;
-}
-
-.place:has(.frame)::before,
-.exhibits li::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 5.5rem;
-  height: 0.55rem;
-  border-radius: 0 0 0.6rem 0.6rem;
-  background: var(--brass);
-  box-shadow: 0 0 1.2rem 0.2rem color-mix(in srgb, var(--spot) 55%, transparent);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.place:has(.frame)::after,
-.exhibits li::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  z-index: -1;
-  width: min(60rem, 150%);
-  height: 100%;
-  background:
-    radial-gradient(ellipse 34% 9% at 50% 71%, color-mix(in srgb, var(--spot) 16%, transparent), transparent 70%),
-    linear-gradient(to bottom, color-mix(in srgb, var(--spot) 34%, transparent), color-mix(in srgb, var(--spot) 10%, transparent) 45%, transparent 78%);
-  clip-path: polygon(46.5% 0, 53.5% 0, 92% 100%, 8% 100%);
-  filter: blur(var(--spot-blur));
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-/* The shadow of .frame, with the light around it. */
-.place .frame,
-.exhibits .frame {
-  box-shadow:
-    0 0 0 1px #4a3412,
-    0 1.6rem 2.2rem -0.9rem rgb(0 0 0 / 0.8),
-    0 0.6rem 1rem rgb(0 0 0 / 0.42),
-    0 0 5rem color-mix(in srgb, var(--spot) 20%, transparent);
-}
-
-/* A panel that becomes shown starts its animation again, so the light comes on with every place chosen. */
-.place:has(.frame)::before,
-.place:has(.frame)::after {
-  animation: spot-on var(--spot-on) linear;
-}
-
-@keyframes spot-on {
-  0% {
-    opacity: 0;
-  }
-
-  35% {
-    opacity: 0.55;
-  }
-
-  45% {
-    opacity: 0.3;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
-/* Footer */
+/* The way out: a door into the morning. The motto stands in the dark ceiling above it. */
 
 .foot {
-  padding-block: 3.5rem 4rem;
-  border-top: 1px solid var(--rule);
-  background: var(--base);
+  --door: clamp(23rem, 55vw, 84rem);
+  position: relative;
+  isolation: isolate;
+  padding: calc(var(--door) + 1rem) 0 4rem;
   color: var(--muted);
   font-size: 0.9rem;
 }
 
-.foot .wrap {
-  display: grid;
-  justify-items: center;
-  gap: 1.1rem;
+.door {
+  inset: 0 0 auto;
+  height: var(--door);
+  background: var(--exit) 50% 50% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 74%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 74%, transparent);
 }
 
 .foot p {
+  position: absolute;
+  top: calc(var(--door) * -0.94);
+  left: 0;
+  right: 0;
   margin: 0;
-  color: var(--gold);
-  font: italic 400 1.5rem/1.3 var(--serif);
+  color: #eadbb9;
+  font: italic 400 clamp(1.5rem, 3.4vw, 3.1rem)/1.3 var(--serif);
 }
 
 .foot ul {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.4rem 1.4rem;
+  gap: 0.5rem 1.9rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.foot ul a {
+  text-decoration: none;
+}
+
 .foot small {
-  font-size: 0.82rem;
+  display: block;
+  margin-top: 1.4rem;
+  font-size: 0.84rem;
+}
+
+/* As you walk past a room you also come a little nearer to it. */
+@keyframes nearer {
+  to {
+    transform: scale(1.09);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .view img,
+  .door {
+    animation: nearer linear both;
+    animation-timeline: view();
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2202,9 +2217,5 @@ h2 i {
   *::after {
     animation: none !important;
     transition: none !important;
-  }
-
-  .dust {
-    display: none;
   }
 }
