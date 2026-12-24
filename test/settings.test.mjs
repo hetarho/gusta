@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS, parseSettings, effectiveSettings, applySettings, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
+import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, modelsFromSettings, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
@@ -387,6 +387,64 @@ test('GUSTA_SETTINGS_PROJECT: how agents run is read and saved in the project fo
   assert.doesNotMatch(await text(root), /- agents:/)
   await vibeSettings({ root: other.root, set: ['agents=claude'] })
   assert.match(await text(other.root), /- agents: claude /)
+})
+
+test('a session of a conversation takes the project settings of now, and what the conversation alone chose', async (t) => {
+  const { root, temporary } = await fixture(t, 0), commit = async () => { await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'settings') }
+  const open = async (name, start) => { await git(root, 'worktree', 'add', '-q', '-b', name, path.join(temporary, name), start); return path.join(temporary, name) }
+  const values = (folder) => Promise.all(['session-push', 'land', 'observe'].map((key) => readSetting({ root: folder }, key)))
+  await vibeSettings({ root, set: ['session-push=true', 'land=trunk', 'observe=false'] })
+  await commit()
+  const start = (await git(root, 'rev-parse', 'HEAD')).trim()
+  await vibeSettings({ root, set: ['observe=true'] })
+  const talk = await open('talk', start)
+  await carrySettings(talk, root)
+  await vibeSettings({ root: talk, set: ['land=side'] })
+  assert.deepEqual(await values(talk), [true, 'side', true])
+  // The project publishes no more and takes back what the conversation took over.
+  await vibeSettings({ root, set: ['session-push=false', 'observe=false'] })
+  await commit()
+  t.after(() => { delete process.env.GUSTA_SETTINGS_PROJECT })
+  process.env.GUSTA_SETTINGS_PROJECT = root
+  const session = await open('session', start), worker = await open('worker', start)
+  await carrySessionSettings(session, talk)
+  await carrySessionSettings(worker, session)
+  assert.deepEqual([await values(session), await values(worker)], [[false, 'side', false], [false, 'side', false]])
+  assert.deepEqual(await values(talk), [true, 'side', true])
+  // Changed on both sides, the project's folder counts.
+  await vibeSettings({ root, set: ['land=current'] })
+  const later = await open('later', start)
+  await carrySessionSettings(later, talk)
+  assert.equal(await readSetting({ root: later }, 'land'), 'current')
+})
+
+test('push and plan of the legacy cfg are each added, changed or removed in a new worktree, and other keys stay', async (t) => {
+  const { root, temporary } = await fixture(t, 0), name = 'spec/STATE.md'
+  await mkdir(path.join(root, 'spec'), { recursive: true })
+  const cfg = (...lines) => ['# STATE', '## cfg', '- level: mid', ...lines, '## docs', '- push: kept', ''].join('\n')
+  let count = 0
+  for (const [before, after, land, push, plan] of [
+    [['- push: trunk', '- plan: planning'], ['- plan: planning'], '?', false, 'planning'],
+    [['- push: trunk', '- plan: planning'], ['- push: trunk'], 'trunk', true, '?'],
+    [['- push: trunk', '- plan: planning'], ['- push: other', '- plan: planning'], 'other', true, 'planning'],
+    [['- push: trunk', '- plan: planning'], ['- push: trunk', '- plan: drafts'], 'trunk', true, 'drafts'],
+    [['- plan: planning'], ['- push: trunk', '- plan: planning'], 'trunk', true, 'planning'],
+    [['- push: trunk'], ['- push: trunk', '- plan: planning'], 'trunk', true, 'planning'],
+    [['- push: trunk', '- plan: planning'], [], '?', false, '?'],
+  ]) {
+    await writeFile(path.join(root, name), cfg(...before))
+    await git(root, 'add', '-A'); await git(root, 'commit', '-q', '--allow-empty', '-m', 'state')
+    await writeFile(path.join(root, name), cfg(...after))
+    const linked = path.join(temporary, 'legacy' + ++count)
+    await git(root, 'worktree', 'add', '-q', '--detach', linked)
+    await carrySessionSettings(linked, root)
+    const read = async () => Promise.all(['land', 'push', 'plan'].map((key) => readSetting({ root: linked }, key)))
+    assert.deepEqual(await read(), [land, push, plan], [before, after].join(' > '))
+    assert.equal(await readFile(path.join(linked, name), 'utf8'), cfg(...before))
+    // Back to no value of its own, a key takes none from the cfg the project left, and the others stay.
+    await vibeSettings({ root: linked, unset: ['land'] })
+    assert.deepEqual(await read(), ['?', push, plan], [before, after].join(' > '))
+  }
 })
 
 test('settings handed over by the server stand for the file of the project user alone, and cannot be saved over', async t => {
