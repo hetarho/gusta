@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "tag": "hypsess",
+  "branch": "gusta-session-start-hypsess-731b15a1",
+  "host": "srv2304254",
+  "report": "spec/reports/261224-hypsess.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": null,
+  "requiredVerificationTiers": true
+}
