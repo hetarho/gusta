@@ -21,14 +21,13 @@ gusta-registered: true
 |---|---|
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
-| room-progress-and-tool-choice | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 29 | 29 | - | 0 |
-| HYPER | 21 | 21 | - | 0 |
+| HYPER | 22 | 22 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -69,6 +68,14 @@ gusta-registered: true
 | T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
 | T318 | Remove the cohort path from finish | ARCH | T317 | todo |
 | T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
+| T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
+| T322 | Run a lobby conversation on the tool the owner chose | ARCH HYPER | T321 | todo |
+| T323 | Run a room conversation on the tool the owner chose | ARCH HYPER | T321 T255 | todo |
+| T324 | Choose the orchestrator's tool in the web client's sheet | HYPER | T321 T264 | todo |
+| T325 | Read a room's progress on the server | ARCH HYPER | T321 T255 | todo |
+| T326 | List a room's reports as short rows | ARCH HYPER | T325 | todo |
+| T327 | Let an external session read the progress of a room in its scope | ARCH HYPER | T326 T259 | todo |
+| T328 | Show Progress in a room instead of Report | HYPER | T326 T327 T324 T265 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -86,3 +93,4 @@ gusta-registered: true
 - gusta-implement-task T314
 - gusta-implement-task T248
 - gusta-implement-task T250
+- gusta-implement-task T321
