@@ -63,9 +63,12 @@ gusta-registered: true
 | T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | doing@261224.gateflow |
 | T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
 | T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
-| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
-| T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
+| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
+| T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
+| T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
+| T318 | Remove the cohort path from finish | ARCH | T317 | todo |
+| T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
