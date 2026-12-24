@@ -6,6 +6,7 @@
   "previewKinds": ["branch", "variant", "sketch"],
   "rightsKinds": ["containers", "system-package", "network-port", "other"],
   "rightsAnswers": ["once", "always", "refuse"],
+  "toolReasons": ["not-installed", "signed-out", "not-allowed", "not-in-rooms"],
   "externalLengths": [30, 60, 240, 480],
   "externalCodeLength": 8,
   "instances": ["prod", "dev"],

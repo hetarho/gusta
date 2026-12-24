@@ -79,6 +79,24 @@ import { fileURLToPath } from 'node:url'
  * The frame routes take `conversation` beside the fields of the frame. The model routes take it in the query (GET)
  * or the body (POST). Without it the conversation used last is meant.
  *
+ * @typedef {{tool: string, available: boolean, reason: string | null}} ToolState whether a tool can run in a place.
+ *   `reason` is one of CONTRACT.toolReasons when it cannot, else null.
+ *
+ * @typedef {object} ModelState the answer of the model routes
+ * @property {{tool: string | null}} choice the tool the owner chose, null for automatic
+ * @property {string | null} tool the tool of the conversation's next turn, null when none can run
+ * @property {string | null} model the model chosen for that tool, null for automatic
+ * @property {string[]} models the models that tool lists
+ * @property {ToolState[]} tools
+ *
+ * @typedef {object} ModelRequest the body of a choice. Without `choice` it changes only the model, without `model` only the tool.
+ * @property {{tool: string | null}} [choice]
+ * @property {string} [tool] the tool that `model` is for: the one the conversation has after `choice`
+ * @property {string | null} [model]
+ *
+ * A refused choice answers 409 with the present ModelState, and with `reason` for a tool that cannot run.
+ * A `model` event carries `choice`, `tool` and `model` of the ModelState.
+ *
  * @typedef {object} Conversations A place is `lobby` or `room:<projectId>`. An id that is not one of the place is refused with 404.
  * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean}) => Promise<ConversationList>} list
  * @property {(place: string, id: string, page?: {before?: string}) => Promise<ConversationPage>} read

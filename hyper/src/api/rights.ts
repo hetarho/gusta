@@ -5,6 +5,8 @@ export type RightsAnswer = 'once' | 'always' | 'refuse';
 export type RightsRequest = {
   id: string;
   project: string;
+  /** Where its card stands (HYPER-18). null of a server that names none. */
+  conversation: string | null;
   kind: string;
   /** Written by the project: shown as text and never read as anything else. */
   reason: string;
@@ -27,10 +29,10 @@ const text = (value: unknown) => typeof value === 'string' ? value : '';
 const readAnswer = (value: unknown) => (['once', 'always', 'refuse'] as const).find((answer) => answer === value) ?? null;
 
 export function readRightsRequest(data: unknown): RightsRequest | undefined {
-  const { id, project, kind, reason, at, state, answer, words, result } = (data ?? {}) as Record<string, unknown>;
+  const { id, project, conversation, kind, reason, at, state, answer, words, result } = (data ?? {}) as Record<string, unknown>;
   if (typeof id !== 'string' || !id || typeof project !== 'string' || typeof kind !== 'string' || typeof reason !== 'string'
     || !states.includes(state as RightsState)) return undefined;
-  return { id, project, kind, reason, at: text(at), state: state as RightsState, answer: readAnswer(answer), words: text(words), result: text(result) };
+  return { id, project, conversation: text(conversation) || null, kind, reason, at: text(at), state: state as RightsState, answer: readAnswer(answer), words: text(words), result: text(result) };
 }
 
 const oldestFirst = (requests: RightsRequest[]) => requests.sort((a, b) => a.at.localeCompare(b.at));

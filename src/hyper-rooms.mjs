@@ -5,19 +5,20 @@ import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
-import { agentCatalog } from './agent-catalog.mjs'
+import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
-import { projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
-import { modelChoices } from './hyper-models.mjs'
+import { closedToProjects, projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
+import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { findWorkspace, openWorkspace } from './hyper-workspaces.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
+import { activeLimits, limitsRuntime, limitTimes, readLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS, PROVIDERS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -91,10 +92,21 @@ export function create(context) {
   // the server cannot tell which session still holds one.
   const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
   let digests = new Map(Object.entries(loadTokens()))
+  // Outside every project, as the launcher's `outside`: a tool that ran in one would read the project's settings.
+  const outside = hyperStateDir(env)
+  // Where the limits of project sessions are kept on a server with the two users: it cannot write in a project.
+  const limitsDirectory = path.join(outside, 'lobby')
+  const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside })
+  const toolbox = toolCatalog({ clock, signIn, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: outside, env }, { limits: () => null }) })
+  const policyOf = async root => policyFromSettings((await readSettings({ root })).settings)
+  async function toolStates({ root }) {
+    // Without its two users the room says what is wrong when it opens.
+    const [users, policy] = await Promise.all([access().catch(() => null), policyOf(root)])
+    return toolbox.states(policy, users ? closedToProjects : undefined)
+  }
   const ownerModels = modelChoices({
     file: path.join(hyperStateDir(env), 'models.json'), clock, fs,
-    // Outside every project, as the launcher's `outside`: a tool that ran in one would read the project's settings.
-    catalog: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: hyperStateDir(env), env }, { limits: () => null }),
+    catalog: toolbox.list, tools: async key => toolStates(await projectOf(key.split('/')[0])),
     announce: (key, now) => {
       const [id, conversation] = key.split('/')
       if (!disposed) journal.append(placeOf(id), 'model', now, conversation)
@@ -306,11 +318,17 @@ export function create(context) {
       case 'passed':
         // Only the frame that first takes a message carries its text. It opens no turn now.
         if (frame.text !== undefined) session.taken?.()
+        if (frame.type === 'waiting') {
+          if (frame.text === undefined) session.waiting.delete(frame.id)
+          else session.waiting.set(frame.id, frame.text)
+        }
         break
       case 'answer':
         talk.turn = false
         talk.approval = Boolean(frame.approval)
         talk.seen = false
+        // Now, before the engine starts its next turn with what waits.
+        carryWaiting(room, talk, session)
         // The list shows why the turn failed, with the reset time of a limit.
         if (frame.error) talk.status = progressLine(frame.text)
         if (!frame.error && session.asked) {
@@ -319,6 +337,7 @@ export function create(context) {
           if (account) context.services.notices?.worked?.({ tool: session.provider, account, startedAt: session.asked })
         }
         if (frame.failure?.kind === 'auth') {
+          toolbox.outdate()
           session.account = frame.failure.account
           journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: { id, name } } }, talk.id)
         }
@@ -350,22 +369,93 @@ export function create(context) {
   const failed = (room, talk, session, error) => onFrame(room, talk, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
 
   // The tool the project's coordinator opens with, and what was read to know it. It throws when none can run.
-  async function toolOf(root) {
+  // `chosen`: the tool the owner chose, null for automatic.
+  async function toolOf(root, chosen = null) {
     const users = await access()
     const { settings, values } = await readSettings({ root })
     const { tools } = policyFromSettings(settings)
     // Without an explicit tool the engine opens read-only.
-    const provider = AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : (users && tools.find(tool => projectTools.includes(tool))) ?? tools[0]
+    const provider = chosen ?? (AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : (users && tools.find(tool => projectTools.includes(tool))) ?? tools[0])
     if (users) refuseLobbyTool(provider)
     return { provider, users, values }
   }
 
-  // For `ownerModels`: the tool of the conversation's open engine, else the one the next opening takes. It opens no engine.
+  // For `ownerModels`, which asks for automatic only: the tool of the conversation's open engine, else the one the next
+  // opening takes. An engine opened for a choice says nothing about automatic. It opens no engine.
   const toolNow = (room, talk) => ({
-    known: () => talk.session?.provider,
+    known: () => talk.session?.chosen === null ? talk.session.provider : undefined,
     // The room says what is wrong when it opens.
     find: () => toolOf(room.project.root).then(({ provider }) => provider, () => null),
   })
+
+  // Whether the next turn belongs to another tool than the engine's, which has one for good.
+  async function outmoded(room, talk, session) {
+    const chosen = ownerModels.chosen(talk.key)
+    if (session.chosen === chosen) return false
+    const next = chosen ?? await toolNow(room, talk).find()
+    if (next !== session.provider) return true
+    session.chosen = chosen
+    return false
+  }
+
+  // What the engine works on or keeps for itself: a turn, a run, a message on its way or an open proposal.
+  const inUse = talk => busy(talk) || talk.approval
+
+  // Whether the conversation goes on in a new engine, with the tool chosen since. Nothing that works is stopped.
+  async function leaves(room, talk, session) {
+    if (inUse(talk) || !await outmoded(room, talk, session)) return false
+    // A turn that just ended can still store the run it started, and a message can be about to reach the engine.
+    await Promise.all([...session.turns, new Promise(resolve => setImmediate(resolve))])
+    return !inUse(talk)
+  }
+
+  // The owner's tool is never left for another one, so a message for it is refused with the reason (HYPER-38).
+  async function checkChosen(room, talk) {
+    const chosen = ownerModels.chosen(talk.key), { root } = room.project
+    // A message into a working engine goes to its tool.
+    if (!chosen || inUse(talk) && !(talk.locked && !talk.turn && talk.session?.provider === chosen)) return
+    const [users, policy, t] = [await access(), await policyOf(root), translator(await readUiLanguage())]
+    const refuseFor = (reason, until) => { throw refuse(409, chosenRefusal(t, chosen, reason, until), view(room, talk)) }
+    if (users && closedToProjects(chosen)) refuseFor(closedToProjects(chosen))
+    const labels = allowedLabels(policy, chosen, accounts())
+    if (!policy.tools.includes(chosen) || !labels.length) refuseFor('not-allowed')
+    const directory = users ? limitsDirectory : await limitsRuntime(root), now = clock()
+    // A limit of one model family leaves the others.
+    const held = (directory ? activeLimits(await readLimits(directory), now) : [])
+      .filter(({ tool, account = DEFAULT_ACCOUNT, family }) => tool === chosen && !family && labels.includes(account))
+    for (const label of labels) {
+      if (held.some(({ account = DEFAULT_ACCOUNT }) => account === label)) continue
+      // null: the tool does not say. The turn then shows it.
+      if (await signIn(chosen, label).catch(() => null) !== false) return
+    }
+    if (held.length) refuseFor('limit', limitTimes(held, now))
+    toolbox.outdate()
+    refuseFor((await toolStates(room.project)).find(({ tool }) => tool === chosen).reason ?? 'signed-out')
+  }
+
+  // The choice changed during the turn that ends here: what still waits in its engine is a next turn, so it goes to the
+  // new tool. Called while the engine sends its `answer`, before it takes the waiting messages itself.
+  function carryWaiting(room, talk, session) {
+    // During a run and before an open proposal the engine goes on, and what waits stays with it.
+    if (!session.waiting.size || talk.locked || talk.approval || session.chosen === ownerModels.chosen(talk.key)) return
+    const text = [...session.waiting.values()].join('\n\n')
+    for (const id of [...session.waiting.keys()]) forward(room, talk, session, { type: 'withdraw', id })
+    arrive(room, talk).then(next => forward(room, talk, next, { type: 'send', text })).catch(error => {
+      if (!alive(room)) return
+      // The message was taken before, so it stays in the conversation with the reason.
+      const at = new Date(clock()).toISOString()
+      for (const frame of [{ type: 'start', text, speaker: null }, { type: 'answer', text: error.message, error: true, approval: null, canShare: false }]) {
+        journal.append(room.place, 'frame', frame, talk.id)
+      }
+      return saveCutTurn(room.project.root, env, { conversation: talk.id, at, request: text })
+    }).catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
+  }
+
+  // The live session for a message that starts something new.
+  async function arrive(room, talk) {
+    await checkChosen(room, talk)
+    return open(room, talk, true, true)
+  }
 
   // Whether the conversation may work in the project folder: the one that was first there (HYPER-41).
   const first = (room, talk) => conversations.folder(room.place) === talk.id
@@ -417,10 +507,11 @@ export function create(context) {
     const { id, root } = room.project
     // It would stop this conversation's first turn too.
     await swept
-    const { provider, users, values } = await toolOf(root)
+    const { provider, users, values } = await toolOf(root, session.chosen)
     await place(room, talk, session, users, works)
     session.provider = provider
-    if (talk.session === session) ownerModels.ran(talk.key, provider)
+    // With another choice since, the devices already know the tool of the next turn.
+    if (talk.session === session && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
     await ensureSkills(room, session.folder, provider, users)
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     const language = await readUiLanguage()
@@ -442,8 +533,7 @@ export function create(context) {
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
-        // The server cannot write in the project, so the limits go where the lobby keeps its own.
-        limitsDirectory: path.join(hyperStateDir(env), 'lobby'),
+        limitsDirectory,
       }),
     })
     // The room was closed meanwhile.
@@ -453,12 +543,14 @@ export function create(context) {
 
   // Resolves to the conversation's live session. Callers that arrive during the start share it.
   // `works`: a message is there. An engine that stands in the wrong place for it is opened again in the right one.
-  async function open(room, talk, works = false) {
+  // `follows`: the message is the first part of a new one, so an engine of another tool than the chosen one ends too.
+  async function open(room, talk, works = false, follows = false) {
     for (;;) {
       const opened = !talk.session
       if (opened) {
         if (!alive(room)) throw gone()
-        const session = talk.session = {}
+        // `turns`: frames that can run a turn, until the engine is done with them. `waiting`: id → text of a message.
+        const session = talk.session = { chosen: ownerModels.chosen(talk.key), turns: new Set(), waiting: new Map() }
         talk.stopped = false
         session.ready = start(room, talk, session, works)
         session.ready.catch(error => {
@@ -470,7 +562,7 @@ export function create(context) {
       }
       const { session } = talk
       try { await session.ready } catch (error) { throw refuse(409, error.message, view(room, talk)) }
-      if (works && !opened && !talk.turn && await misplaced(room, talk, session)) {
+      if (works && !opened && (!talk.turn && await misplaced(room, talk, session) || follows && await leaves(room, talk, session))) {
         // Another message can have opened it again meanwhile.
         if (talk.session === session) drop(talk)
         continue
@@ -484,6 +576,10 @@ export function create(context) {
     const done = Promise.resolve(session.engine.receive(frame))
     done.catch(error => failed(room, talk, session, error))
     frames.add(done)
+    if (['send', 'decision'].includes(frame.type)) {
+      const over = done.catch(() => {}).then(() => { session.turns.delete(over) })
+      session.turns.add(over)
+    }
     return done
   }
 
@@ -540,7 +636,7 @@ export function create(context) {
       if (!free()) return { ok: false, ...view(room, talk) }
       markFor(room, talk)
       conversations.used(room.place, talk.id)
-      const session = await open(room, talk, true)
+      const session = await arrive(room, talk)
       // Opening can show a question. A run that still works shows when the engine refuses.
       if (!free()) return { ok: false, ...view(room, talk) }
       markFor(room, talk)
@@ -555,7 +651,9 @@ export function create(context) {
       const mark = () => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
       mark()
       if (works) conversations.used(room.place, talk.id)
-      const session = await open(room, talk, works)
+      // Images stay in the engine that got the first of them, and so does their message.
+      const begins = frame.type === 'send' ? !(frame.images > 0) : frame.type === 'attach' && frame.index === 0
+      const session = await (begins ? arrive(room, talk) : open(room, talk, works))
       // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
       mark()
       // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
@@ -588,7 +686,7 @@ export function create(context) {
       if (!external) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
       return record
     },
-    // The model the owner chose for the coordinator of a conversation (HYPER-38): { tool, model, models }.
+    // The tool and the model the owner chose for the coordinator of a conversation (HYPER-38): a ModelState.
     async model(id, conversation) {
       const room = await roomOf(id), talk = await target(room, conversation)
       return ownerModels.state(talk.key, toolNow(room, talk))

@@ -43,9 +43,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
-| T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
-| T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
 | T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | doing@261224.gateflow |
 | T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
 | T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
@@ -56,9 +53,6 @@ gusta-registered: true
 | T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
 | T318 | Remove the cohort path from finish | ARCH | T317 | todo |
 | T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
-| T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
-| T322 | Run a lobby conversation on the tool the owner chose | ARCH HYPER | T321 | todo |
-| T323 | Run a room conversation on the tool the owner chose | ARCH HYPER | T321 T255 | todo |
 | T324 | Choose the orchestrator's tool in the web client's sheet | HYPER | T321 T264 | todo |
 | T325 | Read a room's progress on the server | ARCH HYPER | T321 T255 | todo |
 | T326 | List a room's reports as short rows | ARCH HYPER | T325 | todo |
@@ -77,10 +71,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T263
 - gusta-implement-task T201 T205
 - gusta-implement-task T315
-- gusta-implement-task T321
 - gusta-implement-task T246 T247
 - gusta-implement-task T314
 - gusta-implement-task T248

@@ -14,6 +14,7 @@ import { hyperStateDir, projectId } from '../src/hyper-contract.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { registerProject } from '../src/project-registry.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { modelState } from './helpers/model-state.mjs'
 
 const SETTINGS = {
   'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-',
@@ -209,8 +210,9 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   const ends = (await until(event => event.stream === `room:${old.app}` && event.data?.type === 'answer' && event.data.cut)).data
   assert.equal(ends.error, true)
 
-  assert.deepEqual(await get(`/api/lobby/model`), { tool: 'claude', model: 'opus', models: ['opus', 'sonnet'] })
-  assert.deepEqual(await get(`/api/rooms/${old.app}/model`), { tool: 'claude', model: 'sonnet', models: ['opus', 'sonnet'] })
+  const tools = [{ tool: 'claude', available: true, reason: null }, ...['codex', 'agy'].map(tool => ({ tool, available: false, reason: 'not-installed' }))]
+  assert.deepEqual(await get(`/api/lobby/model`), { ...modelState('claude', 'opus', ['opus', 'sonnet']), tools })
+  assert.deepEqual(await get(`/api/rooms/${old.app}/model`), { ...modelState('claude', 'sonnet', ['opus', 'sonnet']), tools })
   const rights = await get(`/api/rooms/${old.app}/rights`)
   assert.deepEqual([rights.external, rights.always], [true, ['network-port']])
 

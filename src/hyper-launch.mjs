@@ -17,8 +17,10 @@ const INSTALL_MS = 600_000
 const installing = new Map() // tool → its installation for the project user, shared by the rooms that wait for it
 
 export const projectTools = AGENT_TOOLS.filter(sharedSignIn)
+// Why no project session can use the tool, one of CONTRACT.toolReasons, or null.
+export const closedToProjects = tool => sharedSignIn(tool) ? null : 'not-in-rooms'
 export function refuseLobbyTool(tool) {
-  if (!sharedSignIn(tool)) throw new SkillPackageError(`${tool} works only in the lobby of this server: its sign-in cannot be shared with project sessions. A project room uses ${projectTools.join(' or ')}.`)
+  if (closedToProjects(tool)) throw new SkillPackageError(`${tool} works only in the lobby of this server: its sign-in cannot be shared with project sessions. A project room uses ${projectTools.join(' or ')}.`)
 }
 
 // One line of a systemd environment file.

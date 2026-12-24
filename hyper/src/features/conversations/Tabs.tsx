@@ -12,14 +12,14 @@ const tabId = (id: string) => `conversation-tab-${id}`;
 const panelId = (stream: string) => `conversation-panel-${stream}`;
 /** Whether the chat of a place is on the screen. */
 export const hasPanel = (stream: string) => document.getElementById(panelId(stream)) !== null;
-const titleOf = (lang: Language, { title }: ConversationRecord) => title || t(lang, 'newConversation');
+export const titleOf = (lang: Language, { title }: ConversationRecord) => title || t(lang, 'newConversation');
 
-const stateTexts = {
+export const stateTexts = {
   question: 'question', stopped: 'stopped', working: 'working', unread: 'unread',
 } as const;
 
-/** What the tab says about its conversation, the most urgent first. */
-function tabState(state: Pick<State, 'conversationMarks'>, record: ConversationRecord): keyof typeof stateTexts | undefined {
+/** What a tab or a row says about its conversation, the most urgent first. */
+export function tabState(state: Pick<State, 'conversationMarks'>, record: ConversationRecord): keyof typeof stateTexts | undefined {
   if (record.state === 'question' || record.state === 'stopped') return record.state;
   if (record.state === 'working' || record.state === 'locked') return 'working';
   return isUnreadConversation(state, record) ? 'unread' : undefined;
@@ -73,18 +73,22 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
   );
 }
 
-export function Tabs({ state, stream, show, close, dismissTab, dismissNew }: {
+export function Tabs({ state, stream, show, close, dismissTab, dismissNew, end, readOnly }: {
   state: State; stream: string; show: (id: string) => void;
   /** None where a tab may not be closed. */
   close?: (id: string) => void;
   dismissTab: () => void; dismissNew: () => void;
+  /** Stays at the end of the line while the tabs scroll. */
+  end?: ReactNode;
+  /** Nothing starts a conversation here: only the server's conversations are tabs. */
+  readOnly?: boolean;
 }) {
   const { lang } = state;
   const line = useRef<HTMLDivElement>(null);
   const left = useRef<Element | null>(null);
   const reduced = Boolean(useReducedMotion());
   const place = state.places[stream];
-  const tabs = openTabs(state, stream);
+  const tabs = openTabs(state, stream).filter(({ id }) => !readOnly || !isTemporary(id));
   const shown = place?.shown;
   const blocked = state.dev || state.connection !== 'online';
   const steadyKey = useSteadyKeys(state, stream);
@@ -142,16 +146,20 @@ export function Tabs({ state, stream, show, close, dismissTab, dismissNew }: {
     <>
       {place && (
         <div className="tab-fold">
-          <motion.div ref={line} layoutScroll className="conversation-tabs" role="tablist"
-            aria-label={t(lang, 'conversationTabs')} aria-busy={!place.listed} onKeyDown={onKeyDown}>
-            <AnimatePresence initial={false} mode="popLayout">
-              {tabs.map((record) => (
-                <Tab key={steadyKey(record.id)} lang={lang} stream={stream} record={record} mark={tabState(state, record)}
-                  shown={record.id === shown} stop={record === entry} blocked={blocked} reduced={reduced} show={() => show(record.id)}
-                  close={close && (() => closeTab(record.id))} />
-              ))}
-            </AnimatePresence>
-          </motion.div>
+          {/* One child, which the fold can shrink to nothing. */}
+          <div className="flex min-h-0 min-w-0 overflow-hidden">
+            <motion.div ref={line} layoutScroll className="conversation-tabs flex-1" role="tablist"
+              aria-label={t(lang, 'conversationTabs')} aria-busy={!place.listed} onKeyDown={onKeyDown}>
+              <AnimatePresence initial={false} mode="popLayout">
+                {tabs.map((record) => (
+                  <Tab key={steadyKey(record.id)} lang={lang} stream={stream} record={record} mark={tabState(state, record)}
+                    shown={record.id === shown} stop={record === entry} blocked={blocked} reduced={reduced} show={() => show(record.id)}
+                    close={close && (() => closeTab(record.id))} />
+                ))}
+              </AnimatePresence>
+            </motion.div>
+            {end}
+          </div>
         </div>
       )}
       {error(state.tabErrors[stream]?.reason, dismissTab)}
