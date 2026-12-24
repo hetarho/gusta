@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { createStore, EXTERNAL_PAGE, orderRooms, ownerView, shownConversation } from './store';
 import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
@@ -633,14 +633,22 @@ it('shows a new conversation before the server answers and sends into it only af
 
 it.each([
   ['the server refuses', new HttpError(409, { error: 'The room is working.' }), 'The room is working.'],
-  ['the server cannot be reached', new Error('offline'), true],
+  ['nothing says in time that the server started it', new Error('offline'), true],
 ])('brings the earlier conversation back and returns the message when %s', async (_name, error, reason) => {
-  const { store, frame, answers, posted, shown, send, view } = await startingAnew();
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const { store, frame, answers, posted, shown, send, view, advance } = await startingAnew();
   const started = store.newRoomConversation('one');
   const sent = send('Into the new one');
   store.editDraft(view.stream, 'typed since');
   frame({ type: 'notice', text: 'Arrived meanwhile' });
   answers[0]!.reject(error);
+  if (!(error instanceof HttpError)) {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState()).toMatchObject({ conversationErrors: {}, outbox: { [view.stream]: [{ state: 'unsure' }, { state: 'queued' }] } });
+    advance(OUTBOX.settleMs);
+    await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  }
   expect(await started).toBe(false);
   expect(await sent).toBe(false);
   expect(shown()).toEqual(['Earlier', 'Arrived meanwhile']);
@@ -663,6 +671,63 @@ it('takes the empty history as the confirmation when the answer is lost', async 
   expect(await started).toBe(true);
   await settled();
   expect(posted()).toEqual(['conversation', 'First']);
+  expect(store.getState().conversationErrors).toEqual({});
+});
+
+it.each(['fails', 'never ends'])('lets the empty history decide after a reconnection when the request of a new conversation %s', async (request) => {
+  const { store, frame, answers, posted, shown, send, connection } = await startingAnew();
+  const started = store.newRoomConversation('one');
+  const sent = send('First');
+  connection('lost');
+  if (request === 'fails') answers[0]!.reject(new TypeError('Load failed'));
+  await settled();
+  expect(store.getState().conversationErrors).toEqual({});
+  connection('online');
+  await settled();
+  expect(posted()).toEqual(['conversation']);
+  frame({ type: 'ready' });
+  frame({ type: 'history', messages: [] });
+  expect(await started).toBe(true);
+  await settled();
+  expect(posted()).toEqual(['conversation', 'First']);
+  answers[1]!.resolve();
+  expect(await sent).toBe(true);
+  frame({ type: 'start', text: 'First' });
+  expect(shown()).toEqual(['First']);
+  expect(store.getState()).toMatchObject({ outbox: {}, fresh: {}, conversationErrors: {} });
+  // Neither the late answer nor an earlier start stands in the way of another one.
+  answers[0]!.resolve();
+  void store.newRoomConversation('one');
+  await settled();
+  expect(posted()).toEqual(['conversation', 'First', 'conversation']);
+});
+
+it('counts a new conversation as started when its empty history came before the connection was lost', async () => {
+  const { store, frame, posted, send, connection } = await startingAnew();
+  const started = store.newRoomConversation('one');
+  void send('First');
+  frame({ type: 'history', messages: [] });
+  connection('lost');
+  expect(await started).toBe(true);
+  expect(posted()).toEqual(['conversation']);
+  connection('online');
+  await settled();
+  expect(posted()).toEqual(['conversation', 'First']);
+});
+
+it('takes the reason back when an unconfirmed new conversation turns out to have started', async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const { store, frame, shown, view, connection, advance } = await startingAnew();
+  void store.newRoomConversation('one');
+  connection('lost');
+  connection('online');
+  advance(OUTBOX.settleMs);
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(shown()).toEqual(['Earlier']);
+  expect(store.getState().conversationErrors).toEqual({ [view.stream]: true });
+  frame({ type: 'history', messages: [] });
+  expect(shown()).toEqual([]);
   expect(store.getState().conversationErrors).toEqual({});
 });
 
@@ -1139,6 +1204,137 @@ it('checks a queued command against the turn that just started', async () => {
   expect(post).toHaveBeenCalledOnce();
   expect(store.getState().drafts[first.stream]).toBe('/status\nLater');
   expect(store.getState().messageErrors[first.stream]).toMatch(/command/i);
+});
+
+// The answer to a message can come before the frames of its turn, which travel on the event stream.
+it.each(['command', 'photo'])('keeps a %s until a frame tells what became of the message before it', async (kind) => {
+  const { store, first, photo, send, frame, post } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  expect(await send('Start a turn')).toBe(true);
+  if (kind === 'photo') await store.addImages(first.stream, [new Blob(['photo'])]);
+  const text = kind === 'photo' ? 'Look' : '/status';
+  const refused = send(text);
+  await settled();
+  // An engine that opened for the first message sends these before the turn starts.
+  frame({ type: 'ready', waiting: true });
+  frame({ type: 'history', messages: [] });
+  await settled();
+  expect(post).toHaveBeenCalledOnce();
+  expect(store.getState().outbox[first.stream]).toMatchObject([{ text, state: 'queued' }]);
+  frame({ type: 'start', text: 'Start a turn' });
+  expect(await refused).toBe(false);
+  expect(post).toHaveBeenCalledOnce();
+  expect(store.getState()).toMatchObject({
+    outbox: {}, drafts: { [first.stream]: text }, attachments: { [first.stream]: kind === 'photo' ? [photo] : [] },
+    messageErrors: { [first.stream]: expect.stringMatching(/cannot wait/) },
+  });
+});
+
+it('sends a command that was kept once the engine refused the message before it', async () => {
+  const { store, first, send, frame, post } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  void send('/approve');
+  await settled();
+  const status = send('/status');
+  await settled();
+  expect(post).toHaveBeenCalledOnce();
+  frame({ type: 'notice', text: 'Nothing waits for an approval.' });
+  expect(await status).toBe(true);
+  expect(post.mock.calls.map(([, body]) => body)).toEqual(['/approve', '/status'].map((text) => ({ type: 'send', text })));
+  expect(store.getState().outbox[first.stream]).toMatchObject([{ text: '/status' }]);
+});
+
+it('returns a command with its reason when no frame comes in time, and does not keep the next one', async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const { store, first, send, frame, post } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  expect(await send('Start a turn')).toBe(true);
+  const kept = send('/status');
+  const behind = send('Later');
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs - 1);
+  expect(store.getState().drafts[first.stream]).toBe('');
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await Promise.all([kept, behind])).toEqual([false, false]);
+  expect(store.getState().drafts[first.stream]).toBe('/status\nLater');
+  expect(store.getState().messageErrors[first.stream]).toMatch(/cannot wait/);
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(post).toHaveBeenCalledOnce();
+  expect(await send('/status')).toBe(true);
+});
+
+it('keeps a Yammy run behind a message whose turn has not shown, then reopens its sheet with the choices', async () => {
+  const { store, frame, answers, posted, send, view } = await startingAnew();
+  frame({ type: 'ready', waiting: true });
+  void store.openYammy(view);
+  const { request } = answers[0]!.body as { request: number };
+  answers[0]!.resolve();
+  frame({ type: 'setup', request, result: { levels: ['ux'], yammyLevel: 'ux' } });
+  const sent = send('Start a turn');
+  await settled();
+  answers.at(-1)!.resolve();
+  expect(await sent).toBe(true);
+  const before = posted().length;
+  const choices = { hours: 2, level: 'ux', text: 'speed' };
+  const run = store.startYammy(view, choices);
+  await settled();
+  expect(posted()).toHaveLength(before);
+  frame({ type: 'start', text: 'Start a turn' });
+  await run;
+  expect(posted()).toHaveLength(before);
+  expect(store.getState()).toMatchObject({
+    outbox: {}, drafts: { [view.stream]: '' }, yammy: { [view.stream]: { choices, error: { text: expect.stringMatching(/working/) } } },
+  });
+});
+
+it('leaves no command behind whose notice came before the answer', async () => {
+  const { store, send, frame, holdPost } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  const request = holdPost();
+  const command = send('/approve');
+  frame({ type: 'notice', text: 'Nothing waits for an approval.' });
+  request.resolve({});
+  expect(await command).toBe(true);
+  expect(store.getState().outbox).toEqual({});
+});
+
+it('does not take a passed message that comes back for a later one with the same text', async () => {
+  const { store, first, send, frame, holdPost } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  frame({ type: 'start', text: 'Work' });
+  frame({ type: 'passed', id: 'p', text: 'continue' });
+  const request = holdPost();
+  const second = send('continue');
+  frame({ type: 'passed', id: 'p', returned: true });
+  frame({ type: 'waiting', id: 'p', text: 'continue' });
+  expect(store.getState().outbox[first.stream]).toHaveLength(1);
+  request.reject(new HttpError(409, { status: 'Room closed' }));
+  expect(await second).toBe(false);
+  expect(store.getState().drafts[first.stream]).toBe('continue');
+  expect(store.getState().conversations[first.stream].waiting).toEqual([{ id: 'p', text: 'continue' }]);
+});
+
+it('returns a message whose photos hang when the connection is lost, and sends the next one', async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const { store, first, photo, send, connection, holdPost, post } = await outboxStore();
+  await store.addImages(first.stream, [new Blob(['photo'])]);
+  const upload = holdPost();
+  const pending = send('Look');
+  connection('lost');
+  connection('online');
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(await pending).toBe(false);
+  expect(store.getState()).toMatchObject({
+    outbox: {}, drafts: { [first.stream]: 'Look' }, attachments: { [first.stream]: [photo] },
+  });
+  store.removeImage(first.stream, 0);
+  expect(await send('Next')).toBe(true);
+  upload.resolve({});
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(post.mock.calls.map(([, body]) => body)).toEqual([
+    { type: 'attach', index: 0, ...photo }, { type: 'decision', id: '', approve: false }, { type: 'send', text: 'Next' },
+  ]);
 });
 
 it('keeps an unanswered request while offline and settles it from a replayed frame', async () => {

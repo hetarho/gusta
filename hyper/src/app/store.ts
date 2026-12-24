@@ -322,6 +322,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const deliveries = new Map<number, Delivery>();
   const posting = new Map<string, number>();
   const settlement = new Map<string, ReturnType<typeof setTimeout>>();
+  // By stream, the last message the server took before a frame told what became of it.
+  const unheard = new Map<string, Outgoing>();
+  // Commands a notice came for while they were on their way.
+  const noticed = new Set<number>();
   type Draft = ReturnType<typeof returnDraft>;
   const returned = new Map<string, { entry: Outgoing; restored: Draft; remaining: Draft }>();
   const imageQueues = new Map<string, Promise<void>>();
@@ -655,7 +659,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
             const entry = state.outbox[stream]?.find((message) => message.id === id);
             // Its frame came before the answer, which may never come now.
             if (!entry) confirmMessage(stream, id);
-            else if (entry.state === 'posting') changeMessage(stream, id, 'unsure');
+            else if (entry.origin === 'conversation' && state.fresh[stream] !== id) confirmConversation(stream, id);
+            // Also one whose photos were still on their way: that request may never end either.
+            else changeMessage(stream, id, 'unsure');
           }
         }
         if (reconnected) {
@@ -941,6 +947,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     deliveries.clear();
     posting.clear();
     returned.clear();
+    unheard.clear();
+    noticed.clear();
   }
 
   function acceptMessage(stream: string, id: number) {
@@ -957,6 +965,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     acceptMessage(stream, id);
   }
 
+  // The server started the new conversation.
+  function confirmConversation(stream: string, id: number) {
+    unheard.delete(stream);
+    set({ outbox: box(stream, state.outbox[stream].filter((entry) => entry.id !== id)) });
+    acceptMessage(stream, id);
+  }
+
   const draftOf = (stream: string): Draft => ({
     text: state.drafts[stream] ?? '', photos: state.attachments[stream] ?? [],
   });
@@ -970,7 +985,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const failed = entries.filter(({ id }) => id >= first.id);
     const { text, photos } = draftOf(stream);
     const restored = returnDraft(failed, text, photos);
-    if (late) returned.set(stream, { entry: first, restored, remaining: returnDraft(failed.slice(1), text, photos) });
+    if (late && first.origin !== 'conversation') returned.set(stream, { entry: first, restored, remaining: returnDraft(failed.slice(1), text, photos) });
     for (const { id } of failed) {
       deliveries.get(id)?.resolve(false);
       deliveries.delete(id);
@@ -986,6 +1001,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function receiveMessage(stream: string, frame: ChatFrame, conversation: Conversation) {
+    // A passed message the turn gave back waits under its id. It left the outbox when it was passed.
+    if (frame.type === 'waiting' && conversation.returned?.includes(frame.id)) {
+      return set({ conversations: { ...state.conversations, [stream]: conversation } });
+    }
     const entries = state.outbox[stream] ?? [];
     const previous = returned.get(stream);
     const fresh = state.fresh[stream];
@@ -1003,13 +1022,36 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // The run was taken after all.
       if (previous.entry.origin === 'yammy' && state.yammy[stream]?.choices) patch.yammy = without(state.yammy, stream);
     }
+    const emptied = frame.type === 'history' && !frame.updated && !frame.messages.length;
     // The empty history ends the wait, unless the request has not left the queue yet.
-    if (fresh !== undefined && frame.type === 'history' && !frame.updated && !frame.messages.length
-      && (posting.get(stream) === fresh || !entries.some(({ id }) => id === fresh))) {
+    if (fresh !== undefined && emptied && (posting.get(stream) === fresh || !entries.some(({ id }) => id === fresh))) {
       patch.fresh = without(state.fresh, stream);
     }
+    // One that was taken back unconfirmed started after all.
+    if (emptied && state.conversationErrors[stream]) patch.conversationErrors = without(state.conversationErrors, stream);
+    const command = frame.type === 'notice' && entries.find((entry) => entry.state === 'posting' && entry.text.startsWith('/'));
+    if (command) noticed.add(command.id);
     set(patch);
+    const started = emptied && entries.find((entry) => entry.origin === 'conversation' && entry.state === 'unsure');
+    if (started) confirmConversation(stream, started.id);
     if (settled?.state === 'unsure') confirmMessage(stream, settled.id);
+    const before = unheard.get(stream);
+    if (before && (matches(before, frameText(frame)) || frame.type === 'notice' || frame.type === 'fatal')) {
+      unheard.delete(stream);
+      void postNextMessage(stream);
+    }
+  }
+
+  // During a turn the engine drops a command and photos with a notice alone. The answer for the message before them can
+  // come ahead of the frame that starts its turn, so they stay here until that frame, or go back when it does not come.
+  function holdBack(stream: string, entry: Outgoing) {
+    if (!unheard.has(stream) || !(entry.photos.length || entry.text.startsWith('/'))) return false;
+    const reason = entry.origin === 'yammy' ? 'yammyBusy' : entry.photos.length ? 'waitImages' : 'waitCommand';
+    settlement.set(stream, setTimeout(() => {
+      unheard.delete(stream);
+      failMessages(stream, entry, t(state.lang, reason));
+    }, OUTBOX.settleMs));
+    return true;
   }
 
   function settleAfterReconnect(stream: string, id: number) {
@@ -1023,7 +1065,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         return;
       }
       const entry = state.outbox[stream]?.find((message) => message.id === id);
-      if (entry?.state === 'unsure') failMessages(stream, entry, t(state.lang, 'sendUnconfirmed'), true);
+      if (entry?.state !== 'unsure') return;
+      failMessages(stream, entry, entry.origin === 'conversation' || t(state.lang, 'sendUnconfirmed'), true);
     };
     settlement.set(stream, setTimeout(expire, OUTBOX.settleMs));
   }
@@ -1032,6 +1075,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (posting.has(stream) || !canPost()) return;
     const entry = state.outbox[stream]?.find(({ state }) => state === 'queued');
     if (!entry) return;
+    cancelSettlement(stream);
+    if (holdBack(stream, entry)) return;
     const { id, text, photos } = entry;
     const { view } = deliveries.get(id)!;
     const current = generation;
@@ -1056,7 +1101,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       await transport.post(framePath(stream), { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
       if (!active()) return;
       staged.delete(stream);
-      if (state.outbox[stream]?.some((message) => message.id === id)) changeMessage(stream, id, 'taken');
+      // The notice was the engine's whole reply to a command, so no frame follows for it.
+      if (noticed.delete(id)) set({ outbox: box(stream, state.outbox[stream]?.filter((message) => message.id !== id) ?? []) });
+      else if (state.outbox[stream]?.some((message) => message.id === id)) {
+        changeMessage(stream, id, 'taken');
+        unheard.set(stream, entry);
+      }
       acceptMessage(stream, id);
     } catch (error) {
       if (!active()) return;
@@ -1079,12 +1129,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (!active()) return;
       if (error instanceof HttpError && error.status === 401) return unpair();
       if (error instanceof HttpError) return failMessages(stream, entry, refusalText(error) || true);
-      // Without an answer, the empty history that came through says that the server started it.
-      if (state.fresh[stream] === entry.id) return failMessages(stream, entry, true);
+      // Without an answer, the empty history says that the server started it. It can still come.
+      if (state.fresh[stream] === entry.id) {
+        changeMessage(stream, entry.id, 'unsure');
+        return settleAfterReconnect(stream, entry.id);
+      }
     }
-    if (!active()) return;
-    set({ outbox: box(stream, state.outbox[stream].filter(({ id }) => id !== entry.id)) });
-    acceptMessage(stream, entry.id);
+    if (active()) confirmConversation(stream, entry.id);
   }
 
   function addToOutbox(view: View, message: Omit<Outgoing, 'id' | 'state'>, patch: Partial<State>) {

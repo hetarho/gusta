@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../../App';
 import { HttpError, lobbyStream, type Connection, type HyperEvent, type Transport } from '../../api/transport';
+import { OUTBOX } from '../../app/outbox';
 import { createStore, type View } from '../../app/store';
 import type { ChatFrame } from '../../chat/reduce';
 
@@ -159,8 +160,10 @@ it.each([
 
 it.each([
   ['the server refuses', new HttpError(409, { error: 'The hyper orchestrator is stopping.' }), 'The hyper orchestrator is stopping.'],
-  ['the server cannot be reached', new Error('offline'), 'Could not do that. Try again.'],
+  ['nothing says in time that the server started it', new Error('offline'), 'Could not do that. Try again.'],
 ])('brings the earlier conversation back and opens the sheet with the reason when %s', async (_name, error, reason) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  onTestFinished(() => { vi.useRealTimers(); });
   await open();
   await app!.frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier' }] });
   let refuse!: () => void;
@@ -170,6 +173,7 @@ it.each([
   await app!.frame({ type: 'notice', text: 'Arrived meanwhile' });
   expect(shown()).toEqual([]);
   await act(async () => refuse());
+  if (!(error instanceof HttpError)) await act(async () => { await vi.advanceTimersByTimeAsync(OUTBOX.settleMs); });
   expect(shown()).toEqual(['Earlier', 'Arrived meanwhile']);
   expect(app!.dialog()!.querySelector('[role="alert"]')!.textContent).toBe(reason);
   expect(app!.buttons()).toEqual(['Cancel', 'Start']);
