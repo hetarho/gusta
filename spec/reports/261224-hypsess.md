@@ -41,6 +41,7 @@ gusta-kind: report
 - task T330: completed · claude[default]/opus@high (d2f0ebc2dbb3)
 - task T262: completed · claude[default]/opus@medium (485259cc9854)
 - task T332: completed · claude[default]/opus@high (00a1bc9e4865)
+- task T263: completed · claude[default]/sonnet@high (f5ee8e234303)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -291,6 +292,8 @@ gusta-kind: report
 - 261224 decided T261: 답을 받지 못한 새 대화 요청을 되돌리나 → 10초 뒤나 다시 연결된 뒤에 같은 요청을 다시 보낸다. 서버가 열린 빈 대화를 돌려주므로 두 번 보내도 안전하고, 메시지는 ID가 생긴 뒤 한 번만 간다 (alt: 되돌리고 적은 글을 입력칸에 남기기)
 - 261224 decided T319: T319: does removing the old claim also drop the handling of gates it left in the shared record? Kept: an old-style gate is still built from its members heads, frozen and finishable (alternative: drop it, which strands a record an older GUSTA version wrote).
 - 261224 decided HYPER-39 T262: 탭 줄의 키보드와 끊김: 화살표는 초점만 옮기고 누를 때 대화가 바뀐다, 닫기는 Delete 또는 닫기 버튼. 새 대화 버튼은 작업 중에는 흐려지지 않고 연결이 끊겼거나 dev일 때만 흐려진다 (alt: 화살표로 바로 전환 | 항상 진하게). 이유: 대화를 보이면 읽음으로 표시되므로 지나가기만 해도 읽음이 되는 것을 막고, 끊겼을 때는 서버가 새 대화를 받을 수 없다
+- 261224 decided T248: T248: a task with no declared files (touches -) goes after tasks known to share nothing with live work, and keeps the usual order when none is known free (alt: rank it ahead of known overlaps)
+- 261224 decided T263: 대화 한 장을 못 읽을 때의 다시 시도 → 저장소가 10초마다 다시 읽는다고 문구로 알리고 버튼은 두지 않는다. 목록과 이전 메시지 실패에는 다시 시도 버튼이 있다 (alt: store에 재요청을 더해 버튼 제공). 외부 세션의 지난 대화 버튼은 T265에서 켠다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -368,6 +371,7 @@ gusta-kind: report
 - review T262 (unit 10): approved by claude[default]/sonnet@max, 4 findings
 - phase gate 3 417528e1: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-7f2d4583-0250-4aad-86ce-31b0ae19168c.log)
 - review T332 (unit 11): approved by claude[default]/opus@high
+- review T263 (unit 12): approved by claude[default]/sonnet@high, 3 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
