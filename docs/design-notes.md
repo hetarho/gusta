@@ -197,7 +197,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - VS Code 확장은 별도 버전과 `release-vscode.yml`을 쓴다. 같은 저장소의 main push가 CI에 통과하면 읽기 전용 작업에서 검증한 커밋의 VSIX를 포장하고 검사한다. 발행 작업은 그 실행의 산출물만 받아 main이 그대로인지 확인하고 `vscode-vX.Y.Z` GitHub Release에 VSIX와 SHA-256을 올린다. 발행 권한으로 npm 설치나 프로젝트 코드를 실행하지 않는다.
 - `publish-marketplace.yml`은 VSIX 배포가 성공한 뒤 그 커밋에서 새로 생성한 Release만 자동 게시한다. 수동 실행은 main에 포함된 현재 버전의 Release를 다시 사용한다. 게시 전에 태그, 커밋, 파일 해시, 확장 ID와 버전을 확인한다. Marketplace의 Trusted Publishing 정책은 게시 워크플로 파일에만 연결한다.
 - 릴리스는 `npm version patch` 후 main에 푸시한다. release.yml은 같은 저장소 main push의 성공한 CI와 정확히 같은 SHA만 받아 검증을 재사용하고, 버전이 npm에 없을 때만 provenance·발행 도구 검사 뒤 publish한다. 전체 release:check는 중복 실행하지 않는다.
-- 릴리스의 macOS arm64 리더는 Intel macOS 실행기에서 교차 빌드한다(`scripts/build-native.mjs --cross aarch64-apple-darwin darwin-arm64`). 호스팅 arm64 실행기가 한 실행 내내 배정되지 않아 발행이 실패한 적이 있다(261223). 교차 빌드한 파일은 발행 전에 실행하지 않고 아키텍처와 버전 문자열만 확인한다. 실행 중 실패하면 CLI가 JavaScript 경로로 읽는다.
+- 릴리스의 macOS 리더 둘은 Linux 실행기에서 교차 빌드한다(`scripts/build-native.mjs --cross <target> darwin-<arch>`, 링커는 `scripts/cross-requirements.txt`에 해시로 고정한 cargo-zigbuild·zig). 호스팅 macOS 실행기가 arm64(261223)와 Intel(261224) 모두 한 실행 내내 배정되지 않아 발행이 멈춘 적이 있다. 교차 빌드한 파일은 발행 전에 실행하지 않고 아키텍처, 버전 문자열, arm64의 코드 서명 유무만 확인한다. 실행 중 실패하면 CLI가 JavaScript 경로로 읽는다.
 - npm 인증은 Trusted Publishing(OIDC) — 토큰 시크릿 없음. npmjs.com 패키지 설정에 GitHub Actions(hetarho/gusta, release.yml)가 등록돼 있어야 한다.
 - 배포 전용 npm은 11.21.2로 고정한다. npm/cli#10078의 임시 대응으로 `scripts/prepare-publish.mjs`가 해당 CLI의 bundled sigstore 4.1.1에서 기존 Rekor 항목 조회만 켠다. 예상 버전·구조가 다르면 실패하며, 실제 도구의 409 복구·증거 보존·다른 오류 거절을 배포 전에 검사한다. 서명/provenance는 유지하며 npm에서 복구를 기본 제공하면 이 임시 수정을 제거한다. 소비자 의존성·설치에는 적용하지 않는다.
 
