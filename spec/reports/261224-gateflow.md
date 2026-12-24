@@ -33,6 +33,7 @@ gusta-kind: report
 - task T296: completed · claude[default]/opus@high (bc19221499d7)
 - task T298: completed · claude[default]/opus@high (93de5b85139e)
 - task T243: completed · claude[default]/opus@medium (afaf4241f3a3)
+- task T308: completed · claude[default]/opus@high (4607db902943)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -266,6 +267,7 @@ gusta-kind: report
 - 261224 decided T304: T300 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T300의 근거(T254 소스, 테스트 171개, 로비 실패 14개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T254와 T300은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 - 261224 decided T255 HYPER-41: 새 작업 공간의 prepare 명령이 실패하면 메시지를 막을까 → 막지 않고 대화에 명령과 종료 코드만 알린다 (alt: 메시지 거절). 이유: 작업 공간은 이미 있고 조정자가 스스로 고칠 수 있다. 출력은 비밀 값이 섞일 수 있어 싣지 않는다
 - 261224 decided T243: T243 ARCH-30: when a failed closing gives up. Chosen: the gate is also freed at once when the run has no unit left, was stopped by the owner, or its repair is parked (alternative: hold the gate until its deadline), and the closing reserve now counts the full check twice, for the check after one repair (alternative: once, which leaves a repair no room).
+- 261224 decided T308: T243 리뷰가 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 소스와 테스트 diff 전체를 직접 검토하고 바뀐 테스트 파일 5개(140개 통과)를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T243은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -331,6 +333,7 @@ gusta-kind: report
 - phase gate 4 50ad74f8: pass (-)
 - review T298 (unit 14): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T243 (unit 15): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T308
+- review T308 (unit 16): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T311
 
 ## next
 - loop stopped: stop-file
