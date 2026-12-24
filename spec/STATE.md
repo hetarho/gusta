@@ -44,6 +44,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
+| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
+| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
