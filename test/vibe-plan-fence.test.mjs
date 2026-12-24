@@ -40,6 +40,14 @@ async function waitForFile(file, done) {
   assert.fail('The planning publication did not reach its real Git pre-push boundary.')
 }
 
+async function blockPush(root, temporary, name, ref) {
+  const hooks = path.join(temporary, `${name}-hooks`), entered = path.join(temporary, `${name}-entered`), release = path.join(temporary, `${name}-release`)
+  await mkdir(hooks)
+  await writeFile(path.join(hooks, 'pre-push'), `#!${process.execPath}\nconst fs=require('node:fs');let input='';process.stdin.on('data',chunk=>input+=chunk);process.stdin.on('end',async()=>{if(!input.split('\\n').some(line=>line.split(/\\s+/)[2]===${JSON.stringify(ref)}))return;fs.writeFileSync(${JSON.stringify(entered)},'ready');for(let n=0;n<3000&&!fs.existsSync(${JSON.stringify(release)});n++)await new Promise(resolve=>setTimeout(resolve,10));if(!fs.existsSync(${JSON.stringify(release)}))process.exitCode=1;});\n`, { mode: 0o755 })
+  await git(root, 'config', 'core.hooksPath', hooks)
+  return { entered, release }
+}
+
 for (const phase of ['preparing', 'checking', 'waiting-agent', 'verified', 'failed']) test(`planning publishes during ${phase} without changing the gate`, async (t) => {
   const { a, b, remote, authority } = await remoteProject(t)
   await authority.ready({ tag: 'worker01' })
@@ -63,10 +71,7 @@ test('planning publication racing a remote gate claim preserves both outcomes', 
   const { a, temporary, remote, base, authority } = await remoteProject(t)
   await authority.ready({ tag: 'worker01' })
   const planning = await addPlanning(a)
-  const hooks = path.join(temporary, 'planning-hooks'), entered = path.join(temporary, 'planning-entered'), release = path.join(temporary, 'planning-release')
-  await mkdir(hooks)
-  await writeFile(path.join(hooks, 'pre-push'), `#!${process.execPath}\nconst fs=require('node:fs');let input='';process.stdin.on('data',chunk=>input+=chunk);process.stdin.on('end',async()=>{if(!input.split('\\n').some(line=>line.split(/\\s+/)[2]==='refs/heads/delivery'))return;fs.writeFileSync(${JSON.stringify(entered)},'ready');for(let n=0;n<3000&&!fs.existsSync(${JSON.stringify(release)});n++)await new Promise(resolve=>setTimeout(resolve,10));if(!fs.existsSync(${JSON.stringify(release)}))process.exitCode=1;});\n`, { mode: 0o755 })
-  await git(a, 'config', 'core.hooksPath', hooks)
+  const { entered, release } = await blockPush(a, temporary, 'planning', 'refs/heads/delivery')
   let settled = false
   const publishing = vibePlanPush({ targetRoot: a }).then((result) => ({ result }), (error) => ({ error })).finally(() => { settled = true })
   try {
@@ -81,6 +86,27 @@ test('planning publication racing a remote gate claim preserves both outcomes', 
   assert.equal(await git(remote, 'rev-parse', 'delivery'), planning)
   assert.equal(await git(a, 'rev-parse', 'HEAD'), planning)
   assert.equal((await authority.read()).state.gate.base, base)
+})
+
+test('a claim racing a winning planning publication reports the moved base and succeeds on retry', async (t) => {
+  const { a, b, temporary, remote, authority } = await remoteProject(t)
+  await authority.ready({ tag: 'worker01' })
+  const planning = await addPlanning(a)
+  const { entered, release } = await blockPush(b, temporary, 'claim', 'refs/heads/session-ledger-integration')
+  let settled = false
+  const claiming = authority.claim({ tag: 'worker01' }).then((result) => ({ result }), (error) => ({ error })).finally(() => { settled = true })
+  try {
+    await waitForFile(entered, () => settled)
+    assert.equal(await readFile(entered, 'utf8').catch(() => ''), 'ready')
+    const result = await vibePlanPush({ targetRoot: a })
+    assert.deepEqual([result.ok, result.published], [true, planning], JSON.stringify(result))
+  } finally { await writeFile(release, 'continue') }
+  const outcome = await claiming
+  if (outcome.error) throw outcome.error
+  assert.equal(outcome.result.reason, 'land-base-moved', JSON.stringify(outcome.result))
+  const retried = await authority.claim({ tag: 'worker01' })
+  assert.equal(retried.ok, true, JSON.stringify(retried))
+  assert.deepEqual([retried.value.gate.base, await git(remote, 'rev-parse', 'delivery')], [planning, planning])
 })
 
 test('a successful planning publication becomes the next gate base and keeps its spec-only receipt', async (t) => {
