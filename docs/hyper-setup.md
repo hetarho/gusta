@@ -96,6 +96,19 @@ To see a branch, ask for a preview in the project's room. In a project folder, `
 
 The server survives a closed terminal and a reboot. `gusta hyper status` shows it, `gusta hyper stop` stops it, and `gusta hyper start`, run in `/srv/gusta`, starts it.
 
+## Conversations
+
+The lobby and each room hold several conversations at once, and the open ones are tabs in a line under the header.
+
+- **Run several.** The new-conversation button at the right end of the header opens an empty conversation in front; while an empty one is open, it goes to that one. Each conversation runs by itself, so you can send into one while another answers or works. A tab shows whether its conversation works, needs an answer, has stopped or has a result you have not read. Every paired device shows the same tabs, and they survive a restart.
+- **Close a tab.** Closing asks nothing and stops nothing: a turn or a run goes on, and only **Stop** stops it. The conversation is then among the past ones. Closing the last tab leaves an empty conversation open.
+- **Find a past one.** The button at the end of the tab line lists every conversation, open or closed, the one used last first. Reading one opens no tab and calls no model. A message into it continues it and makes it a tab again.
+- **Nothing is removed.** Every conversation is kept whole; only `/clear` empties one. Conversations saved by an earlier GUSTA version are taken over, except what that version had already cut. After a return to that version, what you said since does not show there until you upgrade again.
+
+A room's first conversation, and the one a room had before this version, works in the project's folder. Every further one gets a workspace of its own with its first message: a Git worktree under `.gusta-worktrees` beside the project's folder, on a branch `gusta-chat-…` that starts at the project's land branch. The project's `prepare` commands run there. Finished work reaches the project through the land branch. The settings stay those of the project's folder. The server deletes no workspace, because it can hold work that was not landed. A project without a commit has no second workspace: make the first commit in the first conversation.
+
+**After an external session.** Once an external session has commanded a room (see External access), every rights request of that room waits for a trusted device, and the conversations it commanded keep that mark for good. To end the room's mark, on a trusted device close the tabs of those conversations, wait until nothing in them works, and then start a new conversation in the room. Opening one of them again, or a message into it, marks the room again.
+
 ## Who holds what
 
 - The lobby administers the server with administrator rights. It runs as the user `gusta` and holds no Git host credential.
@@ -181,7 +194,7 @@ GUSTA then installs no proxy and creates no DNS record. Settings shows the name 
 
 ### Use it
 
-1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversation is readable (no unless you choose it) and the time under **Ends after no use for**: 30 minutes (chosen beforehand), 1 hour, 4 hours or 8 hours. Then issue an external code.
+1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversations are readable (no unless you choose it) and the time under **Ends after no use for**: 30 minutes (chosen beforehand), 1 hour, 4 hours or 8 hours. Then issue an external code.
 2. On the other device, open `https://remote.example.com` and enter the code. It has 8 digits, works once and expires after 2 minutes. Five wrong entries discard it, and a new code replaces it. The server takes at most 10 entries a minute.
 3. Both screens show the same 6-digit confirmation number, and your trusted device also shows the external device, “Ends {time} after the last use.” with the chosen time, and the scope. Approve within 2 minutes, only if the numbers match. If they differ or you did not ask, refuse.
 
@@ -189,11 +202,11 @@ A session stays open while you use it and ends the chosen time after the last us
 
 ### What it allows and where it stops
 
-In a room in scope you can read the conversation and history, send a message with images, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and read reports and preview addresses. From outside, a preview address opens only with a connected preview domain.
+In a room in scope you can read the open and past conversations, send a message with images, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and read reports and preview addresses. From outside, a preview address opens only with a connected preview domain.
 
-- **The lobby is read-only.** You see the room list and notices of the rooms in scope, and the lobby's conversation only if the code allowed it. It takes no message, hand-over or button.
-- **Never from an external session:** accounts and sign-ins; the preview domain and the external host name; server administration and upgrades; adding or removing a project; memory and procedures; your own screens, their buttons and the look; tool, model and language settings; pairing, pairing codes, external codes and the list of external sessions; opening or closing a preview; answering a rights request, withdrawing an always-allowed kind or changing any other permission. The `/config` and `/agents` commands are refused.
-- **Always allow pauses.** Once an external session sends a message, answers a question, chooses on a plan, starts a new conversation or runs Yammy in a room, every rights request of that room waits for a trusted device, also for work you send from there. The pause survives the end of the session and a restart. It ends only when a trusted device starts a new conversation in the room.
+- **The lobby is read-only.** You see the room list and notices of the rooms in scope, and the lobby's open conversations only if the code allowed it. It takes no message, hand-over or button.
+- **Never from an external session:** accounts and sign-ins; the preview domain and the external host name; server administration and upgrades; adding or removing a project; closing a tab or `/clear`; memory and procedures; your own screens, their buttons and the look; tool, model and language settings; pairing, pairing codes, external codes and the list of external sessions; opening or closing a preview; answering a rights request, withdrawing an always-allowed kind or changing any other permission. The `/config` and `/agents` commands are refused.
+- **Always allow pauses.** Once an external session sends a message, answers a question, chooses on a plan, starts a new conversation or runs Yammy in a room, every rights request of that room waits for a trusted device, also for work you send from there. The pause survives the end of the session and a restart. A new conversation on a trusted device ends it only once the commanded conversations are closed and idle ([Conversations](#conversations)).
 - **The scope limits the web, not the server.** Every project runs as the one user `gusta-work`, so work started in a room in scope can still reach another project's files. A project added after the approval is out of scope.
 - **Sessions end at a restart** of the server.
 - **The host name is public:** it appears in certificate logs.
@@ -344,6 +357,19 @@ gusta hyper projects
 
 서버는 터미널을 닫거나 재부팅해도 유지됩니다. `gusta hyper status`로 보고, `gusta hyper stop`으로 멈추고, `/srv/gusta`에서 `gusta hyper start`로 시작합니다.
 
+### 대화
+
+로비와 각 방은 대화 여러 개를 동시에 두며, 열린 대화는 머리줄 아래 한 줄의 탭입니다.
+
+- **여러 대화 쓰기.** 머리줄 오른쪽 끝의 새 대화 버튼은 빈 대화를 열어 앞으로 가져옵니다. 빈 대화가 이미 열려 있으면 그 대화로 갑니다. 대화는 각자 진행되므로 한 대화가 답하거나 작업하는 동안 다른 대화에 보낼 수 있습니다. 탭은 그 대화가 작업 중인지, 답이 필요한지, 멈췄는지, 읽지 않은 결과가 있는지 보여 줍니다. 연결한 모든 기기에 같은 탭이 보이고 재시작해도 남습니다.
+- **탭 닫기.** 닫을 때 묻지 않고 아무것도 멈추지 않습니다. 턴과 실행은 계속되며 **중지**만 멈춥니다. 닫은 대화는 지난 대화에 들어갑니다. 마지막 탭을 닫으면 빈 대화가 열립니다.
+- **지난 대화 찾기.** 탭 줄 끝의 버튼은 열렸든 닫혔든 모든 대화를 최근에 쓴 순서로 보여 줍니다. 읽기만 하면 탭이 생기지 않고 모델도 부르지 않습니다. 메시지를 보내면 그 대화가 이어지고 다시 탭이 됩니다.
+- **지워지지 않습니다.** 모든 대화는 전부 보관되며 `/clear`만 대화를 비웁니다. 이전 GUSTA 버전이 저장한 대화는 그대로 가져오되, 그 버전이 이미 잘라 낸 것은 되살릴 수 없습니다. 그 버전으로 되돌리면 그 뒤의 대화는 다시 업그레이드할 때까지 보이지 않습니다.
+
+방의 첫 대화와 이전 버전에서 쓰던 방의 대화는 프로젝트 폴더에서 작업합니다. 그다음 대화는 첫 메시지와 함께 자기 작업 공간을 얻습니다. 프로젝트 폴더 옆 `.gusta-worktrees` 아래의 Git worktree이며, 프로젝트의 land 브랜치에서 시작한 `gusta-chat-…` 브랜치를 씁니다. 프로젝트의 `prepare` 명령이 거기서 실행됩니다. 끝난 작업은 land 브랜치를 거쳐 프로젝트에 들어갑니다. 설정은 프로젝트 폴더의 것을 씁니다. 반영하지 않은 작업이 있을 수 있으므로 서버는 작업 공간을 지우지 않습니다. 커밋이 하나도 없는 프로젝트에는 두 번째 작업 공간을 만들 수 없으니 첫 대화에서 첫 커밋을 만드세요.
+
+**외부 세션을 쓴 뒤.** 외부 세션이 어떤 방에 명령하면(외부 접속 참고) 그 방의 모든 권한 요청은 신뢰 기기를 기다리며, 명령받은 대화에는 그 표시가 계속 남습니다. 방의 표시를 끝내려면 신뢰 기기에서 그 대화들의 탭을 닫고, 그 대화에서 진행 중인 일이 없을 때 방에서 새 대화를 시작하세요. 그 대화를 다시 열거나 메시지를 보내면 방에 다시 표시됩니다.
+
 ### 누가 무엇을 가지는가
 
 - 로비는 관리자 권한으로 서버를 관리합니다. `gusta` 사용자로 실행되며 Git 호스트 자격 증명이 없습니다.
@@ -429,7 +455,7 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 #### 사용하기
 
-1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화 읽기(고르지 않으면 불가), **사용하지 않으면 끝나는 시간**(30분(미리 선택됨)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
+1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화들 읽기(고르지 않으면 불가), **사용하지 않으면 끝나는 시간**(30분(미리 선택됨)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
 2. 다른 기기에서 `https://remote.example.com`을 열고 코드를 입력합니다. 코드는 8자리이고 한 번만 쓸 수 있으며 2분 뒤 만료됩니다. 다섯 번 틀리면 버려지고, 새 코드를 발급하면 이전 코드는 없어집니다. 서버는 1분에 10번까지만 입력을 받습니다.
 3. 두 화면에 같은 6자리 확인 번호가 보이고, 신뢰 기기에는 외부 기기, 고른 시간을 넣은 “마지막 사용 후 {time}이 지나면 끝납니다.”, 범위도 보입니다. 번호가 같을 때만 2분 안에 승인합니다. 다르거나 내가 요청하지 않았으면 거절합니다.
 
@@ -437,11 +463,11 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 #### 할 수 있는 것과 한계
 
-범위 안의 방에서는 대화와 이력 읽기, 이미지를 포함한 메시지 보내기, 질문에 답하기, 계획에서 선택하기, 중지, 새 대화, Yammy 실행, 보고서와 미리보기 주소 보기를 할 수 있습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
+범위 안의 방에서는 열린 대화와 지난 대화 읽기, 이미지를 포함한 메시지 보내기, 질문에 답하기, 계획에서 선택하기, 중지, 새 대화, Yammy 실행, 보고서와 미리보기 주소 보기를 할 수 있습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
 
-- **로비는 읽기 전용입니다.** 범위 안 방의 목록과 알림이 보이고, 로비 대화는 코드에서 허용한 경우에만 보입니다. 메시지·작업 넘기기·버튼은 받지 않습니다.
-- **외부 세션에서는 절대 할 수 없는 것:** 계정과 로그인, 미리보기 도메인과 외부 호스트 이름, 서버 관리와 업그레이드, 프로젝트 추가·제거, 기억과 절차, 소유자 화면·그 버튼·모습, 도구·모델·언어 설정, 페어링·페어링 코드·외부 코드·외부 세션 목록, 미리보기 열기·닫기, 권한 요청에 답하기·항상 허용 철회·그 밖의 권한 부여와 변경. `/config`와 `/agents` 명령은 거절됩니다.
-- **항상 허용이 멈춥니다.** 외부 세션이 어떤 방에 메시지를 보내거나, 질문에 답하거나, 계획에서 선택하거나, 새 대화를 시작하거나, Yammy를 실행하면 그 방의 모든 권한 요청은 신뢰 기기를 기다립니다. 신뢰 기기에서 보낸 작업도 같습니다. 세션이 끝나거나 서버를 재시작해도 남고, 신뢰 기기가 그 방에서 새 대화를 시작할 때만 풀립니다.
+- **로비는 읽기 전용입니다.** 범위 안 방의 목록과 알림이 보이고, 로비의 열린 대화는 코드에서 허용한 경우에만 보입니다. 메시지·작업 넘기기·버튼은 받지 않습니다.
+- **외부 세션에서는 절대 할 수 없는 것:** 계정과 로그인, 미리보기 도메인과 외부 호스트 이름, 서버 관리와 업그레이드, 프로젝트 추가·제거, 탭 닫기와 `/clear`, 기억과 절차, 소유자 화면·그 버튼·모습, 도구·모델·언어 설정, 페어링·페어링 코드·외부 코드·외부 세션 목록, 미리보기 열기·닫기, 권한 요청에 답하기·항상 허용 철회·그 밖의 권한 부여와 변경. `/config`와 `/agents` 명령은 거절됩니다.
+- **항상 허용이 멈춥니다.** 외부 세션이 어떤 방에 메시지를 보내거나, 질문에 답하거나, 계획에서 선택하거나, 새 대화를 시작하거나, Yammy를 실행하면 그 방의 모든 권한 요청은 신뢰 기기를 기다립니다. 신뢰 기기에서 보낸 작업도 같습니다. 세션이 끝나거나 서버를 재시작해도 남습니다. 신뢰 기기의 새 대화는 명령받은 대화를 모두 닫고 진행 중인 일이 없을 때만 표시를 끝냅니다([대화](#대화)).
 - **범위는 웹을 제한할 뿐 서버를 격리하지 않습니다.** 모든 프로젝트가 `gusta-work` 사용자 하나로 실행되므로, 범위 안 방에서 시작한 작업이 다른 프로젝트의 파일에 닿을 수 있습니다. 승인 뒤에 추가한 프로젝트는 범위 밖입니다.
 - **서버를 재시작하면 세션이 끝납니다.**
 - **호스트 이름은 공개됩니다.** 인증서 공개 로그에 남습니다.

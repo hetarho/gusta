@@ -212,12 +212,12 @@
   .notice-list { @apply max-h-[50dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply shrink-0 bg-panel; }
-  .yammy-fold { display: grid; grid-template-rows: 1fr; opacity: 1; }
+  .yammy-fold, .tab-fold { display: grid; grid-template-rows: 1fr; opacity: 1; }
   .yammy-line { @apply mx-3 mb-2 flex min-w-0 items-center gap-2 text-small text-muted; overflow: hidden; }
   .yammy-line span { min-width: 0; overflow-wrap: anywhere; }
   .yammy-button { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 font-semibold text-canvas aria-disabled:opacity-45; white-space: nowrap; min-height: var(--size-target); }
-  @media (pointer: coarse) { .chat-input:has(textarea:focus) .yammy-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; } }
-  @media (prefers-reduced-motion: no-preference) { .yammy-fold { transition: grid-template-rows 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s; } }
+  @media (pointer: coarse) { .chat-input:has(textarea:focus) .yammy-fold, .conversation:has(.composer textarea:focus) .tab-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; } }
+  @media (prefers-reduced-motion: no-preference) { .yammy-fold, .tab-fold { transition: grid-template-rows 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s; } }
   .approval-preview { white-space: pre-wrap; }
   .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-small; }
   .run-band [role="status"] { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
@@ -324,4 +324,36 @@
   /* The mark is small and the area to push is as high as a control. */
   .notice-grip { @apply grid shrink-0 cursor-grab place-items-center; min-height: var(--size-target); touch-action: none; }
   .notice-grip::before { content: ""; @apply h-1 w-10 rounded-full bg-edge; }
+}
+
+/* The open conversations: one line that scrolls sideways. */
+@layer components {
+  .tab-fold { @apply shrink-0; }
+  .conversation-tabs {
+    @apply relative flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-edge px-2;
+    touch-action: pan-x;
+    scrollbar-width: none;
+  }
+  /* As high as with a tab, so that the first list does not move the conversation. */
+  .conversation-tabs::before { content: ""; @apply w-0 shrink-0; height: calc(var(--size-target) + var(--spacing) * 2); }
+  .conversation-tab { @apply flex shrink-0 items-center rounded-lg text-small text-muted; }
+  .conversation-tab[data-shown="true"] { @apply bg-raised font-semibold text-accent; }
+  .conversation-tab button { @apply rounded-lg; min-width: var(--size-target); outline-offset: -2px; }
+  .conversation-tab [role="tab"] { @apply flex items-center gap-2 pl-2; }
+  .conversation-tab [role="tab"]:last-child { @apply pr-2; }
+  .tab-title { @apply max-w-40 truncate; }
+  .tab-close { @apply grid shrink-0 place-items-center text-muted hover:bg-raised disabled:opacity-45; font-size: var(--size-icon); line-height: 1; }
+  /* A ring works, a filled mark with a question sign needs an answer, a square is stopped and a dot is unread. */
+  .tab-mark { @apply grid size-4 shrink-0 place-items-center rounded-full text-small leading-none font-semibold; }
+  .tab-mark[data-state="working"] { @apply border-2 border-accent; border-top-color: transparent; }
+  .tab-mark[data-state="question"] { @apply bg-warning text-on-accent; }
+  .tab-mark[data-state="stopped"] { @apply size-3 rounded-none bg-muted; }
+  .tab-mark[data-state="unread"] { @apply size-2 bg-positive; }
+  @media (prefers-reduced-motion: no-preference) {
+    .conversation-tabs { scroll-behavior: smooth; }
+    .tab-mark[data-state="working"] { animation: pending-spin 1s linear infinite; }
+  }
+  .tab-error { @apply flex shrink-0 items-center justify-between gap-2 border-b border-edge px-3; }
+  .tab-error p { min-width: 0; overflow-wrap: anywhere; }
+  .tab-error button { @apply shrink-0 rounded-lg px-2 text-small text-accent; }
 }

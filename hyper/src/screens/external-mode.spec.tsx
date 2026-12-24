@@ -151,13 +151,12 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.click('Report');
   await app.click('Chat');
   await app.click('New conversation');
-  await pressIn('Start');
   await app.open(null);
   await app.click('Log out');
 
   const allowed = [
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights],
-    ['get', report], ['get', previews], ['post', `/api/rooms/${project.id}/frame`],
+    ['get', report], ['get', previews], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
   ].map((entry) => entry.join(' '));
   const sent = [

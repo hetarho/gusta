@@ -33,6 +33,13 @@ gusta-kind: report
 - task T269: completed · claude[default]/sonnet@medium (59f15d71d3ed)
 - fix -: completed · claude[default]/opus@high (f3aba2950936)
 - task T257: completed · claude[default]/opus@high (a35ad1b3cabd)
+- task T258: completed · claude[default]/sonnet@high (968cdd9aecf2)
+- task T259: completed · claude[default]/opus@medium (f0423449269f)
+- task T260: completed · claude[default]/sonnet@high (8f461ba3f0db)
+- task T261: completed · claude[default]/opus@high (a33bc831fddd)
+- task T331: completed · claude[default]/opus@high (c0c2c26ba8d8)
+- task T330: completed · claude[default]/opus@high (d2f0ebc2dbb3)
+- task T262: completed · claude[default]/opus@medium (485259cc9854)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -274,6 +281,15 @@ gusta-kind: report
 - 261224 decided T244 ARCH-30: T244: what happens to a checked candidate when its closing session goes quiet. Chosen: the session that takes over lands it under a new token, and closes again only when the candidate never left the other device (alternative: always check again, which repeats a full check for nothing). A landing in the shared record also stops a second closing of the same work on a device whose own land lacks it.
 - 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
 - 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
+- 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
+- 261224 decided T246: Split remaining legacy-claim removal: first preserve planning-fence coverage on the closing API, then remove the finish cohort path, then remove the unused claim and its remaining tests; downstream work waits for the last task (alternative: one large removal unit, which has exceeded two unit cuts).
+- 261224 decided ARCH-30: T247 needs vibe status to record a merged pull request, but src/vibe.mjs was not in its touches. Chosen: add that file to the touches and call the new settlement there, in the full status with fetch alone (alternative: hide a write inside the read-only mergedWork of integration-closing.mjs). A pull request step that fails keeps the verified gate, and the result of an opened one stays waiting-pr so that the run tells the owner to merge.
+- 261224 decided T259: 외부 페이지는 닫힌 로비 탭과 새 대화를 어떻게 아나? → 닫힌 탭은 아무 이벤트도 보내지 않고 목록이나 404로 알게 하며, 새 대화 요청은 204 대신 그 대화의 기록을 답한다. 저장된 턴의 도구 이름은 뺀다 (대안: 닫힘 이벤트 전송, 204 유지, 도구 이름 표시). 이유: 닫힌 로비 대화는 아무것도 보이지 않는다는 HYPER-32와, 여러 대화 중 어느 것이 새로 생겼는지 알아야 하는 T265
+- 261224 decided T317: T317: the closing API has no land-base-moved reply for a claim that lost to a planning publication. Chosen: the test asserts one refused write and the retry on the moved base inside the same call (alternative: add the reply to the closing, a product change outside this test task).
+- 261224 decided T260: T260 완료기준 3의 "이전 버전 파일의 바이트 유지"에 rights.json도 드는가 → 예외로 적었다. 첫 시작이 표시에 속한 대화(commanded)를 더하고 이전 키와 값은 그대로다(T257). 이전 버전은 그 파일을 계속 읽는다 (alt: 별도 파일로 옮겨 rights.json을 쓰지 않기)
+- 261224 decided T261: 답을 받지 못한 새 대화 요청을 되돌리나 → 10초 뒤나 다시 연결된 뒤에 같은 요청을 다시 보낸다. 서버가 열린 빈 대화를 돌려주므로 두 번 보내도 안전하고, 메시지는 ID가 생긴 뒤 한 번만 간다 (alt: 되돌리고 적은 글을 입력칸에 남기기)
+- 261224 decided T319: T319: does removing the old claim also drop the handling of gates it left in the shared record? Kept: an old-style gate is still built from its members heads, frozen and finishable (alternative: drop it, which strands a record an older GUSTA version wrote).
+- 261224 decided HYPER-39 T262: 탭 줄의 키보드와 끊김: 화살표는 초점만 옮기고 누를 때 대화가 바뀐다, 닫기는 Delete 또는 닫기 버튼. 새 대화 버튼은 작업 중에는 흐려지지 않고 연결이 끊겼거나 dev일 때만 흐려진다 (alt: 화살표로 바로 전환 | 항상 진하게). 이유: 대화를 보이면 읽음으로 표시되므로 지나가기만 해도 읽음이 되는 것을 막고, 끊겼을 때는 서버가 새 대화를 받을 수 없다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -340,6 +356,15 @@ gusta-kind: report
 - task checks: 21 runs, 22m
 - review T269 (unit 1): approved by claude[default]/haiku@max, 2 findings
 - review T257 (unit 3): approved by claude[default]/opus@high, 1 findings
+- review T258 (unit 4): approved by claude[default]/sonnet@high, 2 findings
+- phase gate 1 b63a9bd3: pass (-)
+- review T259 (unit 5): approved by claude[default]/sonnet@max, 1 findings
+- review T260 (unit 6): approved by claude[default]/sonnet@high, 4 findings
+- review T261 (unit 7): changes_requested by claude[default]/opus@high, 2 findings → T330
+- phase gate 2 11c6f264: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-50db7ffc-bcde-44dd-bff3-4f20ccc83f0b.log)
+- review T331 (unit 8): approved by claude[default]/opus@high
+- review T330 (unit 9): approved by claude[default]/opus@high
+- review T262 (unit 10): approved by claude[default]/sonnet@max, 4 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요

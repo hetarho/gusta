@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r21 | One always-on server commands every project and administers itself from the owner's phone.
+> r22 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -19,7 +19,7 @@ gusta-first: [1, 2, 5]
   - It is not sent while that conversation's turn or run works →=ARCH-13 or it needs an answer. The lobby tells the owner that status. ← the owner steers working work in the room itself →=HYPER-3
   - Work in the room's other conversations does not hold a hand-over back.
 - HYPER-3 [o] The web client has a lobby and one room per project.
-  - Lobby: the owner's conversations with the hyper orchestrator →=HYPER-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15.
+  - Lobby: the owner's conversations with the hyper orchestrator →=HYPER-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15. The owner's own choice for a conversation comes first →=HYPER-38.
   - Room: the project's Chat conversations, each with a coordinator session of its own →=ARCH-12 →=HYPER-39. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
   - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, reports and previews.
 - HYPER-4 [o] Notices reach the lobby without a model call.
@@ -78,7 +78,7 @@ gusta-first: [1, 2, 5]
   - A turn that a stop or a restart ended is shown as cut after the next start, with that reason. It is never shown as working. The owner's next message there is taken as usual.
 - HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=HYPER-39 counts too.
-  - A room opens full-screen with three views: Chat, Previews and Report.
+  - A room opens full-screen with three views: Chat, Previews and Progress →=HYPER-42.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
   - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
@@ -263,7 +263,7 @@ gusta-first: [1, 2, 5]
   - The external page keeps nothing on the device but the session's cookie →=ARCH-22: no saved draft, no offline copy and no home-screen install.
 - HYPER-32 [o] An external session reads the lobby and commands only the rooms in its scope.
   - Lobby: the room list with each room's state and the room notices →=HYPER-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
-  - A room in scope: its conversations, open and past →=HYPER-39 →=HYPER-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its reports and its previews' addresses.
+  - A room in scope: its conversations, open and past →=HYPER-39 →=HYPER-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its progress and reports →=HYPER-42 and its previews' addresses.
   - Never from an external session:
     - accounts and sign-ins
     - the preview domain and the external host name
@@ -327,18 +327,22 @@ gusta-first: [1, 2, 5]
   - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, and a name, a status, a time and a text differ in weight and tone, not only in place.
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
   - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
-- HYPER-38 [o] The owner chooses the orchestrator's model in each conversation of the lobby and of a room.
-  - The choice is automatic or one model that the current tool lists. Automatic is the default and means the tool's own setting.
+- HYPER-38 [o] The owner chooses the orchestrator's tool and model in each conversation of the lobby and of a room, at any time.
+  - The tool is automatic or one tool that can run in that place: installed, signed in, allowed by the `agents` policy →=ARCH-15 and, in a room, usable by a project session →=ARCH-18. Automatic is the default and means the tool that the `orchestrator` setting and the policy choose.
+  - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
   - There is no choice of effort. The tool's own effort applies.
   - The control is the line under the title in the header of the lobby and of a room, in each of the room's three views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
-  - The line names the chosen model, or says automatic together with the model of the last turn where the tool reports it. Without space it is shortened, never wrapped.
-  - Pressing it opens a sheet of the web client →~HYPER-24 with automatic and the tool's models. Pressing one closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
-  - The choice applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
-  - A change keeps the conversation's native session and its history →=ARCH-12. It never starts a new session and never replaces the history with a summary. ← a coordinator that lost the context is worse than one on the wrong model
+  - The line names the conversation's tool and then the chosen model, or automatic together with the model of the last turn where the tool reports it. Without space it is shortened, never wrapped.
+  - Pressing it opens a sheet of the web client →~HYPER-24 with the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
+  - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
+  - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
+  - A chosen tool is never left for another tool. When every account of it is at a limit →=ARCH-16 or its sign-in ended, the turn is refused with the reason and the sheet in reach →=HYPER-13, and the message returns to the input box →=HYPER-35. ← an explicit choice outranks the switch rule
+  - With automatic the conversation moves between tools as the policy's switch rule says →=ARCH-15.
+  - A change of model keeps the conversation's native session and its history →=ARCH-12. It never starts a new session and never replaces the history with a summary. ← a coordinator that lost the context is worse than one on the wrong model
   - Back to automatic, the session goes on with the model of the tool's own setting, read without a model call. If that cannot be read, it goes on with the model it last ran and the conversation says so. ← a resumed session otherwise stays on its last model (measured 261224 with Claude Code 2.1.357 and codex-cli 0.179.0)
   - Each conversation has a choice of its own, kept on the server. Changing it changes no other conversation. Every paired device shows the same one. It survives a restart and the closing of the tab, and ends when the project is removed. It is never written to a project's SETTINGS.
   - A new conversation starts with the choice made last in the same lobby or room. ← the owner should not have to choose again each time
-  - A choice belongs to the tool it was made for. While the conversation runs another tool, or the tool no longer lists that model, the choice is ignored and the line says automatic. It applies again when the tool and the model are back.
+  - A model choice belongs to the tool it was made for. While the conversation runs another tool, or the tool no longer lists that model, the choice is ignored and the line says automatic. It applies again when the tool and the model are back.
   - The models of delegated sessions are not chosen here →=ARCH-15.
   - Showing and changing the choice calls no model →~HYPER-4.
   - An external session neither sees the control nor changes the choice, and the server refuses its request →=HYPER-32.
@@ -372,6 +376,20 @@ gusta-first: [1, 2, 5]
   - A report is looked up in the workspace of its conversation first, then in the project's folder.
   - The server deletes no workspace. ← it can hold work that was not landed
   - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=HYPER-35.
+- HYPER-42 [o] A room's Progress view shows the project's work in progress at any time and holds its reports.
+  - It is read from the project's files and its coordination record, as the second user →=ARCH-18. Reading it calls no model →~HYPER-4, starts no session and changes nothing.
+  - Its parts stand in this order, each with its count, and an empty part says so in words:
+    - Waiting for the owner: open questions, rights requests →=HYPER-18 and parked entries.
+    - Running now: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life.
+    - Tasks: working, done but not landed, and left, each with its ID and title.
+    - Landing: the final check and the landing of finished work, with what holds it when it does not move.
+    - Reports: every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once.
+  - A report's row shows its title, its time and the first lines of its result. Pressing the row opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
+  - A link to a report →=HYPER-29 opens Progress with that report open.
+  - A question's row leads to its conversation →=HYPER-39. Nothing is answered, started, stopped or changed from Progress. Stop stays in the conversation →=ARCH-13.
+  - While the view is open it is read again when the room's state changes and at least once a minute. It shows when it was read. A failed read keeps what was shown and says why →=HYPER-13.
+  - Progress is of one room. No view gathers the progress of every project.
+  - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -394,7 +412,8 @@ gusta-first: [1, 2, 5]
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device closes the marked conversations and starts a new one ⇒ mark ends
-- orchestrator model: owner(line under the title) → sheet(automatic | a model of the tool) → kept on the server → next turn(same native session)
+- orchestrator choice: owner(line under the title) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
+- progress: owner(room → Progress) → waiting for the owner | running now | tasks | landing | reports → row(question ⇒ its conversation | report ⇒ whole report)
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
 ## constraints
@@ -410,6 +429,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r22 261224 HYPER-3✎ HYPER-10✎ HYPER-32✎ HYPER-38✎ HYPER-42+ Only a model of the running tool chosen → the tool too, at any time, continued from the saved history and never left for another tool by itself. The room's Report view → Progress: what waits for the owner, the running sessions, tasks, landing and the reports as short rows. External scope: reports → progress and reports.
 - r21 261224 HYPER-18✎ Finished rights cards kept at the end of the conversation → where the conversation tells the end. A request cut by a server restart ends as failed → as interrupted, naming the running version when it changed.
 - r20 261224 HYPER-2✎ HYPER-3✎ HYPER-4✎ HYPER-9✎ HYPER-10✎ HYPER-14✎ HYPER-18✎ HYPER-20✎ HYPER-24✎ HYPER-25✎ HYPER-27✎ HYPER-28✎ HYPER-29✎ HYPER-32✎ HYPER-33✎ HYPER-34✎ HYPER-38✎ HYPER-39+ HYPER-40+ HYPER-41+ One conversation per lobby and room → several at once as tabs, past ones listed and continued. Kept time open → for good. Confirm sheet → none. Notices, cards and model choice of a room → of a conversation. External mark ends with a new conversation → only with every marked one closed and idle. External `/clear` allowed → refused. One folder per room → a workspace per further conversation.
 - r19 261224 HYPER-31✎ An external session ends at its length from the approval or after 15 minutes idle → only after the chosen idle time since its last use, without a longest duration. Its end shown as a clock time → as the time after the last use.

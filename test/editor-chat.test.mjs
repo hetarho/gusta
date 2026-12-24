@@ -328,7 +328,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
   assert.match(notices[0].text, /model-a/)
   const grant = { id: 's', projects: new Set(['a']), lobby: true }
   for (const stream of ['lobby', 'room:a']) {
-    const shown = setup.events.map(data => filterEvent({ id: 1, at: 'T', stream, kind: 'frame', data }, grant)).filter(Boolean)
+    const shown = setup.events.map(data => filterEvent({ id: 1, at: 'T', stream, kind: 'frame', data, conversation: 'c' }, grant, new Set(['c']))).filter(Boolean)
     assert.equal(shown.filter(({ data }) => data.type === 'answer').length, 3)
     assert.doesNotMatch(JSON.stringify(shown), /model-a/)
   }
