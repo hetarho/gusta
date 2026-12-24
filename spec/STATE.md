@@ -40,7 +40,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T147 | Hyper server: a move that restarts prod waits for the lobby's answer | HYPER ARCH | T146 | doing@261223.upgfix |
 | T148 | Web client: upgrade progress says the move waits for the lobby's answer | HYPER | T147 | todo |
 
 ## work
@@ -55,4 +54,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T147
+- gusta-implement-task T148
