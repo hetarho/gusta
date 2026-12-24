@@ -332,6 +332,7 @@ gusta-kind: sessions
 - 261224 parked T307: T307: review findings remain after 2 fix rounds (P2 T310 review evidence); decide how to proceed
 - 261224 decided T306: T305 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T305의 근거(T255 소스 diff, 테스트 파일 4개, 실패 2개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T255와 T305는 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 - 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
+- 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
