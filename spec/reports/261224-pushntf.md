@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-pushntf
-> mode:autopilot | host:srv2304254 | from:2026-12-24T05:37:01.579Z | to:2026-12-24T05:55:29.644Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-24T05:37:01.579Z | to:- | push:-
 
 ## done
 - task T179: completed · claude[default]/opus@medium (29005997dc45)
