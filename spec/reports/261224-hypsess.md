@@ -378,7 +378,6 @@ gusta-kind: report
 - review T306 (unit 18): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T256 (unit 19): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T315
 - phase gate 5 40171649: pass (-)
-- shared integration: integration-conflict (-); full verification is not repeated automatically.
 - review T269 (unit 1): approved by claude[default]/haiku@max, 2 findings
 - review T257 (unit 3): approved by claude[default]/opus@high, 1 findings
 - review T258 (unit 4): approved by claude[default]/sonnet@high, 2 findings
@@ -410,10 +409,12 @@ gusta-kind: report
 - review T328 (unit 24): approved by claude[default]/sonnet@high, 3 findings
 - phase gate 7 6ccc9610: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-2e4c3270-b64c-4ee9-942a-03296929853c.log)
 - review T337 (unit 25): approved by claude[default]/opus@high, 1 findings
+- shared integration: integration-conflict (-); full verification is not repeated automatically.
 - time: 4h31m — implementation 3h06m/25 (model 2h50m, task checks 16m), gate 0m, CI 0m, host 1h25m, phase gates 42m/7 (beside units); slowest T269 27m; input 45.4M tokens, cache read 94%
 - task checks: 38 runs, 16m
 
 ## next
-- loop stopped: scope-done
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-hypsess-731b15a1 at 733384ff54af4b1b43a7ff3c708cb0361db41408
+- landing waits: integration-conflict
+- session branch on origin: gusta-session-start-hypsess-731b15a1 at 1b580839ffef1cf2ce4322e275db0741c4dc7c7d
