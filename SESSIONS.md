@@ -286,6 +286,7 @@ gusta-kind: sessions
 | T216 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 6f6cd00eb0ae | 2026-12-24T07:52Z |
 
 ## log
+- 261224 sketch token-cost start
 - 261224 T216 done
 - 261224 SITE r4..r5 no-op (implemented by 6cd3fa90)
 - 261224 design site: room 2 shows five sketches and paints the chosen one into the finished work (6cd3fa90)
@@ -305,4 +306,3 @@ gusta-kind: sessions
 - 261224 gusta-update-ssot ARCH r26: ARCH-28✎ land shows a task done only once its code landed; T201 updated
 - 261224 T191 done
 - 261224 T210 done
-- 261224 T213 done
