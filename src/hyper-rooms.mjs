@@ -318,7 +318,7 @@ export function create(context) {
         }
         if (frame.failure?.kind === 'auth') {
           session.account = frame.failure.account
-          journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: { id, name } } })
+          journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: { id, name } } }, talk.id)
         }
         break
       case 'questions':

@@ -10,14 +10,16 @@ import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 
 // `body(project)` is what the hyper server's accounts route takes. The server resolves the registered project identity.
 // A project session uses its project channel, where its token names the project (ARCH-18).
+// A session of a conversation names it beside that body, so that the event counts for it.
 async function announceAccounts(body, { root, env = process.env, lobby = false, call } = {}) {
   if (!lobby && !env.GUSTA_HYPER) return
   try {
-    const { CONTRACT, PROJECT_ENV, projectId } = await import('./hyper-contract.mjs')
+    const { CONTRACT, PROJECT_ENV, conversationOfEnv, projectId } = await import('./hyper-contract.mjs')
     const channel = !lobby && Boolean(env[PROJECT_ENV.token])
     const send = call ?? (channel ? (await import('./hyper-project-channel.mjs')).callProject : (await import('./hyper-cli.mjs')).callLocal)
     const project = lobby ? null : channel ? undefined : projectId((await (await import('./project-registry.mjs')).projectPaths(root)).root)
-    await send(CONTRACT[channel ? 'projectRoutes' : 'localRoutes'].accounts, body(project), { env, signal: AbortSignal.timeout(1000) })
+    const conversation = conversationOfEnv(env)
+    await send(CONTRACT[channel ? 'projectRoutes' : 'localRoutes'].accounts, { ...body(project), ...(conversation && { conversation }) }, { env, signal: AbortSignal.timeout(1000) })
   } catch { /* A stopped or unreachable hyper server cannot interrupt the session. */ }
 }
 

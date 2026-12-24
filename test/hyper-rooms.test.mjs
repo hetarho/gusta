@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { openConversation } from '../src/conversations.mjs'
+import { create as accountsView } from '../src/hyper-accounts-view.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT, PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
@@ -1149,4 +1150,27 @@ test('a room that opens with another tool says so, and one that cannot open has 
 
   const closed = setup(t, { orchestrator: 'agy', ...(process.platform === 'win32' ? { projectAccess: async () => { throw new Error('no') } } : projectUser(t).options) })
   assert.deepEqual(await closed.rooms.model(closed.id), { tool: null, model: null, models: [] })
+})
+
+test('an account switch of an engine changes the account of its own conversation only', async t => {
+  const worked = []
+  const { id, context, rooms, engines, last } = setup(t, { onReceive: (frame, emit) => { if (frame.type === 'send') emit({ type: 'start', text: frame.text, speaker: 'claude' }) } })
+  context.services.notices = { worked: entry => worked.push(entry.account) }
+  const view = accountsView({ ...context, services: { ...context.services, rooms, projects: { find: async () => ({ id, name: 'sample' }) } } })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const a = last()
+  await startOver(context, rooms, id)
+  await rooms.receive(id, { type: 'send', text: 'two' })
+  const b = last()
+  const change = (from, to, conversation) => view.switched({ tool: 'claude', from, to, project: id, pid: process.pid, conversation })
+  await change('default', 'work', a)
+  await change('default', 'home', b)
+  await change('work', 'spare', a)
+  for (const engine of engines) engine.emit({ type: 'answer', text: 'done' })
+  assert.deepEqual(worked, ['spare', 'home'])
+
+  // The room writes the rejected sign-in of its own engine, under the conversation that met it.
+  await rooms.receive(id, { type: 'send', text: 'three', conversation: a })
+  engines[0].emit({ type: 'answer', text: 'no', error: true, failure: { kind: 'auth', tool: 'claude', account: 'spare' } })
+  assert.deepEqual(context.journal.since(0, ['system']).filter(({ kind }) => kind === 'accounts').at(-1).conversation, a)
 })

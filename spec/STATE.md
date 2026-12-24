@@ -49,7 +49,6 @@ gusta-registered: true
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T269 | Send an account event to the conversation it came from | ARCH HYPER | T256 | todo |
 | T257 | Show a rights request in its conversation and keep the external mark strict | ARCH HYPER | T256 | todo |
 | T258 | Name the conversation in notices and notifications | HYPER | T257 | todo |
 | T259 | Let an external session read and command the conversations in its scope | ARCH HYPER | T258 | todo |

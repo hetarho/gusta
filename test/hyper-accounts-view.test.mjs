@@ -312,3 +312,38 @@ test('a project session announces over its project route, and the server takes t
   assert.doesNotMatch(JSON.stringify(events), /private/)
   await assert.rejects(route.handler({ project: id, body: undefined }), { statusCode: 400 })
 })
+
+test('a session of a conversation names it, and the server keeps it for its own room only', async () => {
+  const events = [], sent = [], routed = [], id = '012345abcdef'
+  const mine = '11111111-1111-4111-8111-111111111111', foreign = '22222222-2222-4222-8222-222222222222'
+  const context = {
+    journal: { append: (...event) => events.push(event) },
+    services: {
+      projects: { find: async key => key === id ? { id, name: 'sample', root: '/private' } : undefined },
+      conversations: { resolve: async (place, conversation) => {
+        if (place === `room:${id}` && conversation === mine) return conversation
+        throw Object.assign(new Error('There is no such conversation.'), { statusCode: 404 })
+      } },
+      rooms: { routed: (...args) => routed.push(args) },
+    },
+  }
+  const route = routes(context, create(context)).find(route => route.project)
+  const options = conversation => ({
+    env: { GUSTA_HYPER: '1', [PROJECT_ENV.token]: 'token', ...(conversation && { [PROJECT_ENV.conversation]: conversation }) },
+    call: (_endpoint, body) => {
+      sent.push(body)
+      return route.handler({ project: id, body: JSON.parse(JSON.stringify(body)) })
+    },
+  })
+  const signIn = { signIn: { tool: 'codex', account: 'default', project: { id, name: 'sample' } } }
+  await announceSignIn({ tool: 'codex' }, options(mine))
+  await announceSignIn({ tool: 'codex' }, options(foreign))
+  await announceSignIn({ tool: 'codex' }, options('not-an-id'))
+  await announceSignIn({ tool: 'codex' }, options())
+  assert.deepEqual(events, [['system', 'accounts', signIn, mine], ...Array(3).fill(['system', 'accounts', signIn])])
+  assert.deepEqual(sent.map(body => body.conversation), [mine, foreign, undefined, undefined])
+
+  // The engine of a room runs in the server's process, and its switch is routed to its own conversation.
+  await announceAccountSwitch({ tool: 'claude', account: 'team' }, { tool: 'claude', account: 'backup' }, options(mine))
+  assert.deepEqual(routed, [[id, 'backup', mine]])
+})
