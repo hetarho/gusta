@@ -296,6 +296,7 @@ gusta-kind: sessions
 - 261224 decided T239: Which spec errors stop a merge → only those the integration branch does not have already, the rule the check of a task close uses (alt: any error, which lets one old error stop the merges of every session)
 - 261224 parked T275: T275: review findings remain after 2 fix rounds (P2 T286 — 검토 근거); decide how to proceed
 - 261224 decided T287: Whose open review repair or open findings hold a merge into the integration branch → only a session whose reviewed work neither the integration branch nor land holds yet; work a final gate already landed holds nobody (alt: hold every session until the repair is done, which stops all sharing for work already on land)
+- 261224 parked T239: T239: review findings remain after 2 fix rounds (P2 T288 검토 근거); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
