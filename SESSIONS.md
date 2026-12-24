@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T15:58Z | T320 | gusta-session-start-gateflow-79bae76b | 0f419e3eb778 | 31bfeac155b0639d35e2e353 |
+| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T15:59Z | - | gusta-session-start-gateflow-79bae76b | e34a7ee09015 | 31bfeac155b0639d35e2e353 |
 | hypsess | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T15:49Z | T258 | gusta-session-start-hypsess-731b15a1 | 73a37cb57abf | 28a4dbe4b574e504c0885a14 |
 
 ## inbox
@@ -412,8 +412,10 @@ gusta-kind: sessions
 | T245 | gateflow | gusta-session-start-gateflow-79bae76b | 02a9400bf4be | 2026-12-24T15:38Z |
 | T257 | hypsess | gusta-session-start-hypsess-731b15a1 | 760967ca6e5c | 2026-12-24T15:38Z |
 | T246 | gateflow | gusta-session-start-gateflow-79bae76b | 114bc3494349 | 2026-12-24T15:56Z |
+| T320 | gateflow | gusta-session-start-gateflow-79bae76b | e34a7ee09015 | 2026-12-24T15:59Z |
 
 ## log
+- 261224 T320 done
 - 261224 gusta-update-ssot HYPER start
 - 261224 T246 done
 - 261224 gusta-create-task T317 T318 T319: split T246 remaining claim removal and preserve planning-fence coverage
@@ -433,4 +435,3 @@ gusta-kind: sessions
 - 261224 T306 done
 - 261224 T310 done
 - 261224 T308 done
-- 261224 T309 done
