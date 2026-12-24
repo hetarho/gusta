@@ -492,8 +492,8 @@
       "branch": "gusta-session-start-exidle-96ec2622",
       "head": "adc98153e7dfe0d3b50a71095b9d86921f5d4862",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T08:29:45.587Z",
+      "status": "paused",
+      "at": "2026-12-24T08:29:48.225Z",
       "agentChecks": [],
       "verificationCommands": [],
       "landed": "b86845a1370c5d54bb3fe2a3b93ee666d2908018",
@@ -502,7 +502,8 @@
         "from": "ready",
         "reason": "head-in-land",
         "verified": false
-      }
+      },
+      "reason": "session-ended"
     },
     "cc8dfb854db1489aa60ef11f": {
       "id": "cc8dfb854db1489aa60ef11f",
