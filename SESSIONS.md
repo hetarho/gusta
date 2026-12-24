@@ -339,6 +339,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-31: A Chat coordinator on Codex with read-only or edit access still starts in Codex's sandbox and is likely to fail the same way on a host without unprivileged user namespaces (not measured). Consider telling the owner so in Chat, or planning the same change for it
 - 261224 suggest T313: docs/workflow.md permission-mode paragraph names only the current host checks for Codex readers; when T313 lands, add the commit/branch restore and the scout difference there
 - 261224 suggest ARCH-5: move task check `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` to the final gate (ARCH batch): it averaged 74s over 2 runs
+- 261224 suggest HYPER-9: test/hyper-lobby.test.mjs: 맡김 단위 세션에서 base 커밋(3c2de9b1)도 14~15건 실패하고 끝나지 않으며 가짜 claude --version 프로세스가 남는다(T256 관측, 원인 미확인). 추천: 세션 환경에서 분리하고 남는 자식을 끝내는 태스크를 만든다
 
 ## unlanded
 | id | tag | branch | commit | at |
