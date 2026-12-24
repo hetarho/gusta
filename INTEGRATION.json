@@ -579,8 +579,8 @@
       "branch": "gusta-session-start-hyuifix-5c64b583",
       "head": "881d241878f0adc6c375fe89f9b97d405ef689f7",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-24T08:33:22.972Z",
+      "status": "working",
+      "at": "2026-12-24T08:33:38.942Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
