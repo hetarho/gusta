@@ -21,14 +21,14 @@ gusta-registered: true
 |---|---|
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
-| hyper-look-menu-and-kit-gate | open@261224 |
+| hyper-look-menu-and-kit-gate | ready@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 29 | 29 | - | 0 |
-| HYPER | 22 | 22 | - | 0 |
+| HYPER | 23 | 22 | HYPER-15✎ HYPER-32✎ HYPER-37✎ HYPER-43+ HYPER-44+ HYPER-45+ HYPER-46+ | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review

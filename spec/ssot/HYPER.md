@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r22 | One always-on server commands every project and administers itself from the owner's phone.
+> r23 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -100,13 +100,18 @@ gusta-first: [1, 2, 5]
   - Sign-in expired: a notice names the tool and the account label. The owner signs in again from the accounts view →=ARCH-16.
   - Preview failed to start: the notice gives the reason and shows no address.
 - HYPER-14 [o] No code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms or conversations.
-- HYPER-15 [o] The web client's default look follows the default theme of the GUSTA site.
-  - Colours take the site's roles: its base and wall browns for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of the default theme in `site/assets/style.css`.
+- HYPER-15 [o] The web client wears the look of the GUSTA site in four themes, one per wallpaper of the site: walnut, midnight, forest and ebony.
+  - The theme is walnut until the owner chooses another. The site's plain wall before a choice is not a theme of the client.
+  - The owner chooses the theme in the lobby's Settings on a trusted device, from four samples. The choice is kept on the server and every paired device and external session shows it. It changes at once, without a reload.
+  - Colours take the site's roles: its base and wall tones for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of that wallpaper in `site/assets/style.css`.
+  - The site's photographs of the chosen wallpaper dress the pairing page, the external page, the top of the lobby and the empty state of a list or a conversation. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
+  - The photographs are bundled with the client →=ARCH-17 in sizes made for a phone. A photograph that has not loaded leaves the theme's surface colour.
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
   - Text follows the text size setting of the device and the browser. At the default setting body text is 14 CSS px with a line height of 1.5, secondary text is 12 CSS px, and a header is 44 CSS px high with a 16 CSS px title. A bubble has 8 CSS px of padding above and below and 12 CSS px at its sides. Line length is capped for reading. ← a phone must show much more of the conversation than of the input
-  - The site's serif and capital display faces are not used. ← they are drawn for display sizes
+  - The site's serif display face is used only for titles of 20 CSS px and more: the lobby's title, the title of a sheet and of a full screen, and the line of an empty state. Messages, lists, controls and settings keep the text typeface. ← the display faces are drawn for display sizes
+  - The site's capital display face is not used.
   - The site's corner shapes are not used. The client keeps the rounded corners of its chat layout.
   - The site's gallery staging is not used: wall texture and wallpapers, spotlight, frames, foil and brass gradients, and music. ← a chat screen at phone size must stay readable
   - The client is dark only. No light theme.
@@ -271,7 +276,9 @@ gusta-first: [1, 2, 5]
     - adding or removing a project
     - memory and procedures
     - the owner's screens, their buttons and the look
-    - tool, model and language settings
+    - tool, model and language settings, the theme →=HYPER-15, and GUSTA settings of a project or of every project →=HYPER-44
+    - the inbox →=HYPER-45
+    - installing or updating a project's GUSTA →=HYPER-46
     - pairing, a pairing code, an external code and the list of external sessions
     - opening or closing a preview
     - closing a conversation's tab, and `/clear`
@@ -323,7 +330,7 @@ gusta-first: [1, 2, 5]
   - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
   - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
   - A pressed control answers visibly while it is pressed.
-  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Only the theme's colour roles are used, without gradients or texture →=HYPER-15.
+  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Only the theme's colour roles are used, without gradients or texture. The one exception is the photographs of the chosen wallpaper where HYPER-15 places them →=HYPER-15.
   - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, and a name, a status, a time and a text differ in weight and tone, not only in place.
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
   - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
@@ -390,6 +397,46 @@ gusta-first: [1, 2, 5]
   - While the view is open it is read again when the room's state changes and at least once a minute. It shows when it was read. A failed read keeps what was shown and says why →=HYPER-13.
   - Progress is of one room. No view gathers the progress of every project.
   - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32.
+- HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
+  - The sheet lists project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28, a new conversation →=HYPER-27 and past conversations →=HYPER-40, in this order.
+  - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
+  - The header keeps no button of its own for what the sheet lists. The button at the end of the tab line →~HYPER-40 and the Yammy button above the input box →~HYPER-28 stay.
+  - An action that cannot run now is shown dimmed with its reason, as on its own button.
+  - An external session's sheet lists only what its allow-list names →=HYPER-32.
+  - The lobby has no menu button. Its Settings holds what belongs to every project →=HYPER-44.
+- HYPER-44 [o] The owner reads and changes every GUSTA setting in the web client, for one project in its room and for every project in the lobby.
+  - Project settings is a tall sheet over the conversation, opened from the room's menu →~HYPER-43. The lobby's Settings has a GUSTA settings part with the values that hold for every project.
+  - Both show every key of the settings registry (`src/settings.mjs`), grouped by purpose, each with its name, one line on what it does and its key.
+  - A key with a fixed set of values is a group of buttons with the current one filled. An on or off key is a switch. Any other key is a field with a Save button.
+  - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=HYPER-35.
+  - A project row that has no value of its own shows the value for every project and says so. A row with its own value has a way back to the value for every project.
+  - Before a change that lets sessions do more without asking, or that publishes outside the server, the sheet names what changes and waits for the owner's yes: the permission mode, push, landing and deploy keys.
+  - The `agents` policy and the Yammy scope open their existing sheet →=ARCH-9 from their row.
+  - A changed setting holds from the next session on. A turn or a run that works is not touched.
+  - Reading and saving call no model →~HYPER-4.
+  - Only a trusted device reads or changes settings. An external session never does →=HYPER-32.
+- HYPER-45 [o] The owner reads a project's inbox in its room and settles an entry there.
+  - The inbox is a tall sheet over the conversation, opened from the room's menu →~HYPER-43. It is read from the project's coordination record as the second user →=ARCH-18, without a model call →~HYPER-4.
+  - A group of buttons filters by kind with the count of each: all, waiting for an answer, parked, decided and suggested. Entries are newest first and more load as the owner scrolls.
+  - A row shows the kind, the tasks and decisions it names, its day and its text. A long text is cut and opens whole at a press.
+  - Confirm on a decided, parked or suggested row takes the entry out of the inbox and leaves one line in the project's log. It asks nothing more and can be taken back until the sheet closes.
+  - Answer on a waiting row, and Change on a decided one, close the sheet and put the entry's text into the input box of the open conversation. Nothing is sent until the owner sends it. ← a decision changes through the coordinator and the spec, never through a button
+  - No button settles several entries at once.
+  - A failed read keeps what was shown and says why →=HYPER-13.
+  - Only a trusted device opens the inbox. An external session never does →=HYPER-32.
+- HYPER-46 [o] A room takes no new work while its project's GUSTA is missing or older than the server's, and leads the owner to install or update it first.
+  - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~HYPER-21.
+  - The state is read when the room opens, when the server starts and after the server's GUSTA changed →=HYPER-21, without a model call →~HYPER-4.
+  - A held room opens as always: its conversations, Previews and Progress are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
+  - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=HYPER-35.
+  - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
+  - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, and the card shows that it runs and then what changed. On success the input box returns.
+  - It changes only GUSTA's own files in the project, commits them alone on the branch the folder is on, and publishes them only as the project's push setting says. It deletes nothing the owner wrote.
+  - When one of those files has an uncommitted change, nothing is touched and the card says which file. A failure leaves the room held, shows the reason and keeps the button.
+  - A project that never held a spec is only installed. Its first setup happens in the conversation.
+  - Home shows a held room with a mark that names install or update →~HYPER-10. Its other state is kept.
+  - An external session sees the card without its button and sends nothing →=HYPER-32.
+  - The lobby is never held. ← it administers the server and works in no project
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -414,6 +461,11 @@ gusta-first: [1, 2, 5]
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device closes the marked conversations and starts a new one ⇒ mark ends
 - orchestrator choice: owner(line under the title) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
 - progress: owner(room → Progress) → waiting for the owner | running now | tasks | landing | reports → row(question ⇒ its conversation | report ⇒ whole report)
+- room menu: owner(menu button) → sheet(project settings | inbox | Yammy | new conversation | past conversations) → its sheet or action
+- settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
+- inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
+- kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → success ⇒ input box | failure ⇒ reason, card stays
+- theme: owner(lobby Settings) → one of four → kept on the server → every device at once
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
 ## constraints
@@ -426,9 +478,12 @@ gusta-first: [1, 2, 5]
 - No credential, pairing secret, external code, session token or audio is written to the spec, a report, a notice or a log.
 - No model is called while waiting.
 - No conversation is removed or shortened without the owner's command.
+- A held room starts no session, and installing or updating a project's GUSTA stops no work and overwrites no uncommitted change.
+- A setting changes in the web client only by the owner's press on a trusted device.
 - Two conversations never write in the same project folder.
 
 ## chg
+- r23 261224 HYPER-15✎ HYPER-32✎ HYPER-37✎ HYPER-43+ HYPER-44+ HYPER-45+ HYPER-46+ One look after the site's default theme → four themes after its wallpapers, with its serif for large titles and its photographs outside conversations. Added: room menu, GUSTA settings, inbox, room held until the project's GUSTA is current
 - r22 261224 HYPER-3✎ HYPER-10✎ HYPER-32✎ HYPER-38✎ HYPER-42+ Only a model of the running tool chosen → the tool too, at any time, continued from the saved history and never left for another tool by itself. The room's Report view → Progress: what waits for the owner, the running sessions, tasks, landing and the reports as short rows. External scope: reports → progress and reports.
 - r21 261224 HYPER-18✎ Finished rights cards kept at the end of the conversation → where the conversation tells the end. A request cut by a server restart ends as failed → as interrupted, naming the running version when it changed.
 - r20 261224 HYPER-2✎ HYPER-3✎ HYPER-4✎ HYPER-9✎ HYPER-10✎ HYPER-14✎ HYPER-18✎ HYPER-20✎ HYPER-24✎ HYPER-25✎ HYPER-27✎ HYPER-28✎ HYPER-29✎ HYPER-32✎ HYPER-33✎ HYPER-34✎ HYPER-38✎ HYPER-39+ HYPER-40+ HYPER-41+ One conversation per lobby and room → several at once as tabs, past ones listed and continued. Kept time open → for good. Confirm sheet → none. Notices, cards and model choice of a room → of a conversation. External mark ends with a new conversation → only with every marked one closed and idle. External `/clear` allowed → refused. One folder per room → a workspace per further conversation.
