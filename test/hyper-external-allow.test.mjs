@@ -13,7 +13,7 @@ const ALLOWED = {
   events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
   roomProgress: QUIET, roomReports: QUIET,
-  report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET,
+  report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET,
 }
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
@@ -23,7 +23,7 @@ const REFUSED = [
   'push', 'subscribePush', 'unsubscribePush',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
-  'openLobbyConversation', 'openRoomConversation',
+  'openLobbyConversation', 'openRoomConversation', 'chooseTheme',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
@@ -140,6 +140,7 @@ test('each allowed answer is reduced to the scope', () => {
     event('lobby', 'notice', noticeData('done')), event('lobby', 'notice', noticeData('done', 'b')),
     event('lobby', 'notice', noticeData('sign-in')), event('lobby', 'frame', { type: 'notice', text: 'x' }),
   ], READER), [event('lobby', 'notice', shownNotice('done'))])
+  assert.deepEqual(filterAnswer('theme', { theme: 'ebony', root: '/secret' }, GRANT), { theme: 'ebony' })
   assert.deepEqual(filterAnswer('report', { name: 'r.md', text: 't', root: '/secret' }, GRANT), { name: 'r.md', text: 't' })
   assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', extra: 1 }, GRANT), { state: 'idle', status: '' })
   assert.deepEqual(filterAnswer('newRoomConversation', { ...record('c'), root: '/secret' }, GRANT), record('c'))
@@ -158,6 +159,7 @@ const KINDS = {
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
   accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null,
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },
+  theme: { stream: 'system', data: { theme: 'ebony', root: '/secret' }, shown: { theme: 'ebony' } },
 }
 
 test('an event passes only by a named stream and kind', () => {

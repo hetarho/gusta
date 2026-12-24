@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T338 | Keep the chosen theme on the server | ARCH HYPER | - | todo |
+| T338 | Keep the chosen theme on the server | ARCH HYPER | - | doing@261224.lookmenu |
 | T339 | Draw the client in the four site themes and choose one in Settings | ARCH HYPER | T338 | todo |
 | T340 | Dress entry screens and empty states with the wallpaper photographs | ARCH HYPER | T339 | todo |
 | T341 | Read and save every GUSTA setting through the server | ARCH HYPER | - | todo |

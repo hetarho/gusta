@@ -1,6 +1,6 @@
 {
   "streams": ["lobby", "room:<projectId>", "system"],
-  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
   "noticeKinds": ["done", "question", "stopped", "account-switch", "sign-in", "preview-failed", "rights", "screen-skipped", "owner-returned"],
   "previewKinds": ["branch", "variant", "sketch"],
@@ -12,10 +12,13 @@
   "toolReasons": ["not-installed", "signed-out", "not-allowed", "not-in-rooms"],
   "externalLengths": [30, 60, 240, 480],
   "externalCodeLength": 8,
+  "themes": { "names": ["walnut", "midnight", "forest", "ebony"], "default": "walnut" },
   "instances": ["prod", "dev"],
   "routes": {
     "events": { "method": "GET", "path": "/api/events" },
     "session": { "method": "GET", "path": "/api/session" },
+    "theme": { "method": "GET", "path": "/api/theme" },
+    "chooseTheme": { "method": "POST", "path": "/api/theme" },
     "pair": { "method": "POST", "path": "/api/pair" },
     "rooms": { "method": "GET", "path": "/api/rooms" },
     "roomFrame": { "method": "POST", "path": "/api/rooms/:id/frame" },

@@ -21,6 +21,7 @@ const commands = { action: true, marks: true }
 // reduces what the handler returned. null: there is no such thing for the session.
 const ROUTES = {
   events: quiet,
+  theme: { ...quiet, answer: now => pick(now, ['theme']) },
   rooms: { ...quiet, answer: (rooms, grant) => rooms.filter(({ id }) => inScope(grant, id)).map(room) },
   roomFrame: { ...quiet, frame: true, answer: now => pick(now, ['state', 'status']) },
   newRoomConversation: { ...commands, answer: record => conversation(record) },
@@ -205,7 +206,10 @@ function eventData({ stream, kind, data, conversation: id }, grant, openLobby) {
   if (stream !== 'lobby' && stream !== 'system') return null
   // An event without a room says only that the list of projects changed, which can be one out of scope.
   if (kind === 'rooms') return inScope(grant, data?.id) ? room(data) : null
-  if (stream === 'system') return kind === 'previews' ? previewChange(data, grant) : null
+  if (stream === 'system') {
+    if (kind === 'theme') return typeof data?.theme === 'string' ? pick(data, ['theme']) : null
+    return kind === 'previews' ? previewChange(data, grant) : null
+  }
   if (kind === 'frame') return grant.lobby && openLobby.has(id) ? shownFrame(data) : null
   if (kind === 'conversations') return grant.lobby && openLobby.has(data?.id) ? conversation(data) : null
   return kind === 'notice' ? notice(data, grant) : null

@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { CLIENT_DIST, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
+import { CLIENT_DIST, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROD_SERVICES, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
 import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
 import { createExternalListener } from './hyper-external-listener.mjs'
@@ -396,7 +396,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
       ])
       fs.mkdirSync(hyperStateDir(env), { recursive: true, mode: 0o700 })
     } else {
-      for (const [name, specifier] of Object.entries(SERVICES)) {
+      for (const [name, specifier] of Object.entries({ ...SERVICES, ...PROD_SERVICES })) {
         const module = await load(specifier)
         if (!module) continue
         const service = await module.create(context)
