@@ -337,6 +337,7 @@ gusta-kind: sessions
 - 261224 decided T313 ARCH-31: How does the host protect the workspace of a Codex reader without the OS sandbox? → check afterwards: loop sets files aside and undoes a commit or branch switch (review not run), work run rejects as today, scout only names the difference because others share the checkout (alt: run every reader in its own worktree | prompt contract alone). Limit: network, push and writes elsewhere on the machine are held by the prompt only
 - 261224 decided T312 ARCH-31: Do Codex readers drop the sandbox on every host and with permission-mode acceptEdits too? → yes, as the request states no exception, so under acceptEdits a Codex reader has more access than a Codex writer (alt: only where the sandbox cannot start | keep the sandbox under acceptEdits)
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
+- 261224 suggest ARCH-31: A Chat coordinator on Codex with read-only or edit access still starts in Codex's sandbox and is likely to fail the same way on a host without unprivileged user namespaces (not measured). Consider telling the owner so in Chat, or planning the same change for it
 
 ## unlanded
 | id | tag | branch | commit | at |
