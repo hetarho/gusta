@@ -72,6 +72,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     <>
       {children}
       {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
+        marked={!external && rights.external}
         online={state.connection === 'online'} withdraw={store.withdrawRights} />}
       <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;

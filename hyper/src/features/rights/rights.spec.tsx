@@ -13,17 +13,21 @@ const request = {
   at: '2026-01-01T00:00:00.000Z', state: 'waiting', answer: null, words: null, result: null,
 };
 
-let server: { requests: object[]; always: string[] };
+let server: { requests: object[]; always?: string[]; external?: boolean };
 let app: Awaited<ReturnType<typeof open>>;
 
 // The harness answers no DELETE, so this spec mounts the client itself.
-async function open({ failing = false } = {}) {
+const externalSession = {
+  plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 30, endsAt: '2026-01-05T00:30:00.000Z',
+};
+
+async function open({ failing = false, session = { paired: true, language: 'en' } as object } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
   let deliver!: (event: HyperEvent) => void;
   const get = vi.fn(async (path: string): Promise<unknown> => {
-    if (path === '/api/session') return { paired: true, language: 'en' };
+    if (path === '/api/session') return session;
     if (path === '/api/rooms') return [{ id: project, name: 'Sample', state: 'question', status: '' }];
     if (path === list && failing) {
       failing = false;
@@ -187,4 +191,44 @@ it('says when the requests cannot be read and reads them again on request', asyn
   await app.click('Try again');
   expect(app.cards()).toHaveLength(1);
   expect(app.host.textContent).not.toContain('Could not load the rights requests.');
+});
+
+const markLine = 'Always allow is paused because an external session commanded this room. Starting “New conversation” here ends that.';
+const mark = () => app.host.querySelector('.external-mark')?.textContent;
+
+it('says only that a request waits for a trusted device in an external session', async () => {
+  // Even a list the server should not send is not shown.
+  server = { requests: [request], always: ['containers'], external: true };
+  app = await open({ session: externalSession });
+  const [card] = app.cards();
+  expect(card.querySelector('.code-chip')!.textContent).toBe('System package');
+  expect(card.querySelector('.approval-preview')!.textContent).toBe(request.reason);
+  expect(card.querySelector('[role="status"]')!.textContent).toBe('Waiting for an answer on a trusted device.');
+  expect(card.querySelector('button, textarea')).toBeNull();
+  expect(app.host.querySelector('.always-allowed')).toBeNull();
+  expect(mark()).toBeUndefined();
+});
+
+it('shows the mark of a room an external session commanded and keeps the three answers', async () => {
+  server.external = true;
+  app = await open();
+  expect(mark()).toBe(markLine);
+  expect([...app.cards()[0].querySelectorAll('button')].map((button) => button.textContent)).toEqual(actions);
+});
+
+it('shows no line in a room without the mark', async () => {
+  server.external = false;
+  app = await open();
+  expect(mark()).toBeUndefined();
+});
+
+it('follows the rights events of the mark without a reload', async () => {
+  server = { requests: [], always: [], external: false };
+  app = await open();
+  server = { ...server, external: true };
+  await app.emit({ project, external: true });
+  expect(mark()).toBe(markLine);
+  server = { ...server, external: false };
+  await app.emit({ project, external: false });
+  expect(mark()).toBeUndefined();
 });

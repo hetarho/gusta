@@ -17,7 +17,7 @@ import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, typ
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import {
-  applyRightsChange, readRights, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
+  applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
 import {
   emptyConversation, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
@@ -998,12 +998,15 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function onRights(data: unknown) {
     const change = readRightsRequest(data);
+    const project = change?.project ?? readRightsMark(data);
     // Only a room that was opened: opening one reads the whole list.
-    if (!change || !rightsLoads.has(change.project)) return;
-    const { requests = [], always = [] } = state.rights[change.project] ?? {};
-    set({ rights: { ...state.rights, [change.project]: { always, requests: applyRightsChange(requests, change) } } });
+    if (!project || !rightsLoads.has(project)) return;
+    if (change) {
+      const { requests = [], always = [], external = false } = state.rights[project] ?? {};
+      set({ rights: { ...state.rights, [project]: { always, external, requests: applyRightsChange(requests, change) } } });
+    }
     // The event does not say what is always allowed now.
-    void loadRights(change.project);
+    void loadRights(project);
   }
 
   async function answerRights(project: string, request: string, answer: RightsAnswer, words?: string) {
