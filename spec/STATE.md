@@ -69,7 +69,6 @@ gusta-registered: true
 | T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
 | T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
 | T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
-| T210 | Fix review findings of T190 | ARCH | T190 | doing@261224.hyui |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -83,6 +82,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T210
 - gusta-implement-task T184 T201 T207
 - gusta-implement-task T179 T182
