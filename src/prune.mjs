@@ -268,7 +268,7 @@ async function sessionActivity(context) {
   const now = new Date().toISOString()
   const activity = async (branch, tag, ready) => {
     const participant = live.get(branch) ?? (ready && participants.find(p => p.branch === branch && p.tag === tag &&
-      p.status === 'paused' && (p.hold || !isStale(p, now))))
+      p.status === 'paused' && !isStale(p, now)))
     return !shared.ok ? `공동 통합 기록을 읽지 못해 보존합니다: ${shared.error ?? shared.reason}`
       : participant ? `공동 통합 참여자(${participant.status})입니다. 그 세션이 끝났으면 소유자가 vibe integration withdraw --participant ${participant.id}로 닫습니다.`
       : view?.doc.active.some((row) => row.branch === branch && !isStale(row, now)) ? '살아 있는 세션 행이 있습니다.'

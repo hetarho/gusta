@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { machines, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
-import { openClosing, stalledRepairs, closingEnd } from '../src/integration-closing.mjs'
+import { openClosing, mergedWork, stalledRepairs, closingEnd } from '../src/integration-closing.mjs'
 import { openIntegrationBranch } from '../src/integration-branch.mjs'
 import { recordLanded, recordTaskDone, coordView } from '../src/vibe-coord.mjs'
 import { runRemote } from '../src/session-publish.mjs'
@@ -249,14 +249,18 @@ test('the session that closes stays ended, and a claim whose answer was lost is 
   assert.equal((await participants(one))[one.id].status, 'landed')
 })
 
-test('a closing whose observation nobody made by its deadline holds no session, and the next one takes both over', async (t) => {
+test('a closing whose observation nobody made holds no session, and the next one takes both over', async (t) => {
   const { a, b } = await project(t), required = { ...CHECK, required: true }
   const one = await session(a, 'one'), two = await session(b, 'two')
   await merge(a, 'one.txt')
-  const { gate } = (await one.closing.endMerged({ tag: 'one', agentChecks: [required], deadline: ago(1) })).value
+  const { gate } = (await one.closing.endMerged({ tag: 'one', agentChecks: [required] })).value
   await one.store.candidate(gate.token)
   assert.equal((await one.store.checked(gate.token, [{ ok: true, command: 'full check' }], [required])).value.gate.phase, 'waiting-agent')
+  const closing = async () => (await mergedWork(two.context, (await two.store.read()).state, { now: () => NOW })).closing?.phase
+  await git(b, 'fetch', '-q', 'origin')
+  assert.equal(await closing(), 'waiting-agent')
   const tip = await merge(b, 'two.txt')
+  assert.equal(await closing(), undefined, 'the waiting closing does not hold the newer work')
   const next = (await two.closing.endMerged({ tag: 'two' })).value.gate
   assert.deepEqual([next.closing.tip, next.cohort.map((entry) => [entry.tag, entry.agentChecks.map(({ id }) => id)]).sort()], [tip, [['one', ['flow']], ['two', []]]])
   const ended = (await participants(two))[one.id]
@@ -271,7 +275,7 @@ test('a gate of a previous version is read, finished and released', async (t) =>
   // As that version wrote it: the candidate is made of the heads of its cohort.
   const claimed = async (fields = {}) => old.store.transaction((state) => {
     const member = state.participants[old.id]
-    state.gate = { token: 'old-gate', owner: 'old', ownerId: old.id, agentExpiry: 'exclude', via: 'merge', executor: { host: 'elsewhere', pid: 1 }, phase: 'preparing', land: 'main', base: member.base, cohort: [{ id: old.id, tag: 'old', host: member.host, branch: 'old', head, agentChecks: [], verificationCommands: [], publication: 'merge' }], at: NOW, deadline: null, candidate: null, checks: [], agentChecks: [], rounds: [], ...fields }
+    state.gate = { token: 'old-gate', owner: 'old', ownerId: old.id, via: 'merge', executor: { host: 'elsewhere', pid: 1 }, phase: 'preparing', land: 'main', base: member.base, cohort: [{ id: old.id, tag: 'old', host: member.host, branch: 'old', head, agentChecks: [], verificationCommands: [], publication: 'merge' }], at: NOW, deadline: null, candidate: null, checks: [], agentChecks: [], rounds: [], ...fields }
     return {}
   })
   const base = await git(b, 'rev-parse', 'origin/main')

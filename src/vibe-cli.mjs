@@ -44,7 +44,6 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe integration approve [--token <token>] [--file <accept JSON>] [--decide <id>=pass|fail ...] [--waive <id> ...]
                                                 주인의 한 번 승인: 일치하는 제안을 받아들이고(--file 직접 관찰, --decide 상충 선택, --waive 필수 해제)
                                                 검수가 끝나면 같은 호출에서 반영(landed)까지 간다
-  vibe integration ready --tag <tag> --rejoin   마감까지 관찰되지 않은 검수로 보류(agent-checks-held)된 세션을 다시 참여시킨다
   vibe integration repair --token <token> --target <candidate worktree>
                                                 실패·영향 범위만 수정해 커밋한 후보. 원래 cohort·마감과 성공 캐시 유지
   vibe integration abandon --token <token> [--reason <text>]
@@ -237,7 +236,7 @@ const allowed = {
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'difficulty', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   sketch: ['port', 'ttl-ms', 'remote'],
 }
-const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now', 'solo', 'rejoin'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], session: ['from-head'], integration: ['no-push', 'now', 'solo'], task: ['force-other'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
   yammy: async options => {

@@ -121,7 +121,6 @@ test('the objective is complete only with evidence for every term; an unreadable
     [{ parked: ['T002'] }, 'parked: T002'], [{ untasked: true }, 'untasked'], [{ untasked: null }, 'untasked-unknown'], [{ unsettled: ['T001'] }, 'units: T001'],
     [{ gate: { failedCommit: 'abcdef0123456789', pendingRepairTasks: [] } }, 'gate: failed on abcdef012345'], [{ gate: { failedCommit: null, pendingRepairTasks: ['T004'] } }, 'gate: repair T004'],
     [{ integration: { ok: false, waiting: true, reason: 'waiting-agent' } }, 'integration: waiting-agent'], [{ integration: { ok: true, pending: true, reason: 'land-unset' } }, 'integration: land-unset'],
-    [{ integration: { ok: true, heldSession: { participant: 'held' }, landed: 'abc' } }, 'integration: agent-checks-held'],
     [{ integration: { ok: true, verified: false } }, 'integration: not verified'],
     [{ specErrors: 1 }, 'spec: 1 error(s)'], [{ specErrors: null }, 'spec-unknown'], [{ ci: { ok: false, outcome: 'failure' } }, 'ci: failure'], [{ ci: { ok: true, outcome: 'unchecked' } }, 'ci: unchecked'],
     [{ ci: { ok: false, outcome: 'pending' } }, 'ci: pending'], [{ externalWaits: ['T003'] }, 'external-wait: T003'], [{ secretLeak: true }, 'secret-leak'],

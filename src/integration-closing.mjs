@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
 import { git as runGit } from './workspace.mjs'
-import { openIntegration, newGate, releaseGone, releaseQuiet, gateQuiet, gateSilent, gateExpired, executorGone, stillWorks, wait } from './integration-gate.mjs'
+import { openIntegration, newGate, releaseGone, releaseQuiet, gateQuiet, gateSilent, gateExpired, gateObserving, replaceWaiting, executorGone, stillWorks, wait } from './integration-gate.mjs'
 import { openIntegrationBranch, OUTSIDE_KINDS, MERGE_ATTEMPTS } from './integration-branch.mjs'
 import { mergeTree } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
@@ -67,6 +67,16 @@ async function missing({ root, remote, branches }, state, tip, git) {
 }
 export const holdsUnlanded = async (context, state, tip, { git = runGit } = {}) => (await missing(context, state, tip, git)).times.length > 0
 
+// Whether tip holds work a waiting closing was made without. Planning alone is none: it needs no check.
+async function goesPast(root, git, gate, tip) {
+  const known = []
+  for (const commit of [gate.closing.tip, gate.candidate]) if (commit && (await git(root, ['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], [1, 128]))?.trim()) known.push(commit)
+  return Boolean((await git(root, ['rev-list', '--no-merges', '--full-history', '--max-count=1', tip, '--not', ...known, '--', ':(top,exclude)spec/'])).trim())
+}
+// Whether the next closing takes the place of this gate: it waits for an observation, and work it lacks
+// is merged at tip. One without closing holds nothing that is merged. now: milliseconds.
+const givesWay = async (root, git, gate, tip, now, isAlive) => gate?.phase === 'waiting-agent' && !gateObserving(gate, now, isAlive) && (!gate.closing || await goesPast(root, git, gate, tip))
+
 // The merged work land lacks, for a status, or null: { branch, tasks, commits, since, sessions, closing }.
 // since: the time of its oldest commit. closing: the gate somebody still answers for. It reads the
 // branches as this clone fetched them last.
@@ -86,7 +96,7 @@ export async function mergedWork(context, state, injected = {}) {
   const now = (injected.now ?? (() => new Date().toISOString()))(), at = Date.parse(now), { gate } = state
   // An open observation is told by its own item, however long its session is quiet.
   const quiet = gateSilent(gate, at) && gate.phase !== 'waiting-agent'
-  const runs = gate && !quiet && !gateExpired(gate, at) && !executorGone(gate, injected.alive)
+  const runs = gate && !quiet && !gateExpired(gate, at) && !executorGone(gate, injected.alive) && !await givesWay(root, git, gate, tip, at, injected.alive)
   return { branch, tasks: new Set((await done(tip)).filter((id) => !landed.has(id))).size, commits: times.length, since: new Date(Math.min(...times.map((time) => Date.parse(time)))).toISOString(),
     sessions: sessionsOf(state, { land, owner: shared ? null : await store.ownerId() }).filter((entry) => stillWorks(entry, now)).map(({ tag, host }) => `${tag}@${host}`),
     ...(runs ? { closing: { owner: gate.owner, phase: gate.phase } } : {}) }
@@ -122,7 +132,8 @@ export function openClosing(context, store, injected = {}) {
   const unanswered = (gate, id) => gate.closing && gate.ownerId === id && gate.phase === 'preparing' && gate.executor.host === os.hostname() && gate.executor.pid === process.pid
 
   // { gate } fixed on the merged work, or { nothing: true } when land holds all of it, here or by the record.
-  async function claim(state, at, merged, { id, tag, deadline }) {
+  // waiting: the gate there gives way to this one.
+  async function claim(state, at, merged, { id, tag, deadline, waiting = false }) {
     const { branch, tip, base, upstream } = merged
     if (state.planning?.phase === 'publishing') return wait('planning-in-progress', { planning: state.planning })
     const landed = [base, upstream, ...landedCommits(state)]
@@ -137,7 +148,17 @@ export function openClosing(context, store, injected = {}) {
       // It went on after the merge: its newer head and what it recorded since belong to a later closing.
       else if (due) cohort.push({ ...entry, ...last })
     }
-    state.gate = newGate({ token: (injected.uuid ?? randomUUID)(), owner: tag, ownerId: id, agentExpiry: store.agentExpiry, via: branches.via === 'pr' ? 'pr' : 'merge', land, base, ...(upstream ? { upstream } : {}), closing: { branch, tip }, cohort, at: at.now, deadline })
+    if (waiting) {
+      // An open check comes along also when the record of its session no longer names it: a repair added it, or its session was withdrawn.
+      const named = new Set(cohort.flatMap((entry) => (entry.agentChecks ?? []).map((check) => check.id)))
+      for (const member of replaceWaiting(state, at.now)) {
+        const agentChecks = member.agentChecks.filter((check) => !named.has(check.id)), index = cohort.findIndex((entry) => entry.id === member.id)
+        if (!agentChecks.length) continue
+        if (index < 0) cohort.push({ ...member, agentChecks })
+        else cohort[index] = { ...cohort[index], agentChecks: [...(cohort[index].agentChecks ?? []), ...agentChecks] }
+      }
+    }
+    state.gate = newGate({ token: (injected.uuid ?? randomUUID)(), owner: tag, ownerId: id, via: branches.via === 'pr' ? 'pr' : 'merge', land, base, ...(upstream ? { upstream } : {}), closing: { branch, tip }, cohort, at: at.now, deadline })
     return { gate: state.gate }
   }
 
@@ -159,10 +180,11 @@ export function openClosing(context, store, injected = {}) {
 
   // This session merged its head and ends. The value is { id, working } with the sessions that still
   // work, and for the last one { gate } (it closes) or { nothing } (land has all of it). closing: the
-  // one that runs already. After ok: false nothing is recorded and the session asks again.
+  // one that runs already or waits for an observation, past: and its candidate lacks merged work. After
+  // ok: false nothing is recorded and the session asks again.
   // session: what register takes, such as agentChecks and verificationCommands.
   async function endMerged({ tag, deadline = null, ...session }) {
-    const recorded = await store.register({ ...session, tag, rejoin: true })
+    const recorded = await store.register({ ...session, tag })
     if (!recorded.ok) return recorded
     const id = recorded.participant, { head } = recorded.state.participants[id]
     return store.transaction(async (state, at) => {
@@ -174,11 +196,12 @@ export function openClosing(context, store, injected = {}) {
       releaseGone(state, at.now, injected.alive)
       if (entry.status !== 'landed') Object.assign(entry, { status: 'paused', reason: 'merged', at: at.now })
       const working = await others(state, merged, id, at)
-      const ended = { id, working }, { gate } = state, quiet = gateQuiet(gate, Date.parse(at.now))
-      if (gate && !quiet) return unanswered(gate, id) ? { ...ended, gate } : { ...ended, closing: { token: gate.token, owner: gate.owner, phase: gate.phase } }
+      const ended = { id, working }, { gate } = state, now = Date.parse(at.now), quiet = gateQuiet(gate, now)
+      const waiting = await givesWay(root, git, gate, merged.tip, now, injected.alive)
+      if (gate && !quiet && (!waiting || working.length)) return unanswered(gate, id) ? { ...ended, gate } : { ...ended, closing: { token: gate.token, owner: gate.owner, phase: gate.phase }, ...(waiting ? { past: true } : {}) }
       if (working.length) return ended
       if (quiet) releaseQuiet(state, at.now)
-      const claimed = await claim(state, at, merged, { id, tag, deadline })
+      const claimed = await claim(state, at, merged, { id, tag, deadline, waiting })
       return claimed.ok === false ? claimed : { ...ended, ...claimed }
     })
   }
@@ -193,11 +216,12 @@ export function openClosing(context, store, injected = {}) {
       if (merged.ok === false) return merged
       releaseGone(state, at.now, injected.alive)
       const { gate } = state, now = Date.parse(at.now), quiet = gateQuiet(gate, now) || Boolean(gate) && gate.token === replace && gateSilent(gate, now)
-      if (gate && !quiet) return unanswered(gate, id) ? { gate } : wait('integration-owned', { gate })
+      const waiting = !quiet && await givesWay(root, git, gate, merged.tip, now, injected.alive)
+      if (gate && !quiet && !waiting) return unanswered(gate, id) ? { gate } : wait('integration-owned', { gate })
       const working = whenIdle ? await others(state, merged, id, at) : []
       if (working.length) return { working }
       if (quiet) releaseQuiet(state, at.now)
-      return claim(state, at, merged, { id, tag, deadline })
+      return claim(state, at, merged, { id, tag, deadline, waiting })
     })
   }
 
