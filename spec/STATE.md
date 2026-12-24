@@ -59,7 +59,6 @@ gusta-registered: true
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T250 | Keep every conversation whole in the store | ARCH HYPER | - | doing@261224.hypsess |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
 | T252 | Add the conversations of the lobby and the rooms to the server contract | ARCH HYPER | T250 | todo |
 | T253 | Run the conversations of the lobby side by side | ARCH HYPER | T251 T252 | todo |
@@ -89,7 +88,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T250
+- gusta-implement-task T191
 - gusta-implement-task T190
 - gusta-implement-task T184
 - gusta-implement-task T189
