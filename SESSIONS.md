@@ -230,6 +230,7 @@ gusta-kind: sessions
 | T174 | chatux | gusta-session-start-chatux-648df014 | 1180b4259f3e | 2026-12-24T03:54Z |
 
 ## log
+- 261224 release: combine chatux and fresh VPS guidance, CLI 0.25.6 and VS Code 0.3.21
 - 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
 - 261224 design site: room 2 is a choice among real works (three lakes, three jars); no person in any room (725366b0)
 - 261224 fix release: deploy only the VPS guide and website, keeping the current npm version
@@ -249,4 +250,3 @@ gusta-kind: sessions
 - 261224 gusta-update-ssot ARCH HYPER start
 - 261224 fix hyper rooms: closing cut turns skips a room list frame without data
 - 261224 T166 done
-- 261224 T160 done
