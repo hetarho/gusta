@@ -21,6 +21,7 @@ afterEach(async () => {
   await cleanup?.();
   app = cleanup = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** The lobby with these notices, of which those above `before` are unread. */
@@ -36,13 +37,34 @@ const line = () => document.querySelector<HTMLButtonElement>('.notice-line');
 const panel = () => document.querySelector<HTMLElement>('.notice-backdrop:not([inert]) [role="dialog"]');
 const press = (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
 const inPanel = (name: string) => [...panel()!.querySelectorAll<HTMLElement>('button, a')]
-  .find((element) => element.getAttribute('aria-label') === name || element.textContent === name);
-const card = () => panel()!.querySelector('.notice-card');
+  .find((element) => !element.closest('[inert]') && (element.getAttribute('aria-label') === name || element.textContent === name));
+const places = () => [...panel()!.querySelectorAll<HTMLElement>('.notice-place')];
+// The cards behind the top one and those on their way out are inert.
+const card = () => places().find((place) => !place.hasAttribute('inert'))?.querySelector<HTMLElement>('.notice-card') ?? null;
 const summary = () => card()?.querySelector('.notice-summary')?.textContent;
 const tabs = () => [...panel()!.querySelectorAll<HTMLElement>('[role="tab"]')];
 const chosen = () => tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')!.textContent;
 const key = (target: Element, name: string) =>
   act(async () => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
+const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+/** One finger from `from` by `x` and `y`. It holds still before it lets go, unless it `flicks`. */
+async function drag(target: Element, { x = 0, y = 0, from = 100, flick = false, end = 'pointerup' as 'pointerup' | 'pointercancel' | null }) {
+  const at = (type: string, part: number, buttons: number) => act(async () => {
+    target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, isPrimary: true, pointerId: 1, button: 0, buttons, clientX: from + x * part, clientY: 400 + y * part,
+    }));
+  });
+  await at('pointerdown', 0, 1);
+  if (!flick) await wait(60);
+  for (const part of [0.5, 1]) {
+    await at('pointermove', part, 1);
+    await wait(flick ? 20 : 60);
+  }
+  if (!end) return;
+  if (!flick) await wait(150);
+  await at(end, 1, 0);
+  await wait(60);
+}
 const unread = () => app!.store.getState().unreadNotices.map(({ id }) => id);
 
 it('shows the unread number in the line, then the past notices, and no line without a notice', async () => {
@@ -86,23 +108,7 @@ it('opens on a press only, takes the focus and returns it whichever way it close
 it('closes on a push upwards on the grip and stays open after a short one', async () => {
   await lobby([notice(1)]);
   await press(line());
-  const frame = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
-  const push = async (distance: number) => {
-    const at = (type: string, y: number, buttons: number) => new PointerEvent(type, {
-      bubbles: true, isPrimary: true, pointerId: 1, button: 0, buttons, clientX: 100, clientY: y,
-    });
-    const grip = panel()!.querySelector('.notice-grip')!;
-    await act(async () => { grip.dispatchEvent(at('pointerdown', 400, 1)); });
-    await frame();
-    for (const part of [0.5, 1]) {
-      await act(async () => { grip.dispatchEvent(at('pointermove', 400 - distance * part, 1)); });
-      await frame();
-    }
-    // Held still, so that only the distance counts.
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
-    await act(async () => { grip.dispatchEvent(at('pointerup', 400 - distance, 0)); });
-    await frame();
-  };
+  const push = (distance: number) => drag(panel()!.querySelector('.notice-grip')!, { y: -distance });
   await push(20);
   expect(panel()).not.toBeNull();
   await push(-120);
@@ -307,7 +313,171 @@ it('scrolls a long notice and a long list inside a panel that stays on the scree
   const theme = readFileSync('src/theme.css', 'utf8');
   const rule = (selector: string) => theme.split(`\n  ${selector} {`)[1]?.split('}')[0] ?? '';
   expect(rule('.notice-panel')).toMatch(/overflow-y-auto[^]*max-height: min\(90dvh, 100%\)[^]*env\(safe-area-inset-top\)/);
-  expect(rule('.notice-view')).toContain('min-h-36');
-  for (const scroller of ['.notice-card', '.notice-days']) expect(rule(scroller)).toMatch(/min-h-0 overflow-y-auto/);
+  expect(rule('.notice-view')).toContain('min-h-44');
+  for (const scroller of ['.notice-scroll', '.notice-days']) expect(rule(scroller)).toMatch(/min-h-0 overflow-y-auto/);
+  for (const between of ['.notice-stack', '.notice-place', '.notice-card']) expect(rule(between)).toMatch(/flex min-h-0 grow flex-col/);
+  // Sideways is the swipe's, also where the card scrolls.
+  expect(rule('.notice-scroll')).toContain('touch-action: pan-y');
   for (const fixed of ['.notice-bar', '.notice-tabs', '.notice-next', '.notice-grip']) expect(rule(fixed)).toContain('shrink-0');
+});
+
+const depths = () => places().filter((place) => place.hasAttribute('inert')).map((place) => place.dataset.depth);
+/** The movement itself, in a browser that measures a card as 400 CSS px wide. */
+function animated() {
+  MotionGlobalConfig.skipAnimations = false;
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400);
+}
+const shift = (element: HTMLElement) => Number(/translateX\((-?[\d.]+)px\)/.exec(element.style.transform)?.[1] ?? 0);
+const turn = (element: HTMLElement) => Number(/rotate\((-?[\d.]+)deg\)/.exec(element.style.transform)?.[1] ?? 0);
+const leaving = () => places().filter((place) => place.hasAttribute('inert') && place.dataset.depth === '0');
+
+it('shows the edges of up to two cards behind the top one, each lower, narrower and dimmer', async () => {
+  await lobby([notice(1), notice(2), notice(3), notice(4)]);
+  await press(line());
+  for (const behind of [['1', '2'], ['1', '2'], ['1'], []]) {
+    await vi.waitFor(() => expect(depths()).toEqual(behind));
+    if (behind.length) await press(inPanel('Next'));
+  }
+  expect(summary()).toBe('Summary 1');
+  await app!.unmount();
+  await lobby([notice(1), notice(2), notice(3)]);
+  await press(line());
+  const styles = places().map(({ style }) => ({
+    y: Number(/translateY\(([\d.]+)px\)/.exec(style.transform)?.[1] ?? 0),
+    scale: Number(/scale\(([\d.]+)\)/.exec(style.transform)?.[1] ?? 1), opacity: Number(style.opacity), z: Number(style.zIndex),
+  }));
+  expect(styles).toHaveLength(3);
+  for (const [at, next] of styles.slice(1).entries()) {
+    expect(next.y).toBeGreaterThan(styles[at].y);
+    for (const name of ['scale', 'opacity', 'z'] as const) expect(next[name]).toBeLessThan(styles[at][name]);
+  }
+});
+
+it.each([-1, 1])('moves the top card away beyond the distance and springs back short of it (%i)', async (way) => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  animated();
+  await drag(card()!, { x: way * 40, end: null });
+  expect(shift(card()!)).toBe(way * 40);
+  expect(turn(card()!) * way).toBeGreaterThan(0);
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { isPrimary: true, pointerId: 1, clientX: 100 + way * 40, clientY: 400 })); });
+  await vi.waitFor(() => expect(shift(card()!)).toBe(0));
+  expect(unread()).toEqual([2, 1]);
+  await drag(card()!, { x: way * 120 });
+  // Read when released, while the card is still on its way in the same direction.
+  expect(unread()).toEqual([1]);
+  expect(summary()).toBe('Summary 1');
+  expect(leaving()).toHaveLength(1);
+  await vi.waitFor(() => expect(shift(leaving()[0]) * way).toBeGreaterThan(0));
+  expect(shift(leaving()[0].querySelector('.notice-card')!) * way).toBeGreaterThan(80);
+  await vi.waitFor(() => expect(leaving()).toEqual([]));
+  expect(places()).toHaveLength(1);
+});
+
+it('moves the top card away on a short fast flick', async () => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  await drag(card()!, { x: -50, flick: true });
+  expect(unread()).toEqual([1]);
+});
+
+it('moves cards with the button and the arrow keys, one for each press, without waiting', async () => {
+  await lobby([1, 2, 3, 4, 5, 6].map((id) => notice(id)));
+  await press(line());
+  animated();
+  // The keyboard goes on after a card has left with the focused link.
+  (inPanel('Open room') as HTMLElement).focus();
+  await key(document.activeElement!, 'ArrowRight');
+  expect(document.activeElement).toBe(panel());
+  await key(document.activeElement!, 'ArrowLeft');
+  await press(inPanel('Next'));
+  expect(unread()).toEqual([3, 2, 1]);
+  expect(summary()).toBe('Summary 3');
+  expect(leaving()).toHaveLength(3);
+  await vi.waitFor(() => expect(leaving().map((place) => Math.sign(shift(place)))).toEqual([1, -1, -1]));
+  // On the tabs the same keys change the tab, and with a modifier or held down they move no card.
+  const more = (init: KeyboardEventInit) => act(async () => panel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, ...init })));
+  await more({ altKey: true });
+  await more({ repeat: true });
+  await key(tabs()[0], 'ArrowRight');
+  expect(chosen()).toBe('All');
+  await more({});
+  expect(unread()).toEqual([3, 2, 1]);
+});
+
+it('loses no card when a key moves the one that a finger still holds', async () => {
+  await lobby([notice(1), notice(2), notice(3)]);
+  await press(line());
+  animated();
+  await drag(card()!, { x: 120, end: null });
+  await key(panel()!, 'ArrowLeft');
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { isPrimary: true, pointerId: 1, clientX: 220, clientY: 400 })); });
+  await vi.waitFor(() => expect(leaving()).toEqual([]));
+  expect(unread()).toEqual([2, 1]);
+  expect(summary()).toBe('Summary 2');
+});
+
+it('leaves scrolling, a press on a link and the page behind alone', async () => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  animated();
+  await drag(card()!, { x: 90, y: 200, end: null });
+  expect(shift(card()!)).toBe(0);
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { isPrimary: true, pointerId: 1, clientX: 190, clientY: 600 })); });
+  await wait(60);
+  // The browser took the gesture over.
+  await drag(card()!, { x: 120, end: 'pointercancel' });
+  expect(unread()).toEqual([2, 1]);
+  await vi.waitFor(() => expect(shift(card()!)).toBe(0));
+
+  // A mouse that swipes from a link and comes back short of the distance does not press it.
+  const link = inPanel('Open room')!;
+  await drag(link, { x: 40, end: null });
+  await act(async () => {
+    link.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerId: 1, clientX: 140, clientY: 400 }));
+    link.click();
+  });
+  await wait(60);
+  expect(panel()).not.toBeNull();
+  // A press that trembles does.
+  await drag(link, { x: 5 });
+  expect(unread()).toEqual([2, 1]);
+  await press(link);
+  expect(panel()).toBeNull();
+  expect(app!.store.getState().view).toMatchObject({ id: project.id });
+});
+
+it('does not go back a page on a swipe from the left edge', async () => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  await drag(card()!, { x: 200, from: 5 });
+  expect(unread()).toEqual([1]);
+  expect(app!.store.getState().view).toMatchObject({ stream: 'lobby' });
+});
+
+it('says with a check mark that everything is read once the last card has left', async () => {
+  await lobby([notice(1)]);
+  await press(line());
+  await drag(card()!, { x: 120 });
+  expect(card()).toBeNull();
+  const empty = panel()!.querySelector('.notice-empty')!;
+  expect(empty.textContent).toBe('Everything is read.');
+  expect(empty.querySelector('svg')).not.toBeNull();
+  expect(tabs()[0].textContent).toBe('Unread');
+  expect(line()!.querySelector('.notice-badge')).toBeNull();
+});
+
+it('fades a card without sliding or tilting with reduced motion', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+  await lobby([notice(1), notice(2), notice(3)]);
+  await press(line());
+  animated();
+  await drag(card()!, { x: 120, end: null });
+  expect([shift(card()!), turn(card()!)]).toEqual([0, 0]);
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { isPrimary: true, pointerId: 1, clientX: 220, clientY: 400 })); });
+  await vi.waitFor(() => expect(unread()).toEqual([2, 1]));
+  await key(panel()!, 'ArrowLeft');
+  expect(unread()).toEqual([1]);
+  for (const place of leaving()) expect([shift(place), turn(place)]).toEqual([0, 0]);
+  await vi.waitFor(() => expect(leaving()).toEqual([]));
 });

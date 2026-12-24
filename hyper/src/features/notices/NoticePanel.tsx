@@ -7,6 +7,7 @@ import { prefersReducedMotion, REDUCED_FADE, SURFACE_EASE, SURFACE_ENTER, SURFAC
 import type { View } from '../../app/store';
 import { t, type Language } from '../../i18n/strings';
 import { noticeKey, type FollowLink } from './NoticeBody';
+import type { Way } from './NoticeCard';
 import { NoticeList } from './NoticeList';
 import { UnreadNotices } from './UnreadNotices';
 
@@ -40,9 +41,15 @@ function Surface({ notices, unread, lang, read, open, close, opener, now = () =>
   if (top && noticeKey(top) !== held) setHeld(noticeKey(top));
   const following = unread.filter((notice) => notice !== top);
 
-  const moveOn = (notice: Notice) => {
+  const ways = useRef(new Map<string, Way>());
+  const moveAway = (way: Way) => {
+    // Once only: a card on its way out can still be released by the finger that held it.
+    if (!top || ways.current.has(noticeKey(top))) return;
+    ways.current.set(noticeKey(top), way);
+    // The keys must keep working when the card leaves with the focused link.
+    if (document.activeElement?.closest('.notice-card')) dialog.current!.focus({ preventScroll: true });
     setHeld(following[0] ? noticeKey(following[0]) : null);
-    read(notice);
+    read(top);
   };
   const follow: FollowLink = (notice, view) => {
     read(notice);
@@ -63,6 +70,15 @@ function Surface({ notices, unread, lang, read, open, close, opener, now = () =>
     event.preventDefault();
     choose(tabs[next]);
     tabRow.current!.querySelectorAll<HTMLElement>('[role="tab"]')[next].focus();
+  };
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') close();
+    // The tabs use the same keys. A key held down must not empty the stack, and with a modifier it is the browser's.
+    if (tab !== 'unread' || event.defaultPrevented || event.repeat
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === 'ArrowLeft') moveAway(-1);
+    else if (event.key === 'ArrowRight') moveAway(1);
   };
 
   useLayoutEffect(() => {
@@ -96,7 +112,7 @@ function Surface({ notices, unread, lang, read, open, close, opener, now = () =>
       <motion.div className="notice-scrim" onClick={close}
         initial={{ opacity: 0 }} animate={{ opacity: 1, transition: enter }} exit={{ opacity: 0, transition: leave }} />
       <motion.div ref={dialog} className="notice-panel" role="dialog" aria-modal="true" aria-label={t(lang, 'notices')}
-        tabIndex={-1} onKeyDown={(event) => { if (event.key === 'Escape') close(); }}
+        tabIndex={-1} onKeyDown={onKey}
         initial={away} animate={{ ...(reduced ? { opacity: 1 } : { y: 0 }), transition: enter }}
         exit={{ ...away, transition: leave }}
         drag="y" dragListener={false} dragControls={grip} dragSnapToOrigin
@@ -123,7 +139,8 @@ function Surface({ notices, unread, lang, read, open, close, opener, now = () =>
         </div>
         <div className="notice-view" role="tabpanel" id={`${id}-view`} aria-labelledby={`${id}-${tab}`}>
           {tab === 'unread'
-            ? <UnreadNotices notices={top ? [top, ...following] : []} lang={lang} now={now} read={moveOn} open={follow} />
+            ? <UnreadNotices notices={top ? [top, ...following] : []} lang={lang} now={now}
+                ways={ways.current} moveAway={moveAway} open={follow} />
             : <NoticeList notices={notices} unread={unread} lang={lang} now={now} read={read} open={follow} />}
         </div>
         <div className="notice-grip" aria-hidden="true" onPointerDown={(event) => grip.start(event)} />

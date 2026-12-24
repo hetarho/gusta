@@ -278,8 +278,16 @@
   .notice-tabs { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
   .notice-tabs button { @apply flex-1 rounded-lg px-2 text-small text-muted; }
   .notice-tabs button[aria-selected="true"] { @apply bg-raised font-semibold text-accent; }
-  .notice-view { @apply flex min-h-36 flex-col; }
-  .notice-card { @apply min-h-0 overflow-y-auto rounded-2xl border border-edge bg-canvas p-4; }
+  .notice-view { @apply flex min-h-44 flex-col; }
+  /* As wide as the panel, where a card that leaves is cut off. The space below shows the edges of the cards behind. */
+  .notice-stack { @apply relative isolate -mx-4 flex min-h-0 grow flex-col px-4 pb-4; overflow-x: clip; }
+  .notice-place { @apply flex min-h-0 grow flex-col; }
+  /* As high as the top card, whatever its own text needs. */
+  .notice-place:not([data-depth="0"]) { @apply absolute inset-x-4 top-0 bottom-4; }
+  .notice-card { @apply flex min-h-0 grow flex-col rounded-2xl border border-edge bg-canvas p-4 shadow-surface; }
+  .notice-place:not([data-depth="0"]) .notice-card { @apply shadow-none; }
+  /* Sideways belongs to the swipe. A scroller does not take this over from the card around it. */
+  .notice-scroll { @apply -mx-2 min-h-0 overflow-y-auto overscroll-contain px-2; touch-action: pan-y; }
   .notice-head { @apply flex items-center gap-3; }
   .notice-who { @apply flex flex-wrap items-center gap-x-2; }
   .notice-who strong { @apply min-w-0 max-w-full whitespace-normal; overflow-wrap: anywhere; }
@@ -295,7 +303,8 @@
   .notice-links a { @apply underline; }
   .notice-next { @apply mt-2 flex shrink-0 items-center justify-between gap-2 text-small text-muted; }
   .notice-next button { @apply rounded-lg border border-edge px-4 font-semibold text-accent hover:bg-raised; }
-  .notice-empty { @apply m-auto text-muted; }
+  .notice-empty { @apply m-auto flex items-center gap-2 text-muted; animation: notice-in 0.15s ease-out; }
+  .notice-empty .icon { @apply text-positive; }
   .notice-days { @apply min-h-0 overflow-y-auto; }
   .notice-days h3 { @apply pt-2 pb-1 text-small text-muted; }
   .notice-days li { @apply border-t border-edge; }

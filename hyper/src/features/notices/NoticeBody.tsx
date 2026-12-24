@@ -65,7 +65,7 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
           )}
           {view && report && <button type="button" onClick={() => follow(notice, { ...view, report })}>{t(lang, 'report')}</button>}
           {previews.map(({ href, name }, index) => (
-            <a key={index} href={href} target="_blank" rel="noopener noreferrer" onClick={() => follow(notice)}>{name}</a>
+            <a key={index} href={href} target="_blank" rel="noopener noreferrer" draggable={false} onClick={() => follow(notice)}>{name}</a>
           ))}
         </div>
       )}
