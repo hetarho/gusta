@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lookmenu | srv2304254 | autopilot | 2026-12-24T22:39Z | 2026-12-24T22:55Z | T339 | gusta-session-start-lookmenu-5f74bff1 | e27fce6920df | b59350b3d664b55f12383a7b |
+| lookmenu | srv2304254 | autopilot | 2026-12-24T22:39Z | 2026-12-24T23:01Z | - | gusta-session-start-lookmenu-5f74bff1 | 38d4e7a8a6ea | b59350b3d664b55f12383a7b |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -391,8 +391,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T338 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 9c234d245f85 | 2026-12-24T22:52Z |
 | T350 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 7c8dafb618d4 | 2026-12-24T22:54Z |
+| T339 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 38d4e7a8a6ea | 2026-12-24T23:01Z |
 
 ## log
+- 261224 T339 done
 - 261224 T350 done
 - 261224 T338 done
 - 261224 gusta-create-task HYPER r23: T338-T349 created; ideation hyper-look-menu-and-kit-gate stays ready with three open questions
@@ -412,4 +414,3 @@ gusta-kind: sessions
 - 261224 T323 done
 - 261224 T206 done
 - 261224 T322 done
-- 261224 T334 done
