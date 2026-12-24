@@ -346,6 +346,7 @@ gusta-kind: sessions
 | T253 | hypsess | gusta-session-start-hypsess-731b15a1 | 6f7308043d5a | 2026-12-24T13:20Z |
 
 ## log
+- 261224 gusta-update-ssot ARCH start
 - 261224 T253 done
 - 261224 sketch session-steer start
 - 261224 T292 done
@@ -365,4 +366,3 @@ gusta-kind: sessions
 - 261224 T284 done
 - 261224 T283 done
 - 261224 T282 done
-- 261224 T236 done
