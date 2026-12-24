@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.6
+
+- The [Hyper setup guide](https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md) now starts with a fresh Ubuntu VPS. It shows how to install Node.js and npm on Ubuntu 26.04 and 24.04 before running GUSTA. The English and Korean website instructions point to the guide.
+
 ## 0.25.5
 
 Released: 2026-12-24.
