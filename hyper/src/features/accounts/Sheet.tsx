@@ -30,6 +30,14 @@ function enter(backdrop: HTMLElement) {
   ];
 }
 
+// A secret lives no longer than the sheet it was typed into.
+function forgetSecrets(sheet: HTMLElement) {
+  sheet.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach((input) => {
+    input.value = '';
+    input.removeAttribute('value');
+  });
+}
+
 /**
  * React removes a closed sheet at once, so a copy of it leaves the screen instead and no caller has to wait for it.
  * The copy is taken while the sheet is still in the page. The returned function shows it.
@@ -45,12 +53,8 @@ function leavingCopy(backdrop: HTMLElement) {
     const twin = twins[at];
     if (node.scrollTop) scrolled.push([twin, node.scrollTop]);
     if (twin instanceof HTMLSelectElement) twin.value = (node as HTMLSelectElement).value;
-    // A secret lives no longer than the sheet it was typed into.
-    if (twin instanceof HTMLInputElement && twin.type === 'password') {
-      twin.value = '';
-      twin.removeAttribute('value');
-    }
   });
+  forgetSecrets(copy);
   // A sheet closed while it still rises leaves from where it is.
   const [scrim, panel] = parts(backdrop).map((part) => {
     const { opacity, transform } = getComputedStyle(part);
@@ -94,7 +98,13 @@ function OpenSheet({ title, close, dismissable = false, children }: SheetProps) 
         opener.focus({ preventScroll: true });
       }
       // StrictMode runs this once for a sheet that stays.
-      queueMicrotask(() => { if (!backdrop.isConnected) show?.(); });
+      queueMicrotask(() => {
+        if (backdrop.isConnected) return;
+        forgetSecrets(backdrop);
+        // The button that closed the sheet is still attached to it and would keep all of it in memory.
+        if (!pressed?.isConnected) pressed = null;
+        show?.();
+      });
     };
   }, []);
 

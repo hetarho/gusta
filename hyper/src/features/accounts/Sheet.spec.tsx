@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { AnimatePresence, motion } from 'motion/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ConnectSheet } from '../domain/ConnectSheet';
 import { SettingSheet } from '../setup/SettingSheet';
 import type { Sheet as SheetState } from '../setup/sheet';
 import { Sheet } from './Sheet';
@@ -136,6 +137,31 @@ it('keeps the look of the fields in the leaving copy but no secret', async () =>
   expect(copy.querySelector('select')!.value).toBe('b');
   expect(copy.querySelector('input')!.value).toBe('');
   expect(copy.outerHTML).not.toContain('a-secret');
+});
+
+it.each([[false], [true]])('forgets a typed token and the pressed button once the sheet is cancelled (animated %s)', async (animated) => {
+  if (animated) stubAnimate();
+  const view = (open: boolean) => open && (
+    <ConnectSheet lang="en" title="Connect" field="base" label="Base" hint="" online connect={vi.fn()} close={() => void render(view(false))} />
+  );
+  await render(view(true));
+  const token = dialog()!.querySelector<HTMLInputElement>('input[name="token"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(token, 'a-secret');
+    token.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(token.value).toBe('a-secret');
+  const cancel = named('Cancel');
+  await press('Cancel');
+  expect(token.isConnected).toBe(false);
+  expect(token.value).toBe('');
+  expect(token.outerHTML).not.toContain('a-secret');
+
+  // A button that is still remembered would take the focus back as the opener of the next sheet.
+  document.body.append(cancel);
+  await render(<Sheet title="Next" close={() => {}}>Words</Sheet>);
+  await render(null);
+  expect(document.activeElement).toBe(document.body);
 });
 
 it('takes the focus and returns it to the control that opened it', async () => {
