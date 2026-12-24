@@ -21,6 +21,7 @@ gusta-registered: true
 |---|---|
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
+| room-progress-and-tool-choice | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
