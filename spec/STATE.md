@@ -66,7 +66,7 @@ gusta-registered: true
 | T230 | Fix review findings of T194 | ARCH | - | todo |
 | T231 | Fix review findings of T195 | ARCH | - | todo |
 | T232 | Fix review findings of T196 | ARCH | - | todo |
-| T233 | Fix review findings of T197 | ARCH | - | todo |
+| T233 | Fix review findings of T197 | ARCH | - | doing@261224.hyuifix |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 
 ## work

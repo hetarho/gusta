@@ -41,7 +41,7 @@ export type View = {
 };
 /** The Yammy sheet of a room. `pending` is the id of the `setup` frame that waits for its reply. */
 export type YammySheet = {
-  stream: string; pending?: number; info?: YammySetup; error?: 'setupError' | 'sendError' | { text: string };
+  pending?: number; info?: YammySetup; error?: 'setupError' | 'sendError' | { text: string };
   /** What the owner had chosen for a run that was refused. */
   choices?: YammyChoices;
 };
@@ -85,7 +85,8 @@ export type State = {
   preparing: Record<string, number>;
   imageIssues: Record<string, ImageIssue | undefined>;
   sheet: Sheet | null;
-  yammy: YammySheet | null;
+  /** By stream. Only the shown room's is on the screen; a refused run's waits for its room. */
+  yammy: Record<string, YammySheet>;
   previews: Record<string, Preview[]>;
   previewErrors: Record<string, boolean>;
   accounts: Account[] | null;
@@ -289,7 +290,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
-    pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
+    pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -424,7 +425,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [],
-      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
+      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
@@ -452,7 +453,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // A new engine speaks the CLI's language again.
       if (data.type === 'ready') told.delete(stream);
       if (state.sheet?.stream === stream) onSheetFrame(data, conversation);
-      if (state.yammy?.stream === stream) onYammyFrame(data);
+      onYammyFrame(stream, data);
     }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
       addNotices([event]);
@@ -940,7 +941,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         Object.assign(patch, draftPatch(stream, previous.remaining));
       }
       // The run was taken after all.
-      if (previous.entry.origin === 'yammy' && state.yammy?.stream === stream && state.yammy.choices) patch.yammy = null;
+      if (previous.entry.origin === 'yammy' && state.yammy[stream]?.choices) patch.yammy = without(state.yammy, stream);
     } else if (settled) {
       patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
     }
@@ -1226,53 +1227,51 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (next.saved) void runAgain(next.sheet.stream, next.sheet.message ?? next.sheet.suggestion.request);
   }
 
-  function failYammy(request: number) {
-    if (state.yammy?.pending === request) set({ yammy: { stream: state.yammy.stream, error: 'setupError' } });
+  function setYammy(stream: string, sheet: YammySheet) {
+    set({ yammy: { ...state.yammy, [stream]: sheet } });
   }
 
-  async function openYammy(view: View) {
-    if (state.yammy?.stream === view.stream || state.dev || !view.id) return;
+  function failYammy(stream: string, request: number) {
+    if (state.yammy[stream]?.pending === request) setYammy(stream, { error: 'setupError' });
+  }
+
+  async function openYammy({ stream, id }: View) {
+    if (state.yammy[stream] || state.dev || !id) return;
     // The server shows an external session no setting, so its sheet asks for none.
-    if (state.external) return set({ yammy: { stream: view.stream, info: EXTERNAL_YAMMY } });
+    if (state.external) return setYammy(stream, { info: EXTERNAL_YAMMY });
     const request = nextRequest();
-    set({ yammy: { stream: view.stream, pending: request } });
+    setYammy(stream, { pending: request });
     // A later sheet has another id, so a timer that outlives its own sheet changes nothing.
-    setTimeout(() => failYammy(request), SETUP_WAIT_MS);
-    if (!await deliver(view.stream, { type: 'setup', request })) failYammy(request);
+    setTimeout(() => failYammy(stream, request), SETUP_WAIT_MS);
+    if (!await deliver(stream, { type: 'setup', request })) failYammy(stream, request);
   }
 
-  function onYammyFrame(frame: ChatFrame) {
-    const yammy = state.yammy;
-    if (frame.type !== 'setup' || !yammy || yammy.pending !== frame.request) return;
-    const { stream } = yammy;
+  function onYammyFrame(stream: string, frame: ChatFrame) {
+    const pending = state.yammy[stream]?.pending;
+    if (frame.type !== 'setup' || pending === undefined || pending !== frame.request) return;
     const info = frame.error === undefined ? readYammySetup(frame.result) : undefined;
-    set({ yammy: info ? { stream, info }
-      : { stream, error: frame.error === undefined ? 'setupError' : { text: frame.error } } });
+    setYammy(stream, info ? { info } : { error: frame.error === undefined ? 'setupError' : { text: frame.error } });
   }
 
   // The owner's message like a typed one, beside the draft: the input box keeps what it holds.
   // The sheet closes at once and opens again when the run is refused (HYPER-35).
-  async function startYammy(choices: YammyChoices) {
-    const yammy = state.yammy;
-    if (!yammy?.info) return;
-    const { stream, info } = yammy;
-    const id = stream.slice(roomPrefix.length);
+  async function startYammy({ stream, id }: View, choices: YammyChoices) {
+    const info = state.yammy[stream]?.info;
     const room = state.rooms.find((entry) => entry.id === id);
-    if (!room || !canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'yammy')
+    if (!info || !room || !canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'yammy')
       || isWorking(shownConversation(state, stream), room)) return;
     const current = generation;
-    set({ yammy: null });
+    closeYammy(stream);
     const sent = await enqueue({ stream, id }, { text: yammyMessage(choices), photos: [], origin: 'yammy' });
-    // With another room's sheet open, the reason stays by this room's input box.
-    if (sent || current !== generation || state.yammy) return;
+    if (sent || current !== generation) return;
     const reason = state.messageErrors[stream];
     // The sheet covers the input box, so the reason shows in the sheet only.
-    set({ messageErrors: { ...state.messageErrors, [stream]: false },
-      yammy: { stream, info, choices, error: typeof reason === 'string' ? { text: reason } : 'sendError' } });
+    set({ messageErrors: { ...state.messageErrors, [stream]: false }, yammy: { ...state.yammy,
+      [stream]: { info, choices, error: typeof reason === 'string' ? { text: reason } : 'sendError' } } });
   }
 
-  function closeYammy() {
-    set({ yammy: null });
+  function closeYammy(stream: string) {
+    set({ yammy: without(state.yammy, stream) });
   }
 
   async function loadPreviews(project: string) {
@@ -1637,7 +1636,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
       if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
       // A sheet that a refusal opened waits for its room.
-      if (state.yammy && state.yammy.stream !== view?.stream && !state.yammy.choices) closeYammy();
+      for (const [stream, { choices }] of Object.entries(state.yammy)) {
+        if (stream !== view?.stream && !choices) closeYammy(stream);
+      }
       if (view && !view.screen) {
         markRead(view.stream);
         opened.add(view.stream);

@@ -696,19 +696,19 @@ it('keeps a Yammy message marked after a lost answer, then lets it leave the inp
     };
     const choices = { hours: 2, level: 'ux', text: 'speed' };
     openSheet();
-    void store.startYammy(choices);
-    expect(store.getState().yammy).toBeNull();
+    void store.startYammy(view, choices);
+    expect(store.getState().yammy).toEqual({});
     answers.at(-1)!.reject(new Error('cut off'));
     await vi.advanceTimersByTimeAsync(0);
     expect(store.getState().outbox[view.stream]).toMatchObject([{ state: 'unsure', origin: 'yammy' }]);
     advance(OUTBOX.settleMs);
     await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
     expect(store.getState()).toMatchObject({
-      outbox: {}, drafts: { [view.stream]: '' }, yammy: { stream: view.stream, choices },
+      outbox: {}, drafts: { [view.stream]: '' }, yammy: { [view.stream]: { choices } },
     });
     // The echo that comes late says that the run was taken after all.
     frame({ type: 'start', text: '/gusta-yammy 2h level:ux\nspeed' });
-    expect(store.getState().yammy).toBeNull();
+    expect(store.getState().yammy).toEqual({});
     expect(store.getState().drafts[view.stream]).toBe('');
   } finally { vi.useRealTimers(); }
 });

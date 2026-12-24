@@ -159,6 +159,45 @@ it('opens the sheet again with the reason and the choices when the send is refus
 });
 
 it.each([
+  ['while', false],
+  ['before', true],
+])('keeps a refused run for its room when it is refused %s another room opens its sheet', async (_when, refusedFirst) => {
+  const other = { id: 'other', name: 'Other project', stream: 'room:other' };
+  await open({ rooms: [roomView, other].map(({ id, name }) => ({ id, name, state: 'idle', status: '' })) });
+  await openSheet();
+  await pick('4 h');
+  await pick('Product');
+  await type('speed');
+  let refuse!: () => void;
+  app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+    refuse = () => reject(new HttpError(409, { state: 'idle', status: 'The engine is closing.' }));
+  }));
+  await press(inDialog('Start'));
+  await app!.open(other);
+  if (refusedFirst) await act(async () => refuse());
+  expect(dialog()).toBeNull();
+
+  await press(button());
+  const request = frames().findLast((frame) => frame.type === 'setup')!.request!;
+  await app!.frame({ type: 'setup', request, result: { levels: LEVELS, yammyLevel: 'quality', yammyHours: '2' } }, other.stream);
+  await type('the other focus');
+  if (!refusedFirst) await act(async () => refuse());
+  // The other room's sheet keeps what the owner is typing and shows no foreign reason.
+  expect(alert()).toBeUndefined();
+  expect(radios().map(({ checked }) => checked)).toEqual(['2 h', 'Quality']);
+  expect(dialog()!.querySelector('textarea')!.value).toBe('the other focus');
+
+  await app!.open();
+  expect(alert()).toBe('The engine is closing.');
+  expect(radios().map(({ checked }) => checked)).toEqual(['4 h', 'Product']);
+  expect(dialog()!.querySelector('textarea')!.value).toBe('speed');
+  // The reason stands in the sheet only, and closing the sheet ends it.
+  expect(app!.store.getState().messageErrors[roomView.stream]).toBe(false);
+  await press(inDialog('Cancel'));
+  expect(app!.store.getState().yammy).toEqual({});
+});
+
+it.each([
   ['the reply fails', () => reply(undefined, 'No tool is signed in.'), 'No tool is signed in.'],
   ['the reply is unreadable', () => reply({ levels: null }), 'Could not open the settings.'],
 ])('shows the reason and no Start when %s', async (_name, answer, reason) => {
@@ -214,7 +253,7 @@ it('cannot start from an open sheet once the room works', async () => {
   await app!.frame({ type: 'start', text: 'work' });
   expect(dialog()!.textContent).toContain(BUSY);
   expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(true);
-  await act(async () => app!.store.startYammy({ hours: 1, level: 'quality', text: '' }));
+  await act(async () => app!.store.startYammy(roomView, { hours: 1, level: 'quality', text: '' }));
   expect(frames().map(({ type }) => type)).toEqual(['setup']);
 });
 
@@ -234,7 +273,7 @@ it('disables Start offline and closes with the room', async () => {
   expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(true);
   await app!.open(null);
   expect(dialog()).toBeNull();
-  expect(app!.store.getState().yammy).toBeNull();
+  expect(app!.store.getState().yammy).toEqual({});
 });
 
 it('uses the Korean names of the agents sheet', async () => {

@@ -197,13 +197,13 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
                       chat={<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
                         reduceMotion={Boolean(reduceMotion)} yammy={room && (
-                          <YammyStart lang={lang} sheet={state.yammy?.stream === view.stream ? state.yammy : null}
+                          <YammyStart lang={lang} sheet={state.yammy[view.stream] ?? null}
                             // A run on its way counts: a second one is not started beside it.
                             working={isWorking(shownConversation(state, view.stream), room)
                               || Boolean(state.outbox[view.stream]?.some(({ origin }) => origin === 'yammy'))}
                             online={state.connection === 'online'} dev={state.dev} sending={state.sending}
-                            open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(choices)}
-                            close={store.closeYammy} />)} />}
+                            open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(view, choices)}
+                            close={() => store.closeYammy(view.stream)} />)} />}
                       summary={state.conversations[view.stream]?.report}
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
