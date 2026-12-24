@@ -6,6 +6,8 @@ import { fixture, git, machines, execute } from './helpers/vibe-fixture.mjs'
 import { finalizeIntegration, vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
 import { vibeSession, vibeBeat, vibePush } from '../src/vibe.mjs'
+import { vibePlanPush } from '../src/vibe-plan.mjs'
+import { runVibeCheck } from '../src/vibe-check.mjs'
 import { validateAgentAcceptance } from '../src/agent-acceptance.mjs'
 import { assertImplementationWorkspace, prepareSessionWorkspace } from '../src/session-workspace.mjs'
 import { writeInteractive } from '../src/interactive-state.mjs'
@@ -650,6 +652,43 @@ test('finish --no-push lands the verified candidate on the local land only; the 
   const published = await finalizeIntegration({ targetRoot: session.root, tag: 'hold0001' })
   assert.equal(published.ok, true, JSON.stringify(published))
   assert.equal(await remoteTip(), held.landed)
+})
+
+test('planning published while the batch check runs joins the verified landing without a second batch', async (t) => {
+  const { root, temporary } = await project(t), remote = path.join(temporary, 'planning-origin.git')
+  await execute('git', ['init', '--bare', '-q', remote]); await git(root, 'remote', 'add', 'origin', remote)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- plan: delivery\n- push: true\n- coord: session-ledger\n')
+  await git(root, 'add', 'spec/SETTINGS.md'); await git(root, 'commit', '-qm', 'publication settings')
+  await git(root, 'update-ref', 'refs/heads/delivery', 'HEAD'); await git(root, 'push', '-q', 'origin', 'delivery')
+  const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'during01' })
+  await writeFile(path.join(session.root, 'feature.txt'), 'verified code\n')
+  await git(session.root, 'add', 'feature.txt'); await git(session.root, 'commit', '-qm', 'feature')
+  const planningRoot = path.join(temporary, 'planning-work')
+  await git(root, 'worktree', 'add', '-q', '-b', 'planning-work', planningRoot, 'delivery')
+  await mkdir(path.join(planningRoot, 'spec/notes'), { recursive: true })
+  await writeFile(path.join(planningRoot, 'spec/notes/plan.md'), '# Plan\n')
+  await git(planningRoot, 'add', 'spec'); await git(planningRoot, 'commit', '-qm', 'planning')
+  const planning = await git(planningRoot, 'rev-parse', 'HEAD')
+  let runs = 0
+  const check = async (options, command) => {
+    runs++
+    const authority = await openIntegration(await vibeSession({ targetRoot: session.root }))
+    const before = (await authority.read()).state.gate
+    assert.equal(before.phase, 'checking')
+    const publication = await vibePlanPush({ targetRoot: planningRoot })
+    assert.deepEqual([publication.ok, publication.published], [true, planning], JSON.stringify(publication))
+    const after = (await authority.read()).state.gate
+    assert.deepEqual([after.token, after.phase, after.candidate], [before.token, before.phase, before.candidate])
+    return runVibeCheck(options, command)
+  }
+  const result = await finalizeIntegration({ targetRoot: session.root, tag: 'during01' }, { check })
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(runs, 1)
+  const landed = (await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0]
+  assert.equal(landed, result.landed)
+  for (const commit of [result.gate.candidate, planning]) await git(root, 'merge-base', '--is-ancestor', commit, landed)
+  assert.equal(await git(root, 'show', `${landed}:feature.txt`), 'verified code')
+  assert.equal(await git(root, 'show', `${landed}:spec/notes/plan.md`), '# Plan')
 })
 
 // Field report: an unattended run stuck behind a failed gate that the cohort could not fix.
