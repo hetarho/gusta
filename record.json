@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "tag": "pushntf",
+  "branch": "gusta-session-start-pushntf-5dac41b4",
+  "host": "srv2304254",
+  "report": "spec/reports/261224-pushntf.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T180",
+    "T181"
+  ],
+  "requiredVerificationTiers": true
+}
