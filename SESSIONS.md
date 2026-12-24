@@ -234,9 +234,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T179 | pushntf | gusta-session-start-pushntf-5dac41b4 | 17a638144e87 | 2026-12-24T05:38Z |
-| T182 | pushntf | gusta-session-start-pushntf-5dac41b4 | 73b35d6a7b4a | 2026-12-24T05:48Z |
-| T183 | pushntf | gusta-session-start-pushntf-5dac41b4 | 82da0d7b1e15 | 2026-12-24T05:53Z |
 | T189 | hyui | gusta-session-start-hyui-997f0843 | 936b81dd1e6e | 2026-12-24T06:08Z |
 
 ## log
