@@ -148,6 +148,32 @@ test('a second failure is reported with both routes, for one scout and in its sl
   assert.match(slot.error, /first reason.*second reason/)
 })
 
+test('a scout with no route above the failed one ends with the reason and never runs it or a lower one again', async t => {
+  const high = ({ models, ...tool }) => ({ ...tool, models: models.filter(({ model }) => model === 'opus') })
+  const low = { ...TOOL, models: [{ ...TOOL.models[0], model: 'terra' }] }
+  const cases = [
+    // Its only tool at the top.
+    [{ difficulty: 'hard' }, buildCatalog({ claude: TOOL }, ['claude']), 'claude/opus@high'],
+    // Another tool, but a weaker one.
+    [{ difficulty: 'hard' }, buildCatalog({ claude: high(TOOL), codex: low }, ['claude', 'codex']), 'claude/opus@high'],
+    // Its only tool at its own setting.
+    [{}, buildCatalog({ claude: { ...TOOL, models: [] } }, ['claude']), 'claude'],
+  ]
+  for (const [extra, tools, failed] of cases) {
+    const reason = details => details.some(line => line.includes(`다시 돌릴 조합이 없습니다: ${failed}보다`))
+    const one = await repeats(t, [new Error('boom'), 'never'])
+    await assert.rejects(workScout({ ...one.options, ...extra }, { ...one.deps, catalog: async () => tools }), error => error.message === 'boom' && reason(error.details))
+    const many = await repeats(t, [new Error('boom'), 'never'])
+    const { slots: [slot] } = await workScout({ ...many.options, ...extra, providers: 'auto' }, { ...many.deps, catalog: async () => tools })
+    assert.deepEqual([slot.ok, slot.error, reason(slot.details), slot.earlier], [false, 'boom', true, undefined])
+    assert.deepEqual([one.calls.length, many.calls.length], [1, 1])
+  }
+  // The same tool still moves up when it can.
+  const up = await repeats(t, [new Error('boom'), 'found'])
+  await workScout(up.options, { ...up.deps, catalog: async () => buildCatalog({ claude: TOOL }, ['claude']) })
+  assert.deepEqual(up.calls.map(call => call.route), [['claude', 'sonnet', 'low'], ['claude', 'sonnet', 'high']])
+})
+
 test('a stopped scout, one out of time and one with a pinned tool or model are not repeated', async t => {
   const stopped = new AbortController()
   let now = 0

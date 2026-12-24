@@ -17,6 +17,7 @@ import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.m
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
+import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { chatDecoder, chatFrame, hideChoices, showChoices, splitChoices, withNote } from '../src/chat-frames.mjs'
@@ -237,6 +238,92 @@ test('the project host offers model IDs only and keeps an explicit model across 
     const selected = () => calls().then(rows => rows.slice(-2).map(({ args }) => args[args.indexOf('--model') + 1]))
     assert.deepEqual(await selected(), [model, model])
     session.dispose()
+  }
+})
+
+test('only a client that accepts the model gets the one a turn ran, when it is known', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  // Its first event names the model, unless the turn is told to keep it to itself.
+  await writeFile(path.join(root, 'bin/claude'), `#!${process.execPath}
+const prompt = ${claudePrompt}
+if (!prompt.endsWith('silent')) console.log(JSON.stringify({ type: 'system', subtype: 'init', model: 'reported' }))
+console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 'error', is_error: true } : { type: 'result', subtype: 'success', session_id: 'example-session', result: 'ok' }))
+`, { mode: 0o755 })
+  let choice = null
+  const open = async (provider, accepts) => {
+    const session = await editorChat({ ...setup, env, provider, accepts, conversation: 'new', modelChoice: async () => ({ [provider]: choice }) })
+    t.after(() => session.dispose())
+    return async (text, model) => {
+      choice = model
+      await session.receive({ type: 'send', text })
+      return events.findLast(event => event.type === 'answer')
+    }
+  }
+  const send = await open('claude', ['model'])
+  assert.equal((await send('one', null)).model, 'reported')
+  assert.equal((await send('two', 'model-a')).model, 'model-a')
+  assert.ok(!Object.hasOwn(await send('/config', 'model-a'), 'model'), 'a command runs no model')
+  const failed = await send('fail', 'model-b')
+  assert.deepEqual([failed.error, failed.model], [true, 'model-b'])
+  assert.ok(!Object.hasOwn(await send('silent', null), 'model'))
+  const codex = await open('codex', ['model'])
+  assert.ok(!Object.hasOwn(await codex('one', null), 'model'))
+  assert.equal((await codex('two', 'model-c')).model, 'model-c')
+  const plain = await open('claude', undefined)
+  assert.ok(!Object.hasOwn(await plain('one', 'model-a'), 'model'))
+})
+
+test('a model chosen after a turn has started is for the next turn', async t => {
+  const setup = await project(t)
+  const { env, calls } = await fakeCoordinator(setup.targetRoot, 'claude')
+  await fakeCoordinator(setup.targetRoot, 'codex')
+  let models = { claude: 'model-a', codex: 'model-x' }, tool = 'claude', later
+  const change = moment => { if (later?.moment === moment) models = later.models }
+  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => models,
+    emit(event) { setup.emit(event); change(event.type) },
+    async selectRoute() { await delay(20); change('route'); return { tool } } })
+  t.after(() => session.dispose())
+  async function turn(next) {
+    later = next
+    await session.receive({ type: 'send', text: 'Go' })
+    const { tool, args } = (await calls()).at(-1)
+    return [tool, args[args.indexOf('--model') + 1]]
+  }
+  assert.deepEqual(await turn({ moment: 'start', models: { ...models, claude: 'model-b' } }), ['claude', 'model-a'])
+  assert.deepEqual(await turn({ moment: 'route', models: { ...models, claude: 'model-c' } }), ['claude', 'model-b'])
+  // The route settles the tool after the turn has started.
+  tool = 'codex'
+  assert.deepEqual(await turn({ moment: 'route', models: { ...models, codex: 'model-y' } }), ['codex', 'model-x'])
+  assert.deepEqual(await turn(), ['codex', 'model-y'])
+})
+
+test('an own model that cannot be read is told in the conversation once, and never to an external session', async t => {
+  const setup = await project(t)
+  const { env } = await fakeCoordinator(setup.targetRoot, 'claude')
+  await writeFile(path.join(setup.targetRoot, 'bin/claude'), `#!${process.execPath}
+if (process.argv.includes('/usage')) process.exit(1)
+console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: process.argv.includes('--resume') ? 'resumed' : 'new' }))
+`, { mode: 0o755 })
+  let choice = 'model-a'
+  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => ({ claude: choice }) })
+  t.after(() => session.dispose())
+  await session.receive({ type: 'send', text: 'one' })
+  choice = null
+  for (const text of ['two', 'three']) {
+    await session.receive({ type: 'send', text })
+    assert.equal(setup.events.findLast(event => event.type === 'answer').text, 'resumed')
+  }
+  const notices = setup.events.filter(event => event.type === 'notice')
+  assert.equal(notices.length, 1)
+  assert.match(notices[0].text, /model-a/)
+  const grant = { id: 's', projects: new Set(['a']), lobby: true }
+  for (const stream of ['lobby', 'room:a']) {
+    const shown = setup.events.map(data => filterEvent({ id: 1, at: 'T', stream, kind: 'frame', data }, grant)).filter(Boolean)
+    assert.equal(shown.filter(({ data }) => data.type === 'answer').length, 3)
+    assert.doesNotMatch(JSON.stringify(shown), /model-a/)
   }
 })
 
@@ -896,6 +983,7 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
     pollMs: 20,
     runState: async query => {
       run.queries.push(query)
+      await run.reading?.()
       if (run.unreadable) throw run.unreadable
       return { working: run.working, ...status }
     },
@@ -967,6 +1055,26 @@ test('a message during a run starts a turn that carries its status, then the res
   assert.equal(events.at(-1).state, 'ended')
   await session.send('next')
   assert.doesNotMatch((await prompts()).at(-1), /Yammy run result/)
+})
+
+test('a model chosen while a turn reads the status of a run is for the next turn', async t => {
+  const { events, run, open } = await reportingChat(t)
+  let models = async () => ({ claude: 'model-a' })
+  const session = await open(undefined, { accepts: ['model'], modelChoice: () => models() })
+  await session.send('open a run')
+  async function turn(next) {
+    const answered = session.send('Go')
+    run.reading = async () => { models = next; await delay(20) }
+    await answered
+    return events.findLast(event => event.type === 'answer')
+  }
+  const unread = async () => { throw new Error('unreadable choice') }
+  assert.equal((await turn(async () => ({ claude: 'model-b' }))).model, 'model-a')
+  assert.equal((await turn(unread)).model, 'model-b')
+  // Choices that fail while the turn still waits fail that turn only.
+  const failed = await turn(async () => ({}))
+  assert.deepEqual([failed.error, failed.text], [true, 'unreadable choice'])
+  assert.equal((await turn(models)).error, false)
 })
 
 test('reopening a chat restores its run, and Stop ends the run and keeps the result for the next message', async t => {

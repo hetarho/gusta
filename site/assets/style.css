@@ -332,7 +332,7 @@ code {
 }
 
 .scene.pre,
-.view.pre,
+.studio.pre,
 .acrostic.pre {
   transform: none;
 }
@@ -821,7 +821,8 @@ code {
 
 /* Slim black frames. The rail is as thick as the work is tall, so a small work keeps its proportions. */
 .work .frame,
-.ghost .frame {
+.ghost .frame,
+.sheet .frame {
   position: relative;
   margin: 0;
   padding: calc(var(--h) * var(--rail));
@@ -834,7 +835,8 @@ code {
 }
 
 .work .canvas,
-.ghost .canvas {
+.ghost .canvas,
+.sheet .canvas {
   position: relative;
   overflow: hidden;
   background: #0b0907;
@@ -842,7 +844,8 @@ code {
 
 /* The light comes from above, so the lower part of a work is a little darker. */
 .work .canvas::after,
-.ghost .canvas::after {
+.ghost .canvas::after,
+.sheet .canvas::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1171,7 +1174,7 @@ code {
 }
 
 .options b,
-.three b {
+.studio b {
   position: relative;
   padding-bottom: 0.45rem;
   color: #d9cfbd;
@@ -1180,13 +1183,13 @@ code {
 }
 
 :lang(ko) .options b,
-:lang(ko) .three b {
+:lang(ko) .studio b {
   font: 400 1.2rem/1.5 var(--serif-ko);
 }
 
 /* The choice is underlined, drawn from the middle out. */
 .options b::after,
-.three b::after {
+.studio b::after {
   content: "";
   position: absolute;
   inset: auto -0.6rem 0;
@@ -1628,252 +1631,405 @@ code {
   letter-spacing: -0.03em;
 }
 
-/* Room 2: one work made three times, on one wall, each under a light of its own. The chosen one keeps its light and it goes down over the other two.
-   The photograph is as lit as it gets: what changes is only the dark laid over each third. The radios hold the choice, so it works without scripts. */
+/* Room 2: five sketches of one landscape on one wall. The chosen one comes to the middle, large, and is painted into the finished work; the other four stay sketches.
+   The radios hold the choice, so it works without scripts. main.js lays the paint on, stroke by stroke. */
 
-.exhibits {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(6.5rem, 13vw, 11rem);
-  margin: clamp(4.5rem, 9vw, 7.5rem) 0 0;
-  padding: 0;
-  list-style: none;
+.studies {
+  /* The whole wall fits in the window, so the five can be compared at a glance. Every place and size on it is in hundredths of its width. */
+  --w: min(100vw, 124rem, 165svh);
+  --u: calc(var(--w) / 100);
+  margin-top: clamp(4.5rem, 9vw, 7.5rem);
 }
 
-.exhibits h3 {
+.studies h3 {
   font: 400 clamp(2rem, 3.6vw, 2.9rem)/1.2 var(--serif);
 }
 
-:lang(ko) .exhibits h3 {
+:lang(ko) .studies h3 {
   font: 300 clamp(1.45rem, 2.6vw, 2.05rem)/1.5 var(--serif-ko);
   letter-spacing: -0.03em;
 }
 
-.exhibits h3 + p {
+.studies h3 + p {
   max-width: 35rem;
   margin: 0.9rem auto 0;
   color: #d9cfbd;
   text-wrap: balance;
 }
 
-.swipe {
-  display: none;
-}
-
-/* The whole wall fits in the window, so the three can be compared at a glance. */
-.view {
-  --w: min(100vw, 124rem, 165svh);
-  width: var(--w);
-  margin: clamp(1rem, 2vw, 2rem) calc(50% - var(--w) / 2) 0;
-  overflow: clip;
-  -webkit-mask-image: linear-gradient(transparent, #000 13%, #000 88%, transparent), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  mask-image: linear-gradient(transparent, #000 13%, #000 88%, transparent), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-
-/* Measured in the photograph: the middle of each work, and the height at which its name stands. The columns meet halfway between the works. */
-.three {
-  --first: 20.24%;
-  --second: 49.97%;
-  --third: 79.81%;
-  --name: 75.4%;
+.studio {
+  /* How tall a work is: one of the five, then the chosen one and each of the other four. */
+  --five: 21.2;
+  --one: 37;
+  --four: 15;
+  /* How high the chosen one hangs, and the row of the other four with its places from left to right. */
+  --middle: 24.6;
+  --row: 27.2;
+  --first: -34.6;
+  --second: -21.6;
+  --third: 21.6;
+  --fourth: 34.6;
+  /* The gap between a work and its name. */
+  --below: 0.9;
+  /* Where the floor begins to sink into the dark. */
+  --floor: 84%;
+  --h: calc(var(--u) * var(--one));
+  --rail: 0.026;
   position: relative;
-  display: grid;
-  grid-template-columns: 35.1fr 29.8fr 35.1fr;
-  aspect-ratio: 2508 / 1412;
+  isolation: isolate;
+  width: var(--w);
+  height: calc(var(--u) * 56.5);
+  margin: clamp(1rem, 2vw, 2rem) calc(50% - var(--w) / 2) 0;
+  overflow: hidden;
+  overflow: clip;
 }
 
-.three.jars {
-  --first: 19.68%;
-  --third: 80.08%;
-  --name: 80.6%;
+/* The gallery wall, a little enlarged, so its ceiling stays out of the picture. */
+.studio::before {
+  content: "";
+  position: absolute;
+  inset: -14% -7% 0;
+  background: linear-gradient(rgb(5 4 3 / 0.66) 0 0), var(--gallery) 50% 100% / cover no-repeat;
 }
 
-.three img {
+/* It sinks into the dark on every side. */
+.studio::after {
+  content: "";
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  background:
+    linear-gradient(90deg, var(--base), transparent 6%, transparent 94%, var(--base)),
+    linear-gradient(var(--base), transparent 6%, transparent var(--floor), var(--base));
+  pointer-events: none;
 }
 
-.three label {
-  z-index: 1;
+/* The lights come before the works in the page, so no light lies on the picture beside it. */
+.studio label,
+.pool {
+  --size: var(--five);
+  --light: 1;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: calc(var(--u) * var(--x)) calc(var(--u) * var(--y));
+  transition: translate 1.4s var(--slow);
+}
+
+.studio label {
+  z-index: var(--chosen, auto);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
 }
 
-.three > :nth-of-type(1) {
-  --at: var(--first);
+.studio > :nth-of-type(1) {
   --turn: 0;
+  --x: -35.8;
+  --y: var(--middle);
 }
 
-.three > :nth-of-type(2) {
-  --at: var(--second);
+.studio > :nth-of-type(2) {
   --turn: 1;
+  --x: -17.9;
+  --y: var(--middle);
 }
 
-.three > :nth-of-type(3) {
-  --at: var(--third);
+.studio > :nth-of-type(3) {
   --turn: 2;
+  --x: 0;
+  --y: var(--middle);
 }
 
-.three input {
+.studio > :nth-of-type(4) {
+  --turn: 3;
+  --x: 17.9;
+  --y: var(--middle);
+}
+
+.studio > :nth-of-type(5) {
+  --turn: 4;
+  --x: 35.8;
+  --y: var(--middle);
+}
+
+/* After a choice the other four step back, get less light and close ranks in their own order. */
+.studio input:checked ~ * {
+  --y: var(--row);
+  --size: var(--four);
+  --light: 0.4;
+  --name: 0.8;
+  --tone: var(--muted);
+}
+
+.studio input:nth-of-type(n + 2):checked ~ :nth-of-type(1),
+.studio input:nth-of-type(1):checked ~ :nth-of-type(2) {
+  --x: var(--first);
+}
+
+.studio input:nth-of-type(n + 3):checked ~ :nth-of-type(2),
+.studio input:nth-of-type(-n + 2):checked ~ :nth-of-type(3) {
+  --x: var(--second);
+}
+
+.studio input:nth-of-type(n + 4):checked ~ :nth-of-type(3),
+.studio input:nth-of-type(-n + 3):checked ~ :nth-of-type(4) {
+  --x: var(--third);
+}
+
+.studio input:nth-of-type(5):checked ~ :nth-of-type(4),
+.studio input:nth-of-type(-n + 4):checked ~ :nth-of-type(5) {
+  --x: var(--fourth);
+}
+
+.studio input:nth-of-type(1):checked ~ :nth-of-type(1),
+.studio input:nth-of-type(2):checked ~ :nth-of-type(2),
+.studio input:nth-of-type(3):checked ~ :nth-of-type(3),
+.studio input:nth-of-type(4):checked ~ :nth-of-type(4),
+.studio input:nth-of-type(5):checked ~ :nth-of-type(5) {
+  --chosen: 1;
+  --x: 0;
+  --y: var(--middle);
+  --size: var(--one);
+  --light: 1;
+  --name: 1.15;
+  --tone: #fff3d6;
+  cursor: default;
+}
+
+/* The radios stand where the chosen work will hang, so the window follows the choice. */
+.studio input {
   position: absolute;
-  top: 45%;
-  left: var(--at);
-  width: 1px;
-  height: 1px;
+  top: calc(var(--u) * var(--middle) - var(--h) / 2);
+  left: calc(50% - var(--h) / 3);
+  width: calc(var(--h) * 2 / 3);
+  height: var(--h);
+  margin: 0;
   opacity: 0;
+  pointer-events: none;
 }
 
-.three b {
-  position: absolute;
-  top: var(--name);
-  left: var(--at);
-  font-size: clamp(1.15rem, calc(var(--w) * 0.018), 1.6rem);
-  white-space: nowrap;
-  translate: -50% -50%;
-}
-
-:lang(ko) .three b {
-  font-size: clamp(0.95rem, calc(var(--w) * 0.0135), 1.2rem);
-}
-
-/* The dark over one third. Its edges run out in the gap between two works, so the lights do not meet in a line. */
-.three label::before {
-  --edge: transparent, rgb(0 0 0 / 0.1) 4.5%, rgb(0 0 0 / 0.35) 9%, rgb(0 0 0 / 0.65) 13.4%, rgb(0 0 0 / 0.9) 17.8%, #000 22.3%;
+/* The light on the wall over a work: one piece of the lit wall, brightest at the upper edge of the frame. */
+.pool::before {
   content: "";
   position: absolute;
-  inset-block: 0;
-  left: calc(var(--turn) * 29.8%);
-  width: 40.4%;
-  background: var(--base);
-  -webkit-mask-image: linear-gradient(90deg, var(--edge)), linear-gradient(-90deg, var(--edge));
-  mask-image: linear-gradient(90deg, var(--edge)), linear-gradient(-90deg, var(--edge));
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  opacity: 0.1;
-  pointer-events: none;
-  transition: opacity 1.6s var(--slow);
+  top: calc(var(--h) * -1);
+  left: calc(var(--h) * -0.86);
+  width: calc(var(--h) * 1.72);
+  height: calc(var(--h) * 1.2);
+  background: var(--lit) 50% 0 / auto 100% no-repeat;
+  -webkit-mask-image: radial-gradient(36% 33.5% at 50% 40%, #000, rgb(0 0 0 / 0.8) 24%, rgb(0 0 0 / 0.42) 50%, rgb(0 0 0 / 0.13) 76%, transparent), radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.2) 50%, transparent);
+  mask-image: radial-gradient(36% 33.5% at 50% 40%, #000, rgb(0 0 0 / 0.8) 24%, rgb(0 0 0 / 0.42) 50%, rgb(0 0 0 / 0.13) 76%, transparent), radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.2) 50%, transparent);
+  opacity: calc(var(--glow) * var(--light));
+  scale: calc(var(--size) / var(--one));
+  transform-origin: 50% 83.33%;
+  transition: scale 1.4s var(--slow), opacity 1.6s var(--slow);
 }
 
-.three label:first-of-type::before {
-  -webkit-mask-image: linear-gradient(-90deg, var(--edge));
-  mask-image: linear-gradient(-90deg, var(--edge));
+/* A sheet is laid out at its largest and shrunk, so it stays sharp as it comes nearer. */
+.sheet {
+  position: absolute;
+  top: calc(var(--h) / -2);
+  left: calc(var(--h) / -3);
+  width: calc(var(--h) * 2 / 3);
+  height: var(--h);
+  scale: calc(var(--size) / var(--one));
+  transition: scale 1.4s var(--slow);
 }
 
-.three label:last-of-type::before {
-  -webkit-mask-image: linear-gradient(90deg, var(--edge));
-  mask-image: linear-gradient(90deg, var(--edge));
+.sheet .frame {
+  position: absolute;
+  inset: calc(var(--h) * var(--rail) * -1);
 }
 
-/* When you arrive the lights come up one after another. */
-.view:not(.pre) label::before {
-  animation: dark-lifts 2.6s var(--slow) calc(var(--turn) * 0.45s) backwards;
+.sheet .canvas {
+  display: block;
+  height: 100%;
 }
 
-@keyframes dark-lifts {
-  from {
-    opacity: 1;
-  }
+.sheet img,
+.sheet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-@media (hover: hover) {
-  .three:hover label::before {
-    opacity: 0.38;
-  }
-
-  .three label:hover::before {
-    opacity: 0;
-  }
-
-  .three label:hover b {
-    color: #fff3d6;
-  }
+/* The dark over a work that has less light. */
+.sheet .frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #050403;
+  opacity: calc((1 - var(--light)) * 0.7);
+  transition: opacity 1.2s var(--slow);
 }
 
-.three input:checked ~ label::before {
-  opacity: 0.76;
+/* The painting lies under the paint main.js lays on, and stays when it is dry. Without scripts its colours come up all at once. */
+.painted {
+  --coloured: 1;
 }
 
-.three input:checked ~ label b {
-  color: var(--muted);
+:root:not(.js) .studio label {
+  --coloured: var(--chosen, 0);
 }
 
-@media (hover: hover) {
-  .three input:checked ~ label:hover::before {
-    opacity: 0.4;
-  }
-
-  .three input:checked ~ label:hover b {
-    color: #f4e8cd;
-  }
+.sheet .painting {
+  display: none;
+  opacity: var(--coloured, 0);
+  transition: opacity 0.9s var(--slow);
 }
 
-.three input:nth-of-type(1):checked ~ label:nth-of-type(1)::before,
-.three input:nth-of-type(2):checked ~ label:nth-of-type(2)::before,
-.three input:nth-of-type(3):checked ~ label:nth-of-type(3)::before {
-  opacity: 0;
+.ready .painting,
+:root:not(.js) .sheet .painting {
+  display: block;
 }
 
-.three input:nth-of-type(1):checked ~ label:nth-of-type(1) b,
-.three input:nth-of-type(2):checked ~ label:nth-of-type(2) b,
-.three input:nth-of-type(3):checked ~ label:nth-of-type(3) b {
-  color: #fff3d6;
+.sheet canvas {
+  transition: opacity 0.9s var(--slow);
 }
 
-.three input:nth-of-type(1):checked ~ label:nth-of-type(1) b::after,
-.three input:nth-of-type(2):checked ~ label:nth-of-type(2) b::after,
-.three input:nth-of-type(3):checked ~ label:nth-of-type(3) b::after {
-  transform: none;
+/* A finished painting gets its gilt frame: a photograph whose opening lies on the edge of the picture. */
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: -2.75%;
+  left: -4.47%;
+  width: 108.94%;
+  height: 105.64%;
+  opacity: var(--coloured, 0);
+  transition: opacity 1.8s var(--slow);
 }
 
-.three input:nth-of-type(1):focus-visible ~ label:nth-of-type(1) b,
-.three input:nth-of-type(2):focus-visible ~ label:nth-of-type(2) b,
-.three input:nth-of-type(3):focus-visible ~ label:nth-of-type(3) b {
+.ready .sheet::after,
+:root:not(.js) .sheet::after {
+  background: url("img/studies/frame.webp") 0 0 / 100% 100% no-repeat;
+}
+
+:root:not(.js) .sheet .painting,
+:root:not(.js) .sheet::after {
+  transition: opacity 3s var(--slow) 1s;
+}
+
+.studio b {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--tone, #d9cfbd);
+  font-size: clamp(0.85rem, calc(0.36rem + var(--w) * 0.0136), 1.6rem);
+  white-space: nowrap;
+  opacity: var(--told, 1);
+  translate: -50% calc(var(--u) * (var(--size) * 0.53 + var(--below)));
+  scale: var(--name, 1);
+  transform-origin: 50% 0;
+  transition: color 1s, opacity 1s, translate 1.4s var(--slow), scale 1.4s var(--slow);
+}
+
+:lang(ko) .studio b {
+  font-size: clamp(0.8rem, calc(0.55rem + var(--w) * 0.0085), 1.2rem);
+}
+
+.studio b::after {
+  transform: scaleX(var(--chosen, 0));
+}
+
+.studio input:nth-of-type(1):focus-visible ~ label:nth-of-type(1) b,
+.studio input:nth-of-type(2):focus-visible ~ label:nth-of-type(2) b,
+.studio input:nth-of-type(3):focus-visible ~ label:nth-of-type(3) b,
+.studio input:nth-of-type(4):focus-visible ~ label:nth-of-type(4) b,
+.studio input:nth-of-type(5):focus-visible ~ label:nth-of-type(5) b {
   outline: 1px solid var(--gold);
   outline-offset: 0.5rem;
 }
 
-/* On a phone you walk along the wall sideways: one work fills the screen and the next ones look in from both sides. */
-@media (max-width: 47.99rem) {
-  .view {
-    --w: 100vw;
-    overflow: auto hidden;
-    overscroll-behavior-x: contain;
-    scroll-behavior: smooth;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
+/* When you arrive the lights come up one after another. */
+.studio:not(.pre) .pool::before {
+  animation: lights-up 2.6s var(--slow) calc(var(--turn) * 0.35s) backwards;
+}
+
+.studio:not(.pre) .frame::after {
+  animation: dark-lifts 2.6s var(--slow) calc(var(--turn) * 0.35s) backwards;
+}
+
+@keyframes dark-lifts {
+  from {
+    opacity: 0.94;
+  }
+}
+
+@media (hover: hover) {
+  .studio:not(:has(:checked)):has(label:hover) label:not(:hover) {
+    --light: 0.7;
   }
 
-  .view::-webkit-scrollbar {
-    display: none;
+  .studio label:hover {
+    --tone: #fff3d6;
   }
 
-  .swipe {
-    display: block;
-    margin-top: 0.5rem;
-    color: var(--muted);
-    font-size: 0.9rem;
+  .studio input:checked ~ label:hover {
+    --light: 0.85;
+    --tone: #f4e8cd;
+  }
+}
+
+/* On a phone held upright three sketches hang above two. The chosen one takes the width, and the other four stand in a row under it. */
+@media (max-width: 47.99rem) and (orientation: portrait) {
+  .studies {
+    --w: min(100vw, 54svh);
   }
 
-  .three {
-    width: 56.8rem;
+  .studio {
+    --five: 39;
+    --one: 114;
+    --four: 27;
+    --middle: 62;
+    --row: 149;
+    --first: -36;
+    --second: -12;
+    --third: 12;
+    --fourth: 36;
+    --below: 2.4;
+    --floor: 95%;
+    height: calc(var(--u) * 172);
+    margin-top: 1.5rem;
   }
 
-  .three b {
-    font-size: 1.5rem;
+  .studio > :nth-of-type(1) {
+    --x: -31.5;
+    --y: 50;
   }
 
-  :lang(ko) .three b {
-    font-size: 1.15rem;
+  .studio > :nth-of-type(2) {
+    --x: 0;
+    --y: 50;
   }
 
-  .three label {
-    scroll-snap-align: center;
+  .studio > :nth-of-type(3) {
+    --x: 31.5;
+    --y: 50;
+  }
+
+  .studio > :nth-of-type(4) {
+    --x: -15.75;
+    --y: 113;
+  }
+
+  .studio > :nth-of-type(5) {
+    --x: 15.75;
+    --y: 113;
+  }
+
+  /* Four names do not fit side by side under the small ones. */
+  .studio input:checked ~ label {
+    --told: var(--chosen, 0);
+  }
+
+  .studio b {
+    font-size: max(0.95rem, calc(var(--u) * 4.2));
+  }
+
+  :lang(ko) .studio b {
+    font-size: max(0.78rem, calc(var(--u) * 3.3));
   }
 }
 
@@ -1881,7 +2037,7 @@ code {
   position: relative;
   display: grid;
   max-width: 35rem;
-  margin: clamp(-1.6rem, -1.6vw, -0.6rem) auto 0;
+  margin: calc(var(--u) * -4) auto 0;
   color: var(--muted);
   text-wrap: balance;
 }
@@ -1892,19 +2048,41 @@ code {
 }
 
 .verdict span + span,
-.exhibits li:has(input:checked) .verdict span {
+.studies:has(:checked) .verdict span:first-child,
+.studies.busy .verdict span:last-child {
   opacity: 0;
   visibility: hidden;
 }
 
-.exhibits li:has(input:checked) .verdict span + span {
+.studies.busy .verdict span:nth-child(2),
+.studies:has(:checked):not(.busy) .verdict span:last-child {
   color: var(--gold);
   opacity: 1;
   visibility: visible;
 }
 
-.exhibits .gusta {
-  margin-top: clamp(2.5rem, 5vw, 4rem);
+/* The two paper labels: what the sketches and the finished work are in GUSTA. */
+.notes {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 34rem;
+  margin: clamp(2.5rem, 5vw, 4rem) auto 0;
+}
+
+.notes .gusta {
+  margin: 0;
+}
+
+@media (min-width: 62rem) {
+  .notes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.5rem;
+    max-width: 66rem;
+  }
+
+  .notes .gusta {
+    max-width: none;
+  }
 }
 
 /* Room 3: five bronze letters. The photograph shows them; the letters in the text are for those who listen. */
@@ -2277,7 +2455,7 @@ code {
 
 .place h3 {
   font: 400 clamp(2rem, 3.4vw, 2.8rem)/1.2 var(--serif);
-  scroll-margin-top: calc(var(--bar) + 5.5rem);
+  scroll-margin-top: 5rem; /* with the page's own scroll-padding: just below the floating numbers */
 }
 
 :lang(ko) .place h3 {
@@ -2467,7 +2645,6 @@ code {
 }
 
 @supports (animation-timeline: view()) {
-  .three,
   .door {
     animation: nearer linear both;
     animation-timeline: view();
@@ -2475,8 +2652,7 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html,
-  .view {
+  html {
     scroll-behavior: auto;
   }
 

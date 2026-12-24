@@ -323,14 +323,14 @@ test('변형과 탐색 세션의 도구는 CLI가 SETTINGS agents 안에서 배�
   const execute = async (input) => { seen.push([input.provider, input.model ?? null, input.effort]); return session(`r${input.job.workspace.slice(-1)}`)(input) }
   await abRun({ targetRoot: root, slug: 'routed', all: true, promptDir }, { inspect: both, flags: noFlags, catalog, execute })
   assert.deepEqual(seen, [['codex', 'terra', 'high'], ['codex', 'terra', 'high']])
-  // Codex at its usage limit (the clone's limits.json): the next allowed tool, for scouts too.
+  // Codex at its usage limit (the clone's limits.json): the comparison stops, a scout takes the next allowed tool.
   await recordLimit(runtimeRoot(await inspectWorkspace({ targetRoot: root })), { kind: 'usage-limit', tool: 'codex', resetAt: new Date(Date.now() + 3600000).toISOString() })
   seen.length = 0
-  await abRun({ targetRoot: root, slug: 'routed', variant: 'a', followUpFile: path.join(promptDir, 'a.md') }, { inspect: both, flags: noFlags, catalog, execute })
+  await assert.rejects(abRun({ targetRoot: root, slug: 'routed', variant: 'a', followUpFile: path.join(promptDir, 'a.md') }, { inspect: both, flags: noFlags, catalog, execute }), /codex\/terra@high.*사용량 한도 — codex /)
   const promptFile = path.join(temporary, 'scout.md'); await writeFile(promptFile, 'Assigned area: src/')
   const scouted = await workScout({ targetRoot: root, promptFile }, { inspect: both, flags: noFlags, catalog, execute: async (input) => { seen.push([input.provider, input.model ?? null, input.effort]); return { summary: 'none', proposals: [] } } })
-  assert.deepEqual([seen, scouted.provider], [[['claude', 'sonnet', 'high'], ['claude', 'sonnet', 'low']], 'claude'])
-  // A tool the person names runs at the same start.
+  assert.deepEqual([seen, scouted.provider], [[['claude', 'sonnet', 'low']], 'claude'])
+  // A tool the person names runs at the same start, past its limit.
   seen.length = 0
   await abRun({ targetRoot: root, slug: 'routed', variant: 'b', followUpFile: path.join(promptDir, 'b.md'), provider: 'codex' }, { inspect: both, flags: noFlags, catalog, execute })
   assert.deepEqual(seen, [['codex', 'terra', 'high']])

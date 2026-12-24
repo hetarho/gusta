@@ -247,7 +247,6 @@ if (curate) {
   const route = curate.querySelector('.route')
   const gallery = document.querySelector('.gallery')
   const stage = gallery?.closest('.stage')
-  const scenes = document.querySelectorAll('img[data-scene]')
   const tint = document.querySelector('meta[name="theme-color"]')
   const works = new Map()
   for (const box of storage.querySelectorAll('input')) {
@@ -476,10 +475,6 @@ if (curate) {
     else delete root.dataset.wall
     if (tune) root.dataset.music = tune
     else delete root.dataset.music
-    for (const image of scenes) {
-      const src = image.src.replace(/[^/]+$/, `${image.dataset.scene}${paper ? `-${paper}` : ''}.webp`)
-      if (image.src !== src) image.src = src
-    }
     if (tint) tint.content = getComputedStyle(root).getPropertyValue('--base').trim()
   }
   // The pictures of a wall, fetched once. A new wall waits for them (a second at most), so it never flashes in.
@@ -497,15 +492,21 @@ if (curate) {
     return walls.get(name)
   }
   // Only the old look is photographed; it opens like a curtain over the live page. A page that is itself part of the effect takes no clicks until it ends.
+  let curtain
   const repaint = (change, from) => {
     if (calm || !document.startViewTransition) return change()
     root.style.setProperty('--from-x', `${from.x}px`)
     root.style.setProperty('--from-y', `${from.y}px`)
     root.style.viewTransitionName = 'root'
-    document.startViewTransition(() => {
+    curtain = document.startViewTransition(() => {
       change()
       root.style.viewTransitionName = 'none'
-    }).ready.catch(() => {})
+    })
+    curtain.ready.catch(() => {})
+  }
+  // Whoever goes on before it is fully open sees the live page at once, never an answer hidden behind the old look.
+  for (const move of ['pointerdown', 'wheel', 'keydown']) {
+    addEventListener(move, () => curtain?.skipTransition(), { capture: true, passive: true })
   }
   const origin = (event) => {
     if (touched && event.timeStamp - touched.at < 1200) return touched
@@ -710,21 +711,144 @@ if (curate) {
   }
 }
 
-// Room 2: the wall is wider than a phone, so it opens on the middle work and brings the chosen one to the middle. A choice sounds one note of the chosen music. The style sheet turns the lights.
-for (const wall of document.querySelectorAll('.three')) {
-  const view = wall.parentElement
-  const choices = [...wall.querySelectorAll('input')]
-  const works = [...wall.querySelectorAll('label')]
-  const face = (place) => {
-    view.scrollLeft = works[place].offsetLeft + works[place].offsetWidth / 2 - view.clientWidth / 2
+// Room 2: the chosen sketch is painted into the finished work, in a painter's order: thin colours first, with the pencil still showing, then the paint itself, the moonlight last.
+// N-strokes.webp holds the moment of every spot as a grey, dark first: the thin colours in its left half, the paint in its right half. The style sheet moves the sheets and the light.
+const studio = document.querySelector('.studio')
+if (studio) {
+  const studies = studio.closest('.studies')
+  const choices = [...studio.querySelectorAll('input')]
+  const works = [...studio.querySelectorAll('label')].map((label) => ({ label, drawing: label.querySelector('.drawing'), painting: label.querySelector('.painting') }))
+  let turn = 0 // a newer choice ends the painting of the one before
+
+  // What a painting takes is fetched once, when the pointer first reaches its sketch.
+  const fetchWork = (work) => {
+    if (!work.pictures) {
+      const strokes = new Image()
+      strokes.src = work.drawing.src.replace('-drawing.', '-strokes.')
+      work.label.classList.add('ready')
+      const pictures = [work.drawing, work.painting, strokes]
+      for (const picture of pictures) picture.loading = 'eager'
+      work.pictures = Promise.all(pictures.map((picture) => picture.decode().then(() => picture)))
+      work.pictures.catch(() => {})
+    }
+    return work.pictures
   }
-  const kept = choices.findIndex((choice) => choice.checked)
-  face(kept < 0 ? 1 : kept)
-  wall.addEventListener('change', (event) => {
+
+  // A canvas as large as the sheet, and how it looks at any share of the time.
+  const easel = ([drawing, painting, strokes]) => {
+    const wide = Math.min(800, Math.round(drawing.clientWidth * Math.min(devicePixelRatio || 1, 2)))
+    const tall = Math.round(wide * 1.5)
+    const surface = (options) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = wide
+      canvas.height = tall
+      return canvas.getContext('2d', options)
+    }
+    const lay = (pen, picture, strength = 1, mode = 'source-over') => {
+      pen.globalAlpha = strength
+      pen.globalCompositeOperation = mode
+      pen.drawImage(picture, 0, 0, wide, tall)
+    }
+    const [pencil, thin, oil] = [surface(), surface(), surface()]
+    lay(pencil, drawing)
+    lay(oil, painting)
+    lay(thin, painting)
+    lay(thin, painting, 0.75, 'lighter')
+    lay(thin, drawing, 1, 'multiply')
+    lay(thin, drawing, 0.12)
+
+    // Only the moments are read back, never a colour: a browser that guards its canvas shows no wrong ones.
+    const coat = (half, colours, from, to) => {
+      const map = surface({ willReadFrequently: true })
+      const side = strokes.naturalWidth / 2
+      map.drawImage(strokes, half * side, 0, side, strokes.naturalHeight, 0, 0, wide, tall)
+      const greys = map.getImageData(0, 0, wide, tall).data
+      const moments = new Uint8Array(wide * tall)
+      for (let spot = 0; spot < moments.length; spot++) moments[spot] = greys[spot * 4]
+      const pen = surface()
+      return { pen, moments, colours, from, to, mask: pen.createImageData(wide, tall), dry: false }
+    }
+    const coats = [coat(0, thin, 0, 0.5), coat(1, oil, 0.26, 1)]
+    const sheet = surface()
+    const cover = new Uint8ClampedArray(256)
+    const show = (share) => {
+      lay(sheet, pencil.canvas)
+      for (const layer of coats) {
+        const { pen, moments, colours, from, to, mask } = layer
+        const now = ((share - from) / (to - from)) * 1.06
+        if (now <= 0) continue
+        if (!layer.dry) {
+          for (let grey = 0; grey < 256; grey++) cover[grey] = ((now - grey / 255) / 0.06) * 255
+          const { data } = mask
+          for (let spot = 0; spot < moments.length; spot++) data[spot * 4 + 3] = cover[moments[spot]]
+          pen.putImageData(mask, 0, 0)
+          lay(pen, colours.canvas, 1, 'source-in')
+          layer.dry = now >= 1.06
+        }
+        lay(sheet, pen.canvas)
+      }
+    }
+    return { canvas: sheet.canvas, show }
+  }
+
+  const wash = (work) => {
+    const { canvas } = work
+    work.label.classList.remove('painted')
+    if (!canvas) return
+    work.canvas = null
+    canvas.style.opacity = 0
+    setTimeout(() => canvas.remove(), 1000)
+  }
+  const paint = async (work) => {
+    const mine = ++turn
+    for (const other of works) if (other !== work) wash(other)
+    studies.classList.add('busy')
+    try {
+      const pictures = fetchWork(work)
+      if (!calm) {
+        // The colours start when the sheet has arrived.
+        const [{ canvas, show }] = await Promise.all([pictures.then(easel), new Promise((arrived) => setTimeout(arrived, 1000))])
+        if (mine !== turn) return
+        work.canvas = canvas
+        show(0)
+        work.drawing.parentElement.append(canvas)
+        await new Promise((dry) => {
+          const start = performance.now()
+          const step = (now) => {
+            const share = clamp((now - start) / 3800, 0, 1)
+            if (mine === turn) show(share)
+            if (mine === turn && share < 1) requestAnimationFrame(step)
+            else dry()
+          }
+          requestAnimationFrame(step)
+        })
+        // The painting itself takes over from the canvas.
+        setTimeout(() => canvas.remove(), 1000)
+      } else await pictures
+    } catch {
+      // Without the strokes, or without a canvas, the colours come up all at once.
+    }
+    if (mine !== turn) return
+    work.label.classList.add('painted')
+    studies.classList.remove('busy')
+  }
+
+  for (const work of works) work.label.addEventListener('pointerenter', () => fetchWork(work))
+  studio.addEventListener('change', (event) => {
     const place = choices.indexOf(event.target)
-    face(place)
+    event.target.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+    paint(works[place])
     ping(root.dataset.music, place)
   })
+  // A choice the browser kept over a reload is already painted.
+  const kept = () => {
+    const work = works[choices.findIndex((choice) => choice.checked)]
+    if (!work || studies.classList.contains('busy')) return
+    fetchWork(work)
+    work.label.classList.add('painted')
+  }
+  kept()
+  addEventListener('pageshow', kept)
 }
 
 // With a mouse, the hall shifts a little as you look around.
@@ -762,8 +886,8 @@ if ('IntersectionObserver' in window) {
     const arrive = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          // The lights over a wall of room 2 wait until a good part of it is in front of you, so you see them come up.
-          if (!entry.isIntersecting || (entry.target.matches('.view') && entry.intersectionRatio < 0.35)) continue
+          // The lights of room 2 wait until a good part of the wall is in front of you, so you see them come up.
+          if (!entry.isIntersecting || (entry.target === studio && entry.intersectionRatio < 0.35)) continue
           entry.target.classList.remove('pre')
           arrive.unobserve(entry.target)
         }

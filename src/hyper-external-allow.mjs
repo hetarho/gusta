@@ -158,6 +158,8 @@ function eventData({ stream, kind, data }, grant) {
 }
 
 function shownFrame(frame) {
+  // The engine marks a frame whose text names a setting, such as the model.
+  if (frame?.private) return null
   const fields = named(SHOWN, frame?.type)
   if (!fields) return null
   const shown = { type: frame.type, ...pick(frame, fields) }

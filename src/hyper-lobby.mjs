@@ -1,5 +1,5 @@
-import { accounts } from './accounts.mjs'
-import { agentCatalog, chatAccountCache } from './agent-catalog.mjs'
+import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 // The lobby: the owner's current conversation with the hyper orchestrator (HYPER-2, HYPER-3).
@@ -12,6 +12,7 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
+import { modelChoices } from './hyper-models.mjs'
 import { closeCutTurns, openFrames } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
@@ -63,10 +64,12 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
 }
 
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
-  const { editorChat: openChat = editorChat, readSetup: setup = readSetup } = deps
+  const { editorChat: openChat = editorChat, readSetup: setup = readSetup, accountSignIn: signIn = accountSignIn } = deps
   let opening = null, engine = null, working = false, disposed = false
   // When the turn began and the route it took. A local command takes none.
   let startedAt, used
+  // The route of the last turn, null when no tool could run, and a route that is being worked out before a turn.
+  let current = null, routing = null
   // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
   let began = null, attached = false
   // Tells the caller of `administer` how the turn it started ended.
@@ -135,7 +138,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))
   const cleaned = { ...env }
   for (const key of NOT_INHERITED) delete cleaned[key]
-  async function select(failed) {
+  const ownerModels = modelChoices({
+    file: path.join(lobbyDirectory(env), 'models.json'), clock,
+    catalog: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null }),
+    announce: (_, now) => { if (!disposed) journal.append(STREAM, 'model', now) },
+  })
+  // `models`: the owner's choices as the turn started. A limit of one's family counts against its tool.
+  async function select(failed, models) {
     const env = cleaned
     const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps })])
     const now = clock()
@@ -149,7 +158,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
       let limited = false
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-        const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, blocked: [...blocks, ...signedOut] }).chosen
+        const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, models, blocked: [...blocks, ...signedOut] }).chosen
         const chosen = pick(blocked)
         limited = !chosen && Boolean(pick([]))
         return chosen
@@ -168,16 +177,54 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const percent = usageShare(limits, entry.tool, now)
       return { ...entry, usage: percent === null ? null : { percent } }
     })
-    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) } }
+    const allowed = choices.policy.source ? policy : choices.policy
+    const unready = !tools.some(entry => entry.available && allowed.tools.includes(entry.tool))
+    // The owner can sign in or install a tool at any time, so this answer is not kept.
+    if (unready) setupRead = null
+    return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: allowed }) }, unready }
+  }
+  // The route a turn would take now. `unready`: no tool can run, and a turn on this route lets the tool say why.
+  const nextRoute = () => routing ??= ownerModels.turn(STREAM).then(models => select(undefined, models))
+    .finally(() => { routing = null })
+  const usableRoute = () => nextRoute().then(({ route, unready }) => unready ? null : route, error => {
+    if (error.statusCode) return null
+    throw error
+  })
+  const toolNow = { known: () => current?.tool, find: async () => (await usableRoute())?.tool ?? null }
+  function runsOn(route) {
+    current = route
+    ownerModels.ran(STREAM, route?.tool ?? null)
+  }
+  // The owner can sign out of the tool outside a turn. What was read while it was signed in then no longer counts.
+  // Only this tool is asked: reading every tool again takes seconds.
+  async function checkSignedIn() {
+    if (working) return
+    const before = current, route = before ?? await usableRoute()
+    if (!route) return
+    const signedIn = await signIn(route.tool, route.account ?? DEFAULT_ACCOUNT, { env: cleaned, cwd: root }).catch(() => null)
+    if (signedIn !== false) return
+    setupRead = routing = null
+    chooseAccount.outdate()
+    // A turn can have taken another route meanwhile.
+    if (current === before) current = null
   }
   async function open() {
-    const [{ route }, skill, language] = await Promise.all([select(),
+    const [{ route }, skill, language] = await Promise.all([nextRoute(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: route.tool, account: route.account, selectRoute: async failed => used = (await select(failed)).route,
+      provider: route.tool, account: route.account, modelChoice: () => ownerModels.turn(STREAM),
+      async selectRoute(failed, models) {
+        const { route, unready } = await select(failed, models).catch(error => {
+          if (error.statusCode) runsOn(null)
+          throw error
+        })
+        used = route
+        runsOn(unready ? null : route)
+        return used
+      },
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
-      // The web client shows option buttons (ARCH-23) and passed messages (ARCH-13).
-      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed'] })
+      // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
+      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
     if (disposed) opened.dispose()
     return engine = opened
   }
@@ -213,6 +260,9 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       owned = true
       forward(chat, frame).then(() => { owned = false })
     },
+    // The model the owner chose for the administrator (HYPER-38): { tool, model, models }.
+    model: () => checkSignedIn().then(() => ownerModels.state(STREAM, toolNow)),
+    chooseModel: body => checkSignedIn().then(() => ownerModels.choose(STREAM, toolNow, body)),
     // {id} while a turn the owner started is open, else null.
     turn: () => turn,
     // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
@@ -265,5 +315,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
 export const routes = (context, lobby) => [
   { ...CONTRACT.routes.lobbyFrame, handler: ({ body }) => lobby.receive(body) },
   { ...CONTRACT.routes.newLobbyConversation, handler: () => lobby.newConversation() },
+  { ...CONTRACT.routes.lobbyModel, handler: () => lobby.model() },
+  { ...CONTRACT.routes.chooseLobbyModel, handler: ({ body }) => lobby.chooseModel(body) },
   ...handoverRoutes(context),
 ]

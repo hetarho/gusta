@@ -35,6 +35,16 @@ export const DEFAULT_SCORE = capability(2, 'high')
 const scoreOf = ({ tool, model, effort }) => tool && model && effort ? capability(familyTier(tool, model).tier, effort) : null
 const costOf = ({ tool, model, effort }) => costOrder(familyTier(tool, model).tier, effort)
 const same = (a, b) => a.tool === b.tool && (a.model ?? null) === (b.model ?? null) && (a.effort ?? null) === (b.effort ?? null)
+// Whether an option may follow the avoided routes: on another tool at their level or above, or on one of
+// their tools above it. A tool at its own setting (no score) counts when it is another tool.
+export function above(avoid) {
+  const level = Math.max(...avoid.map((route) => scoreOf(route) ?? DEFAULT_SCORE)), tools = new Set(avoid.map((route) => route.tool))
+  return (option) => {
+    const score = scoreOf(option)
+    if (avoid.some((route) => same(route, option))) return false
+    return score === null ? !tools.has(option.tool) : tools.has(option.tool) ? score > level : score >= level
+  }
+}
 // A block names a tool, optionally one model family or one exact model·effort. A model-less option
 // (the tool's own setting) may run any family, so every block on its tool covers it.
 const matches = (pattern, option) => pattern.tool === option.tool && (!option.model || ((!pattern.model || pattern.model === option.model) &&
@@ -111,11 +121,8 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const refused = pin.tool && excluded(pin.tool) ? [{ option: { tool: pin.tool }, reason: 'not-in-policy' }] : []
   const escalate = (candidates, source) => {
     if (pinned || !avoid.length || !candidates.length) return [candidates, source]
-    const avoided = (option) => avoid.some((route) => same(route, option))
-    const level = Math.max(...avoid.map((route) => scoreOf(route) ?? DEFAULT_SCORE)), tools = new Set(avoid.map((route) => route.tool))
-    // A tool at its own setting (no score) counts when it is another tool.
-    const up = (option) => !avoided(option) && (typeof option.score !== 'number' ? !tools.has(option.tool) : tools.has(option.tool) ? option.score > level : option.score >= level)
-    // Nothing above them: the same route again rather than a lower one.
+    const up = above(avoid)
+    // Nothing above them: the same route again rather than a lower one. A caller that must not repeat it checks above().
     const ordered = [...candidates.filter(up), ...candidates.filter((option) => !up(option))]
     return [ordered, same(ordered[0], candidates[0]) ? source : 'escalated']
   }

@@ -13,7 +13,10 @@ import { translator } from './ui-language.mjs'
 
 // A new provider or account owns a fresh native session. Chat supplies the saved
 // history to its first turn, as it does when another client has moved the conversation on.
-export function embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, inlinePreview, language, conversation }) {
+// `modelChoice()` is called once as a turn starts and resolves to the owner's models at that moment, { [tool]: model }.
+// A tool without one runs on its own setting. It replaces `model`, which stays for the whole conversation.
+// `selectRoute(failed, models)` gets the same models.
+export function embeddedChat({ root, orchestrator: provider, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, notify, inlinePreview, language, conversation }) {
   const options = { root, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   let current = { tool: provider, account }
   let directory, failed, checkSignIn = false
@@ -39,7 +42,7 @@ export function embeddedChat({ root, orchestrator: provider, model, account, sel
     const { resetAt } = await recordLimit(dir, failure)
     return { ...failure, resetAt }
   }
-  async function fixedTool(failed) {
+  async function fixedTool(failed, models) {
     const entries = accounts(provider)
     const { settings } = await readSettings({ root })
     const policy = policyFromSettings(settings)
@@ -48,11 +51,12 @@ export function embeddedChat({ root, orchestrator: provider, model, account, sel
     const dir = await runtime(), now = Date.now()
     const limits = dir ? await readLimits(dir) : { entries: [] }
     const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
+    const selected = modelChoice ? models?.[provider] ?? undefined : model
     const active = activeLimits(limits, now).filter(limit => limit.tool === provider)
     const usage = routingUsage(limits, scopedPolicy.tools, now), held = limitBlocks(active)
     const toolLimits = held.filter(limit => !limit.family)
     const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model },
+      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, explicit: { model: selected },
         blocked: [...blocks, ...signedOut] }).chosen
       // A fixed chat has no alternate model to select. Let the CLI handle a
       // family limit if it is the only obstacle to an eligible account.
@@ -67,22 +71,27 @@ export function embeddedChat({ root, orchestrator: provider, model, account, sel
   }
   const pick = selectRoute ?? (provider && !lobby ? fixedTool : null)
   const open = route => cliCoordinator({ ...options, provider: route.tool, account: route.account,
-    model: route.tool === provider ? model : undefined, env: { ...options.env, GUSTA_ORCHESTRATOR: route.tool },
-    access, skill, instructions, progress, onPlan, launcher, observe: (usage, failure) => observe(route, usage, failure) })
+    model: !modelChoice && route.tool === provider ? model : undefined, env: { ...options.env, GUSTA_ORCHESTRATOR: route.tool },
+    access, skill, instructions, progress, onPlan, onModel, notify, launcher, observe: (usage, failure) => observe(route, usage, failure) })
   let native = AGENT_TOOLS.includes(provider) ? open(current) : undefined
   let started = false
   async function coordinatorForTurn() {
-    if (!pick) return native
+    // Before the route, which takes time and settles the tool: a later change is for the next turn (HYPER-38).
+    const models = await modelChoice?.()
+    if (pick) await followRoute(models)
+    if (modelChoice) native?.use(models?.[current.tool])
+    return native
+  }
+  async function followRoute(models) {
     const lastFailure = failed
     failed = undefined
-    const next = await pick(lastFailure)
+    const next = await pick(lastFailure, models)
     if (!native || current.tool !== next.tool || (current.account ?? DEFAULT_ACCOUNT) !== (next.account ?? DEFAULT_ACCOUNT)) {
       if (started) await announceAccountSwitch(current, next, { root, env, lobby })
       native = open(next)
     }
     current = next
     started = true
-    return native
   }
   return createChat({ ...options, coordinator: native, coordinatorForTurn, currentRoute: () => current, inlinePreview })
 }
