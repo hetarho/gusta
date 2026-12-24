@@ -15,8 +15,13 @@ export const CONVERSATION_LIMITS = Object.freeze({
   conversations: 40, turns: 80, bytes: 192 * 1024, text: 12000, listPage: 40, readPage: 40,
 })
 const ENDED = ['failed', 'stopped', 'cut']
+// How long a turn waits for another writer of its conversation before it stays in memory.
+const WRITE_WAIT_MS = 20000
+// A provider without a coordinator today. Its saved turns stay readable; `snapshot()` and `context()` leave them out.
+const RETIRED = 'openrouter'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
-const clean = text => stripVTControlCharacters(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
+// A tab stays: it indents code.
+const clean = text => stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
 const bytes = value => Buffer.byteLength(JSON.stringify(value))
 const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
 const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
@@ -24,12 +29,12 @@ const validText = text => typeof text === 'string' && text && clean(text) === te
 const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
 const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
-  !turn.request.startsWith('/') && (turn.ended === undefined ? AGENT_TOOLS.includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended))
+  !turn.request.startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended))
 const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title))
 // A saved request never starts with `/`: only `/gusta-yammy` is a message, every other command is local. `command` restores it.
 const stored = turn => turn && yammyCommand.test(turn.request) ? { ...turn, request: turn.request.slice(1), command: true } : turn
 const shown = turn => turn.command === true ? '/' + turn.request : turn.request
-const answered = turns => turns.filter(turn => !turn.ended)
+const answered = turns => turns.filter(turn => !turn.ended && turn.provider !== RETIRED)
 
 // Scope storage to this account and this checkout, including when a different
 // project replaces a directory at the same path. Never serialize its path.
@@ -125,10 +130,10 @@ async function readPrivate(file) {
   return readJSON(file)
 }
 
-// Version 1 stored agy chats as google and kept OpenRouter chats, which no longer have a coordinator.
+// Version 1 stored agy chats as google.
 const upgrade = chats => chats.map(chat => !Array.isArray(chat?.turns) ? chat : {
-  ...chat, turns: chat.turns.filter(turn => turn?.provider !== 'openrouter').map(turn => turn?.provider === 'google' ? { ...turn, provider: 'agy' } : turn),
-}).filter(chat => !Array.isArray(chat?.turns) || chat.turns.length)
+  ...chat, turns: chat.turns.map(turn => turn?.provider === 'google' ? { ...turn, provider: 'agy' } : turn),
+})
 
 // Bound the prior context independently of the local transcript. A provider
 // receives only ordinary user/model text, never stored tools or native sessions.
@@ -179,44 +184,46 @@ export async function openConversation(root, requested, { limits: chosen } = {})
     }
     return { taken: index?.taken, conversations: conversations.sort(newestFirst) }
   }
-  // One short lock for every writer of this folder, in any process.
-  async function write(change) {
+  // One short lock for the writers of one conversation, in any process. Nothing under it reads another one.
+  async function write(chatId, change, options) {
     await mkdir(folder, { recursive: true, mode: 0o700 })
     if (!await privateDirectory(directory) || !await privateDirectory(folder)) throw new Error('No conversation directory')
-    await controlTransaction(indexFile, async () => {
-      const taken = await change()
-      // The turns are saved. Without a new index the next reader reads their file.
-      try {
-        const index = await readIndex()
-        await atomicJSON(indexFile, { version: 1, taken: taken ?? index.taken, conversations: index.conversations })
-      } catch { /* The files hold everything. */ }
-    })
+    await controlTransaction(fileOf(chatId), change, options)
+  }
+  // The index has no lock, so that making it again never holds up a turn. Where two writers meet, the entry
+  // or the `taken` that one of them loses is only read again: the turns are in their files.
+  async function saveIndex(taken) {
+    try {
+      const index = await readIndex()
+      await atomicJSON(indexFile, { version: 1, taken: taken ?? index.taken, conversations: index.conversations })
+    } catch { /* The files hold everything. */ }
   }
   // Adds what the file of an earlier version holds and this store does not, by turn id. Its size and
-  // time tell whether that version wrote since. A file that cannot be read is tried at the next opening.
+  // time tell whether that version wrote since. What cannot be read or written is tried at the next opening.
+  // A conversation cleared here stays away whole: a turn may have been on its way into that file at the time.
   async function takeOver() {
     const info = await lstat(legacy).catch(() => {})
     if (!info) return
     const { taken } = await readIndex()
     if (taken?.size === info.size && taken.mtimeMs === info.mtimeMs) return
     const chats = await readLegacy(legacy)
-    await write(async () => {
-      for (const chat of chats) {
-        let prior, cleared
+    for (const chat of chats) {
+      await write(chat.id, async () => {
+        let prior
         try {
+          if (await readPrivate(clearedOf(chat.id)) !== undefined) return
           prior = await readTurns(fileOf(chat.id))
-          cleared = await readPrivate(clearedOf(chat.id)) ?? []
-        } catch { continue }
-        const known = new Set([...prior.turns.map(turn => turn.id), ...cleared])
+        } catch { return }
+        const known = new Set(prior.turns.map(turn => turn.id))
         const turns = chat.turns.filter(turn => !known.has(turn.id))
           .map(({ id, provider, request, answer, command }) => ({ id, provider, request, answer, ...(command ? { command: true } : {}) }))
-        if (!turns.length) continue
+        if (!turns.length) return
         if (!prior.turns.length) turns[0].title = chat.title
         turns.at(-1).at = new Date(chat.at).toISOString()
         await writeTurns(fileOf(chat.id), prior, turns)
-      }
-      return { size: info.size, mtimeMs: info.mtimeMs }
-    })
+      })
+    }
+    await saveIndex({ size: info.size, mtimeMs: info.mtimeMs })
   }
 
   // What was read last, for a store that cannot be read or written: the entries and the turns of this conversation.
@@ -274,7 +281,7 @@ export async function openConversation(root, requested, { limits: chosen } = {})
     if (!blocked) {
       unsaved.push(change)
       try {
-        await write(async () => {
+        await write(id, async () => {
           while (unsaved.length) {
             const prior = await readTurns(fileOf(id))
             const turn = unsaved[0](prior.turns)
@@ -282,17 +289,17 @@ export async function openConversation(root, requested, { limits: chosen } = {})
             else if (turn === null) await erase()
             unsaved.shift()
           }
-        })
+        }, { wait: WRITE_WAIT_MS })
+        await saveIndex()
       } catch { /* Judged by what is still unsaved. */ }
       if (!unsaved.includes(change)) return refresh()
     }
     const turn = change(own)
     if (turn !== undefined) own = turn ? [...own, turn] : []
   }
-  // The file of an earlier version stays as it is, so remember which of its turns must not come back.
+  // The file of an earlier version stays as it is, so remember that this conversation must not come back from it.
   async function erase() {
-    const old = (await readLegacy(legacy).catch(() => [])).find(chat => chat.id === id)?.turns.map(turn => turn.id) ?? []
-    if (old.length) await atomicJSON(clearedOf(id), old)
+    if (await lstat(legacy).catch(error => error.code !== 'ENOENT')) await atomicJSON(clearedOf(id), { at: new Date().toISOString() })
     await rm(fileOf(id), { force: true })
   }
   async function append({ user, answer, provider, error, history }) {
@@ -300,7 +307,7 @@ export async function openConversation(root, requested, { limits: chosen } = {})
     // it from the rendered answer, which can also contain a local preview.
     const saved = stored(history)
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
-        clean(user) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.answer)) return
+        clean(user) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
     const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}) }
     await update(turns => {
       const last = answered(turns).at(-1)?.id

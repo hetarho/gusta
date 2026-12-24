@@ -34,8 +34,10 @@ function help(t, inline) {
 }
 const fail = message => { throw new SkillPackageError(message) }
 const clean = value => stripVTControlCharacters(value).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
+// What is shown and saved keeps its tabs: they indent code. Each screen draws them its own way.
+const spoken = value => stripVTControlCharacters(value).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
 const visible = (value, t) => {
-  const text = clean(value)
+  const text = spoken(value)
   return text.length <= 12000 ? text : text.slice(0, 12000) + t('\n… (truncated)', '\n… (이후 생략)')
 }
 
@@ -129,7 +131,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     guard(message)
     guard(clean(message))
     return coordinator.pass?.(message, () => {
-      turn.read.push(clean(message).trim())
+      turn.read.push(spoken(message).trim())
       onRead?.()
     }) ?? false
   }
@@ -203,7 +205,8 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')
     // Every coordinator message is part of the one conversation; local commands and /share are not saved.
     if (conversation && (!input.startsWith('/') || yammy) && answer.trim()) {
-      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: [clean(input).trim(), ...working?.read ?? []].join('\n\n'), answer: answer.trim() }
+      // The answer is saved whole. `shown` is what the client displays of it.
+      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: [spoken(input).trim(), ...working?.read ?? []].join('\n\n'), answer: spoken(intent.message).trim(), shown: answer.trim() }
       cachedTurn = exchange.id
     }
     return result

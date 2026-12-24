@@ -75,7 +75,7 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T271 | Fix review findings of T250 | ARCH | - | todo |
+| T271 | Fix review findings of T250 | ARCH | - | doing@261224.hypsess |
 | T236 | Open sessions from an integration branch | ARCH | T204 T220 | todo |
 | T237 | Keep other commands off the integration branch | ARCH | T236 | todo |
 | T239 | Merge each finished task into the integration branch | ARCH | T236 | todo |
