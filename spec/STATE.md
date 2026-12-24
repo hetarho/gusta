@@ -52,7 +52,7 @@ gusta-registered: true
 | T229 | Fix phase 1 gate failure | ARCH | - | todo |
 | T230 | Fix review findings of T194 | ARCH | - | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T238 | Fix review findings of T231 | ARCH | - | todo |
+| T238 | Fix review findings of T231 | ARCH | - | doing@261224.hyuiend |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

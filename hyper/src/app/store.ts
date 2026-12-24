@@ -644,19 +644,20 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current !== generation) return;
       if (connection === 'unpaired') unpair();
       else {
+        const reconnected = connection === 'online' && state.connection === 'lost';
+        set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
         if (connection === 'lost') {
           statusRequests.clear();
           // No press stays in progress: the conversation the server sends after reconnecting decides.
           set({ pressed: {} });
           for (const [stream, id] of posting) {
             cancelSettlement(stream);
-            if (state.outbox[stream]?.some((entry) => entry.id === id && entry.state === 'posting')) {
-              changeMessage(stream, id, 'unsure');
-            }
+            const entry = state.outbox[stream]?.find((message) => message.id === id);
+            // Its frame came before the answer, which may never come now.
+            if (!entry) confirmMessage(stream, id);
+            else if (entry.state === 'posting') changeMessage(stream, id, 'unsure');
           }
         }
-        const reconnected = connection === 'online' && state.connection === 'lost';
-        set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
         if (reconnected) {
           // The server can have restarted, with new engines.
           for (const stream of told.keys()) told.set(stream, undefined);
@@ -950,6 +951,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void postNextMessage(stream);
   }
 
+  // Its frame says that the server took the message, with the photos staged for it.
+  function confirmMessage(stream: string, id: number) {
+    staged.delete(stream);
+    acceptMessage(stream, id);
+  }
+
   const draftOf = (stream: string): Draft => ({
     text: state.drafts[stream] ?? '', photos: state.attachments[stream] ?? [],
   });
@@ -1002,10 +1009,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       patch.fresh = without(state.fresh, stream);
     }
     set(patch);
-    if (settled?.state === 'unsure') {
-      staged.delete(stream);
-      acceptMessage(stream, settled.id);
-    }
+    if (settled?.state === 'unsure') confirmMessage(stream, settled.id);
   }
 
   function settleAfterReconnect(stream: string, id: number) {
@@ -1058,10 +1062,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (!active()) return;
       if (error instanceof HttpError && error.status === 401) return unpair();
       // A matching event may have arrived while the HTTP response was in flight.
-      if (!state.outbox[stream]?.some((message) => message.id === id)) {
-        staged.delete(stream);
-        return acceptMessage(stream, id);
-      }
+      if (!state.outbox[stream]?.some((message) => message.id === id)) return confirmMessage(stream, id);
       if (error instanceof HttpError) return failMessages(stream, entry, postRefusal(view, error));
       changeMessage(stream, id, 'unsure');
       settleAfterReconnect(stream, id);

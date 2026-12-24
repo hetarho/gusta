@@ -1230,6 +1230,43 @@ it.each(['before the answer', 'after the answer', 'after another cut'])(
     }
   });
 
+it.each([false, true])('releases a message its frame confirmed when the connection is lost before the answer, sent again: %s', async (again) => {
+  vi.useFakeTimers();
+  try {
+    const { store, first, send, frame, connection, holdPost, post } = await outboxStore();
+    frame({ type: 'ready', waiting: true });
+    if (again) {
+      holdPost();
+      const returned = send('continue');
+      connection('lost');
+      connection('online');
+      await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+      expect(await returned).toBe(false);
+    }
+    const before = post.mock.calls.length;
+    const request = holdPost();
+    const confirmed = send('continue');
+    const queued = send('Queued');
+    frame({ type: 'start', text: 'continue' });
+    connection('lost');
+    expect(await confirmed).toBe(true);
+    // Nothing is posted while the connection is lost.
+    expect(post).toHaveBeenCalledTimes(before + 1);
+    expect(store.getState().outbox[first.stream]).toMatchObject([{ text: 'Queued', state: 'queued' }]);
+    connection('online');
+    expect(await queued).toBe(true);
+    expect(await send('Next')).toBe(true);
+    // The late answer changes nothing.
+    request.reject(new TypeError('Connection lost'));
+    await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+    expect(store.getState()).toMatchObject({ drafts: { [first.stream]: '' }, messageErrors: { [first.stream]: false } });
+    expect(post.mock.calls.slice(before).map(([, body]) => body)).toEqual(
+      ['continue', 'Queued', 'Next'].map((text) => ({ type: 'send', text })));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('keeps an oversized draft without posting it', async () => {
   const { store, first, send, post } = await outboxStore();
   const text = 'x'.repeat(24_001);
