@@ -8,6 +8,7 @@ gusta-kind: report
 - task T338: completed · claude[default]/sonnet@high (83e8be242e20)
 - task T350: completed · claude[default]/opus@high (1b656c9b3927)
 - task T339: completed · claude[default]/sonnet@high (d295fbafb306)
+- task T340: completed · claude[default]/sonnet@high (ee299bfcaaf1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -273,6 +274,7 @@ gusta-kind: report
 - 261224 decided T338: T338: 외부 리스너 테스트의 허용 목록이 touches 밖인데 고칠까? → theme 한 이름만 더했다. 테마 모듈은 SERVICES가 아닌 prod 전용 PROD_SERVICES에 둬 src/hyper-dev.mjs를 건드리지 않았다 (대안: SERVICES와 DEV_SERVICES에 등록). 이유: 외부 세션이 테마를 읽는 완료기준이 그 목록을 바꾼다
 - 261224 decided HYPER-15: T339: 지금 사이트 CSS에는 벽지별 --base만 있고 벽 색이 없다. 테마의 panel·raised를 어떻게 정하나 → 벽지 사진의 벽 색에서 테마마다 도출하고 글자·금색·선은 사이트 공통값을 썼다. 페이지 바탕이 거의 검정이라 휴대폰에서 네 테마가 충분히 달라 보이는지 확인해 달라 (alt: 사진 개편 전 사이트의 --wall 색을 그대로 쓴다)
 - 261224 decided HYPER-16: T339: 완료기준에 필요한 파일이 touches에 없었다(App·첫 화면 전 적용 스크립트·manifest·빈 상태 화면·화면 카탈로그 기본값·외부 세션 spec). 태스크 touches에 더해 고쳤다. 카탈로그에는 소유자가 바꿀 수 있는 제목 서체 토큰 font-display도 더했다 (alt: 태스크를 쪼개 따로 처리)
+- 261224 decided HYPER-15: T340: 어떤 벽지 사진을 어디에 두나 → 항아리 전시실은 페어링·외부 페이지, 빛 받는 벽 띠는 로비 상단, 빈 액자는 빈 방 목록·빈 대화. 글자는 사진 위에 올리지 않았고, 화면 높이가 32rem 미만이거나 키보드가 열리면 사진을 접는다. 휴대폰에서 모양을 확인해 달라 (alt: 로비 제목을 사진 위에 얹고 scrim)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -308,6 +310,7 @@ gusta-kind: report
 - review T338 (unit 1): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T350
 - review T350 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T339 (unit 3): approved by codex/gpt-6.1-terra@high
+- review T340 (unit 4): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T351
 
 ## next
 - continue remaining work
