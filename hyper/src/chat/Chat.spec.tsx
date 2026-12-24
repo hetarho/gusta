@@ -864,6 +864,10 @@ it('shows a pressed Stop in the run band until the run ends or could not be stop
     expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: 'Could not stop. Try again.' });
     await app.click('Stop');
     expect(band(app.host)).toEqual(stopping);
+    await app.frame({ type: 'run', state: 'working', status, stopFailed: true, stopReason: 'fatal: cannot lock ref' });
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: 'Could not stop: fatal: cannot lock ref' });
+    await app.click('Stop');
+    expect(band(app.host)).toEqual(stopping);
     await app.frame({ type: 'run', state: 'ended' });
     expect(band(app.host)).toBeNull();
   } finally {

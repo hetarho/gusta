@@ -58,7 +58,7 @@ const SHOWN = {
   plan: ['snapshot'],
   answer: ['text', 'choices', 'error', 'stopped', 'approval'],
   questions: ['questions'],
-  run: ['state', 'status', 'unreadable', 'stopFailed', 'summary'],
+  run: ['state', 'status', 'unreadable', 'stopFailed', 'stopReason', 'summary'],
   notice: ['text'],
   fatal: ['text'],
 }

@@ -12,7 +12,7 @@ export type Plan = {
   check?: { index?: number; total?: number; elapsed?: number; quiet?: number };
 };
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
-export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean };
+export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean; stopReason?: string };
 export type Waiting = { id: string; text: string };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
@@ -157,7 +157,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       return { ...state, setup: { request: frame.request, result: frame.result, error: frame.error, saved: frame.saved } };
     case 'run':
       return frame.state === 'working'
-        ? { ...state, run: { status: frame.status, unreadable: frame.unreadable, stopFailed: frame.stopFailed } }
+        ? { ...state, run: { status: frame.status, unreadable: frame.unreadable, stopFailed: frame.stopFailed, stopReason: frame.stopReason } }
         : { ...state, run: undefined, report: frame.summary ?? state.report,
           showRunSummary: Boolean(frame.summary) };
     case 'notice':

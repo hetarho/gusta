@@ -9,7 +9,7 @@ import { RightsCards } from '../features/rights/RightsCards';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
-import { t } from '../i18n/strings';
+import { fill as fillText, t } from '../i18n/strings';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
 import { Plan } from './Plan';
@@ -49,6 +49,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     const reason = pressErrors[key];
     return reason === true ? t(lang, fallback) : reason;
   };
+  const run = conversation.run;
+  const stopError = !run?.stopFailed || pressed.includes('stopRun') ? undefined
+    : run.stopReason ? fillText(t(lang, 'stopErrorReason'), { reason: run.stopReason }) : t(lang, 'stopError');
   // A message taken back is gone at once. The server's list stays as it is until its frame.
   const waiting = conversation.waiting?.filter(({ id }) => !pressed.includes(`withdraw:${id}`));
   const stopping = pressed.includes('interrupt');
@@ -57,7 +60,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const fresh = state.fresh[view.stream] ?? 0;
   const outgoing = outbox?.filter(({ origin, id }) => origin !== 'conversation' && id > fresh);
   const sendError = state.messageErrors[view.stream] || state.sendError;
-  const locked = room?.state === 'locked' || Boolean(conversation.run);
+  const locked = room?.state === 'locked' || Boolean(run);
   // An option answers only a free conversation: no turn works and no message waits to be delivered.
   const held = blocked || Boolean(view.id && !room) || conversation.active || room?.state === 'working'
     || Boolean(conversation.waiting?.length) || isSendBlocked(conversation, room);
@@ -131,10 +134,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {boxTaken && sendError && <p className="error" role="alert">
           {typeof sendError === 'string' ? sendError : t(lang, 'sendError')}
         </p>}
-        {viewOnly(locked && !pressed.includes('dismissRun') && <RunBand lang={lang} run={conversation.run} disabled={blocked}
+        {viewOnly(locked && !pressed.includes('dismissRun') && <RunBand lang={lang} run={run} disabled={blocked}
           stopping={pressed.includes('stopRun')}
-          error={pressError('stopRun', 'stopError') ?? pressError('dismissRun', 'closeError')
-            ?? (conversation.run?.stopFailed && !pressed.includes('stopRun') ? t(lang, 'stopError') : undefined)}
+          error={pressError('stopRun', 'stopError') ?? pressError('dismissRun', 'closeError') ?? stopError}
           stop={() => void store.postFrame(view, { type: 'stopRun' })}
           dismiss={() => void store.postFrame(view, { type: 'dismissRun' })} />)}
         {!locked && yammy}
