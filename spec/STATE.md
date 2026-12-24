@@ -54,6 +54,7 @@ gusta-registered: true
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 | T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
+| T270 | Fix review findings of T204 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -67,6 +68,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T270
 - gusta-implement-task T191
 - gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
