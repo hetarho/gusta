@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-24T00:15Z | - | gusta-session-start-upgfix-d4d41d0a | 0a2736386650 | 7e0aae8f41b806da8ed30aa4 |
-| extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-24T00:28Z | T151 | gusta-session-start-extweb-8c42f022 | 1e141f580323 | f4a147ff285aed1706f38f89 |
+| extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-24T00:29Z | - | gusta-session-start-extweb-8c42f022 | 1e141f580323 | f4a147ff285aed1706f38f89 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -207,8 +207,10 @@ gusta-kind: sessions
 | T150 | extweb | gusta-session-start-extweb-8c42f022 | 78c0f82ac4fa | 2026-12-24T00:20Z |
 | T153 | extweb | gusta-session-start-extweb-8c42f022 | b030fc832e62 | 2026-12-24T00:24Z |
 | T155 | extweb | gusta-session-start-extweb-8c42f022 | 5572512d23c1 | 2026-12-24T00:28Z |
+| T151 | extweb | gusta-session-start-extweb-8c42f022 | 1e141f580323 | 2026-12-24T00:29Z |
 
 ## log
+- 261224 T151 done
 - 261224 T155 done
 - 261224 gusta-create-task SITE start
 - 261224 ideation site-start-places converted
@@ -228,4 +230,3 @@ gusta-kind: sessions
 - 261223 T146 parked note closed: the owner confirmed in chat that this server's systemd unit is not changed directly; the unit template change reaches it at the next move
 - 261223 gusta-update-ssot HYPER r13: HYPER-9✎ HYPER-20✎ HYPER-21✎; gusta-create-task T146 T147 T148
 - 261223 gusta-update-ssot HYPER start
-- 261223 fix hyper upgrade: the install asks the registry instead of a stale npm cache
