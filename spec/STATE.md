@@ -45,7 +45,6 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T193 | Open the room notices in a panel from the top with an unread and an all tab | HYPER | T190 T192 | doing@261224.hyui |
 | T194 | Move unread notices away from a stack of cards | HYPER | T193 | todo |
 | T195 | Show a sent message at once and take it back when it fails | ARCH HYPER | - | todo |
 | T196 | Show Stop and taking a message back at once | ARCH HYPER | T189 T195 | todo |
