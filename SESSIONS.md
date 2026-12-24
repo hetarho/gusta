@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T09:16Z | T274 | gusta-session-start-gateflow-94d4e3c7 | 38d429d9625d | 95a6c42d9212d1db20bcfe39 |
+| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T09:27Z | - | gusta-session-start-gateflow-94d4e3c7 | 2ba2dce9599c | 95a6c42d9212d1db20bcfe39 |
 | hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T09:25Z | - | gusta-session-start-hypsess-8d037dec | 8434428658b9 | f431a13c8461d1c7f30d95ea |
 
 ## inbox
@@ -342,8 +342,10 @@ gusta-kind: sessions
 | T273 | hypsess | gusta-session-start-hypsess-8d037dec | b40b7adb8973 | 2026-12-24T09:13Z |
 | T272 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 86b881204a8e | 2026-12-24T09:13Z |
 | T251 | hypsess | gusta-session-start-hypsess-8d037dec | cdc9878425bf | 2026-12-24T09:19Z |
+| T274 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 2ba2dce9599c | 2026-12-24T09:27Z |
 
 ## log
+- 261224 T274 done
 - 261224 T251 done
 - 261224 T272 done
 - 261224 T273 done
@@ -363,4 +365,3 @@ gusta-kind: sessions
 - 261224 T232 done
 - 261224 T219 done
 - 261224 T233 done
-- 261224 T234 done
