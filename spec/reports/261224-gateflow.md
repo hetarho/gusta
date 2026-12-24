@@ -2,13 +2,14 @@
 gusta-kind: report
 ---
 # REPORT 261224-gateflow
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:2026-12-24T08:02:07.024Z | push:-
 
 ## done
 - task T205: completed · claude/opus@medium (a3a70f72477c)
 - task T201: completed · claude/opus@medium (0f3b8ffdec36)
 - task T202: completed · claude/sonnet@high (6ee5ae475962)
 - task T203: completed · claude/opus@medium (52026ab1d1af)
+- session T204: cancelled (stop-file) · claude/opus@medium (1e35c94da0c7)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -210,12 +211,19 @@ gusta-kind: report
 - 261224 parked HYPER-37: T190 반영 뒤 소유자 확인: 휴대폰에서 새 대화·Yammy·설정 시트를 열고 닫을 때 부드러운지, 버튼을 누를 때 반응이 보이는지 확인한다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked HYPER-29: T193 반영 뒤 소유자 확인: 휴대폰에서 알림 패널이 위에서 부드럽게 내려오고 올라가는지, 손잡이를 위로 밀면 닫히는지, 작은 화면과 가장 큰 글자에서 잘리는 곳이 없는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked HYPER-37: T194 반영 뒤 소유자 확인: 휴대폰에서 알림 카드를 양쪽으로 밀어 넘길 때 부드러운지, 페이지 뒤로 가기가 일어나지 않는지, 긴 카드 안에서 세로로 잘 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261224 parked T188: T188: review findings remain after 2 fix rounds (P2 T217 · src/hyper-lobby.mjs:217–220); decide how to proceed
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
 - review T201 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T210
 - review T202 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T203 (unit 4): changes_requested by codex/gpt-6.1-terra@max, 3 findings → T211
+- phase gate 1 02394589: pass (-)
+- time: 47m — implementation 34m/4 (model 26m, task checks 8m), failed 0m/1, gate 0m, CI 0m, host 13m, phase gates 5m/1 (beside units); slowest T202 13m; input 4.9M tokens, cache read 92%
+- task checks: 10 runs, 8m
 
 ## next
-- continue remaining work
+- loop stopped: stop-file
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- priority task: T211
+- session branch on origin: gusta-session-start-gateflow-94d4e3c7 at 3f75534ab752e78a0d6ffdbe796d27890f8c8d6c
