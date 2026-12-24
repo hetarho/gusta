@@ -239,6 +239,7 @@ gusta-kind: sessions
 - 261224 decided T181: 반영 뒤 Android 확인이 done을 막는다 → 완료기준을 소유자 post-land 인계로 고쳐 씀, 확인은 미실행: 설치한 클라이언트를 닫은 Android 휴대폰에서 방의 질문이 알림을 띄우고 누르면 그 방이 열리는지 본다 (대안: parked로 남김). 이유: 이 세션은 실기기를 볼 수 없다
 - 261224 decided ARCH-15: T185: 한도로 실패한 탐색을 다시 돌릴 때 → 선택: 한도만 기록하고 avoid 없이 배정해 같은 도구의 다음 계정이 같은 모델을 받게 한다(ARCH-16). 대안: 항상 실패 조합을 피해 상향. 그 밖의 실패에서 위 조합이 없으면 기존 규칙대로 같은 조합을 한 번 더 돌린다.
 - 261224 decided T186: T186: 다른 기기 재개에 필요한 기록 필드 목록이 touches 밖(src/vibe-ab-remote.mjs)에 있음 → 선택: touches에 추가해 route·difficulty를 올린다. 대안: prep 안에 끼워 넣기(뜻이 흐려짐). 이유: 수용 기준(다른 기기에서도 같은 조합)에 필요하다.
+- 261224 suggest ARCH-15: ARCH-15 후속: vibe ab start·run이 --difficulty를 받지만 gusta-sketch(references/prototype.md)에는 안내가 없어 조정자가 비교에는 난이도를 붙이지 않는다. 추천: work scout 안내처럼 한 줄을 더한다.
 
 ## unlanded
 | id | tag | branch | commit | at |
