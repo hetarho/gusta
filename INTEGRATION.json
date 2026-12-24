@@ -398,8 +398,8 @@
       "branch": "gusta-session-start-vpsguide-bb8460cc",
       "head": "cfefcad1f8a99cadcbf0e24dc5b4f05152798401",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T05:42:54.247Z",
+      "status": "ready",
+      "at": "2026-12-24T05:43:01.216Z",
       "agentChecks": [],
       "verificationCommands": [],
       "landed": "0ce8afefac77ebd2b109d2e38cbbbc00e8561983"
