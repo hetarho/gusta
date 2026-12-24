@@ -217,6 +217,7 @@ gusta-kind: sessions
 - 261224 decided ARCH-13: /share 턴 중 보낸 메시지 → 선택: 바로 전달하지 않고 대기(T169). 대안: 바로 전달. 이유: /share 턴은 대화 기록에 저장되지 않아 전달한 메시지와 답이 기록에서 사라진다.
 - 261224 decided ARCH-13: 턴의 메시지 합이 24,000자를 넘게 되는 턴 중 메시지 → 선택: 넘기지 않고 지금처럼 대기, 대기 합계 한도와 알림은 그대로. 비밀 값이 든 메시지는 알림으로 거절(T170). 대안: 넘는 메시지를 바로 거절. 이유: 지금도 긴 턴 중의 메시지는 대기하므로 거절하면 보낼 수 있던 메시지를 잃는다.
 - 261224 suggest ARCH-13: 웹의 보내기 전 24,000자 검사(hyper/src/app/store.ts)가 아직 읽지 않은 전달 메시지도 합산하게 하기 (지금은 그 경계에서 엔진이 거절하고 입력칸은 이미 비워짐)
+- 261224 suggest T182: T182 follow-up (ARCH-25): sessions that start outside a repository command still get no GUSTA author where Git has none — a TUI session in another folder than the one gusta started in (including right after gusta new), editor chat for another folder, the lobby and rooms of a development run. The lookup belongs at the session launch: src/orchestrator.mjs terminalSession and src/tui-coordinator.mjs direct spawn. Also: a TUI or editor chat started in a repository without an author keeps GUSTA's variables when it moves to a project that configures its own.
 
 ## unlanded
 | id | tag | branch | commit | at |
