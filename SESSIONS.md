@@ -260,6 +260,7 @@ gusta-kind: sessions
 - 261224 decided T199: Extend T199 touches to the accounts and memory screens: the required sign-in and pending rows live there (alternative: defer these acceptance requirements); this completes the existing task scope.
 - 261224 decided T234: T234: 부모 커밋에도 기획 브랜치에도 없는 태스크의 보관본을 새로 담은 기획 커밋을 plan-push가 어떻게 할지 → 거절하고 코드가 land에 반영된 뒤 올리게 함. 대안: T218처럼 그대로 발행. 이유: ARCH-28은 코드 없이 land에 완료로 보이는 것을 막는다.
 - 261224 decided T219: 기획 병합 커밋의 서명이 실패하면? → 반영하지 않고 sign-failed로 알리며 verified 관문을 남긴다(서명을 고친 뒤 finish를 다시 하면 재검수 없이 반영) (대안: 서명 없이 반영 | 관문을 놓고 새 후보 검수). 이유: 서명 없는 병합은 서명을 요구하는 land가 거절하고, 새 후보의 병합도 같은 서명에서 막힌다.
+- 261224 decided T232: T232 runs on codex instead of claude: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 
 ## unlanded
 | id | tag | branch | commit | at |
