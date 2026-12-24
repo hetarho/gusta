@@ -114,7 +114,7 @@ test('mixed: E2E beside other work cannot be split, and whatever cannot be place
     "sh -c 'npm test && npx playwright test'", 'make check && cypress run', 'npx playwright test | node scripts/report.mjs']) assert.equal(judged(command)?.pure, false, command)
 })
 
-test('the decision: refuse outside the final gate, skip pure and run mixed before production, run at production, skip pure at a phase gate', () => {
+test('the decision: refuse outside the final gate, skip pure and run mixed before production, run at production', () => {
   for (const pure of [true, false]) {
     // task tier and every other run outside the final gate: refused at every stage, pure or mixed
     for (const tier of ['task', 'unit', 'ci']) for (const stage of STAGES) assert.deepEqual(e2eDecision({ stage, tier, pure }), { action: 'refuse', rule: 'task' }, `${tier} ${stage}`)
@@ -127,15 +127,12 @@ test('the decision: refuse outside the final gate, skip pure and run mixed befor
         for (const stage of ['prototype', 'alpha', 'beta', 'undeclared']) assert.deepEqual(e2eDecision({ stage, tier, pure, heavy }), pure ? { action: 'skip', rule: 'stage' } : { action: 'run', rule: 'mixed' }, `${tier} ${stage}`)
         assert.deepEqual(e2eDecision({ stage: 'production', tier, pure, heavy }), { action: 'run', rule: 'final-gate' })
       }
-      // a phase gate skips pure E2E at every stage; a mixed command still runs
-      for (const stage of STAGES) assert.deepEqual(e2eDecision({ stage, tier, pure, phase: true }), pure ? { action: 'skip', rule: 'phase' } : { action: 'run', rule: stage === 'production' ? 'phase-mixed' : 'mixed' }, `phase ${stage}`)
     }
   }
   assert.deepEqual(e2eDecision({ stage: 'beta', tier: 'batch' }), { action: 'run', rule: 'mixed' }, 'unknown purity is mixed: never skip what may hold other work')
   assert.equal(judgeE2e('npm test', { stage: 'beta', scripts, tier: 'batch' }), null)
   assert.deepEqual(judgeE2e('npm run e2e', { stage: 'beta', scripts, tier: 'batch' }), { found: { runner: 'playwright', via: 'script', script: 'e2e', pure: true }, stage: 'beta', tier: 'batch', command: 'npm run e2e', action: 'skip', rule: 'stage' })
   assert.deepEqual(judgeE2e('npm run check', { stage: 'beta', scripts, tier: 'batch' }).rule, 'mixed')
-  assert.deepEqual(judgeE2e('npm run e2e', { stage: 'production', scripts, tier: 'batch', phase: true }).action, 'skip')
 })
 
 test('a refusal states the rule and what to do instead; skips, warnings and hints name the fix', () => {
@@ -153,11 +150,8 @@ test('a refusal states the rule and what to do instead; skips, warnings and hint
   assert.equal(hint('stage', 'beta'), 'Skipped, not passed: product stage beta has no automated E2E (playwright). Fix: remove it from the ARCH verification decision and the verification plan (/gusta update).')
   assert.equal(hint('stage', 'undeclared'), 'Skipped, not passed: the undeclared product stage (treated as before production) has no automated E2E (playwright). Fix: remove it from the ARCH verification decision and the verification plan (/gusta update). The owner declares the stage in the ARCH product-support decision (/gusta update).')
   assert.match(hint('stage', 'beta', { found: byName }), /\(script name test:e2e\).*matched by name/)
-  assert.equal(hint('phase', 'alpha'), 'Skipped, not passed: a phase gate never runs E2E (playwright), at any product stage. Fix: remove it from the ARCH verification decision and the verification plan (/gusta update).')
-  assert.match(hint('phase', 'production'), /^Skipped, not passed: a phase gate never runs E2E \(playwright\), at any product stage\. Fix: move this command to the CI tier/)
   assert.equal(hint('mixed', 'beta'), 'Ran whole: this command mixes E2E (playwright) with other work and cannot be split here, although product stage beta has no automated E2E. Fix: split E2E out of `npm run check` — keep the rest in this tier and drop the E2E part (/gusta update).')
   assert.match(hint('mixed', 'undeclared'), /the undeclared product stage \(treated as before production\) has no automated E2E\. Fix: split E2E out of `npm run check`.*The owner declares the stage/)
-  assert.equal(hint('phase-mixed', 'production'), 'Ran whole, E2E included: this command mixes E2E (playwright) with other work and a phase gate cannot split it. Fix: split E2E out of `npm run check` and move it to the CI tier (/gusta update).')
   assert.equal(hint('final-gate', 'production'), 'E2E (playwright) ran at the final gate, but at product stage production automated E2E belongs to CI: move this command to the CI tier of the ARCH verification decision or plan (/gusta update). A timeout-only failure of it is not rerun here.')
   assert.match(hint('reproduce', 'production'), /^E2E \(playwright\) ran as a --heavy reproduction of a failed CI E2E job \(product stage production\).*E2E belongs to CI\.$/)
   // Design verification lists task-tier refusals alongside checks that did run.

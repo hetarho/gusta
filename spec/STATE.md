@@ -60,7 +60,6 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T240 | Remove the full checks between tasks | ARCH | T239 | todo |
 | T241 | Decide in the shared record which session is last | ARCH | T237 T239 | todo |
 | T242 | End a session after its last merge and let the last one close | ARCH | T241 | todo |
 | T243 | Repair in the closing until the check passes | ARCH | T242 | todo |
@@ -88,7 +87,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T240 T241 T248
+- gusta-implement-task T241 T248
 - gusta-implement-task T276
 - gusta-implement-task T191
 - gusta-implement-task T250

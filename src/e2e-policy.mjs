@@ -9,7 +9,6 @@ import { archDocument, readProductSupport } from './test-policy-audit.mjs'
 // - The final gate (batch, group) before production skips a purely E2E command and records the skip
 //   (never a pass); a command that mixes E2E with other work cannot be split, so it runs with a
 //   warning that names the fix. At production declared E2E runs, with a hint that it belongs to CI.
-// - A phase gate skips purely E2E commands at every stage.
 // The stage has one source: the approved ARCH product-support decision. With none it is `undeclared`,
 // which counts as before production here, and the messages tell the owner to declare it.
 
@@ -319,11 +318,10 @@ export function describeE2e(found) {
 // --- policy ---------------------------------------------------------------------------------
 // What a `vibe check` run does with an E2E command: { action: 'refuse'|'skip'|'run', rule }.
 // tier: task|unit|ci run outside the final gate; batch|group are the final gate. pure: classifyE2e's
-// verdict. heavy: --heavy was asked for. phase: a loop's phase gate.
-// rule — refuse: task | heavy · skip: stage | phase · run: reproduce | mixed | phase-mixed | final-gate.
-export function e2eDecision({ stage, tier, pure = false, heavy = false, phase = false }) {
+// verdict. heavy: --heavy was asked for.
+// rule — refuse: task | heavy · skip: stage · run: reproduce | mixed | final-gate.
+export function e2eDecision({ stage, tier, pure = false, heavy = false }) {
   if (tier !== 'batch' && tier !== 'group') return heavy && stage === 'production' ? { action: 'run', rule: 'reproduce' } : { action: 'refuse', rule: heavy ? 'heavy' : 'task' }
-  if (phase) return pure ? { action: 'skip', rule: 'phase' } : { action: 'run', rule: stage === 'production' ? 'phase-mixed' : 'mixed' }
   if (stage === 'production') return { action: 'run', rule: 'final-gate' }
   return pure ? { action: 'skip', rule: 'stage' } : { action: 'run', rule: 'mixed' }
 }
@@ -338,9 +336,7 @@ const undeclared = (stage) => stage === 'undeclared' ? ` ${DECLARE}.` : ''
 export function e2eHint({ stage, tier, rule, found, command }) {
   const what = describeE2e(found), unreadable = found.via === 'name' ? UNREADABLE : ''
   if (rule === 'stage') return `Skipped, not passed: ${staged(stage)} has no automated E2E (${what}). Fix: ${FIX}.${undeclared(stage)}${unreadable}`
-  if (rule === 'phase') return `Skipped, not passed: a phase gate never runs E2E (${what}), at any product stage. Fix: ${stage === 'production' ? TO_CI : FIX}.${undeclared(stage)}${unreadable}`
   if (rule === 'mixed') return `Ran whole: this command mixes E2E (${what}) with other work and cannot be split here, although ${staged(stage)} has no automated E2E. Fix: split E2E out of \`${command}\` — keep the rest in this tier and drop the E2E part (/gusta update).${undeclared(stage)}`
-  if (rule === 'phase-mixed') return `Ran whole, E2E included: this command mixes E2E (${what}) with other work and a phase gate cannot split it. Fix: split E2E out of \`${command}\` and move it to the CI tier (/gusta update).`
   if (rule === 'final-gate') return `E2E (${what}) ran at the final gate, but at product stage production automated E2E belongs to CI: ${TO_CI}. A timeout-only failure of it is not rerun here.`
   if (rule === 'reproduce') return `E2E (${what}) ran as a --heavy reproduction of a failed CI E2E job (product stage production): one run at a time, never to verify a change. E2E belongs to CI.`
   return `Not run: E2E (${what}) is never run at the ${tier} tier, at any product stage — run only the affected unit tests; automated E2E runs in CI only, at product stage production only.${rule === 'heavy' ? ' --heavy reproduces a failed CI E2E job at product stage production only.' : ''} If the ARCH verification decision or plan lists it at this tier, the owner removes it (/gusta update).${undeclared(stage)}${unreadable}`
@@ -361,9 +357,9 @@ export class E2ePolicyError extends SkillPackageError {
 
 // One command under the policy: null when it is not E2E, else the classification with the decision
 // ({ found, stage, tier, command, action, rule }).
-export function judgeE2e(command, { stage, scripts = {}, tier, heavy = false, phase = false }) {
+export function judgeE2e(command, { stage, scripts = {}, tier, heavy = false }) {
   const found = classifyE2e(command, { scripts })
-  return found ? { found, stage, tier, command, ...e2eDecision({ stage, tier, pure: found.pure, heavy, phase }) } : null
+  return found ? { found, stage, tier, command, ...e2eDecision({ stage, tier, pure: found.pure, heavy }) } : null
 }
 
 // The commands a project declares per tier: the plan's checks when ARCH names a plan, else the
