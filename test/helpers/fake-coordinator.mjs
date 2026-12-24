@@ -1,6 +1,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+// Claude's input stays open during its turn (ARCH-13), so a fake reads the first line and not to the end.
+export const claudeLine = `(() => {
+  const fs = require('node:fs'), byte = Buffer.alloc(1), bytes = []
+  while (fs.readSync(0, byte) && byte[0] !== 10) bytes.push(byte[0])
+  return JSON.parse(Buffer.from(bytes).toString()).message.content
+})()`
+export const claudePrompt = `${claudeLine}.find(part => part.type === 'text').text`
+
 export async function fakeCoordinator(root, name, base = process.env) {
   const bin = path.join(root, 'bin')
   await mkdir(bin, { recursive: true })
@@ -22,9 +30,9 @@ if (args[0] === 'auth' || args[0] === 'login') { console.log('private login resp
 if (args[0] === 'models') { console.log('test-agent-high\\tTest Agent (High)'); process.exit(0) }
 if (args[0] === 'conversations') process.exit(0)
 const agy = ${JSON.stringify(name === 'agy')}
-const input = fs.readFileSync(0, 'utf8')
-// agy reads one stream-json user event. Claude reads one when images come inline.
-const inline = !agy && args.includes('--input-format') ? JSON.parse(input.trim()).message.content : null
+// Claude and agy read one stream-json user event. Images come inline for Claude.
+const inline = !agy && args.includes('--input-format') ? ${claudeLine} : null
+const input = inline ? '' : fs.readFileSync(0, 'utf8')
 const prompt = agy ? JSON.parse(input.trim().split('\\n')[0]).message.content : inline ? inline.find(part => part.type === 'text').text : input
 // Images: inline blocks (Claude), --image files (Codex) or paths named in the prompt (agy), as they exist during the turn.
 const images = inline ? inline.filter(part => part.type === 'image').map(part => part.source.media_type + ':' + Buffer.from(part.source.data, 'base64').length) : []
@@ -34,7 +42,8 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, images,
   tool: ${JSON.stringify(name)}, agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS }) + '\\n')
 console.error('private log')
 send({type:'system', text:'private event'})
-const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.' : '답변입니다.'
+const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.'
+  : prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60choices\\nyes\\nno\\n\x60\x60\x60' : '답변입니다.'
 if (agy) {
   const conversation_id = args.includes('--conversation') ? args[args.indexOf('--conversation') + 1] : 'example-conversation'
   // A tool step carries its input and output: neither may reach the chat.
@@ -51,7 +60,7 @@ if (agy) {
 else if (args.includes('--print')) {
   send({type:'stream_event',event:{type:'content_block_start',content_block:{type:'tool_use',name:'Read',input:{file_path:'/private tool input'}}}})
   send({type:'user',message:{content:[{type:'tool_result',content:'private tool output'}]}})
-  send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text:'partial'}}})
+  send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text: prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60cho' : 'partial'}}})
   send({type:'result', subtype:'success', session_id:'example-session',
     result: answer})
 } else {

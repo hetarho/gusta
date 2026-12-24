@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import path from 'node:path'
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { claudePrompt, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { cli, fixture, commit, execute, checkFile } from './helpers/work-fixture.mjs'
 import { globalSettingsFile, readSettings, vibeSettings } from '../src/settings.mjs'
@@ -17,7 +17,9 @@ import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.m
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
-import { chatDecoder, chatFrame } from '../src/chat-frames.mjs'
+import { conversation as terminalChat } from '../src/tui-chat.mjs'
+import { openConversation } from '../src/conversations.mjs'
+import { chatDecoder, chatFrame, hideChoices, showChoices, splitChoices, withNote } from '../src/chat-frames.mjs'
 
 async function project(t) {
   const { root, temporary } = await fixture(t)
@@ -75,6 +77,64 @@ test('the framed editor protocol handles split lines, Unicode, terminal control 
   assert.throws(() => decode('GUSTA1_invalid!\n'))
   assert.throws(() => decode('a'.repeat(1100000)))
   assert.throws(() => chatFrame({ type: 'send', text: 'a'.repeat(900000) }))
+})
+
+const block = (...options) => ['```choices', ...options, '```'].join('\n')
+
+test('a closed choices block at the end becomes options only inside their limits', () => {
+  assert.deepEqual(splitChoices('Go?\n\n' + block('yes', ' no ') + '\n'), { text: 'Go?', choices: ['yes', 'no'] })
+  assert.equal(splitChoices(block(...'abcdef')).choices.length, 6)
+  assert.equal(splitChoices(block('a'.repeat(80), 'b')).choices.length, 2)
+  for (const options of [['a'], [...'abcdefg'], ['a'.repeat(81), 'b'], ['a\tb', 'c'], ['yes', '/approve'], ['yes', '  /approve']]) {
+    assert.deepEqual(splitChoices('Go?\n' + block(...options)), { text: 'Go?\n\n' + options.map(option => '- ' + option.trim()).join('\n') })
+  }
+  for (const text of ['Go?', 'Go?\n```choices\na\nb', 'Go?\n' + block('a', 'b') + '\nmore', 'Go?\n```\na\nb\n```',
+    block('a', 'b') + '\n```js title\ncode\n```']) assert.deepEqual(splitChoices(text), { text })
+  assert.deepEqual(showChoices('Go?\n' + block('a', 'b')), { text: 'Go?\n\n1. a\n2. b' })
+  assert.equal(withNote('Go?\n' + block('a', 'b'), 'Note.'), 'Go?\n\nNote.\n\n' + block('a', 'b'))
+  assert.equal(withNote('Done.', 'Note.'), 'Done.\n\nNote.')
+})
+
+test('a half-written answer never shows the choices block or its start', () => {
+  const answer = 'Go?\n\n' + block('yes', 'no')
+  for (let end = 'Go?\n\n`'.length; end <= answer.length; end++) assert.equal(hideChoices(answer.slice(0, end)), 'Go?', answer.slice(0, end))
+  for (const text of ['Go?', 'Run `x`', '```js\ncode', block('a', 'b') + '\nmore']) assert.equal(hideChoices(text), text)
+})
+
+test('only a client that accepts choices gets them as data, and the saved answer stays raw', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  for (const [accepts, expected] of [[['choices', 'unknown'], { text: 'Go on?', choices: ['yes', 'no'] }], [undefined, { text: 'Go on?\n\n1. yes\n2. no' }]]) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', accepts, conversation: 'new' })
+    t.after(() => session.dispose())
+    const from = events.length
+    await session.receive({ type: 'send', text: 'ask me' })
+    const turn = events.slice(from)
+    const pick = ({ text, choices }) => ({ text, ...(choices ? { choices } : {}) })
+    assert.deepEqual([...new Set(turn.filter(e => e.type === 'progress' && e.text).map(e => e.text))], ['Go on?'])
+    assert.deepEqual(pick(turn.at(-1)), expected)
+    assert.deepEqual(pick(turn.findLast(e => e.type === 'history').messages.at(-1)), expected)
+    await session.receive({ type: 'send', text: 'more' })
+    assert.deepEqual(pick(events.findLast(e => e.type === 'history').messages.at(-3)), expected)
+  }
+  // A new native session reads the options from the raw saved answer.
+  const reopened = await editorChat({ ...setup, env, provider: 'claude' })
+  t.after(() => reopened.dispose())
+  await reopened.receive({ type: 'send', text: 'again' })
+  assert.match((await calls()).at(-1).prompt, /```choices\\nyes\\nno\\n```/)
+
+  // The terminal Chat lists the options, live and from saved history.
+  const thread = await openConversation(root, 'new')
+  const terminal = async () => terminalChat({ t: english => english, language: 'en', redraw() {} },
+    { root, orchestrator: 'claude', env, thread, snapshot: await thread.snapshot(), controls: { rows: () => [] } })
+  const page = await terminal()
+  await page.submit('ask me')
+  for (const { content } of [page, await terminal()]) {
+    assert.match(content, /Go on\?\n\n1\. yes\n2\. no/)
+    assert.doesNotMatch(content, /```/)
+  }
+  assert.match((await thread.snapshot()).messages.at(-1).text, /```choices/)
 })
 
 test('chat is scoped to its working directory, is not recursive and binds each approval to one preview', async t => {
@@ -635,7 +695,6 @@ test('a pasted image reaches each coordinator for that turn only and never with 
     await session.receive({ type: 'send', text: 'and now' })
     const next = (await calls()).at(-1)
     assert.deepEqual([next.images, next.paths], [[], []])
-    if (provider === 'claude') assert.ok(!next.args.includes('--input-format'))
     session.dispose()
   }
   const session = await editorChat({ ...setup, env, provider: 'claude' })
@@ -802,7 +861,7 @@ async function reportingChat(t) {
   await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
 const fs = require('node:fs'), path = require('node:path')
 if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
-const prompt = fs.readFileSync(0, 'utf8')
+const prompt = ${claudePrompt}
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(prompt) + '\\n')
 if (prompt.includes('User: open a run') || prompt.includes('User: open another run')) {
   fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'yammy.json'), JSON.stringify({ tag: prompt.includes('User: open a run') ? 'run01' : 'run02' }))
@@ -814,7 +873,19 @@ if (says('then wait')) setInterval(() => {}, 1000)
 // The turn watcher reads once a second: fail only after it has read the report.
 else if (says('then fail')) setTimeout(() => process.exit(1), 1500)
 else if (says('until released')) setInterval(() => { if (fs.existsSync(${JSON.stringify(path.join(bin, 'release'))})) { answer(); process.exit(0) } }, 20)
-else answer()
+// Reads what is passed to it during the turn, and answers once it has read "last".
+else if (says('read on')) {
+  const seen = event => console.log(JSON.stringify({ ...event, isReplay: true }))
+  seen({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt }] } })
+  const lines = require('node:readline').createInterface({ input: process.stdin })
+  lines.on('line', line => {
+    const event = JSON.parse(line), text = event.message.content[0].text
+    if (text.endsWith('unseen')) return
+    seen(event)
+    if (text.endsWith('crash')) setTimeout(() => process.exit(1), 100)
+    if (text.endsWith('last')) { answer(); lines.close() }
+  })
+} else answer()
 function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: '답변입니다.' })) }
 `, { mode: 0o755 })
   const env = { ...setup.env, PATH: bin + path.delimiter + setup.env.PATH }
@@ -835,8 +906,8 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
     },
     runSummary: async () => { run.summaries++; return summary },
   }
-  async function open(conversation) {
-    const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', conversation, deps })
+  async function open(conversation, options) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', conversation, deps, ...options })
     t.after(() => session.dispose())
     return { ...session, send: text => session.receive({ type: 'send', text }) }
   }
@@ -1195,7 +1266,7 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: true })); process.exit(0) }
 const backup = process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}
-const prompt = fs.readFileSync(0, 'utf8')
+const prompt = ${claudePrompt}
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ backup, resume: args.includes('--resume'), prompt }) + '\\n')
 if (prompt.endsWith('User: limited')) {
   console.log(JSON.stringify({type:'rate_limit_event', rate_limit_info:{status:'rejected',rateLimitType:'five_hour',unifiedWindows:{five_hour:{utilization:1}}}}))
@@ -1211,4 +1282,93 @@ if (prompt.endsWith('User: limited')) {
   const limits = await readLimits(await limitsRuntime(root))
   assert.equal(limits.entries[0].account, 'default')
   assert.equal(limits.usage['claude/default'].percent, 100)
+})
+
+const PASSING = { accepts: ['passed'] }
+const moved = events => events.filter(event => ['passed', 'waiting'].includes(event.type))
+
+test('a message sent during a turn is passed on, marked when read and saved with the answer', async t => {
+  const { events, open, until, prompts } = await reportingChat(t)
+  const session = await open('new', PASSING)
+  const turn = session.send('read on')
+  await until(async () => (await prompts()).length === 1)
+  // Sent together, they still arrive in the order sent.
+  await Promise.all([session.send(' first '), session.send('second\nline')])
+  const [first, second] = moved(events).filter(event => event.text)
+  assert.deepEqual([first, second], [{ type: 'passed', id: first.id, text: 'first' }, { type: 'passed', id: second.id, text: 'second\nline' }])
+  await until(() => events.filter(event => event.read).length === 2)
+  const from = events.length
+  await session.receive({ type: 'withdraw', id: first.id })
+  assert.deepEqual(events.slice(from).filter(event => event.type !== 'progress'), [])
+  await session.receive({ type: 'attach', index: 0, mediaType: 'image/png', data: 'AAAA' })
+  await session.receive({ type: 'send', text: 'look', images: 1 })
+  assert.match(events.at(-1).text, /Images cannot wait/)
+  await session.send('/clear')
+  assert.match(events.at(-1).text, /Commands cannot wait/)
+  await session.send('last')
+  await turn
+  assert.deepEqual(events.filter(event => event.read).map(event => event.id), moved(events).filter(event => event.text).map(event => event.id))
+  assert.ok(moved(events).every(event => event.type === 'passed' && !event.returned))
+  assert.equal((await prompts()).length, 1)
+  assert.equal(events.filter(event => event.type === 'answer').length, 1)
+  const whole = ['read on\n\nfirst\n\nsecond\nline\n\nlast']
+  assert.deepEqual(saved(events), whole)
+  const { conversation } = events.find(event => event.type === 'ready')
+  session.dispose()
+  await open(conversation, PASSING)
+  assert.deepEqual(saved(events), whole)
+})
+
+for (const [how, end] of [['stopped', session => session.receive({ type: 'interrupt' })], ['failed', session => session.send('crash')]]) {
+  test(`unread messages of a ${how} turn wait under their ids, ahead of the others`, async t => {
+    const { events, open, until, prompts } = await reportingChat(t)
+    const session = await open('new', PASSING)
+    const turn = session.send('read on')
+    await until(async () => (await prompts()).length === 1)
+    await session.send('seen')
+    await until(() => events.some(event => event.read))
+    await session.send('unseen')
+    // Too long for this turn, so it waits, and the next one waits behind it.
+    const long = 'x'.repeat(23980)
+    await session.send(long)
+    const [seen, unseen, waits] = moved(events).filter(event => event.text)
+    assert.deepEqual([seen, unseen, waits].map(event => event.type), ['passed', 'passed', 'waiting'])
+    if (how === 'failed') await session.receive({ type: 'withdraw', id: waits.id })
+    else {
+      await session.send('later')
+      assert.deepEqual([events.at(-1).type, events.at(-1).text], ['waiting', 'later'])
+      // Unread messages count: they may come back.
+      await session.send('y'.repeat(20))
+      assert.match(events.at(-1).text, /24,000 characters in total/)
+    }
+    const from = events.length
+    await end(session)
+    await turn
+    const after = events.slice(from).filter(event => event.type !== 'progress')
+    const back = after.findIndex(event => event.returned)
+    assert.deepEqual(after.slice(back, back + 2), [{ type: 'passed', id: unseen.id, returned: true }, { type: 'waiting', id: unseen.id, text: 'unseen' }])
+    // Lines are read in order, so what was sent behind an unread message is unread too.
+    assert.equal(after.filter(event => event.returned).length, how === 'failed' ? 2 : 1)
+    assert.equal(after.filter(event => event.delivered)[0].id, unseen.id)
+    const next = how === 'failed' ? 'unseen\n\ncrash' : ['unseen', long, 'later'].join('\n\n')
+    assert.equal((await prompts()).length, 2)
+    assert.ok((await prompts())[1].endsWith('User: ' + next))
+    // The store clips a long request.
+    assert.equal(saved(events).length, 1)
+    assert.ok(saved(events)[0].startsWith(next.slice(0, 11000)))
+  })
+}
+
+test('a message waits as before when the turn takes none, even for a client that accepts passed', async t => {
+  const { root, events, open, until, prompts, release } = await reportingChat(t)
+  await installSkills({ targetRoot: root, agents: ['claude'] })
+  const session = await open('new', PASSING)
+  const turn = session.send('/gusta-yammy until released')
+  await until(async () => (await prompts()).length === 1)
+  await session.send('meanwhile')
+  assert.deepEqual(moved(events).map(event => [event.type, event.text]), [['waiting', 'meanwhile']])
+  await release()
+  await turn
+  assert.equal((await prompts()).length, 2)
+  assert.ok(moved(events).every(event => event.type === 'waiting'))
 })

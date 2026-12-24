@@ -2,14 +2,51 @@
 
 `gusta hyper` is one always-on server for all your projects, used from your phone. It serves one owner. [한국어](#한국어)
 
-## Set up with one command
+## Install GUSTA and start Hyper
 
-You need a Linux server with systemd, Linux 5.12 or newer and util-linux 2.39 or newer (older ones leave project rooms without the signed-in accounts), and an account on it that has administrator rights, or root. Install Node.js 20 or newer system-wide (not through a per-user version manager) and GUSTA, then start the first run in a terminal. As root, leave out `sudo`:
+Use a Linux server with systemd and a root or administrator account. Project rooms need Linux 5.12+ and util-linux 2.39+ to use your signed-in accounts. Choose **one** of the two paths below.
+
+### Fresh VPS without Node.js or npm
+
+Connect over SSH as `root`, or run `sudo -i` first if you signed in as an administrator. Check `cat /etc/os-release` and paste only the block for your Ubuntu version. If you saw `npm: command not found`, start at the top of that block.
+
+**Ubuntu 26.04 LTS** ships [Node.js 22](https://packages.ubuntu.com/resolute/nodejs) and [npm](https://packages.ubuntu.com/resolute/npm) as separate packages.
 
 ```sh
-sudo npm install -g @haeram/gusta@latest
+apt-get update &&
+apt-get install -y ca-certificates git nodejs npm &&
+node -v && npm -v &&
+npm install -g @haeram/gusta@latest &&
 gusta hyper
 ```
+
+**Ubuntu 24.04 LTS** (amd64 or arm64) ships [Node.js 18](https://packages.ubuntu.com/noble/nodejs). GUSTA needs 20 or newer. Here `mktemp` creates a temporary file for the [NodeSource setup script](https://github.com/nodesource/distributions/blob/master/scripts/deb/setup_24.x). Bash runs it as root to add the repository, then `rm` deletes the script. The NodeSource package includes npm.
+
+```sh
+apt-get update &&
+apt-get install -y ca-certificates curl sudo git &&
+setup=$(mktemp) &&
+curl -fsSL https://deb.nodesource.com/setup_24.x -o "$setup" &&
+bash "$setup" &&
+rm "$setup" &&
+apt-get install -y 'nodejs=24.*' &&
+node -v && npm -v &&
+npm install -g @haeram/gusta@latest &&
+gusta hyper
+```
+
+Both blocks print the Node.js and npm versions before installing GUSTA. If a command fails, the block stops there. Fix the first error before retrying.
+
+### Already have Node.js and npm
+
+On any supported Linux server, check that `node -v` shows 20 or newer and `npm -v` prints a version. Both must be available system-wide. As root, omit `sudo`.
+
+```sh
+sudo npm install -g @haeram/gusta@latest &&
+gusta hyper
+```
+
+### First run
 
 It checks the server, creates two users, installs the agent tool you choose and signs it in. That agent then installs what is still missing, such as Git, the GitHub client (`gh`), the Tailscale client and the container runtime. The server starts and shows a pairing code, with what the agent installed and only the steps of yours that are still open. If a step stops, do what it shows and run `gusta hyper` again. On a running server the same command shows its status.
 
@@ -202,14 +239,51 @@ The hyper settings are global settings of `gusta`: `hyper-bind`, `hyper-port`, `
 
 `gusta hyper`는 모든 프로젝트를 맡아 늘 켜 두고 휴대폰으로 쓰는 서버입니다. 소유자 한 사람만 씁니다.
 
-### 명령 하나로 설정하기
+### GUSTA 설치와 Hyper 시작
 
-systemd가 있는 Linux 서버(Linux 5.12 이상, util-linux 2.39 이상. 더 낮으면 프로젝트 방이 로그인한 계정을 쓸 수 없습니다)와, 관리자 권한이 있는 계정 또는 root가 필요합니다. Node.js 20 이상(사용자별 버전 관리자가 아니라 시스템 전체에)과 GUSTA를 설치한 뒤 터미널에서 첫 실행을 시작합니다. root라면 `sudo`를 뺍니다.
+systemd가 있는 Linux 서버와 root 또는 관리자 계정이 필요합니다. 프로젝트 방에서 로그인한 계정을 쓰려면 Linux 5.12 이상과 util-linux 2.39 이상이 필요합니다. 아래 두 방법 중 **하나만** 실행하세요.
+
+#### Node.js와 npm이 없는 새 VPS
+
+SSH로 `root` 계정에 접속하세요. 관리자 계정으로 접속했다면 먼저 `sudo -i`를 실행하세요. `cat /etc/os-release`로 Ubuntu 버전을 확인하고 해당하는 블록 하나만 붙여 넣으세요. `npm: command not found`가 떴다면 해당 블록의 첫 줄부터 실행하세요.
+
+**Ubuntu 26.04 LTS**에서는 기본 저장소에서 [Node.js 22](https://packages.ubuntu.com/resolute/nodejs)와 [npm](https://packages.ubuntu.com/resolute/npm)을 각각 설치할 수 있습니다.
 
 ```sh
-sudo npm install -g @haeram/gusta@latest
+apt-get update &&
+apt-get install -y ca-certificates git nodejs npm &&
+node -v && npm -v &&
+npm install -g @haeram/gusta@latest &&
 gusta hyper
 ```
+
+**Ubuntu 24.04 LTS**(amd64 또는 arm64)의 기본 패키지는 [Node.js 18](https://packages.ubuntu.com/noble/nodejs)입니다. GUSTA에는 20 이상이 필요합니다. 아래의 `mktemp`는 [NodeSource 설정 스크립트](https://github.com/nodesource/distributions/blob/master/scripts/deb/setup_24.x)를 받을 임시 파일을 만듭니다. `bash`로 이 스크립트를 root 권한으로 실행해 저장소를 추가한 뒤 `rm`으로 스크립트만 지웁니다. NodeSource의 Node.js 24 패키지에는 npm도 들어 있습니다.
+
+```sh
+apt-get update &&
+apt-get install -y ca-certificates curl sudo git &&
+setup=$(mktemp) &&
+curl -fsSL https://deb.nodesource.com/setup_24.x -o "$setup" &&
+bash "$setup" &&
+rm "$setup" &&
+apt-get install -y 'nodejs=24.*' &&
+node -v && npm -v &&
+npm install -g @haeram/gusta@latest &&
+gusta hyper
+```
+
+두 블록 모두 GUSTA 설치 전에 Node.js와 npm 버전을 차례로 출력합니다. 중간에 실패하면 그 단계에서 멈춥니다. 첫 오류를 해결한 뒤 다시 실행하세요.
+
+#### Node.js와 npm이 이미 있는 서버
+
+`node -v`로 Node.js 20 이상인지, `npm -v`로 npm 버전이 나오는지 확인하세요. 둘 다 시스템 전체에 설치되어 있어야 합니다. root라면 `sudo`를 빼세요.
+
+```sh
+sudo npm install -g @haeram/gusta@latest &&
+gusta hyper
+```
+
+#### 첫 실행
 
 서버를 확인하고, 사용자 두 명을 만들고, 고른 에이전트 도구를 설치해 로그인합니다. 그다음에는 그 에이전트가 Git, GitHub 클라이언트(`gh`), Tailscale 클라이언트, 컨테이너 런타임처럼 빠진 것을 설치합니다. 마지막으로 서버가 시작되고, 에이전트가 설치한 것과 아직 남은 소유자의 할 일만 함께 페어링 코드가 나옵니다. 단계가 멈추면 안내대로 한 뒤 `gusta hyper`를 다시 실행하세요. 실행 중인 서버에서는 같은 명령이 상태를 보여 줍니다.
 

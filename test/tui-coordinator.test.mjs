@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { PassThrough } from 'node:stream'
+import { setImmediate as tick } from 'node:timers/promises'
 import test from 'node:test'
 import { addAccount } from '../src/accounts.mjs'
+import { createChat } from '../src/chat.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
@@ -17,11 +21,20 @@ async function conversation(t, options = {}, extra = {}) {
   return calls()
 }
 
+// ARCH-23
+const marking = /^When you ask the user a yes\/no question or one that takes one answer out of 2 to 6, .*language is `choices`.*\n/m
+
 test('a coordinator under the hyper orchestrator learns the preview command once, on its first turn', async t => {
   const line = /^This conversation runs under the hyper orchestrator\..*`gusta hyper preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
   const [first, second] = await conversation(t, {}, { GUSTA_HYPER: '1' })
   assert.match(first.prompt, line)
+  const [told] = first.prompt.match(line)
+  assert.match(told, /new worktree with tracked files only, so it supplies the environment values and API the screen needs\./)
+  assert.match(told, /public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost\./)
+  assert.match(told, /`\/api\/` and `\/local\/` paths are not answered\./)
+  assert.match(told, /binds to 127\.0\.0\.1 on `\$PORT` only\./)
   assert.equal(second.prompt, 'User: two')
+  assert.match(first.prompt, marking)
   const [plain] = await conversation(t)
   const rights = /^This server gives the project no administrator rights\..*`gusta hyper request --kind <containers\|system-package\|network-port\|other> --reason "<why>"`.*exit 75 end the turn\.\n/m
   assert.match(first.prompt, rights)
@@ -38,13 +51,16 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   const [edits] = await conversation(t, { access: 'acceptEdits' })
   assert.doesNotMatch(edits.prompt, named)
   // ARCH-14: both kinds of writing coordinator may change the model choices on the owner's ask.
+  for (const { prompt } of [bypass, edits]) assert.match(prompt, marking)
+  assert.match((await conversation(t, { access: 'plan' }))[0].prompt, marking)
   for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` .*Report the old and new values\./)
 })
 
 test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {
   const allowed = ({ args }) => args[args.indexOf('--allowedTools') + 1]
   const [first] = await conversation(t, { access: 'acceptEdits', instructions: 'Only assign.' })
-  assert.match(first.prompt, /^Only assign\.\n\nRun gusta as node ".*gusta\.mjs"\. .*permission-mode=bypass\.\nUser: one$/)
+  assert.match(first.prompt, /^Only assign\.\n\nRun gusta as node ".*gusta\.mjs"\. .*permission-mode=bypass\.\n.*`choices`.*\nUser: one$/)
+  assert.match(first.prompt, marking)
   assert.match(allowed(first), /^Read,Glob,Grep,Bash\(gusta hyper:\*\),Bash\(node ".*gusta\.mjs" hyper:\*\)$/)
   const [plain] = await conversation(t, { access: 'acceptEdits' })
   assert.equal(allowed(plain), 'Read,Glob,Grep')
@@ -91,4 +107,170 @@ test('a labeled agy account takes every chat turn under its own profile', async 
   assert.equal(turns.length, 2)
   for (const { args } of turns) assert.equal(args[0], `--gemini_dir=${dir}`)
   assert.ok(turns[1].args.includes('--conversation'))
+})
+
+// A chat whose tool process the test plays. `written` holds the text of each line the process got.
+async function played(t, { provider = 'claude', env = {}, ...options } = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const turns = [], progress = []
+  let started = () => {}
+  const spawn = (command, args) => {
+    const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() })
+    let input = ''
+    child.stdin.setEncoding('utf8').on('data', chunk => { input += chunk })
+    const end = code => { child.stdout.end(); child.stderr.end(); child.emit('close', code) }
+    child.kill = () => end(null)
+    const turn = {
+      args, end, closed: () => child.stdin.writableEnded,
+      get written() { return input.trim().split('\n').map(line => JSON.parse(line).message.content[0].text) },
+      send: async event => { child.stdout.write(JSON.stringify(event) + '\n'); await tick(); await tick() },
+      read: (...texts) => turn.send({ type: 'user', isReplay: true, message: { role: 'user', content: texts.map(text => ({ type: 'text', text })) } }),
+      result: (result, extra) => turn.send({ type: 'result', subtype: 'success', session_id: 's1', result, ...extra }),
+    }
+    turns.push(turn)
+    started(turn)
+    return child
+  }
+  const saved = { ...env, PATH: process.env.PATH }
+  const coordinator = cliCoordinator({ root, provider, instructions: 'Role.', language: 'en', env: saved, spawn, progress: text => progress.push(text), ...options })
+  const chat = createChat({ root, provider, env: saved, coordinator, conversation: { context: async () => ({ history: [] }) } })
+  const next = () => new Promise(resolve => { started = resolve })
+  return { chat, turns, progress, next, async start(text, signal = new AbortController().signal) {
+    const running = next(), answer = chat.turn(text, signal)
+    answer.catch(() => {})
+    const turn = await running
+    await tick()
+    return { turn, answer }
+  } }
+}
+
+test('a message passed into a working Claude turn is read there and answered by its one result', async t => {
+  const { chat, start } = await played(t)
+  assert.equal(await chat.pass('early'), false, 'no turn')
+  const { turn, answer } = await start('one')
+  assert.ok(turn.args.includes('--replay-user-messages') && turn.args[turn.args.indexOf('--input-format') + 1] === 'stream-json')
+  await turn.read(turn.written[0])
+  let reads = 0
+  assert.equal(await chat.pass(' and this\n', () => reads++), true)
+  await tick()
+  assert.equal(turn.written[1], 'User: and this')
+  await turn.send({ type: 'user', message: { content: [{ type: 'tool_result', content: 'User: and this' }] } })
+  assert.equal(reads, 0, 'a tool result is no reading')
+  await turn.read('User: and this')
+  assert.equal(reads, 1)
+  assert.equal(turn.closed(), false)
+  await turn.result('both')
+  assert.equal(turn.closed(), true)
+  assert.equal(await chat.pass('late'), false, 'after the last result')
+  turn.end(0)
+  assert.equal(await answer, 'both')
+  assert.equal(chat.history.request, 'one\n\nand this')
+  assert.equal(chat.history.answer, 'both')
+  assert.equal(await chat.pass('later'), false)
+  // The next turn holds nothing of this one.
+  const second = await start('two')
+  await second.turn.result('alone')
+  assert.equal(second.turn.closed(), true, 'a turn without passed messages ends with its result')
+  second.turn.end(0)
+  await second.answer
+  assert.equal(chat.history.request, 'two')
+})
+
+test('messages read after the first result keep the turn open until each has its own', async t => {
+  const { chat, start, progress } = await played(t)
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  const reads = []
+  // The same text twice is two messages.
+  for (const id of [1, 2, 3]) assert.equal(await chat.pass(id === 3 ? 'last' : 'ok', () => reads.push(id)), true)
+  await turn.send({ type: 'stream_event', event: { delta: { type: 'text_delta', text: 'first' } } })
+  await turn.result('first')
+  assert.equal(turn.closed(), false)
+  await turn.read('User: ok')
+  assert.deepEqual(reads, [1])
+  await turn.result('second')
+  assert.equal(turn.closed(), false)
+  // One event that repeats two lines counts for both.
+  await turn.read('User: ok', 'User: last')
+  assert.deepEqual(reads, [1, 2, 3])
+  await turn.send({ type: 'stream_event', event: { delta: { type: 'text_delta', text: 'third' } } })
+  await turn.result('third')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  assert.equal(await answer, 'first\n\nsecond\n\nthird')
+  assert.equal(chat.history.request, 'one\n\nok\n\nok\n\nlast')
+  assert.match(progress.at(-1), /^first\n\n\s*third$/)
+})
+
+test('a message passed before the process takes input follows the prompt, and a held one is refused', async t => {
+  const { chat, turns, next } = await played(t, { env: { OPENAI_API_KEY: 'sample-held-value-123456' } })
+  const running = next(), answer = chat.turn('one', new AbortController().signal)
+  const passed = [chat.pass('first'), chat.pass('my key is sample-held-value-123456'), chat.pass('second'), chat.pass('/status')]
+  assert.equal(turns.length, 0)
+  await assert.rejects(passed[1], { name: 'SkillPackageError' })
+  assert.deepEqual([await passed[0], await passed[2], await passed[3]], [true, true, false])
+  const turn = await running
+  await tick()
+  assert.match(turn.written[0], /User: one$/)
+  assert.deepEqual(turn.written.slice(1), ['User: first', 'User: second'])
+  await assert.rejects(chat.pass('sample-held-value-123456'), { name: 'SkillPackageError' })
+  await turn.read(turn.written[0])
+  await turn.read('User: first')
+  await turn.read('User: second')
+  await turn.result('done')
+  assert.equal(turn.written.length, 3)
+  turn.end(0)
+  await answer
+  assert.equal(chat.history.request, 'one\n\nfirst\n\nsecond')
+})
+
+test('Codex, agy, a Yammy turn and commands take no message', async t => {
+  for (const provider of ['codex', 'agy']) {
+    const { chat, start } = await played(t, { provider })
+    const { turn, answer } = await start('one')
+    assert.equal(turn.closed(), true)
+    assert.equal(await chat.pass('more'), false)
+    turn.end(1)
+    await assert.rejects(answer)
+  }
+  const { chat, start } = await played(t)
+  const { turn, answer } = await start('/gusta-yammy')
+  assert.equal(await chat.pass('more'), false)
+  await turn.result('done')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  await answer
+  assert.equal(chat.history.request, '/gusta-yammy')
+  const command = chat.turn('/config')
+  assert.equal(await chat.pass('more'), false)
+  await command
+  const share = await start('/share what is this')
+  assert.equal(await chat.pass('more'), false)
+  await share.turn.result('settings')
+  share.turn.end(0)
+  assert.equal(await share.answer, 'settings')
+  assert.equal(chat.history, undefined)
+})
+
+test('a stopped or failed turn takes no more messages and reports no reading', async t => {
+  const { chat, start } = await played(t)
+  const controller = new AbortController()
+  const { turn, answer } = await start('one', controller.signal)
+  let reads = 0
+  assert.equal(await chat.pass('more', () => reads++), true)
+  controller.abort()
+  assert.equal(await chat.pass('late'), false)
+  await assert.rejects(answer, { name: 'AbortError' })
+  assert.deepEqual([reads, chat.history, turn.closed()], [0, undefined, true])
+  // One failed result fails the turn, whatever follows it.
+  const failed = await start('two')
+  await failed.turn.read(failed.turn.written[0])
+  await chat.pass('more')
+  await failed.turn.result('limit', { is_error: true })
+  await failed.turn.read('User: more')
+  await failed.turn.result('fine')
+  failed.turn.end(0)
+  await assert.rejects(failed.answer, /could not finish/)
+  assert.equal(chat.history, undefined)
 })

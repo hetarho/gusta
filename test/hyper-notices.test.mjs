@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { claudePrompt } from './helpers/fake-coordinator.mjs'
 import { runState, runSummary } from '../src/chat-yammy.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import * as lobbyModule from '../src/hyper-lobby.mjs'
@@ -185,7 +186,7 @@ function composed(t, { editorChat, resetsAt } = {}) {
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
   execFileSync('git', ['init', '-q', root])
   writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
-const limited = require('node:fs').readFileSync(0, 'utf8').endsWith('User: limited')
+const limited = ${claudePrompt}.endsWith('User: limited')
 console.log(JSON.stringify(limited ? { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: ${resetsAt} } }
   : { type: 'result', subtype: 'error_during_execution', is_error: true, api_error_status: 401, result: 'private detail' }))
 process.exitCode = 1
