@@ -204,6 +204,9 @@
   .chat-actions { @apply flex flex-wrap gap-2; }
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }
+  /* A button that cannot be pressed is faint. The pressed one keeps its full tone while its answer is on the way. */
+  .chat-actions button:disabled:not(.chosen, [aria-busy="true"]) { @apply opacity-45; }
+  .chat-actions button[aria-busy="true"] { @apply opacity-100; }
   .lobby-notices { @apply shrink-0 border-b border-edge; }
   .lobby-notices summary { @apply min-h-(--size-target) cursor-pointer px-3 py-2 text-small; }
   .notice-list { @apply max-h-[50dvh] overflow-y-auto pb-3; }
@@ -241,7 +244,6 @@
   @media (width >= 768px) { .choices { @apply flex-row; } }
   .choices > * { @apply flex min-h-(--size-target) items-center gap-1 rounded-lg border border-edge px-2 py-1 text-left; overflow-wrap: anywhere; }
   .choices button { @apply text-accent; }
-  .choices button:disabled:not(.chosen) { @apply opacity-45; }
   .choices > .chosen { @apply border-accent font-semibold; }
   .preview-row { @apply space-y-1; }
   .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
@@ -113,6 +114,19 @@ it.each([
   await app.emit(server.requests[0]);
   expect(app.cards()[0].querySelector('button, textarea')).toBeNull();
   expect(app.cards()[0].querySelector('[role="status"]')!.textContent).toBe('Allowed. The administrator is working on it.');
+});
+
+it.each(actions)('draws the other answers faint and %s in full while it is on its way', async (name) => {
+  const selector = (tone: string) => readFileSync('src/theme.css', 'utf8')
+    .match(new RegExp(`^ *(\\.chat-actions button\\S.*) \\{ @apply ${tone}; \\}$`, 'm'))![1];
+  app = await open();
+  const drawn = (tone: string) => actions.filter((label) => app.button(label).matches(selector(tone)));
+  expect(drawn('opacity-45')).toEqual([]);
+  app.post.mockImplementationOnce(() => new Promise(() => {}));
+  await app.click(name);
+  expect(drawn('opacity-45')).toEqual(actions.filter((label) => label !== name));
+  // Without it the disabled style of a primary button would make the pressed one faint too.
+  expect(drawn('opacity-100')).toEqual([name]);
 });
 
 it('shows the refusal of the server and lets the owner answer again', async () => {

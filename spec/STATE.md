@@ -69,7 +69,7 @@ gusta-registered: true
 | T216 | Fix review findings of T196 | ARCH | - | todo |
 | T217 | Fix review findings of T197 | ARCH | - | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T221 | Fix review findings of T198 | ARCH | - | todo |
+| T221 | Fix review findings of T198 | ARCH | - | doing@261224.hyui |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

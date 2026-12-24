@@ -3,14 +3,19 @@ import { t, type Language } from '../i18n/strings';
 import { useState } from 'react';
 import { PendingButton } from '../ui/PendingButton';
 
-function ApprovalActions({ lang, id, disabled, decide }: {
-  lang: Language; id: string; disabled: boolean; decide: (id: string, approve: boolean) => Promise<boolean>;
+type Approval = NonNullable<Conversation['approval']>;
+
+function ApprovalActions({ lang, approval, disabled, decide }: {
+  lang: Language; approval: Approval; disabled: boolean; decide: (id: string, approve: boolean) => Promise<boolean>;
 }) {
-  const [pending, setPending] = useState<boolean | null>(null);
+  // Belongs to the approval object it answered: a renewed one can be answered again, even under the same id.
+  const [answer, setAnswer] = useState<{ approval: Approval; choice: boolean } | null>(null);
+  const pending = answer?.approval === approval ? answer.choice : null;
   async function choose(choice: boolean) {
     if (pending !== null) return;
-    setPending(choice);
-    if (!await decide(id, choice)) setPending(null);
+    const given = { approval, choice };
+    setAnswer(given);
+    if (!await decide(approval.id, choice)) setAnswer((current) => current === given ? null : current);
   }
   return <div className="chat-actions">
     <PendingButton lang={lang} className="primary" pending={pending === true} disabled={disabled || pending !== null} onClick={() => void choose(true)}>{t(lang, 'approve')}</PendingButton>
@@ -28,7 +33,7 @@ export function Question({ lang, approval, questions, disabled, decide, fill }: 
         <strong>{t(lang, 'approval')}</strong>
         <p>{[approval.action, approval.work].filter(Boolean).join(' · ')}</p>
         {approval.preview && <p className="approval-preview">{approval.preview}</p>}
-        <ApprovalActions key={approval.id} lang={lang} id={approval.id} disabled={disabled} decide={decide} />
+        <ApprovalActions lang={lang} approval={approval} disabled={disabled} decide={decide} />
       </section>}
       {Array.isArray(questions) ? questions.map(({ text, options }, index) => (
         <section className="chat-card" key={index}>

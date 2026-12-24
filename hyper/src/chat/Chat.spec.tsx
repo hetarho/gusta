@@ -115,6 +115,39 @@ it.each([['Approve', true], ['Decline', false]] as const)('keeps %s pending unti
   });
 });
 
+it.each(['after', 'before'])('takes an answer again when a notice refuses the approval %s the server took it', async (order) => {
+  const app = await mount({ rooms: [{ ...project, state: 'locked', status: '' }] });
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', status: { step: 'Compare options' } });
+    await app.frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Review' } });
+    let taken!: (value: unknown) => void;
+    app.post.mockImplementationOnce(() => new Promise((resolve) => { taken = resolve; }));
+    const buttons = [...app.host.querySelectorAll<HTMLButtonElement>('.chat-card .chat-actions button')]
+      .filter(({ textContent }) => textContent === 'Approve' || textContent === 'Decline');
+    const [approve, decline] = buttons;
+    await act(async () => approve.click());
+    const notice = () => app.frame({ type: 'notice', text: 'Approve after the run ends, or cancel the proposal.' });
+    if (order === 'before') await notice();
+    await act(async () => taken({}));
+    if (order === 'after') {
+      expect(approve.getAttribute('aria-busy')).toBe('true');
+      expect(decline.disabled).toBe(true);
+      await notice();
+    }
+    expect(approve.getAttribute('aria-busy')).toBeNull();
+    expect(buttons.map(({ disabled }) => disabled)).toEqual([false, false]);
+    expect(app.host.textContent).toContain('or cancel the proposal.');
+    await act(async () => decline.click());
+    expect(app.frames()).toEqual([
+      { type: 'decision', id: 'proposal', approve: true }, { type: 'decision', id: 'proposal', approve: false },
+    ]);
+  } finally {
+    await app.unmount();
+  }
+});
+
 it('replaces the composer with the allowed run status fields and posts Stop', async () => {
   await renderApp(async ({ host, store, frame, post }) => {
     await act(async () => store.navigate({ ...project, stream: 'room:sample' }));

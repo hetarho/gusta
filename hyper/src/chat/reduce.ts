@@ -158,7 +158,9 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
         : { ...state, run: undefined, report: frame.summary ?? state.report,
           showRunSummary: Boolean(frame.summary) };
     case 'notice':
-      return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }] };
+      return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }],
+        // The engine can refuse a decision with a notice alone. The renewed proposal takes an answer again.
+        approval: state.approval && { ...state.approval } };
     case 'fatal':
       return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text, waiting: undefined,
         messages: unmarked(state.messages, 'drop'), returned: undefined,
