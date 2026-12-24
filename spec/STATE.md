@@ -60,6 +60,7 @@ gusta-registered: true
 | T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
 | T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
+| T201 | Fix review findings of T190 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -73,5 +74,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T201
 - gusta-implement-task T184
 - gusta-implement-task T179 T182
