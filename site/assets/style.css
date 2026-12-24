@@ -48,6 +48,8 @@
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "D2Coding", monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --bar: 3.5rem;
+  /* Below this the place tabs sit two by two. Media queries cannot read it, so they repeat the value. */
+  --places-narrow: 46rem;
   /* Every work on the wall is this tall. The wall stays low so the page under it can be read, and five of the widest fit in one row (a framed 4:3 work is 1.513 times as wide). */
   --gap: clamp(0.5rem, 2.2vw, 1.9rem);
   --h: clamp(2.6rem, (min(100vw, 72rem) - 2rem - 4 * var(--gap)) / 7.7, min(4.5rem, 13vh));
@@ -1890,56 +1892,160 @@ h2 i {
 
 /* Start */
 
-.screens {
-  max-width: 72rem;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3.5rem 2rem;
+/* The places to start, one at a time. The checked radio picks the tab and its panel, so it works without scripts. */
+.places {
+  position: relative;
+  max-width: 60rem;
+  margin: 3rem auto 0;
 }
 
-@media (min-width: 58rem) {
-  .screens {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.places > input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.places-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+/* --places-narrow */
+@media (min-width: 46rem) {
+  .places-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-.screens li {
-  grid-template-rows: auto auto 1fr auto;
+.places-tabs label {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding: 0.8rem 0.6rem 0.9rem;
+  border: 1px solid var(--rule);
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color 0.25s, box-shadow 0.25s;
 }
 
-.screens h3 {
-  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+.places-tabs label:hover {
+  border-color: var(--gold);
 }
 
-:lang(ko) .screens h3 {
-  font-size: clamp(1.25rem, 1.8vw, 1.45rem);
+.places-tabs .no {
+  color: var(--gold);
+  font: 500 0.75rem/1.6 var(--caps);
 }
 
-.screens .frame {
-  max-width: 34rem;
+.places-tabs b {
+  color: var(--gold-hi);
+  font: 400 1.45rem/1.3 var(--serif);
+}
+
+:lang(ko) .places-tabs b {
+  font: 600 1.15rem/1.5 var(--serif-ko);
+}
+
+.places-tabs .where {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+#place-skills:checked ~ .places-tabs [for="place-skills"],
+#place-vscode:checked ~ .places-tabs [for="place-vscode"],
+#place-terminal:checked ~ .places-tabs [for="place-terminal"],
+#place-hyper:checked ~ .places-tabs [for="place-hyper"] {
+  border-color: var(--gold-hi);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+#place-skills:focus-visible ~ .places-tabs [for="place-skills"],
+#place-vscode:focus-visible ~ .places-tabs [for="place-vscode"],
+#place-terminal:focus-visible ~ .places-tabs [for="place-terminal"],
+#place-hyper:focus-visible ~ .places-tabs [for="place-hyper"] {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 3px;
+}
+
+.place {
+  display: none;
+  justify-items: center;
+  gap: 2rem;
+  padding-top: 2.5rem;
+}
+
+#place-skills:checked ~ .places-panels #cli-skills,
+#place-vscode:checked ~ .places-panels #vscode,
+#place-terminal:checked ~ .places-panels #terminal,
+#place-hyper:checked ~ .places-panels #hyper {
+  display: grid;
+}
+
+.place-work {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.place .frame {
+  display: block;
   border-width: 0.24rem;
   padding: 0.25rem;
   cursor: zoom-in;
 }
 
-.screens .canvas {
+.place .canvas {
   display: block;
   border-width: 0.12rem;
 }
 
-.screens p {
+.place .canvas img {
+  width: 100%;
+  height: auto;
+}
+
+.place-plaque {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  max-width: 34rem;
+}
+
+.place h3 {
+  margin: 0;
+  color: var(--gold);
+  font: 400 2rem/1.15 var(--serif);
+}
+
+:lang(ko) .place h3 {
+  font: 600 1.45rem/1.4 var(--serif-ko);
+  letter-spacing: -0.03em;
+}
+
+.place p {
+  margin: 0;
   text-wrap: balance;
 }
 
-.screens p b {
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: decimal inside;
+}
+
+.steps code {
+  overflow-wrap: anywhere;
+}
+
+.steps b {
   white-space: nowrap;
 }
 
-.screens .ticket .pass {
-  padding-inline: 1.3rem;
-}
-
-.requirements {
-  margin: 2.5rem auto 0;
+.place .needs {
   font-size: 0.9rem;
   color: var(--muted);
 }

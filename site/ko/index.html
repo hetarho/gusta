@@ -225,38 +225,87 @@
         <p class="label" data-reveal>제4전시실 — 시작</p>
         <h2 data-reveal>어디에서 시작할까요?</h2>
         <p class="prose" data-reveal>어디에서 시작하든 하는 일은 같아요. AI가 만들어 보여 주고, 우리는 골라요.</p>
-        <ul class="exhibits screens">
-          <li id="cli-skills" data-reveal>
-            <a class="frame" href="../assets/img/gusta-skills.png?v=2" aria-label="크게 보기 · 다른 CLI에 GUSTA 스킬을 설치하고 호출하는 터미널 안내 화면">
-              <span class="canvas"><img src="../assets/img/gusta-skills.png?v=2" alt="다른 CLI에 GUSTA 스킬을 설치하고 호출하는 터미널 안내 화면" width="1920" height="1080" loading="lazy"></span>
-            </a>
-            <h3>다른 CLI에 스킬로 추가</h3>
-            <p>Claude Code, Codex 등 쓰던 CLI에 스킬을 추가해 바로 써 보세요.</p>
-            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/docs/cli.md#직접-설치하기"><span class="pass">스킬 설치 안내 <span aria-hidden="true">↗</span></span></a>
-          </li>
-          <li id="vscode" data-reveal>
-            <a class="frame" href="../assets/img/gusta-vscode.png?v=2" aria-label="크게 보기 · 작업 목록과 시안 선택 화면을 함께 연 VS Code">
-              <span class="canvas"><img src="../assets/img/gusta-vscode.png?v=2" alt="작업 목록과 시안 선택 화면을 함께 연 VS Code" width="1920" height="1080" loading="lazy"></span>
-            </a>
-            <h3>VS Code 확장</h3>
-            <p>확장에서 CLI를 전역 설치하고 <b>Actions → 새 프로젝트</b>를 선택하세요.</p>
-            <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta"><span class="pass">VS Code에서 설치 <span aria-hidden="true">↗</span></span></a>
-          </li>
-          <li id="terminal" data-reveal>
-            <a class="frame" href="../assets/img/gusta-terminal.png?v=2" aria-label="크게 보기 · 단축키와 작업 현황이 보이는 GUSTA 터미널 홈">
-              <span class="canvas"><img src="../assets/img/gusta-terminal.png?v=2" alt="단축키와 작업 현황이 보이는 GUSTA 터미널 홈" width="1920" height="1080" loading="lazy"></span>
-            </a>
-            <h3>터미널 UI</h3>
-            <p>어느 폴더에서든 <code>gusta</code>를 실행해 도구를 설정하고 프로젝트를 여세요.</p>
-            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.ko.md#터미널에서-여러-도구에-맡기기"><span class="pass">터미널 UI 시작 안내 <span aria-hidden="true">↗</span></span></a>
-          </li>
-          <li id="hyper" data-reveal>
-            <h3>하이퍼 서버</h3>
-            <p>서버에 <code>gusta hyper</code>를 켜 두고 모든 프로젝트를 휴대폰에서 맡기고, 답하고, 승인하고, 멈춰요.</p>
-            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md#한국어"><span class="pass">서버 준비 안내 <span aria-hidden="true">↗</span></span></a>
-          </li>
-        </ul>
-        <p class="requirements">VS Code 1.106 이상 · 터미널과 스킬 설치는 Git, Node.js 20 이상 · 하이퍼는 systemd가 있는 Linux 서버, Git, Node.js 20 이상 · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">원격 연결 안내</a></p>
+        <div class="places" role="group" aria-label="시작하는 곳" data-reveal>
+          <input type="radio" name="place" id="place-skills" checked>
+          <input type="radio" name="place" id="place-vscode">
+          <input type="radio" name="place" id="place-terminal">
+          <input type="radio" name="place" id="place-hyper">
+          <div class="places-tabs">
+            <label for="place-skills"><span class="no">1</span> <b>스킬로 추가</b> <span class="where">쓰던 CLI에</span></label>
+            <label for="place-vscode"><span class="no">2</span> <b>VS Code</b> <span class="where">확장으로</span></label>
+            <label for="place-terminal"><span class="no">3</span> <b>터미널</b> <span class="where">gusta 명령으로</span></label>
+            <label for="place-hyper"><span class="no">4</span> <b>하이퍼</b> <span class="where">내 서버에서</span></label>
+          </div>
+          <div class="places-panels">
+            <section class="place" id="cli-skills">
+              <div class="place-work">
+                <a class="frame" href="../assets/img/gusta-skills.png?v=2" aria-label="크게 보기 · 다른 CLI에 GUSTA 스킬을 설치하고 호출하는 터미널 안내 화면">
+                  <span class="canvas"><img src="../assets/img/gusta-skills.png?v=2" alt="다른 CLI에 GUSTA 스킬을 설치하고 호출하는 터미널 안내 화면" width="1920" height="1080" loading="lazy"></span>
+                </a>
+              </div>
+              <div class="place-plaque">
+                <h3>다른 CLI에 스킬로 추가</h3>
+                <p class="adds">쓰던 도구 그대로</p>
+                <ol class="steps">
+                  <li><code>npm install -g @haeram/gusta@latest</code>로 CLI를 설치해요.</li>
+                  <li>프로젝트에서 <code>gusta install</code>을 실행해요.</li>
+                  <li>새 대화를 <code>/gusta</code>로 시작해요. Codex는 <code>$gusta</code>예요.</li>
+                </ol>
+                <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/docs/cli.md#직접-설치하기"><span class="pass">스킬 설치 안내 <span aria-hidden="true">↗</span></span></a>
+                <p class="needs">Git, Node.js 20 이상</p>
+              </div>
+            </section>
+            <section class="place" id="vscode">
+              <div class="place-work">
+                <a class="frame" href="../assets/img/gusta-vscode.png?v=2" aria-label="크게 보기 · 작업 목록과 시안 선택 화면을 함께 연 VS Code">
+                  <span class="canvas"><img src="../assets/img/gusta-vscode.png?v=2" alt="작업 목록과 시안 선택 화면을 함께 연 VS Code" width="1920" height="1080" loading="lazy"></span>
+                </a>
+              </div>
+              <div class="place-plaque">
+                <h3>VS Code 확장</h3>
+                <p class="adds">화면에서 보고 골라요</p>
+                <ol class="steps">
+                  <li>GUSTA 확장을 설치해요.</li>
+                  <li><b>GUSTA: Install or Update Global CLI</b>를 실행해요.</li>
+                  <li><b>Actions → 새 프로젝트</b>를 선택해요.</li>
+                </ol>
+                <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta"><span class="pass">VS Code에서 설치 <span aria-hidden="true">↗</span></span></a>
+                <p class="needs">VS Code 1.106 이상 · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">원격 연결 안내</a></p>
+              </div>
+            </section>
+            <section class="place" id="terminal">
+              <div class="place-work">
+                <a class="frame" href="../assets/img/gusta-terminal.png?v=2" aria-label="크게 보기 · 단축키와 작업 현황이 보이는 GUSTA 터미널 홈">
+                  <span class="canvas"><img src="../assets/img/gusta-terminal.png?v=2" alt="단축키와 작업 현황이 보이는 GUSTA 터미널 홈" width="1920" height="1080" loading="lazy"></span>
+                </a>
+              </div>
+              <div class="place-plaque">
+                <h3>터미널 UI</h3>
+                <p class="adds">터미널 하나에서 여러 도구에 나눠 맡겨요</p>
+                <ol class="steps">
+                  <li><code>npm install -g @haeram/gusta@latest</code>로 CLI를 설치해요.</li>
+                  <li>어느 폴더에서든 <code>gusta</code>를 실행해요.</li>
+                  <li>도구를 설정하고 프로젝트를 열어요.</li>
+                </ol>
+                <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.ko.md#터미널에서-여러-도구에-맡기기"><span class="pass">터미널 UI 시작 안내 <span aria-hidden="true">↗</span></span></a>
+                <p class="needs">Git, Node.js 20 이상</p>
+              </div>
+            </section>
+            <section class="place" id="hyper">
+              <div class="place-plaque">
+                <h3>하이퍼 서버</h3>
+                <p class="adds">모든 프로젝트를 휴대폰에서 맡겨요</p>
+                <ol class="steps">
+                  <li>서버에서 <code>npm install -g @haeram/gusta@latest</code>를 실행해요.</li>
+                  <li><code>gusta hyper</code>를 실행하고 내 할 일로 나온 단계를 해요.</li>
+                  <li>화면에 나온 코드로 휴대폰을 연결해요.</li>
+                </ol>
+                <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md#한국어"><span class="pass">서버 준비 안내 <span aria-hidden="true">↗</span></span></a>
+                <p class="needs">systemd가 있는 Linux 서버, Node.js 20 이상</p>
+              </div>
+            </section>
+          </div>
+        </div>
         <p class="prose" data-reveal>어디에서 시작하든 하는 말은 둘이에요.</p>
         <div class="skills">
           <article data-reveal>
