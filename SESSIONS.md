@@ -251,4 +251,4 @@ gusta-kind: sessions
 - 261224 T167 done
 - 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
-- 261224 fix hyper rooms: closing cut turns skips a room list frame without data
+- 261224 fix release check: read streamed coordinator input in the account profile fixture; 35 targeted tests passed
