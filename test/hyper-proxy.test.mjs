@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { ARTIFACT, PROXY, configure, ensureProxy, listenAddresses, refresh, remove, waitCertificate } from '../src/hyper-proxy.mjs'
+import { ARTIFACT, EXTERNAL_TOKEN_VARIABLE, PROXY, configure, ensureProxy, listenAddresses, refresh, remove, waitCertificate, writtenAddresses } from '../src/hyper-proxy.mjs'
+import { connectedSites, siteFiles } from '../src/hyper-sites.mjs'
 
 const TOKEN = 'made-up-token-0123456789-0123456789-abcd'
 const MANAGED = '/usr/local/lib/gusta-preview-proxy/caddy'
@@ -21,12 +22,17 @@ const pinned = digest => ({
   assets: Object.fromEntries(Object.entries(BUILDS).map(([arch, content]) => [arch, { name: `proxy-linux-${arch}`, sha256: digest(content) }])),
 })
 const artifact = pinned(sha256)
-const input = { base: 'preview.example.com', previewPort: 18081, tokenFile: TOKEN_FILE }
+const preview = { base: 'preview.example.com', port: 18081, tokenFile: TOKEN_FILE }
+const input = { preview }
+const EXTERNAL_FILE = '/home/gusta/.config/gusta/hyper-external-dns-token'
+const external = { host: 'home.example.net', port: 4603, tokenFile: EXTERNAL_FILE }
+const wait = { name: 'check.preview.example.com' }
 
 // A machine in memory: files by path, the commands sent and what each present binary answers.
 function machine({ binaries = {}, downloaded = GOOD, journal = '', fail, listing = { code: 0, stdout: '' } } = {}) {
   const files = new Map(Object.keys(binaries).map(file => [file, 'owner binary']))
   files.set(TOKEN_FILE, `CF_API_TOKEN=${TOKEN}\n`)
+  files.set(EXTERNAL_FILE, `${EXTERNAL_TOKEN_VARIABLE}=${TOKEN}\n`)
   const answers = { ...binaries }, commands = [], fetched = []
   let clock = 0
   const missing = () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }) }
@@ -256,7 +262,13 @@ test('a refresh that fails puts the previous text back and keeps the proxy enabl
 })
 
 test('values that could add another site or upstream are refused before anything is written', async () => {
-  for (const bad of [{ base: 'a.example.com {\n}\nb.example.com' }, { base: 'example.com, *.example.net' }, { previewPort: '18081 127.0.0.1:4600' }, { previewPort: 0 }, { tokenFile: '/x\nUser=root' }, { bind: ['127.0.0.1', '::1]\n}'] }, { bind: ['example.com'] }]) {
+  const broken = [{ port: '18081 127.0.0.1:4600' }, { port: 0 }, { tokenFile: '/x\nUser=root' }]
+  const names = ['a.example.com {\n}\nb.example.com', 'example.com, *.example.net']
+  for (const bad of [
+    ...[...names.map(base => ({ base })), ...broken].map(change => ({ preview: { ...preview, ...change } })),
+    ...[...names.map(host => ({ host })), ...broken].map(change => ({ external: { ...external, ...change } })),
+    { preview: undefined }, { bind: ['127.0.0.1', '::1]\n}'] }, { bind: ['example.com'] },
+  ]) {
     const m = machine({ binaries: { [OWNER]: GOOD } })
     assert.equal((await configure({ ...input, ...bad }, m.deps)).ok, false)
     assert.deepEqual(m.changes(), [])
@@ -270,7 +282,7 @@ test('the token stays in its file: no configuration, unit, command or reason car
   assert.equal(refused.ok, false)
   assert.match(refused.reason, /appears invalid/)
   assert.equal(m.changes().at(-1), 'sudo -n systemctl disable --now gusta-preview-proxy.service')
-  const late = await waitCertificate(input, { ...m.deps, probe: async () => false })
+  const late = await waitCertificate(wait, { ...m.deps, probe: async () => false })
   for (const text of [m.files.get(CONFIG), m.files.get(UNIT), ...m.commands, refused.reason, late.reason]) assert.equal(text.includes(TOKEN), false)
   assert.match(m.files.get(UNIT), /^LogFilterPatterns=~API token$/m)
   assert.equal(m.files.get(TOKEN_FILE), `CF_API_TOKEN=${TOKEN}\n`)
@@ -298,13 +310,13 @@ test('the certificate wait ends with the probe or with the last error line at th
   assert.deepEqual(PROXY, { certificateMs: 300_000, pollMs: 3000 })
   const m = machine({ journal: '{"level":"error","msg":"first"}\n{"level":"error","msg":"last"}\n{"level":"info","msg":"retrying"}\n' })
   const names = []
-  const ready = await waitCertificate(input, { ...m.deps, probe: async ({ servername }) => names.push(servername) === 3 })
+  const ready = await waitCertificate(wait, { ...m.deps, probe: async ({ servername }) => names.push(servername) === 3 })
   assert.deepEqual(ready, { ok: true })
   assert.deepEqual(names, Array(3).fill('check.preview.example.com'))
   assert.equal(m.deps.now(), 2 * PROXY.pollMs)
 
   const start = m.deps.now()
-  assert.deepEqual(await waitCertificate(input, { ...m.deps, probe: async () => false }), { ok: false, reason: '{"level":"error","msg":"last"}' })
+  assert.deepEqual(await waitCertificate(wait, { ...m.deps, probe: async () => false }), { ok: false, reason: '{"level":"error","msg":"last"}' })
   assert.equal(m.deps.now() - start, PROXY.certificateMs)
 })
 
@@ -313,7 +325,7 @@ async function failures(options) {
   const m = machine({ binaries: { [OWNER]: GOOD }, ...options, fail: line => line.startsWith('systemctl restart') })
   const started = await configure(input, m.deps)
   assert.equal(m.changes().at(-1), 'sudo -n systemctl disable --now gusta-preview-proxy.service')
-  const waited = await waitCertificate(input, { ...m.deps, probe: async () => false })
+  const waited = await waitCertificate(wait, { ...m.deps, probe: async () => false })
   return { m, answers: [started, waited] }
 }
 const listed = lines => ({ code: 0, stdout: lines.map(line => `${line}\n`).join('') })
@@ -330,7 +342,7 @@ test('a port in use is named with its listening addresses, with the program wher
   const reason = 'Port 443 is already in use on this server: 100.101.102.103%tailscale0:443, [fd7a:115c:a1e0::1]%tailscale0:443, 203.0.113.7:443 (web-server), *:443. Connect the domain again once the port is free.'
   assert.deepEqual(answers, Array(2).fill({ ok: false, inUse: true, reason }))
 
-  const korean = await waitCertificate(input, { ...machine({ journal: IN_USE_LINE.replace('tcp', 'udp'), listing }).deps, language: 'ko', probe: async () => false })
+  const korean = await waitCertificate(wait, { ...machine({ journal: IN_USE_LINE.replace('tcp', 'udp'), listing }).deps, language: 'ko', probe: async () => false })
   assert.match(korean.reason, /443 포트를 이미 사용 중입니다: 100\.101/)
 
   const other = listed([row('text:443'), row('999.1.1.1:443'), row('203.0.113.7:8443'), 'unexpected output', ...Array.from({ length: 8 }, (_, n) => row(`10.0.0.${n}:443`))])
@@ -368,13 +380,125 @@ test('remove stops the site and deletes only what this module wrote', async () =
   m.files.set(OWNER, 'owner binary')
   m.files.set('/etc/caddy/Caddyfile', 'owner site')
   const before = m.changes().length
-  assert.deepEqual(await remove(m.deps), { ok: true })
+  assert.deepEqual(await remove({}, m.deps), { ok: true })
   assert.equal(m.changes()[before], 'sudo -n systemctl disable --now gusta-preview-proxy.service')
-  assert.deepEqual([...m.files.keys()].sort(), [TOKEN_FILE, OWNER, '/etc/caddy/Caddyfile'].sort())
-  assert.deepEqual(await remove(m.deps), { ok: true })
+  assert.deepEqual([...m.files.keys()].sort(), [TOKEN_FILE, EXTERNAL_FILE, OWNER, '/etc/caddy/Caddyfile'].sort())
+  assert.deepEqual(await remove({}, m.deps), { ok: true })
 
   const stuck = machine({ binaries: { [OWNER]: GOOD }, fail: line => line.startsWith('systemctl disable') })
   await configure(input, stuck.deps)
-  assert.equal((await remove(stuck.deps)).ok, false)
+  assert.equal((await remove({}, stuck.deps)).ok, false)
   assert.ok(stuck.files.has(UNIT))
+})
+
+const block = (address, variable, port) => `
+${address} {
+    tls {
+        dns cloudflare {env.${variable}}
+    }
+    reverse_proxy 127.0.0.1:${port}
+}
+`
+const HEAD = `{
+    admin off
+    auto_https disable_redirects
+}
+`
+const PREVIEW_BLOCK = block('*.preview.example.com', 'CF_API_TOKEN', 18081)
+const EXTERNAL_BLOCK = block('home.example.net', EXTERNAL_TOKEN_VARIABLE, 4603)
+const configured = async (sites, options) => {
+  const m = machine({ binaries: { [OWNER]: GOOD }, ...options })
+  assert.equal((await configure(sites, m.deps)).ok, true)
+  return m
+}
+const guards = m => m.files.get(UNIT).split('\n').filter(line => line.startsWith('ExecStartPre='))
+const envFiles = m => [...m.files.get(UNIT).matchAll(/--envfile "([^"]+)"/g)].map(([, file]) => file)
+
+test('each connected site has its own block, token variable and checked env file', async () => {
+  assert.notEqual(EXTERNAL_TOKEN_VARIABLE, 'CF_API_TOKEN')
+  for (const [sites, text, files] of [
+    [{ preview }, HEAD + PREVIEW_BLOCK, [TOKEN_FILE]],
+    [{ external }, HEAD + EXTERNAL_BLOCK, [EXTERNAL_FILE]],
+    [{ external, preview }, HEAD + PREVIEW_BLOCK + EXTERNAL_BLOCK, [TOKEN_FILE, EXTERNAL_FILE]],
+  ]) {
+    const m = await configured(sites)
+    assert.equal(m.files.get(CONFIG), text)
+    assert.deepEqual(envFiles(m), files)
+    const lines = guards(m)
+    assert.equal(lines.length, files.length)
+    for (const [n, file] of files.entries()) {
+      const variable = file === TOKEN_FILE ? 'CF_API_TOKEN' : EXTERNAL_TOKEN_VARIABLE
+      assert.ok(lines[n].startsWith(`ExecStartPre=grep "-Eqsx" "${variable}=(`) && lines[n].endsWith(` "${file}"`), lines[n])
+    }
+  }
+  // A token under the other site's variable is not this site's token.
+  const m = machine({ binaries: { [OWNER]: GOOD } })
+  m.files.set(EXTERNAL_FILE, `CF_API_TOKEN=${TOKEN}\n`)
+  const refused = await configure({ preview, external }, m.deps)
+  assert.match(refused.reason, /home\.example\.net/)
+  assert.deepEqual(m.changes(), [])
+})
+
+test('removing one site goes on with the other and keeps the binary; the last one removes the proxy', async () => {
+  for (const [left, text, file] of [[{ external }, EXTERNAL_BLOCK, EXTERNAL_FILE], [{ preview }, PREVIEW_BLOCK, TOKEN_FILE]]) {
+    const m = await configured({ preview, external })
+    m.commands.length = 0
+    assert.deepEqual(await remove({ ...left, bind: worked([]) }, m.deps), { ok: true })
+    assert.equal(m.files.get(CONFIG), HEAD + text)
+    assert.deepEqual(envFiles(m), [file])
+    assert.deepEqual(systemctl(m), APPLIED)
+    assert.equal(m.commands.some(line => /^sudo -n rm/.test(line)), false)
+    assert.deepEqual(await remove({ bind: () => assert.fail('asked') }, m.deps), { ok: true })
+    assert.deepEqual([m.files.has(CONFIG), m.files.has(UNIT)], [false, false])
+    // The certificate store.
+    assert.equal(m.commands.some(line => line.includes('/var/lib/')), false)
+  }
+})
+
+test('removing a site never widens the proxy to every address', async () => {
+  const bound = ['127.0.0.1', '::1', '203.0.113.7']
+  const cases = [
+    [{ bind: worked([]) }, bound],
+    [{ bind: worked([]), written: ['127.0.0.1'] }, ['127.0.0.1']],
+    [{ bind: worked(['127.0.0.1', '203.0.113.8']), written: bound }, ['127.0.0.1', '203.0.113.8']],
+  ]
+  for (const [how, expected] of cases) {
+    const m = await configured({ preview, external, bind: bound })
+    assert.deepEqual(await writtenAddresses(m.deps), bound)
+    assert.equal((await remove({ external, ...how }, m.deps)).ok, true)
+    assert.deepEqual(await writtenAddresses(m.deps), expected)
+  }
+  assert.deepEqual(await writtenAddresses((await configured({ external })).deps), [])
+  assert.equal(await writtenAddresses(machine().deps), null)
+})
+
+test('one refresh covers both sites', async () => {
+  const m = await configured({ preview, external, bind: ['127.0.0.1'] })
+  m.commands.length = 0
+  assert.deepEqual(await refresh({ preview, external, bind: worked(['127.0.0.1']) }, m.deps), { ok: true, changed: false })
+  assert.deepEqual(m.commands, [])
+  assert.deepEqual(await refresh({ preview, external, bind: worked(['127.0.0.1', '203.0.113.7']) }, m.deps), { ok: true, changed: true })
+  assert.deepEqual(systemctl(m), APPLIED)
+  const text = m.files.get(CONFIG)
+  assert.ok(text.includes('default_bind 127.0.0.1 203.0.113.7\n') && text.endsWith(PREVIEW_BLOCK + EXTERNAL_BLOCK), text)
+})
+
+test('a site is connected with its setting and its own token file, not with a name set by hand', async () => {
+  const env = { XDG_STATE_HOME: '/state' }
+  const paths = siteFiles(env)
+  const token = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com"}\n' }
+  const externalToken = { [paths.externalToken]: `${EXTERNAL_TOKEN_VARIABLE}=${TOKEN}\n` }
+  const sites = (base, host, files) => connectedSites({ env, settings: { 'hyper-preview-port': '4602', 'hyper-external-port': '4603' } }, {
+    readSettings: async () => ({ 'hyper-preview-base': base, 'hyper-external-host': host }),
+    fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
+  })
+  const both = {
+    preview: { base: 'preview.example.com', port: 4602, tokenFile: paths.previewToken },
+    external: { host: 'home.example.net', port: 4603, tokenFile: paths.externalToken },
+  }
+  assert.deepEqual(await sites('Preview.example.com', 'Home.example.net', { ...token, ...externalToken }), both)
+  assert.deepEqual(await sites('preview.example.com', 'home.example.net', token), { preview: both.preview })
+  assert.deepEqual(await sites('-', '-', { ...token, ...externalToken }), {})
+  assert.deepEqual(await sites('preview.example.com', 'home.example.net', {}), {})
+  assert.deepEqual(await sites('old.example.org', 'home.example.net', { ...token, ...externalToken }), { external: both.external })
 })

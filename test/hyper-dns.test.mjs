@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DNS_PROVIDERS, checkToken, putWildcard, removeWildcard } from '../src/hyper-dns.mjs'
+import { DNS_PROVIDERS, checkToken, putRecord, putWildcard, removeRecord, removeWildcard } from '../src/hyper-dns.mjs'
 
 const TOKEN = 'made-up-token-0123456789'
 const API = DNS_PROVIDERS.cloudflare.api
@@ -181,4 +181,38 @@ test('a permission error on the records says how to limit the token', async () =
   assert.deepEqual(await putWildcard({ token: TOKEN, zone, base, addresses: ['192.0.2.1'] }, write.deps), { ok: false, reason: many })
   const read = fake({ on: () => refuse(403, 10000) })
   assert.deepEqual(await removeWildcard({ token: TOKEN, zone, base }, read.deps), { ok: false, reason: many })
+})
+
+test('one exact name keeps the token check, mark and conflict rule of the wildcard', async () => {
+  // Below the zone and the zone itself.
+  for (const host of ['home.example.com', 'example.com']) {
+    const own = (id, content) => mine(id, 'A', content, { name: host })
+    const wildcard = mine('w', 'A', '192.0.2.1', { name: `*.${host}` })
+    const input = { token: TOKEN, zone, host: `${host.toUpperCase()}.` }
+    assert.deepEqual(await checkToken({ token: TOKEN, base: host }, fake().deps), { ok: true, zone })
+
+    const made = fake({ records: [wildcard] })
+    assert.deepEqual(await putRecord({ ...input, addresses: ['192.0.2.1'] }, made.deps), { ok: true })
+    assert.deepEqual(made.writes().map(({ method, body }) => [method, body]), [['POST', { type: 'A', name: host, content: '192.0.2.1', proxied: false, ttl: 1, comment: MARK }]])
+
+    const changed = fake({ records: [own('a', '192.0.2.1'), own('b', '192.0.2.3'), wildcard] })
+    assert.deepEqual(await putRecord({ ...input, addresses: ['192.0.2.2'] }, changed.deps), { ok: true })
+    assert.deepEqual(sentTo(changed.writes), ['PATCH /a', 'DELETE /b'])
+
+    const hand = { id: 'hand', type: 'CNAME', name: host, content: 'x' }
+    const taken = fake({ records: [hand] })
+    const refused = await putRecord({ ...input, addresses: ['192.0.2.1'] }, taken.deps)
+    assert.equal(refused.ok, false)
+    assert.ok(refused.reason.includes(`A record for ${host} that GUSTA did not make`), refused.reason)
+    assert.deepEqual(taken.writes(), [])
+
+    const removed = fake({ records: [own('a', '192.0.2.1'), wildcard, hand] })
+    const result = await removeRecord(input, removed.deps)
+    assert.ok(result.ok && result.conflict.includes(host))
+    assert.deepEqual(sentTo(removed.writes), ['DELETE /a'])
+  }
+  const outside = await putRecord({ token: TOKEN, zone, host: 'home.example.org', addresses: ['192.0.2.1'] }, fake().deps)
+  assert.match(outside.reason, /outside the zone/)
+  const readOnly = fake({ on: request => request.method === 'POST' && refuse(403, 10000) })
+  assert.match((await putRecord({ token: TOKEN, zone, host: 'home.example.com', addresses: ['192.0.2.1'] }, readOnly.deps)).reason, /Edit zone DNS/)
 })

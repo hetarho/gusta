@@ -46,7 +46,6 @@ gusta-registered: true
 | T148 | Web client: upgrade progress says the move waits for the lobby's answer | HYPER | T147 | todo |
 | T151 | Hyper server: a room marked external gets no always-allowed answer | HYPER ARCH | - | todo |
 | T152 | Hyper server: the external listener | HYPER ARCH | T149 T150 T151 | todo |
-| T153 | Hyper server: the proxy serves the preview base and the external host name as two sites | HYPER ARCH | - | todo |
 | T154 | Hyper server: connecting and disconnecting the external host name | HYPER ARCH | T152 T153 | todo |
 | T155 | Web client: the external access section on a trusted device | HYPER ARCH | T149 | todo |
 | T156 | Web client: connecting the external host name in Settings | HYPER ARCH | T154 T155 | todo |
@@ -67,6 +66,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T153
+- gusta-implement-task T155
 - gusta-implement-task T151
 - gusta-implement-task T146

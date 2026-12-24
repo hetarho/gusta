@@ -3,7 +3,8 @@
 // Events on stream `system`, kind `domain`: {action: 'connect' | 'disconnect', step, state, reason?, ownerOnly?}
 // with state `started`, `done` or `failed`. `ownerOnly` is what only the owner can do, outside this server.
 // That of a `done` step counts only if the run succeeds: a `failed` step says all the owner is to do.
-// A start with a connected domain writes the proxy's listening addresses again if they changed. It says nothing
+// The proxy also serves a connected external host name: every change here keeps that site.
+// A start with a connected domain or external host name writes the proxy's listening addresses again if they changed. It says nothing
 // unless it fails: kind `domain-refresh`, {action: 'refresh', step: 'proxy', state: 'failed', reason}.
 // The DNS token goes to its own file and to the DNS module, nowhere else.
 import { randomUUID } from 'node:crypto'
@@ -15,11 +16,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './hyper-cli.mjs'
-import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
+import { CONTRACT } from './hyper-contract.mjs'
 import { checkToken, DNS_PROVIDERS, putWildcard, removeWildcard } from './hyper-dns.mjs'
 import { networkAddresses } from './hyper-network.mjs'
-import { configure, ensureProxy, listenAddresses, refresh, remove, TOKEN_VARIABLE, waitCertificate } from './hyper-proxy.mjs'
-import { machineFile } from './project-registry.mjs'
+import { configure, ensureProxy, listenAddresses, refresh, remove, TOKEN_VARIABLE, waitCertificate, writtenAddresses } from './hyper-proxy.mjs'
+import { connectedSites, siteFiles, tokenIn } from './hyper-sites.mjs'
 import { effectiveSettings, readGlobalSettings, SETTINGS, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -50,16 +51,15 @@ const globalBase = {
   },
 }
 
-const DEFAULTS = { fs: nodeFs, settings: globalBase, networkInterfaces, networkAddresses, publicAddresses, checkToken, putWildcard, removeWildcard, ensureProxy, configure, refresh, waitCertificate, remove }
+const DEFAULTS = { fs: nodeFs, settings: globalBase, networkInterfaces, networkAddresses, publicAddresses, checkToken, putWildcard, removeWildcard, ensureProxy, configure, refresh, waitCertificate, remove, writtenAddresses, connectedSites }
 
 /** @param {import('./hyper-contract.mjs').HyperContext} context */
-export function create({ env, journal, services, deps: injected }) {
+export function create({ env, settings: started, journal, services, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.domain }
   const { fs, settings } = deps
-  const tokenFile = machineFile('hyper-dns-token')
-  // {base, zone} of the connection the token file belongs to. It stays while something is left to undo.
-  const savedFile = path.join(hyperStateDir(env), 'domain.json')
+  // The saved file stays while something is left to undo.
+  const { previewToken: tokenFile, previewSaved: savedFile } = siteFiles(env)
   const stopping = new AbortController()
   let busy = null // 'connect' or 'disconnect'
   let running = Promise.resolve()
@@ -82,7 +82,7 @@ export function create({ env, journal, services, deps: injected }) {
   async function stored() {
     const [base, savedText, tokenText] = await Promise.all([settings.read(), read(savedFile), read(tokenFile)])
     const saved = savedText && JSON.parse(savedText)
-    const token = tokenText?.match(new RegExp(`^${TOKEN_VARIABLE}=(.+)$`, 'm'))?.[1] ?? null
+    const token = tokenIn(tokenText, TOKEN_VARIABLE)
     let state = base === '-' ? 'none' : 'manual'
     if (saved && base === saved.base) state = token ? 'connected' : 'failed'
     else if (saved && base === '-') state = 'failed'
@@ -133,16 +133,24 @@ export function create({ env, journal, services, deps: injected }) {
   }
 
   const listening = async interfaces => listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
+  const previewSite = base => ({ base, port: services.previews.port, tokenFile })
+  // {external} while an external host name is connected, else {}.
+  const otherSite = async () => {
+    const { external } = await deps.connectedSites({ env, settings: started })
+    return external ? { external } : {}
+  }
+  // `written` is what the proxy listened on before a connection that is being undone.
+  const removeSite = async (outside, written) =>
+    deps.remove({ ...await otherSite(), bind: () => listening(deps.networkInterfaces()), written }, outside)
 
   // The server's addresses can change, or it can join the private network, after a domain was connected.
   async function runRefresh() {
     const outside = { language: await readUiLanguage() }
     const { ok, reason } = await attempt(async () => {
       const { saved, state } = await stored()
-      if (state !== 'connected') return
-      return deps.refresh({
-        base: saved.base, previewPort: services.previews.port, tokenFile, bind: () => listening(deps.networkInterfaces()),
-      }, outside)
+      const sites = { ...(state === 'connected' && { preview: previewSite(saved.base) }), ...await otherSite() }
+      if (!Object.keys(sites).length) return
+      return deps.refresh({ ...sites, bind: () => listening(deps.networkInterfaces()) }, outside)
     }, translator(outside.language))
     // Not kind `domain`: the web client would show the connected domain as failed.
     if (!ok) journal.append('system', 'domain-refresh', { action: 'refresh', step: 'proxy', state: 'failed', reason })
@@ -154,6 +162,7 @@ export function create({ env, journal, services, deps: injected }) {
     let interfaces
     let addresses
     let zone
+    let written
     let stage = 0 // 1 = the record may exist, 2 = the proxy's site too
     const plan = {
       async token() {
@@ -179,11 +188,13 @@ export function create({ env, journal, services, deps: injected }) {
       async proxy() {
         const installed = await deps.ensureProxy(outside)
         if (!installed.ok) return installed
+        const other = await otherSite()
+        if (other.external) written = await deps.writtenAddresses(outside)
         stage = 2
         const bind = await listening(interfaces)
-        return deps.configure({ base, previewPort: services.previews.port, tokenFile, bind }, outside)
+        return deps.configure({ preview: previewSite(base), ...other, bind }, outside)
       },
-      certificate: () => deps.waitCertificate({ base }, abortable),
+      certificate: () => deps.waitCertificate({ name: `check.${base}` }, abortable),
       async base() {
         await settings.write(base)
         try { await services.previews.rebase(base) } catch (error) { await settings.write(before.base); throw error }
@@ -199,7 +210,7 @@ export function create({ env, journal, services, deps: injected }) {
         report({ action: 'connect', step, state: 'done', ...(ownerOnly && { ownerOnly }) })
         continue
       }
-      const left = stage ? await undo({ token, saved: { base, zone } }, stage, t, outside) : []
+      const left = stage ? await undo({ token, saved: { base, zone } }, { stage, written }, t, outside) : []
       failed = true
       report({ action: 'connect', step, state: 'failed', reason: [reason, ...left].join(' '), ...(ownerOnly && { ownerOnly }) })
       return
@@ -207,8 +218,8 @@ export function create({ env, journal, services, deps: injected }) {
   }
 
   // Returns what could not be undone, in words.
-  async function undo(connection, stage, t, outside) {
-    const proxy = stage === 2 ? await attempt(() => deps.remove(outside), t) : { ok: true }
+  async function undo(connection, { stage, written }, t, outside) {
+    const proxy = stage === 2 ? await attempt(() => removeSite(outside, written), t) : { ok: true }
     const record = await removeRecord(connection, t, outside)
     const files = await attempt(() => forget(proxy.ok), t)
     return [proxy, record, files].filter(({ ok }) => !ok).map(({ reason }) => reason)
@@ -228,7 +239,7 @@ export function create({ env, journal, services, deps: injected }) {
         try { await settings.write('-') } finally { await services.previews.rebase('-') }
       } }),
       ...(before.token && { record: () => removeRecord(before, t, outside) }),
-      proxy: () => deps.remove(outside),
+      proxy: () => removeSite(outside),
       token: () => forget(!left),
     }
     for (const [step, work] of Object.entries(plan)) {
