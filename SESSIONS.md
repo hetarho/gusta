@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T17:12Z | T248 | gusta-session-start-gateflow-79bae76b | 9721421b0e22 | 31bfeac155b0639d35e2e353 |
-| hypsess | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T17:05Z | T262 | gusta-session-start-hypsess-731b15a1 | 417528e1956d | 28a4dbe4b574e504c0885a14 |
+| hypsess | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T17:12Z | - | gusta-session-start-hypsess-731b15a1 | 62b5e3ccd4cd | 28a4dbe4b574e504c0885a14 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -438,8 +438,10 @@ gusta-kind: sessions
 | T319 | gateflow | gusta-session-start-gateflow-79bae76b | 1c7c5dfc3582 | 2026-12-24T17:04Z |
 | T330 | hypsess | gusta-session-start-hypsess-731b15a1 | d7260d021cef | 2026-12-24T17:05Z |
 | T267 | gateflow | gusta-session-start-gateflow-79bae76b | 6193a4abfb26 | 2026-12-24T17:08Z |
+| T262 | hypsess | gusta-session-start-hypsess-731b15a1 | 62b5e3ccd4cd | 2026-12-24T17:12Z |
 
 ## log
+- 261224 T262 done
 - 261224 T267 done
 - 261224 T330 done
 - 261224 T319 done
@@ -459,4 +461,3 @@ gusta-kind: sessions
 - 261224 gusta-create-task T317 T318 T319: split T246 remaining claim removal and preserve planning-fence coverage
 - 261224 sketch room-progress-and-tool-choice start
 - 261224 T257 done
-- 261224 T245 done
