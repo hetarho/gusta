@@ -328,6 +328,7 @@ gusta-kind: sessions
 - 261224 decided T243: T243 ARCH-30: when a failed closing gives up. Chosen: the gate is also freed at once when the run has no unit left, was stopped by the owner, or its repair is parked (alternative: hold the gate until its deadline), and the closing reserve now counts the full check twice, for the check after one repair (alternative: once, which leaves a repair no room).
 - 261224 suggest T307: test/hyper-e2e.test.mjs inherits the project channel of the session that runs it (GUSTA_HYPER_PROJECT_TOKEN and GUSTA_HYPER_CONTROL), so inside a project session its preview test announces a fake preview to the running hyper server. Suggestion: clear these variables in machine() of the test and give the account tests a stand-in sign-in place.
 - 261224 decided T308: T243 리뷰가 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 소스와 테스트 diff 전체를 직접 검토하고 바뀐 테스트 파일 5개(140개 통과)를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T243은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
+- 261224 decided T310: T309 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 바뀐 테스트가 잘못된 재개를 실제로 잡는지 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T307과 T309는 다른 도구의 리뷰를 받지 못했다. T307 → T309 → T310으로 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 
 ## unlanded
 | id | tag | branch | commit | at |
