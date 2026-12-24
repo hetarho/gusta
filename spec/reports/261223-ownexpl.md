@@ -2,11 +2,20 @@
 gusta-kind: report
 ---
 # REPORT 261223-ownexpl
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-23T02:29:23.390Z | to:2026-12-23T03:30:18.475Z | push:-
 
 ## done
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (029175c7cbf7)
 - task T054: continue · claude/sonnet@high → codex/gpt-6.1-terra@high (5cf244b3237c)
+- planning T054: parked · claude/sonnet@high → codex/gpt-6.1-terra@high (6646015bb8e9)
+- task T055: completed · claude/sonnet@high → codex/gpt-6.1-terra@high (3ec329a5084a)
+- task T066: completed · claude/opus@high → codex/gpt-6.1-terra@ultra (29ff69174644)
+- task T076: completed · claude/sonnet@high → codex/gpt-6.1-terra@high (602180b97353)
+- task T081: completed · claude/opus@medium → codex/gpt-6.1-terra@max (0b82c328b72a)
+- task T054: completed · claude/sonnet@high (98a91d9ae3a2)
+- task T101: completed · claude/sonnet@high (39884229679c)
+- task T102: completed · claude/sonnet@high (f0e856ffc825)
+- task T067: completed · claude/opus@medium (e4b4371cdfb3)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -55,10 +64,26 @@ gusta-kind: report
 - 261223 decided T063 T062 T080: 새 경로 때문에 touches 밖 test/hyper-server.test.mjs 한 건이 실패하고, 설정 화면의 새 동작을 App.tsx 밖에서 setLanguage prop에 실어 넘김 → T063 touches에 그 테스트와 hyper/src/App.tsx를 더하고, T062·T080 touches에도 App.tsx를 더해 화면 동작을 전용 prop으로 넘긴다 (alt: 테스트 한 줄만 고치고 prop은 그대로 / 최종 관문 수리 단위에서 고침). 이유: 한 prop에 다른 동작을 싣지 않는다
 - 261223 decided T083 T086: 화면 정의가 목록을 펼쳐 그리는 부품 총량의 한도 → SCREEN과 카탈로그 limits에 maxDrawn 2000을 더하고 넘으면 정의 전체를 거절한다. 검사는 data 목록을 길이로, 출처 목록(rooms)을 한 줄로 세고, 클라이언트(T086)가 실제 방 수로 다시 세어 넘으면 화면을 그리지 않고 알린다 (alt: 500 / 숫자 한도 없이 중첩 규칙만). 2000은 측정값이 아니라 제안값
 - 261223 decided T068 T070 T071: 리뷰 지적으로 권한 요청 계약을 보탬 → 프로젝트를 제거하면 항상 허용 목록과 열린 요청이 끝나고 같은 경로의 새 폴더는 물려받지 않는다(T068). 허용된 요청은 관리자에게 한 번만 전달하고 그 턴이 실패하거나 서버가 멈추면 failed로 끝낸다(T070, alt: 자동 재전달). 항상 허용 목록이 통과시킨 요청은 answer를 null로 기록해 소유자의 답과 구별한다(T068, alt: auto 필드 추가 / 기기별 표시로 한계 수용). T071은 T068 뒤에 통합한다
+- 261223 decided T054: Split the exploration by tool: T054 covers claude, T101 codex, and T102 agy; consumers wait for all three instead of one oversized exploration.
+- 261223 decided ARCH-16: 웹 터미널 래퍼 선택 → util-linux script (alt: python3 pty | socat | unbuffer); 기본 에코와 종료 전파 범위는 구현에서 검증
+- 261223 decided T066: Which launcher design? → propose sudo to a transient systemd service under the project user, with a clean allowlisted environment and separately managed detached work (alt: sudo plus process groups | direct setpriv). Real cross-user pipes, cgroup termination and restart are not measured and remain implementation prerequisites.
+- 261223 decided T076: Select Caddy download service with Cloudflare module for exploration (alternatives: package add-package and xcaddy); verify provenance and module before installation, and use loopback TLS readiness. Real domain, 443 and trusted digest remain unmeasured.
+- 261223 decided T056: 사설망 클라이언트 없이 hyper-hosts만 있을 때 준비 판정 → 이름 하나가 이 서버의 주소로 풀리면 ready, 아니면 owner-only로 두고 이름 확인을 안내한다. owner-only는 start를 막지 않는다 (alt: 값이 있으면 ready / 직접 설정을 밝히는 새 설정). 이유: 예전에 남은 이름을 ready로 보지 않는다
+- 261223 decided ARCH-19 T088 T089 T090: 새 dev가 prod의 방과 이력을 안전하게 읽고 실패 승격을 복구하는 방법 → dev는 허용된 읽기를 prod에 전달하고 독립 사용자 unit이 승격을 감시·복귀한다 (alt: prod 파일을 직접 추적 | lobby 자식이 직접 감시). 기존 journal·기기 목록은 프로세스별 캐시이고 별도 unit은 prod 재시작에서 살아남았다. 다른 출시 버전의 호환성과 실제 사설망은 아직 측정하지 못했다.
+- 261223 decided ARCH-18 T057 T073: 전용 사용자가 없는 Linux에서 일반 계정의 gusta hyper serve → 기본은 거절하고 gusta hyper를 안내한다. GUSTA_HYPER_DEV=1로 개발 실행임을 밝힌 경우에만 그 계정 권한으로 시작하고, root는 어느 경우에도 거절한다 (alt: 지금처럼 시작 / 관리자 권한이 있는 계정만 거절). 보안에 닿는 선택이다: 소유자가 정한 프로젝트 세션은 권한이 없다는 규칙을 따라 더 좁은 쪽을 골랐다. ARCH r12
+- 261223 decided T084: T084 removeAddition: an addition's file that another entry still lists is kept whole and returned in kept; only files no other entry lists are deleted. Alternatives: per-token ownership in theme.json (worker's recommendation), exclusive file ownership, refusing removal of a sharing addition. Chosen as the smallest rule that never loses another addition's values at alpha.
 
 ## parked
+- 261223 parked T054: Planning commit 6646015 could not be plan-pushed: origin/main conflicts on T054; plan-sync reported no action and retry failed. Resolve the planning conflict before implementation. Backup origin/gusta-plan-bdba59a50a02.
+- 261223 parked ARCH-18: Literal “Nothing else is shared between them” conflicts with the required progress exchange and service-side report/run-state reads from project-owned files. Resolve wording: allow narrowly scoped project-to-server data and project folders, or move those views to a project-channel broker; preserve service/owner file secrecy and channel isolation.
+- 261223 parked ARCH-18 T074: 프로젝트 사용자와 서비스 사용자가 공유할 범위 → 추천: 로그인 정보만 id-mapped mount로 공유하고 설정·기록은 사용자마다 따로 둔다. ARCH-18 문구를 'the same account profile folders'에서 'the same signed-in accounts'로 바꿔야 하고 agy는 로그인만 떼는 방법이 아직 없다 (alt: 폴더 전체를 공유하고 로비 세션은 프로필 설정을 끄고 시작 / 로비에 별도 계정을 두고 공유하지 않음). 이유: 폴더 전체를 공유하면 프로젝트 세션이 프로필에 심은 hook·MCP 명령이 로비 세션에서 관리자 권한으로 실행될 수 있다. 정하기 전에는 T074를 구현하지 않는다. 근거: docs/design-notes.md의 Shared account profile exploration
 
 ## checks
+- shared integration: sessions-working (-); full verification is not repeated automatically.
+- time: 24m — implementation 23m/4 (model 23m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T067 8m; input 6.4M tokens, cache read 94%
+- task checks: 4 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-ownexpl-3100e4b5 at 69b05c04a4ae4ce21788d70fcae2a6237dc45a91

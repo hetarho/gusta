@@ -4,17 +4,17 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r11 | Development and verification rules for the GUSTA kit.
+> r21 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
   - product-stage: alpha
-  - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client. None dedicated to the CLI or editor extension.
-  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Its automatic setup supports Tailscale as the private network and Cloudflare as the DNS provider of the preview domain.
+  - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client, its external page included. None dedicated to the CLI or editor extension.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and of the external host name, and GitHub as the Git host of the first run's sign-in.
   - supported-app-versions: VS Code ^1.106.0 for the extension
-  - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network or DNS provider: the owner configures those by hand.
+  - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network, DNS provider or Git host: the owner configures those by hand.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
-  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Android and desktop Chrome versions: unresolved until checked.
+  - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Its launch of a session as the second user, project folder ownership and sign-in sharing were measured there with stand-in users and no agent tool (systemd 259, 261223). Android and desktop Chrome versions: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
@@ -34,6 +34,7 @@ gusta-first: [1, 3, 5]
   - Run affected deterministic tests for each task. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
   - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
   - CI runs Rust formatting, Clippy, tests and the native build before the package checks. Exclude automated E2E at alpha.
+  - At alpha a review asks for a change only for a defect that is both likely and serious: wrong behaviour on a main path, a security hole or lost data. Narrow hardening and unlikely inputs are written as notes and never hold integration. Workers fix the same set and no more. ← the owner spends alpha on what breaks, not on what could
   - A session that changes `hyper/` installs its locked dependencies with `npm --prefix hyper ci` and runs `npm --prefix hyper run check` (type check, unit tests and build) before the done commit. The batch check and CI run the same command.
 - ARCH-6 [o] Publish packages through their existing release workflows after CI passes. Internal setup leaves both package versions unchanged.
 - ARCH-7 [o] Install Chat skills for the selected coordinator in the same project root used by the conversation.
@@ -43,9 +44,10 @@ gusta-first: [1, 3, 5]
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
-  - Save writes `yammy-level` to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
+  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: automatic, or one model that the tool lists. Automatic is the default.
+  - Save writes `yammy-level` and the model choices to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
   - Save sends a changed policy, its scope and the original request to the conversation's coordinator as one chat message. The coordinator saves the text with its interpretation →=ARCH-15 and states the interpretation before acting. ← only a model can interpret free text, and the change stays in the one session
-  - The sheet changes only `agents` and `yammy-level`. Values must pass the settings registry.
+  - The sheet changes only `agents`, `yammy-level` and the model choices. Values must pass the settings registry.
 - ARCH-10 [o] Show a skill's setting suggestion as a card under its answer.
   - A Chat coordinator that stops because the request needs a different setting records the key, the suggested value and a one-line reason in the turn's private files. Turn files follow →=ARCH-8.
   - The card shows the current and suggested values. It opens the →!ARCH-9 sheet with the suggestion filled in. Save runs the original request again.
@@ -58,11 +60,21 @@ gusta-first: [1, 3, 5]
   - Every message, `/gusta-yammy` included, continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
   - An approval applies only to the work it named. Local command results stay out of the session until `/share`.
   - A different coordinator tool, or a native session another client made stale, continues from the saved history.
-- ARCH-13 [o] Lock Chat while a Yammy run it started keeps working.
+- ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
   - A run keeps working while its Yammy run is open or a work run it started is active after the coordinator's turn ends.
-  - The composer gives way to a band with the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works. ← a message sent meanwhile would act without the run's result
+  - A message sent while the coordinator's turn works is passed at once to the working session when its tool takes input during a turn. The session reads it after the tool calls it is in, or right after the answer it is writing, and the turn goes on with it. ← the owner corrects work before it is finished
+    - Claude takes input during a turn (measured 261224 with Claude Code 2.1.357). Codex and Antigravity (agy) count as tools that do not, until a measurement shows otherwise.
+    - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
+    - The turn's messages are saved together in the order sent, with everything the session answered to them.
+    - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
+  - A message waits when it cannot be passed: the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, or a proposal is open. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+  - The mark on the message tells the owner which of the two happened.
+  - Stopping the turn keeps the waiting messages. They are delivered after the stop.
+  - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
+  - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
   - The band never exposes raw logs, command arguments or private reasoning.
   - Stop closes the Yammy run and stops the work runs it started. Saved candidates stay. The same Stop applies during the coordinator's Yammy turn.
+  - A run whose state cannot be read is shown as that: the band gives the reason in place of the status and keeps reading. A Stop that fails gives its reason. The owner can close the band of such a run. Closing it stops nothing and drops the run from the conversation. ← a run that cannot be read must not hold the room
   - When the run ends, Chat shows a summary card built without a model call: saved candidates, held items and the Choices link. The next message carries that result to the coordinator. ← no quota is spent while waiting
 - ARCH-14 [o] The Chat coordinator changes settings only when the user asks for it in the conversation.
   - A message naming a key and value, or accepting values the coordinator has just proposed, is the ask. The coordinator writes them through the settings registry and reports the old and new values. ← the owner's command is the consent
@@ -73,8 +85,13 @@ gusta-first: [1, 3, 5]
   - A comma list of tools stays valid and means those tools only, in that order.
   - The session that saves a policy saves its interpretation with it: tools to use, tools and accounts excluded and the switch rule. The CLI routes loop units, work workers and reviewers, scouts, variants, probes and Yammy from the interpretation without a model call. ← constraints in the text hold, and waiting never calls a model
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
-  - The 90% switch applies to tools that report a usage percentage. Other tools switch when they hit a limit and show that their usage is unknown.
+  - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+  - The owner can choose one model per tool for delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
+    - A session routed to that tool runs the chosen model in place of the model its task `run:` names. An explicit pin on the command still wins. A tool without a choice is routed as before.
+    - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
+    - The choice does not change the coordinator's own model, probes or Yammy.
+  - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
   - Every agent tool GUSTA runs can hold accounts. A tool that cannot keep a second profile has one account.
@@ -82,6 +99,8 @@ gusta-first: [1, 3, 5]
   - The accounts view shows each account's label and the identifier the tool reports for it.
   - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
+  - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
+  - An account without a figure has one of two stated reasons: no session has reported one since its sign-in, or its tool reports none. GUSTA runs no session only to read usage. ← no quota is spent to look
   - The `agents` text can exclude an account by its label.
   - A conversation whose account changes continues from the saved history →=ARCH-12.
   - Reports and notices name an account by its label only.
@@ -100,8 +119,11 @@ gusta-first: [1, 3, 5]
   - The hyper server and the lobby session run as the service user, which may use administrator rights without a password.
   - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files or the owner's folder. ← text inside a project and requests from the public must not reach administrator rights
   - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
+  - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
   - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
-  - Both users use the same account profile folders →=ARCH-16. Nothing else is shared between them.
+  - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
+  - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. A tool whose sign-in cannot be shared runs in the lobby alone. ← the rest of a profile holds settings that would give a project a way to administrator rights
+  - A project's folder belongs to the second user. The server reads it to show its state, progress and reports, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
   - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
   - Containers for a project run rootless under the second user. The second user never joins a group that controls a system-wide container daemon. ← that group equals administrator rights
 - ARCH-19 [o] The hyper orchestrator runs two instances of the control plane, prod and dev, and keeps the owner's additions outside the package.
@@ -111,6 +133,7 @@ gusta-first: [1, 3, 5]
   - The owner's folder is a Git repository on the server. For theme values, screen definitions and the list of additions, prod reads one commit and dev reads the working tree. Promotion moves prod to dev's commit and keeps the previous commit as the return point.
   - Memory and procedures →=ARCH-20 are read from the working tree by both instances and stay outside promotion and return.
   - A GUSTA upgrade installs the new version beside the running one. dev runs it first. prod keeps the running version until promotion.
+  - The start check includes a call into the running version as the second user →=ARCH-18. ← a version the second user cannot load leaves every room unable to read or stop its run
   - After a promotion prod must pass its start check within a set time. Failing that, it returns to the previous version and commit by itself and tells the owner in the lobby. ← the phone is the only way in
   - The package never writes into the owner's folder outside a migration, and an upgrade never overwrites it.
 - ARCH-20 [o] The administrator's memory and procedures are files in the owner's folder.
@@ -121,13 +144,61 @@ gusta-first: [1, 3, 5]
   - Product, design and technical preferences stay in `gusta taste` with its hypothesis and confirmation steps. Memory holds what taste does not.
 - ARCH-21 [o] The public preview channel is a reverse proxy the hyper orchestrator installs in front of the preview listener.
   - The proxy is Caddy with the DNS provider's module. It terminates HTTPS on port 443 with one wildcard certificate for the preview base and forwards by host name to the preview listener on loopback. ← one program issues, renews and proxies, and the server keeps no runtime dependency →=ARCH-17
+  - A GitHub Actions workflow of this repository builds the proxy binary from source: pinned versions of Caddy, the DNS provider's module and Go, with reproducible build options, for Linux x64 and arm64. It publishes the binaries, their SHA-256 list and the licence notices as assets of a release of this repository. ← every server gets the same checked file, whatever its memory, build time and network
+  - The workflow runs on a push that changes the pin file and on a manual run. It uses the repository's default token with release write permission and no new secret. Its release starts no other workflow.
+  - One file in the package holds the pinned versions, the release it downloads from and one SHA-256 per architecture.
+  - While connecting a domain the server downloads the binary for its architecture. It runs the file only after its SHA-256 equalled the recorded one, and keeps it only when it reports the pinned Caddy and module versions. A file that fails a check is removed. Without a recorded SHA-256 nothing is downloaded.
+  - A binary with the module that the owner placed on the server is used as it is. On an architecture without a recorded SHA-256 the connection asks the owner to place one and names the path.
   - The certificate is issued and renewed through the DNS provider's API. ← a wildcard keeps preview names out of public issuance logs and has no per-name issuance limit
   - The owner creates the DNS API token limited to DNS edits of the one zone. The server refuses a token that sees more than one zone or cannot edit DNS. It cannot see a token's other permissions: the connection screen and the command say so and name the provider's DNS-edit token template.
   - The token is kept in a file only the service user can read. It is never written to SETTINGS, the spec, a report or the owner's folder, and never enters a model's context.
-  - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, configures the proxy, waits for the certificate and sets the preview base.
-  - The control plane is never served through this proxy →=HYPER-5.
+  - Connecting a domain is a CLI command without a model call: it checks the token, creates the wildcard DNS record for the server's public address, installs and configures the proxy, waits for the certificate and sets the preview base. With a recorded SHA-256 for the server's architecture the owner takes no step outside the web client.
+  - On a server that has joined the private network the proxy listens only on the server's own addresses outside that network, loopback included. ← the control address holds port 443 on the private network's addresses →=HYPER-5
+    - The private network's client reports which addresses are the network's. No address is judged by its range or its interface name. ← other networks use the same ranges, and an interface can be renamed
+    - The addresses need not be public: behind NAT the proxy listens on the server's local addresses.
+    - On a server that has not joined, or whose client reports no address, the proxy listens on every address.
+  - The server works the listening addresses out again when a domain is connected and each time it starts. It rewrites the proxy's configuration and restarts the proxy only when they changed. No timer watches the addresses.
+    - At a start where the client reports no address the configuration stays as written. Only connecting a domain widens a limited proxy to every address. ← the client can answer late after a boot, and a widened proxy would take port 443 of the control address →=HYPER-5
+  - The control listener is never served through this proxy →=HYPER-5. The proxy's only other site is the external host name →~ARCH-22.
+- ARCH-22 [o] External access is a third listener of prod that serves an allow-list of the control plane to an external session →~HYPER-30.
+  - The listener binds loopback only, on the port of the `hyper-external-port` setting, 4603 by default. It exists only while the `hyper-external-host` setting names a host, and that setting names none by default. It accepts that host name alone. dev has no external listener →=ARCH-19.
+  - It serves the same web client build and the same prod engine as the control listener: one set of rooms and one journal, no second instance →=ARCH-17. The client draws the external page from the session's state.
+  - One module holds the allow-list: each route an external session may call with its check of the room, of the client frame's kind and of the answer's fields, and the streams and kinds of event it may receive. The listener mounts only what that list names. ← a deny-list would open every route, frame and event added later
+  - Replayed and live events pass one filter. Each reconnection applies it again with the session's state at that time.
+  - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
+  - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict, without a lifetime of its own. Its value is random and the server keeps only its hash.
+  - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
+  - External codes, waiting approvals and sessions live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
+  - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
+  - The automatic channel is the preview channel's proxy →=ARCH-21 with a second site: the external host name with a certificate of its own, issued through the DNS provider's API, forwarded to the external listener. It listens on the addresses that proxy listens on.
+  - The external host name has a DNS record and a DNS API token of its own. The token is checked and kept by the rules of the preview token →=ARCH-21, in a file of its own.
+  - Whichever of the two connections comes first installs the proxy, and the proxy is removed when neither remains. Connecting or disconnecting one rewrites the proxy's configuration and leaves the other's site, DNS record, token and certificate as they are.
+  - Connecting the external host name is a CLI command without a model call, the same from the terminal and from the web client.
+  - By hand: the owner sets `hyper-external-host` and has a proxy of their own forward HTTPS for that name to the external listener. GUSTA then installs no proxy and creates no DNS record for it.
+  - The certificate names the external host name, so that name is public in certificate logs. ← a wildcard of the parent domain would certify names the server does not serve
+  - A room's external mark →=HYPER-33 is kept in a file beside the room's rights state.
+- ARCH-23 [o] The owner answers a Chat coordinator's yes/no question, or a question with one answer out of a few, with a button.
+  - The coordinator ends its answer with the question and its options as marked text, one option per line. This works for every tool and access mode, in the lobby and in a room. ← a read-only session cannot write a file, and the lobby has no turn folder
+  - A question has 2 to 6 options of one line, at most 80 characters each. Options outside these limits are shown as a plain list without buttons.
+  - An option that starts with `/` never becomes a button. ← model output never supplies a command →=ARCH-11
+  - Pressing a button sends the option's text as the owner's message. Nothing is sent without the press. It counts as the owner's typed answer, for consent too →=ARCH-14.
+  - Typing an answer stays possible at all times.
+  - The buttons can be pressed only while the question is the last message of the conversation and no turn works. Reopening Chat shows them again under the same rule.
+  - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
+  - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
+  - No choice of several options at once. A question that needs one is asked in text.
 
 ## chg
+- r21 261224 ARCH-13✎ ARCH-23+ A message sent during a turn waits for its end with every tool → passed at once to the working session of a tool that takes input during a turn (Claude), waiting only where it cannot be passed. Questions with a few options are answered with a button.
+- r20 261224 ARCH-1✎ ARCH-21✎ ARCH-22+ Web client → its external page included. Cloudflare for the preview domain → also for the external host name. Proxy serves the preview base only → also the external host name as a second site. External access: a loopback listener with an allow-list, sessions in memory and a strict cookie.
+- r19 261223 ARCH-9✎ ARCH-13✎ ARCH-15✎ ARCH-16✎ ARCH-18✎ ARCH-19✎ Chat locked while a run works → takes messages while a turn or a run works; an unreadable run gives its reason. Sheet gains one model per tool for delegated sessions. Usage unknown → a figure wherever the tool reports one, else a reason. The second user loads GUSTA from the running version's root-owned copy, checked at start.
+- r18 261223 ARCH-21✎ Client reports no address at server start: proxy widened to every address → configuration kept as written; only connecting a domain widens it.
+- r17 261223 ARCH-21✎ Proxy listens on every address → on a joined server only on its own addresses outside the private network, loopback included, as the network's client reports them; worked out again at connect and at server start.
+- r16 261223 ARCH-21✎ Proxy binary placed by the owner → built by this repository's workflow from pinned source, published as a release asset and downloaded against a SHA-256 kept in the package. The owner's binary stays the way on an architecture without a recorded SHA-256.
+- r15 261223 ARCH-1✎ Automatic setup supports Tailscale and Cloudflare → also GitHub as the Git host of the first run's sign-in. Excluded automatic setup: another private network or DNS provider → also another Git host.
+- r14 261223 ARCH-1✎ ARCH-18✎ Both users share account profile folders → they share the sign-in only, and a tool that cannot share it runs in the lobby alone. Project folder ownership unstated → the second user's, with the server's Git run as it. Sign-in sharing floor unstated → Linux 5.12 and util-linux 2.39.
+- r13 261223 ARCH-5✎ ARCH-18✎ Review at alpha: any finding → only a likely and serious defect holds integration. Nothing shared but account folders → the server also reads a project's folder for state, progress and reports.
+- r12 261223 ARCH-18✎ On Linux without the two users: sessions started under the caller → refused, except in a development run its caller declares.
 - r11 261223 ARCH-21✎ Token limited to one zone's DNS edits → the owner creates it so; the server refuses more than one zone or no DNS edit and states that it cannot see other permissions.
 - r10 261223 ARCH-18✎ ARCH-19✎ Server reached through the rights request only → through a project channel for rights requests, previews and account events. No access to another project's folder → not required. Git host credentials unplaced → the second user's alone. prod reads one commit of the whole folder → of theme, screens and the additions list; memory and procedures stay outside.
 - r9 261223 ARCH-1✎ ARCH-16✎ ARCH-17✎ ARCH-18+ ARCH-19+ ARCH-20+ ARCH-21+ Android Chrome → Android and desktop Chrome. Owner's user services → a dedicated service user's, set up with Tailscale and Cloudflare. Accounts for two tools, sign-in command printed → every tool, signed in from the terminal screen and the web client. Web client gains bundled typefaces and screen definitions.
