@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - task T232: completed · claude/opus@high (6b39ebeb55b6)
+- task T231: completed · claude/opus@high (4fb8ec27f9f1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -204,6 +205,7 @@ gusta-kind: report
 - 261224 decided T232: T232 runs on codex instead of claude: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261224 decided T204: T204 runs on codex/gpt-6.1-terra@max instead of claude/opus@medium: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261224 decided T204: The acceptance names regression files omitted from touches: update only those named test files and record the scope mismatch (alt: leave obsolete freeze expectations for a separate task).
+- 261224 decided T204: Who runs the real Git and batch regressions? The shared final gate runs them with all original scenarios retained (alt: run integration or the batch in this unit, contrary to the unit contract).
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -219,6 +221,7 @@ gusta-kind: report
 
 ## checks
 - review T232 (unit 1): approved by codex/gpt-6.1-terra@ultra
+- review T231 (unit 2): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T238
 
 ## next
 - continue remaining work
