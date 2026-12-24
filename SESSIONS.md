@@ -309,6 +309,7 @@ gusta-kind: sessions
 - 261224 decided T293: T253 리뷰가 샌드박스 오류로 diff를 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 diff 전체를 직접 검토하고 테스트 249개를 다시 돌려 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 지적에 구체적 결함이 없고 되돌릴 수 있음
 - 261224 decided T242 ARCH-30: T242: how a run that ends with an unfinished task closes, and which finishes keep the old cohort. Chosen: the run lands what it merged before when nobody else works, and the open task stays on its own branch (alternative: land nothing until the task is done, which leaves finished work with nobody to close it). --solo and improvement sessions keep the old claim until T246, because they stay outside the integration branch. A last session that changed nothing itself also closes the merged work of others.
 - 261224 decided T297: T293 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T293의 근거(소스, 테스트 249개)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없다. T253 → T293 → T297로 같은 일이 되풀이되니 T280의 제안(검토 못 함을 not-run으로 기록)을 먼저 채택하기를 권한다
+- 261224 parked T253: T253: review findings remain after 2 fix rounds (P2 T297 · commit 66b445dfd49205e44689d1aad73f4b6818cf9a36); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
