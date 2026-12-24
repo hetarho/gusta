@@ -290,6 +290,7 @@ test('the stream replays and sends only what the session may read', { timeout: 1
     const text = `${mark}`
     for (const stream of ['room:b', 'lobby', 'room:a']) journal.append(stream, 'frame', { type: 'notice', text, account: SECRET })
     journal.append('system', 'accounts', { signIn: SECRET })
+    for (const stream of ['lobby', 'room:a']) journal.append(stream, 'model', { tool: 'claude', model: SECRET })
     journal.append('lobby', 'rooms', { id: 'b', name: 'Two', state: 'idle' })
     return journal.append('lobby', 'rooms', { id: 'a', name: 'One', state: 'idle', root: SECRET })
   }

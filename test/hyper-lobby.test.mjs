@@ -101,7 +101,7 @@ test('a posted frame reaches one engine with the hyper role on the root folder, 
   await post(send)
   assert.equal(opened.length, 1)
   const { targetRoot, env, provider, access, accepts, instructions } = opened[0]
-  assert.deepEqual(accepts, ['choices', 'passed'])
+  assert.deepEqual(accepts, ['choices', 'passed', 'model'])
   assert.deepEqual({ targetRoot, env, provider, access }, { targetRoot: root, env: { PATH: 'x' }, provider: 'claude', access: 'bypass' })
   assert.equal(instructions.trimEnd(), role)
   assert.deepEqual(received.map(({ type }) => type), ['send', 'send', 'withdraw', 'interrupt', 'send'])
@@ -792,4 +792,66 @@ setInterval(() => {}, 1000)
   assert.notEqual(frames.at(-1).data.type, 'answer', 'the stopped server writes no end')
   start()
   assert.equal(frames.at(-1).data.cut, true)
+})
+
+test('the lobby\'s model choice opens no engine, reaches every device and holds from the next turn on', async t => {
+  const engine = fakeEngine(), opened = []
+  const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: true, models: ['opus', 'sonnet'].map(model => ({ model, efforts: ['high'], context: null })) } })
+  const { frames, start } = await lobby(t, { agentCatalog: catalog, editorChat: options => { opened.push(options); return engine.editorChat(options) } })
+  const { service, post, startOver } = start()
+  const models = (await service.model()).models
+  assert.deepEqual([...models].sort(), ['opus', 'sonnet'])
+  assert.deepEqual(await service.chooseModel({ tool: 'claude', model: 'opus' }), { tool: 'claude', model: 'opus', models })
+  assert.deepEqual(frames, [{ stream: 'lobby', kind: 'model', data: { tool: 'claude', model: 'opus' } }])
+  assert.equal(opened.length, 0)
+  await assert.rejects(service.chooseModel({ tool: 'claude', model: 'terra' }), { statusCode: 409, data: { tool: 'claude', model: 'opus', models } })
+
+  await post({ type: 'send', text: 'hi' })
+  const turn = opened[0].modelChoice()
+  await service.chooseModel({ tool: 'claude', model: 'sonnet' })
+  assert.deepEqual([await turn, await opened[0].modelChoice()], [{ claude: 'opus' }, { claude: 'sonnet' }])
+  assert.equal(service.answering(), true)
+  engine.answer()
+  await startOver()
+  assert.equal((await service.model()).model, 'sonnet')
+  await service.dispose()
+  assert.equal((await start().service.model()).model, 'sonnet')
+})
+
+test('no tool that can run leaves the lobby without a model to choose', async t => {
+  const { start } = await lobby(t, { agentCatalog: async () => buildCatalog({ claude: { installed: false }, codex: { installed: false }, agy: { installed: false } }) })
+  await recordLimit(path.join(hyperStateDir(process.env), 'lobby'), { kind: 'usage-limit', tool: 'claude' })
+  const { service } = start()
+  assert.deepEqual(await service.model(), { tool: null, model: null, models: [] })
+  await assert.rejects(service.chooseModel({ tool: 'claude', model: null }), { statusCode: 409 })
+})
+
+test('a limit of the chosen model\'s family moves the lobby to another account, then to another tool', async t => {
+  const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog({
+    claude: { installed: true, loggedIn: true, models: ['opus', 'sonnet'].map(model => ({ model, efforts: ['high'], context: null })), accounts: ['default', 'backup'].map(label => ({ label, loggedIn: true })) },
+    codex: { installed: true, loggedIn: true, models: [{ model: 'terra', efforts: ['high'], context: null }] },
+  }) })
+  await addAccount('claude', 'backup')
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  const directory = path.join(hyperStateDir(process.env), 'lobby')
+  await mkdir(path.dirname(globalSettingsFile()), { recursive: true })
+  await writeFile(globalSettingsFile(), '# SETTINGS\n\n- agents: claude,codex\n')
+  const { service, post } = start(env)
+  const turn = async () => {
+    await ask(frames, post, 'Go')
+    const { tool, args } = (await calls()).at(-1)
+    return [tool, args.includes('--model') ? args[args.indexOf('--model') + 1] : null]
+  }
+  const limit = account => recordLimit(directory, { kind: 'usage-limit', tool: 'claude', account, family: 'opus' })
+  await service.chooseModel({ tool: 'claude', model: 'opus' })
+  await limit('default')
+  assert.deepEqual(await turn(), ['claude', 'opus'])
+  assert.equal(frames.some(({ kind }) => kind === 'accounts'), false)
+  await limit('backup')
+  assert.deepEqual(await turn(), ['codex', null])
+  await delay(0)
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').at(-1).data, { tool: 'codex', model: null })
+  assert.deepEqual(await service.model(), { tool: 'codex', model: null, models: ['terra'] })
+  await assert.rejects(service.chooseModel({ tool: 'claude', model: 'sonnet' }), { statusCode: 409 })
 })

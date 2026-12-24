@@ -12,6 +12,7 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
+import { modelChoices } from './hyper-models.mjs'
 import { closeCutTurns, openFrames } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
@@ -67,6 +68,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let opening = null, engine = null, working = false, disposed = false
   // When the turn began and the route it took. A local command takes none.
   let startedAt, used
+  // The tool of the last route, and a route that is being worked out before a turn.
+  let tool, routing = null
   // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
   let began = null, attached = false
   // Tells the caller of `administer` how the turn it started ended.
@@ -135,7 +138,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))
   const cleaned = { ...env }
   for (const key of NOT_INHERITED) delete cleaned[key]
-  async function select(failed) {
+  const ownerModels = modelChoices({
+    file: path.join(lobbyDirectory(env), 'models.json'), clock,
+    catalog: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null }),
+    announce: (_, now) => { if (!disposed) journal.append(STREAM, 'model', now) },
+  })
+  // `models`: the owner's choices as the turn started. A limit of one's family counts against its tool.
+  async function select(failed, models) {
     const env = cleaned
     const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps })])
     const now = clock()
@@ -149,7 +158,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
       let limited = false
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-        const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, blocked: [...blocks, ...signedOut] }).chosen
+        const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, models, blocked: [...blocks, ...signedOut] }).chosen
         const chosen = pick(blocked)
         limited = !chosen && Boolean(pick([]))
         return chosen
@@ -170,14 +179,30 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     })
     return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: choices.policy.source ? policy : choices.policy }) } }
   }
+  // The route a turn would take now.
+  const nextRoute = () => routing ??= ownerModels.turn(STREAM).then(models => select(undefined, models))
+    .then(({ route }) => route).finally(() => { routing = null })
+  const toolNow = {
+    known: () => tool,
+    find: () => nextRoute().then(route => route.tool, error => {
+      if (error.statusCode) return null
+      throw error
+    }),
+  }
   async function open() {
-    const [{ route }, skill, language] = await Promise.all([select(),
+    const [route, skill, language] = await Promise.all([nextRoute(),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: route.tool, account: route.account, selectRoute: async failed => used = (await select(failed)).route,
+      provider: route.tool, account: route.account, modelChoice: () => ownerModels.turn(STREAM),
+      async selectRoute(failed, models) {
+        used = (await select(failed, models)).route
+        tool = used.tool
+        ownerModels.ran(STREAM, tool)
+        return used
+      },
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
-      // The web client shows option buttons (ARCH-23) and passed messages (ARCH-13).
-      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed'] })
+      // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
+      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
     if (disposed) opened.dispose()
     return engine = opened
   }
@@ -213,6 +238,9 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       owned = true
       forward(chat, frame).then(() => { owned = false })
     },
+    // The model the owner chose for the administrator (HYPER-38): { tool, model, models }.
+    model: () => ownerModels.state(STREAM, toolNow),
+    chooseModel: body => ownerModels.choose(STREAM, toolNow, body),
     // {id} while a turn the owner started is open, else null.
     turn: () => turn,
     // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
@@ -265,5 +293,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
 export const routes = (context, lobby) => [
   { ...CONTRACT.routes.lobbyFrame, handler: ({ body }) => lobby.receive(body) },
   { ...CONTRACT.routes.newLobbyConversation, handler: () => lobby.newConversation() },
+  { ...CONTRACT.routes.lobbyModel, handler: () => lobby.model() },
+  { ...CONTRACT.routes.chooseLobbyModel, handler: ({ body }) => lobby.chooseModel(body) },
   ...handoverRoutes(context),
 ]

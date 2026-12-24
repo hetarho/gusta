@@ -45,7 +45,7 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
+| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | doing@261224.orchmdl |
 | T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
 | T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
 | T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |

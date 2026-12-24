@@ -60,11 +60,13 @@ async function fixture(t) {
 
 test('dev serves working-tree data, shares prod devices, forwards reads and refuses every other route', async t => {
   const f = await fixture(t), prodListeners = listeners(), devListeners = listeners()
-  const data = { rooms: [{ id: 'one', name: 'One', state: 'idle' }], report: { name: 'note', text: 'history' } }
+  const data = { rooms: [{ id: 'one', name: 'One', state: 'idle' }], report: { name: 'note', text: 'history' }, model: { tool: 'claude', model: 'opus', models: ['opus'] } }
   const prod = await createHyperServer({ ...f, deps: { createServer: prodListeners.createServer, loadModule: async specifier => specifier === SERVICES.rooms ? {
     create: () => ({}), routes: () => [
       { ...CONTRACT.routes.rooms, handler: () => data.rooms },
       { ...CONTRACT.routes.report, handler: () => data.report },
+      ...['lobbyModel', 'roomModel'].map(name => ({ ...CONTRACT.routes[name], handler: () => data.model })),
+      ...['chooseLobbyModel', 'chooseRoomModel'].map(name => ({ ...CONTRACT.routes[name], handler: () => assert.fail('dev changes no choice') })),
     ],
   } : null } })
   t.after(() => prod.close())
@@ -108,6 +110,10 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   assert.deepEqual(screens.skipped.map(screen => screen.id), ['broken'])
   assert.deepEqual((await call('GET', '/api/rooms', { headers: { cookie } })).json(), data.rooms)
   assert.deepEqual((await call('GET', '/api/rooms/one/reports/note', { headers: { cookie } })).json(), data.report)
+  for (const url of ['/api/lobby/model', '/api/rooms/one/model']) {
+    assert.deepEqual((await call('GET', url, { headers: { cookie } })).json(), data.model)
+    assert.equal((await call('POST', url, { headers: { cookie }, body: { tool: 'claude', model: null } })).statusCode, 409)
+  }
   assert.ok(forwarded.every(request => request.method === 'GET' && request.headers.cookie === cookie))
   const unsupported = Math.max(...SUPPORTED_PROTOCOLS) + 1
   for (const protocol of [unsupported, undefined, '1']) {
