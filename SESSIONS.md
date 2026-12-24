@@ -289,6 +289,7 @@ gusta-kind: sessions
 - 261224 suggest T280: 리뷰어가 샌드박스 실패로 커밋을 읽지 못해도 changes_requested와 P2로 답해 loop가 고칠 것 없는 수리 태스크를 만든다(T277 → T279 → T280). 리뷰 결과에 검토 못 함을 뜻하는 값을 두고 src/vibe-loop.mjs가 이를 not-run으로 기록하게 하자. 대안: 그때 다른 도구로 한 번 더 리뷰한다. T277과 T279는 아직 다른 도구의 리뷰를 받지 못했다
 - 261224 parked T277: T277: review findings remain after 2 fix rounds (P2 T280 — 1a971930c9bbe12ed49fe66b4e6204a6bc59cdda); decide how to proceed
 - 261224 suggest HYPER-18: T278: gusta hyper request가 대기 중에 끝을 받으면 방 메시지가 없어 끝난 카드가 대화 어디에도 남지 않는다(T278 완료기준대로) → 그때도 방에 끝을 남길지 /gusta sketch에서 검토
+- 261224 decided T236: Remote away while a session opens: chose to open from the commit of the checkout and report the reason (alternative: refuse to open), because a later task boundary takes the branch in. An auto name that another setting uses is refused only at opening, so existing projects keep valid settings.
 
 ## unlanded
 | id | tag | branch | commit | at |
