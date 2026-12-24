@@ -401,6 +401,7 @@ gusta-kind: sessions
 | T311 | gateflow | gusta-session-start-gateflow-79bae76b | fba35cb73562 | 2026-12-24T14:20Z |
 
 ## log
+- 261224 gusta-create-task ARCH r29 → T312 T313
 - 261224 gusta-update-ssot ARCH start
 - 261224 T311 done
 - 261224 T306 done
@@ -420,4 +421,3 @@ gusta-kind: sessions
 - 261224 T301 done
 - 261224 T299 done
 - 261224 T254 done
-- 261224 T296 done
