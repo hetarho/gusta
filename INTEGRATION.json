@@ -500,10 +500,17 @@
       "branch": "gusta-session-start-drawing-7e11575d",
       "head": "fc2498e7566121427becf0dcd060803c7f6fd39b",
       "land": "main",
-      "status": "ready",
-      "at": "2026-12-24T07:53:46.445Z",
+      "status": "landed",
+      "at": "2026-12-24T07:54:44.608Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "landed": "fc2498e7566121427becf0dcd060803c7f6fd39b",
+      "reconciled": {
+        "at": "2026-12-24T07:54:44.608Z",
+        "from": "ready",
+        "reason": "head-in-land",
+        "verified": false
+      }
     },
     "95a6c42d9212d1db20bcfe39": {
       "id": "95a6c42d9212d1db20bcfe39",
