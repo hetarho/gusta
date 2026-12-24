@@ -2,7 +2,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
-import { CONTRACT } from './hyper-contract.mjs'
+import { CONTRACT, RIGHTS_FINISHED } from './hyper-contract.mjs'
 import { callProject } from './hyper-project-channel.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -10,7 +10,6 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 export const REQUEST = { waitMs: 90_000, pollMs: 2000, confirmTries: 3 }
 // No answer yet: the session ends its turn, so no model is called while the owner decides.
 const LATER = 75
-const FINISHED = new Set(['refused', 'done', 'failed'])
 
 // How a request ended, in the one form both this command and the room message use.
 export function rightsMessage({ id, kind, state, words, result }) {
@@ -43,7 +42,7 @@ export async function requestCLI(command, args, deps = {}) {
       'gusta hyper request는 hyper orchestrator의 프로젝트 세션(방의 조정자와 조정자가 시작한 세션)에서만 실행됩니다.',
     ))
   }
-  while (!FINISHED.has(request.state)) {
+  while (!RIGHTS_FINISHED.has(request.state)) {
     if (clock() - started >= REQUEST.waitMs) {
       write(t(
         `No answer yet for rights request ${request.id} (${kind}). The answer will arrive in the room as a message. End your turn now and do not ask again.\n`,

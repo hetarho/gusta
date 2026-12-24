@@ -4,7 +4,8 @@ import { executeAgentAdapter, compactUsage } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
-import { inspectWorkspace } from './workspace.mjs'
+import { git, inspectWorkspace } from './workspace.mjs'
+import { workingTree } from './check-cache.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { recordLimit, BLOCKING } from './provider-limits.mjs'
@@ -99,7 +100,20 @@ export async function workScout(options = {}, injected = {}) {
       throw new SkillPackageError(`탐색이 두 번 실패했습니다 — ${label(route)}: ${first.message} / ${label(other)}: ${error.message}`, [...first.details, ...error.details])
     }
   }
-  if (!multi) return run(plans[0])
+  // Scouts and the owner share this checkout: a change is reported, never attributed or reverted.
+  async function watched(plan, shown) {
+    const before = inspected.git ? await checkoutState(workspace) : null
+    let answer, failure
+    try { answer = await run(plan, shown) } catch (error) { failure = error }
+    const changed = before ? await checkoutChange(workspace, before) : null
+    if (!failure) return changed ? { ...answer, checkoutChanged: changed } : answer
+    if (changed) {
+      failure.checkoutChanged = changed
+      failure.details?.push(`${changed.note} HEAD ${changed.head.before} → ${changed.head.after}; ${changed.paths.join(', ')}`)
+    }
+    throw failure
+  }
+  if (!multi) return watched(plans[0])
   let next = 0
   async function take() {
     while (next < plans.length) {
@@ -109,15 +123,52 @@ export async function workScout(options = {}, injected = {}) {
         continue
       }
       try {
-        const { schemaVersion, ...answer } = await run(plans[index], slots[index])
+        const { schemaVersion, ...answer } = await watched(plans[index], slots[index])
         Object.assign(slots[index], answer)
       } catch (error) {
-        Object.assign(slots[index], { ok: false, error: error.message, details: error.details ?? [] })
+        Object.assign(slots[index], { ok: false, error: error.message, details: error.details ?? [], ...(error.checkoutChanged ? { checkoutChanged: error.checkoutChanged } : {}) })
       }
     }
   }
   await Promise.all(Array.from({ length: group.parallel }, take))
   return { ...group, ok: slots.every(slot => slot.ok), ms: deps.now() - started }
+}
+
+// HEAD, the branch, what git status lists and the contents behind it. Writes nothing to the checkout
+// (workingTree stages into a copy of the index). null when Git cannot answer: the scout still counts.
+async function checkoutState(root) {
+  try {
+    const [head, branch, status, tree] = await Promise.all([
+      git(root, ['rev-parse', '--verify', '--quiet', 'HEAD'], [1]),
+      git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1]),
+      git(root, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all']),
+      workingTree(root),
+    ])
+    const listed = new Map(status.split('\0').filter(Boolean).map(entry => [entry.slice(3), entry.slice(0, 2)]))
+    return { head: head?.trim() ?? null, branch: branch?.trim() ?? null, listed, tree }
+  } catch (error) {
+    process.stderr.write(`Checkout not checked: ${error.message}\n`)
+    return null
+  }
+}
+
+async function checkoutChange(root, before) {
+  const after = await checkoutState(root)
+  if (!after) return null
+  const paths = new Set([...before.listed.keys(), ...after.listed.keys()].filter(file => before.listed.get(file) !== after.listed.get(file)))
+  // A file that was already changed keeps its status: compare the contents too.
+  if (before.tree !== after.tree) {
+    const differing = await git(root, ['diff-tree', '-r', '-z', '--name-only', '--no-renames', before.tree, after.tree])
+    for (const file of differing.split('\0').filter(Boolean)) paths.add(file)
+  }
+  if (before.head === after.head && before.branch === after.branch && !paths.size) return null
+  return {
+    note: '탐색하는 동안 checkout이 바뀌었습니다(사용자나 다른 세션의 변경일 수 있습니다). 되돌리지 않았습니다.',
+    head: { before: before.head, after: after.head },
+    ...(before.branch !== after.branch ? { branch: { before: before.branch, after: after.branch } } : {}),
+    paths: [...paths].sort().slice(0, 20),
+    pathCount: paths.size,
+  }
 }
 
 async function runScout({ provider, model, effort, account, flags, workspace, prompt, settings, inspected, env, signal, budget, deps }) {

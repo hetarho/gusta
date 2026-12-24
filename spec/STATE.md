@@ -73,14 +73,7 @@ gusta-registered: true
 | T249 | Let a work group join as one session | ARCH | T242 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
-| T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
-| T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
-| T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
-| T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
-| T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
 | T315 | Fix review findings of T256 | ARCH | - | todo |
-| T312 | Start Codex readers without the sandbox | ARCH | - | todo |
-| T313 | Check what a reader left in the checkout | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -97,5 +90,3 @@ gusta-registered: true
 - gusta-implement-task T315
 - gusta-implement-task T257
 - gusta-implement-task T201 T205
-- gusta-implement-task T294
-- gusta-implement-task T312 T313

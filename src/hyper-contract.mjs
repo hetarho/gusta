@@ -141,6 +141,8 @@ import { fileURLToPath } from 'node:url'
 const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 
 export const CONTRACT = JSON.parse(readFileSync(new URL('./hyper-contract.json', import.meta.url), 'utf8'))
+// The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).
+export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupted'])
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 export const LOCAL_TOKEN_HEADER = 'x-gusta-local'
 export const PROJECT_TOKEN_HEADER = 'x-gusta-project'
