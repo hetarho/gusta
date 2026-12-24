@@ -239,6 +239,7 @@ gusta-kind: sessions
 | T189 | hyui | gusta-session-start-hyui-997f0843 | 936b81dd1e6e | 2026-12-24T06:08Z |
 
 ## log
+- 261224 gusta-update-ssot ARCH start
 - 261224 sketch gate-plan-flow start
 - 261224 T189 done
 - 261224 gusta-create-task ARCH HYPER: T184 T185 T186 T187 T188 T200 (delegated difficulty, orchestrator model)
@@ -258,4 +259,3 @@ gusta-kind: sessions
 - 261224 fix hyper: start both setup guides and site instructions from a fresh Ubuntu VPS before npm
 - 261224 T174 done
 - 261224 T173 done
-- 261224 T172 done
