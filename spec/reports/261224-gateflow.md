@@ -314,6 +314,11 @@ gusta-kind: report
 - 261224 decided HYPER-38 T321: 고른 도구가 아직 돌지 않은 대화의 상태(tool)에 무엇을 적나 → 선택: 고른 도구. 바로 그 도구의 모델 목록과 모델 선택이 나오고, 엔진이 앞 도구로 돌고 있어도 선택을 덮지 않는다. 도구와 그 도구의 모델은 한 요청으로 함께 고를 수 있다. 대안: 턴이 끝날 때까지 돌고 있는 도구를 적는다(다음 턴 전에는 새 도구의 모델을 못 고른다)
 - 261224 decided T333: T333: does the task STATE next names go before a task free of overlap? Chosen: no, next only ranks tasks inside the overlap order, as ARCH-27 says (free first, else the usual order); a repair of the running loop and a resumed task keep precedence. Why: closing a task and planning write the same line, so the two cannot be told apart, and T248 acceptance 2 read literally undoes acceptance 1. Alternative: mark planned next lines and let only those win.
 - 261224 decided T206: T206: acceptance search and tests needed two files outside touches (gusta-start/SKILL.md, test/skill-rules.test.mjs). Chosen: add them to touches and edit them (alternative: leave stale phaseGates text and a failing test).
+- 261224 decided T323: 턴이 끝날 때 아직 기다리는 메시지는 그사이 고른 도구로 가나 → 선택: 새 도구의 턴으로 보낸다. 새 도구를 쓸 수 없으면 메시지를 이유와 함께 대화에 남긴다. 실행 중인 run이나 열린 제안이 있으면 앞 도구에 둔다. 대안: 기다리던 메시지까지 앞 도구로 처리(다음 턴부터 적용한다는 HYPER-38과 어긋남)
+- 261224 decided T324: 시트의 도구 표시와 바꾸는 중의 줄 → 선택: 소유자가 고른 값(자동 또는 도구)에 표시하고, 다른 도구로 바꾸는 중에는 줄에 그 도구만(자동이면 자동만) 적고 모델 목록은 서버 답 뒤에 보인다. 대안: 지금 도는 도구에 표시, 앞 모델을 그대로 적기. 이유: 다른 도구의 모델은 답을 받기 전에는 모른다.
+- 261224 decided T325 HYPER-42: T325: 진행 화면이 실행 중인 scout를 보여야 하는데 scout는 실행 중 기록을 남기지 않는다 → T325의 touches에 src/work-scout.mjs를 더해 실행 중 기록을 클론의 runtime 폴더에 두고 끝나면 지운다 (alt: 후속 태스크로 분리, 화면에서 scout 제외). 대화형으로 등록한 세션은 네 종류에 없어 kind를 session으로 답한다 (alt: 목록에서 뺀다)
+- 261224 decided T326: Report pages use a stable change-time and filename cursor, 30 rows per page and 240 summary characters; workspace copies take precedence (alternative: offset pagination). The full report reader shares its checked file opener with the bounded preview reader.
+- 261224 decided T328: T328: App.tsx 배선과 Report 탭을 누르던 기존 스펙이 touches에 없었다 → touches에 App.tsx·features/progress/reads.ts·해당 스펙 7개를 더했다 (alt: 후속 태스크로 분리). 이유: 그대로 두면 새 화면이 연결되지 않고 hyper 검사가 실패한다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -385,7 +390,6 @@ gusta-kind: report
 - review T311 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - phase gate 5 805de677: pass (-)
 - review T249 (unit 18): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T314
-- shared integration: unregistered-sessions (-); full verification is not repeated automatically.
 - review T244 (unit 1): changes_requested by claude[default]/sonnet@max, 2 findings → T316
 - review T316 (unit 3): approved by claude[default]/opus@high, 1 findings
 - review T245 (unit 4): approved by claude[default]/sonnet@max, 5 findings
@@ -407,10 +411,11 @@ gusta-kind: report
 - review T334 (unit 20): approved by claude[default]/opus@high
 - review T206 (unit 21): approved by claude[default]/haiku@max, 2 findings
 - phase gate 5 4f0f40e8: pass (-)
-- time: 3h28m — implementation 2h30m/20 (model 2h15m, task checks 15m), planning 3m/1 (model 3m, task checks 0m), gate 0m, CI 0m, host 55m, phase gates 38m/5 (beside units); slowest T248 38m; input 30.0M tokens, cache read 93%
+- shared integration: landed (-); full verification is not repeated automatically.
+- time: 4h51m — implementation 2h30m/20 (model 2h15m, task checks 15m), planning 3m/1 (model 3m, task checks 0m), gate 0m, CI 0m, host 2h18m, phase gates 38m/5 (beside units); slowest T248 38m; input 30.0M tokens, cache read 93%
 - task checks: 33 runs, 15m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-gateflow-79bae76b at a13fc90ea421f9f6bd8e46c8048fa86df0e93d93
+- session branch on origin: gusta-session-start-gateflow-79bae76b at 17dd1297036f7ea5e10f10cf2a40e80d861c1700
