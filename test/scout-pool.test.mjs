@@ -26,13 +26,15 @@ async function setup(t) {
       return { providers: ['codex', 'claude'].map(provider => ({ provider, compatible: true })) }
     },
     execute: async ({ provider, job }) => {
-      const order = ++calls
+      calls++
       assert.equal(job.role, 'scout')
+      // The slot comes from its own question: slots reach here in no fixed order.
+      const slot = job.prompt.match(/slot (\d)/)?.[1] ?? '0'
       peak = Math.max(peak, ++active)
-      await new Promise(resolve => setTimeout(resolve, order === 1 ? 35 : 1))
+      await new Promise(resolve => setTimeout(resolve, slot === '1' ? 35 : 1))
       active--
       if (provider === 'claude') throw new Error('one stopped')
-      return { summary: String(order), proposals: [] }
+      return { summary: slot, proposals: [] }
     },
   }
   return { options, deps, stats: () => ({ probes, calls, peak }) }
@@ -40,7 +42,7 @@ async function setup(t) {
 
 test('parallel scouts preserve order, limit concurrency and retain siblings on failure', async t => {
   const { options, deps, stats } = await setup(t)
-  const result = await workScout(options, deps)
+  const result = await workScout({ ...options, prompts: [1, 2, 3].map(slot => `Inspect slot ${slot}`) }, deps)
   assert.equal(result.ok, false)
   assert.deepEqual(result.slots.map(s => [s.slot, s.provider, s.summary ?? s.error]), [
     [1, 'codex', '1'], [2, 'claude', 'one stopped'], [3, 'codex', '3'],
