@@ -253,6 +253,7 @@ gusta-kind: sessions
 - 261224 parked HYPER-37: T194 반영 뒤 소유자 확인: 휴대폰에서 알림 카드를 양쪽으로 밀어 넘길 때 부드러운지, 페이지 뒤로 가기가 일어나지 않는지, 긴 카드 안에서 세로로 잘 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 suggest ARCH-5: Tests run inside a unit session inherit GUSTA_VIBE_UNIT, GUSTA_DIFF_BASE and CLAUDE_CODE_EFFORT_LEVEL and fail falsely (about 40 loop and work tests in T202). Have the test run or its fixtures clear these variables.
 - 261224 suggest HYPER-32: 외부 세션이 받는 start 프레임의 speaker에 도구 이름(claude 등)이 그대로 보인다. T216 이전부터 있던 동작이라 고치지 않았다. 도구 이름도 HYPER-32의 비공개 설정에 드는지 정하고, 든다면 외부 필터에서 speaker를 뺀다.
+- 261224 parked T188: T188: review findings remain after 2 fix rounds (P2 T217 · src/hyper-lobby.mjs:217–220); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
