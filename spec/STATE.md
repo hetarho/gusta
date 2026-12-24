@@ -42,7 +42,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T314 | Fix review findings of T249 | ARCH | - | doing@261224.hypsess |
 | T315 | Fix review findings of T256 | ARCH | - | todo |
 
 ## work
@@ -57,6 +56,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T314
 - gusta-implement-task T201 T205
 - gusta-implement-task T315
