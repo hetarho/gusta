@@ -432,10 +432,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-orchmdl-b71e0fbd",
-      "head": "c02dd93b873d96d3d840bd93f45a78d462d17ae0",
+      "head": "345027b86925c940b019fa6fb507da2dfbfefdfb",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-24T08:14:02.526Z",
+      "status": "working",
+      "at": "2026-12-24T08:14:30.509Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
