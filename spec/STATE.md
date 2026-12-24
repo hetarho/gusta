@@ -43,7 +43,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T260 | Check the first start on the files of the earlier version and describe the conversations | HYPER | T259 T269 | todo |
 | T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | todo |
 | T262 | Show the open conversations as tabs in the lobby and in rooms | HYPER | T261 | todo |
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
@@ -80,7 +79,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T201 T205 T260
+- gusta-implement-task T261
+- gusta-implement-task T201 T205
 - gusta-implement-task T315
 - gusta-implement-task T321
 - gusta-implement-task T246 T247
