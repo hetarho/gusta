@@ -20,7 +20,7 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
-| site-start-places | open@261224 |
+| site-start-places | ready@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
