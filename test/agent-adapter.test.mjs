@@ -10,6 +10,7 @@ import { addAccount } from '../src/accounts.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { readLimits } from '../src/provider-limits.mjs'
 import { builtInAdapter, inspectProviders, inspectOrca, providerFlags } from '../src/work-providers.mjs'
+import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { signedIn } from './helpers/vibe-fixture.mjs'
 
 async function stub(t, name, body) {
@@ -634,11 +635,12 @@ test('a worker routed to a different profile replaces its coordinator’s inheri
   const fixture = await stub(t, 'claude', `const fs = require('node:fs')
     const worker = process.argv.includes('--json-schema')
     fs.writeFileSync(worker ? 'worker-env' : 'coordinator-env', JSON.stringify({ CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR, CODEX_HOME: process.env.CODEX_HOME }))
-    process.stdin.resume()
-    process.stdin.on('end', () => console.log(JSON.stringify({
+    if (worker) fs.readFileSync(0)
+    else ${claudeLine}
+    console.log(JSON.stringify({
       type: 'result', subtype: 'success', session_id: 'coordinator-session', is_error: false, result: 'ok',
       ...(worker ? { structured_output: { outcome: 'completed', summary: 'done' } } : {})
-    })))
+    }))
   `)
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = fixture.root
@@ -651,7 +653,7 @@ test('a worker routed to a different profile replaces its coordinator’s inheri
   const second = await addAccount('claude', 'second')
   const coordinator = cliCoordinator({ root: fixture.root, provider: 'claude', account: 'first',
     instructions: 'Coordinate.', env: { ...fixture.env, CODEX_HOME: '/unrelated' }, progress() {}, language: 'en' })
-  await coordinator.ask('Go', undefined, new AbortController().signal)
+  await coordinator.ask('Go', undefined, AbortSignal.timeout(15_000))
   const readEnv = async name => JSON.parse(await readFile(path.join(fixture.root, name), 'utf8'))
   const inherited = await readEnv('coordinator-env')
   assert.equal(inherited.CLAUDE_CONFIG_DIR, first.dir)
