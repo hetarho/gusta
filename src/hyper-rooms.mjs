@@ -25,6 +25,8 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
 // The parts of a message. Its conversation needs its own place to work before the engine takes one (HYPER-41).
 const MESSAGE_FRAMES = ['attach', 'send']
+// What puts something into the conversation.
+const COMMAND_FRAMES = [...MESSAGE_FRAMES, 'decision']
 // The most urgent first (HYPER-10). `locked`: a run works.
 const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
@@ -327,6 +329,7 @@ export function create(context) {
         talk.seen = false
         break
       case 'run':
+        session.run = frame.state
         talk.locked = frame.state === 'working'
         talk.status = runLine(frame)
         break
@@ -500,6 +503,31 @@ export function create(context) {
     return taken ? { ok: true, ...now } : { ok: false, state: now.state, status: session.notice ?? now.status }
   }
 
+  // Something goes into the conversation. From an external session it marks the conversation and its room, and into a
+  // marked conversation it marks the room again, whoever sends it (HYPER-33). A mark that is not stored stops it.
+  function markFor(room, talk, external = false) {
+    const { rights } = context.services
+    if (external) rights?.markExternal(room.project.id, talk.id)
+    else rights?.remark(room.project.id, talk.id)
+  }
+
+  // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
+  // something in it works.
+  async function endMark(room) {
+    const { id, root } = room.project, { rights } = context.services
+    if (!rights?.isExternal(id)) return
+    const store = await (deps.openConversation ?? openConversation)(root), stored = new Set()
+    for (const conversation of rights.commanded(id)) if (await store.runs(conversation)) stored.add(conversation)
+    const { conversations: tabs } = await conversations.list(room.place, { open: true })
+    rights.endExternal(id, conversation => {
+      const talk = room.talks.get(conversation)
+      if (tabs.some(tab => tab.id === conversation) || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
+      if (talk?.session && !talk.session.engine) return false
+      // A stored run works until its engine says that it ended. It stays stored until the coordinator has heard of it.
+      return !stored.has(conversation) || talk?.session?.run === 'ended'
+    })
+  }
+
   return {
     async list() {
       return (await projects()).map(({ id, name }) => ({ id, name, ...roomView(id) }))
@@ -510,20 +538,26 @@ export function create(context) {
       const room = await roomOf(id), talk = await target(room, conversation)
       const free = () => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
       if (!free()) return { ok: false, ...view(room, talk) }
+      markFor(room, talk)
       conversations.used(room.place, talk.id)
       const session = await open(room, talk, true)
       // Opening can show a question. A run that still works shows when the engine refuses.
       if (!free()) return { ok: false, ...view(room, talk) }
+      markFor(room, talk)
       return deliver(room, talk, session, { type: 'send', text })
     },
-    async receive(id, body) {
+    async receive(id, body, { external = false } = {}) {
       const { conversation, ...frame } = body ?? {}
       if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
       const room = await roomOf(id), talk = await target(room, conversation)
       // A closed conversation is a tab again before its engine opens.
       const works = MESSAGE_FRAMES.includes(frame.type)
+      const mark = () => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
+      mark()
       if (works) conversations.used(room.place, talk.id)
       const session = await open(room, talk, works)
+      // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
+      mark()
       // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
       if (frame.type === 'send' && !busy(talk)) {
         const { ok, ...now } = await deliver(room, talk, session, frame)
@@ -536,12 +570,13 @@ export function create(context) {
       return view(room, talk)
     },
     // A new, empty conversation beside the others, or the open empty one (HYPER-27). Its first message opens an engine.
-    // One from an external session marks the room (HYPER-33). None ends the mark here: the marked conversation goes on.
+    // One from an external session is marked, and one from a trusted device can end the mark of the room (HYPER-33).
     async newConversation(id, { external = false } = {}) {
       const room = await roomOf(id)
       // Marked before the change, so a failure in between leaves the mark on.
       if (external) context.services.rights?.markExternal(id)
       const record = await inOrder(room, () => conversations.create(room.place))
+      if (external) context.services.rights?.markExternal(id, record.id)
       const talk = room.talks.get(record.id)
       // An engine that opened without a message keeps the tool of that time. The message opens one with the settings of now.
       if (talk?.session?.engine && !busy(talk) && stateOf(room, talk) === 'idle') drop(talk)
@@ -549,6 +584,8 @@ export function create(context) {
       // `ready` would hide its questions.
       if (!talk?.session) journal.append(room.place, 'frame', { ...room.ready, conversation: record.id }, record.id)
       journal.append(room.place, 'frame', { type: 'history', messages: [] }, record.id)
+      // The conversation is there. A mark that cannot be ended now stays.
+      if (!external) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
       return record
     },
     // The model the owner chose for the coordinator of a conversation (HYPER-38): { tool, model, models }.

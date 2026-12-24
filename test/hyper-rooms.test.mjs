@@ -888,15 +888,12 @@ test('a new conversation keeps what is always allowed', async t => {
   assert.deepEqual([(await rights.list(id)).always, readFileSync(file, 'utf8')], [['containers'], stored])
 })
 
-test('a new conversation from an external session marks the room, and none ends the mark while the marked one goes on', async t => {
+test('a new conversation from an external session is marked with its room before it is there', async t => {
   const { id, context, rooms, last } = setup(t)
   const calls = []
-  context.services.rights = { markExternal: project => calls.push(['mark', project]), clearExternal: project => calls.push(['clear', project]) }
-  await rooms.newConversation(id, { external: true })
-  assert.deepEqual(calls.splice(0), [['mark', id]])
-  await rooms.receive(id, { type: 'send', text: 'one' })
-  await startOver(context, rooms, id)
-  assert.deepEqual(calls, [])
+  context.services.rights = { markExternal: (...marked) => calls.push(marked), remark() {}, endExternal: () => assert.fail('it ends no mark') }
+  const { id: first } = await rooms.newConversation(id, { external: true })
+  assert.deepEqual(calls, [[id], [id, first]])
   // Without the mark stored, the external session gets no new conversation.
   await rooms.receive(id, { type: 'send', text: 'two' })
   const before = last()

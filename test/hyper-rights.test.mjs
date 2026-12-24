@@ -37,8 +37,8 @@ function memoryFs() {
 function memoryJournal(clock) {
   const events = [], listeners = new Set()
   return {
-    append(stream, kind, data = null) {
-      const event = { id: events.length + 1, at: clock ? new Date(clock()).toISOString() : 'now', stream, kind, data }
+    append(stream, kind, data = null, conversation = undefined) {
+      const event = { id: events.length + 1, at: clock ? new Date(clock()).toISOString() : 'now', stream, kind, data, ...(conversation ? { conversation } : {}) }
       events.push(event)
       for (const fn of listeners) fn(event)
       return event.id
@@ -75,9 +75,9 @@ test('a request is stored, shown in the room, noticed once and waits for the own
   const { fs, rooms, rights, events, notices } = await setup(t)
   const reason = '\n  Tests need Postgres 16.\nIt runs in a container.  '
   const request = await rights.request({ project: 'a', kind: 'containers', reason })
-  assert.deepEqual(request, { id: request.id, project: 'a', kind: 'containers', reason, at: '2026-01-01T00:00:01.000Z', state: 'waiting', answer: null, words: null, result: null })
+  assert.deepEqual(request, { id: request.id, project: 'a', conversation: null, kind: 'containers', reason, at: '2026-01-01T00:00:01.000Z', state: 'waiting', answer: null, words: null, result: null })
   assert.deepEqual(events('a'), [request])
-  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null, givenVersion: null, external: [] })
+  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null, givenVersion: null, external: [], commanded: {} })
   assert.equal(rooms.state('a'), 'question')
   assert.equal(rooms.state('b'), 'idle')
   assert.deepEqual(await notices(), [{ project: { id: 'a', name: 'app-a' }, kind: 'rights', summary: 'containers: Tests need Postgres 16.', links: { room: '/rooms/a' }, at: 'now', alert: 'rights' }])
@@ -173,8 +173,7 @@ test('a room marked external waits for the owner every time, and only there', as
   await rights.answer('a', (await ask('a')).id, { answer: 'always' })
   assert.equal((await ask('a')).state, 'waiting')
 
-  rights.clearExternal('a')
-  rights.clearExternal('a')
+  for (let index = 0; index < 2; index += 1) rights.endExternal('a', () => true)
   assert.equal((await ask('a')).state, 'allowed')
   // Each change of the mark is one event, and each event of a request carries it.
   assert.deepEqual(sent('a').filter(({ id }) => !id), [{ project: 'a', external: true }, { project: 'a', external: false }])
@@ -190,11 +189,326 @@ test('the external mark survives a restart, and an older state file has none', a
   assert.equal(again.rights.isExternal('a'), true)
   assert.equal((await again.rights.request({ project: 'a', kind: 'containers', reason: 'why' })).state, 'waiting')
 
-  const { external, ...older } = JSON.parse(first.fs.files.get(FILE).text)
+  const { external, commanded, ...older } = JSON.parse(first.fs.files.get(FILE).text)
   assert.deepEqual(external, ['a'])
   first.fs.files.set(FILE, { text: JSON.stringify(older) })
   const { rights } = await setup(t, first.fs)
   assert.deepEqual([rights.isExternal('a'), rights.list('a').always], [false, ['containers']])
+})
+
+// The real rooms, conversations and rights of project `a`, with an engine that takes a message and works until `end`.
+// `restart` keeps the files and the journal, as a new start of the server does.
+async function live(t, { fs = memoryFs(), journal = memoryJournal(), saved = new Set(), runs = new Set() } = {}) {
+  fs.promises = { stat: async () => ({}) }
+  const project = { id: 'a', name: 'app-a', root: '/srv/a' }, engines = new Map(), gates = []
+  const context = {
+    env: { XDG_STATE_HOME: STATE }, root: '/srv', settings: {}, clock: Date.now, journal, controlUrl: 'http://127.0.0.1:1',
+    services: { projects: { list: async () => [project], find: async id => id === 'a' ? project : undefined } },
+    deps: {
+      fs, projectAccess: async () => null, installSkills: async () => {},
+      workspaces: { findWorkspace: async () => null, openWorkspace: async (root, id) => ({ folder: `/work/${id}`, problem: null }) },
+      openConversation: async () => ({ runs: async id => runs.has(id) ? { tag: 'x', works: [] } : null }),
+      editorChat: async ({ conversation, emit }) => {
+        await Promise.all(gates)
+        engines.set(conversation, emit)
+        emit({ type: 'ready', conversation })
+        return { dispose() {}, async receive(frame) {
+          if (frame.type !== 'send') return
+          saved.add(conversation)
+          emit({ type: 'start', text: frame.text.trim(), speaker: 'claude' })
+        } }
+      },
+    },
+  }
+  const store = async () => ({
+    list: async () => ({ conversations: [...saved].map(id => ({ id, title: 'x', at: '2026-01-01T00:00:00.000Z' })), next: null }), read: async () => null,
+  })
+  const conversations = context.services.conversations = createConversations({ dir: path.join(STATE, 'gusta/hyper'), journal, store, fs })
+  const rooms = context.services.rooms = roomsModule.create(context)
+  const rights = context.services.rights = await create(context)
+  const stop = async () => { rights.dispose(); await conversations.dispose() }
+  t.after(async () => { await stop(); await rooms.dispose() })
+  // Every announcement of a conversation is out after a few turns of the event loop.
+  const rest = async () => { for (let index = 0; index < 5; index += 1) await new Promise(resolve => setImmediate(resolve)) }
+  const send = (text, conversation, options) => rooms.receive('a', { type: 'send', text, conversation }, options)
+  const outside = (text, conversation) => send(text, conversation, { external: true })
+  const end = async (id, frame = { type: 'answer', text: 'ok' }) => { engines.get(id)(frame); await rest() }
+  const tab = async (id, open) => { await conversations.setOpen('room:a', id, open); await rest() }
+  const fresh = async options => { const { id } = await rooms.newConversation('a', options); await rest(); return id }
+  const ask = (conversation, kind = 'containers') => rights.request({ project: 'a', kind, reason: 'why', conversation })
+  const last = () => conversations.last('room:a')
+  const state = async id => (await conversations.list('room:a', { limit: Infinity })).conversations.find(entry => entry.id === id)?.state
+  const restart = async () => { await stop(); return live(t, { fs, journal, saved, runs }) }
+  return { fs, journal, saved, runs, gates, engines, rooms, rights, conversations, rest, send, outside, end, tab, fresh, ask, last, state, restart }
+}
+
+// A room whose containers are always allowed, with one conversation that a session from outside commanded. It is idle and open.
+async function commanded(t) {
+  const room = await live(t)
+  const first = await room.fresh()
+  await room.rights.answer('a', (await room.ask(first)).id, { answer: 'always' })
+  assert.equal((await room.ask(first)).state, 'allowed')
+  await room.outside('from outside', first)
+  await room.end(first)
+  return { ...room, first }
+}
+
+test('a request stands in the conversation that asked, and one without a valid conversation in the one used last', async t => {
+  const { rights, rooms, journal, send, end, fresh, ask, state } = await live(t)
+  const a = await fresh()
+  await send('one', a)
+  await end(a)
+  const b = await fresh()
+  await send('two', b)
+  await end(b)
+  const asked = await ask(a)
+  assert.equal(asked.conversation, a)
+  assert.deepEqual([rooms.state('a'), await state(a), await state(b)], ['question', 'question', 'idle'])
+  // Each conversation needs an answer as long as one of its own waits.
+  const others = [await ask(undefined), await ask('../a'), await ask('11111111-1111-4111-8111-111111111111'), await ask({})]
+  assert.deepEqual(others.map(({ conversation }) => conversation), [b, b, b, b])
+  await rights.answer('a', asked.id, { answer: 'refuse' })
+  assert.deepEqual([await state(a), await state(b)], ['idle', 'question'])
+  for (const { id } of others) await rights.answer('a', id, { answer: 'refuse' })
+  assert.equal(await state(b), 'idle')
+  const cards = journal.since(0, ['room:a']).filter(({ kind }) => kind === 'rights')
+  assert.ok(cards.every(({ data, conversation }) => conversation && conversation === data.conversation))
+  assert.deepEqual(cards.filter(({ data }) => data.id === asked.id).map(({ conversation }) => conversation), [a, a])
+})
+
+test('the end of a request is told in its conversation, beside a working one', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { rights, journal, send, end, fresh, ask, rest } = await live(t)
+  const a = await fresh()
+  await send('one', a)
+  await end(a)
+  const b = await fresh()
+  await send('two', b)
+  const { id } = await ask(a)
+  await rights.answer('a', id, { answer: 'refuse' })
+  t.mock.timers.tick(2 * REQUEST.pollMs)
+  await rest()
+  const told = () => journal.since(0, ['room:a']).filter(({ data }) => data?.type === 'start' && data.text.startsWith('Rights request')).map(({ conversation }) => conversation)
+  assert.deepEqual(told(), [a])
+  // A conversation that works hears it when it is idle itself, whatever the others do.
+  const next = await ask(b)
+  await rights.answer('a', next.id, { answer: 'refuse' })
+  t.mock.timers.tick(2 * REQUEST.pollMs)
+  await rest()
+  assert.deepEqual(told(), [a])
+  await end(b)
+  assert.deepEqual(told(), [a, b])
+})
+
+test('an end whose conversation is gone is told in the one used last', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { rights, journal, saved, send, end, fresh, tab, ask, rest } = await live(t)
+  const a = await fresh()
+  await send('one', a)
+  await end(a)
+  const b = await fresh()
+  await send('two', b)
+  await end(b)
+  const { id } = await ask(a)
+  await tab(a, false)
+  await rights.answer('a', id, { answer: 'refuse' })
+  await rest()
+  saved.delete(a)
+  t.mock.timers.tick(2 * REQUEST.pollMs)
+  await rest()
+  assert.equal(rights.get('a', id).conversation, b)
+  const events = journal.since(0, ['room:a'])
+  assert.equal(events.findLast(({ kind }) => kind === 'rights').conversation, b)
+  const told = events.findLast(({ data }) => data?.type === 'start')
+  assert.deepEqual([told.conversation, told.data.text], [b, `Rights request ${id} (containers): refused`])
+  await end(b)
+  assert.equal(journal.since(0, ['room:a']).filter(({ data }) => data?.type === 'start').length, 3)
+})
+
+test('the retries of an end count the turns of its own conversation only', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.parse('2026-01-01T00:00:00Z') })
+  const { rights, journal, send, end, fresh, ask, rest } = await live(t, { journal: memoryJournal(Date.now) })
+  const a = await fresh()
+  await send('one', a)
+  await end(a)
+  const b = await fresh()
+  const { id } = await ask(a)
+  await rights.answer('a', id, { answer: 'refuse' })
+  const text = `Rights request ${id} (containers): refused`
+  const told = () => journal.since(0, ['room:a']).filter(({ conversation, data }) => conversation === a && data?.type === 'start' && data.text === text).length
+  const pass = async ms => { t.mock.timers.tick(ms); await rest() }
+  await pass(2 * REQUEST.pollMs)
+  for (const [index, delay] of RIGHTS.retryMs.entries()) {
+    assert.equal(told(), index + 1)
+    await end(a, FAILED)
+    // A good turn of the other conversation changes neither the count nor the pause, even with the same words.
+    await send(text, b)
+    await end(b)
+    await pass(delay - 1)
+    assert.equal(told(), index + 1)
+    await pass(1)
+  }
+  await end(a, FAILED)
+  await send('three', b)
+  await end(b)
+  await pass(24 * 3_600_000)
+  assert.equal(told(), RIGHTS.retryMs.length + 1)
+  await send('four', a)
+  await end(a)
+  assert.equal(told(), RIGHTS.retryMs.length + 2)
+})
+
+test('a command from outside marks its conversation and the room, and no request of any conversation passes by itself', async t => {
+  const { rights, ask, fresh, send, end, first } = await commanded(t)
+  assert.deepEqual([rights.isExternal('a'), rights.commanded('a')], [true, [first]])
+  const other = await fresh()
+  await send('mine', other)
+  await end(other)
+  for (const conversation of [first, other, undefined]) assert.equal((await ask(conversation)).state, 'waiting')
+  assert.deepEqual(rights.commanded('a'), [first])
+})
+
+test('the mark of the room ends with a new conversation of a trusted device only while every marked one is closed and idle', async t => {
+  const { rights, runs, first, outside, end, tab, fresh, ask, restart } = await commanded(t)
+  const holds = async why => { await fresh(); assert.equal(rights.isExternal('a'), true, why) }
+  await holds('open')
+  await outside('again', first)
+  await tab(first, false)
+  await holds('works')
+  await end(first, { type: 'answer', text: 'yes?', approval: { id: 'p', action: 'reply' } })
+  await holds('asks')
+  await outside('go on', first)
+  await tab(first, false)
+  await end(first)
+  runs.add(first)
+  await holds('a run is stored that the engine has not told of')
+  await end(first, { type: 'run', state: 'working' })
+  await holds('a run works')
+  // It stays stored until the coordinator has heard of its end.
+  await end(first, { type: 'run', state: 'ended' })
+  const waiting = await ask(first)
+  await holds('a request waits')
+  await rights.answer('a', waiting.id, { answer: 'refuse' })
+  // Closing it ends nothing, and neither does a new conversation from outside.
+  assert.equal(rights.isExternal('a'), true)
+  const second = await fresh({ external: true })
+  assert.deepEqual([rights.isExternal('a'), rights.commanded('a')], [true, [first, second]])
+  await holds('the second one is open')
+  await outside('there', second)
+  await end(second)
+  await tab(second, false)
+  // After a start of the server no engine tells of a run that goes on.
+  const later = await restart()
+  await later.fresh()
+  assert.equal(later.rights.isExternal('a'), true)
+  runs.clear()
+  await later.fresh()
+  assert.equal(later.rights.isExternal('a'), false)
+  assert.equal((await later.ask()).state, 'allowed')
+  assert.deepEqual(later.rights.commanded('a'), [first, second])
+})
+
+test('a new conversation from outside never ends the mark', async t => {
+  const { rights, first, tab, fresh } = await commanded(t)
+  await tab(first, false)
+  await fresh({ external: true })
+  assert.equal(rights.isExternal('a'), true)
+})
+
+test('a marked conversation that is opened again, or gets a message from any device, marks the room again', async t => {
+  const { rights, rooms, first, last, send, end, tab, fresh, ask, restart } = await commanded(t)
+  const release = async () => {
+    await tab(first, false)
+    await fresh()
+    assert.equal(rights.isExternal('a'), false)
+    // The same request waited for nothing.
+    assert.equal((await ask(first)).state, 'allowed')
+  }
+  await release()
+  await tab(first, true)
+  assert.equal((await ask(last())).state, 'waiting')
+  for (const { id } of rights.list('a').requests.filter(({ state }) => state === 'waiting')) await rights.answer('a', id, { answer: 'refuse' })
+
+  await release()
+  const other = last()
+  await send('trusted', other)
+  await end(other)
+  assert.equal(rights.isExternal('a'), false, 'one that was never commanded marks nothing')
+  // Before its turn begins: no wait for an announcement.
+  await send('trusted', first)
+  assert.equal((await ask(other)).state, 'waiting')
+  for (const { id } of rights.list('a').requests.filter(({ state }) => state === 'waiting')) await rights.answer('a', id, { answer: 'refuse' })
+  await end(first)
+
+  await release()
+  assert.equal((await rooms.send('a', 'hand-over', first)).ok, true)
+  assert.equal(rights.isExternal('a'), true)
+  await end(first)
+
+  // It keeps its own mark over a start of the server.
+  await release()
+  const later = await restart()
+  assert.equal(later.rights.isExternal('a'), false)
+  await later.tab(first, true)
+  assert.equal(later.rights.isExternal('a'), true)
+})
+
+test('a message from outside that waits for its engine keeps the mark, whatever a trusted device does meanwhile', async t => {
+  const { rights, rooms, gates, first, last, outside, tab, fresh, rest } = await commanded(t)
+  await tab(first, false)
+  await fresh()
+  const second = last()
+  let open
+  gates.push(new Promise(resolve => { open = resolve }))
+  const sent = outside('slow', second)
+  await rest()
+  await tab(second, false)
+  await fresh()
+  assert.deepEqual([rights.isExternal('a'), rights.commanded('a')], [true, [first, second]])
+  open()
+  await sent
+  assert.deepEqual([rights.isExternal('a'), rooms.state('a')], [true, 'working'])
+})
+
+test('a message does not go out when its mark cannot be stored, and a mark that cannot be ended stays', async t => {
+  const { fs, rights, engines, first, tab, fresh, send, last } = await commanded(t)
+  await tab(first, false)
+  const { writeFileSync } = fs, warned = t.mock.method(process, 'emitWarning', () => {})
+  const full = on => { fs.writeFileSync = on ? function (file, ...rest) { if (file.startsWith(FILE)) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); return writeFileSync.call(this, file, ...rest) } : writeFileSync }
+  full(true)
+  await fresh()
+  assert.deepEqual([rights.isExternal('a'), warned.mock.callCount()], [true, 1])
+  full(false)
+  await fresh()
+  assert.equal(rights.isExternal('a'), false)
+  full(true)
+  const seen = []
+  engines.set(first, frame => seen.push(frame))
+  await assert.rejects(send('trusted', first), { code: 'ENOSPC' })
+  assert.notEqual(last(), first)
+})
+
+test('a mark of the earlier version holds after the start and belongs to the conversation the room had', async t => {
+  const first = '11111111-1111-4111-8111-111111111111', fs = memoryFs()
+  const { statSync } = fs
+  fs.statSync = function (file) { return { ...statSync.call(this, file), mtimeMs: 0 } }
+  const old = { id: 'r1', project: 'a', kind: 'other', reason: 'why', at: '2026-01-01T00:00:00.000Z', state: 'waiting', answer: null, words: null, result: null }
+  fs.files.set(path.join(STATE, 'gusta/hyper/rooms.json'), { text: JSON.stringify({ a: first }) })
+  fs.files.set(FILE, { text: JSON.stringify({ always: { a: ['containers'] }, folders: { a: '1:0' }, requests: [old], untold: [], queue: [], given: null, external: ['a'] }) })
+  const room = await live(t, { fs, saved: new Set([first]) })
+  assert.deepEqual([room.rights.isExternal('a'), room.rights.commanded('a')], [true, [first]])
+  assert.deepEqual([room.rights.get('a', 'r1'), await room.state(first)], [{ ...old, conversation: first }, 'question'])
+  assert.equal((await room.ask()).state, 'waiting')
+  for (const { id } of room.rights.list('a').requests) await room.rights.answer('a', id, { answer: 'refuse' })
+  // The list of the marked rooms keeps its form, so the earlier version still reads the file after a return to it.
+  assert.deepEqual(JSON.parse(fs.files.get(FILE).text).external, ['a'])
+  await room.fresh()
+  // A later start does not take the conversation of that time for the marked one.
+  const later = await room.restart()
+  assert.deepEqual([later.rights.isExternal('a'), later.rights.commanded('a')], [true, [first]])
+  await later.tab(first, false)
+  await later.fresh()
+  assert.equal(later.rights.isExternal('a'), false)
 })
 
 test('waiting requests and the always-allowed lists survive a restart in a file of the owner only', async t => {
@@ -334,7 +648,7 @@ async function channel(t, fs = memoryFs(), journal = memoryJournal(() => now)) {
   // Ends the turn of the room, if it has one.
   const idle = async (id = 'a') => {
     if (rooms.turn === id) end()
-    journal.append('lobby', 'rooms', { id, state: 'idle' })
+    journal.append(`room:${id}`, 'conversations', { id: 'one', state: 'idle' })
     await settleAll()
   }
   const ask = async (project = 'a') => (await rights.request({ project, kind: 'containers', reason: 'why' })).id

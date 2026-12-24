@@ -85,13 +85,10 @@ export function createExternalListener(context, { external, routes, clientDist, 
     if (action === undefined) throw refuse(403, 'An external session cannot do this.')
     if (action) external.touch(grant.id)
     const value = await runHandler(async () => {
-      if (marks) services.rights.markExternal(params.id)
+      // The room knows the conversation a command goes into, so it sets the marks (HYPER-33).
       if (name === 'newRoomConversation') return services.rooms.newConversation(params.id, { external: true })
-      const value = await route.handler({ params, query, body })
-      // While the room opened, a trusted device can have started a new conversation, which ends the mark.
-      // The message went into that one.
-      if (marks) services.rights.markExternal(params.id)
-      return value
+      if (marks) return services.rooms.receive(params.id, body, { external: true })
+      return route.handler({ params, query, body })
     }, `external ${method} ${pattern}`, log).catch(error => {
       // A room's refusal carries the room's state. Nothing else of it is for an external session.
       throw refuse(error.statusCode, error.message, filterAnswer('roomFrame', error.data, grant))

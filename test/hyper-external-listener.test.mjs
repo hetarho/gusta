@@ -48,7 +48,7 @@ async function start(t, { settings, instance, rooms = {} } = {}) {
     notices: { create: () => ({}), routes: ({ journal }) => [{ ...notices, handler: () => journal.since(0).filter(({ kind }) => kind === 'notice') }] },
     previews: { create: () => ({}), routes: () => [{ ...previews, handler: () => PROJECTS.map(({ id }) => ({ id: `p-${id}`, project: id, url: `https://${id}.example`, port: SECRET })) }] },
     rights: {
-      create: () => ({ markExternal: note('markExternal') }),
+      create: () => ({}),
       routes: () => [{ ...rights, handler: ({ params }) => ({ always: [SECRET], requests: [{ id: 'r', project: params.id, kind: 'other', reason: 'why', state: 'waiting', words: SECRET }] }) }],
     },
     owner: { create: () => ({}), routes: () => [{ method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: () => ({ type: 'text/css', body: SECRET }) }] },
@@ -245,7 +245,7 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.equal((await call('HEAD', '/api/rooms', { headers })).status, 404)
 })
 
-test('a frame is checked before the room is marked, and marked before the room receives it', async t => {
+test('a frame is checked before the room receives it, and a command reaches the room as external', async t => {
   const answers = [() => ({ state: 'working', status: 'now', account: SECRET }), () => { throw refusal(409, { state: 'working', status: 's', account: SECRET }) }, () => { throw new Error(SECRET) }]
   const { call, calls, context, session, logs } = await start(t, { rooms: { receive: () => answers.shift()() } })
   const { headers } = await session()
@@ -256,8 +256,8 @@ test('a frame is checked before the room is marked, and marked before the room r
   assert.deepEqual(calls, [])
   const message = { type: 'send', text: 'hi' }
   assert.deepEqual((await send(message)).json(), { state: 'working', status: 'now' })
-  // Again after it: the room can have changed its conversation while it opened.
-  assert.deepEqual(calls.splice(0), [['markExternal', 'a'], ['receive', 'a', message], ['markExternal', 'a']])
+  // The room marks the conversation that the message goes into, and itself.
+  assert.deepEqual(calls.splice(0), [['receive', 'a', message, { external: true }]])
   const refused = await send(message)
   assert.deepEqual([refused.status, refused.json()], [409, { state: 'working', status: 's', error: 'refused' }])
   const failed = await send(message)
@@ -266,7 +266,7 @@ test('a frame is checked before the room is marked, and marked before the room r
   calls.length = 0
 
   assert.equal((await call('POST', '/api/rooms/a/conversation', { headers })).status, 204)
-  assert.deepEqual(calls.splice(0), [['markExternal', 'a'], ['newConversation', 'a', { external: true }]])
+  assert.deepEqual(calls.splice(0), [['newConversation', 'a', { external: true }]])
 
   // Only the proposal that the room asks about now can be decided, and a Stop marks nothing.
   answers.push(() => ({}), () => ({}))

@@ -30,8 +30,9 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
  * @property {(id: string, text: string, conversation?: string) => Promise<{ok: boolean, state: RoomState, status: string}>} send
  *   a hand-over. Refuses while that conversation works or needs an answer, and answers its state.
- * @property {(id: string, frame: object) => Promise<{state: RoomState, status: string}>} receive takes a client frame with
- *   its `conversation` and answers the state of that conversation
+ * @property {(id: string, frame: object, options?: {external?: boolean}) => Promise<{state: RoomState, status: string}>} receive
+ *   takes a client frame with its `conversation` and answers the state of that conversation. `external`: a command of an
+ *   external session, which marks the conversation and the room (HYPER-33)
  * @property {(id: string, options?: {external?: boolean}) => Promise<ConversationRecord>} newConversation
  * @property {(id: string, name: string, on: boolean, conversation?: string) => Promise<void>} flag something waits for the
  *   owner outside the engine

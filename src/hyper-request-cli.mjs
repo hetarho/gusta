@@ -2,7 +2,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
-import { CONTRACT, RIGHTS_FINISHED } from './hyper-contract.mjs'
+import { CONTRACT, conversationOfEnv, RIGHTS_FINISHED } from './hyper-contract.mjs'
 import { callProject } from './hyper-project-channel.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -35,7 +35,8 @@ export async function requestCLI(command, args, deps = {}) {
   // A server that hangs must not hold the command past the tool's time limit.
   const options = () => ({ env, signal: AbortSignal.timeout(REQUEST.pollMs * 5) })
   const started = clock()
-  let request = await call(route, { kind, reason }, options())
+  const conversation = conversationOfEnv(env)
+  let request = await call(route, { kind, reason, ...(conversation && { conversation }) }, options())
   if (!request) {
     throw new SkillPackageError(t(
       'gusta hyper request works only in a project session of the hyper orchestrator: the coordinator of a room, or a session it starts.',
