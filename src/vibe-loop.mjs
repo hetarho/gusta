@@ -43,11 +43,12 @@ import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { prepareWorkspace } from './workspace-prepare.mjs'
 import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, activeLimits, limitBlocks, earliestReset, limitHint, fallbackNote, limitTarget, routingUsage } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
-import { finalizeIntegration } from './integration-run.mjs'
+import { finalizeIntegration, mergeIntegration } from './integration-run.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance, renderAgentAcceptance } from './agent-acceptance.mjs'
 import { failedGateChecks, holdIntegration, integrationTips, releaseTaskFiles } from './loop-integration.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
+import { reviewRepair, REVIEW_REMAINS } from './integration-branch.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
 import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
@@ -366,7 +367,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const models = settings ? modelsFromSettings(context.settings.settings) : {}
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
-  const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
+  const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, merge: mergeIntegration, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: interruptibleSleep, finishUsageRun, readLimits,
     tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
@@ -597,7 +598,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   const report = `spec/reports/${new Date(start).toISOString().slice(2, 10).replaceAll('-', '')}-${options.tag}.md`
   const reportPath = path.join(root, report)
   // since: where this run's own changes start — the session's start, or the land commit last merged in.
-  let since = context.workspace.git.head, landConflict = null, mergeAttempted = false
+  let since = context.workspace.git.head, landConflict = null
+  // The task whose finished work the integration branch still lacks, and the spec errors no repair unit removed.
+  let mergeDue = null, mergeRejected = null
   const lostSeen = new Set()
   let initialized = false, awake = false, stopped = false, reason = null, error = null, base = context.workspace.git.head, pending = [], failureStreak = 0, noProgress = 0, count = 0, codePushed = false, pruned = null, publication = null, integrationState = null, sessionBranch = null, sessionBranchSkip = null, externalWait = null, secretLeak = null, secretGuard = null, secretLeaks = []
   // The receipt's evidence: ended is the reason the unit loop stopped on (the close may change reason),
@@ -1032,12 +1035,12 @@ export async function vibeLoop(options = {}, injected = {}) {
       reviewRounds.set(origin, round)
       if (round > REVIEW_FIX_ROUNDS) {
         entry.parked = true
-        await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [origin], text: `${origin}: review findings remain after ${REVIEW_FIX_ROUNDS} fix rounds (${blocking.map((finding) => `${finding.priority} ${finding.where}`).join(', ').slice(0, 160)}); decide how to proceed` })
+        await deps.inbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: [origin], text: `${origin}: ${REVIEW_REMAINS} ${REVIEW_FIX_ROUNDS} fix rounds (${blocking.map((finding) => `${finding.priority} ${finding.where}`).join(', ').slice(0, 160)}); decide how to proceed` })
           .catch((caught) => event('inbox-error', { error: caught.message }))
       } else {
         const notes = [`Review of ${taskId} (${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
           ...blocking.map((finding) => `${finding.priority} ${finding.where}: ${String(finding.message).replace(/\s+/g, ' ')}`)]
-        entry.fix = await queueRepair(`review-${origin.toLowerCase()}`, `Fix review findings of ${taskId}`, `Fix the P1/P2 review findings of ${taskId}'s commits ${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}; keep its accepted behavior.`, notes,
+        entry.fix = await queueRepair(reviewRepair(origin), `Fix review findings of ${taskId}`, `Fix the P1/P2 review findings of ${taskId}'s commits ${baseCommit.slice(0, 12)}..${commit.slice(0, 12)}; keep its accepted behavior.`, notes,
           { gate: false, acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
         reviewOrigin.set(entry.fix, origin)
       }
@@ -1336,6 +1339,40 @@ export async function vibeLoop(options = {}, injected = {}) {
     const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
     await publishSession(at, sessionBranch?.pushed && sessionBranch.head === head ? sessionBranch : null)
   }
+  // What came into this branch (syncLand's taken) is not this run's work. since moves with land, which
+  // then holds what it has of this run. The integration branch holds this run's merged work before land
+  // does, so it moves since only while the run has nothing of its own: the close would submit nothing.
+  const fromIntegration = (ref) => [`refs/heads/${context.branches.integration}`, `refs/remotes/${context.remote}/${context.branches.integration}`].includes(ref)
+  const tookIn = async (taken, prior) => {
+    if (!taken.length) return
+    const own = (await git(root, ['diff', '--name-only', since, prior])).split('\n').some((file) => file && file !== report)
+    const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
+    since = own ? taken.findLast(({ ref }) => !fromIntegration(ref))?.merged ?? since : head
+    if (prior === base) base = head
+    for (const { ref, merged, action } of taken) await event('land-synced', { action, land: ref, merged })
+  }
+  // The finished work goes into the integration branch, for the next boundary of every other session.
+  // Unfinished work of a task waits for its recovery. A conflict is met again at the next boundary and
+  // gets its merge unit there. A spec error goes the way of a rejected task close, once per finding.
+  // What does not merge now stays due: later commits, or the close, take it along.
+  const mergeFinished = async () => {
+    if (!mergeDue || recovery || secretLeak || !deps.integration || !context.branches.integration) return
+    const task = mergeDue, prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
+    const result = await deps.merge({ ...options, targetRoot: root, agentChecks: unitChecks(dispatches) }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
+    await tookIn(result.took ?? [], prior)
+    if (result.ok) {
+      mergeDue = mergeRejected = null
+      await event('integration-merged', { unit: count, task, branch: result.branch ?? null, scope: result.scope ?? null, head: result.merged, took: (result.took ?? []).length })
+      return
+    }
+    const { reason: why, held, conflicts, errors, error: failure } = result
+    await event('integration-merge-waits', { unit: count, task, reason: why, ...(held ? { held } : {}), ...(conflicts ? { conflicts } : {}), ...(errors ? { errors: errors.slice(0, 10) } : {}), ...(failure ? { error: failure } : {}) })
+    if (why !== 'spec' || mergeRejected === errors.join('\n')) return
+    const violations = errors.slice(0, SPEC_GATE_LINT).map((entry) => `lint: ${entry}`)
+    specRejected.set(task, violations)
+    recovery = await specFailed(task, violations)
+    if (!recovery) mergeRejected = errors.join('\n')
+  }
   // A spec close the gate rejected gets one repair unit; a second rejection parks the task.
   const specFailed = async (id, violations) => {
     const repaired = specRepairs.get(id) ?? 0
@@ -1607,14 +1644,10 @@ export async function vibeLoop(options = {}, injected = {}) {
       await followTasks()
       const prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
       const landed = await deps.syncLand({ ...options, targetRoot: root }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
-      if (landed.ok && landed.action !== 'none') {
-        since = landed.merged
-        if (prior === base) base = (await git(root, ['rev-parse', 'HEAD'])).trim()
-        await event('land-synced', { action: landed.action, land: landed.land, merged: landed.merged })
-      } else if (!landed.ok && landed.reason === 'conflict') {
+      await tookIn(landed.taken ?? (landed.ok && landed.action !== 'none' ? [{ ref: landed.land, merged: landed.merged, action: landed.action }] : []), prior)
+      if (!landed.ok && landed.reason === 'conflict') {
         landConflict = { land: landed.land, behind: landed.behind, conflicts: landed.conflicts }
         await event('land-conflict', landConflict)
-        if (mergeAttempted) { reason = 'land-conflict'; break }
       } else if (!landed.ok) await event('land-sync-error', { reason: landed.reason, error: landed.error ?? null })
       await followTasks()
       // A phase gate that finished meanwhile: its repair joins the status read next.
@@ -1798,10 +1831,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         unitStart = deps.now()
         receipt = await deps.execute({ ...options, ...appliedConfig, ...(secretGuard?.names.length ? { env: { ...options.env, ...secretGuard.env } } : {}) }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: limitMs })
         await tellSignIn(receipt, route, unitStart)
-        if (merging) {
-          mergeAttempted = true
-          break
-        }
+        if (merging) break
         const failure = !options.adapter && !receipt.stopped && receipt.exitCode !== 0 && LIMIT_KINDS.includes(receipt.failure?.kind) ? { ...receipt.failure, tool: receipt.failure.tool || route.tool, account: route.account ?? receipt.failure.account } : null
         if (!failure || stopped) break
         let next = route
@@ -1941,8 +1971,8 @@ export async function vibeLoop(options = {}, injected = {}) {
           before.head !== after.head && await contains(before.head) && await contains(landConflict.behind)
         entry.subject = 'land-conflict'
         if (merged) {
-          since = landConflict.behind
-          await event('land-synced', { action: 'merge-unit', land: landConflict.land, merged: since })
+          if (!fromIntegration(landConflict.land)) since = landConflict.behind
+          await event('land-synced', { action: 'merge-unit', land: landConflict.land, merged: landConflict.behind })
           landConflict = null
         } else entry.parked = true
       } else if (!failed && !continuing) {
@@ -1975,6 +2005,7 @@ export async function vibeLoop(options = {}, injected = {}) {
             else if (leftover) recovery.snapshot = kept(leftover)
           } else {
             specRejected.delete(id)
+            mergeDue = id
             for (const snapshot of snapshots) if (snapshot.task === id && snapshot.handed && !snapshot.dropped) { await git(root, ['update-ref', '-d', snapshot.ref]); snapshot.dropped = true }
             if (options.review && before.head !== after.head && !stopped) {
               const decided = inboxEntries((await coordNow()).doc.inbox).some((line) => line.kind === 'decided' && line.refs.includes(id) && !before.inbox.includes(line.line))
@@ -2036,6 +2067,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (reason) break
       await copyOut('unit')
       if (elsewhere) { reason = 'session-moved'; break }
+      await mergeFinished()
       if (failureStreak >= 2) { reason = 'session-failures'; break }
       if (noProgress >= 2) { reason = 'no-progress'; break }
       if (failed) continue
@@ -2089,7 +2121,10 @@ export async function vibeLoop(options = {}, injected = {}) {
         // still goes through the gate and out. Only a host error or a cancellation skips it.
         // A commit that carries a secret value is never submitted, landed or pushed.
         // Nor does a host whose session another device went on with submit it.
-        if (!error && !controller.signal.aborted && !secretLeak && !landConflict && !elsewhere && (!requestText || requestPlanned) && deps.now() < deadline) closedOk = await flush(true) === true
+        if (!error && !controller.signal.aborted && !secretLeak && !landConflict && !elsewhere && (!requestText || requestPlanned) && deps.now() < deadline) {
+          await mergeFinished()
+          closedOk = await flush(true) === true
+        }
       } catch (caught) {
         if (controller.signal.aborted || stopReason) reason = stopReason ?? reason
         else { error ??= caught.message; reason = 'failed'; await event('failed', { error: caught.message }) }

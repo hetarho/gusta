@@ -2,9 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { machines, git } from './helpers/vibe-fixture.mjs'
+import { fileURLToPath } from 'node:url'
+import { machines, git, execute, archiveTask } from './helpers/vibe-fixture.mjs'
 import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
-import { openIntegrationBranch } from '../src/integration-branch.mjs'
+import { openIntegrationBranch, mergeSession, reviewRepair, REVIEW_REMAINS, MERGE_ATTEMPTS } from '../src/integration-branch.mjs'
+import { mergeIntegration } from '../src/integration-run.mjs'
+import { runRemote } from '../src/session-publish.mjs'
+import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
 
@@ -55,7 +59,6 @@ test('the loser of the creation takes the tip of the winner and overwrites nothi
   const { a, b, remote } = await project(t)
   await git(b, 'switch', '-qc', 'winner'); const winner = await commit(b, 'winner.txt', 'winner\n')
   const context = await vibeSession({ targetRoot: a })
-  const { runRemote } = await import('../src/session-publish.mjs')
   const result = await openIntegrationBranch(context, { remote: async (args) => {
     // The other session's push arrives just before this one's.
     if (args[0] === 'push' && args.at(-1).endsWith(`:refs/heads/${NAME}`)) await git(b, 'push', '-q', 'origin', `HEAD:refs/heads/${NAME}`)
@@ -138,4 +141,155 @@ test('the shared record lists the created branch and a branch that went missing 
   await git(remote, 'update-ref', '-d', `refs/heads/${NAME}`)
   assert.equal((await open(b, 'bb')).integrationBranch.created, true)
   assert.equal(await tipOf(remote), land)
+})
+
+// Merging a session's finished work (vibe integration merge).
+const merge = (session, tag, injected) => mergeIntegration({ targetRoot: session.root, tag }, injected)
+const remoteOf = async (root) => { const context = await vibeSession({ targetRoot: root }); return (args) => runRemote(context, args) }
+
+test('a merge takes in what the others merged and what land gained, then moves the branch to the session', async (t) => {
+  const { a, b, remote } = await project(t)
+  const [first, second] = [await open(a, 'aa'), await open(b, 'bb')]
+  const one = await commit(first.root, 'one.txt', 'one\n'), merged = await merge(first, 'aa')
+  assert.deepEqual([merged.ok, merged.branch, merged.scope, merged.merged, merged.took], [true, NAME, 'remote', one, []], JSON.stringify(merged))
+  assert.equal(await tipOf(remote), one)
+  // Planning published on land reaches the integration branch with the next merge of any session.
+  const planned = await commit(a, 'spec/plan.md', '# plan\n'); await git(a, 'push', '-q', 'origin', 'main')
+  const two = await commit(second.root, 'two.txt', 'two\n'), both = await merge(second, 'bb')
+  assert.deepEqual([both.ok, both.took.map((entry) => [entry.ref, entry.merged])], [true, [[`refs/remotes/origin/${NAME}`, one], ['refs/remotes/origin/main', planned]]], JSON.stringify(both))
+  for (const sha of [one, two, planned]) assert.ok(await holds(remote, `refs/heads/${NAME}`, sha))
+  assert.equal((await merge(second, 'bb')).unchanged, true)
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/main'), planned)
+})
+
+for (const losses of [2, MERGE_ATTEMPTS]) test(`a merge that loses ${losses} times in a row ${losses < MERGE_ATTEMPTS ? 'gets in after taking those in' : 'waits for the next boundary'}, never by force`, async (t) => {
+  const { a, b, remote } = await project(t)
+  const session = await open(a, 'aa'), own = await commit(session.root, 'own.txt', 'own\n'), run = await remoteOf(session.root), pushes = []
+  const result = await merge(session, 'aa', { remote: async (args) => {
+    if (args[0] === 'push' && args.at(-1).endsWith(`:refs/heads/${NAME}`)) {
+      pushes.push(args)
+      if (pushes.length <= losses) {
+        // Another session's merge arrives just before this one's.
+        await git(b, 'fetch', '-q', 'origin'); await git(b, 'switch', '-q', '--detach', `origin/${NAME}`)
+        await commit(b, `other${pushes.length}.txt`, 'other\n'); await git(b, 'push', '-q', 'origin', `HEAD:refs/heads/${NAME}`)
+      }
+    }
+    return run(args)
+  } })
+  assert.equal(pushes.some((args) => args.some((arg) => arg.startsWith('--force') || arg.startsWith('+'))), false)
+  assert.equal(result.took.length, Math.min(losses, MERGE_ATTEMPTS - 1))
+  for (let i = 1; i <= losses; i++) assert.equal(await git(remote, 'show', `refs/heads/${NAME}:other${i}.txt`), 'other')
+  if (losses < MERGE_ATTEMPTS) assert.deepEqual([result.ok, result.attempts, await tipOf(remote)], [true, losses + 1, result.merged])
+  else {
+    assert.deepEqual([result.ok, result.reason, pushes.length, await holds(remote, `refs/heads/${NAME}`, own)], [false, 'outpaced', MERGE_ATTEMPTS, false])
+    assert.equal((await merge(session, 'aa')).ok, true)
+    assert.ok(await holds(remote, `refs/heads/${NAME}`, own))
+  }
+})
+
+test('a merge the remote refuses for another reason, or whose answer is lost, is told apart from a lost race', async (t) => {
+  const { a, remote } = await project(t)
+  const session = await open(a, 'aa'), run = await remoteOf(session.root)
+  await commit(session.root, 'own.txt', 'own\n')
+  const failing = (after) => ({ remote: async (args) => {
+    if (args[0] !== 'push' || !args.at(-1).endsWith(`:refs/heads/${NAME}`)) return run(args)
+    if (after) await run(args)
+    throw new Error('the connection was closed')
+  } })
+  const refused = await merge(session, 'aa', failing(false))
+  assert.deepEqual([refused.reason, refused.error], ['push-failed', 'the connection was closed'])
+  const lost = await merge(session, 'aa', failing(true))
+  assert.deepEqual([lost.ok, lost.merged], [true, await tipOf(remote)])
+})
+
+test('a conflict merges nothing, names the files and leaves the session as it was', async (t) => {
+  const { a, b, remote } = await project(t)
+  const [first, second] = [await open(a, 'aa'), await open(b, 'bb')]
+  const theirs = await commit(first.root, 'same.txt', 'first\n'); await merge(first, 'aa')
+  const own = await commit(second.root, 'same.txt', 'second\n'), result = await merge(second, 'bb')
+  assert.deepEqual([result.ok, result.reason, result.conflicts, result.behind], [false, 'conflict', ['same.txt'], theirs])
+  assert.deepEqual([await git(second.root, 'rev-parse', 'HEAD'), await git(second.root, 'status', '--porcelain'), await tipOf(remote)], [own, '', theirs])
+  assert.match(result.nextAction, new RegExp(theirs))
+})
+
+test('unfinished work is not merged: a task the session is doing, an open review repair, open findings, an open unit observation', async (t) => {
+  const { a, remote, land } = await project(t)
+  const session = await open(a, 'aa'), { root } = session
+  const held = async () => { const { ok, reason, held: why } = await merge(session, 'aa'); return [ok, reason, why?.reason, why?.task ?? why?.checks] }
+  const state = path.join(root, 'spec/STATE.md'), text = await readFile(state, 'utf8')
+  await commit(root, 'spec/STATE.md', text.replace('| T001 | first | ARCH | - | todo |', '| T001 | first | ARCH | - | doing@261224.aa |'))
+  assert.deepEqual(await held(), [false, 'held', 'task-open', 'T001'])
+  await commit(root, 'spec/STATE.md', text)
+  // The repair of T001's review, as the loop queues it, and later work on top.
+  await archiveTask(root, 'T001')
+  const repair = (await readFile(path.join(root, 'spec/tasks/T002.second.md'), 'utf8')).replace('# T002 example', '# T003 Fix')
+  await writeFile(path.join(root, `spec/tasks/T003.${reviewRepair('T001')}.md`), repair)
+  await commit(root, 'spec/STATE.md', (await readFile(state, 'utf8')).replace('\n\n## next', '\n| T003 | fix | ARCH | - | todo |\n\n## next'))
+  await commit(root, 'later.txt', 'later\n')
+  assert.deepEqual(await held(), [false, 'held', 'review-repair', 'T003'])
+  await archiveTask(root, 'T003'); await commit(root, 'fixed.txt', 'fixed\n')
+  // Out of repair rounds: the owner's open inbox line holds it.
+  const inbox = await vibeInbox({ targetRoot: root, step: 'add', tag: 'aa', kind: 'parked', ref: ['T001'], text: `T001: ${REVIEW_REMAINS} 2 fix rounds (P2 a.js:1); decide how to proceed` })
+  assert.deepEqual(await held(), [false, 'held', 'review-findings', 'T001'], JSON.stringify(inbox))
+  const [line] = (await vibeInbox({ targetRoot: root, step: 'list' })).inbox
+  await vibeInbox({ targetRoot: root, step: 'resolve', tag: 'aa', id: [line.id] })
+  // A unit reported an observation nobody made yet. The shared record keeps it for the next merge.
+  const look = { id: 'T001-AC1', scenario: 'Open the page', steps: ['Open it'], expected: 'It shows', status: 'not-run', reason: 'no tool here', owner: 'host', stage: 'unit' }
+  assert.equal((await mergeIntegration({ targetRoot: root, tag: 'aa', agentChecks: [look] })).held?.reason, 'unit-observation')
+  assert.deepEqual(await held(), [false, 'held', 'unit-observation', ['T001-AC1']])
+  assert.equal(await tipOf(remote), land)
+  const store = await openIntegration(await vibeSession({ targetRoot: root }))
+  await store.register({ tag: 'aa', agentChecks: [{ ...look, status: 'pass', reason: '', observed: 'It shows', evidence: ['page.png'] }] })
+  const done = await merge(session, 'aa')
+  assert.deepEqual([done.ok, await tipOf(remote)], [true, await git(root, 'rev-parse', 'HEAD')], JSON.stringify(done))
+})
+
+test('a spec error of the session stops the merge, one the branch already has does not', async (t) => {
+  const { a, remote } = await project(t)
+  const session = await open(a, 'aa'), file = 'spec/tasks/T002.second.md', text = await readFile(path.join(session.root, file), 'utf8')
+  const before = await tipOf(remote)
+  await commit(session.root, file, text.replace('ssot:ARCH-1', 'ssot:ARCH-9'))
+  const refused = await merge(session, 'aa')
+  assert.deepEqual([refused.ok, refused.reason, await tipOf(remote)], [false, 'spec', before], JSON.stringify(refused))
+  assert.match(refused.errors.join('\n'), /ARCH-9/)
+  await git(session.root, 'push', '-q', 'origin', `HEAD:refs/heads/${NAME}`)
+  await commit(session.root, 'more.txt', 'more\n')
+  assert.equal((await merge(session, 'aa')).ok, true)
+})
+
+test('a commit that holds a secret value is never pushed, also once a later commit removed it', async (t) => {
+  const { a, remote } = await project(t), secret = 'k1t-s3cret-value-0123456789'
+  const session = await open(a, 'aa'), before = await tipOf(remote)
+  await commit(session.root, 'leak.txt', secret); await commit(session.root, 'leak.txt', 'removed\n')
+  const context = await vibeSession({ targetRoot: session.root })
+  const result = await mergeSession(context, { check: async () => [], takeIn: async () => ({ ok: true, taken: [], integration: await openIntegrationBranch(context) }) }, { secrets: async () => [{ id: 'KEY', value: secret }] })
+  assert.deepEqual([result.ok, result.reason, await tipOf(remote)], [false, 'secret-leak', before])
+  assert.equal(JSON.stringify(result).includes(secret), false)
+})
+
+for (const setting of ['session-push', null]) test(`${setting ? `with ${setting} off` : 'without a remote'} a merge moves the branch of this clone, forward only`, async (t) => {
+  const { a, remote } = await project(t, setting ? `- ${setting}: false\n- push: true\n` : '')
+  if (!setting) await git(a, 'remote', 'remove', 'origin')
+  const before = await git(remote, 'for-each-ref', 'refs/heads'), [first, second] = [await open(a, 'aa'), await open(a, 'bb')]
+  const one = await commit(first.root, 'one.txt', 'one\n'), merged = await merge(first, 'aa')
+  assert.deepEqual([merged.ok, merged.scope, await tipOf(a)], [true, 'clone', one], JSON.stringify(merged))
+  await commit(second.root, 'two.txt', 'two\n')
+  const both = await merge(second, 'bb')
+  assert.deepEqual([both.ok, await tipOf(a), await holds(a, `refs/heads/${NAME}`, one)], [true, both.merged, true])
+  // Someone has the branch checked out with changes: they stay, and the merge says so.
+  const holder = path.join(path.dirname(a), 'holder'); await git(a, 'worktree', 'add', '-q', holder, NAME); await writeFile(path.join(holder, 'one.txt'), 'edited\n')
+  await commit(second.root, 'three.txt', 'three\n')
+  const dirty = await merge(second, 'bb')
+  assert.deepEqual([dirty.reason, await tipOf(a), await readFile(path.join(holder, 'one.txt'), 'utf8')], ['push-failed', both.merged, 'edited\n'])
+  if (setting) assert.equal(await git(remote, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'), before.split('\n').map((line) => line.split('refs/heads/')[1]).join('\n'))
+})
+
+test('a project branch, an improvement pull request and a project without the branch merge nothing', async (t) => {
+  const { a, remote, land } = await project(t)
+  await open(a, 'aa')
+  const improvement = await open(a, 'dd', { kind: 'self-improve-remote' }); await commit(improvement.root, 'idea.txt', 'idea\n')
+  assert.deepEqual([(await merge({ root: a }, 'aa')).reason, (await merge(improvement, 'dd')).reason, await tipOf(remote)], ['not-a-session-branch', 'outside-until-picked', land])
+  await assert.rejects(mergeIntegration({ targetRoot: a }), /--tag/)
+  const cli = await execute(process.execPath, [fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), 'vibe', 'integration', 'merge', '--tag', 'dd'], { cwd: improvement.root }).catch((error) => error)
+  assert.equal(JSON.parse(cli.stdout).reason, 'outside-until-picked')
 })

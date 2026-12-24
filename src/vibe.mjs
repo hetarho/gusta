@@ -29,6 +29,7 @@ import { routeAgent, runLabel } from './agent-route.mjs'
 import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { openIntegration, integrationAttention } from './integration-gate.mjs'
+import { openIntegrationBranch, outsideIntegration } from './integration-branch.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
@@ -183,38 +184,63 @@ export async function vibeSync(options = {}) {
   return { schemaVersion: 1, ok: true, action, head: await sha(root, 'HEAD'), target }
 }
 
-// What landed while this session was away (another device's integration) comes into its branch
-// before more work is built on the old base: the land branch as the remote has it, else the local
-// one. Always a merge — task results, unlanded rows, participant heads and wip snapshots name this
-// branch's commits, so they are never rewritten. A conflict aborts the merge and names the files.
-export async function syncLand(options = {}) {
+// What the others finished while this session was away comes into its branch before more work is built
+// on the old base: the integration branch, then land as the remote has it, else the local one.
+// Always a merge — task results, unlanded rows, participant heads and wip snapshots name this
+// branch's commits, so they are never rewritten. A conflict aborts that merge and names the files.
+// Integration comes first: it can already hold how another session resolved a conflict with land.
+// taken: what came in ({ ref, merged, action }), also when a later merge conflicts. integration: what
+// openIntegrationBranch says, null outside it. create: make the integration branch when there is none.
+export async function syncLand({ create = false, ...options } = {}, injected = {}) {
   const context = await vibeSession(options)
   const { root, remote } = context
   const land = context.branches.land ?? context.branches.landTarget
   if (!land || land === context.branch) return { schemaVersion: 1, ok: true, action: 'none', reason: land ? 'on-land' : 'land-unset' }
-  let ref = `refs/heads/${land}`
-  if (remote && await fetchBranch(root, remote, `refs/heads/${land}`, `refs/remotes/${remote}/${land}`)) ref = `refs/remotes/${remote}/${land}`
-  if (!(await exists(root, ref))) return { schemaVersion: 1, ok: true, action: 'none', reason: 'land-missing', land }
-  const head = await sha(root, 'HEAD'), theirs = await sha(root, ref)
-  if (await ancestor(root, theirs, head)) return { schemaVersion: 1, ok: true, action: 'none', head, land: ref }
-  if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) return { schemaVersion: 1, ok: false, reason: 'dirty', land: ref, behind: theirs }
-  try {
-    await mergeCheckout(root, context.runtime, ['--no-edit', '--quiet'], ref)
-  } catch (error) {
-    return { schemaVersion: 1, ok: false, reason: 'conflict', land: ref, behind: theirs, conflicts: error.conflicts?.length ? error.conflicts : [(error.stderr || error.message).trim().slice(-400)] }
+  const taken = []
+  const take = async (ref, theirs, args) => {
+    if (await ancestor(root, theirs, 'HEAD')) return null
+    if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) return { reason: 'dirty', land: ref, behind: theirs }
+    try { await mergeCheckout(root, context.runtime, ['--quiet', ...args], theirs) } catch (error) {
+      return { reason: 'conflict', land: ref, behind: theirs, conflicts: error.conflicts?.length ? error.conflicts : [(error.stderr || error.message).trim().slice(-400)] }
+    }
+    taken.push({ ref, merged: theirs, action: await sha(root, 'HEAD') === theirs ? 'ff' : 'merge' })
+    return null
   }
-  return { schemaVersion: 1, ok: true, action: (await ancestor(root, head, theirs)) && (await sha(root, 'HEAD')) === theirs ? 'ff' : 'merge', head: await sha(root, 'HEAD'), land: ref, merged: theirs }
+  const name = context.branches.integration
+  const integration = await outsideIntegration(context) ? null : await openIntegrationBranch(context, injected, { create })
+    .catch((error) => ({ name, tip: null, reason: 'refused', error: [error.message, ...error.details ?? []].join(' ') }))
+  const done = (value) => ({ schemaVersion: 1, ...value, taken, ...(integration ? { integration } : {}) })
+  if (integration?.tip) {
+    const stopped = await take(integration.scope === 'remote' ? `refs/remotes/${remote}/${name}` : `refs/heads/${name}`, integration.tip, ['-m', `Merge ${name} into ${context.branch}`])
+    if (stopped) return done({ ok: false, ...stopped })
+  }
+  let ref = `refs/heads/${land}`
+  try { if (remote && await fetchBranch(root, remote, ref, `refs/remotes/${remote}/${land}`)) ref = `refs/remotes/${remote}/${land}` } catch (error) {
+    return done({ ok: false, reason: 'error', land: ref, error: [error.message, ...error.details ?? []].join(' ') })
+  }
+  if (!(await exists(root, ref))) return done({ ok: true, action: taken.at(-1)?.action ?? 'none', reason: 'land-missing', land })
+  const stopped = await take(ref, await sha(root, ref), ['-m', `Merge ${land} into ${context.branch ?? 'HEAD'}`])
+  if (stopped) return done({ ok: false, ...stopped })
+  const last = taken.at(-1)
+  return done({ ok: true, action: last?.action ?? 'none', head: await sha(root, 'HEAD'), land: ref, ...(last ? { merged: last.merged } : {}) })
 }
 
 // Final integration uses the candidate after sync/merge. A project without spec/ stays supported;
 // an existing but incomplete spec is an error. WIP checkpoint/handoff does not call this gate.
 export async function assertSpecClose(root, commit) {
+  const { lint, close } = await specErrors(root, commit)
+  if (lint.length || close.length) fail(`${lint.length ? 'spec lint' : 'spec close'} 실패: 문서 구조와 마감 상태를 고친 뒤 최종 반영하세요. 원격 인계는 vibe checkpoint --handoff를 사용하세요.`, [...lint, ...close].slice(0, 10))
+}
+
+// What lint and the task lifecycle find in the spec files of one commit: { lint, close }, a line each.
+export async function specErrors(root, commit) {
+  const none = { lint: [], close: [] }
   const spec = await git(root, ['ls-tree', '-z', commit, '--', 'spec'])
-  if (!spec) return
+  if (!spec) return none
   if (!spec.startsWith('040000 tree ')) fail('spec lint 실패: spec/은 디렉터리여야 합니다.')
   const entries = (await git(root, ['ls-tree', '--name-only', '-z', `${commit}:spec`])).split('\0').filter(Boolean)
   // SETTINGS alone configures branch movement without bootstrapping a spec document tree.
-  if (entries.every((name) => name === 'SETTINGS.md')) return
+  if (entries.every((name) => name === 'SETTINGS.md')) return none
   // Publication sends this commit, not the index or working tree. Snapshot only its spec files so
   // unrelated dirty files remain supported and an unstaged repair cannot mask HEAD. Lint reads
   // Markdown; of any other file (a view, a file its folder may not hold) it reads the name alone.
@@ -238,7 +264,7 @@ export async function assertSpecClose(root, commit) {
     const { lintSpec } = await import('./spec-lint.mjs')
     const { errors } = await lintSpec({ targetRoot: candidate, readSource: (file) => git(root, ['show', `${commit}:${file}`], [128]) })
     const issues = await specCloseIssues(candidate)
-    if (errors.length || issues.length) fail(`${errors.length ? 'spec lint' : 'spec close'} 실패: 문서 구조와 마감 상태를 고친 뒤 최종 반영하세요. 원격 인계는 vibe checkpoint --handoff를 사용하세요.`, [...errors, ...issues.map((issue) => `${issue.where} ${issue.id}: ${issue.reason ?? `invalid st:${issue.st ?? '(none)'}`}`)].slice(0, 10))
+    return { lint: errors, close: issues.map((issue) => `${issue.where} ${issue.id}: ${issue.reason ?? `invalid st:${issue.st ?? '(none)'}`}`) }
   } finally { await rm(candidate, { recursive: true, force: true }) }
 }
 

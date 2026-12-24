@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
-import { vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
+import { fixture, git, execute, archiveTask } from './helpers/vibe-fixture.mjs'
+import { vibeIntegration, mergeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
 import { vibeSession } from '../src/vibe.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
@@ -305,4 +305,128 @@ test('a failed closing copy cannot reuse a successful ready receipt as proof of 
   assert.match(await git(root, 'ls-remote', 'origin', `refs/gusta/loops/${retry.tag}`), /refs\/gusta\/loops\/save02$/)
   await git(retry.targetRoot, 'commit', '--allow-empty', '-qm', 'later work')
   await assert.rejects(retrySessionPush(retry), /실패 기록/)
+})
+
+// Every finished task goes into the integration branch at its boundary (ARCH-27).
+const NEXT = 'delivery-next'
+const shared = async (t, count, edit = async () => {}) => {
+  const value = await project(t, count), { root, temporary } = value, other = path.join(temporary, 'other')
+  await edit(root)
+  if (await git(root, 'status', '--porcelain')) { await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'prepare') }
+  await git(root, 'push', '-q', 'origin', 'HEAD:delivery'); await git(root, 'fetch', '-q', 'origin'); await git(root, 'branch', '-f', 'delivery', 'HEAD')
+  await execute('git', ['clone', '-q', '-b', 'delivery', path.join(temporary, 'origin.git'), other])
+  for (const [key, item] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false'], ['core.hooksPath', '/dev/null']]) await git(other, 'config', key, item)
+  return { ...value, other, land: await remoteHead(root, 'delivery') }
+}
+const onNext = (root, file) => git(path.join(path.dirname(root), 'origin.git'), 'show', `refs/heads/${NEXT}:${file}`).catch(() => null)
+// Another session's merge, made in the other clone.
+const elsewhere = async (other, change) => {
+  await git(other, 'fetch', '-q', 'origin'); await git(other, 'switch', '-q', '--detach', `origin/${NEXT}`)
+  await change(other)
+  await git(other, 'add', '-A'); await git(other, 'commit', '-qm', 'another session'); await git(other, 'push', '-q', 'origin', `HEAD:refs/heads/${NEXT}`)
+}
+const finish = async (options, id, files = {}) => {
+  const source = options.targetRoot
+  await archiveTask(source, id)
+  for (const [file, text] of Object.entries({ [`${id}.txt`]: 'done', ...files })) await writeFile(path.join(source, file), text)
+  await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} complete`)
+  return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: '' } }
+}
+const merges = async (result) => (await events(result)).filter((entry) => entry.type.startsWith('integration-merge'))
+
+test('two clones, one loop each: a finished task is with the other loop before its next unit, and what depends on it runs there', async (t) => {
+  const { root, other, land } = await shared(t, 3, async (source) => {
+    const file = path.join(source, 'spec/tasks/T002.example.md'), state = path.join(source, 'spec/STATE.md')
+    await writeFile(file, (await readFile(file, 'utf8')).replace('dep:-', 'dep:T001'))
+    await writeFile(state, (await readFile(state, 'utf8')).replace('| T002 | example | ARCH | - |', '| T002 | example | ARCH | T001 |'))
+  })
+  const units = []
+  let second, started
+  const running = new Promise((resolve) => { started = resolve })
+  const first = await vibeLoop({ targetRoot: root, tag: 'one00001', provider: 'codex', maxUnits: 1, integrationWait: false }, { ...base, execute: async (options, job) => {
+    second = vibeLoop({ targetRoot: other, tag: 'two00001', provider: 'codex', maxUnits: 2, integrationWait: false }, { ...base, execute: async (options, job) => {
+      const id = job.brief.taskId
+      units.push([id, await readFile(path.join(options.targetRoot, 'T001.txt'), 'utf8').catch(() => null)])
+      if (units.length === 1) {
+        started()
+        for (let i = 0; i < 600 && await onNext(root, 'T001.txt') === null; i++) await new Promise((resolve) => setTimeout(resolve, 50))
+        assert.equal(await remoteHead(root, 'delivery'), land)
+      }
+      return finish(options, id)
+    } })
+    await Promise.race([running, second])
+    return finish(options, job.brief.taskId)
+  } })
+  const last = await second
+  assert.deepEqual(units, [['T003', null], ['T002', 'done']], JSON.stringify([first.error, last.error, last.reason]))
+  assert.deepEqual((await merges(first)).map(({ type, task }) => [type, task]), [['integration-merged', 'T001']])
+  assert.deepEqual((await merges(last)).map(({ type, task }) => [type, task]), [['integration-merged', 'T003'], ['integration-merged', 'T002']])
+  for (const id of ['T001', 'T002', 'T003']) assert.equal(await onNext(root, `${id}.txt`), 'done')
+})
+
+test('a task whose review asked for a change stays off the integration branch until its repair is done', async (t) => {
+  const { root } = await shared(t, 1), units = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'rev00001', provider: 'codex', maxUnits: 2, review: 'all', integrationWait: false }, { ...base, execute: async (options, job) => {
+    if (job.role === 'reviewer') return { exitCode: 0, result: { verdict: job.taskId === 'T001' ? 'changes_requested' : 'approved', summary: 'reviewed', findings: job.taskId === 'T001' ? [{ priority: 'P1', where: 'T001.txt:1', message: 'Wrong.' }] : [] } }
+    units.push([job.brief.taskId, await onNext(root, 'T001.txt')])
+    return finish(options, job.brief.taskId)
+  } })
+  assert.deepEqual(units, [['T001', null], ['T002', null]], result.error)
+  assert.deepEqual((await merges(result)).map(({ type, task, held }) => [type, task, held?.reason, held?.task]), [['integration-merge-waits', 'T001', 'review-repair', 'T002'], ['integration-merged', 'T002', undefined, undefined]])
+  assert.deepEqual([await onNext(root, 'T001.txt'), await onNext(root, 'T002.txt')], ['done', 'done'])
+})
+
+test('every conflict with the integration branch gets one merge unit on the session branch, and the work is merged after it', async (t) => {
+  const { root, other } = await shared(t, 2), units = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'con00001', provider: 'codex', maxUnits: 4, integrationWait: false }, { ...base, execute: async (options, job) => {
+    units.push(job.recovery?.reason ?? job.brief.taskId)
+    if (!job.recovery) {
+      const id = job.brief.taskId
+      await elsewhere(other, (clone) => writeFile(path.join(clone, `${id}.txt`), 'theirs'))
+      return finish(options, id)
+    }
+    const { land, behind, conflicts: [file] } = job.recovery, source = options.targetRoot
+    assert.equal(land, `refs/remotes/origin/${NEXT}`)
+    await assert.rejects(git(source, 'merge', '--no-edit', behind))
+    await writeFile(path.join(source, file), 'both'); await git(source, 'add', '.'); await git(source, 'commit', '-qm', 'resolve')
+    return { exitCode: 0, result: { kind: 'fix', id: '-', outcome: 'completed', pushed: false, next: '' } }
+  } })
+  assert.deepEqual(units, ['T001', 'land-conflict', 'T002', 'land-conflict'], result.error)
+  assert.deepEqual((await merges(result)).map(({ type, task, reason, conflicts }) => [type, task, reason, conflicts]), ['T001', 'T002'].flatMap((id) => [['integration-merge-waits', id, 'conflict', [`${id}.txt`]], ['integration-merged', id, undefined, undefined]]))
+  assert.deepEqual([await onNext(root, 'T001.txt'), await onNext(root, 'T002.txt')], ['both', 'both'])
+})
+
+for (const repaired of [true, false]) test(`a spec error that only the merge has gets one repair unit, and nothing is merged before it is gone (${repaired ? 'repaired' : 'not repaired'})`, async (t) => {
+  const arch = 'spec/ssot/ARCH.md', task = 'spec/tasks/T002.example.md', extra = '- ARCH-2 [o] Second rule.\n'
+  const { root, other } = await shared(t, 2, async (source) => writeFile(path.join(source, arch), (await readFile(path.join(source, arch), 'utf8')).replace('\n## chg', `${extra}\n## chg`)))
+  const units = [], swap = async (source, file, from, to) => writeFile(path.join(source, file), (await readFile(path.join(source, file), 'utf8')).replace(from, to))
+  const result = await vibeLoop({ targetRoot: root, tag: 'lint0001', provider: 'codex', maxUnits: 2, integrationWait: false }, { ...base, execute: async (options, job) => {
+    const source = options.targetRoot
+    units.push([job.recovery?.reason ?? job.brief.taskId, await onNext(root, 'T001.txt')])
+    if (job.recovery) {
+      assert.match(job.recovery.violations.join('\n'), /ARCH-2/)
+      if (repaired) await swap(source, task, 'ssot:ARCH-2', 'ssot:ARCH-1')
+      await git(source, 'commit', '--allow-empty', '-qam', 'repair')
+      return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'completed', pushed: false, next: '' } }
+    }
+    // Each side is valid alone: they drop the rule, this one starts to use it.
+    await elsewhere(other, (clone) => swap(clone, arch, extra, ''))
+    await swap(source, task, 'ssot:ARCH-1', 'ssot:ARCH-2')
+    return finish(options, 'T001')
+  } })
+  assert.deepEqual(units, [['T001', null], ['spec-gate', null]], result.error)
+  assert.equal(await onNext(root, 'T001.txt'), repaired ? 'done' : null)
+  assert.equal((await events(result)).filter((entry) => entry.type === 'task-parked').length, repaired ? 0 : 1)
+})
+
+test('work this session merged is still its own to land after another session merged on top of it', async (t) => {
+  const { root, other } = await shared(t, 1)
+  const result = await vibeLoop({ targetRoot: root, tag: 'top00001', provider: 'codex', maxUnits: 3, integrationPollMs: 1 }, { ...base, execute: (options, job) => finish(options, job.brief.taskId),
+    merge: async (options) => {
+      const merged = await mergeIntegration(options)
+      await elsewhere(other, (clone) => writeFile(path.join(clone, 'top.txt'), 'top'))
+      return merged
+    } })
+  assert.equal(result.integration?.ok, true, JSON.stringify([result.reason, result.error, result.integration]))
+  assert.equal(await git(root, 'show', `${await remoteHead(root, 'delivery')}:T001.txt`), 'done')
 })

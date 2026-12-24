@@ -1,6 +1,8 @@
 // The integration branch every session of a project starts from (SETTINGS `integration`, ARCH-27).
 // The shared integration record lists the branches GUSTA created. It is written before the branch
 // exists, so a branch of that name the record does not list is somebody's own and is never used.
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { git as runGit } from './workspace.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { integrationClash } from './settings.mjs'
@@ -8,6 +10,7 @@ import { mergeTree } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { runRemote } from './session-publish.mjs'
+import { sections, tableRows, TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
@@ -59,8 +62,8 @@ const cloneSide = ({ context, git, sha, name, land }) => ({
 // The integration branch of this project, created from land when there is none. context: vibeSession.
 // null: the project has none (no land branch). { name, scope, tip, created } otherwise; tip is null
 // with a reason when it could not be read or created now, for example while the remote is away.
-// Throws for a name that is not GUSTA's to use.
-export async function openIntegrationBranch(context, injected = {}) {
+// Throws for a name that is not GUSTA's to use. create false: an absent branch stays absent.
+export async function openIntegrationBranch(context, injected = {}, { create = true } = {}) {
   const { branches, root } = context, { integration: name, land } = branches
   if (!name) return null
   const clash = integrationClash(branches)
@@ -75,6 +78,7 @@ export async function openIntegrationBranch(context, injected = {}) {
   try {
     // The tip is read before the record: a branch GUSTA created is listed by then.
     let tip = await side.tip()
+    if (!tip && !create) return missing('absent')
     const base = tip ? null : await side.land()
     if (!tip && !base) return missing('land-missing')
     // A branch of this name in this clone alone is somebody's too, unless GUSTA made it before the project shared one.
@@ -113,4 +117,90 @@ export async function startCommit(context, tip, head, injected = {}) {
     if (!tree) return { start: head, conflicts }
     return { start: await commitTree(root, tree, [tip, head], `Merge the opening checkout into a session from ${context.branches.integration}`) }
   } catch (error) { return { start: head, conflicts: [], error: detail(error) } }
+}
+
+// Why this checkout's work is no part of the integration branch, or null. A project branch is nobody's
+// session, and a Yammy candidate or an improvement pull request stays outside until the owner picks it.
+export async function outsideIntegration({ workspace, branches, branch, yammy }) {
+  if (!branches.integration) return 'no-integration-branch'
+  if (!branch || [branches.land, branches.landTarget, branches.integration, branches.deploy, branches.plan, branches.coord, `${branches.coord}-integration`].includes(branch)) return 'not-a-session-branch'
+  const kind = await readFile(path.join(workspace.git.gitDir, 'gusta-session.json'), 'utf8').then((text) => JSON.parse(text).kind, () => null)
+  return yammy || ['self-improve', 'self-improve-remote'].includes(kind) ? 'outside-until-picked' : null
+}
+
+// How a review that asked for a change is written down: its repair task's file name, and the owner's
+// inbox line once the repair rounds are used up. unfinishedWork reads both, so a restarted run, another
+// device and a session outside a loop see the same hold.
+export const reviewRepair = (task) => `review-${task.toLowerCase()}`
+export const REVIEW_REMAINS = 'review findings remain after'
+const REPAIR_FILE = /^(T\d+)\.review-t\d+\.md$/
+
+// What on this branch is not finished, or null: a task the session is doing, an open repair of a review
+// or a review without one. What the tip already holds is not this session's to hold back.
+// parked: the owner's open inbox entries ({ kind, refs, line }).
+export async function unfinishedWork(root, { head, tip, tag, parked = [] }, injected = {}) {
+  const git = injected.git ?? runGit
+  const files = async (commit, folder) => (await git(root, ['ls-tree', '--name-only', '-z', commit, `${folder}/`])).split('\0').filter(Boolean).map((file) => path.posix.basename(file))
+  const rows = tableRows(sections(await git(root, ['show', `${head}:spec/STATE.md`], [128]) ?? '').get('tasks') ?? [])
+  const doing = rows.find(([id, ...cells]) => TASK_ID.test(id ?? '') && cells.some((cell) => /^doing@/.test(cell) && cell.split('.')[1] === tag))
+  if (doing) return { reason: 'task-open', task: doing[0] }
+  const [open, there] = await Promise.all([head, tip].map((commit) => files(commit, 'spec/tasks')))
+  const repair = open.find((name) => REPAIR_FILE.test(name) && !there.includes(name))
+  if (repair) return { reason: 'review-repair', task: repair.split('.')[0] }
+  const [done, merged] = await Promise.all([head, tip].map((commit) => files(commit, 'spec/tasks/done')))
+  const has = (names, id) => names.some((name) => name.startsWith(`${id}.`))
+  const reviewed = parked.filter(({ kind, line }) => kind === 'parked' && line.includes(REVIEW_REMAINS)).flatMap(({ refs }) => refs).find((id) => has(done, id) && !has(merged, id))
+  return reviewed ? { reason: 'review-findings', task: reviewed } : null
+}
+
+export const MERGE_ATTEMPTS = 5
+// Merge this session's branch into the integration branch. Every attempt takes the others' work in
+// first, so the merge is a plain push of HEAD that the branch accepts only when HEAD holds all of it.
+//   takeIn() → syncLand's result: { ok, taken, integration, ... }
+//   hold(range) → why the work waits, or null
+//   check(commit) → spec errors of a commit
+//   advance(name, commit) → advanceBranch's answer, for a branch of this clone
+// Returns { ok: true, branch, scope, merged, took } or { ok: false, reason, took, ... }. It throws only
+// for what a caller cannot wait out.
+export async function mergeSession(context, { takeIn, hold = async () => null, check, advance }, injected = {}) {
+  const { root } = context, name = context.branches.integration, git = injected.git ?? runGit
+  const outside = await outsideIntegration(context)
+  if (outside) return { ok: outside === 'no-integration-branch', reason: outside, merged: null, took: [] }
+  const remoteGit = injected.remote ?? ((args) => runRemote(context, args)), took = []
+  const refused = (reason, extra = {}) => ({ ok: false, reason, branch: name, merged: null, took, ...extra })
+  for (let attempt = 1; ; attempt++) {
+    const taken = await takeIn()
+    took.push(...taken.taken ?? [])
+    if (!taken.ok) return refused(taken.reason, { from: taken.land, behind: taken.behind, ...(taken.conflicts ? { conflicts: taken.conflicts } : {}) })
+    const { tip, scope, reason, error } = taken.integration ?? { reason: taken.reason ?? 'unavailable' }
+    if (!tip) return refused(reason, error ? { error } : {})
+    const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
+    const merged = (extra = {}) => ({ ok: true, branch: name, scope, merged: head, took, attempts: attempt, ...extra })
+    if (head === tip) return merged({ unchanged: true })
+    const held = await hold({ head, tip })
+    if (held) return refused('held', { held })
+    const errors = await check(head)
+    if (errors.length) {
+      // What the branch already has is not this session's doing, as in the check of a task's close.
+      const known = new Set(await check(tip)), own = errors.filter((entry) => !known.has(entry))
+      if (own.length) return refused('spec', { errors: own })
+    }
+    try {
+      if (scope === 'remote') {
+        if ((await leakedCommits(root, null, head, await (injected.secrets ?? heldSecrets)(root), { remote: context.remote })).length) return refused('secret-leak')
+        await remoteGit(['push', '--quiet', '--no-follow-tags', context.remote, `${head}:refs/heads/${name}`])
+        await git(root, ['update-ref', `refs/remotes/${context.remote}/${name}`, head])
+      } else {
+        const moved = await advance(name, head)
+        if (!['ff', 'current'].includes(moved)) throw new Error(moved === 'dirty' ? `the checkout of ${name} has uncommitted changes` : moved)
+      }
+      return merged()
+    } catch (error) {
+      // Only a tip that moved is a lost race. An answer that never came can still have merged.
+      const now = await openIntegrationBranch(context, injected, { create: false })
+      if (now.tip && (await git(root, ['merge-base', '--is-ancestor', head, now.tip], [1])) !== null) return merged()
+      if (!now.tip || now.tip === tip) return refused('push-failed', { error: detail(error) })
+      if (attempt === MERGE_ATTEMPTS) return refused('outpaced', { attempts: attempt })
+    }
+  }
 }

@@ -18,8 +18,9 @@ import { lintSpec } from './spec-lint.mjs'
 import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, workCopyRefusal } from './session-publish.mjs'
+import { mergeSession, unfinishedWork } from './integration-branch.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
-import { STALE_MINUTES } from './coord-doc.mjs'
+import { STALE_MINUTES, inboxEntries } from './coord-doc.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
 
@@ -477,6 +478,48 @@ async function finishCandidate(options, injected, submitted) {
     ...(gate.ciCommands?.length ? { ci: { ok: false, outcome: 'pending', commands: gate.ciCommands } } : {}) }
 }
 
+// The required unit-stage observations of this session nobody has passed yet, by id. The shared record
+// keeps them (register), so a restarted run or `vibe integration ready --file` answers for them too.
+async function openObservations(store, tag, checks) {
+  const open = (entry) => entry.stage === 'unit' && entry.required !== false && entry.status !== 'pass'
+  const recorded = (await store.read()).state?.participants?.[await store.participantId(tag)]?.agentChecks ?? []
+  const added = checks.filter((entry) => open(entry) && !recorded.some(({ id }) => id === entry.id))
+  if (added.length) await store.register({ tag, agentChecks: added })
+  return [...added, ...recorded.filter((entry) => open(entry) && !checks.some(({ id, status }) => id === entry.id && status === 'pass'))].map(({ id }) => id)
+}
+
+// Take the others' work and land in, then merge this session's finished work into the integration
+// branch: a loop at its task boundaries (agentChecks: what its units reported), any other session with
+// `vibe integration merge --tag <tag>`. Nothing is forced, checked in full or landed here.
+export async function mergeIntegration(options = {}, injected = {}) {
+  if (!options.tag) throw new SkillPackageError('vibe integration merge --tag <tag>')
+  const context = await vibeSession(options), { root } = context
+  if (await designOf(context.workspace)) throw new SkillPackageError('이 checkout은 디자인 중입니다. 디자인을 마친 뒤 합치세요.')
+  const { syncLand, specErrors, advanceBranch } = await import('./vibe.mjs')
+  let observations = null
+  const hold = async (range) => {
+    const parked = inboxEntries((await (injected.view ?? coordView)(context, { fetch: false })).doc?.inbox ?? [])
+    const unfinished = await unfinishedWork(root, { ...range, tag: options.tag, parked })
+    if (unfinished) return unfinished
+    observations ??= await openObservations(await openIntegration(context, injected.store), options.tag, validateAgentAcceptance(options.agentChecks ?? []))
+    return observations.length ? { reason: 'unit-observation', checks: observations } : null
+  }
+  const result = await mergeSession(context, { hold, takeIn: () => syncLand({ ...options, create: true }, injected), advance: (name, commit) => advanceBranch(context, name, commit),
+    check: async (commit) => { const { lint, close } = await specErrors(root, commit); return [...lint, ...close] } }, injected)
+  return { schemaVersion: 1, ...result, ...(MERGE_NEXT[result.reason] ? { nextAction: MERGE_NEXT[result.reason](result) } : {}) }
+}
+// What the session does about a merge that waits.
+const MERGE_NEXT = {
+  conflict: ({ from, behind }) => `Nothing was merged. Merge ${from} (${behind}) into this session's branch, resolve the listed conflicts keeping both sides' intent, run only the tests of the conflicting files' area, commit, then merge again.`,
+  dirty: ({ from }) => `Commit this checkout's changes, then merge again: ${from} has work this branch lacks.`,
+  held: ({ held }) => ({ 'task-open': `Finish or release ${held.task} first.`, 'review-repair': `Finish ${held.task} first: it repairs what a review asked for.`, 'review-findings': `The owner decides on the review findings of ${held.task} (the parked inbox line) first.`,
+    'unit-observation': `Observe ${held.checks?.join(', ')} in this worktree and submit vibe integration ready --file <checks JSON> first.` })[held.reason],
+  spec: () => 'Repair the listed spec errors on this branch, commit, then merge again.',
+  'secret-leak': () => 'A commit of this branch holds a secret value. Nothing was pushed: take the value out of the history of this branch first.',
+  outpaced: () => 'Other sessions merged first each time. Merge again at the next task boundary.',
+  'not-a-session-branch': () => 'Merge from the session\'s own branch and worktree (vibe session open).',
+}
+
 export async function vibeIntegration(options = {}, injected = {}) {
   const machine = (options.verify ?? []).flatMap((command) => machinePaths(command, { exists: existsSync }))
   if (machine.length) throw new SkillPackageError('--verify 명령에 이 기기에만 있는 경로가 있습니다. 공유 통합 후보는 다른 기기·worktree에서 검사하므로 저장소 기준 상대 경로나 PATH의 설치된 명령(예: gusta lint)으로 바꾸세요.', machine)
@@ -553,6 +596,7 @@ export async function vibeIntegration(options = {}, injected = {}) {
     const saved = await store.accept({ ...receipt, checks })
     return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
   }
+  if (options.step === 'merge') return mergeIntegration(options, injected)
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
-  throw new SkillPackageError('vibe integration status|pending|ready|finish|close --tag <tag>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
+  throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
 }

@@ -26,6 +26,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 finish --solo: 후보=land+이 세션. 다른 세션의 변경·doing 태스크 touches와 겹치면 solo-overlap으로 대기
                                                 --verify: 후보에서 함께 돌릴 이 세션의 명령. 이 기기에만 있는 경로(홈·임시·npx 캐시)는 거절,
                                                 저장소 기준 상대 경로나 설치된 명령으로. 대상 스크립트·패키지가 없으면 환경 실패
+  vibe integration merge --tag <tag>           끝낸 작업을 통합 브랜치(SETTINGS integration)에 합친다. 통합 브랜치와 land를 먼저 받고 spec lint만 돌린 뒤
+                                                강제 없이 push. 결과의 merged는 합친 커밋, took은 받은 것. 충돌하면 파일을 알리고 아무것도 합치지 않는다
   vibe integration close --tag <tag> [--reason <text>]
                                                 이 checkout 세션의 참여 닫기(vibe beat --end가 함께 한다): 변경 없으면 withdrawn, 있으면 paused
   vibe integration withdraw --participant <id> [--reason <text>]
