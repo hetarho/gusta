@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION site-start-places
-> st:open@261224 | stage:3 | The website shows philosophy only until the start room, and the start room shows the four places to use GUSTA
+> st:ready@261224 | stage:3 | The website shows philosophy only until the start room, and the start room shows the four places to use GUSTA
 
 ## vision
 GUSTA began as a skill set and now also ships a VS Code extension, a terminal UI and an own-server service, so a visitor cannot tell what the product is. It is one product with one philosophy, "the user is a curator", and several places to use it. The website says the philosophy first and names the places only where the visitor decides where to start.
