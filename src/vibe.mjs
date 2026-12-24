@@ -33,6 +33,7 @@ import { mergedWork } from './integration-closing.mjs'
 import { openIntegrationBranch, outsideIntegration } from './integration-branch.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
 import { assertImplementationWorkspace } from './session-workspace.mjs'
+import { liveFiles, declaredFiles, orderTasks } from './task-choice.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
@@ -703,7 +704,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     const live = new Set(sessions.filter((row) => !row.stale).map((row) => row.tag))
     if (options.tag) live.add(options.tag)
     const doing = summarize(remoteText ?? text).tasks.filter((task) => task.st?.startsWith('doing@')).map((task) => ({ ...task, tag: task.st.split('.')[1] ?? null }))
-    result.others = sessions
+    result.others = await liveFiles(context, sessions)
     result.orphanDoing = doing.filter((task) => task.tag !== options.tag && !live.has(task.tag))
     result.self = view.doc.active.find((entry) => entry.tag === options.tag) ?? null
     result.unlanded = unlanded
@@ -756,6 +757,8 @@ export async function vibeStatus(options = {}, injected = {}) {
   const taken = new Set(held.map((entry) => entry.id))
   const runnable = local.tasks.filter((task) => !parked.has(task.id) && !taken.has(task.id) && (task.st === 'todo' || ownTag(task)) &&
     (task.dep === '-' || !task.dep || task.dep.split(/[\s,]+/).filter(Boolean).every((id) => done.has(id))))
+  // Of what can run, what shares no declared file with a live session's task comes first.
+  const order = orderTasks(runnable.map((task) => task.id), { live: result.others, files: new Map(runnable.map((task) => [task.id, declaredFiles(fields.get(task.id)?.get('touches'))])) })
   // lost: tasks this checkout says are ours that someone else holds (the remote had them first).
   // contested: tasks we finished that another session is doing anyway — the coordination branch
   // settles two claims, not a claim against a finished task.
@@ -773,7 +776,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     next: (sections(text).get('next') ?? []).filter((line) => line.startsWith('- ')).slice(0, 3),
     counts: { inbox: inbox.length, parked: inbox.filter((entry) => entry.kind === 'parked').length, waiting: inbox.filter((entry) => entry.kind === 'waiting').length, remaining: local.tasks.length },
     // run: the planned tool/model@effort, only where the task file names one (format checked by lint).
-    remaining: local.tasks.map((task) => { const run = runValue(fields.get(task.id)?.get('run')); return { ...task, title: task.title.slice(0, 120), ...(run ? { run } : {}) } }), runnable: runnable.map((task) => task.id),
+    remaining: local.tasks.map((task) => { const run = runValue(fields.get(task.id)?.get('run')); return { ...task, title: task.title.slice(0, 120), ...(run ? { run } : {}) } }), runnable: order,
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).
     // parkedOnly: nothing runnable, nothing to sketch, only parked or blocked work left.
     issues, settled: !executable && !issues.length, parkedOnly: !runnable.length && !untasked && (parked.size > 0 || implementation.blocked.length > 0),

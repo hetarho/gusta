@@ -65,8 +65,6 @@ test('the first session to end names the one that works; the last gets one fixed
   const ended = await one.closing.endMerged({ tag: 'one', verificationCommands: ['node --version'], agentChecks: [CHECK] })
   assert.deepEqual([ended.ok, ended.value], [true, { id: one.id, working: [{ id: two.id, tag: 'two', host: ended.value.working[0].host, branch: 'two', at: NOW }] }])
   assert.deepEqual([(await participants(one))[one.id].status, (await participants(one))[one.id].reason, (await one.store.read()).state.gate], ['paused', 'merged', null])
-  // A session of an older GUSTA leaves the ended one out instead of waiting for it.
-  assert.deepEqual((await one.store.claim({ tag: 'older', active: [] })).deferred.map(({ tag, reason }) => [tag, reason]), [['one', 'session-ended']])
 
   const tip = await merge(b, 'two.txt')
   const { gate, working } = (await two.closing.endMerged({ tag: 'two' })).value

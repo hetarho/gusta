@@ -7,6 +7,8 @@ import { git as runGit, inspectWorkspace } from '../src/workspace.mjs'
 import { runRemote } from '../src/session-publish.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
 import { openIntegration, gateExpired } from '../src/integration-gate.mjs'
+import { openClosing } from '../src/integration-closing.mjs'
+import { openIntegrationBranch } from '../src/integration-branch.mjs'
 import { finalizeIntegration, vibeIntegration, machinePaths, targetMissing } from '../src/integration-run.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
 import { assertSpecClose } from '../src/vibe.mjs'
@@ -22,30 +24,30 @@ async function setup(t, { push = true } = {}) {
     await writeFile(path.join(root, `feature-${index}.js`), `export const value = ${index}\n`)
     await git(root, 'add', '-A'); await git(root, 'commit', '-qm', `feature ${index}`)
     const workspace = await inspectWorkspace({ targetRoot: root })
-    const context = { root, branch: workspace.git.branch, workspace, runtime: runtimeRoot(workspace), remote: 'origin', branches: { coord: 'session-ledger', coordPush: true, land: 'delivery', push, via: 'merge' } }
+    const context = { root, branch: workspace.git.branch, workspace, runtime: runtimeRoot(workspace), remote: 'origin', settings: { values: {} }, branches: { coord: 'session-ledger', coordPush: true, land: 'delivery', integration: 'delivery-next', push, via: 'merge' } }
     contexts.push(context); stores.push(await openIntegration(context))
   }
   return { ...fixture, contexts, stores }
 }
 
-test('two remote coordinators elect one owner only after every registered session is explicitly ready', async (t) => {
-  const { stores: [first, second], contexts } = await setup(t)
-  await first.register({ tag: 'same', host: 'same-host' })
-  await second.register({ tag: 'same', host: 'same-host' })
-  await second.ready({ tag: 'same', host: 'same-host' })
-  assert.equal((await second.claim({ tag: 'same' })).reason, 'sessions-working')
-  await first.ready({ tag: 'same', host: 'same-host' })
-  const claims = await Promise.all([first.claim({ tag: 'same' }), second.claim({ tag: 'same' })])
-  assert.equal(claims.filter((entry) => entry.ok).length, 1)
-  assert.equal(claims.find((entry) => !entry.ok).reason, 'integration-owned')
-  const gate = claims.find((entry) => entry.ok).value.gate
-  assert.equal(gate.cohort.length, 2)
-  await git(contexts[1].root, 'switch', '-qc', 'next-work')
-  const next = await openIntegration({ ...contexts[1], branch: 'next-work' })
-  await next.register({ tag: 'next' })
-  assert.equal((await first.read()).state.gate.cohort.length, 2)
-  assert.equal(Object.values((await first.read()).state.participants).filter((entry) => entry.status === 'working').length, 1)
-})
+// A session's finished work on the integration branch, which the first merge creates from land.
+async function merge(context) {
+  const { name } = await openIntegrationBranch(context)
+  await git(context.root, 'fetch', '-q', 'origin', name)
+  await git(context.root, 'merge', '-q', '--no-edit', 'FETCH_HEAD')
+  await git(context.root, 'push', '-q', 'origin', `HEAD:refs/heads/${name}`)
+}
+// The sessions merge their work and end one after another: the answer of the last one, which closes.
+async function close(store, sessions, options = {}) {
+  for (const { context } of sessions) await merge(context)
+  for (const { tag } of sessions) await store(tag).register({ tag })
+  let result
+  for (const { tag, context } of sessions) result = await openClosing(context, store(tag)).endMerged({ tag, ...options })
+  return result
+}
+// The closing of one session, or of two on their own machines. store: in place of the session's own.
+const closeOne = ({ contexts, stores }, options, store = stores[0]) => close(() => store, [{ tag: 'aaaa', context: contexts[0] }], options)
+const closeBoth = ({ contexts, stores }) => close((tag) => stores[tag === 'aaaa' ? 0 : 1], [{ tag: 'aaaa', context: contexts[0] }, { tag: 'bbbb', context: contexts[1] }])
 
 test('a tracking ref another process of the clone moves meanwhile neither hides the record nor undoes a landing', async (t) => {
   const { contexts: [context], stores: [store] } = await setup(t)
@@ -67,8 +69,7 @@ test('a tracking ref another process of the clone moves meanwhile neither hides 
     if (args[0] === 'update-ref' && args[1].startsWith('refs/remotes/')) { refused++; throw new Error('cannot lock ref') }
     return runGit(root, args, ...rest)
   } })
-  await store.ready({ tag: 'one' })
-  const { gate } = (await store.claim({ tag: 'one' })).value, built = await store.candidate(gate.token)
+  const { gate } = (await close(() => store, [{ tag: 'one', context }])).value, built = await store.candidate(gate.token)
   await store.checked(gate.token, [{ ok: true, command: 'full check' }])
   const landed = await held.complete({ token: gate.token, candidate: built.gate.candidate })
   assert.deepEqual([landed.ok, refused > 0], [true, true], JSON.stringify(landed))
@@ -88,16 +89,8 @@ test('same tag, hostname and branch in separate clones cannot overwrite particip
   assert.notEqual(participants[0].owner, participants[1].owner)
 })
 
-test('old working presence is deferred, never counted ready or landed; an unavailable remote is never proof of all-ready', async (t) => {
-  const { contexts: [context], stores: [store] } = await setup(t)
-  const old = await openIntegration(context, { now: () => '2000-01-01T00:00:00Z' })
-  const registered = await old.register({ tag: 'old' })
-  const idle = await store.claim({ tag: 'later', active: [] })
-  assert.deepEqual([idle.reason, idle.deferred.map((entry) => [entry.tag, entry.reason])], ['no-ready-sessions', [['old', 'no-signal']]])
-  await store.ready({ tag: 'later' })
-  const claimed = await store.claim({ tag: 'later', active: [] })
-  assert.deepEqual(claimed.value.gate.cohort.map((entry) => entry.tag), ['later'])
-  assert.equal((await store.read()).state.participants[registered.participant].status, 'working')
+test('an unavailable remote leaves the record unknown', async (t) => {
+  const { contexts: [context] } = await setup(t)
   const unavailable = await openIntegration(context, { remote: async () => { throw new Error('network unavailable') } })
   const state = await unavailable.read()
   assert.equal(state.reason, 'coordination-unknown')
@@ -118,40 +111,18 @@ test('the shared record refuses the name of the integration branch', async (t) =
   await assert.rejects(openIntegration({ ...context, branches: { ...context.branches, integration: 'session-ledger-integration' } }), /session-ledger-integration|충돌/)
 })
 
-test('candidate combines exact announced heads; a later branch tip is not substituted', async (t) => {
-  const { stores: [first, second], contexts } = await setup(t)
-  await first.ready({ tag: 'aaaa' }); await second.ready({ tag: 'bbbb' })
-  const announced = await git(contexts[0].root, 'rev-parse', 'HEAD')
-  await writeFile(path.join(contexts[0].root, 'later.js'), 'export const later = true\n')
-  await git(contexts[0].root, 'add', 'later.js'); await git(contexts[0].root, 'commit', '-qm', 'later branch input')
-  await git(contexts[0].root, 'push', '-q', 'origin', 'work-0')
-  const claimed = await second.claim({ tag: 'bbbb' })
-  assert.equal(claimed.ok, true)
-  assert.ok(claimed.value.gate.cohort.some((entry) => entry.head === announced))
-  const candidate = await second.candidate(claimed.value.gate.token)
-  assert.equal(candidate.ok, true)
-  assert.equal(await readFile(path.join(candidate.root, 'feature-0.js'), 'utf8'), 'export const value = 0\n')
-  assert.equal(await readFile(path.join(candidate.root, 'feature-1.js'), 'utf8'), 'export const value = 1\n')
-  await assert.rejects(readFile(path.join(candidate.root, 'later.js')), { code: 'ENOENT' })
-  await second.checked(candidate.gate.token, [{ ok: true, command: 'deterministic gate' }])
-  const completed = await second.complete({ token: candidate.gate.token, candidate: candidate.gate.candidate })
-  assert.equal(completed.ok, true)
-  assert.match(await git(contexts[0].root, 'ls-remote', '--heads', 'origin', 'delivery'), new RegExp(`^${candidate.gate.candidate}`))
-  assert.equal((await first.read()).state.gate, null)
-})
-
 // Session work-0 archived T001; delivery (land) got `change` meanwhile.
 async function archivedAgainst(t, change) {
-  const { stores: [store], contexts: [{ root }] } = await setup(t)
+  const fixture = await setup(t), { stores: [store], contexts: [context] } = fixture, { root } = context
   await archiveTask(root, 'T001')
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'done T001')
+  await merge(context)
   const head = await git(root, 'rev-parse', 'HEAD'), archived = await readFile(path.join(root, 'spec/tasks/done/T001.first.md'), 'utf8')
   await git(root, 'switch', '-q', 'delivery')
   await change(root)
   await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'planning'); await git(root, 'push', '-q', 'origin', 'delivery')
   await git(root, 'switch', '-q', 'work-0')
-  await store.ready({ tag: 'aaaa' })
-  const claimed = await store.claim({ tag: 'aaaa' })
+  const claimed = await closeOne(fixture)
   assert.equal(claimed.ok, true, JSON.stringify(claimed))
   return { root, store, head, archived, built: await store.candidate(claimed.value.gate.token) }
 }
@@ -184,8 +155,7 @@ test('a candidate refuses one number under two file names, names both paths and 
 
 async function verifiedGate(t) {
   const fixture = await setup(t), [first, second] = fixture.stores
-  await first.ready({ tag: 'aaaa' }); await second.ready({ tag: 'bbbb' })
-  const claimed = await first.claim({ tag: 'aaaa' }), candidate = await first.candidate(claimed.value.gate.token)
+  const claimed = await closeBoth(fixture), candidate = await first.candidate(claimed.value.gate.token)
   await first.checked(candidate.gate.token, [{ ok: true, command: 'once' }])
   const remoteTip = async () => (await git(fixture.contexts[0].root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0]
   return { ...fixture, first, gate: candidate.gate, remoteTip }
@@ -193,13 +163,13 @@ async function verifiedGate(t) {
 
 test('land that moved to a commit the verified candidate holds still fast-forwards to it', async (t) => {
   const { first, gate, contexts, remoteTip } = await verifiedGate(t)
-  await git(contexts[1].root, 'push', '-q', 'origin', 'HEAD:delivery')
+  await git(contexts[0].root, 'push', '-q', 'origin', 'HEAD:delivery')
   const completed = await first.complete({ token: gate.token, candidate: gate.candidate })
   assert.equal(completed.ok, true, JSON.stringify(completed))
   assert.equal(await remoteTip(), gate.candidate)
 })
 
-test('land that moved to a commit the verified candidate lacks releases the gate with its receipts; the next claim starts from that land', async (t) => {
+test('land that moved to a commit the verified candidate lacks releases the gate with its receipts; the next closing starts from that land', async (t) => {
   const { first, gate, contexts, remoteTip } = await verifiedGate(t), a = contexts[0].root
   const outside = await git(a, 'commit-tree', 'delivery^{tree}', '-p', 'delivery', '-m', 'outside the gate')
   await git(a, 'push', '-q', 'origin', `${outside}:refs/heads/delivery`)
@@ -210,7 +180,7 @@ test('land that moved to a commit the verified candidate lacks releases the gate
   assert.equal(after.gate, null)
   assert.deepEqual([after.history[0].token, after.history[0].phase, after.history[0].from, after.history[0].moved, after.history[0].checks.length], [gate.token, 'land-moved', 'verified', outside, 1])
   assert.equal(await remoteTip(), outside)
-  const fresh = await first.claim({ tag: 'aaaa' })
+  const fresh = await openClosing(contexts[0], first).closeNow({ tag: 'aaaa' })
   assert.equal(fresh.ok, true, JSON.stringify(fresh))
   assert.notEqual(fresh.value.gate.token, gate.token)
   assert.equal(fresh.value.gate.base, outside)
@@ -260,7 +230,7 @@ test('code beside planning, also as a file moved into spec/, releases the gate a
   assert.deepEqual([moved.reason, moved.released, moved.actual, moved.error], ['land-moved', gate.token, both, undefined])
   assert.deepEqual([(await store.read()).state.history[0].reason, await remoteTip()], ['land-moved', both])
   // The next candidate holds that file; land then moves it under spec/: still a change outside spec/.
-  const claimed = await store.claim({ tag: 'aaaa' }), next = (await store.candidate(claimed.value.gate.token)).gate
+  const claimed = await openClosing(context, store).closeNow({ tag: 'aaaa' }), next = (await store.candidate(claimed.value.gate.token)).gate
   await store.checked(next.token, [{ ok: true, command: 'once' }])
   const tree = path.join(fixture.temporary, 'rename')
   await git(root, 'worktree', 'add', '-q', '--detach', tree, both)
@@ -273,8 +243,7 @@ test('planning that conflicts with the candidate, or breaks the spec, lands noth
   await writeFile(path.join(root, 'spec/ideation.md'), 'ours\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'session note')
   const store = await withSpec(context)
   const verified = async () => {
-    await store.ready({ tag: 'aaaa' })
-    const claimed = await store.claim({ tag: 'aaaa' })
+    const claimed = await closeOne(fixture, {}, store)
     assert.equal(claimed.ok, true, JSON.stringify(claimed))
     const { gate } = await store.candidate(claimed.value.gate.token)
     await store.checked(gate.token, [{ ok: true, command: 'once' }])
@@ -338,8 +307,7 @@ test('with push false the local land takes planning of either land, and leaves c
   const run = async (change) => {
     const fixture = await setup(t, { push: false }), { contexts: [context] } = fixture, { root } = context
     const store = await withSpec(context)
-    await store.ready({ tag: 'aaaa' })
-    const { gate } = await store.candidate((await store.claim({ tag: 'aaaa' })).value.gate.token)
+    const { gate } = await store.candidate((await closeOne(fixture, {}, store)).value.gate.token)
     await store.checked(gate.token, [{ ok: true, command: 'once' }])
     const commits = await change(fixture), published = (await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0]
     const result = await store.complete({ token: gate.token, candidate: gate.candidate }, { localLand: async (entry) => { await git(root, 'update-ref', 'refs/heads/delivery', entry.landed) } })
@@ -378,8 +346,7 @@ test('with push false a planning merge on a local land ahead of the remote takes
     await advanceLand(fixture, { 'src/landed.js': 'export const landed = true\n' }, { local: true })
     if (upstream) await advanceLand(fixture, note('before'))
     const store = await withSpec(context), localLand = async (entry) => { await git(root, 'update-ref', 'refs/heads/delivery', entry.landed) }
-    await store.ready({ tag: 'aaaa' })
-    const { gate } = await store.candidate((await store.claim({ tag: 'aaaa' })).value.gate.token)
+    const { gate } = await store.candidate((await closeOne(fixture, {}, store)).value.gate.token)
     assert.equal(Boolean(gate.upstream), upstream)
     await store.checked(gate.token, [{ ok: true, command: 'once' }])
     const planning = await planInLand(fixture, 'during')
@@ -426,8 +393,7 @@ test('with commit.gpgsign the planning merge is signed; a failed signature lands
 // One verified session of this clone with planning on the remote land that the candidate lacks.
 async function mergedLocally(t, options) {
   const fixture = await setup(t, options), { contexts: [context] } = fixture, { root } = context, store = await withSpec(context)
-  await store.ready({ tag: 'aaaa' })
-  const { token } = (await store.claim({ tag: 'aaaa' })).value.gate
+  const { token } = (await closeOne(fixture, {}, store)).value.gate
   await store.candidate(token)
   const { gate } = (await store.checked(token, [{ ok: true, command: 'once' }])).value
   await advanceLand(fixture, note('plan'))
@@ -668,107 +634,14 @@ test('machine paths and a missing command target are told apart from portable co
 })
 
 test('only a failed or conflicted gate is released; one still preparing or checking never expires', async (t) => {
-  const { stores: [store] } = await setup(t)
-  await store.ready({ tag: 'aaaa' })
-  const gate = (await store.claim({ tag: 'aaaa', deadline: '2000-01-01T00:00:00Z' })).value.gate
+  const fixture = await setup(t), { contexts: [context], stores: [store] } = fixture
+  const gate = (await closeOne(fixture, { deadline: '2000-01-01T00:00:00Z' })).value.gate
   assert.equal(gateExpired(gate), false)
   assert.equal((await store.abandon({ token: gate.token })).reason, 'integration-not-releasable')
-  assert.equal((await store.claim({ tag: 'aaaa' })).reason, 'integration-owned')
+  assert.equal((await openClosing(context, store).closeNow({ tag: 'other' })).reason, 'integration-owned')
   assert.equal(gateExpired({ ...gate, phase: 'failed' }), true)
   assert.equal(gateExpired({ ...gate, phase: 'failed', deadline: null }), false)
   assert.equal((await store.abandon({ token: 'f'.repeat(36) })).reason, 'integration-owner-changed')
-})
-
-const minute = (value) => `2026-12-01T10:${String(value).padStart(2, '0')}:30.000Z`
-// Several sessions of one clone on one settable clock; each has its own branch and one own commit.
-async function clocked(t, tags) {
-  const { contexts: [context] } = await setup(t), clock = { at: minute(0) }, sessions = {}
-  for (const tag of tags) {
-    await git(context.root, 'switch', '-qc', `own-${tag}`, 'work-0')
-    await writeFile(path.join(context.root, `${tag}.js`), `export const name = '${tag}'\n`)
-    await git(context.root, 'add', '-A'); await git(context.root, 'commit', '-qm', tag)
-    const head = await git(context.root, 'rev-parse', 'HEAD'), store = await openIntegration({ ...context, branch: `own-${tag}` }, { now: () => clock.at })
-    const step = (name) => async (time, options = {}) => { clock.at = minute(time); return store[name]({ tag, head, ...options }) }
-    sessions[tag] = { store, head, register: step('register'), ready: step('ready'), claim: step('claim'),
-      record: async () => Object.values((await store.read()).state.participants).find((entry) => entry.tag === tag) }
-  }
-  return { context, clock, sessions }
-}
-const reasons = (list = []) => list.map((entry) => [entry.tag, entry.reason])
-
-for (const claimer of ['aaaa', 'cccc']) test(`a session begun between two ready times is left out whoever claims (${claimer}); a later ready one joins`, async (t) => {
-  const { sessions } = await clocked(t, ['aaaa', 'bbbb', 'cccc']), { aaaa, bbbb, cccc } = sessions
-  await aaaa.register(1); await aaaa.ready(2)
-  await bbbb.register(3); await cccc.register(4); await cccc.ready(5)
-  await bbbb.register(6)
-  const before = await bbbb.record()
-  assert.deepEqual([before.since, before.at], [minute(3), minute(6)])
-  const claimed = await sessions[claimer].claim(7)
-  assert.equal(claimed.ok, true, JSON.stringify(claimed))
-  assert.deepEqual(claimed.value.gate.cohort.map((entry) => entry.tag).sort(), ['aaaa', 'cccc'])
-  assert.deepEqual(reasons(claimed.value.gate.deferred), [['bbbb', 'began-later']])
-  assert.deepEqual(await bbbb.record(), before)
-})
-
-test('a session that began before the earliest ready time, or has no start time, is waited for', async (t) => {
-  const { sessions: { aaaa, bbbb } } = await clocked(t, ['aaaa', 'bbbb'])
-  await bbbb.register(1); await aaaa.ready(2)
-  assert.equal((await aaaa.claim(3)).reason, 'sessions-working')
-  const id = (await bbbb.record()).id
-  await aaaa.store.transaction((state) => { state.participants[id].since = minute(3) })
-  assert.equal((await aaaa.claim(4)).ok, true)
-  await aaaa.store.transaction((state) => { state.gate = null; delete state.participants[id].since })
-  assert.equal((await aaaa.claim(5)).reason, 'sessions-working')
-  await bbbb.register(6)
-  assert.equal((await bbbb.record()).since, undefined)
-})
-
-test('the ready time survives renewed signals, land merges and spec changes; own work and a new start set another', async (t) => {
-  const { context, sessions: { aaaa } } = await clocked(t, ['aaaa']), { root } = context
-  const commit = async (file, message) => {
-    await mkdir(path.dirname(path.join(root, file)), { recursive: true })
-    await writeFile(path.join(root, file), `${message}\n`)
-    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', message)
-    return git(root, 'rev-parse', 'HEAD')
-  }
-  const readyAt = async (time, head) => { const result = await aaaa.ready(time, { head }); assert.equal(result.ok, true, JSON.stringify(result)); return (await aaaa.record()).readyAt }
-  assert.equal(await readyAt(1, aaaa.head), minute(1))
-  assert.equal(await readyAt(2, aaaa.head), minute(1))
-  await git(root, 'switch', '-q', 'delivery'); await commit('landed.js', 'land work'); await git(root, 'push', '-q', 'origin', 'delivery')
-  await git(root, 'switch', '-q', 'own-aaaa'); await git(root, 'merge', '-q', '--no-edit', 'delivery')
-  assert.equal(await readyAt(3, await git(root, 'rev-parse', 'HEAD')), minute(1))
-  assert.equal(await readyAt(4, await commit('spec/note.md', 'spec only')), minute(1))
-  // The beat that announces the new commit comes before ready: the new time is still the ready one.
-  const worked = await commit('own.js', 'own work')
-  await aaaa.register(5, { head: worked })
-  assert.deepEqual([(await aaaa.record()).status, (await aaaa.record()).readyAt], ['working', undefined])
-  assert.equal(await readyAt(6, worked), minute(6))
-  const id = (await aaaa.record()).id
-  await aaaa.store.transaction((state) => { state.participants[id].head = 'a'.repeat(40) })
-  assert.equal(await readyAt(7, worked), minute(7))
-  assert.equal((await aaaa.record()).since, minute(1))
-  for (const [index, status] of ['landed', 'withdrawn', 'paused'].entries()) {
-    await aaaa.store.transaction((state) => { Object.assign(state.participants[id], { status, head: aaaa.head }) })
-    assert.equal(await readyAt(10 + index, worked), minute(10 + index))
-    assert.equal((await aaaa.record()).since, minute(10 + index))
-  }
-})
-
-test('a session row without a participant record is judged by its start minute, one with a record by the record', async (t) => {
-  const { sessions: { aaaa, bbbb } } = await clocked(t, ['aaaa', 'bbbb'])
-  await aaaa.ready(2)
-  const row = { tag: 'rowonly', host: 'elsewhere', branch: 'row-work', commit: '-', doing: 'T001', at: '2026-12-01T10:04Z' }
-  for (const since of [undefined, '2026-12-01T10:01Z', '2026-12-01T10:02Z']) assert.equal((await aaaa.claim(4, { active: [{ ...row, since }] })).reason, 'unregistered-sessions', since)
-  const left = await aaaa.claim(4, { active: [{ ...row, since: '2026-12-01T10:03Z' }] })
-  assert.deepEqual(reasons(left.value.gate.deferred), [['rowonly', 'began-later']])
-  await aaaa.store.transaction((state) => { state.gate = null })
-  // Ready but still doing a task: a later one is left out, and its own old record decides over its row.
-  await bbbb.ready(5)
-  const record = await bbbb.record(), busy = { ...row, tag: 'bbbb', host: record.host, branch: record.branch, session: record.id, commit: bbbb.head, since: '2026-12-01T10:05Z' }
-  const claimed = await aaaa.claim(6, { active: [busy] })
-  assert.deepEqual([claimed.value.gate.cohort.map((entry) => entry.tag), reasons(claimed.value.gate.deferred)], [['aaaa'], [['bbbb', 'began-later']]])
-  await aaaa.store.transaction((state) => { state.gate = null; delete state.participants[record.id].since })
-  assert.equal((await aaaa.claim(7, { active: [busy] })).reason, 'unregistered-sessions')
 })
 
 test('when the pull request was merged before its newest commit arrived, only the older one is landed', async (t) => {

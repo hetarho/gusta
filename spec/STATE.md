@@ -60,11 +60,8 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
-| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
-| T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
 | T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
 | T322 | Run a lobby conversation on the tool the owner chose | ARCH HYPER | T321 | todo |
 | T323 | Run a room conversation on the tool the owner chose | ARCH HYPER | T321 T255 | todo |
@@ -86,8 +83,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T319
+- gusta-implement-task T266
 - gusta-implement-task T314
-- gusta-implement-task T248
 - gusta-implement-task T250
 - gusta-implement-task T321
