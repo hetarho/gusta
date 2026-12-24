@@ -320,10 +320,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-sitetabs-76989176",
-      "head": "6742a36121cfa9bb96c25d3af8caa6a0f0ebf32c",
+      "head": "75c7833be6bf8c59fb740715b9450c47e92704e2",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T00:40:50.843Z",
+      "at": "2026-12-24T00:42:22.526Z",
       "agentChecks": [],
       "verificationCommands": []
     }
