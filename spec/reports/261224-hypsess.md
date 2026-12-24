@@ -9,6 +9,7 @@ gusta-kind: report
 - task T250: completed · claude/opus@medium (5795f5dbeda9)
 - task T271: completed · claude/opus@high (c06168e164cf)
 - task T273: completed · claude/opus@high (37f05075026d)
+- task T251: completed · claude/opus@medium (ad6f152cc482)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -222,6 +223,7 @@ gusta-kind: report
 - 261224 decided T270: T204 리뷰 수정에서 land 변화 판정의 비교 기준: 공통 조상 하나(리뷰 제안) 대신 가장 가까운 공통 조상 전부와 트리를 비교하도록 정함. 이유: 후보가 원격 기획을 이미 합친 경우 조상이 둘이라 하나만 보면 새 회귀 테스트가 3번 중 1번 실패함. 코드가 달라지는 병합은 spec/ 밖 비교가 따로 막음.
 - 261224 decided T273: T271 리뷰의 index.json 잠금 경합: 추천안대로 버전 간 잠금을 더하지 않고 근거로 답함. 그 잠금은 미배포 커밋 76e7ef58에만 있음. 대안: 지우기 때 index.json도 잠그기
 - 261224 decided T272: 보관된 태스크의 단위를 푸는 절차를 무엇으로 줄까: work sync에 --merge-remote를 더해 발행된 묶음 브랜치를 보관 규칙대로 합치고, 해제는 work release로 명시하게 했다. 대안은 일반 sync가 늘 원격을 합치기(기존 동작이 바뀜), 통합 거절 때 자동 병합·자동 해제(T220이 받아들인 동작과 다름). 되돌리기 쉽다.
+- 261224 decided HYPER-25 T251 T253: 실패·중단된 턴을 모든 Chat에 저장하나 → whole로 연 대화(하이퍼 서버)에만 저장한다. 목록의 제목과 시각이 저장된 모든 턴에서 나와 VS Code에도 저장하면 그 프레임이 달라진다. 서버가 멈추며 dispose()로 끝난 턴은 엔진이 저장하지 않으니 T253이 cut으로 저장한다 (alt: 모든 Chat에 저장하고 VS Code 목록의 제목·시각 변화를 받아들이기)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -240,6 +242,7 @@ gusta-kind: report
 - review T250 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 5 findings → T271
 - review T271 (unit 3): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T273
 - review T273 (unit 4): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T251 (unit 5): changes_requested by codex/gpt-6.1-terra@max, 4 findings → T275
 
 ## next
 - continue remaining work
