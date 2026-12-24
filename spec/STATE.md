@@ -26,7 +26,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 28 | 28 | - | 0 |
+| ARCH | 29 | 29 | - | 0 |
 | HYPER | 21 | 21 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -83,6 +83,8 @@ gusta-registered: true
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
 | T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
 | T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
+| T312 | Start Codex readers without the sandbox | ARCH | - | todo |
+| T313 | Check what a reader left in the checkout | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -96,6 +98,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T312 T313
 - gusta-implement-task T294
 - gusta-implement-task T201 T205
 - gusta-implement-task T250
