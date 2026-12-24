@@ -14,6 +14,7 @@ gusta-kind: report
 - task T186: completed · claude/sonnet@high (81aa4646a858)
 - task T213: completed · claude (1285f2359233)
 - task T214: completed · claude (eb8b4e7e7b39)
+- task T187: completed · claude/opus@medium (d9ac046097b5)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -200,6 +201,8 @@ gusta-kind: report
 - 261224 decided ARCH-15: T185: 한도로 실패한 탐색을 다시 돌릴 때 → 선택: 한도만 기록하고 avoid 없이 배정해 같은 도구의 다음 계정이 같은 모델을 받게 한다(ARCH-16). 대안: 항상 실패 조합을 피해 상향. 그 밖의 실패에서 위 조합이 없으면 기존 규칙대로 같은 조합을 한 번 더 돌린다.
 - 261224 decided T186: T186: 다른 기기 재개에 필요한 기록 필드 목록이 touches 밖(src/vibe-ab-remote.mjs)에 있음 → 선택: touches에 추가해 route·difficulty를 올린다. 대안: prep 안에 끼워 넣기(뜻이 흐려짐). 이유: 수용 기준(다른 기기에서도 같은 조합)에 필요하다.
 - 261224 decided T191: T191 runs on codex/gpt-6.1-terra@high instead of claude/sonnet@high: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
+- 261224 decided T205: With --solo the ready line is this session alone (its candidate holds nobody else), and a later ready session is left out too, so overlap never blocks. Alternative: earliest ready time of all ready sessions, which would skip the overlap check for sessions begun before this one was ready.
+- 261224 decided HYPER-29 T193: 알림의 미리보기 링크를 연 뒤 그 카드를 어떻게 둘까 → 읽음으로 표시하되 넘길 때까지 맨 위에 둔다 (alt: 바로 다음 카드로 넘김). 이유: 미리보기가 여럿일 수 있고 패널도 열린 채로 남는다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -209,6 +212,7 @@ gusta-kind: report
 - 261223 parked ARCH-18: 서비스 사용자 홈(.local/share/gusta/versions)의 권한을 넓혀 프로젝트 사용자가 읽게 하는 방법은 보안 정책 변경이라 적용하지 않았다. T123은 권한을 넓히지 않고 root 소유 사본으로 해결한다. 홈 권한을 바꾸려면 /gusta sketch에서 정한다.
 - 261224 parked HYPER-6: 미리보기 serve 명령이 127.0.0.1 밖(0.0.0.0 등)에 바인드하면 start가 거절할지 경고할지는 보안 정책이라 소유자 결정이 필요. 지금은 안내 문장만 넣음. 추천: 거절
 - 261224 parked HYPER-37: T190 반영 뒤 소유자 확인: 휴대폰에서 새 대화·Yammy·설정 시트를 열고 닫을 때 부드러운지, 버튼을 누를 때 반응이 보이는지 확인한다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261224 parked HYPER-29: T193 반영 뒤 소유자 확인: 휴대폰에서 알림 패널이 위에서 부드럽게 내려오고 올라가는지, 손잡이를 위로 밀면 닫히는지, 작은 화면과 가장 큰 글자에서 잘리는 곳이 없는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T184 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T201
@@ -219,6 +223,7 @@ gusta-kind: report
 - phase gate 1 4d3b3f94: pass (-)
 - review T213 (unit 8): changes_requested by codex, 1 findings → T214
 - review T214 (unit 9): approved by codex
+- review T187 (unit 10): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T215
 
 ## next
 - continue remaining work
