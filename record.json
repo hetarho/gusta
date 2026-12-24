@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "tag": "codexrev",
+  "branch": "gusta-session-start-codexrev-27df3944",
+  "host": "srv2304254",
+  "report": "spec/reports/261224-codexrev.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T312",
+    "T313"
+  ],
+  "request": {
+    "digest": "4c5eaded2648d1f9",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
