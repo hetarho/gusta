@@ -458,8 +458,8 @@
       "branch": "gusta-session-start-hyui-997f0843",
       "head": "3543ca1d2b1ae1e28e91024fce8687f62362a6ff",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-24T08:33:20.331Z",
+      "status": "working",
+      "at": "2026-12-24T08:33:30.560Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
