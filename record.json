@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "tag": "roomfix",
+  "branch": "gusta-session-start-roomfix-fb9da3eb",
+  "host": "srv2304254",
+  "report": "spec/reports/261224-roomfix.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T276",
+    "T277",
+    "T278",
+    "T279",
+    "T280",
+    "T281",
+    "T282"
+  ],
+  "requiredVerificationTiers": true
+}
