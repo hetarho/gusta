@@ -468,6 +468,22 @@
       "at": "2026-12-24T06:09:01.761Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "6921799436381c1786188bad": {
+      "id": "6921799436381c1786188bad",
+      "owner": "b92141bc-738f-40b1-8cb2-df2055e5743f",
+      "tag": "exidle",
+      "kind": "start",
+      "publication": "merge",
+      "host": "hq-dev1-pve2-vm2",
+      "device": "hq-dev1-pve2-vm2",
+      "branch": "gusta-session-start-exidle-96ec2622",
+      "head": "219dd07adadf1dbf001fbd0e95501911f37d1ccf",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-24T06:11:02.945Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
