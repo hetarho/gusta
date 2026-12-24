@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T14:20Z | T256 | gusta-session-start-hypsess-731b15a1 | 3c2de9b13cc2 | 28a4dbe4b574e504c0885a14 |
 | nowait | srv2304254 | autopilot | 2026-12-24T13:30Z | 2026-12-24T13:59Z | - | gusta-session-start-nowait-be445488 | 308210b9c3a5 | 1235eeb5365b244243db4505 |
-| codexrev | srv2304254 | autopilot | 2026-12-24T14:27Z | 2026-12-24T14:41Z | T313 | gusta-session-start-codexrev-27df3944 | b99ff6edc1a8 | fb4e12f24d4bbb38682ed869 |
+| codexrev | srv2304254 | autopilot | 2026-12-24T14:27Z | 2026-12-24T14:41Z | - | gusta-session-start-codexrev-27df3944 | b99ff6edc1a8 | fb4e12f24d4bbb38682ed869 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -402,8 +402,10 @@ gusta-kind: sessions
 | T311 | gateflow | gusta-session-start-gateflow-79bae76b | fba35cb73562 | 2026-12-24T14:20Z |
 | T312 | codexrev | gusta-session-start-codexrev-27df3944 | 39fe2c262798 | 2026-12-24T14:31Z |
 | T249 | gateflow | gusta-session-start-gateflow-79bae76b | c10f8d6c9091 | 2026-12-24T14:32Z |
+| T313 | codexrev | gusta-session-start-codexrev-27df3944 | b99ff6edc1a8 | 2026-12-24T14:41Z |
 
 ## log
+- 261224 T313 done
 - 261224 T249 done
 - 261224 T312 done
 - 261224 gusta-create-task ARCH r29 → T312 T313
@@ -423,4 +425,3 @@ gusta-kind: sessions
 - 261224 T295 done
 - 261224 T300 done
 - 261224 T298 done
-- 261224 T301 done
