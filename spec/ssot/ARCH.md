@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r20 | Development and verification rules for the GUSTA kit.
+> r21 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -62,7 +62,13 @@ gusta-first: [1, 3, 5]
   - A different coordinator tool, or a native session another client made stale, continues from the saved history.
 - ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
   - A run keeps working while its Yammy run is open or a work run it started is active after the coordinator's turn ends.
-  - A message sent while the coordinator's turn works waits. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn. ← a tool cannot take input in the middle of a turn, and one rule holds for every tool
+  - A message sent while the coordinator's turn works is passed at once to the working session when its tool takes input during a turn. The session reads it after the tool calls it is in, or right after the answer it is writing, and the turn goes on with it. ← the owner corrects work before it is finished
+    - Claude takes input during a turn (measured 261224 with Claude Code 2.1.357). Codex and Antigravity (agy) count as tools that do not, until a measurement shows otherwise.
+    - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
+    - The turn's messages are saved together in the order sent, with everything the session answered to them.
+    - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
+  - A message waits when it cannot be passed: the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, or a proposal is open. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+  - The mark on the message tells the owner which of the two happened.
   - Stopping the turn keeps the waiting messages. They are delivered after the stop.
   - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
   - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
@@ -171,8 +177,19 @@ gusta-first: [1, 3, 5]
   - By hand: the owner sets `hyper-external-host` and has a proxy of their own forward HTTPS for that name to the external listener. GUSTA then installs no proxy and creates no DNS record for it.
   - The certificate names the external host name, so that name is public in certificate logs. ← a wildcard of the parent domain would certify names the server does not serve
   - A room's external mark →=HYPER-33 is kept in a file beside the room's rights state.
+- ARCH-23 [o] The owner answers a Chat coordinator's yes/no question, or a question with one answer out of a few, with a button.
+  - The coordinator ends its answer with the question and its options as marked text, one option per line. This works for every tool and access mode, in the lobby and in a room. ← a read-only session cannot write a file, and the lobby has no turn folder
+  - A question has 2 to 6 options of one line, at most 80 characters each. Options outside these limits are shown as a plain list without buttons.
+  - An option that starts with `/` never becomes a button. ← model output never supplies a command →=ARCH-11
+  - Pressing a button sends the option's text as the owner's message. Nothing is sent without the press. It counts as the owner's typed answer, for consent too →=ARCH-14.
+  - Typing an answer stays possible at all times.
+  - The buttons can be pressed only while the question is the last message of the conversation and no turn works. Reopening Chat shows them again under the same rule.
+  - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
+  - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
+  - No choice of several options at once. A question that needs one is asked in text.
 
 ## chg
+- r21 261224 ARCH-13✎ ARCH-23+ A message sent during a turn waits for its end with every tool → passed at once to the working session of a tool that takes input during a turn (Claude), waiting only where it cannot be passed. Questions with a few options are answered with a button.
 - r20 261224 ARCH-1✎ ARCH-21✎ ARCH-22+ Web client → its external page included. Cloudflare for the preview domain → also for the external host name. Proxy serves the preview base only → also the external host name as a second site. External access: a loopback listener with an allow-list, sessions in memory and a strict cookie.
 - r19 261223 ARCH-9✎ ARCH-13✎ ARCH-15✎ ARCH-16✎ ARCH-18✎ ARCH-19✎ Chat locked while a run works → takes messages while a turn or a run works; an unreadable run gives its reason. Sheet gains one model per tool for delegated sessions. Usage unknown → a figure wherever the tool reports one, else a reason. The second user loads GUSTA from the running version's root-owned copy, checked at start.
 - r18 261223 ARCH-21✎ Client reports no address at server start: proxy widened to every address → configuration kept as written; only connecting a domain widens it.
