@@ -77,7 +77,7 @@ it('shows the number, the scope and the length while a trusted device decides', 
   await enter();
   expect(app.post).toHaveBeenCalledWith('/api/external/enter', { code: '12345678' });
   const text = app.host.textContent!;
-  for (const part of ['482913', 'Scope: Sample project', 'Length: 30 minutes', 'The lobby’s conversation is not readable.',
+  for (const part of ['482913', 'Scope: Sample project', 'Ends 30 minutes after the last use.', 'The lobby’s conversation is not readable.',
     'Approve on a trusted device only if it shows the same number.']) expect(text).toContain(part);
   expect(app.host.querySelector('input, button')).toBeNull();
 

@@ -103,7 +103,7 @@ export type State = {
 export type Version = { running: string; latest: string | null };
 
 /** The requests of the external page's own rules: the waiting poll, and the touch of an owner who acts. */
-export const EXTERNAL_PAGE = { pollMs: 2000, touchMs: 60_000 };
+export const EXTERNAL_PAGE = { pollMs: 2000, touchMs: 10_000 };
 // What counts as the owner's action, when the browser made the event.
 const ACTIONS = ['pointerdown', 'keydown'];
 
@@ -115,8 +115,6 @@ export type ExternalMode = {
   lobby: boolean;
   /** The chosen length. 0 until the session answer tells it. */
   minutes: number;
-  /** '' unless active. */
-  endsAt: string;
   /** Why the code screen is shown again. */
   notice: 'ended' | 'unapproved' | null;
   /** Why the last code was not taken. `status` is 0 when the server did not answer. */
@@ -124,12 +122,12 @@ export type ExternalMode = {
   entering: boolean;
 };
 const externalMode = (patch: Partial<ExternalMode> = {}): ExternalMode => ({
-  state: 'none', confirm: '', projects: [], lobby: false, minutes: 0, endsAt: '',
+  state: 'none', confirm: '', projects: [], lobby: false, minutes: 0,
   notice: null, error: null, entering: false, ...patch,
 });
-const readMode = ({ state, confirm, projects, lobby, minutes, endsAt }: Session) => externalMode({
+const readMode = ({ state, confirm, projects, lobby, minutes }: Session) => externalMode({
   state: state === 'waiting' || state === 'active' ? state : 'none',
-  confirm: confirm ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0, endsAt: endsAt ?? '',
+  confirm: confirm ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0,
 });
 
 const upgradeStates = ['idle', 'running', 'waiting', 'moving', 'done', 'failed'] as const;
@@ -234,7 +232,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   { prepare = prepareImage, clock = Date.now, page = globalThis.document }: {
     prepare?: ImagePreparer; clock?: () => number;
     /** Where the owner's pointer and key events arrive. */
-    page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+    page?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
   } = {}) {
   // The language the owner chose on this device wins over the CLI's display language.
   let chosen = readLanguage();
@@ -277,6 +275,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let lastRequest = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let touchedAt = -Infinity;
+  let touchTimer: ReturnType<typeof setTimeout> | undefined;
 
   // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
   function keep(key: string, value: string) {
@@ -332,18 +331,36 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // What a page does by itself in one session: the waiting poll and the watch for the owner's actions.
   function release() {
     clearTimeout(pollTimer);
+    clearTimeout(touchTimer);
+    touchTimer = undefined;
     watch(false);
   }
 
   function watch(on: boolean) {
     for (const type of ACTIONS) page?.[on ? 'addEventListener' : 'removeEventListener'](type, onAction, true);
+    page?.[on ? 'addEventListener' : 'removeEventListener']('visibilitychange', onVisibility);
   }
 
-  // A script's event, a timer and a stream event are no action of the owner (HYPER-31).
+  function sendTouch() {
+    clearTimeout(touchTimer);
+    touchTimer = undefined;
+    const sentAt = touchedAt = clock();
+    const current = generation;
+    void ask(() => transport.post(externalRoutes.touch.path, {})).then((answer) => {
+      if (!answer.ok && answer.status === 0 && current === generation && touchedAt === sentAt) touchedAt = -Infinity;
+    });
+  }
+
+  function onVisibility() {
+    if (page?.visibilityState === 'hidden' && touchTimer !== undefined) sendTouch();
+  }
+
+  // Only trusted actions schedule a report; elapsed time alone does not.
   function onAction({ isTrusted }: Event) {
-    if (!isTrusted || clock() - touchedAt < EXTERNAL_PAGE.touchMs) return;
-    touchedAt = clock();
-    void ask(() => transport.post(externalRoutes.touch.path, {}));
+    if (!isTrusted) return;
+    const remaining = EXTERNAL_PAGE.touchMs - (clock() - touchedAt);
+    if (remaining <= 0) sendTouch();
+    else if (touchTimer === undefined) touchTimer = setTimeout(sendTouch, remaining);
   }
 
   // In an external session there is nothing to pair: a refusal says the session ended.

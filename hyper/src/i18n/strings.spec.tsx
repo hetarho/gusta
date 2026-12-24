@@ -110,6 +110,7 @@ it('has no English left on the external page', async () => {
   Object.assign(page, { state: 'waiting', confirm: '482913', minutes: 240, lobby: true, projects: 'all' });
   await act(async () => app!.store.start());
   expect(app.host.textContent).toContain('482913');
+  expect(app.host.textContent).toContain('마지막 사용 후 4시간이 지나면 끝납니다.');
   expect(english(app.host)).toEqual([]);
   // The request ends, and then a session that was open.
   Object.assign(page, { state: 'none' });
@@ -130,6 +131,7 @@ it('has no English left in an external session', async () => {
     at: '2026-01-05T00:00:00.000Z' };
   app = await mount({ rooms: [room], answers: { '/api/session': page, '/api/rooms/sample/rights': { requests: [waiting] } } });
   expect(english(app.host)).toEqual([]);
+  expect(app.host.textContent).toContain('마지막 사용 후 30분이 지나면 끝납니다.');
   app.post.mockRejectedValueOnce(new TypeError('offline'));
   await app.click('로그아웃');
   expect(app.host.querySelector('[role="alert"]')).not.toBeNull();
