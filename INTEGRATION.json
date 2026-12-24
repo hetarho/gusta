@@ -698,11 +698,12 @@
       "branch": "gusta-session-start-codexrev-27df3944",
       "head": "080d663fa37d11b6cab9348b34e29aa9259c8e2f",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T14:53:39.424Z",
+      "status": "paused",
+      "at": "2026-12-24T14:53:41.133Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "87bee846cd6ee5ee927c54391339007d88084c5d"
+      "landed": "87bee846cd6ee5ee927c54391339007d88084c5d",
+      "reason": "session-ended"
     }
   },
   "gate": null,
