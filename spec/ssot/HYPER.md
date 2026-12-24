@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r23 | One always-on server commands every project and administers itself from the owner's phone.
+> r24 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -104,7 +104,9 @@ gusta-first: [1, 2, 5]
   - The theme is walnut until the owner chooses another. The site's plain wall before a choice is not a theme of the client.
   - The owner chooses the theme in the lobby's Settings on a trusted device, from four samples. The choice is kept on the server and every paired device and external session shows it. It changes at once, without a reload.
   - Colours take the site's roles: its base and wall tones for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of that wallpaper in `site/assets/style.css`.
-  - The site's photographs of the chosen wallpaper dress the pairing page, the external page, the top of the lobby and the empty state of a list or a conversation. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
+  - The pairing page shows the chosen theme, also on a device that is not paired yet. ← it is on the private network, and the theme's name tells nothing of the owner's work
+  - The external page shows walnut whenever no session is active, also when another theme is chosen →=HYPER-31. ← it is public and shows nothing of the server before a session starts
+  - The site's photographs, in the wallpaper of the theme that is shown, dress the pairing page, the external page, the top of the lobby and the empty state of a list or a conversation. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
   - The photographs are bundled with the client →=ARCH-17 in sizes made for a phone. A photograph that has not loaded leaves the theme's surface colour.
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
@@ -483,6 +485,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r24 261224 HYPER-15✎ Entry pages in the chosen theme → the pairing page in the chosen theme before pairing too, the external page in walnut whenever no session is active.
 - r23 261224 HYPER-15✎ HYPER-32✎ HYPER-37✎ HYPER-43+ HYPER-44+ HYPER-45+ HYPER-46+ One look after the site's default theme → four themes after its wallpapers, with its serif for large titles and its photographs outside conversations. Added: room menu, GUSTA settings, inbox, room held until the project's GUSTA is current
 - r22 261224 HYPER-3✎ HYPER-10✎ HYPER-32✎ HYPER-38✎ HYPER-42+ Only a model of the running tool chosen → the tool too, at any time, continued from the saved history and never left for another tool by itself. The room's Report view → Progress: what waits for the owner, the running sessions, tasks, landing and the reports as short rows. External scope: reports → progress and reports.
 - r21 261224 HYPER-18✎ Finished rights cards kept at the end of the conversation → where the conversation tells the end. A request cut by a server restart ends as failed → as interrupted, naming the running version when it changed.
