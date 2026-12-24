@@ -136,7 +136,7 @@ function claudeTurn(signal) {
 // `launcher` (src/hyper-launch.mjs) starts every turn as the project user of a hyper server.
 // `onModel` gets the model of the running turn when it is known, `notify` a line for the owner alone:
 // it can name the tool and its model.
-export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, onModel, notify, language, observe, launcher, spawn: launch = spawn, user }) {
+export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, onModel, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && env[PROJECT_ENV.token] && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
@@ -234,7 +234,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
     const { GUSTA_CHAT_PROGRESS, ...outer } = env
     // What Git lacks in this folder (ARCH-25), asked each turn: the command may have started outside the project. It comes
     // before the last look at the signal, or a stop during it would start the tool with nothing left to end it.
-    const identity = launcher ? {} : await identityEnvironment(root, { env: outer })
+    const identity = launcher ? {} : await authorOf(root, { env: outer })
     const launched = await launcher?.prepare({ tool: provider, account, args, cwd: root, values: { GUSTA_ORCHESTRATOR: provider, ...values } })
     if (signal.aborted) launched?.release()
     signal.throwIfAborted()

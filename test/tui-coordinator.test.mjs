@@ -272,6 +272,15 @@ test('Codex, agy, a Yammy turn and commands take no message', async t => {
   assert.equal(chat.history, undefined)
 })
 
+test('a stop while the turn asks for the Git author starts no tool (ARCH-25)', async t => {
+  const controller = new AbortController()
+  const { chat, turns, next } = await played(t, { identity: async () => { controller.abort(); return {} } })
+  const started = next().then(() => 'started')
+  const outcome = await Promise.race([chat.turn('one', controller.signal).catch(error => error.name), started])
+  turns[0]?.end(0)
+  assert.equal(outcome, 'AbortError')
+})
+
 test('a stopped or failed turn takes no more messages and reports no reading', async t => {
   const { chat, start } = await played(t)
   const controller = new AbortController()
