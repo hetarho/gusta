@@ -2,7 +2,7 @@
 // its own. Git keeps the record: whoever knows the conversation finds its branch and folder again. Nothing deletes one.
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { branchPlan, defaultBranch, readSettings } from './settings.mjs'
+import { branchPlan, carrySettings, defaultBranch, readSettings } from './settings.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { prepareWorkspace } from './workspace-prepare.mjs'
@@ -51,6 +51,8 @@ export async function openWorkspace(root, conversation) {
   const place = await canonicalDestination(found.place)
   // Git still lists a folder that is gone. Only then is it forced to take the place again.
   await git(root, ['worktree', 'add', '--quiet', ...(found.registered ? ['--force'] : []), ...(found.tip ? [place, found.branch] : ['-b', found.branch, place, start])])
+  // The settings belong to the project (HYPER-41): what is saved in its folder may not be committed.
+  await carrySettings(place, root)
   // Only the command and its exit are told: the output can hold a secret.
   const prepared = await prepareWorkspace(place, undefined, { timeoutMs: PREPARE_MS })
   return { folder: place, problem: prepared.steps.find(step => !step.ok)?.error ?? null }

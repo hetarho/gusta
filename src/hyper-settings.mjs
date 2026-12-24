@@ -5,10 +5,12 @@ import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
 import { validateHyperPorts } from './hyper-dev.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { effectiveSettings, parseSettings, projectSettingsEdit, readGlobalSettings, SETTINGS, SETTINGS_FILE, vibeSettings } from './settings.mjs'
+import { effectiveSettings, parseSettings, projectFilesEdit, readGlobalSettings, SETTINGS, SETTINGS_FILE, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const REASON_CHARS = 300
+// Public names of a running server: the service that ends such a connection, and the field of its answer.
+const CONNECTIONS = { 'hyper-external-host': ['externalHost', 'host'], 'hyper-preview-base': ['domain', 'base'] }
 // These have a sheet of their own (ARCH-9).
 const SHEETS = ['agents', 'yammy-level']
 
@@ -51,12 +53,12 @@ function planChange({ key, value }, { text, state = null, global = null }) {
     ? { set: [], unset: key === 'agents' ? ['agents', 'agents-route'] : [key] }
     : { set: [`${key}=${value}`], unset: [] }
   let next
-  try { next = projectSettingsEdit(text, change).text } catch (error) { throw refuse(400, error.message, 'value') }
-  const before = effectiveSettings(text, state, global), after = effectiveSettings(next, state, global)
+  try { next = projectFilesEdit({ text, state }, change) } catch (error) { throw refuse(400, error.message, 'value') }
+  const before = effectiveSettings(text, state, global), after = effectiveSettings(next.text, next.state, global)
   const added = after.errors.filter(error => !before.errors.includes(error))
   const row = after.settings.find(entry => entry.key === key)
   // What the file reads back: a line that is there twice is not edited, and a `#` would cut the value.
-  const holds = value === null ? !['file', 'legacy-cfg'].includes(row.source) : String(parseSettings(next ?? '').values[key]) === String(value).trim()
+  const holds = value === null ? !['file', 'legacy-cfg'].includes(row.source) : String(parseSettings(next.text ?? '').values[key]) === String(value).trim()
   if (added.length || !holds) throw refuse(400, (added.length ? added : before.errors).join('\n') || `${key}: ${value ?? '-'} (${SETTINGS[key].values})`, 'value')
   return { change, values: Object.fromEntries(after.settings.map(entry => [entry.key, entry.value])) }
 }
@@ -106,6 +108,20 @@ export function create({ env, services, deps = {} }) {
     return { key, value, needsYes: () => { if (SETTINGS[key].confirm && confirmed !== true) throw refuse(409, t(...SETTINGS[key].confirm), 'confirm') } }
   }
 
+  // A public name: what the setting says is what the server does, so it changes with its connection alone. A name is
+  // connected with its DNS record and channel. null and `-` end the connection.
+  async function saveConnection({ key, value }) {
+    const t = await words(), [name, field] = CONNECTIONS[key], service = services[name]
+    if (!service) throw refuse(409, t('This server has no such connection.', '이 서버에는 이 연결이 없습니다.'), 'sheet')
+    if (value !== null && String(value).trim() !== '-') {
+      throw refuse(409, t('Connect this name where the lobby settings connect the external host name and the preview domain. Here it can only be turned off, with -.',
+        '이 이름은 로비 설정의 외부 호스트 이름·미리보기 도메인 연결에서 연결하세요. 여기서는 -로 끄기만 할 수 있습니다.'), 'sheet')
+    }
+    const { [field]: left } = await files(() => service.turnOff())
+    if (left !== '-') throw refuse(424, t(`${left} is still connected. See its connection in the lobby settings.`, `${left} 연결이 아직 남아 있습니다. 로비 설정의 연결 상태를 보세요.`), 'failed')
+    return list(null)
+  }
+
   return {
     /** @returns {Promise<import('./hyper-contract.mjs').SettingList>} */
     project: async id => list(await rootOf(id)),
@@ -123,16 +139,15 @@ export function create({ env, services, deps = {} }) {
     },
     async saveEvery(body) {
       const { needsYes, ...asked } = await check(body, false)
+      if (Object.hasOwn(CONNECTIONS, asked.key)) return inTurn(() => saveConnection(asked))
       return inTurn(async () => {
-        const [users, text] = await files(() => Promise.all([access(), readGlobalSettings()]))
+        const text = await files(readGlobalSettings)
         const { change, values } = planChange(asked, { text })
         // The server would not start again.
         if (forServer(asked.key)) try { validateHyperPorts(values) } catch (error) { throw refuse(400, error.message, 'value') }
         needsYes()
-        // A project's sessions inherit from the global file of their own user. That one is first: when it fails, nothing
-        // has changed for the server.
-        if (users && !forServer(asked.key)) await files(() => write(users, { global: true, ...change }))
-        await files(() => write(null, { global: true, ...change }))
+        // The sessions of a project get these values from the server (handOverSettings), whoever saved them.
+        await files(() => vibeSettings({ global: true, ...change }))
         return list(null)
       })
     },

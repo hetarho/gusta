@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import path from 'node:path'
 import { inspectWorkspace, git, showMany } from './workspace.mjs'
-import { legacyCfg, parseSettings, applySettings, effectiveSettings, readGlobalSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
+import { moveLegacyCfg, parseSettings, applySettings, effectiveSettings, readGlobalSettings, SETTINGS, SETTINGS_FILE } from './settings.mjs'
 import { metadata, withMetadata } from './frontmatter.mjs'
 import { lintSpec } from './spec-lint.mjs'
 import { getPackageInfo } from './package-info.mjs'
@@ -37,18 +37,8 @@ export const MIGRATIONS = [
     run(input) {
       const { state, settings } = input
       if (state === null) return input
-      const parsed = settings === null ? { values: {}, errors: [] } : parseSettings(settings)
-      if (parsed.errors.length) return input
-      const legacy = legacyCfg(state)
-      if (legacy.push === null && legacy.plan === null) return input
-      const present = parsed.values
-      const changes = {}
-      if (legacy.push && !['-', '?'].includes(legacy.push)) {
-        if (present.land === undefined || present.land === '?') changes.land = legacy.push
-        if (present.push === undefined) changes.push = true
-      }
-      if (legacy.plan && legacy.plan !== '?' && (present.plan === undefined || present.plan === '?')) changes.plan = legacy.plan
-      return { ...input, state: dropCfgKeys(state, ['push', 'plan']), settings: Object.keys(changes).length ? applySettings(settings, changes) : settings }
+      const moved = moveLegacyCfg(settings, state)
+      return moved.state === state ? input : { ...input, ...moved }
     },
   },
   {
@@ -143,16 +133,6 @@ export function sessionSections(state, history) {
   const entry = (section, value) => section === 'active' ? { section, rows: value } : { section, lines: value }
   return { carries: split.sessions !== EMPTY_SESSIONS, sections: split.moved.map((section) => entry(section, all[section])),
     dropped: split.moved.filter((section) => all[section] > taken[section]).map((section) => entry(section, all[section] - taken[section])) }
-}
-
-// Remove `- key: ...` lines from the STATE cfg section only.
-export function dropCfgKeys(state, keys) {
-  const lines = state.split('\n')
-  let inCfg = false
-  return lines.filter((line) => {
-    if (/^## /.test(line)) inCfg = line.trim() === '## cfg'
-    return !(inCfg && keys.some((key) => new RegExp(`^-\\s+${key}:`).test(line)))
-  }).join('\n')
 }
 
 // Package FORMAT lines the project lacks (new or reworded rules) and project lines the package

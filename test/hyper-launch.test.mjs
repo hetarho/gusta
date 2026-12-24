@@ -37,7 +37,9 @@ function machine(t, { shared = ['claude-default', 'claude-team', 'codex-default'
 }
 
 test('a session starts as the project user, and its environment travels in a private file alone', linux, async t => {
-  const { base, folder, prepare } = machine(t)
+  const { base, folder, prepare } = machine(t), before = process.env.XDG_CONFIG_HOME
+  t.after(() => { if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before })
+  process.env.XDG_CONFIG_HOME = path.join(base, 'config')
   const args = ['--print', '$HOME ${PATH} $$ %n']
   const launched = await prepare({ args, account: 'team', values: { GUSTA_CHAT_PROGRESS: '/tmp/gusta-turn-x', GUSTA_YAMMY_AGENTS: 'say "a\\b"' } })
   const [name] = readdirSync(folder), file = path.join(folder, name)
@@ -51,6 +53,8 @@ test('a session starts as the project user, and its environment travels in a pri
     'CLAUDE_CONFIG_DIR="/home/gusta-work/.config/gusta/account-profiles/claude-team"',
     `CLAUDE_SECURESTORAGE_CONFIG_DIR="${base}/shared/work/claude-team"`,
     'GUSTA_CHAT_PROGRESS="/tmp/gusta-turn-x"',
+    // The settings for every project, which the project user cannot read (HYPER-44).
+    'GUSTA_GLOBAL_SETTINGS="{\\"file\\":\\"/home/gusta-work/.config/gusta/SETTINGS.md\\",\\"text\\":null}"',
     'GUSTA_HYPER="1"',
     'GUSTA_HYPER_CONTROL="http://127.0.0.1:4600"',
     'GUSTA_HYPER_PROJECT="aaa"',

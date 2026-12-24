@@ -10,6 +10,7 @@ import { SkillPackageError } from './errors.mjs'
 import { loadModule } from './hyper-contract.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
+import { handOverSettings } from './settings.mjs'
 import { setOwnerCommand } from './workspace.mjs'
 
 // The two users of a hyper server (ARCH-18) and the root folder that holds the project clones.
@@ -271,7 +272,8 @@ export const asProjectUser = (argv, options) => asUser(HYPER_USERS.project, argv
 setOwnerCommand(argv => asProjectUser(argv))
 
 // Runs an exported function of this package in a process of its own and prints its result as JSON.
-const INVOKE = `const [file, name, input] = process.argv.slice(1)
+const INVOKE = `const [file, name, input, variables] = process.argv.slice(1)
+Object.assign(process.env, JSON.parse(variables))
 const answer = await import(file).then(module => module[name](...JSON.parse(input))).then(value => ({ value }), ({ message, code, statusCode }) => ({ error: { message, code, statusCode } }))
 process.stdout.write(JSON.stringify(answer))`
 
@@ -301,7 +303,8 @@ export async function projectAccess({ env = process.env, call = run, uid = proce
     // `module` is relative to this folder and loaded from the copy: the project user may be unable to read the running
     // package. The answer comes from the project user: treat it as project data.
     async invoke(module, name, ...args) {
-      const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name, JSON.stringify(args)], { timeout: SLOW.timeout })
+      const variables = JSON.stringify(await handOverSettings(project.home))
+      const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name, JSON.stringify(args), variables], { timeout: SLOW.timeout })
       let answer
       try { answer = JSON.parse(result.stdout) } catch { throw new Error(said(result)) }
       if (answer.error) throw Object.assign(new Error(answer.error.message), answer.error)

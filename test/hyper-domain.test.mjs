@@ -306,6 +306,12 @@ test('a base set by hand is manual and is replaced only with the confirmation', 
   assert.deepEqual(await settled(service), { base: BASE, state: 'connected' })
 })
 
+test('turning the base off closes the previews at once, for a base set by hand too', async () => {
+  const { world, start } = machine({ base: 'old.example.net' })
+  assert.deepEqual(await start().turnOff(), { base: '-', state: 'none' })
+  assert.deepEqual([world.base, world.listening, said(world)], ['-', '-', ['base started', 'base done']])
+})
+
 test('the base is kept in the global settings, and a change made there counts at once', async t => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-domain-')), before = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = dir

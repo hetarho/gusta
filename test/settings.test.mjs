@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile, writeFile, stat } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS, parseSettings, effectiveSettings, applySettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
+import { SETTINGS, parseSettings, effectiveSettings, applySettings, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, modelsFromSettings, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
@@ -389,9 +389,38 @@ test('GUSTA_SETTINGS_PROJECT: how agents run is read and saved in the project fo
   assert.match(await text(other.root), /- agents: claude /)
 })
 
+test('settings handed over by the server stand for the file of the project user alone, and cannot be saved over', async t => {
+  const { temporary } = await fixture(t, 0), before = { ...process.env }
+  t.after(() => { for (const key of ['XDG_CONFIG_HOME', 'GUSTA_GLOBAL_SETTINGS']) before[key] === undefined ? delete process.env[key] : process.env[key] = before[key] })
+  const home = path.join(temporary, 'home'), stale = path.join(home, '.config/gusta/SETTINGS.md')
+  process.env.XDG_CONFIG_HOME = path.join(temporary, 'server')
+  await vibeSettings({ global: true, set: ['permission-mode=acceptEdits', 'hyper-port=4700'] })
+  const [[name, value]] = Object.entries(await handOverSettings(home))
+  assert.doesNotMatch(value, /[\r\n]|hyper-port/)
+  await mkdir(path.dirname(stale), { recursive: true })
+  await writeFile(stale, '# SETTINGS\n- permission-mode: bypass\n- observe: true\n')
+  process.env[name] = value
+  const read = async key => (await vibeSettings({ global: true })).settings.find(entry => entry.key === key).value
+  assert.equal(await read('hyper-port'), '4700', 'another place keeps its own file')
+  process.env.XDG_CONFIG_HOME = path.join(home, '.config')
+  assert.deepEqual([await read('permission-mode'), await read('observe'), await read('hyper-port')], ['acceptEdits', false, '4600'])
+  await assert.rejects(vibeSettings({ global: true, set: ['observe=true'] }), /로비/)
+  assert.match(await readFile(stale, 'utf8'), /bypass/)
+})
+
+test('a key held by the legacy cfg can be unset, and the others keep what the cfg gave them', async t => {
+  const { root } = await fixture(t, 0), state = path.join(root, 'spec/STATE.md')
+  await mkdir(path.dirname(state), { recursive: true })
+  await writeFile(state, '# STATE\n## cfg\n- level: mid\n- push: trunk\n- plan: planning\n## docs\n- push: kept\n')
+  await vibeSettings({ root, unset: ['land'] })
+  const { settings } = await vibeSettings({ root }), of = key => settings.find(entry => entry.key === key)
+  assert.deepEqual(['land', 'push', 'plan'].map(key => [of(key).value, of(key).source]), [['?', 'default'], [true, 'file'], ['planning', 'file']])
+  assert.equal(await readFile(state, 'utf8'), '# STATE\n## cfg\n- level: mid\n## docs\n- push: kept\n')
+})
+
 test('every key has a group, and the keys that widen or publish say so in both languages', () => {
   for (const [key, { group }] of Object.entries(SETTINGS)) assert.ok(group, key)
   const confirmed = Object.entries(SETTINGS).filter(([, { confirm }]) => confirm)
-  assert.deepEqual(confirmed.map(([key]) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode'])
+  assert.deepEqual(confirmed.map(([key]) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push'])
   for (const [key, { confirm }] of confirmed) assert.ok(confirm.length === 2 && confirm.every(Boolean), key)
 })

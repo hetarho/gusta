@@ -39,7 +39,7 @@ const images = inline ? inline.filter(part => part.type === 'image').map(part =>
 const paths = args.flatMap((arg, index) => arg === '--image' ? [args[index + 1]] : []).concat(agy ? prompt.match(/\\S*gusta-images-\\S*?image-\\d+\\.\\w+/g) ?? [] : [])
 const send = object => console.log(JSON.stringify(object))
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, cwd: process.cwd(), images, paths, sizes: paths.map(file => fs.existsSync(file) ? fs.statSync(file).size : -1),
-  tool: ${JSON.stringify(name)}, agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS, project: process.env.GUSTA_SETTINGS_PROJECT }) + '\\n')
+  tool: ${JSON.stringify(name)}, agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS, kept: process.env.GUSTA_YAMMY_SETTINGS, project: process.env.GUSTA_SETTINGS_PROJECT }) + '\\n')
 console.error('private log')
 send({type:'system', text:'private event'})
 const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.'

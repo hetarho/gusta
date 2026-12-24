@@ -348,6 +348,19 @@ export function create({ env, settings: started, journal, services, deps: inject
       return status()
     },
 
+    // Closes the previews to the public now, for a base set by hand too. A connection is disconnected as a whole.
+    async turnOff() {
+      await runs.begin('disconnect', async t => {
+        const before = await stored()
+        if (before.saved && before.state !== 'manual') return () => runDisconnect(before, t)
+        return () => runs.disconnect({ async base() {
+          try { await settings.write('-') } finally { await services.previews?.rebase('-') }
+        } }, t)
+      })
+      await runs.ended()
+      return status()
+    },
+
     async progress() { return { ...await status(), steps: runs.steps } },
 
     dispose: () => runs.dispose(),

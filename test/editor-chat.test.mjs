@@ -646,7 +646,7 @@ test('a conversation in a worktree starts Yammy and its sessions by the project 
   assert.ok(turn.prompt.includes('in the project folder ' + home))
 
   // What the coordinator runs in its own folder, with the variables of its turn.
-  const child = { ...env, GUSTA_YAMMY_AGENTS: turn.agents, GUSTA_YAMMY_ACCESS: turn.access, GUSTA_SETTINGS_PROJECT: turn.project }
+  const child = { ...env, GUSTA_YAMMY_AGENTS: turn.agents, GUSTA_YAMMY_ACCESS: turn.access, GUSTA_YAMMY_SETTINGS: turn.kept, GUSTA_SETTINGS_PROJECT: turn.project }
   const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, ...args, '--json'], { cwd: targetRoot, env: child })).stdout)
   assert.equal((await run('work', 'scout', '--prompt-file', 'question', '--dry-run')).slots[0].provider, 'claude')
   assert.equal((await run('config', 'get', 'yammy-level')).value, 'design')
@@ -655,6 +655,13 @@ test('a conversation in a worktree starts Yammy and its sessions by the project 
   const { policy } = events.at(-1).result
   assert.deepEqual([policy.text, policy.tools, policy.switchAt, policy.source], ['Use codex, then claude.', ['codex', 'claude'], 70, 'route'])
   assert.equal(await readFile(path.join(targetRoot, 'spec/SETTINGS.md'), 'utf8'), before)
+  // The run goes on with the policy it started with, also after a reset. The next one takes the new policy.
+  await vibeSettings({ root: home, unset: ['agents', 'agents-route'] })
+  const scout = async () => (await run('work', 'scout', '--prompt-file', 'question', '--dry-run')).slots.map(({ provider }) => provider)
+  assert.deepEqual(await scout(), ['claude'])
+  await vibeSettings({ root: home, set: ['agents=codex'] })
+  assert.deepEqual(await scout(), ['claude'])
+  assert.equal((await run('config', 'get', 'agents')).value, 'codex')
 })
 
 test('Yammy requires explicit write access, an installed skill and no pending approval', async t => {

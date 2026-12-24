@@ -162,7 +162,7 @@ import { fileURLToPath } from 'node:url'
  * @property {string} note the registry's own line, in English
  *
  * The `POST` takes `{key, value, confirmed?: true}`; `value` null removes the own value. A refusal carries `reason`, one of
- * CONTRACT.settingRefusals: `value` (400), `confirm`, `sheet` and `lobby-only` (409), `failed` (424). Its `error` is for the owner.
+ * CONTRACT.settingRefusals: `value` (400), `confirm`, `sheet` (it changes in a place of its own) and `lobby-only` (409), `failed` (424). Its `error` is for the owner.
  *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open

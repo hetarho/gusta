@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile, realpath, readdir } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { inspectWorkspace, git } from './workspace.mjs'
-import { branchPlan, defaultBranch, readSettings } from './settings.mjs'
+import { branchPlan, carrySessionSettings, defaultBranch, readSettings } from './settings.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { openIntegrationBranch, startCommit } from './integration-branch.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
@@ -86,7 +86,7 @@ async function sessionStart(options, kind, policy, deps) {
 // The original checkout is never switched, staged, reset or copied. A writing session begins
 // from an explicit committed source and owns only its new linked checkout.
 export async function prepareSessionWorkspace(options = {}, injected = {}) {
-  const deps = { inspect: inspectWorkspace, settings: readSettings, defaultBranch, git, mkdir, readFile, writeFile, realpath, uuid: randomUUID, openBranch: openIntegrationBranch, ...injected }
+  const deps = { inspect: inspectWorkspace, settings: readSettings, defaultBranch, git, mkdir, readFile, writeFile, realpath, uuid: randomUUID, openBranch: openIntegrationBranch, carry: carrySessionSettings, ...injected }
   const kind = options.kind ?? 'start', tag = options.tag ?? deps.uuid().replaceAll('-', '').slice(0, 8)
   if (!KINDS.includes(kind) || !SESSION_TAG.test(tag)) fail('세션 kind와 영숫자 2-8자의 tag가 필요합니다.')
   const policy = await sessionWorkspacePolicy(options, deps), source = policy.workspace.git
@@ -122,6 +122,7 @@ export async function prepareSessionWorkspace(options = {}, injected = {}) {
   if (source.worktrees.some((entry) => entry.path && inside(path.resolve(entry.path), target)) || inside(source.commonDir, target)) fail('worktree 목적지가 기존 checkout 안으로 연결됩니다.', [target])
   const sourceHead = (await deps.git(source.root, ['rev-parse', '--verify', `${base}^{commit}`])).trim()
   await deps.git(source.root, ['worktree', 'add', '-b', branch, target, sourceHead])
+  await deps.carry(target, source.root)
   const prepared = await deps.inspect({ targetRoot: target })
   const marker = { schemaVersion: 1, kind, tag, branch, root: prepared.git.root, sourceRoot: source.root, sourceHead }
   await deps.writeFile(path.join(prepared.git.gitDir, MARKER), `${JSON.stringify(marker, null, 2)}\n`, { flag: 'wx' })

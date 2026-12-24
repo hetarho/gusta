@@ -11,7 +11,7 @@ import { assembleBrief, commitSource } from './spec-context.mjs'
 import { runtimeRoot, readRuntime, transaction, unlockRuntime, canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { lintSpec } from './spec-lint.mjs'
-import { readSetting } from './settings.mjs'
+import { carrySessionSettings, readSetting } from './settings.mjs'
 import { progressSnapshot, progressState, workSummary, progressChecks } from './work-progress.mjs'
 import { planUnits, mainSessionTasks } from './task-graph.mjs'
 import { checkKey, commitTree, cachedPass, recordPass, withHeavyLock, recordTiming, timingKey } from './check-cache.mjs'
@@ -614,7 +614,10 @@ export async function startWork(options, injected = {}) {
     state.groups[group.id] = group
   })
   try {
-    if (!adopted) await git(context.cwd, ['worktree', 'add', '-b', branch, target, baseCommit])
+    if (!adopted) {
+      await git(context.cwd, ['worktree', 'add', '-b', branch, target, baseCommit])
+      await carrySessionSettings(target, context.cwd)
+    }
     const created = await inspectWorkspace({ targetRoot: target })
     if (!adopted) await writeFile(path.join(created.git.gitDir, 'gusta-session.json'), JSON.stringify({ schemaVersion: 1, kind: 'start', tag: group.integrationTag, branch, root: target, sourceRoot: context.cwd, sourceHead: baseCommit }), { flag: 'wx' })
     await (injected.assertWorkspace ?? assertImplementationWorkspace)({ targetRoot: target, workspace: created })
@@ -756,7 +759,10 @@ async function claimTask(options, next = false, given = null) {
   })
   if (selected.idle) return selected
   try {
-    if (!adopted) await git(context.cwd, ['worktree', 'add', '-b', selected.branch, selected.workspace, selected.startCommit])
+    if (!adopted) {
+      await git(context.cwd, ['worktree', 'add', '-b', selected.branch, selected.workspace, selected.startCommit])
+      await carrySessionSettings(selected.workspace, context.cwd)
+    }
     const created = await inspectWorkspace({ targetRoot: selected.workspace })
     if (!adopted) await writeFile(path.join(created.git.gitDir, 'gusta-session.json'), JSON.stringify({ schemaVersion: 1, kind: 'start', tag: id.slice(0, 8), branch: selected.branch, root: selected.workspace, sourceRoot: context.cwd, sourceHead: selected.startCommit }), { flag: 'wx' })
     await assertImplementationWorkspace({ targetRoot: selected.workspace, workspace: created })

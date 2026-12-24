@@ -210,6 +210,17 @@ export function create(context) {
       return status()
     },
 
+    // Ends external access now, one set by hand included. A connection is disconnected as a whole.
+    async turnOff() {
+      await runs.begin('disconnect', async t => {
+        const before = await stored()
+        if (before.saved && before.state !== 'manual' && context.externalListener) return () => runDisconnect(before, t)
+        return () => runs.disconnect({ sessions: endSessions, listener: () => context.externalListener?.close(), host: () => settings.write('-') }, t)
+      })
+      await runs.ended()
+      return status()
+    },
+
     // The server closes its listeners before its services, and a run that ended in between can have opened this one.
     async dispose() {
       await runs.dispose()

@@ -73,6 +73,8 @@ export const SETTINGS = {
   coord: { group: 'branches', default: 'gusta', values: '<branch>', accepts: (value) => isBranch(value),
     note: 'coordination branch: an orphan branch holding SESSIONS.md alone (running sessions and their claims, inbox, log, finished tasks not landed yet); the CLI reads and writes it with Git plumbing — never check it out, merge it or use it for code' },
   'coord-push': { group: 'branches', default: true, ...oneOf(true, false),
+    confirm: ['When this is on, the coordination record (running sessions, claims, inbox, log) is published to the remote. While session-push is on too, so is work that has not landed.',
+      '켜면 조정 기록(실행 중인 세션·선점·결정함·기록)이 원격에 공개됩니다. session-push도 켜져 있으면 아직 반영하지 않은 작업도 공개됩니다.'],
     note: 'true = with a remote, push the coordination branch at every event (claim, release, inbox, task done, landed, checkpoint, session start and end) so other machines see work that is not pushed yet; false = this clone only, the remote is neither fetched nor pushed' },
   'yammy-hours': { group: 'yammy', default: '2', values: 'positive hours', accepts: (value) => /^\d+(?:\.\d+)?$/.test(value) && Number(value) * 3600000 >= 1 && Number(value) * 3600000 < 8e15,
     note: 'hours per Yammy run including exploration, implementation and review. An explicit duration overrides this run only' },
@@ -147,6 +149,37 @@ export function legacyCfg(stateText) {
   return { push: cfg.get('push') ?? null, plan: cfg.get('plan') ?? null }
 }
 
+// Remove `- key: ...` lines from the STATE cfg section only.
+export function dropCfgKeys(state, keys) {
+  const lines = state.split('\n')
+  let inCfg = false
+  return lines.filter((line) => {
+    if (/^## /.test(line)) inCfg = line.trim() === '## cfg'
+    return !(inCfg && keys.some((key) => new RegExp(`^-\\s+${key}:`).test(line)))
+  }).join('\n')
+}
+
+// The legacy STATE cfg push/plan moved to the settings: both texts, which come back as they are when nothing is to move.
+export function moveLegacyCfg(settings, state) {
+  const parsed = parseSettings(settings ?? ''), legacy = legacyCfg(state)
+  if (parsed.errors.length || (legacy.push === null && legacy.plan === null)) return { settings, state }
+  const present = parsed.values, changes = {}
+  if (legacy.push && !['-', '?'].includes(legacy.push)) {
+    if (present.land === undefined || present.land === '?') changes.land = legacy.push
+    if (present.push === undefined) changes.push = true
+  }
+  if (legacy.plan && legacy.plan !== '?' && (present.plan === undefined || present.plan === '?')) changes.plan = legacy.plan
+  return { state: dropCfgKeys(state, ['push', 'plan']), settings: Object.keys(changes).length ? applySettings(settings, changes) : settings }
+}
+
+// Pure: both texts after `set` and `unset`. A key that the legacy cfg gives a value could not be unset in the settings
+// alone, so the cfg moves there first and the other keys keep what it gave them.
+export function projectFilesEdit({ text, state = null }, change) {
+  const legacy = effectiveSettings(null, state).settings.filter(({ source }) => source === 'legacy-cfg').map(({ key }) => key)
+  const moved = change.unset?.some(key => legacy.includes(key)) ? moveLegacyCfg(text, state) : { settings: text, state }
+  return { text: projectSettingsEdit(moved.settings, change).text, state: moved.state }
+}
+
 // Every key with its effective value and source. Branch keys fall back to the legacy STATE cfg:
 // cfg push <branch> meant "land on <branch> and push it"; cfg plan named the planning branch.
 // An invalid value fails closed: callers that act on a setting must not guess what the owner meant.
@@ -219,7 +252,24 @@ export function globalSettingsFile() {
   return path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), '.config'), 'gusta', 'SETTINGS.md')
 }
 
-export const readGlobalSettings = () => readOptional(globalSettingsFile())
+// A session of the project user of a hyper server cannot read the server's settings for every project. The server hands
+// them over in this variable, as {file, text}: they stand for the user's own `file` there, and for no other place, such as
+// the isolated one of a test.
+export const GLOBAL_SETTINGS = 'GUSTA_GLOBAL_SETTINGS'
+function handedSettings() {
+  const handed = process.env[GLOBAL_SETTINGS] ? JSON.parse(process.env[GLOBAL_SETTINGS]) : null
+  return handed?.file === globalSettingsFile() ? handed : null
+}
+// The variable for a session of the user with this home. The server's own keys stay out.
+export async function handOverSettings(home) {
+  const text = await readGlobalSettings(), server = Object.keys(SETTINGS).filter(key => SETTINGS[key].group === 'server')
+  return { [GLOBAL_SETTINGS]: JSON.stringify({ file: path.join(home, '.config', 'gusta', 'SETTINGS.md'), text: text === null ? null : applySettings(text, {}, server) }) }
+}
+
+export async function readGlobalSettings() {
+  const handed = handedSettings()
+  return handed ? handed.text : readOptional(globalSettingsFile())
+}
 
 // Set in the turns of a conversation that works in a worktree of its project (HYPER-41): the project's folder.
 export const SETTINGS_PROJECT = 'GUSTA_SETTINGS_PROJECT'
@@ -236,12 +286,91 @@ async function agentSettingsFolder(root) {
   return own && own === theirs ? project : null
 }
 
-async function resolveSettings(root, stateText) {
-  const [local, state, global] = await Promise.all([
+// What a new worktree takes over from the project's folder: a setting saved there and not committed is in no commit the
+// worktree starts from. Kept in the worktree's private Git folder as {values: {key: {from, to}}, legacy}, so the checkout
+// stays clean. An entry counts while the worktree's own file still has `from`. null = no line. `legacy` false: the legacy
+// cfg of STATE no longer counts.
+const CARRIED = 'gusta-settings.json'
+
+async function carriedFile(root) {
+  // Only a linked worktree has a `.git` file.
+  const link = await readFile(path.join(root, '.git'), 'utf8').catch(error => {
+    if (['ENOENT', 'EISDIR', 'ENOTDIR'].includes(error.code)) return ''
+    throw error
+  })
+  const folder = link.match(/^gitdir: (.+)$/m)?.[1].trim()
+  return folder ? path.join(path.resolve(root, folder), CARRIED) : null
+}
+
+async function readCarried(root) {
+  const file = await carriedFile(root), text = file && await readOptional(file)
+  return text ? JSON.parse(text) : null
+}
+
+// Key → what its line says, valid or not.
+function lineValues(text) {
+  const values = new Map()
+  for (const line of (text ?? '').split(/\r?\n/)) {
+    const [, key, value] = line.match(LINE) ?? []
+    if (Object.hasOwn(SETTINGS, key ?? '') && !values.has(key)) values.set(key, key === 'agents' ? policyValue(line.slice(line.indexOf(':') + 1)) : value)
+  }
+  return values
+}
+
+// The settings and STATE of a checkout, with what it took over.
+async function ownFiles(root, stateText) {
+  const [text, state, carried] = await Promise.all([
     readOptional(path.join(root, SETTINGS_FILE)),
     stateText === undefined ? readOptional(path.join(root, 'spec/STATE.md')) : stateText,
-    readGlobalSettings(),
+    readCarried(root),
   ])
+  if (!carried) return { text, state }
+  const now = lineValues(text), set = {}, unset = []
+  for (const [key, { from, to }] of Object.entries(carried.values)) {
+    if ((now.get(key) ?? null) !== from) continue
+    if (to === null) unset.push(key)
+    else set[key] = to
+  }
+  return { text: Object.keys(set).length || unset.length ? applySettings(text, set, unset) : text, state: carried.legacy === false ? null : state }
+}
+
+const hasLegacy = state => Object.values(legacyCfg(state)).some(value => value !== null)
+
+// Hands the settings of `folder` to the new worktree `target`: all that differ, or with `uncommitted` only what is not
+// committed there, as the commits reach the worktree through Git.
+export async function carrySettings(target, folder, { uncommitted = false } = {}) {
+  const [there, theirs, before] = await Promise.all([ownFiles(target), ownFiles(folder), readCarried(target)])
+  const committed = name => git(folder, ['show', `HEAD:${name}`], [128])
+  const base = uncommitted ? { text: await committed(SETTINGS_FILE), state: await committed('spec/STATE.md') } : there
+  const mine = lineValues(await readOptional(path.join(target, SETTINGS_FILE))), saved = lineValues(theirs.text), old = lineValues(base.text)
+  const values = { ...before?.values }
+  for (const key of new Set([...saved.keys(), ...old.keys()])) {
+    if (saved.get(key) === old.get(key)) continue
+    const from = mine.get(key) ?? null, to = saved.get(key) ?? null
+    if (from === to) delete values[key]
+    else values[key] = { from, to }
+  }
+  const legacy = before?.legacy !== false && !(hasLegacy(base.state) && !hasLegacy(theirs.state))
+  if (Object.keys(values).length || !legacy) await writeFile(await carriedFile(target), JSON.stringify({ values, legacy }) + '\n')
+}
+
+// For a session's worktree opened from the checkout `source`, which can itself be the worktree of a conversation.
+export async function carrySessionSettings(target, source) {
+  const project = await agentSettingsFolder(source)
+  for (const folder of [source, project].filter(Boolean)) await carrySettings(target, folder, { uncommitted: true })
+}
+
+// A value chosen in the worktree itself takes the place of the one taken over.
+async function forgetCarried(root, keys) {
+  const carried = await readCarried(root), known = keys.filter(key => Object.hasOwn(carried?.values ?? {}, key))
+  if (!known.length) return []
+  for (const key of known) delete carried.values[key]
+  await writeFile(await carriedFile(root), JSON.stringify(carried) + '\n')
+  return known
+}
+
+async function resolveSettings(root, stateText) {
+  const [{ text: local, state }, global] = await Promise.all([ownFiles(root, stateText), readGlobalSettings()])
   const result = effectiveSettings(local, state, global)
   const project = await agentSettingsFolder(root)
   if (!project) return result
@@ -274,9 +403,15 @@ export function configEntries(result, global, t = english => english) {
   })).sort((a, b) => Number(b.key === 'orchestrator') - Number(a.key === 'orchestrator'))
 }
 
+// The entries a run started with. Set by a command of that run, they count in place of the current ones (HYPER-44).
+export const RUN_KEYS = ['agents', 'agents-route', 'agents-models']
+let runEntries = null
+export function keepRunSettings(entries) { runEntries = new Map(entries.filter(({ key }) => RUN_KEYS.includes(key)).map(entry => [entry.key, entry])) }
+
 export async function readSettings(options, stateText) {
   const root = await settingsRoot(options)
   const result = await resolveSettings(root, stateText)
+  if (runEntries) result.settings = result.settings.map(entry => ({ ...entry, ...runEntries.get(entry.key) }))
   if (result.errors.length) {
     const global = result.errors.some(message => message.startsWith('global:'))
     fail(`${global ? globalSettingsFile() : SETTINGS_FILE} 값이 잘못됐습니다. /gusta config로 고치세요.`, result.errors)
@@ -375,10 +510,21 @@ export async function writeSettings(root, changes) {
   return editSettings(path.join(root, SETTINGS_FILE), changes)
 }
 
+// Moves the legacy cfg out of STATE when a key to unset would take its value from there again.
+async function releaseLegacy(root, unset) {
+  if (!unset?.length) return
+  const files = [SETTINGS_FILE, 'spec/STATE.md'].map(name => path.join(root, name)), [text, state] = await Promise.all(files.map(readOptional))
+  if (projectFilesEdit({ text, state }, { set: [], unset }).state === state) return
+  const moved = moveLegacyCfg(text, state)
+  await writeFile(files[0], moved.settings)
+  await writeFile(files[1], moved.state)
+}
+
 export async function vibeSettings(options = {}) {
   const changes = parseChanges(options.set)
   if (options.global) {
     if (options.targetRoot !== undefined) fail('--global과 --target은 함께 사용할 수 없습니다.')
+    if (handedSettings() && (options.set?.length || options.unset?.length)) fail('이 서버의 프로젝트 세션은 모든 프로젝트의 설정을 바꿀 수 없습니다. 아무것도 바꾸지 않았습니다. 로비의 대화나 로비 설정에서 바꾸라고 사용자에게 알리세요.')
     const file = globalSettingsFile()
     const changed = await editSettings(file, changes, options.unset, true)
     const result = effectiveSettings(await readGlobalSettings())
@@ -389,9 +535,12 @@ export async function vibeSettings(options = {}) {
   const project = await agentSettingsFolder(root)
   const edit = (folder, mine) => editSettings(path.join(folder, SETTINGS_FILE),
     Object.fromEntries(Object.entries(changes).filter(([key]) => mine(key))), options.unset?.filter(mine))
+  await releaseLegacy(root, options.unset)
+  const own = [...Object.keys(changes), ...options.unset ?? []].filter(key => !project || !AGENT_KEYS.includes(key))
   const changed = project
     ? [...await edit(root, key => !AGENT_KEYS.includes(key)), ...await edit(project, key => AGENT_KEYS.includes(key))]
     : await edit(root, () => true)
+  for (const key of await forgetCarried(root, own)) if (!changed.includes(key)) changed.push(key)
   const result = await resolveSettings(root)
   return { schemaVersion: 1, ok: !result.errors.length, file: SETTINGS_FILE, ...result, changed }
 }

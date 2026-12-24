@@ -309,6 +309,23 @@ test('a name set by hand is the owner\'s own: nothing is installed, recorded or 
   assert.deepEqual([next.world.host, next.world.open, next.world.files.size, next.world.sites], ['own.example.org', false, 0, null])
 })
 
+test('turning external access off ends the sessions and the listener at once, for a name set by hand too', async () => {
+  const { world, context, service } = await connected()
+  const token = await session(context)
+  world.log.length = 0
+  assert.equal((await service.turnOff()).host, '-')
+  assert.deepEqual(called(world), ['close', 'write', 'remove', 'removeRecord'])
+  assert.deepEqual([context.services.external.state(token).state, world.open, world.files.size], ['none', false, 0])
+
+  // The name was set by hand since: the channel is the owner's and only the access ends.
+  const next = await connected(), other = await session(next.context)
+  next.world.host = 'own.example.org'
+  next.world.log.length = 0
+  assert.equal((await next.service.turnOff()).host, '-')
+  assert.deepEqual(called(next.world), ['close', 'write'])
+  assert.deepEqual([next.context.services.external.state(other).state, next.world.open, next.world.host], ['none', false, '-'])
+})
+
 test('the name is kept in the global settings', async t => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-external-host-')), before = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = dir

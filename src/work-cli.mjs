@@ -180,10 +180,13 @@ async function dispatch(args) {
   // project router. A changed or undecided list must not trigger CLI auto-probing.
   const yammyAccess = process.env.GUSTA_YAMMY_ACCESS
   if (['acceptEdits', 'bypass'].includes(yammyAccess) && ['scout', 'run'].includes(action) && !options.status && !options.stop) {
-    const { readSettings } = await import('./settings.mjs')
+    const { keepRunSettings, readSettings } = await import('./settings.mjs')
     const { policyFromSettings, policyStamp } = await import('./agent-policy.mjs')
     const { values, settings } = await readSettings(options)
-    if (policyStamp(policyFromSettings(settings)) !== process.env.GUSTA_YAMMY_AGENTS) {
+    // The run keeps the agents settings it started with; a change holds from the next one (HYPER-44).
+    const kept = JSON.parse(process.env.GUSTA_YAMMY_SETTINGS || 'null')
+    if (kept) keepRunSettings(kept)
+    if (policyStamp(policyFromSettings(kept ?? settings)) !== process.env.GUSTA_YAMMY_AGENTS) {
       throw new SkillPackageError('agents 정책이 실행 중에 바뀌었습니다. 프로젝트 설정의 agents 정책을 확인하고 Yammy를 다시 시작하세요.')
     }
     if (options.adapter || options.providers || options.model || options.reviewerModel || options.effort ||

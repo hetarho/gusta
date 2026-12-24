@@ -11,6 +11,7 @@ import { hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { INSTALL } from './hyper-prepare.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
+import { handOverSettings } from './settings.mjs'
 
 const STOP = { attempts: 25, waitMs: 200 }
 const INSTALL_MS = 600_000
@@ -74,7 +75,7 @@ export function projectLauncher({ users, env, shared }) {
       const author = IDENTITY_VARIABLES.filter(name => typeof identity?.[name] === 'string').map(name => [name, identity[name]])
       const environment = {
         ...Object.fromEntries(kept), HOME: users.project.home, PATH: await users.path(),
-        ...signIn(tool, account, users.project, shared), ...Object.fromEntries(author), ...values,
+        ...signIn(tool, account, users.project, shared), ...Object.fromEntries(author), ...await handOverSettings(users.project.home), ...values,
       }
       const id = randomBytes(8).toString('hex'), unit = `gusta-room-${id}.service`, file = path.join(folder, id)
       const release = () => rmSync(file, { force: true })

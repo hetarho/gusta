@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, realpath } from 'node:fs/promi
 import os from 'node:os'
 import path from 'node:path'
 import { git, inspectWorkspace } from '../src/workspace.mjs'
+import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { prepareSessionWorkspace, assertImplementationWorkspace, sessionWorkspacePolicy } from '../src/session-workspace.mjs'
 
 async function fixture(t) {
@@ -41,6 +42,26 @@ test('a dirty original checkout is retained verbatim and cannot be silently omit
   assert.deepEqual([opened.created, opened.excluded.sort(), opened.excludedCount], [true, ['extra.txt', 'source.txt'], 2])
   assert.equal(await git(opened.root, ['status', '--porcelain=v1']), '')
   assert.equal(await git(root, ['status', '--porcelain=v1']), status)
+})
+
+test('a session starts with the settings saved in the original checkout, keeps them, and its own choice counts', async (t) => {
+  const { root } = await fixture(t), of = (at) => readSetting({ root: at }, 'session-push')
+  await mkdir(path.join(root, 'spec')); await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- session-push: true\n- observe: true\n')
+  await git(root, ['add', '.']); await git(root, ['commit', '-m', 'settings'])
+  await vibeSettings({ root, set: ['session-push=false'], unset: ['observe'] })
+  const { root: session } = await prepareSessionWorkspace({ targetRoot: root, tag: 'dd', fromHead: true })
+  assert.deepEqual([await of(session), await readSetting({ root: session }, 'observe')], [false, false])
+  assert.equal(await git(session, ['status', '--porcelain=v1']), '')
+  // A session opened from there takes them over too.
+  const { root: nested } = await prepareSessionWorkspace({ targetRoot: session, tag: 'ee' })
+  assert.equal(await of(nested), false)
+  // A later change holds from the next session on.
+  await vibeSettings({ root, set: ['session-push=true'] })
+  assert.deepEqual([await of(session), await of(nested)], [false, false])
+  const { root: later } = await prepareSessionWorkspace({ targetRoot: root, tag: 'ff', fromHead: true })
+  assert.equal(await of(later), true)
+  assert.deepEqual((await vibeSettings({ root: session, set: ['session-push=true'] })).changed, ['session-push'])
+  assert.equal(await of(session), true)
 })
 
 test('configured land, deployment, planning and repository default branches are protected by role rather than a fixed name', async (t) => {

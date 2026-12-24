@@ -10,6 +10,7 @@ import { createJournal } from '../src/hyper-journal.mjs'
 import * as progressModule from '../src/hyper-progress.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import * as workspacesModule from '../src/hyper-workspaces.mjs'
+import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 
@@ -124,6 +125,16 @@ test('a file changed in one conversation is neither seen nor changed in another'
     assert.equal(await readFile(path.join(folder, 'a.txt'), 'utf8'), `changed ${n}\n`)
     assert.deepEqual((await git(folder, 'status', '--porcelain')).split('\n').map(line => line.trim()), ['M a.txt', `?? new-${n}.txt`])
   }
+})
+
+test('a new workspace has the settings saved in the project folder, and one that works keeps its own', async t => {
+  const { root, send, another } = await setup(t), of = folder => readSetting({ root: folder }, 'session-push')
+  await send()
+  const early = await send(await another())
+  await vibeSettings({ root, set: ['session-push=false'] })
+  const late = await send(await another())
+  assert.deepEqual([await of(early), await of(late)], [true, false])
+  assert.equal(await git(late, 'status', '--porcelain'), '')
 })
 
 test('two messages at once make one workspace, and two conversations that start together get one each', async t => {

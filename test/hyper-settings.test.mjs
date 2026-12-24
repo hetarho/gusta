@@ -8,7 +8,7 @@ import { create, routes } from '../src/hyper-settings.mjs'
 import { SETTINGS } from '../src/settings.mjs'
 
 // `users`: the server has a project user, whose global settings are in another folder.
-async function setup(t, { project, global, users = false } = {}) {
+async function setup(t, { project, global, users = false, services = {} } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-settings-')), before = process.env.XDG_CONFIG_HOME
   const root = path.join(dir, 'app'), homes = { server: path.join(dir, 'server'), project: path.join(dir, 'project') }
   const file = path.join(root, 'spec/SETTINGS.md'), globalOf = home => path.join(homes[home], 'gusta/SETTINGS.md')
@@ -29,11 +29,11 @@ async function setup(t, { project, global, users = false } = {}) {
     process.env.XDG_CONFIG_HOME = homes.project
     try { return await (await import(new URL(`../src/${module}`, import.meta.url)))[name](...args) } finally { process.env.XDG_CONFIG_HOME = homes.server }
   } } : null
-  const context = { env: {}, services: { projects: { find: async id => id === 'a' ? { id, root } : undefined } }, deps: { projectAccess: async () => access } }
+  const context = { env: {}, services: { ...services, projects: { find: async id => id === 'a' ? { id, root } : undefined } }, deps: { projectAccess: async () => access } }
   const [room, saveRoom, every, saveEvery] = routes(context, create(context)).map(({ handler }) => handler)
   const read = at => readFile(at, 'utf8').catch(() => null)
   return {
-    root, invoked, failing, put: lines => put(file, lines), file: () => read(file), global: home => read(globalOf(home)),
+    root, invoked, failing, put: lines => put(file, lines), putState: text => writeFile(path.join(root, 'spec/STATE.md'), text), state: () => read(path.join(root, 'spec/STATE.md')), file: () => read(file), global: home => read(globalOf(home)),
     room: () => room({ params: { id: 'a' } }), every: () => every({ params: {} }), other: () => room({ params: { id: 'b' } }),
     saveRoom: body => saveRoom({ params: { id: 'a' }, body }), saveEvery: body => saveEvery({ params: {}, body }),
   }
@@ -62,7 +62,7 @@ test('a project lists every key with its kind, its value and where the value com
   const abMode = rowOf(list, 'ab-mode')
   assert.deepEqual([abMode.kind, abMode.values, abMode.value, abMode.own, abMode.inherited, abMode.confirm], ['choice', ['speed', 'balanced', 'tokens'], 'speed', false, 'speed', null])
   assert.deepEqual(['land', 'yammy-hours', 'agents', 'yammy-level', 'agent-block'].map(key => rowOf(list, key).kind), ['text', 'text', 'sheet', 'sheet', 'choice'])
-  assert.deepEqual(list.settings.filter(row => row.confirm).map(({ key }) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode'])
+  assert.deepEqual(list.settings.filter(row => row.confirm).map(({ key }) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push'])
   const port = rowOf(list, 'hyper-port')
   assert.deepEqual([port.value, port.own, port.lobbyOnly], ['4700', false, true])
   await assert.rejects(other(), { statusCode: 404 })
@@ -115,25 +115,53 @@ test('a key that needs a yes is saved only with it', async t => {
   await assert.rejects(saveRoom({ key: 'push', value: true }), refused(409, 'confirm', /published to the land branch/))
   await assert.rejects(saveRoom({ key: 'permission-mode', value: null, confirmed: 'yes' }), refused(409, 'confirm', /any command/))
   await assert.rejects(saveEvery({ key: 'push', value: true }), refused(409, 'confirm'))
+  for (const value of [true, null]) await assert.rejects(saveRoom({ key: 'coord-push', value }), refused(409, 'confirm', /published to the remote/))
   assert.deepEqual([await file(), await global('server')], [text, null])
   assert.equal(rowOf(await saveRoom({ key: 'push', value: true, confirmed: true }), 'push').value, true)
   assert.equal(rowOf(await saveRoom({ key: 'permission-mode', value: null, confirmed: true }), 'permission-mode').value, 'bypass')
 })
 
-test('a value for every project reaches the server and the project user, and a server key stays with the server', async t => {
-  const { saveEvery, every, global, failing } = await setup(t, { users: true })
+test('a value for every project is saved in the settings of the server alone, whose sessions get it from there', async t => {
+  const { saveEvery, every, global, invoked } = await setup(t, { users: true })
   assert.equal(rowOf(await saveEvery({ key: 'ab-mode', value: 'speed' }), 'ab-mode').value, 'speed')
-  for (const home of ['server', 'project']) assert.match(await global(home), /- ab-mode: speed/)
   await saveEvery({ key: 'hyper-preview-limit', value: '9' })
-  assert.match(await global('server'), /hyper-preview-limit: 9/)
-  assert.doesNotMatch(await global('project'), /hyper-/)
+  assert.match(await global('server'), /- ab-mode: speed[^]*hyper-preview-limit: 9/)
+  assert.deepEqual([await global('project'), invoked], [null, []])
   await assert.rejects(saveEvery({ key: 'hyper-port', value: SETTINGS['hyper-dev-port'].default }), refused(400, 'value', /must differ/))
-  failing.now = true
-  await assert.rejects(saveEvery({ key: 'ab-mode', value: 'tokens' }), refused(424, 'failed', /disk full$/))
-  assert.equal(rowOf(await every(), 'ab-mode').value, 'speed')
-  failing.now = false
   assert.equal(rowOf(await saveEvery({ key: 'ab-mode', value: null }), 'ab-mode').value, 'balanced')
-  for (const home of ['server', 'project']) assert.doesNotMatch(await global(home), /ab-mode/)
+  assert.equal(rowOf(await every(), 'hyper-preview-limit').value, '9')
+})
+
+test('a project file that cannot be written is told and changes nothing', async t => {
+  const { saveRoom, room, failing } = await setup(t, { users: true, project: ['- ab-mode: speed'] })
+  failing.now = true
+  await assert.rejects(saveRoom({ key: 'ab-mode', value: 'tokens' }), refused(424, 'failed', /disk full$/))
+  failing.now = false
+  assert.equal(rowOf(await room(), 'ab-mode').value, 'speed')
+})
+
+test('a public name is turned off through its connection, and a name is connected there only', async t => {
+  const off = [], answers = { externalHost: { host: '-' }, domain: { base: '-' } }
+  const services = Object.fromEntries(Object.keys(answers).map(name => [name, { turnOff: async () => { off.push(name); return answers[name] } }]))
+  const { saveEvery, global } = await setup(t, { services, global: ['- hyper-external-host: remote.example.com', '- hyper-preview-base: preview.example.com'] })
+  const text = await global('server')
+  for (const key of ['hyper-external-host', 'hyper-preview-base']) await assert.rejects(saveEvery({ key, value: 'other.example.com' }), refused(409, 'sheet', /Connect this name/))
+  assert.deepEqual(off, [])
+  await saveEvery({ key: 'hyper-external-host', value: '-' })
+  await saveEvery({ key: 'hyper-preview-base', value: null })
+  assert.deepEqual([off, await global('server')], [['externalHost', 'domain'], text], 'the connection writes the setting')
+  answers.externalHost = { host: 'remote.example.com' }
+  await assert.rejects(saveEvery({ key: 'hyper-external-host', value: '-' }), refused(424, 'failed', /still connected/))
+})
+
+test('a key held by the legacy cfg of STATE goes back to the value for every project', async t => {
+  const { saveRoom, putState, state, room } = await setup(t, { project: ['- observe: true'], global: ['- land: trunk', '- plan: -'] })
+  await putState('# STATE\n\n## cfg\n- level: mid\n- push: main\n- plan: planning\n')
+  assert.equal(rowOf(await room(), 'land').own, true)
+  const list = await saveRoom({ key: 'land', value: null, confirmed: true })
+  assert.deepEqual(['land', 'push', 'plan', 'observe'].map(key => [rowOf(list, key).value, rowOf(list, key).own]), [['trunk', false], [true, true], ['planning', true], [true, true]])
+  assert.equal(await state(), '# STATE\n\n## cfg\n- level: mid\n')
+  assert.deepEqual([rowOf(await saveRoom({ key: 'plan', value: null }), 'plan').value, rowOf(await saveRoom({ key: 'push', value: null, confirmed: true }), 'push').value], ['-', false])
 })
 
 test('saves that arrive together are all kept', async t => {
