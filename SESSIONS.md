@@ -298,6 +298,7 @@ gusta-kind: sessions
 - 261224 decided T287: Whose open review repair or open findings hold a merge into the integration branch → only a session whose reviewed work neither the integration branch nor land holds yet; work a final gate already landed holds nobody (alt: hold every session until the repair is done, which stops all sharing for work already on land)
 - 261224 parked T239: T239: review findings remain after 2 fix rounds (P2 T288 검토 근거); decide how to proceed
 - 261224 suggest T253: openConversation(src/conversations.mjs)은 저장소에 없는 id를 받으면 새 id를 만든다. T252의 create()가 준 탭 id가 첫 메시지에서 바뀌므로, T253 touches에 src/conversations.mjs·src/editor-chat.mjs를 더해 서버가 만든 UUID를 그대로 쓰게 하는 옵션이 필요하다 (T254도 같다)
+- 261224 suggest T254: T253·T254는 services.conversations를 쓴다: 메시지 때 used(), 상태 변화 때 setState(), 밖에서 온 id는 resolve(), 새 대화는 create()의 기록을 답한다. 방의 모든 프레임(tell 포함)은 journal.append의 네 번째 인자로 대화 id를 넘긴다
 
 ## unlanded
 | id | tag | branch | commit | at |
