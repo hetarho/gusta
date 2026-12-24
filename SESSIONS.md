@@ -9,6 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T05:25Z | - | gusta-session-start-chatux-648df014 | f2fc871bcaf8 | 906e3629db95376deb55d8a0 |
 | artwork | hq-dev1-pve2-vm2 | pair | 2026-12-24T05:28Z | 2026-12-24T05:28Z | - | gusta-session-start-artwork-8ce2326a | d5ccaf42ff21 | - |
+| pushntf | srv2304254 | autopilot | 2026-12-24T05:37Z | 2026-12-24T05:37Z | T179 | gusta-session-start-pushntf-5dac41b4 | a43c40ed5d53 | bbb5aae87a3219fd98019aec |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -232,7 +233,6 @@ gusta-kind: sessions
 ## log
 - 261224 fix release check: read streamed coordinator input in the account profile fixture; 35 targeted tests passed
 - 261224 release: separate the two website files that overlap active artwork, keep guide and chat together
-- 261224 release: combine chatux and fresh VPS guidance, CLI 0.25.6 and VS Code 0.3.21
 - 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
 - 261224 design site: room 2 is a choice among real works (three lakes, three jars); no person in any room (725366b0)
 - 261224 fix release: deploy only the VPS guide and website, keeping the current npm version
@@ -250,3 +250,4 @@ gusta-kind: sessions
 - 261224 T167 done
 - 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
+- 261224 gusta-create-task HYPER ARCH: T179-T182 push notifications and Git author fallback
