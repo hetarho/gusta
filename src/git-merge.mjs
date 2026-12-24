@@ -186,24 +186,30 @@ export async function mergeTree(root, runtime, ours, theirs, { base } = {}) {
   })
 }
 
-// The planning part of a spec commit: every task it archived is open again as the parent has it, with
-// its STATE row and next. Land learns that a task is done from its code alone (ARCH-28). Returns
-// { tree, open }: open names those tasks, and tree is null when there is none.
+// The planning part of a spec commit: every task it closes is again as the parent has it, with its STATE
+// row and next. Land learns that a task is done from its code alone (ARCH-28). An archive new in the
+// commit is what closes a task: its open file may have gone in an earlier commit, or stayed. Returns
+// { tree, closed }: closed has { id, files } per task, the parent's paths or, where it has none, the
+// commit's; tree is null when there is none.
 export async function planningPart(root, runtime, parent, commit) {
   const [before, after] = await Promise.all([parent, commit].map((side) => taskFiles(root, side)))
-  const open = [], lines = []
-  for (const [id, names] of before) for (const [name, { open: file, done }] of names) {
-    const now = after.get(id)?.get(name)
-    if (!file || done || !now?.done || now.open) continue
-    open.push(id)
-    lines.push(`0 ${'0'.repeat(file.oid.length)}\t${DONE}/${name}`, `${file.mode} ${file.oid} 0\t${TASKS}/${name}`)
+  const paths = (names) => [...names].flatMap(([name, { open, done }]) => [[`${TASKS}/${name}`, open], [`${DONE}/${name}`, done]].filter(([, entry]) => entry))
+  const closed = [], lines = []
+  for (const [id, names] of after) {
+    const past = before.get(id) ?? new Map()
+    if (![...names].some(([name, { done }]) => done && !past.get(name)?.done)) continue
+    // Done before this commit, which only renames the record.
+    if (past.size && ![...past.values()].some(({ open }) => open)) continue
+    const now = paths(names), was = paths(past)
+    lines.push(...now.map(([file, { oid }]) => `0 ${'0'.repeat(oid.length)}\t${file}`), ...was.map(([file, { mode, oid }]) => `${mode} ${oid} 0\t${file}`))
+    closed.push({ id, files: (was.length ? was : now).map(([file]) => file) })
   }
-  if (!open.length) return { tree: null, open }
+  if (!closed.length) return { tree: null, closed }
   const stateAt = (side) => git(root, ['show', `${side}:${STATE}`], [128])
   const [past, state] = await Promise.all([parent, commit].map(stateAt))
-  if (past && state) lines.push(`100644 ${await writeBlob(root, reopenTasks(state, past, open))} 0\t${STATE}`)
+  if (past && state) lines.push(`100644 ${await writeBlob(root, reopenTasks(state, past, closed.map(({ id }) => id)))} 0\t${STATE}`)
   return withIndex(root, runtime, commit, async (run) => {
     await run(['update-index', '-z', '--index-info'], `${lines.join('\0')}\0`)
-    return { tree: (await run(['write-tree'])).trim(), open }
+    return { tree: (await run(['write-tree'])).trim(), closed }
   })
 }

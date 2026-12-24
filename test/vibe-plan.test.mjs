@@ -588,6 +588,66 @@ test('closing a task whose planning never reached land is refused alone and left
   await assertArchived(one, archived)
 })
 
+// The open file goes in the code commit (with its STATE row or not), or stays beside the archive: the
+// spec commit still is what closes T002.
+for (const [name, { row = false, kept = false }] of Object.entries({
+  'the open file went with the code': {}, 'the open file and its row went with the code': { row: true }, 'the open copy stayed': { kept: true },
+})) for (const planning of [false, true]) test(`an archive new in a planning commit leaves land's task open: ${name}${planning ? ', with new planning' : ''}`, async (t) => {
+  const { one, origin } = await project(t)
+  await planTask(one, 'T002', 'alpha')
+  assert.equal((await vibePlanPush({ targetRoot: one })).ok, true)
+  const land = await git(origin, 'rev-parse', 'main'), open = path.join(one, 'spec/tasks/T002.alpha.md'), state = path.join(one, 'spec/STATE.md')
+  const copy = await readFile(open, 'utf8'), before = await readFile(state, 'utf8')
+  await archiveTask(one, 'T002')
+  const archive = path.join(one, 'spec/tasks/done/T002.alpha.md'), archived = await readFile(archive, 'utf8'), after = await readFile(state, 'utf8')
+  await rm(archive)
+  if (kept) await writeFile(open, copy)
+  if (!row) await writeFile(state, before)
+  await writeFile(path.join(one, 'src/app.js'), 'export const app = 2\n')
+  await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'code of T002')
+  await writeFile(archive, archived); await writeFile(state, after)
+  if (planning) await planTask(one, 'T003', 'beta')
+  else { await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'close T002') }
+  const result = await vibePlanPush({ targetRoot: one })
+  assert.deepEqual([result.ok, result.leftOpen?.tasks], [true, ['T002']], JSON.stringify(result))
+  if (!planning) assert.equal(await git(origin, 'rev-parse', 'main'), land)
+  assert.equal(await landed(origin, 'tasks/T002.alpha.md'), copy.trimEnd())
+  await assert.rejects(landed(origin, 'tasks/done/T002.alpha.md'))
+  assert.match(await landed(origin, 'STATE.md'), planning ? /\| T002 \| alpha \|.*\n\| T003 \| beta \|/ : /\| T002 \| alpha \|/)
+  assert.equal(await readFile(archive, 'utf8'), archived)
+})
+
+test('an archive of a task no planning branch holds is refused until its code lands', async (t) => {
+  const { one, origin, planned } = await finished(t)
+  // One commit plans and closes T002 on top of code that land does not have.
+  await git(one, 'reset', '-q', '--soft', `${planned}~1`)
+  await git(one, 'reset', '-q')
+  await writeFile(path.join(one, 'src/app.js'), 'export const app = 2\n'); await git(one, 'commit', '-qm', 'code', '--', 'src')
+  await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'plan and close T002')
+  const land = await git(origin, 'rev-parse', 'main')
+  await assert.rejects(vibePlanPush({ targetRoot: one }), (error) => /없는 태스크를 완료한 커밋/.test(error.message) && error.details.includes('T002'))
+  assert.equal(await git(origin, 'rev-parse', 'main'), land)
+  await git(one, 'push', '-q', 'origin', 'HEAD~1:main')
+  assert.equal((await vibePlanPush({ targetRoot: one })).pushed, await git(one, 'rev-parse', 'HEAD'))
+  assert.match(await landed(origin, 'tasks/done/T002.alpha.md'), /st:done@/)
+})
+
+for (const planning of [false, true]) test(`closing a task whose number another checkout published first is refused${planning ? ' with the planning beside it' : ''}`, async (t) => {
+  const { one, two, origin } = await project(t)
+  await planTask(two, 'T002', 'alpha')
+  assert.equal((await vibePlanPush({ targetRoot: two })).ok, true)
+  const land = await git(origin, 'rev-parse', 'main')
+  await planTask(one, 'T002', 'beta')
+  await writeFile(path.join(one, 'src/app.js'), 'export const app = 2\n'); await git(one, 'commit', '-qam', 'code of T002')
+  await archiveTask(one, 'T002')
+  if (planning) await planTask(one, 'T003', 'gamma')
+  else { await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'close T002') }
+  const head = await git(one, 'rev-parse', 'HEAD')
+  await assert.rejects(vibePlanPush({ targetRoot: one }), (error) => /태스크 ID 충돌/.test(error.message) && error.details.includes('T002: spec/tasks/T002.alpha.md spec/tasks/T002.beta.md'))
+  assert.equal(await git(origin, 'rev-parse', 'main'), land)
+  assert.equal(await git(one, 'rev-parse', 'HEAD'), head)
+})
+
 test('a planning branch apart from land takes a done task only once land holds its code', async (t) => {
   const { main, one, origin } = await project(t)
   await writeFile(path.join(main, 'spec/SETTINGS.md'), '# SETTINGS\n- land: main\n- plan: planning\n')

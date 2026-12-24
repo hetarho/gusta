@@ -168,15 +168,15 @@ export async function vibePlanPush(options = {}) {
   }
 }
 
-// What of a planning commit may reach the planning branch (at tip): { commit, open }. While land lacks
-// the work the commit was made on, the tasks it closes (`open`) stay open there.
+// What of a planning commit may reach the planning branch (at tip): { commit, closed }. While land lacks
+// the work the commit was made on, the tasks it closes (`closed`, as planningPart has them) stay open there.
 async function publishable(context, { commit, parent }, tip) {
   const { root, plan, branches: { land } } = context
-  const { tree, open } = await planningPart(root, context.runtime, parent, commit)
-  if (!open.length) return { commit, open }
+  const { tree, closed } = await planningPart(root, context.runtime, parent, commit)
+  if (!closed.length) return { commit, closed }
   const landed = land && land !== plan ? await branchTip(context, land) : tip
-  if (landed && await ancestor(root, parent, landed.commit)) return { commit, open: [] }
-  return { commit: await commitTree(root, tree, [parent], 'gusta: planning part'), open }
+  if (landed && await ancestor(root, parent, landed.commit)) return { commit, closed: [] }
+  return { commit: await commitTree(root, tree, [parent], 'gusta: planning part'), closed }
 }
 
 async function publishPlan(context, commits) {
@@ -211,10 +211,13 @@ async function publishPlan(context, commits) {
     for (const entry of commits) {
       if (await ancestor(root, entry.commit, current)) continue
       const part = await publishable(context, entry, tip)
-      if (part.open.length) {
-        const known = await taskFiles(root, current), unknown = part.open.filter((id) => !known.has(id))
-        if (unknown.length) fail(`기획 브랜치 ${tip.label}에 없는 태스크를 완료한 커밋입니다. 그 태스크를 만든 기획 커밋을 --commit으로 먼저 지정해 함께 올리세요.`, unknown)
-        part.open.filter((id) => known.get(id).some((file) => !file.startsWith('spec/tasks/done/'))).forEach((id) => open.add(id))
+      if (part.closed.length) {
+        const known = await taskFiles(root, current), unknown = part.closed.filter(({ id }) => !known.has(id))
+        if (unknown.length) fail(`기획 브랜치 ${tip.label}에 없는 태스크를 완료한 커밋입니다. 그 태스크를 만든 기획 커밋을 --commit으로 먼저 지정해 함께 올리세요. 그런 커밋이 없으면 코드가 land에 반영된 뒤 올리세요.`, unknown.map(({ id }) => id))
+        // Left open, the task is not in the merge below: its number is compared here (ARCH-28).
+        const clashes = part.closed.filter(({ id, files }) => !files.some((file) => known.get(id).some((other) => path.posix.basename(other) === path.posix.basename(file))))
+        if (clashes.length) collision(clashes.map(({ id, files }) => `${id}: ${[...known.get(id), ...files].join(' ')}`))
+        part.closed.filter(({ id }) => known.get(id).some((file) => !file.startsWith('spec/tasks/done/'))).forEach(({ id }) => open.add(id))
       } else if (entry.parent === current) { current = entry.commit; applied += 1; continue }
       const merged = await mergeTrees(context, entry.parent, current, part.commit)
       if (merged.duplicates.length) collision(merged.duplicates)
