@@ -712,7 +712,7 @@
       "host": "srv2304254",
       "pid": 745407
     },
-    "phase": "preparing",
+    "phase": "conflict",
     "land": "main",
     "base": "b9c43abfe6a256b061e45916fae6346ae2286a4c",
     "upstream": "a77a01a12a4e6fdfbec368254d6b82c1193c7283",
@@ -938,7 +938,8 @@
     "candidate": null,
     "checks": [],
     "agentChecks": [],
-    "rounds": []
+    "rounds": [],
+    "error": "Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-a737322a-6f2c-48a5-ba8c-026cbc0479ac -c core.attributesFile=/srv/gusta/gusta/.git/gusta/v1/state.gitattributes -c merge.gusta-state.name=gusta STATE sections -c merge.gusta-state.driver=\"/opt/gusta-hyper-running/bin/node\" \"/opt/gusta-hyper-running/gusta/bin/gusta.mjs\" vibe merge-state %O %A %B merge --no-edit --quiet 8f6a6f39dc565dfadda3659faf9a0ed18ac526bb\n"
   },
   "history": [
     {
