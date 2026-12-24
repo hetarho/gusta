@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import path from 'node:path'
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
@@ -19,7 +20,7 @@ import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
 import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
-import { openConversation } from '../src/conversations.mjs'
+import { CONVERSATION_LIMITS, openConversation } from '../src/conversations.mjs'
 import { chatDecoder, chatFrame, hideChoices, showChoices, splitChoices, withNote } from '../src/chat-frames.mjs'
 
 async function project(t) {
@@ -1491,4 +1492,158 @@ test('a message waits as before when the turn takes none, even for a client that
   await turn
   assert.equal((await prompts()).length, 2)
   assert.ok(moved(events).every(event => event.type === 'waiting'))
+})
+
+const LONG = 'if (a) {\n\tb()\n}\n' + '가'.repeat(13000) + ' the end'
+const turnsOf = async (root, id) => (await (await openConversation(root, id)).read(id, { limit: 1000 })).turns
+
+test('a long answer is saved whole for every client, and only a whole client is sent all of it', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  for (const whole of [undefined, true]) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', conversation: 'new', whole })
+    t.after(() => session.dispose())
+    await session.receive({ type: 'send', text: 'long answer' })
+    const { conversation, messages, ...rest } = events.findLast(event => event.type === 'history')
+    assert.equal((await turnsOf(root, conversation))[0].answer, LONG)
+    assert.equal(events.at(-1).text, whole ? LONG : LONG.slice(0, 12000) + '\n… (truncated)')
+    assert.equal(messages[1].text, whole ? LONG : LONG.slice(0, 11999) + '…')
+    assert.deepEqual(Object.keys(rest).sort(), ['conversations', 'type', 'updated'])
+  }
+})
+
+test('a whole client gets the newest page of whole turns and where the earlier ones begin', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  const store = await openConversation(root, 'new')
+  let previous
+  const say = async answer => {
+    const history = { id: randomUUID(), previous, provider: 'claude', request: 'question', answer }
+    await store.append({ user: 'question', answer, provider: 'claude', history })
+    previous = history.id
+  }
+  const open = async whole => {
+    const session = await editorChat({ ...setup, env, provider: 'claude', conversation: store.id, whole })
+    t.after(() => session.dispose())
+    return [session, events.at(-1)]
+  }
+  const { readPage, bytes } = CONVERSATION_LIMITS, half = Math.ceil(bytes * 0.6)
+  for (let index = 0; index < readPage; index++) await say('answer ' + index)
+  const [, all] = await open(true)
+  assert.equal(all.messages.length, readPage * 2)
+  assert.deepEqual([all.more, all.before], [undefined, undefined])
+  const [session] = await open(true)
+  await session.receive({ type: 'send', text: 'one more' })
+  const page = events.findLast(event => event.type === 'history')
+  const turns = await turnsOf(root, store.id)
+  assert.equal(page.messages.length, readPage * 2)
+  assert.deepEqual([page.more, page.before], [true, turns[1].id])
+  assert.deepEqual((await (await openConversation(root, store.id)).read(store.id, { before: page.before })).turns.map(turn => turn.id), [turns[0].id])
+  const [, today] = await open()
+  assert.equal(today.messages.length, (readPage + 1) * 2)
+  assert.ok(!('more' in today) && !('before' in today))
+  // Long turns make a shorter page, but a turn is never cut and the newest one is always there.
+  previous = turns.at(-1).id
+  await say('y'.repeat(half))
+  await say('z'.repeat(half))
+  assert.deepEqual((await open(true))[1].messages.map(message => message.text.length), ['question'.length, half])
+  await say('w'.repeat(bytes * 2))
+  const [, last] = await open(true)
+  assert.deepEqual(last.messages.map(message => message.text.length), ['question'.length, bytes * 2])
+  assert.equal(last.more, true)
+})
+
+test('a failed or stopped turn is saved for a whole client with its message and how it ended', async t => {
+  const { root, events, run, open, until, prompts } = await reportingChat(t)
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const session = await open('new', { ...PASSING, whole: true, env: { ...process.env, PATH: path.join(root, 'none'), GEMINI_API_KEY: secret, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' } })
+  const { conversation } = events.find(event => event.type === 'ready')
+  // The tool cannot start, and a message with a secret is refused.
+  await session.send('no tool')
+  assert.equal(events.at(-1).error, true)
+  await session.send('key ' + secret)
+  assert.equal(events.at(-1).error, true)
+  await session.send('/share nothing')
+  session.dispose()
+  const ended = async () => (await turnsOf(root, conversation)).map(turn => [turn.request, turn.ended])
+  assert.deepEqual(await ended(), [['no tool', 'failed']])
+
+  const next = await open(conversation, { ...PASSING, whole: true })
+  assert.deepEqual(events.findLast(event => event.type === 'history').messages, [{ who: 'user', text: 'no tool', ended: 'failed' }])
+  const stopping = next.send('read on')
+  await until(async () => (await prompts()).length === 1)
+  await next.send('seen')
+  await until(() => events.some(event => event.read))
+  await next.receive({ type: 'interrupt' })
+  await stopping
+  assert.deepEqual((await ended()).at(-1), ['read on\n\nseen', 'stopped'])
+  await next.send('works')
+  assert.deepEqual(events.findLast(event => event.type === 'history').messages.map(message => message.ended ?? message.text),
+    ['failed', 'stopped', 'works', '답변입니다.'])
+  // Stopped while the status of a run is read, before the tool begins.
+  await next.send('open a run')
+  let reading
+  run.reading = () => { reading = true; return delay(200) }
+  await until(() => reading)
+  const early = next.send('too early')
+  await next.receive({ type: 'interrupt' })
+  await early
+  assert.deepEqual((await ended()).at(-1), ['too early', 'stopped'])
+  assert.ok(!(await prompts()).some(prompt => prompt.includes('too early')))
+  // A closed session leaves its open turn to the caller.
+  run.reading = undefined
+  const count = (await ended()).length
+  const cut = next.send('and wait, then wait')
+  await until(async () => (await prompts()).at(-1).includes('and wait'))
+  next.dispose()
+  await cut
+  assert.equal((await ended()).length, count)
+
+  const plain = await open('new')
+  const other = events.findLast(event => event.type === 'ready').conversation
+  await plain.send('then fail')
+  assert.equal(events.at(-1).error, true)
+  assert.equal(await (await openConversation(root, conversation)).read(other), null)
+})
+
+test('a conversation of a project runs its coordinator in another folder', async t => {
+  const { root, events, run, open, until, prompts } = await reportingChat(t)
+  await vibeSettings({ root, set: ['yammy-level=quality'] })
+  await execute('git', ['worktree', 'add', '-q', '-b', 'side', path.join(root, '../side')], { cwd: root })
+  const side = path.join(root, '../side')
+  const cwd = path.join(root, '../cwd')
+  const cli = path.join(root, '../reporting-bin/claude')
+  const script = await readFile(cli, 'utf8')
+  await writeFile(cli, script.replace('const prompt =', `fs.writeFileSync(${JSON.stringify(cwd)}, process.cwd())\nconst prompt =`), { mode: 0o755 })
+  const first = await open('new')
+  await first.send('in the project')
+  const { conversation, name } = events.find(event => event.type === 'ready')
+  first.dispose()
+
+  const session = await open(conversation, { targetRoot: side, project: root })
+  const ready = events.findLast(event => event.type === 'ready')
+  assert.deepEqual([ready.conversation, ready.name], [conversation, name])
+  assert.deepEqual(saved(events), ['in the project'])
+  await session.send('open a run')
+  assert.equal(await readFile(cwd, 'utf8'), side)
+  assert.match((await prompts()).at(-1), /Prior conversation.*in the project/)
+  await until(() => events.some(event => event.type === 'run'))
+  assert.deepEqual((await turnsOf(root, conversation)).map(turn => turn.request), ['in the project', 'open a run'])
+  assert.equal((await (await openConversation(root, conversation)).runs(conversation)).tag, 'run01')
+  assert.equal((await (await openConversation(side)).list()).conversations.length, 0)
+  await session.receive({ type: 'setup', request: 1 })
+  assert.equal(events.findLast(event => event.type === 'setup').result.yammyLevel, 'quality')
+  const untouched = await readFile(path.join(side, 'spec/SETTINGS.md'), 'utf8')
+  await session.receive({ type: 'saveSetup', request: 2, yammyLevel: 'design' })
+  assert.equal(events.findLast(event => event.type === 'setup').error, undefined)
+  assert.equal((await readSettings({ root })).values['yammy-level'], 'design')
+  assert.equal(await readFile(path.join(side, 'spec/SETTINGS.md'), 'utf8'), untouched)
+  session.dispose()
+  run.queries.length = 0
+  // The stored run is found again from the project's store.
+  await open(conversation, { targetRoot: side, project: root })
+  await until(() => run.queries.length)
+  assert.equal(run.queries[0].tag, 'run01')
 })
