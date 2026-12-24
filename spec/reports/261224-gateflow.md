@@ -23,6 +23,7 @@ gusta-kind: report
 - task T284: completed · claude[default]/opus@high (1c6126889976)
 - task T237: completed · codex/gpt-6.1-terra@medium (a9c02be26f86)
 - task T239: completed · claude[default]/opus@high (7188bb2e9a35)
+- task T287: completed · claude[default]/opus@high (387c2dd0ec01)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -242,6 +243,7 @@ gusta-kind: report
 - 261224 decided T275: 작업 사본에서 도는 대화의 에이전트 설정을 어디서 읽고 쓰나? 추천안: 에이전트 실행 키(agents, agents-route, agents-models, yammy-level, yammy-hours, permission-mode, headless-mcp)만 프로젝트 폴더에서 읽고 쓰고 나머지 키는 브랜치를 따름. 대안: 모든 키를 프로젝트에서 읽기, 또는 조정자에게 --target을 안내만 하기. 이유: 안내는 빠질 수 있고, 모든 키를 옮기면 브랜치의 설정 커밋이 깨짐
 - 261224 decided T239: What counts as finished for a merge into the integration branch → a loop merges after a unit that completed a task and passed its spec gate, never while a task is doing or waits for its recovery; commits of a parked or waiting task go along with the next finished one (alt: hold every later task until the parked one is done, which would stop all sharing for hours)
 - 261224 decided T239: Which spec errors stop a merge → only those the integration branch does not have already, the rule the check of a task close uses (alt: any error, which lets one old error stop the merges of every session)
+- 261224 decided T287: Whose open review repair or open findings hold a merge into the integration branch → only a session whose reviewed work neither the integration branch nor land holds yet; work a final gate already landed holds nobody (alt: hold every session until the repair is done, which stops all sharing for work already on land)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -286,6 +288,7 @@ gusta-kind: report
 - review T237 (unit 4): approved by claude[default]/haiku@max, 1 findings
 - phase gate 1 ee20c527: pass (-)
 - review T239 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T287
+- review T287 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T288
 
 ## next
 - loop stopped: stop-file
