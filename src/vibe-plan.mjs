@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { git, gitInput } from './workspace.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { vibeSession, fetchBranch, exists, sha, ancestor, advanceBranch } from './vibe.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { mergeTree } from './git-merge.mjs'
 import { TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { openIntegration, gateExpired } from './integration-gate.mjs'
@@ -41,39 +41,24 @@ async function planTip(context) {
   return fail(`기획 브랜치 ${plan}이 없습니다. spec/SETTINGS.md plan에 기획 정본 브랜치를 적거나 -로 두세요(/gusta config).`)
 }
 
-// merge-tree never touches the working tree; STATE merges by section like every other merge.
-async function mergeTrees(context, base, ours, theirs) {
-  const args = ['-C', context.root, ...await stateMergeArgs(context.root, context.runtime), 'merge-tree', '--write-tree', '--name-only', '--no-messages', ...(base ? [`--merge-base=${base}`] : []), ours, theirs]
-  try {
-    const { stdout } = await execute('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, LC_ALL: 'C' } })
-    return { tree: stdout.split('\n')[0].trim(), conflicts: [] }
-  } catch (error) {
-    if (error.code !== 1 || !error.stdout) fail('기획 브랜치와 합치지 못했습니다.', [(error.stderr || error.message).trim()])
-    return { tree: null, conflicts: [...new Set(error.stdout.split('\n').slice(1).map((line) => line.trim()).filter(Boolean))] }
-  }
-}
+// Never touches the working tree; STATE merges by section and a done task stays done, like every other merge.
+const mergeTrees = (context, base, ours, theirs) => mergeTree(context.root, context.runtime, ours, theirs, { base })
+  .catch((error) => fail('기획 브랜치와 합치지 못했습니다.', [(error.stderr || error.message).trim()]))
 
-// task id → path:blob of every file under spec/tasks (active and done).
+// task id → path of every file under spec/tasks (active and done).
 async function taskFiles(root, tree) {
   const byId = new Map()
   for (const entry of (await git(root, ['ls-tree', '-r', '-z', tree, '--', 'spec/tasks'])).split('\0').filter(Boolean)) {
-    const [meta, file] = entry.split('\t')
+    const file = entry.split('\t')[1]
     const id = path.posix.basename(file).split('.')[0]
-    if (TASK_ID.test(id)) byId.set(id, [...(byId.get(id) ?? []), `${file}:${meta.split(' ')[2]}`])
+    if (TASK_ID.test(id)) byId.set(id, [...(byId.get(id) ?? []), file])
   }
   return byId
 }
 
-// Both sides adding the same T### (absent from the base) in different files means two
-// checkouts numbered the same task; two files for one T### afterwards means the same.
-async function collisions(root, base, ours, theirs) {
-  const [before, left, right] = await Promise.all([base, ours, theirs].map((tree) => taskFiles(root, tree)))
-  return [...left].filter(([id, files]) => !before.has(id) && right.has(id) && files.join() !== right.get(id).join())
-    .map(([id, files]) => `${id}: ${[...new Set([...files, ...right.get(id)].map((entry) => entry.split(':')[0]))].join(' ')}`)
-}
-
+// Two files for one T### mean two checkouts numbered the same task.
 async function duplicateTasks(root, tree) {
-  return [...await taskFiles(root, tree)].filter(([, files]) => files.length > 1).map(([id, files]) => `${id}: ${files.map((entry) => entry.split(':')[0]).join(' ')}`)
+  return [...await taskFiles(root, tree)].filter(([, files]) => files.length > 1).map(([id, files]) => `${id}: ${files.join(' ')}`)
 }
 
 async function commitTree(root, tree, parents, message, env = {}) {
@@ -89,10 +74,8 @@ async function mergeInto(context, commit, label) {
   if (await ancestor(root, commit, head)) return { action: 'none', head }
   let next = commit, action = 'ff'
   if (!(await ancestor(root, head, commit))) {
-    const base = (await git(root, ['merge-base', head, commit], [1]))?.trim()
-    const clashes = base ? await collisions(root, base, head, commit) : []
-    if (clashes.length) return { action: 'collision', duplicates: clashes }
     const merged = await mergeTrees(context, null, head, commit)
+    if (merged.duplicates.length) return { action: 'collision', duplicates: merged.duplicates }
     if (!merged.tree) return { action: 'conflict', conflicts: merged.conflicts }
     const duplicates = await duplicateTasks(root, merged.tree)
     if (duplicates.length) return { action: 'collision', duplicates }
@@ -213,9 +196,8 @@ async function publishPlan(context, commits) {
     for (const entry of commits) {
       if (await ancestor(root, entry.commit, current)) continue
       if (entry.parent === current) { current = entry.commit; applied += 1; continue }
-      const clashes = await collisions(root, entry.parent, current, entry.commit)
-      if (clashes.length) collision(clashes)
       const merged = await mergeTrees(context, entry.parent, current, entry.commit)
+      if (merged.duplicates.length) collision(merged.duplicates)
       if (!merged.tree) fail(`기획 브랜치 ${tip.label}과 충돌했습니다. plan-sync로 합친 뒤 기획 커밋을 다시 만드세요.`, merged.conflicts)
       if (merged.tree === await treeOf(root, current)) continue
       const [name, email, date, ...message] = (await git(root, ['log', '-1', '--format=%an%x00%ae%x00%aI%x00%B', entry.commit])).split('\0')

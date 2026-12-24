@@ -15,7 +15,7 @@ import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, a
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { stateMergeArgs, mergeCheckout } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode } from './settings.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
@@ -173,10 +173,11 @@ export async function vibeSync(options = {}) {
   }
   const action = context.branch === target ? 'rebase' : 'merge'
   try {
-    await git(root, [...await stateMergeArgs(context.root, context.runtime), ...(action === 'rebase' ? ['rebase', '--quiet', upstream] : ['merge', '--no-edit', '--quiet', upstream])])
+    if (action === 'merge') await mergeCheckout(root, context.runtime, ['--no-edit', '--quiet'], upstream)
+    else await git(root, [...await stateMergeArgs(root, context.runtime), 'rebase', '--quiet', upstream])
   } catch (error) {
-    const conflicts = await unmerged(root)
-    await git(root, [action, '--abort'], [1, 128])
+    const conflicts = error.conflicts ?? await unmerged(root)
+    if (action === 'rebase') await git(root, ['rebase', '--abort'], [1, 128])
     fail(`원격 ${target}과 충돌했습니다. 직접 ${action}해 충돌을 해결하세요.`, conflicts.length ? conflicts : [error.stderr || error.message])
   }
   return { schemaVersion: 1, ok: true, action, head: await sha(root, 'HEAD'), target }
@@ -198,11 +199,9 @@ export async function syncLand(options = {}) {
   if (await ancestor(root, theirs, head)) return { schemaVersion: 1, ok: true, action: 'none', head, land: ref }
   if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) return { schemaVersion: 1, ok: false, reason: 'dirty', land: ref, behind: theirs }
   try {
-    await git(root, [...await stateMergeArgs(root, context.runtime), 'merge', '--no-edit', '--quiet', ref])
+    await mergeCheckout(root, context.runtime, ['--no-edit', '--quiet'], ref)
   } catch (error) {
-    const conflicts = await unmerged(root)
-    await git(root, ['merge', '--abort'], [1, 128])
-    return { schemaVersion: 1, ok: false, reason: 'conflict', land: ref, behind: theirs, conflicts: conflicts.length ? conflicts : [(error.stderr || error.message).trim().slice(-400)] }
+    return { schemaVersion: 1, ok: false, reason: 'conflict', land: ref, behind: theirs, conflicts: error.conflicts?.length ? error.conflicts : [(error.stderr || error.message).trim().slice(-400)] }
   }
   return { schemaVersion: 1, ok: true, action: (await ancestor(root, head, theirs)) && (await sha(root, 'HEAD')) === theirs ? 'ff' : 'merge', head: await sha(root, 'HEAD'), land: ref, merged: theirs }
 }
@@ -338,10 +337,8 @@ async function landLocal(context, options) {
   if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) fail('커밋하지 않은 변경이 있습니다. 먼저 커밋하세요.')
   let merged = false
   if (!(await ancestor(root, ref, 'HEAD'))) {
-    try { await git(root, [...await stateMergeArgs(root, context.runtime), 'merge', '--no-edit', '--quiet', ref]); merged = true } catch (error) {
-      const conflicts = await unmerged(root)
-      await git(root, ['merge', '--abort'], [1, 128])
-      fail(`${land}과 충돌했습니다. 직접 merge해 충돌을 해결한 뒤 다시 반영하세요.`, conflicts.length ? conflicts : [error.stderr || error.message])
+    try { await mergeCheckout(root, context.runtime, ['--no-edit', '--quiet'], ref); merged = true } catch (error) {
+      fail(`${land}과 충돌했습니다. 직접 merge해 충돌을 해결한 뒤 다시 반영하세요.`, error.conflicts?.length ? error.conflicts : [error.stderr || error.message])
     }
   }
   const head = await sha(root, 'HEAD')

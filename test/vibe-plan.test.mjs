@@ -3,8 +3,11 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, rename, realpath, access } fro
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
+import { archiveTask, execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { lintSpec } from '../src/spec-lint.mjs'
+import { syncLand } from '../src/vibe.mjs'
+import { mergeTree } from '../src/git-merge.mjs'
 import { reserveTaskIds, unpublishedPlanning, RESERVATION_PREFIX, vibePlanSync, vibePlanPush } from '../src/vibe-plan.mjs'
 
 const STATE = `# STATE
@@ -338,4 +341,121 @@ test('a single local planning writer can reserve successive numbers with plan di
   assert.equal(next.ids.length, 1)
   assert.notEqual(first.ids[0], next.ids[0])
   assert.equal(await git(origin, 'for-each-ref', '--format=%(refname)'), '')
+})
+
+// A branch plans T002, finishes and archives it; the planning commit alone is what land may get later.
+async function finished(t) {
+  const made = await project(t), { one, main } = made
+  await mkdir(path.join(main, 'spec/ssot'), { recursive: true })
+  await writeFile(path.join(main, 'spec/ssot/ARCH.md'), '# ARCH architecture\n> r1 | architecture\n\n## decisions\n- ARCH-1 [o] runtime: node\n\n## chg\n- r1 261012 initial\n')
+  await writeFile(path.join(main, 'spec/FORMAT.md'), '# FORMAT\n')
+  await writeFile(path.join(main, 'spec/SETTINGS.md'), '# SETTINGS\n- land: main\n- plan: main\n')
+  await git(main, 'add', '-A'); await git(main, 'commit', '-qm', 'documents'); await git(main, 'push', '-q', 'origin', 'main')
+  await git(one, 'merge', '-q', '--ff-only', 'main')
+  await planTask(one, 'T002', 'alpha')
+  const planned = await git(one, 'rev-parse', 'HEAD')
+  await archiveTask(one, 'T002')
+  await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'done T002')
+  return { ...made, planned, archived: await readFile(path.join(one, 'spec/tasks/done/T002.alpha.md'), 'utf8') }
+}
+async function assertArchived(root, archived) {
+  assert.equal(await present(path.join(root, 'spec/tasks/T002.alpha.md')), false)
+  assert.equal(await readFile(path.join(root, 'spec/tasks/done/T002.alpha.md'), 'utf8'), archived)
+  assert.doesNotMatch(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), /\| T002 \||<<<<<<</)
+  assert.equal(await git(root, 'status', '--porcelain'), '')
+}
+const parents = async (root) => (await git(root, 'show', '-s', '--format=%P', 'HEAD')).split(' ')
+
+test('planning that reaches land after the task was archived does not open it again in syncLand', async (t) => {
+  const { main, one, planned, archived } = await finished(t)
+  const before = (await lintSpec({ targetRoot: one })).errors
+  const head = await git(one, 'rev-parse', 'HEAD')
+  // Land takes the plan as a commit of its own, beside another new task.
+  await planTask(main, 'T003', 'beta')
+  await git(main, 'checkout', '-q', planned, '--', 'spec/tasks/T002.alpha.md')
+  const state = await readFile(path.join(main, 'spec/STATE.md'), 'utf8')
+  await writeFile(path.join(main, 'spec/STATE.md'), state.replace('| T003 |', '| T002 | alpha | ARCH | - | todo |\n| T003 |'))
+  await git(main, 'add', '-A'); await git(main, 'commit', '-qm', 'planning'); await git(main, 'push', '-q', 'origin', 'main')
+  const result = await syncLand({ targetRoot: one })
+  assert.deepEqual([result.ok, result.action], [true, 'merge'], JSON.stringify(result))
+  await assertArchived(one, archived)
+  assert.deepEqual(await parents(one), [head, await git(main, 'rev-parse', 'HEAD')])
+  assert.match(await git(one, 'show', '-s', '--format=%s', 'HEAD'), /^Merge /)
+  assert.match(await readFile(path.join(one, 'spec/STATE.md'), 'utf8'), /\| T003 \| beta \|/)
+  assert.deepEqual((await lintSpec({ targetRoot: one })).errors, before)
+  assert.deepEqual(before, [])
+})
+
+test('the branch that finished a task publishes its planning late and keeps the task archived', async (t) => {
+  const { main, one, origin, planned, archived } = await finished(t)
+  // Land moved on, so the planning commit is replayed and comes back as a merge.
+  await writeFile(path.join(main, 'src/app.js'), 'export const app = 5\n')
+  await git(main, 'commit', '-qam', 'land moved'); await git(main, 'push', '-q', 'origin', 'main')
+  const result = await vibePlanPush({ targetRoot: one, commit: [planned] })
+  assert.deepEqual([result.ok, result.merge, result.details], [true, 'merge', undefined], JSON.stringify(result))
+  await assertArchived(one, archived)
+  // Land holds the planned task still open: its work has not landed.
+  assert.match(await git(origin, 'show', 'main:spec/tasks/T002.alpha.md'), /st:todo/)
+  // Later planning on the branch says nothing about T002, so land keeps it open.
+  await planTask(one, 'T003', 'beta')
+  assert.equal((await vibePlanPush({ targetRoot: one })).ok, true)
+  assert.match(await git(origin, 'show', 'main:spec/tasks/T002.alpha.md'), /st:todo/)
+  assert.match(await git(origin, 'show', 'main:spec/STATE.md'), /\| T002 \|[\s\S]*\| T003 \|/)
+  await assertArchived(one, archived)
+})
+
+for (const [name, edit] of [
+  ['an edit Git merges cleanly', (text) => text.replace('# T002 alpha', '# T002 alpha, reworded')],
+  ['an edit that conflicts', (text) => text.replace('- [ ] works', '- [ ] works twice').replace('st:todo', 'st:blocked')],
+]) test(`an open copy the other side changed leaves the archived file as it is: ${name}`, async (t) => {
+  const { main, one, two, planned, archived } = await finished(t)
+  await git(main, 'merge', '-q', '--ff-only', planned)
+  const file = path.join(main, 'spec/tasks/T002.alpha.md'), stateFile = path.join(main, 'spec/STATE.md')
+  await writeFile(file, edit(await readFile(file, 'utf8')))
+  await writeFile(stateFile, (await readFile(stateFile, 'utf8')).replace('| T002 | alpha |', '| T002 | reworded |'))
+  await git(main, 'commit', '-qam', 'reword'); await git(main, 'push', '-q', 'origin', 'main')
+  await git(two, 'merge', '-q', '--ff-only', 'feat-one')
+  const head = await git(one, 'rev-parse', 'HEAD')
+  const result = await syncLand({ targetRoot: one })
+  assert.equal(result.ok, true, JSON.stringify(result))
+  await assertArchived(one, archived)
+  assert.deepEqual(await parents(one), [head, await git(main, 'rev-parse', 'HEAD')])
+  assert.doesNotMatch(await git(one, 'log', '-1', '--format=%B'), /Conflicts/)
+  // The form without a checkout gives the same tree, from either side.
+  assert.equal((await vibePlanSync({ targetRoot: two })).action, 'merge')
+  await assertArchived(two, archived)
+  const tree = await git(one, 'rev-parse', 'HEAD^{tree}')
+  assert.equal(await git(two, 'rev-parse', 'HEAD^{tree}'), tree)
+  const other = await mergeTree(one, path.join(path.dirname(one), 'runtime'), 'main', head)
+  assert.deepEqual(other.conflicts, [])
+  assert.equal(await git(one, 'rev-parse', `${other.tree}:spec/tasks`), await git(one, 'rev-parse', 'HEAD:spec/tasks'))
+})
+
+test('a settled task does not hide a real conflict: the branch stays as it was and only the real file is named', async (t) => {
+  const { main, one, planned } = await finished(t)
+  await git(main, 'merge', '-q', '--ff-only', planned)
+  const file = path.join(main, 'spec/tasks/T002.alpha.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('st:todo', 'st:blocked'))
+  await writeFile(path.join(main, 'src/app.js'), 'export const app = 5\n')
+  await git(main, 'commit', '-qam', 'both'); await git(main, 'push', '-q', 'origin', 'main')
+  await writeFile(path.join(one, 'src/app.js'), 'export const app = 6\n'); await git(one, 'commit', '-qam', 'mine')
+  const head = await git(one, 'rev-parse', 'HEAD')
+  const result = await syncLand({ targetRoot: one })
+  assert.deepEqual([result.ok, result.reason, result.conflicts], [false, 'conflict', ['src/app.js']])
+  await assert.rejects(vibePlanSync({ targetRoot: one }), (error) => /충돌했습니다/.test(error.message) && error.details.join() === 'src/app.js')
+  assert.equal(await git(one, 'rev-parse', 'HEAD'), head)
+  assert.equal(await git(one, 'status', '--porcelain'), '')
+})
+
+test('the same number under another file name is refused by every merge, archived or not', async (t) => {
+  const { main, one, planned } = await finished(t)
+  await planTask(main, 'T002', 'beta'); await git(main, 'push', '-q', 'origin', 'main')
+  const head = await git(one, 'rev-parse', 'HEAD')
+  const both = ['spec/tasks/done/T002.alpha.md', 'spec/tasks/T002.beta.md']
+  const result = await syncLand({ targetRoot: one })
+  assert.deepEqual([result.ok, result.reason, result.conflicts], [false, 'conflict', both])
+  await assert.rejects(vibePlanSync({ targetRoot: one }), (error) => /태스크 ID 충돌/.test(error.message) && error.details.includes(`T002: ${both.join(' ')}`))
+  await assert.rejects(vibePlanPush({ targetRoot: one, commit: [planned] }), /태스크 ID 충돌/)
+  assert.equal(await git(one, 'rev-parse', 'HEAD'), head)
+  assert.equal(await git(one, 'status', '--porcelain'), '')
 })
