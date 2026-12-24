@@ -73,7 +73,7 @@ VS Code의 **Config**와 터미널 UI의 **설정**에서 현재 값과 출처�
 
 | 항목 | 기본 동작 | 바꾸려면 |
 | --- | --- | --- |
-| 실행 권한 | 구현 세션은 대화창의 권한 설정과 별개로 승인이나 샌드박스 없이 명령을 실행할 수 있습니다(`permission-mode: bypass`). | `permission-mode`에서 `acceptEdits` 선택 |
+| 실행 권한 | 구현 세션은 대화창의 권한 설정과 별개로 승인이나 샌드박스 없이 명령을 실행할 수 있습니다(`permission-mode: bypass`). | `permission-mode`에서 `acceptEdits` 선택. Codex 리뷰어·scout은 어느 모드에서나 샌드박스 없이 실행되며, 네트워크 사용·push·checkout 밖 쓰기를 막는 것은 프롬프트뿐입니다. |
 | 원격 저장 | `push: false`여도 완료한 작업과 검토를 마친 Yammy 후보를 별도 원격 브랜치에 올립니다. CI가 실행될 수 있습니다. | 기본 병합 설정(`land-via: merge`, `push: false`)에서 `session-push`를 `false`로 설정 |
 | 자동 호출 | `CLAUDE.md`나 `AGENTS.md`에 GUSTA 안내를 추가하면 프로젝트를 바꿀 때는 GUSTA를 먼저 쓰고, 질문에는 바로 답합니다. | `auto-call`을 `false`로 설정 |
 
