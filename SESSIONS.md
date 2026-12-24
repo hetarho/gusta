@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T05:25Z | - | gusta-session-start-chatux-648df014 | f2fc871bcaf8 | 906e3629db95376deb55d8a0 |
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:30Z | T211 | gusta-session-start-orchmdl-b71e0fbd | 998a505a2989 | 16bf53420d944c0b85f876f1 |
-| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:20Z | T201 | gusta-session-start-hyui-997f0843 | 21ea1b1f1f45 | b85ac88296c521a51610dc11 |
+| hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:31Z | - | gusta-session-start-hyui-997f0843 | b3292fe4b3fc | b85ac88296c521a51610dc11 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:22Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:31Z | - | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | bbb5aae87a3219fd98019aec |
 
@@ -251,8 +251,10 @@ gusta-kind: sessions
 | T209 | exidle | gusta-session-start-exidle-96ec2622 | a10e26999b2a | 2026-12-24T06:22Z |
 | T184 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 283f9674d7fa | 2026-12-24T06:25Z |
 | T181 | pushntf | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | 2026-12-24T06:31Z |
+| T201 | hyui | gusta-session-start-hyui-997f0843 | b3292fe4b3fc | 2026-12-24T06:31Z |
 
 ## log
+- 261224 T201 done
 - 261224 T181 done
 - 261224 SITE r3..r4 no-op (implemented by 5721e7a3)
 - 261224 design site: page stays clickable while walls change, floating 1-4 in the start room, new way out without a tree
@@ -272,4 +274,3 @@ gusta-kind: sessions
 - 261224 T189 done
 - 261224 gusta-create-task ARCH HYPER: T184 T185 T186 T187 T188 T200 (delegated difficulty, orchestrator model)
 - 261224 ideation hyper-ui-polish converted; HYPER r17; tasks T189-T199
-- 261224 gusta-update-ssot HYPER start
