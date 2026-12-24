@@ -44,12 +44,34 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
       ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude/opus@high', 'default', 'default', undefined],
     ])
-    // A named tool under the default policy runs the task's run: as written, with no catalog read.
-    const pinned = await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true }, { ...deps, catalog: () => assert.fail('no catalog') })
-    assert.deepEqual(pinned.routing.map(({ task, run, source }) => [task, run, source]), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
+    // A named tool under the default policy runs the task's run: as written, with no catalog read, and a
+    // task without one at a loop unit's start on that tool.
+    const pinned = async (options, injected) => (await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true, ...options }, { ...deps, ...injected })).routing.map(({ task, run, source }) => [task, run, source])
+    const unread = { catalog: () => assert.fail('no catalog') }
+    const planned = [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit']]
+    assert.deepEqual(await pinned({ tasks: 'T001 T002' }, unread), planned)
+    assert.deepEqual(await pinned(), [...planned, ['T003', 'claude/opus@high', 'explicit']])
+    assert.deepEqual(await pinned({ tasks: 'T003', model: 'haiku', effort: 'low' }, unread), [['T003', 'claude/haiku@low', 'explicit']])
+    // The named tool runs even when the catalog says it cannot.
+    assert.deepEqual(await pinned({ tasks: 'T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T003', 'claude', 'explicit']])
     await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', model: 'opus', dryRun: true }, deps), /--model은 --provider와 함께/)
     await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', effort: 'huge', dryRun: true }, deps), /--effort/)
   }
+})
+
+test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어에 모델과 에포트를 넘긴다', async (t) => {
+  const { root } = await fixture(t, 1)
+  const seen = [], unit = complete(root, [])
+  const execute = async (options, job) => {
+    seen.push([job.role, job.route])
+    return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'fine', findings: [] } } : unit(options, job)
+  }
+  const result = await vibeLoop({ targetRoot: root, tag: 'route8', maxUnits: 1, provider: 'claude', review: 'all', reviewerProvider: 'codex' }, { catalog: catalog(['claude', 'codex']), preflight: passed, execute })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen, [
+    ['unit', { tool: 'claude', model: 'opus', effort: 'high', source: 'explicit', recommended: null }],
+    ['reviewer', { tool: 'codex', model: 'sol', effort: 'high', source: 'explicit', recommended: null }],
+  ])
 })
 
 test('해석이 없는 정책 문장은 loop를 멈추지 않고 기본 정책으로 배정하며 경고를 보인다', async (t) => {

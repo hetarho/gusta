@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { routeAgent, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
+import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
 import { resolvePolicy } from '../src/agent-policy.mjs'
 
 // Two signed-in tools: Claude's aliases at low..max, a Codex catalog of four families at low..xhigh.
@@ -134,6 +134,25 @@ test('난이도: 모델을 읽을 수 없는 도구와 카탈로그 없는 호�
   assert.deepEqual([routeAgent({ policy: policy(BOTH) }).chosen, label(routeAgent({ policy: policy(BOTH), models: { claude: 'opus' } }))], [own, 'claude/opus'])
   const coordinator = routeAgent({ role: 'coordinator', policy: policy(BOTH), catalog: catalog(BOTH), difficulty: 'hard' })
   assert.deepEqual([coordinator.chosen, coordinator.candidates.slice(0, 4).map(runLabel)], [own, ['claude', 'codex', 'claude/sonnet@high', 'codex/terra@high']])
+})
+
+test('도구를 고정한 실행: 카탈로그는 비어 있는 모델·에포트만 채우고, 고정한 도구는 카탈로그 상태와 관계없이 돈다', async () => {
+  const unread = () => assert.fail('no catalog read')
+  const named = (options, read = () => catalog(BOTH)) => routeNamed({ policy: policy(BOTH), ...options }, read)
+  assert.equal(label(await named({ explicit: { tool: 'codex' } })), 'codex/sol@high')
+  assert.equal(label(await named({ explicit: { tool: 'claude', model: 'haiku' } })), 'claude/haiku@high')
+  assert.equal(label(await named({ role: 'reviewer', explicit: { tool: 'codex' }, worker: { tool: 'claude', model: 'sonnet', effort: 'high' } })), 'codex/terra@high')
+  // Nothing to fill in: a run: is taken as written, and so is a full pin.
+  assert.equal(label(await named({ recommended: 'claude/sonnet@low', explicit: { tool: 'claude' } }, unread)), 'claude/sonnet@low')
+  assert.equal(label(await named({ explicit: { tool: 'claude', model: 'opus', effort: 'max' } }, unread)), 'claude/opus@max')
+  // Signed out, not installed or without a readable model list: the tool as named.
+  for (const probe of [{ ...CLAUDE, loggedIn: false }, { installed: false }, { installed: true, loggedIn: true, models: [], error: 'help-unparsed' }]) {
+    const route = await named({ explicit: { tool: 'claude' } }, () => catalog(BOTH, { claude: probe }))
+    assert.deepEqual([label(route), route.source], ['claude', 'explicit'])
+  }
+  // A limit on the whole tool still holds it back.
+  const held = await named({ explicit: { tool: 'claude' }, blocked: [{ tool: 'claude', reason: 'usage-limit' }] })
+  assert.deepEqual([held.chosen, held.skipped.map(({ reason }) => reason)], [null, ['usage-limit']])
 })
 
 test('리뷰어는 워커 능력 이상이고 agents에 도구가 둘 이상이면 다른 도구를 먼저 고른다', () => {

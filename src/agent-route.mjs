@@ -236,5 +236,16 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   return result(chosen, source, chain, skipped)
 }
 
+// The route of a run that names its tool (--provider) under the default policy. That tool runs whatever the
+// catalog says of it (not installed, signed out, no model list): the catalog only fills in the model and the
+// effort. read() is called when there is no run: to take as written and the pin leaves one of the two open.
+export async function routeNamed(options, read) {
+  const { recommended = null, explicit = {} } = options
+  const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
+  const catalog = planned || (explicit.model && explicit.effort) ? null : await read()
+  const filled = catalog ? routeAgent({ ...options, catalog }) : null
+  return filled?.chosen ? filled : routeAgent({ ...options, catalog: null })
+}
+
 // The route a dispatch record, manifest and job carry: what ran and why.
 export const routeRecord = (route) => route.chosen ? { ...route.chosen, source: route.source, recommended: route.recommended, ...(route.warning ? { warning: route.warning } : {}) } : null

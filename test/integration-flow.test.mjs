@@ -323,7 +323,7 @@ test('the default isolated loop observes its exact published CI failure once and
   await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'CI publication')
   let calls = 0
   const result = await vibeLoop({ targetRoot: root, tag: 'cifail01', provider: 'codex', maxUnits: 1 }, {
-    preflight: async () => ({ ok: true, checks: [] }),
+    preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null,
     execute: async (options, job) => {
       const id = job.brief.taskId, source = options.targetRoot
       await vibeTask({ targetRoot: source, tag: options.tag, task: id, step: 'start' })
