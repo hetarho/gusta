@@ -304,6 +304,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-27 T242: ARCH-27은 session-push나 coord-push가 꺼지면 통합 브랜치를 이 기기 세션끼리만 쓰게 하지만, 통합 기록은 아직 원격 하나를 쓴다: 원격이 있고 coord-push: false면 endMerged·closeNow가 coordination-unknown으로 끝나고, session-push: false면 다른 기기의 마감이 이 기기의 마감을 막는다. T242~T247 어디에도 없으니 T242 전에 태스크로 추가할지 정한다.
 - 261224 parked T252: T252: review findings remain after 2 fix rounds (P2 T291 review evidence); decide how to proceed
 - 261224 parked T241: T241: review findings remain after 2 fix rounds (P2 T292 — commit 85b97cb2cedafb5ae2879e9dc134ca8d86932faf); decide how to proceed
+- 261224 decided T253: 대화별 도구 경로와 새 탭 id를 어떻게 두나 → 마지막 턴의 도구는 대화마다 따로 두고(모델 선택에 따라 달라진다), 서버가 만든 탭 id는 openConversation의 keepId로 그대로 쓴다. 모델을 바꾸면 자기 선택이 없던 다른 대화에는 그때까지의 값을 고정한다 (alt: 도구 경로를 로비 전체가 공유 / 엔진이 새 id를 만들고 탭을 옮기기)
 
 ## unlanded
 | id | tag | branch | commit | at |
