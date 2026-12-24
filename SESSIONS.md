@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T14:13Z | T308 | gusta-session-start-gateflow-79bae76b | 805de677090f | 31bfeac155b0639d35e2e353 |
-| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T14:15Z | T309 | gusta-session-start-hypsess-731b15a1 | 401716490cc0 | 28a4dbe4b574e504c0885a14 |
+| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T14:16Z | - | gusta-session-start-hypsess-731b15a1 | 401716490cc0 | 28a4dbe4b574e504c0885a14 |
 | nowait | srv2304254 | autopilot | 2026-12-24T13:30Z | 2026-12-24T13:59Z | - | gusta-session-start-nowait-be445488 | 308210b9c3a5 | 1235eeb5365b244243db4505 |
 
 ## inbox
@@ -383,8 +383,10 @@ gusta-kind: sessions
 | T305 | hypsess | gusta-session-start-hypsess-731b15a1 | 75811182cd39 | 2026-12-24T14:12Z |
 | T243 | gateflow | gusta-session-start-gateflow-79bae76b | 9e83f9613ee0 | 2026-12-24T14:12Z |
 | T307 | hypsess | gusta-session-start-hypsess-731b15a1 | 04411cefeccd | 2026-12-24T14:15Z |
+| T309 | hypsess | gusta-session-start-hypsess-731b15a1 | 401716490cc0 | 2026-12-24T14:16Z |
 
 ## log
+- 261224 T309 done
 - 261224 T307 done
 - 261224 T243 done
 - 261224 T305 done
@@ -404,4 +406,3 @@ gusta-kind: sessions
 - 261224 T242 done
 - 261224 sketch session-steer: ARCH r28 ARCH-13, T294 T295, ideation converted
 - 261224 T293 done
-- 261224 gusta-update-ssot ARCH start
