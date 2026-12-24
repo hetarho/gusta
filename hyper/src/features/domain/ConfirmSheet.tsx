@@ -25,11 +25,11 @@ export function ConfirmSheet({ lang, title, question, action, online, refusal, c
   }
 
   return (
-    <Sheet title={title} close={close} dismissable>
+    <Sheet title={title} close={() => { if (!busy) close(); }} dismissable>
       <p>{question}</p>
       {error !== null && <p className="error" role="alert">{error}</p>}
       <div className="chat-actions">
-        <button type="button" onClick={close}>{t(lang, 'cancel')}</button>
+        <button type="button" disabled={busy} onClick={close}>{t(lang, 'cancel')}</button>
         <PendingButton lang={lang} pending={busy} type="button" className="primary" disabled={!online || busy} onClick={() => void run()}>{action}</PendingButton>
       </div>
     </Sheet>

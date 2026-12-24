@@ -21,12 +21,12 @@ export function RemoveAccount({ lang, account, online, remove, close }: {
   }
 
   return (
-    <Sheet title={`${toolName(account.tool)} ${account.label}`} close={close} dismissable>
+    <Sheet title={`${toolName(account.tool)} ${account.label}`} close={() => { if (!busy) close(); }} dismissable>
       {account.identifier && <p>{account.identifier}</p>}
       <p>{t(lang, 'removeQuestion')}</p>
       {error !== null && <p className="error" role="alert">{error}</p>}
       <div className="chat-actions">
-        <button type="button" onClick={close}>{t(lang, 'cancel')}</button>
+        <button type="button" disabled={busy} onClick={close}>{t(lang, 'cancel')}</button>
         <PendingButton lang={lang} pending={busy} type="button" className="primary" disabled={!online || busy} onClick={() => void confirm()}>
           {t(lang, 'remove')}
         </PendingButton>

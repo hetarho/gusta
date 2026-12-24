@@ -27,8 +27,8 @@ export function ConnectSheet({ lang, title, field, label, hint, online, connect,
   }
 
   return (
-    <Sheet title={title} close={close}>
-      <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <Sheet title={title} close={() => { if (!busy) close(); }}>
+      <form onSubmit={(event) => { event.preventDefault(); if (!busy && online && name.trim() && token.trim()) void submit(); }}>
         <label>
           {label}
           <input className="block w-full" name={field} value={name} disabled={!online} autoComplete="off"
@@ -44,7 +44,7 @@ export function ConnectSheet({ lang, title, field, label, hint, online, connect,
         <p>{t(lang, 'dnsTokenCheck')}</p>
         {error !== null && <p className="error" role="alert">{error}</p>}
         <div className="chat-actions">
-          <button type="button" onClick={close}>{t(lang, 'cancel')}</button>
+          <button type="button" disabled={busy} onClick={close}>{t(lang, 'cancel')}</button>
           <PendingButton lang={lang} pending={busy} className="primary" disabled={!online || busy || !name.trim() || !token.trim()}>{t(lang, 'connect')}</PendingButton>
         </div>
       </form>

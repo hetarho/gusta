@@ -84,6 +84,8 @@ it.each([['the notice', cardButton], ['the header', headerButton]])(
     app!.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     const pressed = button()!;
     await press(pressed);
+    expect(pressed.disabled).toBe(true);
+    expect(pressed.textContent).toContain('In progress');
     await press(pressed);
     answers[UPGRADE] = upgradeOf('running', { step: 'install' });
     await act(async () => answer(answers[UPGRADE]));

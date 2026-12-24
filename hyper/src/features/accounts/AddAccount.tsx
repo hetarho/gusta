@@ -23,7 +23,7 @@ export function AddAccount({ lang, tools, online, add }: {
 
   return (
     <form className="chat-card" aria-label={t(lang, 'addAccount')}
-      onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      onSubmit={(event) => { event.preventDefault(); if (!busy && online && label.trim()) void submit(); }}>
       <strong>{t(lang, 'addAccount')}</strong>
       <div className="chat-actions" role="group" aria-label={t(lang, 'accountTool')}>
         {tools.map((name) => (

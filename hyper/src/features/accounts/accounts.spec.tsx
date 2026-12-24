@@ -152,3 +152,45 @@ it('shows the refusal when a sign-in cannot start', async () => {
   expect(app.dialog()).toBeNull();
   expect(app.host.querySelector('li [role="alert"]')!.textContent).toBe('A sign-in is already running.');
 });
+
+it('shows sign-in in progress until the server refuses it', async () => {
+  let reject!: (error: Error) => void;
+  app.post.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await open();
+  const button = app.button('Sign in Claude work')!;
+  expect(button.disabled).toBe(true);
+  expect(button.textContent).toContain('In progress');
+  expect(app.dialog()).toBeNull();
+  await act(async () => reject(new HttpError(409, { error: 'Sign-in unavailable.' })));
+  expect(button.disabled).toBe(false);
+  expect(app.host.querySelector('li [role="alert"]')!.textContent).toBe('Sign-in unavailable.');
+});
+
+it('keeps a pending removal visible and restores it after refusal', async () => {
+  let reject!: (error: Error) => void;
+  app.del.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await app.click('Remove Claude work');
+  await app.answer('Remove');
+  const row = app.host.querySelector('li')!;
+  expect(row.classList.contains('opacity-50')).toBe(true);
+  const pending = app.dialog()!.querySelector<HTMLButtonElement>('[aria-busy="true"]')!;
+  expect(pending.disabled).toBe(true);
+  expect(pending.textContent).toContain('In progress');
+  await act(async () => reject(new HttpError(409, { error: 'Account is in use.' })));
+  expect(row.classList.contains('opacity-50')).toBe(false);
+  expect(app.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Account is in use.');
+});
+
+it('keeps an added account label while the request is pending and after refusal', async () => {
+  let reject!: (error: Error) => void;
+  app.post.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  await app.type('form input', 'second');
+  await app.click('Add');
+  const pending = app.host.querySelector<HTMLButtonElement>('form [aria-busy="true"]')!;
+  expect(pending.disabled).toBe(true);
+  expect(pending.textContent).toContain('In progress');
+  expect(app.host.querySelectorAll('li')).toHaveLength(1);
+  await act(async () => reject(new HttpError(409, { error: 'Label unavailable.' })));
+  expect(app.host.querySelector<HTMLInputElement>('form input')!.value).toBe('second');
+  expect(app.host.querySelector('form [role="alert"]')!.textContent).toBe('Label unavailable.');
+});
