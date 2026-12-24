@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { skillBody } from '../src/agent-adapter.mjs'
-import { addAccount } from '../src/accounts.mjs'
+import { accounts, addAccount } from '../src/accounts.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
@@ -29,7 +29,7 @@ async function lobby(t, deps = {}) {
   const root = path.join(temporary, 'projects')
   await mkdir(root)
   const frames = []
-  const context = { root, env: process.env, services: {}, deps: { readSetup: async () => setup, ...deps },
+  const context = { root, env: process.env, services: {}, deps: { readSetup: async () => setup, accountSignIn: async () => true, ...deps },
     journal: { append: (stream, kind, data) => frames.push({ stream, kind, data }), since: () => frames } }
   t.after(async () => {
     for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
@@ -851,6 +851,77 @@ test('a lobby whose tools are all signed out has no tool until one is signed in'
   assert.deepEqual(await service.model(), none)
   tools[0].available = true
   assert.deepEqual(await service.model(), { tool: 'claude', model: null, models: ['opus'] })
+  assert.equal((await service.chooseModel({ tool: 'claude', model: 'opus' })).model, 'opus')
+})
+
+// Claude and Codex as the tools themselves answer: `signedIn` holds those that are signed in.
+function signIns(...names) {
+  const signedIn = new Set(names), asked = []
+  const models = { claude: 'opus', codex: 'terra' }
+  return { signedIn, asked, deps: {
+    readSetup: async () => ({ ...setup, tools: Object.keys(models).map(tool => ({ tool, available: signedIn.has(tool), usage: null })) }),
+    agentCatalog: async () => buildCatalog(Object.fromEntries(Object.entries(models).map(([tool, model]) => {
+      const loggedIn = signedIn.has(tool)
+      return [tool, { installed: true, loggedIn, models: [{ model, efforts: ['high'], context: null }],
+        accounts: accounts(tool).concat({ label: 'default' }).map(({ label }) => ({ label, loggedIn })) }]
+    }))),
+    accountSignIn: async (tool, account) => { asked.push([tool, account]); return signedIn.has(tool) },
+  } }
+}
+const noTool = { tool: null, model: null, models: [] }
+
+for (const [name, prepare] of [['one account', async () => {}], ['several accounts', () => addAccount('claude', 'backup')]]) {
+  test(`with ${name} a sign-out of every tool after the lobby read them leaves no model to choose`, async t => {
+    const { signedIn, deps } = signIns('claude', 'codex')
+    const { start } = await lobby(t, deps)
+    await prepare()
+    const { service } = start()
+    assert.deepEqual(await service.model(), { tool: 'claude', model: null, models: ['opus'] })
+    signedIn.delete('claude')
+    assert.deepEqual(await service.model(), { tool: 'codex', model: null, models: ['terra'] })
+    signedIn.clear()
+    // The choice comes first, with nothing that read the state before it.
+    await assert.rejects(service.chooseModel({ tool: 'codex', model: 'terra' }), { statusCode: 409, data: noTool })
+    assert.deepEqual(await service.model(), noTool)
+    signedIn.add('codex')
+    assert.deepEqual(await service.model(), { tool: 'codex', model: null, models: ['terra'] }, 'nothing was stored')
+  })
+}
+
+test('a sign-out after a turn takes the tool of that turn away on every device', async t => {
+  const { signedIn, asked, deps } = signIns('claude')
+  const engine = fakeEngine(), opened = []
+  const { frames, start } = await lobby(t, { ...deps, editorChat: options => { opened.push(options); return engine.editorChat(options) } })
+  const { service, post } = start()
+  await post({ type: 'send', text: 'hi' })
+  await opened[0].selectRoute(undefined, {})
+  signedIn.clear()
+  assert.equal((await service.model()).tool, 'claude', 'the turn that works keeps its tool')
+  assert.deepEqual(asked, [])
+  engine.answer()
+  assert.deepEqual(await service.model(), noTool)
+  assert.deepEqual(asked, [['claude', 'default']])
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').map(({ data }) => data), [{ tool: null, model: null }])
+  await assert.rejects(service.chooseModel({ tool: 'claude', model: 'opus' }), { statusCode: 409, data: noTool })
+})
+
+test('a refused route leaves the lobby without the tool of the turn before', async t => {
+  const { signedIn, deps } = signIns('claude')
+  const engine = fakeEngine(), opened = []
+  // The tool's own status cannot be read, so only the refusal tells.
+  const { frames, start } = await lobby(t, { ...deps, accountSignIn: async () => null,
+    editorChat: options => { opened.push(options); return engine.editorChat(options) } })
+  const { service, post } = start()
+  await post({ type: 'send', text: 'hi' })
+  await opened[0].selectRoute(undefined, {})
+  assert.equal((await service.model()).tool, 'claude')
+  signedIn.clear()
+  await assert.rejects(opened[0].selectRoute({ tool: 'claude', account: 'default', reason: 'auth' }, {}), { statusCode: 409 })
+  engine.answer()
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model').map(({ data }) => data), [{ tool: null, model: null }])
+  assert.deepEqual(await service.model(), noTool)
+  await assert.rejects(service.chooseModel({ tool: 'claude', model: 'opus' }), { statusCode: 409, data: noTool })
+  signedIn.add('claude')
   assert.equal((await service.chooseModel({ tool: 'claude', model: 'opus' })).model, 'opus')
 })
 

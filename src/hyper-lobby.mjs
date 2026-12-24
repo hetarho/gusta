@@ -1,5 +1,5 @@
-import { accounts } from './accounts.mjs'
-import { agentCatalog, chatAccountCache } from './agent-catalog.mjs'
+import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 // The lobby: the owner's current conversation with the hyper orchestrator (HYPER-2, HYPER-3).
@@ -64,12 +64,12 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
 }
 
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
-  const { editorChat: openChat = editorChat, readSetup: setup = readSetup } = deps
+  const { editorChat: openChat = editorChat, readSetup: setup = readSetup, accountSignIn: signIn = accountSignIn } = deps
   let opening = null, engine = null, working = false, disposed = false
   // When the turn began and the route it took. A local command takes none.
   let startedAt, used
-  // The tool of the last route, and a route that is being worked out before a turn.
-  let tool, routing = null
+  // The route of the last turn, null when no tool could run, and a route that is being worked out before a turn.
+  let current = null, routing = null
   // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
   let began = null, attached = false
   // Tells the caller of `administer` how the turn it started ended.
@@ -186,12 +186,27 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // The route a turn would take now. `unready`: no tool can run, and a turn on this route lets the tool say why.
   const nextRoute = () => routing ??= ownerModels.turn(STREAM).then(models => select(undefined, models))
     .finally(() => { routing = null })
-  const toolNow = {
-    known: () => tool,
-    find: () => nextRoute().then(({ route, unready }) => unready ? null : route.tool, error => {
-      if (error.statusCode) return null
-      throw error
-    }),
+  const usableRoute = () => nextRoute().then(({ route, unready }) => unready ? null : route, error => {
+    if (error.statusCode) return null
+    throw error
+  })
+  const toolNow = { known: () => current?.tool, find: async () => (await usableRoute())?.tool ?? null }
+  function runsOn(route) {
+    current = route
+    ownerModels.ran(STREAM, route?.tool ?? null)
+  }
+  // The owner can sign out of the tool outside a turn. What was read while it was signed in then no longer counts.
+  // Only this tool is asked: reading every tool again takes seconds.
+  async function checkSignedIn() {
+    if (working) return
+    const before = current, route = before ?? await usableRoute()
+    if (!route) return
+    const signedIn = await signIn(route.tool, route.account ?? DEFAULT_ACCOUNT, { env: cleaned, cwd: root }).catch(() => null)
+    if (signedIn !== false) return
+    setupRead = routing = null
+    chooseAccount.outdate()
+    // A turn can have taken another route meanwhile.
+    if (current === before) current = null
   }
   async function open() {
     const [{ route }, skill, language] = await Promise.all([nextRoute(),
@@ -199,10 +214,12 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
       provider: route.tool, account: route.account, modelChoice: () => ownerModels.turn(STREAM),
       async selectRoute(failed, models) {
-        const { route, unready } = await select(failed, models)
+        const { route, unready } = await select(failed, models).catch(error => {
+          if (error.statusCode) runsOn(null)
+          throw error
+        })
         used = route
-        tool = unready ? null : route.tool
-        ownerModels.ran(STREAM, tool)
+        runsOn(unready ? null : route)
         return used
       },
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
@@ -244,8 +261,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       forward(chat, frame).then(() => { owned = false })
     },
     // The model the owner chose for the administrator (HYPER-38): { tool, model, models }.
-    model: () => ownerModels.state(STREAM, toolNow),
-    chooseModel: body => ownerModels.choose(STREAM, toolNow, body),
+    model: () => checkSignedIn().then(() => ownerModels.state(STREAM, toolNow)),
+    chooseModel: body => checkSignedIn().then(() => ownerModels.choose(STREAM, toolNow, body)),
     // {id} while a turn the owner started is open, else null.
     turn: () => turn,
     // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
