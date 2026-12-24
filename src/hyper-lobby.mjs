@@ -8,14 +8,12 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
 import { readSetup } from './chat-setup.mjs'
-import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { modelChoices } from './hyper-models.mjs'
-import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
+import { CONVERSATION_ENV, endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
-import { agentGuard } from './secret-guard.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -79,22 +77,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
-  const saved = Promise.all(endCutTurns(journal, stream => stream === STREAM).map(turn => saveCut(turn)
-    .catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))))
-
-  // The engine leaves a turn that ended with its server to this one (HYPER-25).
-  async function saveCut({ conversation, at, request }) {
+  const saved = Promise.all(endCutTurns(journal, stream => stream === STREAM)
     // An earlier version named no conversation in its events. It had the one in the project folder.
-    const id = conversation ?? conversations.folder(STREAM)
-    if (!id || request === null) return
-    // A message that holds a secret is never kept. The engine may not have come to refuse it.
-    try { (await agentGuard(root, cleaned))(request) } catch { return }
-    const chat = await openConversation(root, id, { keepId: true })
-    const last = (await chat.read(id))?.turns.at(-1)
-    // Its answer was saved just before the server ended.
-    if (last && !last.ended && last.at >= at) return
-    await chat.appendEnded({ request, at, ended: 'cut' })
-  }
+    .map(turn => saveCutTurn(root, cleaned, { ...turn, conversation: turn.conversation ?? conversations.folder(STREAM) })
+    .catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))))
 
   function talkOf(id) {
     if (!talks.has(id)) talks.set(id, {

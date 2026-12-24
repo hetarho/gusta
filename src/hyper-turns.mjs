@@ -1,6 +1,8 @@
 // The turns a stop or a restart of the hyper server cuts (HYPER-9): their agents end with the server, and the next
 // start shows them as cut.
 import { readFileSync } from 'node:fs'
+import { openConversation } from './conversations.mjs'
+import { agentGuard } from './secret-guard.mjs'
 import { languageFile, translator } from './ui-language.mjs'
 
 // What a session finds in its environment: the id of its conversation. It names a place and gives no right.
@@ -34,8 +36,18 @@ export function endCutTurns(journal, belongs) {
   })
 }
 
-// The same for a caller with one conversation per stream: returns the streams that had a cut turn.
-export const closeCutTurns = (journal, belongs) => endCutTurns(journal, belongs).map(({ stream }) => stream)
+// Saves one of them in the history of the folder `root`: the engine leaves a turn that ended with its server to the next
+// one (HYPER-25).
+export async function saveCutTurn(root, env, { conversation, at, request }) {
+  if (!conversation || request === null) return
+  // A message that holds a secret is never kept. The engine may not have come to refuse it.
+  try { (await agentGuard(root, env))(request) } catch { return }
+  const chat = await openConversation(root, conversation, { keepId: true })
+  const last = (await chat.read(conversation))?.turns.at(-1)
+  // Its answer was saved just before the server ended.
+  if (last && !last.ended && last.at >= at) return
+  await chat.appendEnded({ request, at, ended: 'cut' })
+}
 
 // The frames that engines still work on. The promise of a frame that runs a turn settles after the turn's agent process
 // has ended, so a stopping server waits here: it exits next, and nothing would end the process after that.

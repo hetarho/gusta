@@ -13,6 +13,7 @@ import { announce, previewsOf, withdraw } from '../src/hyper-preview-sources.mjs
 import * as previewsModule from '../src/hyper-previews.mjs'
 import * as projectsModule from '../src/hyper-projects.mjs'
 import * as rightsModule from '../src/hyper-rights.mjs'
+import * as conversationsModule from '../src/hyper-conversations.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { announceAccountSwitch } from '../src/loop-control.mjs'
@@ -37,7 +38,7 @@ async function serve(t) {
   const service = { list: async () => projects, find: async key => projects.find(({ id, name }) => [id, name].includes(key)) }
   const modules = {
     [SERVICES.projects]: { create: () => service, routes: projectsModule.routes },
-    [SERVICES.rooms]: roomsModule, [SERVICES.notices]: noticesModule, [SERVICES.lobby]: lobbyModule,
+    [SERVICES.conversations]: conversationsModule, [SERVICES.rooms]: roomsModule, [SERVICES.notices]: noticesModule, [SERVICES.lobby]: lobbyModule,
     [SERVICES.previews]: previewsModule, [SERVICES.accounts]: accountsModule, [SERVICES.rights]: rightsModule,
   }
   const sessions = []
