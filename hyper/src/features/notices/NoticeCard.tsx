@@ -44,6 +44,9 @@ export function NoticeCard({ depth, way, moveAway, children, ref }: {
   // Where the finger took the card, which can still be on its way back.
   const taken = useRef(0);
   const axis = useRef<'x' | 'y' | null>(null);
+  // Where the pointer went down, while it is still pressed on the card.
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+  const settle = (offset: { x: number; y: number }) => { axis.current ??= direction(offset); };
   const reduced = prefersReducedMotion();
 
   const leave = () => {
@@ -61,13 +64,23 @@ export function NoticeCard({ depth, way, moveAway, children, ref }: {
       variants={{ leave }} initial={{ ...poses[depth], opacity: 0 }} animate={poses[depth]} exit="leave"
       transition={reduced ? { duration: 0 } : { duration: SURFACE_ENTER, ease: SURFACE_EASE }}>
       <motion.div ref={card} className="notice-card" style={{ x, rotate: tilt, originY: 1 }}
-        onPointerDownCapture={() => { axis.current = null; }}
+        onPointerDownCapture={({ isPrimary, button, clientX, clientY }) => {
+          axis.current = null;
+          pressed.current = isPrimary && button === 0 ? { x: clientX, y: clientY } : null;
+        }}
+        // `onPan` comes a frame later than the movement, and a quick release is clicked before that frame.
+        onPointerMoveCapture={({ isPrimary, clientX, clientY }) => {
+          if (isPrimary && pressed.current) settle({ x: clientX - pressed.current.x, y: clientY - pressed.current.y });
+        }}
+        onPointerUpCapture={() => { pressed.current = null; }}
+        onPointerLeave={() => { pressed.current = null; }}
         onPanStart={() => {
           x.stop();
           taken.current = x.get();
         }}
         onPan={(_event, { offset }) => {
-          axis.current ??= direction(offset);
+          // Also beside the card, where a mouse is not seen above.
+          settle(offset);
           if (axis.current === 'x' && !reduced) x.set(taken.current + offset.x);
         }}
         onPanEnd={(event, { offset, velocity }) => {

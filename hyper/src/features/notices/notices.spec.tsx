@@ -480,6 +480,29 @@ it('leaves scrolling, a press on a link and the page behind alone', async () => 
   expect(app!.store.getState().view).toMatchObject({ id: project.id });
 });
 
+it('does not press the link where a swipe began when it moves and lets go within one frame', async () => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  animated();
+  const link = inPanel('Open room')!;
+  const at = (type: string, clientX: number, buttons: number) => link.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, isPrimary: true, pointerId: 1, button: 0, buttons, clientX, clientY: 400,
+  }));
+  await act(async () => {
+    at('pointerdown', 100, 1);
+    at('pointermove', 220, 1);
+    at('pointerup', 220, 0);
+    link.click();
+  });
+  expect(panel()).not.toBeNull();
+  expect(app!.store.getState().view).toMatchObject({ stream: 'lobby' });
+  // It is still a swipe, and the next press on a link is a press.
+  await vi.waitFor(() => expect(unread()).toEqual([1]));
+  await press(inPanel('Open room'));
+  expect(panel()).toBeNull();
+  expect(app!.store.getState().view).toMatchObject({ id: project.id });
+});
+
 it('does not go back a page on a swipe from the left edge', async () => {
   await lobby([notice(1), notice(2)]);
   await press(line());
