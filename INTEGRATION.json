@@ -596,10 +596,11 @@
       "branch": "gusta-session-start-hyuiend-5c876fd1",
       "head": "3b310f19f18e9d64287c15fc9e55cae597fa4eaf",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T09:17:22.301Z",
+      "status": "paused",
+      "at": "2026-12-24T09:17:25.200Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "f431a13c8461d1c7f30d95ea": {
       "id": "f431a13c8461d1c7f30d95ea",
