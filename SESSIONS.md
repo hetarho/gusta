@@ -237,6 +237,7 @@ gusta-kind: sessions
 - 261224 decided T208: T208 full hyper check is assigned to the shared final gate; this unit runs affected deterministic tests and type checking (alternative: repeat the full suite here). This avoids duplicate integration work.
 - 261224 decided T184: T184: 완료기준 밖 테스트 vibe-loop-limits·work-autopilot도 run: 없는 단위가 도구 기본 설정으로 돈다고 기대함 → 선택: 조합 이름만 새 기본값으로 고침(한도 흐름 기대는 그대로). 대안: 그 테스트의 태스크에 run:을 넣는다. 이유: 이번 결정이 바꾸는 같은 종류의 기대다. 함께 정함: --provider로 지정한 도구는 한도·로그인 기록과 상관없이 전처럼 돌고 모델·에포트만 채운다.
 - 261224 suggest ARCH-15: ARCH-15 후속: 기본 정책에서 vibe loop --provider와 work run 도구 고정은 카탈로그를 읽지 않아 run: 없는 단위가 아직 도구 기본 설정으로 돈다(src/vibe-loop.mjs·src/work-runner.mjs의 loadCatalog). docs/autopilot.md와 src/vibe-cli.mjs 도움말의 옛 기본값 설명도 고쳐야 한다. 추천: 태스크 하나로 묶어 고친다.
+- 261224 decided T181: 반영 뒤 Android 확인이 done을 막는다 → 완료기준을 소유자 post-land 인계로 고쳐 씀, 확인은 미실행: 설치한 클라이언트를 닫은 Android 휴대폰에서 방의 질문이 알림을 띄우고 누르면 그 방이 열리는지 본다 (대안: parked로 남김). 이유: 이 세션은 실기기를 볼 수 없다
 
 ## unlanded
 | id | tag | branch | commit | at |
