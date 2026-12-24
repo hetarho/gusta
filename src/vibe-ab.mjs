@@ -15,7 +15,8 @@ import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.
 import { agentCatalog, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-import { readLimits, activeLimits, limitBlocks, limitTimes, routingUsage } from './provider-limits.mjs'
+import { BLOCKING, readLimits, recordLimit, activeLimits, limitBlocks, limitKey, limitTimes, routingUsage } from './provider-limits.mjs'
+import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { assertVariantBranch, commonContext, planShares, receiveFiles, fileInstructions } from './ab-reuse.mjs'
 import { vibeLog } from './vibe-inbox.mjs'
@@ -267,14 +268,31 @@ const difficultyTaken = (record) => `비교 ${record.slug}는 첫 세션의 조�
 const comboLabel = ({ provider, model, effort }) => runLabel({ tool: provider, model, effort })
 const STOPPED = { 'not-in-policy': 'SETTINGS agents 정책에서 제외된 도구입니다', 'not-installed': '도구가 설치되어 있지 않습니다', 'not-logged-in': '도구에 로그인되어 있지 않습니다' }
 
+const cannotRun = (slug, combination, reason, details) => new SkillPackageError(`비교 ${slug}의 조합 ${comboLabel(combination)}을 지금 실행할 수 없습니다: ${reason}. 다른 조합은 --provider·--model로 지정하면 그 실행에만 씁니다.`, details)
+
+// The account of its tool that a combination may run on now, or the reason there is none. The combination
+// is the only option, so routing picks an account and nothing else. spent: the limits a session of this
+// command just hit, which keep their accounts out whatever the shared record holds.
+async function accountRoute(ctx, { provider: tool, model = null, effort = null }, catalog, spent = []) {
+  const policy = policyFromSettings((await readSettings({ root: ctx.root })).settings)
+  const { tools } = await catalog()
+  const limits = await readLimits(ctx.runtime), now = Date.now(), held = activeLimits(limits, now)
+  const combination = { tool, model, effort }
+  const routed = routeAgent({ role: 'variant', policy, usage: routingUsage(limits, policy.tools, now), catalog: { tools, options: [combination] }, explicit: combination,
+    blocked: limitBlocks([...held, ...spent.map(({ family, ...entry }) => entry)]) })
+  if (routed.chosen) return { chosen: routed.chosen }
+  const own = held.filter((entry) => entry.tool === tool && (!entry.family || !model || entry.family === modelFamily(tool, model)))
+  const reached = [...new Map([...own, ...spent].map((entry) => [limitKey(entry), entry])).values()]
+  return { chosen: null, reason: STOPPED[routed.skipped[0]?.reason] ?? (reached.length ? `사용량 한도 — ${limitTimes(reached, now)}까지` : '쓸 수 있는 로그인 계정이 없습니다') }
+}
+
 // The saved combination on a later run: the same tool, model and effort on whichever account of that tool
 // may take it. A tool the person names runs past its usage limit; a saved one stops there.
 async function savedRoute(ctx, record, options, deps, catalog) {
   const { provider: tool, model, effort, listed } = record.route
-  const stop = (reason) => fail(`비교 ${record.slug}의 조합 ${comboLabel(record.route)}을 지금 실행할 수 없습니다: ${reason}. 다른 조합은 --provider·--model로 지정하면 그 실행에만 씁니다.`)
+  const stop = (reason) => { throw cannotRun(record.slug, record.route, reason) }
   const inspection = await deps.inspect(options)
   if (!inspection.providers.some((entry) => entry.provider === tool && entry.compatible)) stop(`${tool} CLI가 없거나 호환되지 않습니다(gusta work doctor)`)
-  const policy = policyFromSettings((await readSettings({ root: ctx.root })).settings)
   const { tools } = await catalog()
   // A model the tool listed at the first session and lists no longer. An unreadable or empty list says nothing.
   const models = tools.find((entry) => entry.tool === tool)?.models ?? []
@@ -283,25 +301,20 @@ async function savedRoute(ctx, record, options, deps, catalog) {
     if (!current) stop('도구가 이 모델을 더는 제공하지 않습니다')
     if (effort && !current.efforts.includes(effort)) stop('모델이 이 에포트를 지원하지 않습니다')
   }
-  const limits = await readLimits(ctx.runtime), now = Date.now(), held = activeLimits(limits, now)
-  const combination = { tool, model, effort }
-  // The saved combination is the only option, so routing picks an account and nothing else.
-  const routed = routeAgent({ role: 'variant', policy, usage: routingUsage(limits, policy.tools, now), catalog: { tools, options: [combination] }, explicit: combination, blocked: limitBlocks(held) })
-  if (!routed.chosen) {
-    const own = held.filter((entry) => entry.tool === tool && (!entry.family || !model || entry.family === modelFamily(tool, model)))
-    stop(STOPPED[routed.skipped[0]?.reason] ?? (own.length ? `사용량 한도 — ${limitTimes(own, now)}까지` : '쓸 수 있는 로그인 계정이 없습니다'))
-  }
-  return { ...routed.chosen, model, effort }
+  const { chosen, reason } = await accountRoute(ctx, record.route, catalog)
+  if (!chosen) stop(reason)
+  return { ...chosen, model, effort }
 }
+
+const namesTool = (options) => (options.provider ?? 'auto') !== 'auto'
+const isPinned = (options) => namesTool(options) || Boolean(options.model)
 
 // One comparison, one combination: the first session saves its tool, model and effort in the record, and
 // only --provider or --model on a later run leaves them, for that run alone.
 // stored false: start has not written the record yet and saves the combination with it.
-async function comparisonRoute(ctx, record, options, deps, stored) {
-  let reading
-  const catalog = () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
+async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
   const route = (asked) => sessionRoute(asked, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, catalog })
-  const named = (options.provider ?? 'auto') !== 'auto', pinned = named || Boolean(options.model)
+  const named = namesTool(options), pinned = isPinned(options)
   if (record.route) {
     if (options.difficulty !== undefined) fail(difficultyTaken(record))
     if (!pinned) return savedRoute(ctx, record, options, deps, catalog)
@@ -330,13 +343,49 @@ async function sessionOptions(ctx, record, options, deps, { stored = true } = {}
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) fail('timeout-ms는 양의 정수입니다.')
   // The CLI assigns the tool·model·effort (SETTINGS agents; --provider only when the person names one):
   // one combination for the scaffold, every variant, follow-up and bench, so the variants compare.
-  const route = await comparisonRoute(ctx, record, options, deps, stored)
+  let reading
+  const catalog = () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
+  const route = await comparisonRoute(ctx, record, options, deps, stored, catalog)
   const provider = route.tool
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
   const settings = (await readSettings({ root: ctx.root })).values
-  return { provider, ...(route.account ? { account: route.account } : {}), model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
+  return { provider, ...(route.account ? { account: route.account } : {}), pinned: isPinned(options), catalog, model: route.model ?? undefined, effort: route.effort ?? null, timeoutMs, allowTools: options.allowTool ?? [], permissionMode: await permissionMode(options, ctx.root), headlessMcp: settings['headless-mcp'],
     ...(settings['usage-measurement'] ? { measurementRuntime: ctx.runtime } : {}),
     flags: await (deps.flags ?? providerFlags)(provider, { env: options.env ?? process.env }) }
+}
+
+const atLimit = (error) => BLOCKING.includes(error.failure?.kind)
+// One session of a comparison, on the account of its tool that may take it when it starts: --all and bench
+// start sessions long after the command chose one. An account that reaches its limit during the session is
+// recorded for every later run, and the next account takes the session over with the same tool, model and
+// effort. With no account left it stops with the reset times (stopped: true). run(session, earlier): earlier
+// counts the accounts that reached their limit in this session.
+async function onAccount(ctx, slug, session, run) {
+  const spent = [], details = []
+  for (;;) {
+    const { chosen, reason } = await accountRoute(ctx, session, session.catalog, spent)
+    // Only a run with --provider or --model may start past a limit, and not again once this session hit one.
+    if (!chosen && (spent.length || !session.pinned)) throw Object.assign(cannotRun(slug, session, reason, details), { stopped: true })
+    const account = chosen ? chosen.account : session.account
+    if (spent.length) process.stderr.write(`비교 ${slug}: 사용량 한도 — ${limitTimes(spent.slice(-1))}까지. 같은 조합을 계정 ${account}로 이어 갑니다.\n`)
+    try { return await run({ ...session, account }, spent.length) } catch (error) {
+      if (!atLimit(error)) throw error
+      const failure = { ...error.failure, tool: session.provider, account: error.failure.account ?? account ?? DEFAULT_ACCOUNT }
+      const entry = await recordLimit(ctx.runtime, failure).catch((caught) => { process.stderr.write(`Usage limit not recorded: ${caught.message}\n`) })
+      if (!entry) throw error
+      spent.push(entry)
+      details.push(error.message, ...(error.details ?? []))
+    }
+  }
+}
+const attemptLog = (log, earlier) => earlier ? log.replace(/\.log$/, `-${earlier + 1}.log`) : log
+const TAKEN_OVER = 'An earlier session of this same request stopped at a usage limit. What it wrote is already in this worktree: check it and go on from there.'
+// A scaffold or variant session. The session that takes over goes on in the same worktree.
+async function workSession(ctx, slug, execute, session, job) {
+  let partial = false
+  const result = await onAccount(ctx, slug, session, (current, earlier) => headless(execute, current, { ...job, log: attemptLog(job.log, earlier), ...(earlier ? { prompt: `${job.prompt}\n\n${TAKEN_OVER}` } : {}) })
+    .catch((error) => { partial ||= Boolean(error.partial); throw error }))
+  return partial ? { ...result, changed: true } : result
 }
 // One headless session in a worktree. The transcript and the full prompt it got go to runtime files
 // (results name their paths, never their content); the host commits, so the session needs no Git permission.
@@ -354,7 +403,7 @@ async function headless(execute, session, { role, tree, prompt, log, subject, pa
   const file = await open(log, 'w', 0o600)
   let result, measurement, failure
   try { result = await execute({ provider: session.provider, model: session.model, effort: session.effort ?? null, job, log: (text) => { try { writeSync(file.fd, text) } catch {} }, flags: session.flags }) } catch (error) {
-    failure = new SkillPackageError(error.message, [...(error.details ?? []).map((detail) => String(detail).slice(-2000)), `log: ${log}`])
+    failure = Object.assign(new SkillPackageError(error.message, [...(error.details ?? []).map((detail) => String(detail).slice(-2000)), `log: ${log}`]), error.failure ? { failure: error.failure } : {})
   } finally {
     await file.close()
     if (measurementRun) {
@@ -364,7 +413,10 @@ async function headless(execute, session, { role, tree, prompt, log, subject, pa
   }
   if (failure) {
     // What a variant session wrote before it died is committed: the next run, here or on another device, goes on from it.
-    if (partial && await commitPending(tree, `${subject}: interrupted, partial work`).catch(() => false)) failure.details.push(`partial work committed: ${(await git(cwd, ['rev-parse', '--short', 'HEAD'])).trim()}`)
+    if (partial && await commitPending(tree, `${subject}: interrupted, partial work`).catch(() => false)) {
+      failure.partial = true
+      failure.details.push(`partial work committed: ${(await git(cwd, ['rev-parse', '--short', 'HEAD'])).trim()}`)
+    }
     if (measurement) { failure.measurement = measurement; failure.details.push(measurement.chatSummary) }
     throw failure
   }
@@ -453,7 +505,7 @@ export async function abStart(options = {}, injected = {}) {
     const prepared = depsReport({ [BASE]: await prepare(ctx, slug, prep, { name: BASE, path: tree.path }, await reuseBlockers(ctx.root, reuse, origin)) })
     if (!prepared.ok) return sent(ctx, slug, { schemaVersion: 1, ok: false, slug, origin, ...prepared.report })
     const prompt = [shared.trim() && `Comparison context (the variants build this; you build only the scaffold):\n${shared.trim()}`, brief].filter(Boolean).join('\n\n')
-    const run = record.scaffoldRun = await headless(deps.execute, session, { role: 'scaffold', tree, prompt, log: fileOf(ctx, slug, `${BASE}-run.log`), subject: `ab ${slug}/${BASE}: scaffold` })
+    const run = record.scaffoldRun = await workSession(ctx, slug, deps.execute, session, { role: 'scaffold', tree, prompt, log: fileOf(ctx, slug, `${BASE}-run.log`), subject: `ab ${slug}/${BASE}: scaffold` })
     if (run.outcome !== 'completed' || !run.changed) {
       await store()
       return sent(ctx, slug, { schemaVersion: 1, ok: false, slug, origin, error: 'scaffold가 완료되지 않았거나 변경이 없어 변형을 만들지 않았습니다. 확인 후 stop --remove.', scaffoldRun: run })
@@ -516,7 +568,7 @@ async function runVariant(ctx, record, name, session, deps, { approach, followUp
     // Follow-ups rely on the current worktree, never on stale excerpts or a second copy.
     const prompt = variantPrompt(record, name, files, { approach: approach ?? variant.approach, followUp, note,
       context: variant.runs.length ? '' : context, instructions })
-    const result = await headless(deps.execute, session, { role: 'variant', tree: variant, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true })
+    const result = await workSession(ctx, slug, deps.execute, session, { role: 'variant', tree: variant, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true })
     return transfers.length ? { ...result, transfers } : result
   })
   if (followUp !== undefined) run.followUp = true
@@ -733,22 +785,24 @@ async function restore(cwd, commit, before) {
   await git(cwd, ['reset', '-q', '--hard', commit])
   for (const file of await untracked(cwd)) if (!before.has(file)) await rm(path.join(cwd, file), { force: true })
 }
-async function benchRun(ctx, record, name, session, deps, { task, command, round, timeoutMs }) {
+async function benchRun(ctx, record, name, session, deps, { task, command, round, timeoutMs, earlier }) {
   const variant = record.variants[name], cwd = variant.path
   await assertVariantBranch(variant)
   const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim(), before = await untracked(cwd)
-  const log = fileOf(ctx, record.slug, `${name}-bench-${round + 1}.log`), started = Date.now()
+  const log = attemptLog(fileOf(ctx, record.slug, `${name}-bench-${round + 1}.log`), earlier), started = Date.now()
   const measurementRun = usageRun(true, dirOf(ctx, record.slug))
   const job = { schemaVersion: 1, role: 'bench', workspace: cwd, ...(session.account ? { account: session.account } : {}), prompt: task, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, usageMeasurement: measurementRun }
   const file = await open(log, 'w', 0o600)
-  let outcome = 'failed', error, passed = null, measurement = null
+  let outcome = 'failed', error, limited = null, passed = null, measurement = null
   try {
     try { outcome = (await deps.execute({ provider: session.provider, model: session.model, effort: session.effort ?? null, job, log: (text) => { try { writeSync(file.fd, text) } catch {} }, flags: session.flags })).outcome }
-    catch (caught) { error = String(caught.message).slice(0, 300) } finally { await file.close() }
+    catch (caught) { error = String(caught.message).slice(0, 300); if (atLimit(caught)) limited = caught } finally { await file.close() }
     const ms = Date.now() - started
-    if (command) passed = (await shell(command, cwd, { PORT: String(variant.port), GUSTA_AB_VARIANT: name }, log.replace(/\.log$/, '.check.log'), timeoutMs)).exitCode === 0
+    if (command && !limited) passed = (await shell(command, cwd, { PORT: String(variant.port), GUSTA_AB_VARIANT: name }, log.replace(/\.log$/, '.check.log'), timeoutMs)).exitCode === 0
     // Quiet: one usage line per run would bury the bench result; the numbers come back in it.
     measurement = await finishUsageRun(measurementRun, 1, { report: () => {} }).catch(() => null)
+    // Cut short by the account, so it measured nothing: the next account repeats it from the variant's commit.
+    if (limited) throw limited
     const value = (key) => measurement?.totals?.[key]?.known ?? null
     return { round: round + 1, outcome, ...(error ? { error } : {}), passed, ms, processedInput: value('processedInput'), output: value('output'), cacheRead: value('cacheRead'), cacheWrite: value('cacheWrite'), log }
   } finally {
@@ -770,10 +824,13 @@ export async function abBench(options = {}, injected = {}) {
   const session = await sessionOptions(ctx, record, options, deps)
   const samples = Object.fromEntries(names.map((name) => [name, []]))
   const commits = Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await git(record.variants[name].path, ['rev-parse', 'HEAD'])).trim()])))
+  // With no account left a run is a failed sample without a figure; those measured before it stay.
+  const sample = (name, round) => onAccount(ctx, slug, session, (current, earlier) => benchRun(ctx, record, name, current, deps, { task, command: options.command, round, timeoutMs, earlier }))
+    .catch((error) => { if (!error.stopped) throw error; return { round: round + 1, outcome: 'failed', error: error.message, passed: null, ms: null } })
   await busy(ctx, slug, names, async () => {
     for (let round = 0; round < repeat; round++) {
       const shift = round % names.length
-      for (const name of [...names.slice(shift), ...names.slice(0, shift)]) samples[name].push(await benchRun(ctx, record, name, session, deps, { task, command: options.command, round, timeoutMs }))
+      for (const name of [...names.slice(shift), ...names.slice(0, shift)]) samples[name].push(await sample(name, round))
     }
   })
   const variants = names.map((name) => {
