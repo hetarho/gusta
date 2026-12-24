@@ -243,6 +243,7 @@ gusta-kind: sessions
 - 261224 decided T186: T186: 다른 기기 재개에 필요한 기록 필드 목록이 touches 밖(src/vibe-ab-remote.mjs)에 있음 → 선택: touches에 추가해 route·difficulty를 올린다. 대안: prep 안에 끼워 넣기(뜻이 흐려짐). 이유: 수용 기준(다른 기기에서도 같은 조합)에 필요하다.
 - 261224 suggest ARCH-15: ARCH-15 후속: vibe ab start·run이 --difficulty를 받지만 gusta-sketch(references/prototype.md)에는 안내가 없어 조정자가 비교에는 난이도를 붙이지 않는다. 추천: work scout 안내처럼 한 줄을 더한다.
 - 261224 decided T191: T191 runs on codex/gpt-6.1-terra@high instead of claude/sonnet@high: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
+- 261224 suggest ARCH-4: A session that takes a finished task back out of its branch cannot release its unlanded row: no vibe command does it and every other session is refused the task. Add an owner command that names the task and the reason.
 
 ## unlanded
 | id | tag | branch | commit | at |
