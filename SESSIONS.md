@@ -228,6 +228,7 @@ gusta-kind: sessions
 | T183 | pushntf | gusta-session-start-pushntf-5dac41b4 | 82da0d7b1e15 | 2026-12-24T05:53Z |
 
 ## log
+- 261224 ideation hyper-ui-polish converted; HYPER r17; tasks T189-T199
 - 261224 gusta-update-ssot HYPER start
 - 261224 gusta-update-ssot ARCH HYPER start
 - 261224 T183 done
@@ -247,4 +248,3 @@ gusta-kind: sessions
 - 261224 T171 done
 - 261224 SITE r2 follows the built design (4c5b5d16): SITE-6✎ SITE-9+ SITE-10+, no task
 - 261224 gusta-update-ssot SITE start
-- 261224 design site: photographic museum halls with steady light, five wall materials, nothing drawn in CSS
