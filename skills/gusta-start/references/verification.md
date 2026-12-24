@@ -35,7 +35,7 @@ ARCH 단계별 명령으로 충분하면 그대로 쓴다. 독립 검사 여러 
 ## 공동 마감
 
 1. 세션 worktree에서 `vibe integration status --tag <tag>`로 공유 상태를 보고 `vibe integration ready --tag <tag>`로 제출한다. 보이지 않는 기기까지 안다고 주장하지 않고, 원격 불명·미발행·stale을 완료로 세지 않는다.
-2. loop·묶음 마감 또는 `vibe integration finish --tag <tag>`가 모두 ready인 참여자로 후보를 고정해 한 번 검수한다. 대기 응답의 세션별 원인과 `nextAction`대로 한다(겹치지 않는 세션만 기다리면 `--solo`). 관문 밖에서 이미 반영됐거나 다시 제출하지 않을 세션은 소유자가 `vibe integration withdraw --participant <id>`로 닫는다(맡김은 withdraw하지 않는다).
+2. loop·묶음 마감 또는 `vibe integration finish --tag <tag>`가 모두 ready인 참여자로 후보를 고정해 한 번 검수한다. 대기 응답의 세션별 원인과 `nextAction`대로 한다. 관문 밖에서 이미 반영됐거나 다시 제출하지 않을 세션은 소유자가 `vibe integration withdraw --participant <id>`로 닫는다(맡김은 withdraw하지 않는다).
 3. `waiting-agent`면 응답 `attention`의 명령대로 한다. 후보 SHA에서 직접 관찰한 것만 양식(`acceptFile`)에 채워 관문 소유자는 `approve`(반영까지 한 번에), 다른 세션은 `propose`로 낸다 — 남의 관찰을 대신 기록하지 않는다. 필수 실패 시 수리 단위가 고친 후보를 `vibe integration repair`로 제출한다.
 4. 검수된 후보만 SETTINGS land·land-via·push대로 반영된다. merge·push=false면 finish에 `--no-push`를 붙인다. ready의 작업 사본(`sessionBranch`)과 land 반영 결과를 나눠 보고한다. 원래 checkout 전환·force push는 금지한다.
 
