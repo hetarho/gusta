@@ -309,6 +309,7 @@ gusta-kind: sessions
 | T276 | roomfix | gusta-session-start-roomfix-fb9da3eb | 6782a6304fd2 | 2026-12-24T11:56Z |
 
 ## log
+- 261224 sketch account-reach start
 - 261224 T276 done
 - 261224 sketch room-fixes: HYPER r21 (HYPER-18), T276-T278 created; account-reach ideation open
 - 261224 sketch room-fixes start
@@ -328,4 +329,3 @@ gusta-kind: sessions
 - 261224 T230 done
 - 261224 T238 done
 - 261224 T231 done
-- 261224 T204 done
