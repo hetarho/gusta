@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T09:16Z | T274 | gusta-session-start-gateflow-94d4e3c7 | 38d429d9625d | 95a6c42d9212d1db20bcfe39 |
-| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T09:14Z | T251 | gusta-session-start-hypsess-8d037dec | 2136faeb45ca | f431a13c8461d1c7f30d95ea |
+| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T09:19Z | - | gusta-session-start-hypsess-8d037dec | cdc9878425bf | f431a13c8461d1c7f30d95ea |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -341,8 +341,10 @@ gusta-kind: sessions
 | T271 | hypsess | gusta-session-start-hypsess-8d037dec | 5359fcc2f1a5 | 2026-12-24T09:04Z |
 | T273 | hypsess | gusta-session-start-hypsess-8d037dec | b40b7adb8973 | 2026-12-24T09:13Z |
 | T272 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 86b881204a8e | 2026-12-24T09:13Z |
+| T251 | hypsess | gusta-session-start-hypsess-8d037dec | cdc9878425bf | 2026-12-24T09:19Z |
 
 ## log
+- 261224 T251 done
 - 261224 T272 done
 - 261224 T273 done
 - 261224 T271 done
@@ -362,4 +364,3 @@ gusta-kind: sessions
 - 261224 T219 done
 - 261224 T233 done
 - 261224 T234 done
-- 261224 T199 done
