@@ -45,7 +45,7 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
+| T190 | Give sheets and pressed controls one finish | HYPER | - | doing@261224.hyui |
 | T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
 | T192 | Remember on the device which notices were read | HYPER | - | todo |
 | T193 | Open the room notices in a panel from the top with an unread and an all tab | HYPER | T190 T192 | todo |

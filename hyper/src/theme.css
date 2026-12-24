@@ -61,6 +61,7 @@
   --color-warning: #ffc3ad;
   --color-positive: #a9c99a;
   --color-scrim: rgb(0 0 0 / 0.6);
+  --shadow-surface: 0 0 1.5rem rgb(0 0 0 / 0.45);
   --font-sans: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, "SF Mono", Menlo, Consolas, "D2Coding", monospace;
   --text-body: 0.875rem;
@@ -87,6 +88,13 @@
   button, input, textarea { min-height: var(--size-target); }
   input, textarea, select { font-size: var(--text-body); }
   button:not(:disabled) { cursor: pointer; }
+  /* A press answers by tone and, unless motion is reduced, by scale. The browser's own flash would also mark a disabled button. */
+  button { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled, [aria-disabled="true"]):active { opacity: 0.75; }
+  @media (prefers-reduced-motion: no-preference) {
+    button { transition: opacity 0.1s ease-out, scale 0.1s ease-out; }
+    button:not(:disabled, [aria-disabled="true"]):active { scale: 0.97; }
+  }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   h1 { @apply text-heading font-semibold tracking-tight; }
   input, textarea { @apply rounded-lg border border-edge bg-canvas px-3 py-2; }
@@ -225,12 +233,16 @@
   .choices > .chosen { @apply border-accent font-semibold; }
   .preview-row { @apply space-y-1; }
   .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
-  .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center bg-scrim; }
+  .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center; }
+  /* Beside the panel, so that it fades alone. A press on it is one on the backdrop. */
+  .sheet-scrim { @apply pointer-events-none absolute inset-0 bg-scrim; }
   .sheet {
-    @apply max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto rounded-t-2xl border border-edge bg-panel p-4 text-small;
+    @apply relative max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto rounded-t-2xl border border-edge bg-panel p-4 text-small shadow-surface;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .sheet h2 { @apply text-title font-semibold; }
+  /* The last row of buttons, not a row of choices in a fieldset. */
+  .sheet > .chat-actions:last-child, .sheet > form > .chat-actions:last-child { @apply justify-end; }
   .sheet form, .sheet label, .interpretation, .setup-tools { @apply space-y-1; }
   .sheet form { @apply space-y-3; }
   .sheet label, .sheet textarea { @apply block w-full; }
