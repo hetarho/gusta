@@ -60,7 +60,6 @@ gusta-registered: true
 | T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
-| T237 | Keep other commands off the integration branch | ARCH | T236 | doing@261224.gateflow |
 | T239 | Merge each finished task into the integration branch | ARCH | T236 | todo |
 | T240 | Remove the full checks between tasks | ARCH | T239 | todo |
 | T241 | Decide in the shared record which session is last | ARCH | T237 T239 | todo |
@@ -90,7 +89,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T237 T239 T276
+- gusta-implement-task T239 T276
 - gusta-implement-task T191
 - gusta-implement-task T250
 - gusta-implement-task T201 T205
