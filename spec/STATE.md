@@ -52,6 +52,7 @@ gusta-registered: true
 | T229 | Fix phase 1 gate failure | ARCH | - | todo |
 | T230 | Fix review findings of T194 | ARCH | - | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
+| T238 | Fix review findings of T231 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -65,6 +66,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T238
 - gusta-implement-task T230
 - gusta-implement-task T229
 - gusta-implement-task T228
