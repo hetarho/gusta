@@ -255,7 +255,6 @@ gusta-kind: sessions
 | T209 | exidle | gusta-session-start-exidle-96ec2622 | a10e26999b2a | 2026-12-24T06:22Z |
 | T184 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 283f9674d7fa | 2026-12-24T06:25Z |
 | T181 | pushntf | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | 2026-12-24T06:31Z |
-| T201 | hyui | gusta-session-start-hyui-997f0843 | b3292fe4b3fc | 2026-12-24T06:31Z |
 | T211 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 2adfc8d245bc | 2026-12-24T06:48Z |
 | T185 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | d33148483fea | 2026-12-24T06:57Z |
 | T212 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 95b139e84aca | 2026-12-24T06:59Z |
@@ -265,6 +264,7 @@ gusta-kind: sessions
 | T191 | hyui | gusta-session-start-hyui-997f0843 | 89ff2888f548 | 2026-12-24T07:19Z |
 
 ## log
+- 261224 T201 released from hyui by the owner: taken back out in 9881d702, gateflow does it
 - 261224 gusta-update-ssot ARCH r26: ARCH-28✎ land shows a task done only once its code landed; T201 updated
 - 261224 T191 done
 - 261224 T210 done
@@ -284,4 +284,3 @@ gusta-kind: sessions
 - 261224 T207 done
 - 261224 T207 T208 T209 published: HYPER r19, ARCH r25 (r24 was taken by another session)
 - 261224 sketch gate-plan-flow: ARCH-26..28 → T201-T206, published on main 1d380992
-- 261224 gusta-create-task HYPER r18..r19 ARCH r23..r24 → T207 T208 T209
