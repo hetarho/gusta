@@ -62,13 +62,13 @@ gusta-registered: true
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 | T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
-| T204 | Publish planning while a final check runs | ARCH | T203 | todo |
+| T204 | Publish planning while a final check runs | ARCH | T203 T218 T219 | todo |
 | T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
 | T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
 | T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
 | T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
-| T210 | Fix review findings of T201 | ARCH | - | todo |
-| T211 | Fix review findings of T203 | ARCH | - | todo |
+| T218 | Fix review findings of T201 | ARCH | - | todo |
+| T219 | Fix review findings of T203 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -82,8 +82,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T211
-- gusta-implement-task T210
+- gusta-implement-task T218
+- gusta-implement-task T219
 - gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
 - gusta-implement-task T207
