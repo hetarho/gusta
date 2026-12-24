@@ -582,6 +582,9 @@ else {
   await limit('default', 'opus')
   assert.equal(await turn('sonnet'), 'default/sonnet')
   assert.equal(await turn('opus'), 'backup/opus')
+  // A choice that is asked for at each turn counts as the selected model too.
+  const chosen = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: directory, modelChoice: async tool => tool === 'claude' ? 'opus' : null })
+  assert.equal(await chosen.turn('Go', new AbortController().signal), 'backup/opus')
   await limit('backup', 'opus')
   assert.equal(await turn('opus'), 'default/opus')
   assert.equal(await turn(), 'default/configured')
@@ -589,6 +592,31 @@ else {
   assert.equal(await turn(), 'backup/configured')
   await limit('backup')
   await assert.rejects(turn(), /No account is available/)
+})
+
+test('a changed model alone goes on in the same coordinator, a changed tool or account opens a new one', async t => {
+  const { root } = await lobby(t)
+  await addAccount('claude', 'backup')
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  let route = { tool: 'claude' }, choice = null
+  const asked = []
+  const chat = embeddedChat({ root, env, orchestrator: 'claude', lobby: true, limitsDirectory: path.join(root, 'limits'), instructions: 'Role.',
+    selectRoute: async () => route, modelChoice: async tool => { asked.push(tool); return choice } })
+  async function turn(next, model) {
+    route = next
+    choice = model
+    await chat.turn('Go', new AbortController().signal)
+    const { tool, args, prompt } = (await calls()).at(-1)
+    return [tool, args.includes('--model') ? args[args.indexOf('--model') + 1] : null, args.includes('--resume') || args.includes('resume'), prompt.startsWith('Role.')]
+  }
+  assert.deepEqual(await turn({ tool: 'claude' }, null), ['claude', null, false, true])
+  assert.deepEqual(await turn({ tool: 'claude' }, 'model-a'), ['claude', 'model-a', true, false])
+  assert.deepEqual(await turn({ tool: 'claude', account: 'default' }, 'model-b'), ['claude', 'model-b', true, false])
+  assert.deepEqual(await turn({ tool: 'claude', account: 'backup' }, 'model-b'), ['claude', 'model-b', false, true])
+  assert.deepEqual(await turn({ tool: 'codex' }, 'model-c'), ['codex', 'model-c', false, true])
+  // Once per turn, for the tool that runs it.
+  assert.deepEqual(asked, ['claude', 'claude', 'claude', 'claude', 'codex'])
 })
 
 for (const kind of ['lobby', 'room']) {

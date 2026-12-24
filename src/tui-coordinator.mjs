@@ -17,6 +17,7 @@ import { planInstruction, settingInstruction, watchTurn } from './chat-progress.
 import { PROJECT_ENV } from './hyper-contract.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
+import { ownModel } from './own-model.mjs'
 import { readSettings } from './settings.mjs'
 import { translator } from './ui-language.mjs'
 
@@ -132,7 +133,8 @@ function claudeTurn(signal) {
 // Only output intended for the user reaches the screen. Tool inputs, reasoning,
 // configuration events and stderr stay private to the child process.
 // `launcher` (src/hyper-launch.mjs) starts every turn as the project user of a hyper server.
-export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, language, observe, launcher, spawn: launch = spawn, user }) {
+// `onModel` gets the model of the running turn when it is known, `notify` a line for the owner.
+export function cliCoordinator({ root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, onModel, notify, language, observe, launcher, spawn: launch = spawn, user }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && env[PROJECT_ENV.token] && (user ?? userInfo().username) === HYPER_USERS.service) throw new SkillPackageError(`A project session does not start as ${HYPER_USERS.service}.`)
@@ -144,9 +146,13 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
   const bypass = access === 'bypass'
   const tools = writes ? 'Bash,Read,Edit,Write,Glob,Grep' : 'Read,Glob,Grep'
   const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? `,Bash(gusta hyper:*),Bash(node ${JSON.stringify(cli)} hyper:*)` : '')
-  const selection = model ? ['--model', model] : []
   // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide.
   let session, briefed = false
+  // The model of the next turns, undefined for the tool's own setting (HYPER-38).
+  let chosen = model
+  // The model this native session was last given, and whether the owner had chosen it. Claude and Codex stay on it when
+  // they resume without one.
+  let given, warned = false
   // The input of the running ordinary turn. A Yammy turn takes no message, nor do Codex and agy.
   let passing
   // Saved history goes once to a native session, with its first turn of either kind.
@@ -190,19 +196,72 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       await rm(staged.folder, { recursive: true, force: true })
     }
   }
+  // The model argument of this turn, if it needs one.
+  async function turnModel(signal) {
+    if (chosen) {
+      given = { model: chosen, chosen: true }
+      return chosen
+    }
+    // A resumed agy session takes its own setting.
+    if (agy || !session || !given?.chosen) return undefined
+    const own = await ownModel({ tool: provider, signal, start: (args, stop) => begin(args, {}, stop) })
+    if (!own && !warned) {
+      warned = true
+      notify?.(t(`Could not read the model in the settings of ${provider}. This conversation stays on ${given.model}.`,
+        `${provider} 설정의 모델을 읽지 못했습니다. 이 대화는 ${given.model} 모델로 계속합니다.`))
+    }
+    return own ?? undefined
+  }
   async function run(prompt, signal, yammy, denial, attached) {
     const tracker = writes && onPlan ? await watchTurn({ root, env, signal, notify: onPlan, launcher }).catch(() => null) : null
     try {
       const instructions = tracker && !session ? planInstruction + '\n' + settingInstruction + '\n' : ''
-      const result = await execute(instructions + prompt, signal, yammy, denial, attached, tracker)
+      const model = await turnModel(signal)
+      const known = model ?? (session && !agy ? given?.model : undefined)
+      if (known) onModel?.(known)
+      const result = await execute(instructions + prompt, signal, yammy, denial, attached, tracker, model)
+      if (model && !chosen) given = { model, chosen: false }
       await tracker?.refresh()
       return result
     } finally { await tracker?.close() }
   }
-  async function execute(prompt, signal, yammy, denial, attached, tracker) {
+  // Starts the tool for this conversation: in its folder, with its account and through the launcher if there is one.
+  // An aborted signal stops the process. `end` is called when nothing more is needed from it.
+  async function begin(args, values, signal) {
+    const stdio = { stdio: 'pipe', shell: false, windowsHide: true }
+    const { GUSTA_CHAT_PROGRESS, ...outer } = env
+    const launched = await launcher?.prepare({ tool: provider, account, args, cwd: root, values: { GUSTA_ORCHESTRATOR: provider, ...values } })
+    if (signal.aborted) launched?.release()
+    signal.throwIfAborted()
+    const child = launched
+      ? launch(launched.command, launched.args, { env: launched.env, ...stdio })
+      : launch(provider, [...accountArguments(provider, account), ...args], { cwd: root, env: { ...providerEnvironment(provider, outer, null, null, account), ...values }, ...stdio })
+    const started = { child, launched, failure: undefined, end() {
+      signal.removeEventListener('abort', cancel)
+      launched?.release()
+    } }
+    let timer
+    started.closed = new Promise(resolve => {
+      child.once('error', error => { started.failure = error })
+      child.once('close', code => {
+        clearTimeout(timer)
+        resolve(code)
+      })
+    })
+    const cancel = () => {
+      if (launched) return void launched.stop(started.closed)
+      child.kill('SIGTERM')
+      timer = setTimeout(() => child.kill('SIGKILL'), 1500)
+      timer.unref()
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    return started
+  }
+  async function execute(prompt, signal, yammy, denial, attached, tracker, model) {
     signal.throwIfAborted()
     const resume = denial ?? session
     const input = claude ? passing ?? claudeTurn(signal) : null
+    const selection = model ? ['--model', model] : []
     const args = agy ? agyArguments({ access: bypass ? 'bypass' : writes ? 'acceptEdits' : 'plan', model, resume }) : claude
       ? ['--print', '--verbose', '--output-format', 'stream-json', '--include-partial-messages', '--input-format', 'stream-json', '--replay-user-messages',
           '--strict-mcp-config', '--allowedTools', allowed, '--permission-mode', bypass ? 'bypassPermissions' : writes ? 'acceptEdits' : 'plan',
@@ -216,28 +275,9 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       ...(tracker && { GUSTA_CHAT_PROGRESS: tracker.directory }),
       ...(yammy && { GUSTA_ORCHESTRATOR: provider, GUSTA_YAMMY_AGENTS: yammy.agents, GUSTA_YAMMY_ACCESS: yammy.access }),
     }
-    const stdio = { stdio: 'pipe', shell: false, windowsHide: true }
-    const { GUSTA_CHAT_PROGRESS, ...outer } = env
-    const launched = await launcher?.prepare({ tool: provider, account, args, cwd: root, values: { GUSTA_ORCHESTRATOR: provider, ...turn } })
-    if (signal.aborted) launched?.release()
-    signal.throwIfAborted()
-    const child = launched
-      ? launch(launched.command, launched.args, { env: launched.env, ...stdio })
-      : launch(provider, [...accountArguments(provider, account), ...args], { cwd: root, env: { ...providerEnvironment(provider, outer, null, null, account), ...turn }, ...stdio })
-    let failure, answer = '', partial = '', activity, id, complete = false, denied = false
+    const started = await begin(args, turn, signal), { child } = started
+    let answer = '', partial = '', activity, id, complete = false, denied = false
     const results = []
-    const closed = new Promise(resolve => {
-      child.once('error', error => { failure = error })
-      child.once('close', code => resolve(code))
-    })
-    let timer
-    const cancel = () => {
-      if (launched) return void launched.stop(closed)
-      child.kill('SIGTERM')
-      timer = setTimeout(() => child.kill('SIGKILL'), 1500)
-      timer.unref()
-    }
-    signal.addEventListener('abort', cancel, { once: true })
     let stderr = '', usage, observed = null
     const terminal = new Map()
     if (observe) {
@@ -273,6 +313,8 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
             answer = event.result?.response
           }
         } else if (claude) {
+          // A choice keeps the name the owner picked.
+          if (!chosen && event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') onModel?.(event.model)
           if (event.type === 'stream_event' && event.event?.delta?.type === 'text_delta') {
             partial += event.event.delta.text
           } else if (event.type === 'result') {
@@ -290,10 +332,10 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
         if (partial !== shown || activity !== was) progress(partial, activity)
       }
       input?.end()
-      const code = await closed
+      const code = await started.closed
       signal.throwIfAborted()
       // The launcher's `env` exits with 127 when the project user has no such tool.
-      if (failure?.code === 'ENOENT' || (launched && code === 127)) throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
+      if (started.failure?.code === 'ENOENT' || (started.launched && code === 127)) throw new SkillPackageError(provider + t(' CLI was not found. Check PATH.', ' CLI를 찾을 수 없습니다. PATH를 확인하세요.'))
       if (observe) {
         const limit = code !== 0 || !complete ? classifyFailure({ tool: provider, model, events: [...terminal.values()], text: stderr }) : null
         observed = limit?.kind === 'auth' || BLOCKING.includes(limit?.kind) ? { ...limit, message: undefined } : null
@@ -301,7 +343,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       }
       // agy ends the turn at a denied command without an answer: continue that conversation once.
       if (agy && denied && !denial && id && !(typeof answer === 'string' && answer.trim())) {
-        const answered = await execute('A command you tried is not allowed in this session. Answer the last request without it.', signal, yammy, id, undefined, tracker)
+        const answered = await execute('A command you tried is not allowed in this session. Answer the last request without it.', signal, yammy, id, undefined, tracker, model)
         session ??= id
         return answered
       }
@@ -316,9 +358,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
       session ??= id
       return denied ? withNote(answer.trim(), t('Some permissions were denied. Use gusta run to approve them directly.', '일부 권한이 거절됐습니다. 직접 승인하려면 gusta run을 사용하세요.')) : answer.trim()
     } finally {
-      signal.removeEventListener('abort', cancel)
-      clearTimeout(timer)
-      launched?.release()
+      started.end()
     }
   }
   // With its own role, /gusta-yammy is a request like any other: the role decides who gets it.
@@ -326,5 +366,10 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
   return { ask, askYammy: yammy,
     // Hands a message to the running turn. false: this turn takes none, or no more.
     pass: (request, onRead) => passing?.pass(request, onRead) ?? false,
-    clear: () => { session = undefined; briefed = false } }
+    // The owner's choice for the next turns, or nothing for the tool's own setting. The native session goes on.
+    use(model) {
+      if (model) warned = false
+      chosen = model ?? undefined
+    },
+    clear: () => { session = given = undefined; briefed = warned = false } }
 }

@@ -240,6 +240,62 @@ test('the project host offers model IDs only and keeps an explicit model across 
   }
 })
 
+test('only a client that accepts the model gets the one a turn ran, when it is known', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  // Its first event names the model, unless the turn is told to keep it to itself.
+  await writeFile(path.join(root, 'bin/claude'), `#!${process.execPath}
+const prompt = ${claudePrompt}
+if (!prompt.endsWith('silent')) console.log(JSON.stringify({ type: 'system', subtype: 'init', model: 'reported' }))
+console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 'error', is_error: true } : { type: 'result', subtype: 'success', session_id: 'example-session', result: 'ok' }))
+`, { mode: 0o755 })
+  let choice = null
+  const open = async (provider, accepts) => {
+    const session = await editorChat({ ...setup, env, provider, accepts, conversation: 'new', modelChoice: async () => choice })
+    t.after(() => session.dispose())
+    return async (text, model) => {
+      choice = model
+      await session.receive({ type: 'send', text })
+      return events.findLast(event => event.type === 'answer')
+    }
+  }
+  const send = await open('claude', ['model'])
+  assert.equal((await send('one', null)).model, 'reported')
+  assert.equal((await send('two', 'model-a')).model, 'model-a')
+  assert.ok(!Object.hasOwn(await send('/config', 'model-a'), 'model'), 'a command runs no model')
+  const failed = await send('fail', 'model-b')
+  assert.deepEqual([failed.error, failed.model], [true, 'model-b'])
+  assert.ok(!Object.hasOwn(await send('silent', null), 'model'))
+  const codex = await open('codex', ['model'])
+  assert.ok(!Object.hasOwn(await codex('one', null), 'model'))
+  assert.equal((await codex('two', 'model-c')).model, 'model-c')
+  const plain = await open('claude', undefined)
+  assert.ok(!Object.hasOwn(await plain('one', 'model-a'), 'model'))
+})
+
+test('an own model that cannot be read is told in the conversation once', async t => {
+  const setup = await project(t)
+  const { env } = await fakeCoordinator(setup.targetRoot, 'claude')
+  await writeFile(path.join(setup.targetRoot, 'bin/claude'), `#!${process.execPath}
+if (process.argv.includes('/usage')) process.exit(1)
+console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: process.argv.includes('--resume') ? 'resumed' : 'new' }))
+`, { mode: 0o755 })
+  let choice = 'model-a'
+  const session = await editorChat({ ...setup, env, provider: 'claude', modelChoice: async () => choice })
+  t.after(() => session.dispose())
+  await session.receive({ type: 'send', text: 'one' })
+  choice = null
+  for (const text of ['two', 'three']) {
+    await session.receive({ type: 'send', text })
+    assert.equal(setup.events.findLast(event => event.type === 'answer').text, 'resumed')
+  }
+  const notices = setup.events.filter(event => event.type === 'notice')
+  assert.equal(notices.length, 1)
+  assert.match(notices[0].text, /model-a/)
+})
+
 test('progress names what each coordinator is doing, never its tool input or output', async t => {
   const setup = await project(t)
   const { targetRoot: root, events } = setup

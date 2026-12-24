@@ -57,7 +57,9 @@ export async function checkChatFolder(requested, cwd) {
 // `launcher` starts the coordinator as the project user of a hyper server (src/hyper-launch.mjs).
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, accepts = [], deps = {} }) {
+// `model`: the model a turn ran, in its `answer` frame when it is known (HYPER-38).
+// `modelChoice(tool)`: see src/embedded-chat.mjs.
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const workspace = instructions ? { targetRoot: await realpath(targetRoot), git: null } : await inspectWorkspace({ targetRoot })
@@ -72,10 +74,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider && !instructions ? await coordinatorSkill(root, provider) : {}
   let active, approval, suggestion = null, disposed = false
-  let painted = 0, shown
+  let painted = 0, shown, ranModel
   const send = event => { if (!disposed) emit(event) }
   const shows = name => Array.isArray(accepts) && accepts.includes(name)
-  const buttons = shows('choices'), passes = shows('passed')
+  const buttons = shows('choices'), passes = shows('passed'), namesModel = shows('model')
   // The store keeps the raw answer, so the next native session reads the options.
   const viewed = snapshot => ({ ...snapshot, messages: snapshot.messages.map(message =>
     message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons) }) })
@@ -103,7 +105,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan, inlinePreview: false, language: () => language, conversation })
+  const chat = embeddedChat({ root, orchestrator: provider, model, modelChoice, account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
+    onModel: name => { ranModel = name }, notify: text => send({ type: 'notice', text }), inlinePreview: false, language: () => language, conversation })
   const initial = await conversation.snapshot()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -397,7 +400,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
-    shown = undefined
+    shown = ranModel = undefined
     suggestion = null
     reported = null
     interrupted = false
@@ -436,7 +439,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons) : { text }), error, approval, canShare: chat.canShare, ...(setting ? { setting } : {}),
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons) : { text }), error, approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })
