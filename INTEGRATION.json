@@ -339,7 +339,7 @@
       "host": "srv2298706",
       "pid": 3105814
     },
-    "phase": "checking",
+    "phase": "failed",
     "land": "main",
     "base": "fac610b8c30e5f00696195d2484a105eff31a773",
     "upstream": "3e97d6b12bf8fd9d0b4b4b7f966b8dfd7e5fee43",
@@ -492,7 +492,7 @@
         "timedOut": false,
         "cancelled": false,
         "stale": false,
-        "ms": 43585,
+        "ms": 1404061,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "fac610b8c30e5f00696195d2484a105eff31a773",
@@ -500,24 +500,21 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "18adc53c35ca83b2e258af53b41780efd0d67db9",
-        "tree": "10fafd1f2e23f7e0a6449dffe13f59c626f6a979",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-9d7ecd96-dfab-46ef-908e-0bd809d2f430.log",
+        "commit": "82935c7decd82ad5c2394c5833f0565052029029",
+        "tree": "030e0c30f33e4fa94fb32edffc75e463fd3e8c86",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-0f1c529d-4ced-4f41-9069-b579fd43a4e1.log",
         "tail": [
-          " Test Files  1 failed | 31 passed (32)",
-          "      Tests  2 failed | 331 passed (333)",
-          "   Start at  01:01:15",
-          "   Duration  37.84s (environment 42%, tests 35%, import 18%, transform 4%)",
-          "",
-          "Environment  jsdom was created 32 times · 13.39s total, 42% of tracked time",
-          "             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)",
-          "             learn more: https://vitest.dev/guide/improving-performance#test-environments"
+          "# tests 2254",
+          "# suites 0",
+          "# pass 2244",
+          "# fail 1",
+          "# cancelled 0",
+          "# skipped 9",
+          "# todo 0",
+          "# duration_ms 1358648.674947"
         ],
         "failedTests": [
-          "× switches every visible string and keeps the choice on this device 157ms",
-          "× has no English left in an external session 9ms",
-          "FAIL  src/i18n/strings.spec.tsx > switches every visible string and keeps the choice on this device",
-          "FAIL  src/i18n/strings.spec.tsx > has no English left in an external session"
+          "not ok 418 - a run whose turn the stop cut short is locked again after the start, and its end is noticed"
         ],
         "failure": "assertion",
         "cleanup": {
@@ -577,6 +574,52 @@
           }
         ],
         "at": "2026-12-24T01:01:54.273Z"
+      },
+      {
+        "candidate": "82935c7decd82ad5c2394c5833f0565052029029",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 1404061,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "fac610b8c30e5f00696195d2484a105eff31a773",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "82935c7decd82ad5c2394c5833f0565052029029",
+            "tree": "030e0c30f33e4fa94fb32edffc75e463fd3e8c86",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-0f1c529d-4ced-4f41-9069-b579fd43a4e1.log",
+            "tail": [
+              "# tests 2254",
+              "# suites 0",
+              "# pass 2244",
+              "# fail 1",
+              "# cancelled 0",
+              "# skipped 9",
+              "# todo 0",
+              "# duration_ms 1358648.674947"
+            ],
+            "failedTests": [
+              "not ok 418 - a run whose turn the stop cut short is locked again after the start, and its end is noticed"
+            ],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-24T01:28:15.801Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-1da0ef2d-b984-4998-919b-07c8e391ef5e",
