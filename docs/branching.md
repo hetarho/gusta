@@ -121,6 +121,9 @@ on:
 | 마감 세션이 90분 동안 조용함 | 다음에 끝나는 마지막 세션이나 `vibe integration finish`가 이어받습니다. 이전 세션의 늦은 결과는 거절합니다. |
 | 필수 관찰이 없음(`waiting-agent`) | `vibe integration pending`으로 열린 검사를 보고 `approve`(직접 관찰 `--file`, 해제 `--waive`) |
 | 원격이 답하지 않음(`remote-unreachable`) | 연결을 복구하고 `vibe integration finish` |
+| 검수는 통과했지만 반영하지 않음(`waiting-publication`) | `land-via: merge`, `push: false`면 `vibe integration finish --no-push`로 이 기기의 land에 반영합니다. `land-via: pr`이면 결과의 `error`를 해결하고 `--no-push` 없이 `vibe integration finish`를 실행합니다. 둘 다 전체 검사를 반복하지 않습니다. |
+
+원격이 있고 `land-via: merge`, `push: false`(기본값)이면 표의 `finish`와 `approve`에도 `--no-push`를 붙입니다([이유](#push-false)).
 
 필수 관찰이 남아도 세션은 끝납니다. 검수한 후보는 남고 `approve`하면 전체 검사 없이 반영합니다. 그 사이 새 작업이 병합되면 다음 마감이 관찰과 작업을 함께 넘겨받습니다. 관찰 없이 반영하는 경로는 `--waive`뿐입니다.
 
@@ -136,11 +139,19 @@ on:
 
 land는 **마감한 기기에서만** 전진합니다. 다른 기기는 통합 브랜치로 반영된 커밋을 받고, 그 기기들의 land는 주인이 올린 뒤에 따라옵니다.
 
+**손으로 마감할 때는 `--no-push`를 붙입니다.** 원격이 있고 `land-via: merge`이면 `vibe integration finish`(`--now` 포함)·`approve`·`repair`에 모두 필요합니다. `vibe loop`는 스스로 붙입니다.
+
+```bash
+npx @haeram/gusta vibe integration finish --tag <tag> --no-push
+```
+
+빼고 실행하면 검수까지만 하고 `waiting-publication`으로 멈추며 land는 그대로입니다. 같은 세션에서 `--no-push`를 붙여 다시 실행하면 전체 검사 없이 반영합니다. `vibe push`는 이 옵션을 받지 않아 같은 자리에서 멈추므로, 이 설정에서는 `finish --no-push`를 쓰세요.
+
 **여러 기기의 한계.** 원격 land는 저절로 갱신되지 않습니다. 마감한 기기에서 주인이 land를 직접 push해야 합니다.
 
 반영한 커밋은 잃지 않도록 작업 브랜치에 올립니다(`session-push`). checkout이 그 커밋으로 fast-forward할 수 없으면 후보 브랜치 `integration/<token>`을 남깁니다. land 자체는 올리지 않습니다. 결과의 `landedCopy`(`vibe push`는 `sessionBranch`)에 브랜치와 SHA가, 실패하면 이유와 다시 올릴 명령(`next`)이 있습니다. land·plan·기본 브랜치에 직접 커밋한 작업은 그 이름으로 올리지 않으므로 `next`가 `vibe checkpoint`(원격 `wip/<tag>`)를 안내합니다. `session-push: false`이거나 원격이 없으면 이 기기에만 남고 결과가 그렇게 알립니다.
 
-`push: true`에서 `vibe integration finish --no-push`를 쓰면 검수 뒤 로컬 land에만 반영해 보류하고(`held`), 다음 `finish`·`push`가 검증한 그대로 올립니다.
+`push: true`에서는 `--no-push`의 뜻이 다릅니다. 검수 뒤 로컬 land에만 반영해 보류하고(`held`), 다음 `finish`·`push`가 검증한 그대로 올립니다. `push: false`의 로컬 반영은 보류가 아니라 완료입니다.
 
 ### 원격이 없는 프로젝트
 
@@ -177,7 +188,7 @@ npx @haeram/gusta vibe check --tier task --diff-base <task-start-sha> -- pnpm ru
 npx @haeram/gusta vibe integration merge --tag <tag>             # 끝낸 작업을 통합 브랜치에 병합
 npx @haeram/gusta vibe integration finish --tag <tag>            # 병합하고 끝냄. 마지막 세션이면 마감
 npx @haeram/gusta vibe integration finish --now                  # 다른 세션이 일하는 중에도 마감
-npx @haeram/gusta vibe integration finish --tag <tag> --no-push  # 검수 뒤 로컬 land에만 반영(held)
+npx @haeram/gusta vibe integration finish --tag <tag> --no-push  # 검수 뒤 로컬 land에만 반영. push: false면 필요, push: true면 보류(held)
 npx @haeram/gusta vibe integration withdraw --participant <id>   # 소유자의 명시적 참여 종료(브랜치 보존)
 ```
 

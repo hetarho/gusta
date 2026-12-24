@@ -294,6 +294,7 @@ npx @haeram/gusta vibe plan-sync                # 기획 브랜치(SETTINGS plan
 npx @haeram/gusta vibe plan-push                # spec/만 담은 기획 커밋을 기획 브랜치에 올림 (태스크 ID 충돌이면 거절)
 npx @haeram/gusta vibe session publish --tag k3f9 --json  # 같은 작업 공간에서 실패한 마감 업로드만 재시도
 npx @haeram/gusta vibe push                     # 끝난 작업을 병합하고, 마지막 세션이면 마감해 SETTINGS land로 반영(push면 원격 push, pr이면 PR)
+                                                # 원격이 있고 merge·push: false면 검수까지만 한다(waiting-publication) — 반영은 vibe integration finish --no-push
 npx @haeram/gusta vibe deploy                   # '배포해줘': deploy 브랜치를 land로 fast-forward
                                                 # 둘 다 결과에 version을 싣는다: SETTINGS version이 auto면 운영 브랜치가 전진할 때 올린 {from,to,level}, 아니면 {skipped: 이유}
 npx @haeram/gusta vibe beat --tag k3f9 --mode autopilot  # 조정 브랜치에 이 세션 행 쓰기·갱신 (--doing T012|-, --end로 삭제하고 통합 참여도 닫음) — 커밋할 것 없음
@@ -310,6 +311,7 @@ npx @haeram/gusta vibe checkpoint --tag k3f9 --handoff --next 'continue pending 
 npx @haeram/gusta vibe integration merge --tag k3f9    # 끝낸 작업을 통합 브랜치(SETTINGS integration)에 병합
 npx @haeram/gusta vibe integration ready --tag k3f9 --file checks.json  # 병합 전에 이 세션의 관찰·검수 명령 기록
 npx @haeram/gusta vibe integration finish --tag k3f9   # 병합하고 세션을 끝냄. 마지막 세션이면 마감: 전체 검사 뒤 land
+                                                # 원격이 있고 merge·push: false면 finish(--now 포함)·approve·repair에 --no-push를 붙여야 이 기기의 land에 반영
 npx @haeram/gusta vibe integration finish --now        # 다른 세션이 일하는 중에도 지금까지 병합한 작업을 마감
 npx @haeram/gusta vibe integration status --tag k3f9   # 통합·마감 상태와 attention
 npx @haeram/gusta vibe integration pending             # 열린 필수 관찰과 붙여 넣을 명령

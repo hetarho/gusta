@@ -761,6 +761,33 @@ test('a local landing finished from a protected branch does not move that branch
   assert.equal((await git(root, 'ls-remote', '--heads', 'origin', waiting.gate.branch)).split(/\s/)[0], landed.landed)
 })
 
+// docs/branching.md `push: false`: closing by hand takes --no-push, and leaving it out costs no second check.
+test('with push false and a remote, finish and approve stop verified without --no-push and land with it, checked once and not held', async (t) => {
+  const { root, remoteTip } = await localLandingProject(t), published = await remoteTip()
+  let runs = 0
+  const stub = { check: async () => { runs++; return { ok: true } } }
+  const land = () => git(root, 'rev-parse', 'delivery')
+  const stops = async (run) => {
+    const before = await land(), result = await run({})
+    assert.deepEqual([result.reason, result.gate?.phase, await land()], ['waiting-publication', 'verified', before], JSON.stringify(result))
+  }
+  const lands = async (run) => {
+    const result = await run({ noPush: true })
+    assert.deepEqual([result.ok, result.held, await land(), await remoteTip()], [true, undefined, result.landed, published], JSON.stringify(result))
+  }
+  const open = async (tag) => { const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag }); await commitIn(session.root, `${tag}.txt`); return { targetRoot: session.root, tag } }
+  const first = await open('hand0001'), finish = (more) => finalizeIntegration({ ...first, ...more }, stub)
+  await stops(finish); await lands(finish)
+  assert.equal(runs, 1)
+  const second = await open('hand0002')
+  assert.equal((await finalizeIntegration({ ...second, noPush: true, agentChecks: [agent({ stage: 'integration', required: true })] }, stub)).reason, 'waiting-agent')
+  await lands((more) => vibeIntegration({ ...second, step: 'approve', waive: ['view-flow'], reason: 'owner waived it', ...more }, stub))
+  const third = await open('hand0003')
+  assert.equal((await finalizeIntegration({ ...third, noPush: true, agentChecks: [agent({ stage: 'integration', required: true })] }, stub)).reason, 'waiting-agent')
+  await stops((more) => vibeIntegration({ ...third, step: 'approve', waive: ['view-flow'], reason: 'owner waived it', ...more }, stub))
+  assert.equal(runs, 3)
+})
+
 test('with session-push false, or without a remote, a local landing stays on this device and the result says so', async (t) => {
   const { root, remoteTip } = await localLandingProject(t)
   await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: false\n- session-push: false\n- coord: session-ledger\n')
