@@ -431,7 +431,7 @@
       "host": "hq-dev1-pve2-vm2",
       "pid": 2260215
     },
-    "phase": "checking",
+    "phase": "verified",
     "land": "main",
     "base": "0ce8afefac77ebd2b109d2e38cbbbc00e8561983",
     "cohort": [
@@ -585,14 +585,97 @@
     "at": "2026-12-24T05:42:50.807Z",
     "deadline": "2026-12-24T06:42:38.672Z",
     "candidate": "b13dc72aee1510c2c454b0ae488eb9fb06a49f70",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": true,
+        "exitCode": 0,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 253915,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "0ce8afefac77ebd2b109d2e38cbbbc00e8561983",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "b13dc72aee1510c2c454b0ae488eb9fb06a49f70",
+        "tree": "ee12636bd9e1e794cf52bb4e62f045bc1ff42838",
+        "log": "/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/logs/check-0588611f-e037-4d98-824c-4e3796f29d72.log",
+        "tail": [
+          "> node ./bin/gusta.mjs validate --allow-empty",
+          "",
+          "Validated 24 skills",
+          "",
+          "> @haeram/gusta@0.25.6 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 346개 파일, 6,261,933 bytes"
+        ],
+        "failedTests": [],
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "b13dc72aee1510c2c454b0ae488eb9fb06a49f70",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 253915,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "0ce8afefac77ebd2b109d2e38cbbbc00e8561983",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "b13dc72aee1510c2c454b0ae488eb9fb06a49f70",
+            "tree": "ee12636bd9e1e794cf52bb4e62f045bc1ff42838",
+            "log": "/home/deep/haeram/haeram-spec-creator/.git/gusta/v1/logs/check-0588611f-e037-4d98-824c-4e3796f29d72.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.25.6 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 346개 파일, 6,261,933 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-24T05:47:15.860Z"
+      }
+    ],
     "path": "/home/deep/haeram/.gusta-worktrees/haeram-spec-creator-a784f300/integration-719c9133-ba70-4ac1-a0de-cd5c6ca28f1c",
     "branch": "integration/719c9133-ba70-4ac1-a0de-cd5c6ca28f1c",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
