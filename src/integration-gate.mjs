@@ -11,7 +11,7 @@ import { validateAgentAcceptance, summarizeAgentAcceptance, mergeAgentAcceptance
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { STALE_MINUTES } from './coord-doc.mjs'
 import { overlaps } from './work-policy.mjs'
-import { publishSessionBranch, runRemote } from './session-publish.mjs'
+import { fetchTracking, publishSessionBranch, runRemote } from './session-publish.mjs'
 import { commitTree, SignError } from './commit-tree.mjs'
 
 const FILE = 'INTEGRATION.json'
@@ -191,7 +191,7 @@ export async function openIntegration(context, injected = {}) {
     if (!context.branches.coordPush) throw new SkillPackageError('공유 통합 상태를 발행하지 않는 설정에서는 원격 전체 준비를 증명할 수 없습니다.')
     const listed = await remoteGit(['ls-remote', '--heads', remote, ref])
     if (!listed.trim()) return null
-    await remoteGit(['fetch', '--quiet', '--no-tags', remote, `+${ref}:${tracking}`])
+    await fetchTracking(remoteGit, remote, ref, tracking)
     return sha(tracking)
   }
   async function read({ fetch: fresh = true } = {}) {
@@ -224,7 +224,8 @@ export async function openIntegration(context, injected = {}) {
           args.push(remote, `${commit}:${ref}`)
           if (publication) args.push(`${publication.candidate}:refs/heads/${publication.land}`)
           await remoteGit(args)
-          await git(root, ['update-ref', tracking, commit])
+          // Published. A tracking ref another process holds is moved by the next fetch.
+          await git(root, ['update-ref', tracking, commit]).catch(() => {})
         } else await git(root, ['update-ref', ref, commit, current.commit ?? '0'.repeat(commit.length)])
         return { ok: true, state, value, commit, scope: current.scope }
       } catch (error) {

@@ -9,13 +9,12 @@ import { integrationClash } from './settings.mjs'
 import { mergeTree } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
-import { runRemote } from './session-publish.mjs'
+import { fetchTracking, runRemote } from './session-publish.mjs'
 import { sections, tableRows, TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const detail = (error) => String(error?.stderr || error?.message || error).trim().slice(-400)
-const FETCH_ATTEMPTS = 3
 
 // Where the branch lives. On the remote it is created and read there. In this clone it is a local
 // branch and no call reaches the remote. Both: tip() → sha or null, land() → the commit to create
@@ -26,12 +25,7 @@ function remoteSide({ context, git, remoteGit, sha, name, land }) {
   const fetched = async (branch) => {
     const ref = `refs/heads/${branch}`
     if (!(await remoteGit(['ls-remote', '--heads', remote, ref])).trim()) return null
-    for (let attempt = 1; ; attempt++) {
-      try { await remoteGit(['fetch', '--quiet', '--no-tags', remote, `+${ref}:${tracking(branch)}`]); break } catch (error) {
-        // Another worktree of this clone is moving the same tracking ref.
-        if (attempt === FETCH_ATTEMPTS || !/cannot lock ref/i.test(detail(error))) throw error
-      }
-    }
+    await fetchTracking(remoteGit, remote, ref, tracking(branch))
     return sha(tracking(branch))
   }
   return {
