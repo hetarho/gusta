@@ -20,6 +20,7 @@ const REFUSED = [
   'push', 'subscribePush', 'unsubscribePush',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
+  'lobbyConversations', 'lobbyConversation', 'openLobbyConversation', 'roomConversations', 'roomConversation', 'openRoomConversation',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
@@ -123,7 +124,7 @@ const KINDS = {
   rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
-  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null,
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, conversations: null,
 }
 
 test('an event passes only by a named stream and kind', () => {

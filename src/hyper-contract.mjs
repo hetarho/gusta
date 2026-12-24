@@ -6,11 +6,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * @typedef {{id: number, at: string, stream: string, kind: string, data: any}} HyperEvent
- *   `at` is an ISO time. A `frame` event carries a Chat engine frame unchanged.
+ * @typedef {{id: number, at: string, stream: string, kind: string, data: any, conversation?: string}} HyperEvent
+ *   `at` is an ISO time. A `frame` event carries a Chat engine frame unchanged. `conversation` is the id of the
+ *   conversation the event belongs to. Without it the event is about the whole stream or comes from an earlier version.
+ *   A `conversations` event on the stream of a place carries one ConversationRecord that changed.
  *
  * @typedef {object} Journal
- * @property {(stream: string, kind: string, data?: any) => number} append returns the event id
+ * @property {(stream: string, kind: string, data?: any, conversation?: string) => number} append returns the event id
  * @property {(id: number, streams?: string[]) => HyperEvent[]} since events after `id`; no `streams` = every stream
  * @property {(fn: (event: HyperEvent) => void) => (() => void)} subscribe returns unsubscribe
  *
@@ -32,6 +34,56 @@ import { fileURLToPath } from 'node:url'
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close
  *
+ * @typedef {object} ConversationRecord
+ * @property {string} id
+ * @property {string} title the start of the first message, '' for an empty conversation
+ * @property {RoomState} state
+ * @property {string} status
+ * @property {boolean} open whether it is a tab
+ * @property {string} at ISO time of the last message, or of the opening while there is none
+ * @property {number | null} result the journal id of its last ended turn or run, for the read marks of a device
+ * @property {true} [removed] its project was removed
+ *
+ * @typedef {object} ConversationTurn a saved turn. It has `provider` and `answer`, or `ended`.
+ * @property {string} id
+ * @property {string} [at]
+ * @property {string} request
+ * @property {string} [provider]
+ * @property {string} [answer]
+ * @property {'failed' | 'stopped' | 'cut'} [ended]
+ *
+ * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null}} ConversationList
+ *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`
+ *   the tabs in their order. `last` is the conversation used last.
+ *
+ * @typedef {object} ConversationPage `GET …/conversations/:conversation?before=`
+ * @property {ConversationRecord} conversation
+ * @property {ConversationTurn[]} turns the newest page first, oldest first within it
+ * @property {string | null} next the `before` of the page before this one
+ * @property {number} at the journal id of this answer: take only later events after it
+ * @property {HyperEvent[]} standing on the newest page: the frames from before `frames` that still hold (`ready`, `plan`,
+ *   `questions`, `run`, `waiting`) and the `answer` of the last saved turn, for its buttons and its proposal
+ * @property {HyperEvent[]} frames on the newest page: the frames since the last turn in `turns`, without `history` frames
+ *
+ * `POST …/conversations/:conversation` takes `{open: boolean}` and answers the ConversationRecord.
+ * `POST …/conversation` begins a new conversation, or goes to the open empty one, and answers its ConversationRecord.
+ * The frame routes take `conversation` beside the fields of the frame. The model routes take it in the query (GET)
+ * or the body (POST). Without it the conversation used last is meant.
+ *
+ * @typedef {object} Conversations A place is `lobby` or `room:<projectId>`. An id that is not one of the place is refused with 404.
+ * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean}) => Promise<ConversationList>} list
+ * @property {(place: string, id: string, page?: {before?: string}) => Promise<ConversationPage>} read
+ * @property {(place: string, id: string, open: boolean) => Promise<ConversationRecord>} setOpen
+ * @property {(place: string) => Promise<ConversationRecord>} create answers the open empty conversation when there is one
+ * @property {(place: string, id?: string) => Promise<string | null>} resolve checks an id from outside. Without one: `last`.
+ * @property {(place: string, id: string) => void} used a message goes into it: it becomes a tab and the one used last
+ * @property {(place: string, id: string, now: {state: RoomState, status?: string}) => void} setState
+ *   not stored. A new status alone announces nothing.
+ * @property {(place: string) => string | null} last the conversation used last
+ * @property {(place: string) => string | null} folder the conversation that works in the project folder
+ * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
+ * @property {() => Promise<void>} dispose
+ *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
  * @property {(id: string) => Promise<void>} close
@@ -42,7 +94,7 @@ import { fileURLToPath } from 'node:url'
  * @property {string} root the folder that holds the project clones
  * @property {object} settings
  * @property {Journal} journal
- * @property {{projects?: Projects, rooms?: Rooms, previews?: Previews, [name: string]: any}} services
+ * @property {{projects?: Projects, conversations?: Conversations, rooms?: Rooms, previews?: Previews, [name: string]: any}} services
  *   filled in SERVICES order; a service whose module is absent stays undefined
  * @property {() => number} clock milliseconds, like Date.now
  * @property {object} deps injected outside world
@@ -92,6 +144,7 @@ export const INSTANCE_ENV = 'GUSTA_HYPER_INSTANCE'
 // In creation order. Load each with loadModule: a module that is not in this build is skipped.
 export const SERVICES = {
   projects: './hyper-projects.mjs',
+  conversations: './hyper-conversations.mjs',
   rooms: './hyper-rooms.mjs',
   notices: './hyper-notices.mjs',
   push: './hyper-push.mjs',

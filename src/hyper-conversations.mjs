@@ -1,0 +1,431 @@
+// The conversations of the lobby and of each room (HYPER-39, HYPER-40): which are tabs, what the lists and pages
+// show, and which conversation an event belongs to. It opens no engine. A place is named by its journal stream:
+// `lobby` or `room:<projectId>`.
+import { randomUUID } from 'node:crypto'
+import nodeFs from 'node:fs'
+import path from 'node:path'
+import { openConversation } from './conversations.mjs'
+import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
+
+const LOBBY = 'lobby', ROOM = 'room:'
+export const PAGE = { default: 40, max: 100 }
+const TITLE_CHARS = 80
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
+// Frames that hold until the next of their kind, whatever turn they came in.
+const STANDING = ['ready', 'plan', 'questions', 'run']
+
+const refuse = (statusCode, message) => Object.assign(new Error(message), { statusCode })
+const isId = id => typeof id === 'string' && UUID.test(id)
+const isPlace = stream => stream === LOBBY || stream.startsWith(ROOM)
+const cursor = record => record.at + '~' + record.id
+const newestFirst = (a, b) => cursor(a) < cursor(b) ? 1 : -1
+
+// As the store makes it of the first saved turn.
+function titleOf(text) {
+  const line = String(text ?? '').trim().replace(/\s+/gu, ' ')
+  return line.length > TITLE_CHARS ? line.slice(0, TITLE_CHARS - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : line
+}
+
+/**
+ * @param {object} options
+ * @param {string} options.dir the state folder of the hyper server
+ * @param {import('./hyper-contract.mjs').Journal} options.journal
+ * @param {(place: string) => Promise<{list: Function, read: Function} | null>} options.store the saved conversations of
+ *   a place, as `openConversation` answers them. null = there is no such place.
+ * @returns {import('./hyper-contract.mjs').Conversations}
+ */
+export function createConversations({ dir, journal, store, fs = nodeFs, clock = Date.now }) {
+  const file = path.join(dir, 'conversations.json')
+  // Place → { tabs: [{ id, at }], last, folder, derived }. `derived`: read from the files of an earlier version and
+  // not changed since. Only a changed place is written, so the earlier files count until then.
+  const places = new Map()
+  // Place → conversation id → what the journal and the callers say about it. None of it is stored.
+  const known = new Map()
+  // Place → [{ from, id }]: from which event on the events without a conversation belong to which one.
+  // `id` is undefined while a new conversation has not named itself, and null when nothing tells it any more.
+  const ranges = new Map()
+  let head = 0
+  let queue = Promise.resolve()
+
+  // A missing or damaged file counts as empty.
+  function load(name) {
+    try { return { data: JSON.parse(fs.readFileSync(name, 'utf8')), at: fs.statSync(name).mtimeMs } } catch (error) {
+      if (error.code === 'ENOENT' || error instanceof SyntaxError) return {}
+      throw error
+    }
+  }
+
+  function restore() {
+    const earlier = (place, id, at) => {
+      if (isId(id)) places.set(place, { tabs: [{ id, at: new Date(at).toISOString() }], last: id, folder: id, derived: true })
+    }
+    const lobby = load(path.join(dir, 'lobby', 'conversation.json')), rooms = load(path.join(dir, 'rooms.json'))
+    earlier(LOBBY, lobby.data?.conversation, lobby.at)
+    for (const [id, conversation] of Object.entries(rooms.data ?? {})) earlier(ROOM + id, conversation, rooms.at)
+    for (const [place, saved] of Object.entries(load(file).data?.places ?? {})) {
+      if (!isPlace(place) || !Array.isArray(saved?.tabs)) continue
+      places.set(place, {
+        tabs: saved.tabs.filter(tab => isId(tab?.id) && Number.isFinite(Date.parse(tab.at))).map(({ id, at }) => ({ id, at })),
+        last: isId(saved.last) ? saved.last : null, folder: isId(saved.folder) ? saved.folder : null,
+      })
+    }
+  }
+
+  function save(place) {
+    delete placeOf(place).derived
+    const saved = [...places].filter(([, { derived }]) => !derived)
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+      fs.writeFileSync(`${file}.tmp`, JSON.stringify({ format: 1, places: Object.fromEntries(saved) }) + '\n', { mode: 0o600 })
+      fs.renameSync(`${file}.tmp`, file)
+    } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
+  }
+
+  function placeOf(place) {
+    if (!places.has(place)) places.set(place, { tabs: [], last: null, folder: null })
+    return places.get(place)
+  }
+  const tabOf = (place, id) => places.get(place)?.tabs.find(tab => tab.id === id)
+
+  function entryOf(place, id) {
+    if (!known.has(place)) known.set(place, new Map())
+    const entries = known.get(place)
+    // `turns`: { start, startAt, end } per turn, as event ids. `floor`: nothing up to this event is shown any more.
+    if (!entries.has(id)) entries.set(id, { id, state: 'idle', status: '', result: null, turns: [], floor: 0, standing: new Map(), waiting: new Map() })
+    return entries.get(id)
+  }
+
+  function record(place, entry) {
+    const tab = tabOf(place, entry.id)
+    const times = [entry.stored?.at, entry.at].filter(Boolean).sort()
+    return {
+      id: entry.id, title: entry.stored?.title ?? entry.first ?? '', state: entry.state, status: entry.status,
+      open: Boolean(tab), at: times.at(-1) ?? tab?.at ?? new Date(clock()).toISOString(), result: entry.result,
+    }
+  }
+
+  // Splits the events without a conversation at each `ready` frame. An engine names its conversation there. The
+  // server of an earlier version sent one without a name when it began a new conversation, and the next names it.
+  function follow({ id, stream, kind, data }) {
+    if (!ranges.has(stream)) ranges.set(stream, [{ from: 0, id: undefined }])
+    if (kind !== 'frame' || data?.type !== 'ready') return
+    const list = ranges.get(stream), now = list.at(-1)
+    if (isId(data.conversation)) {
+      if (now.id === undefined) now.id = data.conversation
+      else if (now.id !== data.conversation) list.push({ from: id, id: data.conversation })
+    } else {
+      if (now.id === undefined) now.id = null
+      list.push({ from: id, id: undefined })
+    }
+  }
+
+  const conversationOf = event => event.conversation ?? ranges.get(event.stream)?.findLast(({ from }) => from <= event.id)?.id ?? null
+
+  // What one frame changes. Returns whether the record may have changed.
+  function take(entry, { id, at, data: frame }) {
+    switch (frame?.type) {
+      case 'ready':
+        // Another engine: what waited in the earlier one is gone.
+        entry.standing.clear()
+        entry.waiting.clear()
+        break
+      case 'history':
+        // An empty history is a cleared conversation, or one of which nothing was saved.
+        if (frame.messages?.length !== 0) return false
+        Object.assign(entry, { stored: null, loaded: true, first: undefined, turns: [], floor: id })
+        return true
+      case 'waiting':
+        if (frame.text === undefined) entry.waiting.delete(frame.id)
+        else entry.waiting.set(frame.id, { id, at, data: frame })
+        return false
+      case 'start':
+        entry.turns.push({ start: id, startAt: at, end: null })
+        // A local command has no speaker and is not saved.
+        if (!frame.speaker) return false
+        entry.first ??= titleOf(frame.text)
+        entry.at = at
+        return true
+      case 'answer':
+      case 'fatal': {
+        const turn = entry.turns.at(-1)
+        entry.sending = false
+        if (turn && turn.end === null) turn.end = id
+        else if (frame.type === 'fatal') return false
+        // The journal no longer holds how this turn began.
+        else entry.turns.push({ start: id, startAt: '', end: id })
+        entry.result = id
+        entry.at = at
+        return true
+      }
+    }
+    if (STANDING.includes(frame?.type)) entry.standing.set(frame.type, { id, at, data: frame })
+    if (frame?.type !== 'run' || frame.state !== 'ended') return false
+    entry.result = id
+    return true
+  }
+
+  function onEvent(event) {
+    head = event.id
+    if (!isPlace(event.stream) || event.kind !== 'frame') return
+    if (!event.conversation) follow(event)
+    const id = conversationOf(event)
+    if (isId(id) && take(entryOf(event.stream, id), event)) announce(event.stream, id)
+  }
+
+  function replay() {
+    const events = journal.since(0)
+    head = events.at(-1)?.id ?? 0
+    const own = events.filter(({ stream }) => isPlace(stream))
+    for (const event of own) if (event.kind === 'frame' && !event.conversation) follow(event)
+    // The files of the earlier version name the conversation that has not named itself in the journal.
+    for (const [place, list] of ranges) if (list.at(-1).id === undefined) list.at(-1).id = places.get(place)?.folder ?? null
+    for (const event of own) {
+      const id = conversationOf(event)
+      if (!isId(id)) continue
+      if (event.kind === 'frame') take(entryOf(event.stream, id), event)
+      else if (event.kind === 'conversations' && event.data?.id === id) entryOf(event.stream, id).announced = JSON.stringify(event.data)
+    }
+    // No engine of the earlier server is left to answer a question, deliver a message or report a run.
+    for (const entries of known.values()) for (const entry of entries.values()) {
+      entry.waiting.clear()
+      entry.standing.delete('questions')
+      entry.standing.delete('run')
+    }
+  }
+
+  // The title of a conversation that has not been seen since the start comes from the store, once.
+  async function loadEntry(saved, entry) {
+    if (entry.loaded) return
+    const { conversations } = await saved.list({ limit: Infinity })
+    if (entry.loaded) return
+    entry.stored = conversations.find(({ id }) => id === entry.id) ?? null
+    entry.loaded = true
+  }
+
+  // Appends the record when it differs from the one appended last. In order, and after what it waits for.
+  function announce(place, id) {
+    queue = queue.then(async () => {
+      const entry = known.get(place)?.get(id)
+      if (!entry) return
+      const saved = await store(place)
+      if (saved) await loadEntry(saved, entry)
+      if (known.get(place)?.get(id) !== entry) return
+      const now = record(place, entry), text = JSON.stringify(now)
+      if (text === entry.announced) return
+      entry.announced = text
+      journal.append(place, 'conversations', now, id)
+    }).catch(error => process.emitWarning(`The hyper orchestrator cannot announce a conversation: ${error?.message}`))
+  }
+
+  async function storeOf(place) {
+    const saved = await store(place)
+    if (!saved) throw refuse(404, 'There is no such room.')
+    return saved
+  }
+
+  // The entry of a conversation of this place. Any other id is refused before a file is named after it.
+  async function find(place, id) {
+    const missing = () => refuse(404, 'There is no such conversation.')
+    if (!isId(id)) throw missing()
+    const saved = await storeOf(place)
+    const { conversations } = await saved.list({ limit: Infinity })
+    const stored = conversations.find(entry => entry.id === id)
+    const live = known.get(place)?.get(id)
+    if (!stored && !tabOf(place, id) && (!live || live.state === 'idle')) throw missing()
+    const entry = entryOf(place, id)
+    if (stored) Object.assign(entry, { stored, loaded: true })
+    else entry.loaded = true
+    return { saved, entry }
+  }
+
+  const empty = (place, id) => {
+    const entry = entryOf(place, id)
+    return entry.loaded && !entry.stored && !entry.first && !entry.sending && entry.state === 'idle'
+  }
+
+  function addEmpty(place) {
+    const now = placeOf(place), id = randomUUID()
+    now.tabs.push({ id, at: new Date(clock()).toISOString() })
+    now.last = id
+    now.folder ??= id
+    entryOf(place, id).loaded = true
+    return id
+  }
+
+  restore()
+  replay()
+  const unsubscribe = journal.subscribe(onEvent)
+
+  return {
+    async list(place, { limit = PAGE.default, before, open = false } = {}) {
+      const saved = await storeOf(place)
+      const { conversations } = await saved.list({ limit: Infinity })
+      const stored = new Map(conversations.map(entry => [entry.id, entry]))
+      const { tabs, last } = places.get(place) ?? { tabs: [], last: null }
+      // One that works or stands open can have nothing saved yet.
+      const live = [...known.get(place)?.values() ?? []].filter(({ state }) => state !== 'idle')
+      const ids = open ? tabs.map(({ id }) => id) : [...new Set([...stored.keys(), ...tabs.map(({ id }) => id), ...live.map(({ id }) => id)])]
+      const all = ids.map(id => {
+        const entry = entryOf(place, id)
+        if (stored.has(id)) entry.stored = stored.get(id)
+        entry.loaded = true
+        return record(place, entry)
+      })
+      if (open) return { conversations: all, next: null, last }
+      const rest = all.sort(newestFirst).filter(entry => before === undefined || cursor(entry) < before)
+      const page = rest.slice(0, limit)
+      return { conversations: page, next: rest.length > page.length ? cursor(page.at(-1)) : null, last }
+    },
+
+    async read(place, id, { before } = {}) {
+      const { saved, entry } = await find(place, id)
+      let page, ended
+      // A turn is saved before its end is in the journal. One that ends during the read is read again.
+      do {
+        ended = [entry.result, entry.floor]
+        page = await saved.read(id, before === undefined ? {} : { before }) ?? { turns: [], next: null }
+      } while (entry.result !== ended[0] || entry.floor !== ended[1])
+      const answer = { conversation: record(place, entry), turns: page.turns, next: page.next, at: head, standing: [], frames: [] }
+      if (before !== undefined) return answer
+      const turns = [...page.turns]
+      let last, turn
+      for (;;) {
+        last = turns.at(-1)
+        // An unfinished turn keeps the time it began, just before its `start`. An answered one keeps the time it was saved.
+        turn = !last?.at ? undefined
+          : last.ended ? entry.turns.find(({ startAt }) => startAt >= last.at) : entry.turns.findLast(({ startAt }) => startAt <= last.at)
+        // Saved, but its end is still to come as an event: the frames show it.
+        if (!turn || turn.end !== null) break
+        turns.pop()
+      }
+      const cut = Math.max(entry.floor, turn?.end ?? 0)
+      const events = journal.since(turn ? turn.end - 1 : cut, [place]).filter(event => event.kind === 'frame' && conversationOf(event) === id)
+      const standing = [...entry.standing.values(), ...entry.waiting.values()].filter(event => event.id <= cut)
+        .map(event => ({ id: event.id, at: event.at, stream: place, kind: 'frame', data: event.data, conversation: id }))
+      return {
+        ...answer, turns,
+        standing: [...standing, ...events.filter(event => event.id === turn?.end)].sort((a, b) => a.id - b.id),
+        frames: events.filter(event => event.id > cut && event.data?.type !== 'history'),
+      }
+    },
+
+    async setOpen(place, id, open) {
+      if (typeof open !== 'boolean') throw refuse(400, 'open must be true or false.')
+      const { entry } = await find(place, id)
+      const now = placeOf(place), at = now.tabs.findIndex(tab => tab.id === id)
+      if (open === at >= 0) return record(place, entry)
+      if (open) {
+        now.tabs.push({ id, at: new Date(clock()).toISOString() })
+        now.last ??= id
+      } else {
+        const unused = empty(place, id)
+        // The last tab is already the empty conversation that closing it would open.
+        if (unused && now.tabs.length === 1) return record(place, entry)
+        now.tabs.splice(at, 1)
+        // Nothing was written there, so the next conversation can have the project folder.
+        if (unused && now.folder === id) now.folder = null
+        if (!now.tabs.length) announce(place, addEmpty(place))
+        else if (now.last === id) now.last = now.tabs.at(-1).id
+      }
+      save(place)
+      announce(place, id)
+      return record(place, entry)
+    },
+
+    async create(place) {
+      const saved = await storeOf(place)
+      for (const { id } of [...places.get(place)?.tabs ?? []]) await loadEntry(saved, entryOf(place, id))
+      // No wait from here on: two requests at once get the same empty conversation.
+      const now = placeOf(place), blank = now.tabs.find(({ id }) => empty(place, id))
+      if (blank && now.last === blank.id) return record(place, entryOf(place, blank.id))
+      if (blank) now.last = blank.id
+      const id = blank?.id ?? addEmpty(place)
+      save(place)
+      announce(place, id)
+      return record(place, entryOf(place, id))
+    },
+
+    async resolve(place, id) {
+      if (id === undefined || id === null) return places.get(place)?.last ?? null
+      await find(place, id)
+      return id
+    },
+
+    used(place, id) {
+      const now = placeOf(place), open = tabOf(place, id)
+      entryOf(place, id).sending = true
+      if (open && now.last === id && now.folder) return
+      if (!open) now.tabs.push({ id, at: new Date(clock()).toISOString() })
+      now.last = id
+      now.folder ??= id
+      save(place)
+      if (!open) announce(place, id)
+    },
+
+    setState(place, id, { state, status = '' }) {
+      const entry = entryOf(place, id), changed = entry.state !== state
+      Object.assign(entry, { state, status })
+      if (changed) announce(place, id)
+    },
+
+    last: place => places.get(place)?.last ?? null,
+    folder: place => places.get(place)?.folder ?? null,
+
+    forget(place) {
+      const entries = known.get(place)
+      for (const id of new Set([...places.get(place)?.tabs.map(tab => tab.id) ?? [], ...[...entries?.values() ?? []].filter(({ state }) => state !== 'idle').map(entry => entry.id)])) {
+        journal.append(place, 'conversations', { ...record(place, entryOf(place, id)), state: 'idle', status: '', open: false, removed: true }, id)
+      }
+      known.delete(place)
+      if (!places.has(place)) return
+      // The history and the workspaces stay, so the project folder keeps its conversation.
+      Object.assign(places.get(place), { tabs: [], last: null })
+      save(place)
+    },
+
+    async dispose() {
+      unsubscribe()
+      await queue
+    },
+  }
+}
+
+export function create({ env, root, journal, services, clock, deps }) {
+  // Opening the store takes over what an earlier version saved. One handle per folder reads the files anew each time.
+  const opened = new Map()
+  return createConversations({
+    dir: hyperStateDir(env), journal, clock, fs: deps.fs,
+    async store(place) {
+      const id = place.slice(ROOM.length), project = place === LOBBY ? null : await services.projects?.find(id)
+      // The lookup takes a name too, which is not a place.
+      const folder = place === LOBBY ? root : project?.id === id && project.root
+      if (!folder) return null
+      if (!opened.has(folder)) {
+        const opening = openConversation(folder)
+        opened.set(folder, opening)
+        opening.catch(() => opened.delete(folder))
+      }
+      return opened.get(folder)
+    },
+  })
+}
+
+function pageSize(query) {
+  const limit = query.get('limit')
+  if (limit === null) return PAGE.default
+  if (!/^\d{1,3}$/.test(limit) || Number(limit) < 1 || Number(limit) > PAGE.max) throw refuse(400, `limit must be 1 to ${PAGE.max}.`)
+  return Number(limit)
+}
+
+export function routes(context, service) {
+  const mount = (place, [list, read, open]) => [
+    { ...CONTRACT.routes[list], handler: ({ params, query }) =>
+      service.list(place(params), { limit: pageSize(query), before: query.get('before') ?? undefined, open: query.get('open') === '1' }) },
+    { ...CONTRACT.routes[read], handler: ({ params, query }) => service.read(place(params), params.conversation, { before: query.get('before') ?? undefined }) },
+    { ...CONTRACT.routes[open], handler: ({ params, body }) => service.setOpen(place(params), params.conversation, body?.open) },
+  ]
+  return [
+    ...mount(() => LOBBY, ['lobbyConversations', 'lobbyConversation', 'openLobbyConversation']),
+    ...mount(({ id }) => ROOM + id, ['roomConversations', 'roomConversation', 'openRoomConversation']),
+  ]
+}

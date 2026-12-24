@@ -27,6 +27,21 @@ test('events get increasing ids, are read back by stream and survive a reopen', 
   assert.deepEqual(again.since(4), [])
 })
 
+test('an event names its conversation beside its data, and one without keeps its form', t => {
+  const dir = folder(t), seen = []
+  const journal = createJournal({ dir, clock: () => 0 })
+  journal.subscribe(event => seen.push(event))
+  journal.append('lobby', 'frame', { type: 'start' }, 'c1')
+  journal.append('lobby', 'frame', { type: 'answer' })
+  const at = '1970-01-01T00:00:00.000Z'
+  const events = [
+    { id: 1, at, stream: 'lobby', kind: 'frame', data: { type: 'start' }, conversation: 'c1' },
+    { id: 2, at, stream: 'lobby', kind: 'frame', data: { type: 'answer' } },
+  ]
+  assert.deepEqual(seen, events)
+  assert.deepEqual(createJournal({ dir }).since(0), events)
+})
+
 test('a torn or damaged end is cut and the next event takes its id', t => {
   const dir = folder(t)
   createJournal({ dir }).append('lobby', 'frame', 1)

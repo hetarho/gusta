@@ -1,0 +1,334 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { openConversation } from '../src/conversations.mjs'
+import { CONTRACT, hyperStateDir } from '../src/hyper-contract.mjs'
+import { create, routes } from '../src/hyper-conversations.mjs'
+import { createJournal } from '../src/hyper-journal.mjs'
+
+const ROOM = 'room:a'
+
+// The real store and the real journal in a temporary state folder. No engine: the tests append its frames.
+async function server(t) {
+  const base = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-conversations-')))
+  const previous = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = path.join(base, 'state')
+  t.after(async () => {
+    previous === undefined ? delete process.env.XDG_STATE_HOME : process.env.XDG_STATE_HOME = previous
+    await rm(base, { recursive: true, force: true })
+  })
+  const root = path.join(base, 'projects'), project = path.join(root, 'shop')
+  mkdirSync(project, { recursive: true })
+  const dir = hyperStateDir(process.env)
+  const services = { projects: { find: async id => ['a', 'shop'].includes(id) ? { id: 'a', name: 'shop', root: project } : undefined } }
+  const write = (name, text) => {
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
+    writeFileSync(path.join(dir, name), text)
+  }
+  function start() {
+    const journal = createJournal({ dir: path.join(dir, 'events') })
+    const context = { env: process.env, root, journal, services, clock: Date.now, deps: {} }
+    const service = create(context)
+    t.after(() => service.dispose())
+    const frame = (place, data, conversation) => journal.append(place, 'frame', data, conversation)
+    const announced = async () => {
+      await service.dispose()
+      return journal.since(0).filter(({ kind }) => kind === 'conversations')
+    }
+    const call = (name, { params = {}, query = '', body } = {}) =>
+      routes(context, service).find(route => route.path === CONTRACT.routes[name].path && route.method === CONTRACT.routes[name].method)
+        .handler({ params, query: new URLSearchParams(query), body })
+    return { journal, service, frame, announced, call }
+  }
+  return { dir, root, project, write, start }
+}
+
+const say = (saved, request, answer = 'yes') => saved.append({ user: request, answer, provider: 'claude', history: { id: randomUUID(), provider: 'claude', request, answer } })
+// A conversation with these messages in the store of the folder.
+async function stored(folder, ...requests) {
+  // Its run entry makes the store keep an id that has no turn yet.
+  const id = randomUUID()
+  const first = await openConversation(folder)
+  await first.runs(id, { tag: 'seed', works: [] })
+  const saved = await openConversation(folder, id)
+  assert.equal(saved.id, id)
+  for (const request of requests) await say(saved, request)
+  await saved.runs(id, null)
+  return { id, saved }
+}
+const start = text => ({ type: 'start', text, speaker: 'claude' })
+const answer = (text = 'yes') => ({ type: 'answer', text, error: false })
+const types = events => events.map(({ data }) => data.type)
+const notFound = { statusCode: 404 }
+
+test('tabs keep their order per place, survive a new start, and each change is announced once', async t => {
+  const { start: serve, dir } = await server(t)
+  const { service, frame, announced } = serve()
+  assert.deepEqual(await service.list('lobby', { open: true }), { conversations: [], next: null, last: null })
+  const first = await service.create('lobby')
+  assert.deepEqual([first.title, first.state, first.open, first.result], ['', 'idle', true, null])
+  assert.equal((await service.create('lobby')).id, first.id, 'the open empty one is taken again')
+  service.used('lobby', first.id)
+  frame('lobby', start('Look at   the logs'), first.id)
+  service.setState('lobby', first.id, { state: 'working' })
+  service.setState('lobby', first.id, { state: 'working', status: 'reading' })
+  const [second, same] = await Promise.all([service.create('lobby'), service.create('lobby')])
+  assert.equal(second.id, same.id)
+  const room = await service.create(ROOM)
+  assert.deepEqual([service.last('lobby'), service.folder('lobby'), service.folder(ROOM)], [second.id, first.id, room.id])
+  const end = frame('lobby', answer(), first.id)
+  service.setState('lobby', first.id, { state: 'idle' })
+  const events = await announced()
+  assert.ok(events.every(({ conversation, data }) => conversation === data.id))
+  assert.equal(new Set(events.map(({ data }) => JSON.stringify(data))).size, events.length, 'no record is sent twice')
+  const last = events.filter(({ data }) => data.id === first.id).at(-1)
+  assert.deepEqual([last.stream, last.data.title, last.data.state, last.data.result], ['lobby', 'Look at the logs', 'idle', end])
+  assert.equal(events.filter(({ stream }) => stream === ROOM).length, 1)
+
+  const again = serve()
+  const { conversations, last: used } = await again.service.list('lobby', { open: true })
+  assert.deepEqual(conversations.map(({ id }) => id), [first.id, second.id])
+  assert.deepEqual([conversations[0].title, conversations[0].result, used], ['Look at the logs', end, second.id])
+  assert.deepEqual((await again.service.list(ROOM, { open: true })).conversations.map(({ id }) => id), [room.id])
+  assert.equal((await again.announced()).length, events.length)
+  assert.ok(!readFileSync(path.join(dir, 'conversations.json'), 'utf8').includes('state'))
+})
+
+test('closing a tab keeps the conversation, and the last one leaves an empty tab', async t => {
+  const { start: serve, root } = await server(t)
+  const { id } = await stored(root, 'one')
+  const { service, call } = serve()
+  const opened = await call('openLobbyConversation', { params: { conversation: id }, body: { open: true } })
+  assert.deepEqual([opened.id, opened.title, opened.open], [id, 'one', true])
+  assert.equal(service.last('lobby'), id)
+  assert.equal((await service.setOpen('lobby', id, false)).open, false)
+  const { conversations: [blank], last } = await service.list('lobby', { open: true })
+  assert.deepEqual([blank.title, last], ['', blank.id])
+  assert.equal((await service.setOpen('lobby', blank.id, false)).open, true, 'the empty last tab stays')
+  assert.deepEqual((await service.list('lobby')).conversations.map(entry => entry.id).sort(), [id, blank.id].sort())
+  // A message opens the tab again.
+  service.used('lobby', id)
+  assert.deepEqual((await service.list('lobby', { open: true })).conversations.map(entry => entry.id), [blank.id, id])
+  assert.equal(service.last('lobby'), id)
+  await assert.rejects(call('openLobbyConversation', { params: { conversation: id }, body: {} }), { statusCode: 400 })
+})
+
+test('an unused first conversation gives the project folder back, and a removed project keeps its history', async t => {
+  const { start: serve, project } = await server(t)
+  const { id } = await stored(project, 'old')
+  const { service, announced } = serve()
+  const blank = await service.create(ROOM)
+  await service.setOpen(ROOM, id, true)
+  await service.setOpen(ROOM, blank.id, false)
+  assert.equal(service.folder(ROOM), null)
+  const next = await service.create(ROOM)
+  assert.equal(service.folder(ROOM), next.id)
+  service.forget(ROOM)
+  const events = await announced()
+  assert.deepEqual(events.filter(({ data }) => data.removed).map(({ data }) => data.id).sort(), [id, next.id].sort())
+  const again = serve().service
+  assert.deepEqual((await again.list(ROOM, { open: true })).conversations, [])
+  assert.deepEqual((await again.list(ROOM)).conversations.map(entry => entry.id), [id])
+})
+
+test('the first start takes the conversation of each place from the earlier files and leaves them unchanged', async t => {
+  const { start: serve, write, dir, root } = await server(t)
+  const { id: lobby } = await stored(root, 'hello')
+  const room = randomUUID()
+  const files = { 'rooms.json': JSON.stringify({ a: room, b: 'not-an-id' }), 'lobby/conversation.json': JSON.stringify({ conversation: lobby }) }
+  for (const [name, text] of Object.entries(files)) write(name, text)
+  const { service } = serve()
+  const tabs = async (from, place) => (await from.list(place, { open: true })).conversations.map(({ id, title }) => [id, title])
+  assert.deepEqual(await tabs(service, 'lobby'), [[lobby, 'hello']])
+  assert.deepEqual(await tabs(service, ROOM), [[room, '']])
+  assert.deepEqual([service.folder('lobby'), service.last('lobby'), service.folder(ROOM), service.folder('room:b')], [lobby, lobby, room, null])
+  service.used('lobby', lobby)
+  service.used(ROOM, room)
+  const second = await service.create(ROOM)
+  // A change is what counts from then on. The room keeps what the file said until its own first change.
+  assert.deepEqual((await tabs(serve().service, ROOM)).map(([id]) => id), [room, second.id])
+  for (const [name, text] of Object.entries(files)) assert.equal(readFileSync(path.join(dir, name), 'utf8'), text)
+})
+
+test('a missing or damaged file gives a place without tabs', async t => {
+  const { start: serve, write } = await server(t)
+  write('rooms.json', '{"a":')
+  write('conversations.json', '[')
+  const { service } = serve()
+  for (const place of ['lobby', ROOM]) assert.deepEqual(await service.list(place), { conversations: [], next: null, last: null })
+})
+
+test('the list has every conversation, newest first and by page', async t => {
+  const { start: serve, root } = await server(t)
+  const ids = []
+  for (const text of ['one', 'two', 'three']) {
+    ids.unshift((await stored(root, text)).id)
+    await delay(5)
+  }
+  const { service, frame, call } = serve()
+  // This one works in a closed tab and has nothing saved. The oldest one is used again.
+  const working = randomUUID()
+  await delay(5)
+  frame('lobby', start('four'), working)
+  service.setState('lobby', working, { state: 'working', status: 'busy' })
+  await delay(5)
+  frame('lobby', start('again'), ids[2])
+  const first = await call('lobbyConversations', { query: 'limit=2' })
+  assert.deepEqual(first.conversations.map(({ id, title, state, open }) => [id, title, state, open]), [[ids[2], 'one', 'idle', false], [working, 'four', 'working', false]])
+  const rest = await call('lobbyConversations', { query: `limit=2&before=${encodeURIComponent(first.next)}` })
+  assert.deepEqual([rest.conversations.map(({ id }) => id), rest.next], [[ids[0], ids[1]], null])
+  for (const limit of ['0', '101', 'x', '']) assert.throws(() => call('lobbyConversations', { query: `limit=${limit}` }), { statusCode: 400 })
+  await assert.rejects(service.list('room:none'), notFound)
+  await assert.rejects(service.list('room:shop'), notFound, 'the name of a project is not a place')
+})
+
+test('a page has the saved turns and the frames since the last of them, never a turn twice', async t => {
+  const { start: serve, root } = await server(t)
+  const { id, saved } = await stored(root)
+  const { service, frame } = serve()
+  await service.create('lobby')
+  const read = (...args) => service.read('lobby', id, ...args)
+  const say_ = async text => {
+    frame('lobby', start(text), id)
+    await delay(3)
+    await say(saved, text)
+    return frame('lobby', { ...answer(), choices: ['a', 'b'] }, id)
+  }
+  frame('lobby', { type: 'ready', conversation: id }, id)
+  for (let turn = 0; turn < 42; turn++) await say_(`message ${turn}`)
+  frame('lobby', { type: 'plan', snapshot: {} }, id)
+  const end = await say_('message 42')
+  frame('lobby', { type: 'history', messages: [{}] }, id)
+  let page = await read()
+  assert.deepEqual([page.turns.length, page.turns.at(-1).request, page.frames, types(page.standing)], [40, 'message 42', [], ['ready', 'plan', 'answer']])
+  assert.deepEqual([page.standing.at(-1).id, page.conversation.id, page.conversation.result], [end, id, end])
+  const earlier = await read({ before: page.next })
+  assert.deepEqual([earlier.turns.map(({ request }) => request), earlier.next, earlier.frames], [['message 0', 'message 1', 'message 2'], null, []])
+
+  // A local command is not saved, a running turn not yet.
+  frame('lobby', { type: 'start', text: '/status', speaker: null }, id)
+  frame('lobby', answer('fine'), id)
+  frame('lobby', start('running'), id)
+  const head = frame('lobby', { type: 'progress', text: 'x' }, id)
+  frame('lobby', start('elsewhere'), randomUUID())
+  page = await read()
+  assert.deepEqual([page.turns.at(-1).request, types(page.frames)], ['message 42', ['start', 'answer', 'start', 'progress']])
+  assert.ok(page.at > head, 'the page was read after every event so far')
+
+  // Saved, and its end not in the journal yet: the turn is in the frames only.
+  await delay(3)
+  await say(saved, 'running')
+  page = await read()
+  assert.deepEqual([page.turns.at(-1).request, types(page.frames)], ['message 42', ['start', 'answer', 'start', 'progress']])
+  frame('lobby', answer(), id)
+  page = await read()
+  assert.deepEqual([page.turns.at(-1).request, page.frames], ['running', []])
+
+  // A failed turn is saved with the time it began.
+  const at = new Date().toISOString()
+  frame('lobby', start('fails'), id)
+  await delay(3)
+  await saved.appendEnded({ request: 'fails', at, ended: 'failed' })
+  frame('lobby', { type: 'answer', text: 'no', error: true }, id)
+  frame('lobby', { type: 'notice', text: 'later' }, id)
+  page = await read()
+  assert.deepEqual([page.turns.at(-1).ended, types(page.frames)], ['failed', ['notice']])
+
+  // Two messages came in during a saved turn. One still waits after it.
+  frame('lobby', start('last'), id)
+  for (const wait of ['w1', 'w2']) frame('lobby', { type: 'waiting', id: wait, text: wait }, id)
+  frame('lobby', { type: 'waiting', id: 'w1', withdrawn: true }, id)
+  await delay(3)
+  await say(saved, 'last')
+  frame('lobby', answer(), id)
+  page = await read()
+  assert.deepEqual([page.frames, page.standing.filter(({ data }) => data.type === 'waiting').map(({ data }) => data.text)], [[], ['w2']])
+})
+
+test('a turn that ends while its page is read is in the turns or in the frames, not lost', async t => {
+  const { start: serve, root } = await server(t)
+  const { id, saved } = await stored(root, 'before')
+  const { service, frame } = serve()
+  frame('lobby', start('late'), id)
+  await delay(3)
+  const reading = service.read('lobby', id)
+  await say(saved, 'late')
+  frame('lobby', answer(), id)
+  const page = await reading
+  const shown = page.turns.filter(({ request }) => request === 'late').length + page.frames.filter(({ data }) => data.text === 'late').length
+  assert.equal(shown, 1)
+})
+
+test('/clear empties the page and the title', async t => {
+  const { start: serve, root } = await server(t)
+  const { id, saved } = await stored(root)
+  const { service, frame } = serve()
+  frame('lobby', start('secret plan'), id)
+  await say(saved, 'secret plan')
+  frame('lobby', answer(), id)
+  await service.setOpen('lobby', id, true)
+  frame('lobby', { type: 'start', text: '/clear', speaker: null }, id)
+  await saved.clear()
+  frame('lobby', { type: 'history', messages: [] }, id)
+  frame('lobby', answer('cleared'), id)
+  const page = await service.read('lobby', id)
+  assert.deepEqual([page.conversation.title, page.turns, types(page.frames)], ['', [], ['answer']])
+  assert.equal((await service.create('lobby')).id, id, 'it is the open empty one')
+})
+
+test('events of the earlier version count to the conversation of their time', async t => {
+  const { start: serve, write, root } = await server(t)
+  const { id: old } = await stored(root, 'a'), { id: current } = await stored(root, 'b')
+  const pending = randomUUID()
+  write('lobby/conversation.json', JSON.stringify({ conversation: current }))
+  write('rooms.json', JSON.stringify({ a: pending }))
+  const { journal, service: before } = serve()
+  await before.dispose()
+  const put = (stream, data) => journal.append(stream, 'frame', data)
+  put('lobby', { type: 'notice', text: 'of the old one, before its engine named it' })
+  put('lobby', { type: 'ready', conversation: old })
+  put('lobby', start('failed in the old one'))
+  put('lobby', { type: 'answer', text: 'no', error: true })
+  // The earlier version began a new conversation with a `ready` that names none.
+  put('lobby', { type: 'ready' })
+  put('lobby', { type: 'history', messages: [] })
+  put('lobby', { type: 'notice', text: 'of the new one' })
+  put('lobby', { type: 'ready', conversation: current })
+  put('lobby', start('running in the new one'))
+  // Nobody can tell whose this is: a new conversation followed before any engine named one.
+  put(ROOM, { type: 'notice', text: 'nobody knows' })
+  put(ROOM, { type: 'ready' })
+  put(ROOM, { type: 'notice', text: 'of the one in the file' })
+
+  const { service } = serve()
+  const texts = async (place, id) => (await service.read(place, id)).frames.map(({ data }) => data.text ?? data.type)
+  assert.deepEqual(await texts('lobby', current), ['of the new one', 'ready', 'running in the new one'])
+  const page = await texts('lobby', old)
+  assert.ok(page.includes('failed in the old one') && !page.some(text => /new one/.test(text)), String(page))
+  assert.deepEqual(await texts(ROOM, pending), ['ready', 'of the one in the file'])
+})
+
+test('an id that is no conversation of the place is refused with 404 and reads no file', async t => {
+  const { start: serve, root, project, write, dir } = await server(t)
+  const { id } = await stored(root, 'lobby only')
+  await stored(project, 'room')
+  write('outside.jsonl', 'x')
+  const { service, call } = serve()
+  const folder = path.join(process.env.XDG_STATE_HOME, 'gusta', 'conversations')
+  const files = () => readdirSync(folder, { recursive: true }).sort()
+  const before = files()
+  for (const bad of ['', 'x', '../outside', '../../hyper/outside', `${id}/`, id.toUpperCase(), '__proto__', undefined, id, randomUUID()]) {
+    await assert.rejects(call('roomConversation', { params: { id: 'a', conversation: bad } }), notFound, String(bad))
+    await assert.rejects(call('openRoomConversation', { params: { id: 'a', conversation: bad }, body: { open: true } }), notFound)
+    if (bad !== undefined) await assert.rejects(service.resolve(ROOM, bad), notFound)
+  }
+  assert.deepEqual(files(), before)
+  assert.equal(existsSync(path.join(dir, 'conversations.json')), false)
+  assert.equal(await service.resolve('lobby', id), id)
+  assert.equal(await service.resolve('lobby'), null)
+})

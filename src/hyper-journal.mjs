@@ -123,8 +123,8 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
   }
 
   return {
-    append(stream, kind, data = null) {
-      const event = { id: next, at: new Date(clock()).toISOString(), stream, kind, data }
+    append(stream, kind, data = null, conversation = undefined) {
+      const event = { id: next, at: new Date(clock()).toISOString(), stream, kind, data, ...(conversation ? { conversation } : {}) }
       write(JSON.stringify(event))
       next += 1
       dropOldest()
