@@ -627,10 +627,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-roomfix-fb9da3eb",
-      "head": "7514f9e75072294b141696eedebbda6179535c53",
+      "head": "eb4e11e9e5fcc97b75b7dc79ec1fa0b9ef2ec761",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T12:09:04.349Z",
+      "at": "2026-12-24T12:10:27.534Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
