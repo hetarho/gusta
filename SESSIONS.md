@@ -213,6 +213,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-13: Codex와 agy가 설치된 기기에서 실행 중 입력이 되는지 재고, 되면 바로 전달에 포함하기
 
 ## log
+- 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
 - 261224 fix hyper rooms: closing cut turns skips a room list frame without data
 - 261224 T166 done
@@ -232,4 +233,3 @@ gusta-kind: sessions
 - 261224 gusta-create-task SITE r1: T161-T165 (page order, tabs, exhibit light, hyper picture, README); T160 aligned with SITE-4
 - 261224 T151 done
 - 261224 T155 done
-- 261224 gusta-create-task SITE start
