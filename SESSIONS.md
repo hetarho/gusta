@@ -206,6 +206,7 @@ gusta-kind: sessions
 | T153 | extweb | gusta-session-start-extweb-8c42f022 | b030fc832e62 | 2026-12-24T00:24Z |
 
 ## log
+- 261224 gusta-create-task SITE start
 - 261224 ideation site-start-places converted
 - 261224 gusta-create-ssot SITE r1: philosophy only until the start room, places as tabs
 - 261224 T153 done
@@ -225,4 +226,3 @@ gusta-kind: sessions
 - 261223 gusta-update-ssot HYPER start
 - 261223 fix hyper upgrade: the install asks the registry instead of a stale npm cache
 - 261223 T145 done
-- 261223 gusta-update-ssot HYPER r12 HYPER-29+; gusta-create-task T145
