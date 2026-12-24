@@ -227,6 +227,7 @@ gusta-kind: report
 - 261224 decided HYPER-25 T251 T253: 실패·중단된 턴을 모든 Chat에 저장하나 → whole로 연 대화(하이퍼 서버)에만 저장한다. 목록의 제목과 시각이 저장된 모든 턴에서 나와 VS Code에도 저장하면 그 프레임이 달라진다. 서버가 멈추며 dispose()로 끝난 턴은 엔진이 저장하지 않으니 T253이 cut으로 저장한다 (alt: 모든 Chat에 저장하고 VS Code 목록의 제목·시각 변화를 받아들이기)
 - 261224 decided T276: 취향 폴더 0700 확인 범위 → 선택: replace()의 비공개 모드는 그대로 두고 파일 0600만 테스트. 대안: 런타임·전역 폴더를 0700으로 강제. 이유: 잠금이 폴더를 먼저 만들어 이전 코드에서도 umask를 따르며(0027에서 0750), 공유 런타임 폴더를 좁히면 서버의 group 읽기가 깨질 수 있다
 - 261224 decided T236: Remote away while a session opens: chose to open from the commit of the checkout and report the reason (alternative: refuse to open), because a later task boundary takes the branch in. An auto name that another setting uses is refused only at opening, so existing projects keep valid settings.
+- 261224 decided T275: 작업 사본에서 도는 대화의 에이전트 설정을 어디서 읽고 쓰나? 추천안: 에이전트 실행 키(agents, agents-route, agents-models, yammy-level, yammy-hours, permission-mode, headless-mcp)만 프로젝트 폴더에서 읽고 쓰고 나머지 키는 브랜치를 따름. 대안: 모든 키를 프로젝트에서 읽기, 또는 조정자에게 --target을 안내만 하기. 이유: 안내는 빠질 수 있고, 모든 키를 옮기면 브랜치의 설정 커밋이 깨짐
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -243,6 +244,7 @@ gusta-kind: report
 - 261224 parked T220: T220: review findings remain after 2 fix rounds (P2 T274 · src/git-merge.mjs:96–97, 156–167 / src/work-groups.mjs:402); decide how to proceed
 - 261224 parked T277: T277: review findings remain after 2 fix rounds (P2 T280 — 1a971930c9bbe12ed49fe66b4e6204a6bc59cdda); decide how to proceed
 - 261224 parked T278: T278: review findings remain after 2 fix rounds (P2 T282 — 커밋 b1e6b638c217eec0e27b018cb8787c9c631c0a9b 및 작업자 테스트 증거); decide how to proceed
+- 261224 parked T236: T236: review findings remain after 2 fix rounds (P2 T284 — review evidence); decide how to proceed
 
 ## checks
 - review T277 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T279
@@ -252,10 +254,11 @@ gusta-kind: report
 - review T281 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T282
 - review T282 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - phase gate 1 eb4e11e9: pass (-)
-- time: 12m — implementation 8m/6 (model 7m, task checks 0m), gate 0m, CI 0m, host 4m, phase gates 5m/1 (beside units); slowest T278 2m; input 3.8M tokens, cache read 88%
+- shared integration: landed (-); full verification is not repeated automatically.
+- time: 26m — implementation 8m/6 (model 7m, task checks 0m), gate 0m, CI 0m, host 18m, phase gates 5m/1 (beside units); slowest T278 2m; input 3.8M tokens, cache read 88%
 - task checks: 7 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-roomfix-fb9da3eb at 641c22f19fc326be4e17314dcc8459850a993faa
+- session branch on origin: gusta-session-start-roomfix-fb9da3eb at fb437af18cd6e61108e4c3d901928667551b4882
