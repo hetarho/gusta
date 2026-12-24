@@ -414,6 +414,7 @@ gusta-kind: sessions
 | T246 | gateflow | gusta-session-start-gateflow-79bae76b | 114bc3494349 | 2026-12-24T15:56Z |
 
 ## log
+- 261224 gusta-update-ssot HYPER start
 - 261224 T246 done
 - 261224 gusta-create-task T317 T318 T319: split T246 remaining claim removal and preserve planning-fence coverage
 - 261224 sketch room-progress-and-tool-choice start
@@ -433,4 +434,3 @@ gusta-kind: sessions
 - 261224 T310 done
 - 261224 T308 done
 - 261224 T309 done
-- 261224 T307 done
