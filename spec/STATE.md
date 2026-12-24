@@ -52,7 +52,6 @@ gusta-registered: true
 | T174 | Show option buttons and passed messages in the editor's Chat | ARCH | T170 | todo |
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
-| T183 | Fix review findings of T182 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,6 +65,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T183
 - gusta-implement-task T168
 - gusta-implement-task T167

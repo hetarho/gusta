@@ -28,6 +28,19 @@ export async function identityEnvironment(root, { git = runGit, env = process.en
   return missing
 }
 
+// What a session that GUSTA starts in `root` adds to its environment. The command may have started elsewhere (a
+// project chosen or made in the terminal), so this asks for that folder, with the `env` the session gets.
+// `notify(filled)` is called the first time in this process that something is filled in.
+let announced = false
+export async function sessionIdentity(root, { git = runGit, env = process.env, notify } = {}) {
+  const filled = await identityEnvironment(root, { git, env })
+  if (notify && !announced && Object.keys(filled).length) {
+    announced = true
+    await notify(filled)
+  }
+  return filled
+}
+
 // All four variables of a commit made in `root`, for a caller whose Git does not see the owner's configuration.
 export async function commitIdentity(root, { git = runGit, env = process.env } = {}) {
   const missing = await identityEnvironment(root, { git, env })

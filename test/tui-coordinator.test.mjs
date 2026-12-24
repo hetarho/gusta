@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,6 +7,7 @@ import test from 'node:test'
 import { addAccount } from '../src/accounts.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
 async function conversation(t, options = {}, extra = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
@@ -91,4 +93,20 @@ test('a labeled agy account takes every chat turn under its own profile', async 
   assert.equal(turns.length, 2)
   for (const { args } of turns) assert.equal(args[0], `--gemini_dir=${dir}`)
   assert.ok(turns[1].args.includes('--conversation'))
+})
+
+test('a turn in a project without a Git author runs with the GUSTA author, and with the configured one once it is set (ARCH-25)', async t => {
+  const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(temporary, { recursive: true, force: true }))
+  const root = path.join(temporary, 'project')
+  await git(temporary, 'init', '-q', root)
+  const env = await withoutAuthor(root, path.join(temporary, 'home'), (await fakeCoordinator(root, 'claude')).env)
+  const sent = []
+  const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env,
+    spawn: (command, args, options) => { sent.push(Object.fromEntries(Object.entries(options.env).filter(([name]) => /^GIT_(AUTHOR|COMMITTER)_/.test(name)))); return spawn(command, args, options) } })
+  await coordinator.ask('one', undefined, new AbortController().signal)
+  await git(root, 'config', 'user.name', 'Owner')
+  await git(root, 'config', 'user.email', 'owner@example.invalid')
+  await coordinator.ask('two', undefined, new AbortController().signal)
+  assert.deepEqual(sent, [{ GIT_AUTHOR_NAME: 'GUSTA', GIT_AUTHOR_EMAIL: 'noreply@gusta.haeram.me', GIT_COMMITTER_NAME: 'GUSTA', GIT_COMMITTER_EMAIL: 'noreply@gusta.haeram.me' }, {}])
 })
