@@ -4,7 +4,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { CONTRACT, hyperStateDir, LOCAL_TOKEN_HEADER, PROD_SERVICES, SERVICES, THEMES } from '../src/hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, LOCAL_TOKEN_HEADER, SERVICES, THEMES } from '../src/hyper-contract.mjs'
 import * as externalModule from '../src/hyper-external.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import * as themeModule from '../src/hyper-theme.mjs'
@@ -26,7 +26,7 @@ async function start(t, dir = folder(t)) {
     deps: {
       clientDist: dir, log: () => {},
       loadModule: async specifier => ({
-        [PROD_SERVICES.theme]: themeModule, [SERVICES.external]: externalModule,
+        [SERVICES.theme]: themeModule, [SERVICES.external]: externalModule,
         [SERVICES.projects]: { create: () => ({ list: async () => [] }) },
       })[specifier] ?? null,
     },

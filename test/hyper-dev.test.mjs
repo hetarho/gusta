@@ -9,6 +9,7 @@ import { CONTRACT, hyperStateDir, ownerDir, serverFile, SERVICES } from '../src/
 import { DEV_ROUTES, DEV_SERVICES, forwardDevRead, PROTOCOL, SUPPORTED_PROTOCOLS } from '../src/hyper-dev.mjs'
 import { CATALOG } from '../src/hyper-screens.mjs'
 import { createHyperServer, serveCLI } from '../src/hyper-server.mjs'
+import * as themeModule from '../src/hyper-theme.mjs'
 
 // These listeners exercise the request handler in process; they never open a socket.
 class Reply extends Writable {
@@ -61,7 +62,7 @@ async function fixture(t) {
 test('dev serves working-tree data, shares prod devices, forwards reads and refuses every other route', async t => {
   const f = await fixture(t), prodListeners = listeners(), devListeners = listeners()
   const data = { rooms: [{ id: 'one', name: 'One', state: 'idle' }], report: { name: 'note', text: 'history' }, model: { tool: 'claude', model: 'opus', models: ['opus'] } }
-  const prod = await createHyperServer({ ...f, deps: { createServer: prodListeners.createServer, loadModule: async specifier => specifier === SERVICES.rooms ? {
+  const prod = await createHyperServer({ ...f, deps: { createServer: prodListeners.createServer, loadModule: async specifier => specifier === SERVICES.theme ? themeModule : specifier === SERVICES.rooms ? {
     create: () => ({}), routes: () => [
       { ...CONTRACT.routes.rooms, handler: () => data.rooms },
       { ...CONTRACT.routes.report, handler: () => data.report },
@@ -121,6 +122,12 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
     assert.deepEqual((await call('GET', `${url}/two?before=y`, { headers: { cookie } })).json(), { name, before: 'y' })
     assert.equal((await call('POST', `${url}/two`, { headers: { cookie }, body: { open: false } })).statusCode, 409)
   }
+  const { theme, chooseTheme } = CONTRACT.routes
+  const readTheme = async () => (await call(theme.method, theme.path, { headers: { cookie } })).json()
+  assert.deepEqual(await readTheme(), { theme: 'walnut' })
+  assert.equal((await prodCall(chooseTheme.method, chooseTheme.path, { headers: { cookie }, body: { theme: 'forest' } })).statusCode, 200)
+  assert.equal((await call(chooseTheme.method, chooseTheme.path, { headers: { cookie }, body: { theme: 'ebony' } })).statusCode, 409)
+  assert.deepEqual(await readTheme(), { theme: 'forest' }, 'dev reads the present choice of prod and does not change it')
   assert.ok(forwarded.every(request => request.method === 'GET' && request.headers.cookie === cookie))
   const unsupported = Math.max(...SUPPORTED_PROTOCOLS) + 1
   for (const protocol of [unsupported, undefined, '1']) {
@@ -150,7 +157,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   assert.equal((await call('POST', '/api/rooms/one/frame', { headers: { cookie, origin: 'https://other.example' }, body: {} })).statusCode, 403)
   assert.equal(await readFile(path.join(hyperStateDir(f.env), 'devices.json'), 'utf8'), beforeDevices)
   await assert.rejects(readFile(path.join(hyperStateDir(f.env), 'owner-skipped.json')), { code: 'ENOENT' })
-  assert.deepEqual(prod.context.journal.since(0), [])
+  assert.deepEqual(prod.context.journal.since(0).map(({ kind, data }) => ({ kind, data })), [{ kind: 'theme', data: { theme: 'forest' } }], 'dev adds no event')
   assert.deepEqual(JSON.parse(await readFile(serverFile(f.env), 'utf8')), record)
   await dev.close()
   assert.equal(prodListeners.made[0].listening, true)

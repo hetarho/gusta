@@ -18,7 +18,7 @@ export const SUPPORTED_PROTOCOLS = [PROTOCOL]
 // All other contract routes and all local/project routes are refused.
 export const DEV_ROUTES = {
   session: 'own', ownerScreens: 'own', additions: 'own',
-  events: 'prod', rooms: 'prod', report: 'prod', notices: 'prod', projects: 'prod',
+  events: 'prod', theme: 'prod', rooms: 'prod', report: 'prod', notices: 'prod', projects: 'prod',
   previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod', roomProgress: 'prod',
   domain: 'prod', version: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
   lobbyConversations: 'prod', lobbyConversation: 'prod', roomConversations: 'prod', roomConversation: 'prod',
@@ -42,6 +42,7 @@ export const DEV_SERVICES = {
   owner: 'read the working tree without notices or writes',
   memory: 'prod owns memory changes',
   upgrade: 'prod owns version and upgrade operations',
+  theme: 'prod owns the theme choice',
 }
 
 const unit = 'gusta-hyper-dev.service'

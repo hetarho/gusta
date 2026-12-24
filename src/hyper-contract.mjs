@@ -228,10 +228,6 @@ export const SERVICES = {
   owner: './hyper-owner-view.mjs',
   memory: './hyper-memory.mjs',
   upgrade: './hyper-upgrade.mjs',
-}
-
-// Created after SERVICES, by prod alone: dev neither creates nor reads them.
-export const PROD_SERVICES = {
   theme: './hyper-theme.mjs',
 }
 
