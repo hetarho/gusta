@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T312 T313: completed · claude[default]/opus@high (57eed8316897)
+- task T312: completed · claude[default]/sonnet@medium (3993c7700621)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -276,6 +277,7 @@ gusta-kind: report
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
 
 ## checks
+- review T312 (unit 2): approved by claude[default]/haiku@max, 3 findings
 
 ## next
 - continue remaining work
