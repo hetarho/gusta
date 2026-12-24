@@ -19,7 +19,12 @@ import { projectAccess } from '../src/hyper-users.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
-import { modelEvent, modelState } from './helpers/model-state.mjs'
+import { limitsRuntime, recordLimit } from '../src/provider-limits.mjs'
+import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
+
+// The tools of the fixture's lists can run. agy is on no machine here.
+const toolStates = (reasons = {}) => Object.entries({ claude: null, codex: null, agy: 'not-installed', ...reasons }).map(([tool, reason]) => ({ tool, available: !reason, reason }))
+const modelState = (tool, model, models, reasons) => ({ ...runningState(tool, model, models), tools: toolStates(reasons) })
 
 const { create, REPORT, routes } = roomsModule
 
@@ -36,7 +41,7 @@ const plainFolders = {
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 // The rooms run under this account, as in a declared development run. `projectAccess` replaces that.
-function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine, agentCatalog = async () => assert.fail('no list is read without a choice') } = {}) {
+function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine, accountSignIn = async () => false, agentCatalog = async () => assert.fail('no list is read without a choice') } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
   const services = []
   t.after(async () => {
@@ -63,7 +68,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
     env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
     services: { projects: { list: async () => [project], find: async key => [id, 'app'].includes(key) ? project : undefined } },
     deps: {
-      projectAccess, sharedSignIns, agentCatalog, workspaces: plainFolders,
+      projectAccess, sharedSignIns, agentCatalog, accountSignIn, workspaces: plainFolders,
       installSkills: async options => { log.push(['install', options]) },
       editorChat: engine ?? (async options => {
         log.push(['open', options])
@@ -1083,7 +1088,7 @@ test('stopping the rooms waits until the coordinator of each turn has ended', as
   assert.deepEqual(steps, ['ended', 'stopped'])
 })
 
-const lists = models => async () => ({ tools: Object.entries(models).map(([tool, names]) => ({ tool, status: 'ok', models: names.map(model => ({ model })) })) })
+const lists = models => async () => ({ tools: Object.entries(models).map(([tool, names]) => ({ tool, status: 'ok', installed: true, loggedIn: true, models: names.map(model => ({ model })) })) })
 
 test('a room keeps the owner\'s model on the server, for the next turn and over restarts, until the project is removed', async t => {
   const { id, root, context, rooms, restart, log, emit } = setup(t, { agentCatalog: lists({ claude: ['opus', 'sonnet'], codex: ['terra'] }),
@@ -1147,7 +1152,7 @@ test('a room that opens with another tool says so, and one that cannot open has 
   assert.equal((await rooms.model(id)).model, 'opus')
 
   const closed = setup(t, { orchestrator: 'agy', ...(process.platform === 'win32' ? { projectAccess: async () => { throw new Error('no') } } : projectUser(t).options) })
-  assert.deepEqual(await closed.rooms.model(closed.id), modelState(null, null, []))
+  assert.deepEqual(await closed.rooms.model(closed.id), modelState(null, null, [], { claude: 'not-installed', codex: 'not-installed', ...(process.platform === 'win32' ? {} : { agy: 'not-in-rooms' }) }))
 })
 
 test('an account switch of an engine changes the account of its own conversation only', async t => {
@@ -1171,4 +1176,197 @@ test('an account switch of an engine changes the account of its own conversation
   await rooms.receive(id, { type: 'send', text: 'three', conversation: a })
   engines[0].emit({ type: 'answer', text: 'no', error: true, failure: { kind: 'auth', tool: 'claude', account: 'spare' } })
   assert.deepEqual(context.journal.since(0, ['system']).filter(({ kind }) => kind === 'accounts').at(-1).conversation, a)
+})
+
+// A room whose conversation can move between two tools. `signedIn`: the tools that say so.
+function twoTools(t, options = {}) {
+  const signedIn = new Set(['claude', 'codex']), read = lists({ claude: ['opus'], codex: ['terra'] })
+  const room = setup(t, { ...options, accountSignIn: async tool => signedIn.has(tool),
+    agentCatalog: async () => ({ tools: (await read()).tools.map(entry => ({ ...entry, loggedIn: signedIn.has(entry.tool) })) }) })
+  mkdirSync(path.join(room.root, '.agents/skills/gusta'), { recursive: true })
+  writeFileSync(path.join(room.root, '.agents/skills/gusta/SKILL.md'), '')
+  return { ...room, signedIn,
+    opened: () => room.log.filter(([what]) => what === 'open').map(([, options]) => options),
+    say: (text, conversation) => room.rooms.receive(room.id, { type: 'send', text, conversation }),
+    choose: (tool, conversation) => room.rooms.chooseModel(room.id, { choice: { tool }, conversation }) }
+}
+
+test('the next turn opens the engine of the chosen tool in the same conversation, and another conversation keeps its own', async t => {
+  const { id, root, context, rooms, engines, emit, last, opened, say, choose } = twoTools(t)
+  await say('one')
+  const first = last()
+  const { id: second } = await startOver(context, rooms, id)
+  emit({ type: 'answer', text: 'done' })
+  await say('two', second)
+  emit({ type: 'answer', text: 'done' })
+
+  assert.equal((await choose('codex', second)).tool, 'codex')
+  assert.equal(engines[1].disposed, false, 'the choice alone ends no engine')
+  await say('three', second)
+  assert.deepEqual(opened().map(({ provider, conversation, targetRoot }) => [provider, conversation, targetRoot]),
+    [['claude', first, root], ['claude', second, plainFolders.at(root, second)], ['codex', second, plainFolders.at(root, second)]])
+  assert.deepEqual(engines.map(({ disposed }) => disposed), [false, true, false])
+  emit({ type: 'answer', text: 'done' })
+  await say('four', first)
+  assert.equal(engines.length, 3, 'the first conversation goes on in its engine')
+  assert.deepEqual([(await rooms.model(id, first)).tool, (await rooms.model(id, second)).tool], ['claude', 'codex'])
+
+  // Automatic is the orchestrator setting again.
+  const automatic = await choose(null, second)
+  assert.deepEqual([automatic.choice, automatic.tool], [{ tool: null }, 'claude'])
+  await say('five', second)
+  assert.equal(opened().at(-1).provider, 'claude')
+})
+
+test('a choice that ends on the tool of the open engine keeps it', async t => {
+  const { engines, emit, say, choose } = twoTools(t)
+  await say('one')
+  emit({ type: 'answer', text: 'done' })
+  for (const tool of ['claude', 'codex', null]) await choose(tool)
+  await say('two')
+  assert.equal(engines.length, 1)
+})
+
+test('a turn and a run that work keep their tool, and the new one takes over after they ended', async t => {
+  const { id, rooms, engines, received, emit, opened, say, choose } = twoTools(t)
+  await say('one')
+  await choose('codex')
+  await say('passed on')
+  assert.deepEqual([engines.length, received.length], [1, 2])
+  emit({ type: 'answer', text: 'done' })
+  emit({ type: 'run', state: 'working', status: null })
+  await say('how far')
+  emit({ type: 'answer', text: 'half' })
+  assert.deepEqual([engines.length, rooms.state(id)], [1, 'locked'])
+  emit({ type: 'run', state: 'ended', summary: null })
+  await say('go on')
+  assert.deepEqual([opened().map(({ provider }) => provider), engines[0].disposed], [['claude', 'codex'], true])
+})
+
+test('an engine that still stores the run its turn started is not left', async t => {
+  let end
+  const { engines, emit, say, choose } = twoTools(t, { onReceive: (frame, emit) => {
+    if (frame.type !== 'send') return
+    emit({ type: 'start', text: frame.text })
+    return new Promise(resolve => { end = resolve })
+  } })
+  await say('start a run')
+  await choose('codex')
+  emit({ type: 'answer', text: 'started' })
+  const next = say('and now')
+  await settled()
+  emit({ type: 'run', state: 'working', status: null })
+  end()
+  await next
+  assert.deepEqual([engines.length, engines[0].disposed], [1, false])
+  end()
+})
+
+test('an open proposal keeps its engine until the owner decided', async t => {
+  const { engines, received, emit, say, choose } = twoTools(t, { onReceive: (frame, emit) => {
+    if (frame.type === 'send') emit(engines.length === 1 && received.length > 1 ? { type: 'waiting', id: 'w', text: frame.text } : { type: 'start', text: frame.text })
+  } })
+  await say('plan it')
+  await choose('codex')
+  emit({ type: 'answer', text: 'plan', approval: { id: 'a' } })
+  await say('wait')
+  assert.deepEqual([engines.length, received.length], [1, 2])
+})
+
+for (const usable of [true, false]) {
+  test(`what still waits after the turn ${usable ? 'goes to the tool chosen meanwhile' : 'is kept with the reason when the chosen tool cannot run'}`, async t => {
+    const { id, root, engines, received, emit, frames, last, opened, signedIn, say, choose } = twoTools(t, { onReceive: (frame, emit) => {
+      if (frame.type === 'withdraw') emit({ type: 'waiting', id: frame.id, withdrawn: true })
+      if (frame.type === 'send') emit(frame.text === 'later' && engines.length === 1 ? { type: 'waiting', id: 'w', text: frame.text } : { type: 'start', text: frame.text })
+    } })
+    execFileSync('git', ['init', '-q', root])
+    await say('one')
+    await say('later')
+    await choose('codex')
+    if (!usable) signedIn.delete('codex')
+    emit({ type: 'answer', text: 'done' })
+    assert.equal(received.at(-1).type, 'withdraw', 'before the engine takes it for its next turn')
+    for (let n = 0; frames().filter(({ type, text }) => type === 'start' && text === 'later').length === 0; n++) {
+      assert.ok(n < 200, JSON.stringify(frames()))
+      await settled()
+    }
+    await settled()
+    assert.deepEqual(opened().map(({ provider }) => provider), usable ? ['claude', 'codex'] : ['claude'])
+    if (usable) return
+    const refused = frames().at(-1)
+    assert.deepEqual([refused.type, refused.error], ['answer', true])
+    assert.match(refused.text, /codex.*(not signed in|로그인되어 있지)/)
+    assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
+  })
+}
+
+test('a chosen tool at its limit or signed out refuses the message with the reason, and no other tool runs', async t => {
+  const { id, root, rooms, received, engines, signedIn, frames, emit, say, choose } = twoTools(t)
+  execFileSync('git', ['init', '-q', root])
+  await choose('codex')
+  signedIn.delete('codex')
+  await assert.rejects(say('hi'), { statusCode: 409, message: /codex.*(not signed in|로그인되어 있지)/, data: { state: 'idle', status: '' } })
+  await assert.rejects(rooms.receive(id, { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }), { statusCode: 409 })
+  assert.deepEqual([engines.length, received.length, frames()], [0, 0, []])
+  assert.deepEqual((({ choice, tool, tools }) => ({ choice, tool, tools }))(await rooms.model(id)), { choice: { tool: 'codex' }, tool: 'codex', tools: toolStates({ codex: 'signed-out' }) })
+  signedIn.add('codex')
+  await say('hi')
+  emit({ type: 'answer', text: 'done' })
+  await recordLimit(await limitsRuntime(root), { kind: 'usage-limit', tool: 'codex', account: 'default' })
+  await assert.rejects(say('again'), { statusCode: 409, message: /codex.*(usage limit|사용량 한도)/ })
+  assert.deepEqual([engines.length, received.length], [1, 1])
+  await choose(null)
+  await say('again')
+  assert.equal(engines.length, 2, 'automatic goes on with the tool of the setting')
+})
+
+test('a room lists the tool that only the lobby can use and one the policy drops, and refuses both', { skip: process.platform === 'win32' }, async t => {
+  const { id, root, rooms, say, choose } = twoTools(t, projectUser(t).options)
+  const listed = async () => (await rooms.model(id)).tools
+  assert.deepEqual(await listed(), toolStates({ agy: 'not-in-rooms' }))
+  await assert.rejects(choose('agy'), error => error.statusCode === 409 && error.data.reason === 'not-in-rooms')
+  await choose('codex')
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
+  assert.deepEqual(await listed(), toolStates({ agy: 'not-in-rooms', codex: 'not-allowed' }))
+  await assert.rejects(say('hi'), { statusCode: 409, message: /agents.*codex|codex.*agents/ })
+})
+
+test('the real engine of the chosen tool continues from the saved history in a new session', { skip: process.platform === 'win32' }, async t => {
+  const { root, context, last, frames, say, choose } = twoTools(t, { engine: editorChat })
+  execFileSync('git', ['init', '-q', root])
+  const bin = path.join(context.root, 'bin'), log = path.join(bin, 'log')
+  const events = { claude: [{ type: 'result', subtype: 'success', session_id: 's1', result: 'hi' }],
+    codex: [{ type: 'thread.started', thread_id: 's2' }, { type: 'item.completed', item: { type: 'agent_message', text: 'hi' } }, { type: 'turn.completed' }] }
+  mkdirSync(bin)
+  for (const [tool, lines] of Object.entries(events)) {
+    writeFileSync(path.join(bin, tool), `#!${process.execPath}
+const { appendFileSync } = require('node:fs')
+let input = ''
+const end = () => {
+  appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: '${tool}', text: process.argv.slice(2).join(' ') + input }) + '\\n')
+  console.log(${JSON.stringify(lines.map(line => JSON.stringify(line)).join('\n'))})
+  process.exit()
+}
+process.stdin.on('data', data => { input += data; if (input.endsWith('\\n')) end() }).on('end', end)
+`, { mode: 0o755 })
+  }
+  context.env.PATH = bin + path.delimiter + process.env.PATH
+  const ask = async text => {
+    const count = () => frames().filter(({ type }) => type === 'answer').length, before = count()
+    await say(text)
+    for (let n = 0; count() === before; n++) {
+      assert.ok(n < 400, 'no answer')
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    assert.equal(frames().findLast(({ type }) => type === 'answer').error, false, JSON.stringify(frames().at(-1)))
+  }
+  await ask('add login')
+  const conversation = last()
+  await choose('codex')
+  await ask('go on')
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  assert.deepEqual(calls.map(({ tool }) => tool), ['claude', 'codex'])
+  assert.match(calls[1].text, /add login/)
+  assert.doesNotMatch(calls[1].text, /resume/)
+  assert.equal(last(), conversation)
 })

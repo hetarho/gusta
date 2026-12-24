@@ -11,10 +11,9 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
-import { modelChoices, MODELS } from './hyper-models.mjs'
+import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
-import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -142,59 +141,23 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       talk.owned = false
     }
     if (['ready', 'start', 'answer', 'fatal'].includes(frame.type)) settle(talk)
-    if (frame.failure?.kind === 'auth') listed = null
+    if (frame.failure?.kind === 'auth') toolbox.outdate()
     // The lobby belongs to no project.
     if (frame.failure?.kind === 'auth') journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: null } })
   }
   let setupRead, checkSignIn = false
   const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))
-  // What the tools last said of themselves, for the owner's choice. Callers at the same time share one read.
-  let listed = null, listing = null
-  const listTools = () => listing ??= (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null })
-    .then(catalog => {
-      listed = { catalog, at: clock() }
-      return catalog
-    }).finally(() => { listing = null })
-  // Every tool and whether the lobby can run it, a ToolState of the contract each (HYPER-38).
-  async function toolStates() {
-    const kept = listed && clock() - listed.at < MODELS.keepMs ? listed.catalog : null
-    const [{ settings }, { tools }] = await Promise.all([readSettings({ root }), kept ?? listTools().catch(() => ({ tools: [] }))])
-    const policy = policyFromSettings(settings), entries = accounts()
-    async function reasonOf(tool) {
-      const known = tools.find(entry => entry.tool === tool)
-      const labels = [DEFAULT_ACCOUNT, ...entries.filter(entry => entry.tool === tool).map(({ label }) => label)]
-        .filter(label => !policy.excludedAccounts?.includes(accountKey(tool, label)))
-      const allowed = policy.tools.includes(tool) && labels.length > 0
-      if (known?.installed) {
-        if (!allowed) return 'not-allowed'
-        const profiles = known.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: known.loggedIn }]
-        if (profiles.some(({ label, loggedIn }) => labels.includes(label) && loggedIn !== false)) return null
-      }
-      // The owner can have installed it or signed in since. Only this tool is asked.
-      if (allowed) {
-        const signedIn = await Promise.all(labels.map(label => signIn(tool, label, { env: cleaned, cwd: root }).catch(() => null)))
-        if (signedIn.includes(true)) return null
-      }
-      return known?.installed ? 'signed-out' : 'not-installed'
-    }
-    return Promise.all(AGENT_TOOLS.map(async tool => {
-      const reason = await reasonOf(tool)
-      return { tool, available: !reason, reason }
-    }))
-  }
+  const toolbox = toolCatalog({ clock, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null }),
+    signIn: (tool, label) => signIn(tool, label, { env: cleaned, cwd: root }) })
+  const toolStates = async () => toolbox.states(policyFromSettings((await readSettings({ root })).settings))
   // The owner's tool is never left for another one, so its turn ends here with the reason.
   async function refuseChosen(tool) {
-    listed = null
+    toolbox.outdate()
     const { reason } = (await toolStates()).find(entry => entry.tool === tool)
-    const t = translator(await readUiLanguage())
-    refuse(409, {
-      'not-installed': t(`The chosen tool ${tool} is not installed on the server.`, `고른 도구 ${tool}: 서버에 설치되어 있지 않습니다.`),
-      'signed-out': t(`The chosen tool ${tool} is not signed in. Sign in again or choose another tool.`, `고른 도구 ${tool}: 로그인되어 있지 않습니다. 다시 로그인하거나 다른 도구를 고르세요.`),
-      'not-allowed': t(`The agents policy does not allow the chosen tool ${tool}.`, `고른 도구 ${tool}: agents 정책이 허용하지 않습니다.`),
-    }[reason] ?? t(`The chosen tool ${tool} cannot run here now.`, `고른 도구 ${tool}: 지금 여기에서 쓸 수 없습니다.`))
+    refuse(409, chosenRefusal(translator(await readUiLanguage()), tool, reason))
   }
   const ownerModels = modelChoices({
-    file: path.join(lobbyDirectory(env), 'models.json'), clock, catalog: listTools, tools: toolStates,
+    file: path.join(lobbyDirectory(env), 'models.json'), clock, catalog: toolbox.list, tools: toolStates,
     announce: (key, now) => { if (!disposed) journal.append(STREAM, 'model', now, key.slice(STREAM.length + 1)) },
   })
   // `models`: the owner's choices as the turn started. A limit of one's family counts against its tool.
@@ -224,13 +187,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         const allowed = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
         const until = limitTimes(allowed, now), t = translator(await readUiLanguage())
         refuse(409, chosen
-          ? t(`Every account of the chosen tool ${chosen} is at its usage limit until ${until}.`, `고른 도구 ${chosen}: 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`)
+          ? chosenRefusal(t, chosen, 'limit', until)
           : t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
           { resetAt: new Date(earliestReset(allowed)).toISOString() }, limited)
       }
       if (!route && chosen) await refuseChosen(chosen)
       if (!route) {
-        listed = null
+        toolbox.outdate()
         refuse(409, 'No signed-in account is available under the agents policy.')
       }
       return { route }
@@ -288,7 +251,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     if (!route) return
     const signedIn = await signIn(route.tool, route.account ?? DEFAULT_ACCOUNT, { env: cleaned, cwd: root }).catch(() => null)
     if (signedIn !== false) return
-    setupRead = talk.routing = listed = null
+    setupRead = talk.routing = null
+    toolbox.outdate()
     chooseAccount.outdate()
     // A turn can have taken another route meanwhile.
     if (currentRoute(talk) === before) talk.current = null

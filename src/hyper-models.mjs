@@ -1,6 +1,8 @@
 // The owner's tool and model choices of the lobby or of the rooms (HYPER-38): one file, and the models each tool lists.
 import nodeFs from 'node:fs'
 import path from 'node:path'
+import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accountKey } from './provider-limits.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -18,6 +20,69 @@ const REASONS = {
   'not-in-rooms': ['This tool cannot be used in a room.', '이 도구는 작업방에서 쓸 수 없습니다.'],
 }
 const CANNOT_RUN = ['This tool cannot run here now.', '이 도구는 지금 여기에서 쓸 수 없습니다.']
+
+// Why a turn on the chosen tool is refused. `until`: when the limits of its accounts end.
+export function chosenRefusal(t, tool, reason, until) {
+  return {
+    limit: t(`Every account of the chosen tool ${tool} is at its usage limit until ${until}.`, `고른 도구 ${tool}: 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
+    'not-installed': t(`The chosen tool ${tool} is not installed on the server.`, `고른 도구 ${tool}: 서버에 설치되어 있지 않습니다.`),
+    'signed-out': t(`The chosen tool ${tool} is not signed in. Sign in again or choose another tool.`, `고른 도구 ${tool}: 로그인되어 있지 않습니다. 다시 로그인하거나 다른 도구를 고르세요.`),
+    'not-allowed': t(`The agents policy does not allow the chosen tool ${tool}.`, `고른 도구 ${tool}: agents 정책이 허용하지 않습니다.`),
+    'not-in-rooms': t(`The chosen tool ${tool} cannot be used in a room.`, `고른 도구 ${tool}: 작업방에서 쓸 수 없습니다.`),
+  }[reason] ?? t(`The chosen tool ${tool} cannot run here now.`, `고른 도구 ${tool}: 지금 여기에서 쓸 수 없습니다.`)
+}
+
+// The accounts of a tool that the policy leaves, by label.
+export const allowedLabels = (policy, tool, entries) => [DEFAULT_ACCOUNT, ...entries.filter(entry => entry.tool === tool).map(({ label }) => label)]
+  .filter(label => !policy.excludedAccounts?.includes(accountKey(tool, label)))
+
+/**
+ * What the tools last said of themselves, for the owner's choice. No model is called.
+ * @param {() => Promise<{tools: object[]}>} read what `agentCatalog` answers
+ * @param {(tool: string, label: string) => Promise<boolean | null>} signIn asks one tool
+ */
+export function toolCatalog({ read, signIn, clock = Date.now }) {
+  let kept = null, reading = null
+  // Callers at the same time share one read.
+  const list = () => reading ??= Promise.resolve().then(read).then(catalog => {
+    kept = { catalog, at: clock() }
+    return catalog
+  }).finally(() => { reading = null })
+  return {
+    list,
+    // The next look reads the tools again.
+    outdate() { kept = null },
+    // Every tool and whether it can run under this policy, a ToolState of the contract each (HYPER-38).
+    // `closed(tool)`: the reason why the place takes no session of the tool, or null.
+    async states(policy, closed = () => null) {
+      const fresh = kept && clock() - kept.at < MODELS.keepMs ? kept.catalog : null
+      const { tools } = fresh ?? await list().catch(() => ({ tools: [] }))
+      const entries = accounts()
+      async function reasonOf(tool) {
+        const barred = closed(tool)
+        if (barred) return barred
+        const known = tools.find(entry => entry.tool === tool)
+        const labels = allowedLabels(policy, tool, entries)
+        const allowed = policy.tools.includes(tool) && labels.length > 0
+        if (known?.installed) {
+          if (!allowed) return 'not-allowed'
+          const profiles = known.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: known.loggedIn }]
+          if (profiles.some(({ label, loggedIn }) => labels.includes(label) && loggedIn !== false)) return null
+        }
+        // The owner can have installed it or signed in since. Only this tool is asked.
+        if (allowed) {
+          const signedIn = await Promise.all(labels.map(label => signIn(tool, label).catch(() => null)))
+          if (signedIn.includes(true)) return null
+        }
+        return known?.installed ? 'signed-out' : 'not-installed'
+      }
+      return Promise.all(AGENT_TOOLS.map(async tool => {
+        const reason = await reasonOf(tool)
+        return { tool, available: !reason, reason }
+      }))
+    },
+  }
+}
 
 const nullOrText = value => value === null || typeof value === 'string'
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
