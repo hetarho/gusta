@@ -342,10 +342,17 @@
       "branch": "gusta-session-start-chatux-648df014",
       "head": "f2fc871bcaf8ec7f336705335d2c51d4981f2145",
       "land": "main",
-      "status": "ready",
-      "at": "2026-12-24T05:25:17.534Z",
+      "status": "landed",
+      "at": "2026-12-24T05:42:48.246Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "landed": "0ce8afefac77ebd2b109d2e38cbbbc00e8561983",
+      "reconciled": {
+        "at": "2026-12-24T05:42:48.246Z",
+        "from": "ready",
+        "reason": "head-in-land",
+        "verified": false
+      }
     },
     "d8b88dc86483d056c85d409b": {
       "id": "d8b88dc86483d056c85d409b",
