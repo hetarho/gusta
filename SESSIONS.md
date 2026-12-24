@@ -265,6 +265,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-4: Cleanup removed the worktree of a landed session (taskid) while the loop of another session still ran its CLI from there, and that loop could not start a unit. Recommendation: skip a worktree that a live loop runs its CLI from and name that loop. Alternative: the loop runs from its own copy of the CLI.
 - 261224 decided T204: The acceptance names regression files omitted from touches: update only those named test files and record the scope mismatch (alt: leave obsolete freeze expectations for a separate task).
 - 261224 decided T204: Who runs the real Git and batch regressions? The shared final gate runs them with all original scenarios retained (alt: run integration or the batch in this unit, contrary to the unit contract).
+- 261224 decided HYPER-2 T254: 넘겨받은 요청은 방의 어느 대화로 가나 → 마지막에 쓴 대화. 그 대화가 일하거나 답을 기다릴 때만 보내지 않는다. 이유: 이어지는 요청이 맥락을 잃지 않고 기존 HYPER-2 규칙이 유지된다 (alt: 넘길 때마다 새 대화 | 일하는 중이면 새 대화)
 
 ## unlanded
 | id | tag | branch | commit | at |
