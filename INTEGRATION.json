@@ -500,8 +500,8 @@
       "branch": "gusta-session-start-drawing-7e11575d",
       "head": "fc2498e7566121427becf0dcd060803c7f6fd39b",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T07:52:45.234Z",
+      "status": "ready",
+      "at": "2026-12-24T07:52:51.163Z",
       "agentChecks": [],
       "verificationCommands": []
     },
