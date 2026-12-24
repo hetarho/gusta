@@ -6,6 +6,9 @@ import { machines, fixture, git } from './helpers/vibe-fixture.mjs'
 import { vibeSession } from '../src/vibe.mjs'
 import { vibePlanPush } from '../src/vibe-plan.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
+import { openClosing } from '../src/integration-closing.mjs'
+import { openIntegrationBranch } from '../src/integration-branch.mjs'
+import { runRemote } from '../src/session-publish.mjs'
 
 async function remoteProject(t, { plan = 'delivery', remoteLand = true } = {}) {
   const context = await machines(t)
@@ -20,8 +23,37 @@ async function remoteProject(t, { plan = 'delivery', remoteLand = true } = {}) {
   await git(context.b, 'switch', '-qc', 'implementation-work')
   await writeFile(path.join(context.b, 'feature.js'), 'export const feature = true\n')
   await git(context.b, 'add', 'feature.js'); await git(context.b, 'commit', '-qm', 'implementation contribution')
-  const authority = await openIntegration(await vibeSession({ targetRoot: context.b }))
-  return { ...context, base, authority }
+  const session = await vibeSession({ targetRoot: context.b })
+  // How the remote answered each write of the shared integration record from this session.
+  const writes = []
+  const injected = { remote: async (args) => {
+    const write = args[0] === 'push' && args.some((arg) => arg.endsWith(':refs/heads/session-ledger-integration'))
+    try {
+      const output = await runRemote(session, args)
+      if (write) writes.push('accepted')
+      return output
+    } catch (error) {
+      if (write) writes.push('rejected')
+      throw error
+    }
+  } }
+  const authority = await openIntegration(session, injected)
+  // The session's work is merged into the integration branch, so a closing has something to close.
+  let merged = null
+  if (remoteLand) {
+    await openIntegrationBranch(session)
+    await git(context.b, 'push', '-q', 'origin', 'HEAD:refs/heads/delivery-next')
+    merged = await git(context.b, 'rev-parse', 'HEAD')
+  }
+  return { ...context, base, merged, writes, authority, closing: openClosing(session, authority, injected) }
+}
+
+// The last session of the integration branch ends and gets the gate of its closing.
+async function close(closing) {
+  const ended = await closing.endMerged({ tag: 'worker01' })
+  assert.equal(ended.ok, true, JSON.stringify(ended))
+  assert.ok(ended.value.gate, JSON.stringify(ended.value))
+  return ended.value.gate
 }
 
 async function addPlanning(root, id = 'T003') {
@@ -49,27 +81,25 @@ async function blockPush(root, temporary, name, ref) {
 }
 
 for (const phase of ['preparing', 'checking', 'waiting-agent', 'verified', 'failed']) test(`planning publishes during ${phase} without changing the gate`, async (t) => {
-  const { a, b, remote, authority } = await remoteProject(t)
-  await authority.ready({ tag: 'worker01' })
-  const claimed = await authority.claim({ tag: 'worker01' })
-  assert.equal(claimed.ok, true)
+  const { a, b, remote, merged, authority, closing } = await remoteProject(t)
+  await close(closing)
   const candidate = phase === 'preparing' ? null : await git(b, 'rev-parse', 'HEAD')
   const checks = phase === 'failed' ? [{ ok: false }] : [{ ok: true }]
   const agentChecks = phase === 'waiting-agent' ? [{ id: 'view', scenario: 'Inspect view', steps: ['Inspect'], expected: 'Visible', status: 'not-run', reason: 'Awaiting observer' }] : []
   await authority.transaction((state) => { Object.assign(state.gate, { phase, candidate, checks, agentChecks }); return {} })
   const before = (await authority.read()).state.gate
   assert.equal(before.phase, phase)
+  assert.deepEqual(before.closing, { branch: 'delivery-next', tip: merged })
   const planning = await addPlanning(a)
   const result = await vibePlanPush({ targetRoot: a })
   assert.deepEqual([result.ok, result.published, result.pushed], [true, planning, planning], JSON.stringify(result))
   assert.equal(await git(remote, 'rev-parse', 'delivery'), planning)
   const after = (await authority.read()).state.gate
-  assert.deepEqual([after.token, after.phase, after.candidate], [before.token, before.phase, before.candidate])
+  assert.deepEqual([after.token, after.phase, after.candidate, after.closing], [before.token, before.phase, before.candidate, before.closing])
 })
 
-test('planning publication racing a remote gate claim preserves both outcomes', async (t) => {
-  const { a, temporary, remote, base, authority } = await remoteProject(t)
-  await authority.ready({ tag: 'worker01' })
+test('planning publication racing a closing preserves both outcomes', async (t) => {
+  const { a, temporary, remote, base, authority, closing } = await remoteProject(t)
   const planning = await addPlanning(a)
   const { entered, release } = await blockPush(a, temporary, 'planning', 'refs/heads/delivery')
   let settled = false
@@ -77,8 +107,7 @@ test('planning publication racing a remote gate claim preserves both outcomes', 
   try {
     await waitForFile(entered, () => settled)
     assert.equal(await readFile(entered, 'utf8').catch(() => ''), 'ready')
-    const claimed = await authority.claim({ tag: 'worker01' })
-    assert.equal(claimed.ok, true)
+    await close(closing)
   } finally { await writeFile(release, 'continue') }
   const outcome = await publishing
   if (outcome.error) throw outcome.error
@@ -88,13 +117,14 @@ test('planning publication racing a remote gate claim preserves both outcomes', 
   assert.equal((await authority.read()).state.gate.base, base)
 })
 
-test('a claim racing a winning planning publication reports the moved base and succeeds on retry', async (t) => {
-  const { a, b, temporary, remote, authority } = await remoteProject(t)
-  await authority.ready({ tag: 'worker01' })
+test('a closing racing a winning planning publication loses its write and succeeds on retry from the moved base', async (t) => {
+  const { a, b, temporary, remote, merged, writes, authority, closing } = await remoteProject(t)
+  await authority.register({ tag: 'worker01' })
+  writes.length = 0
   const planning = await addPlanning(a)
   const { entered, release } = await blockPush(b, temporary, 'claim', 'refs/heads/session-ledger-integration')
   let settled = false
-  const claiming = authority.claim({ tag: 'worker01' }).then((result) => ({ result }), (error) => ({ error })).finally(() => { settled = true })
+  const claiming = closing.closeNow({ tag: 'worker01' }).then((result) => ({ result }), (error) => ({ error })).finally(() => { settled = true })
   try {
     await waitForFile(entered, () => settled)
     assert.equal(await readFile(entered, 'utf8').catch(() => ''), 'ready')
@@ -103,28 +133,25 @@ test('a claim racing a winning planning publication reports the moved base and s
   } finally { await writeFile(release, 'continue') }
   const outcome = await claiming
   if (outcome.error) throw outcome.error
-  assert.equal(outcome.result.reason, 'land-base-moved', JSON.stringify(outcome.result))
-  const retried = await authority.claim({ tag: 'worker01' })
-  assert.equal(retried.ok, true, JSON.stringify(retried))
-  assert.deepEqual([retried.value.gate.base, await git(remote, 'rev-parse', 'delivery')], [planning, planning])
+  assert.equal(outcome.result.ok, true, JSON.stringify(outcome.result))
+  assert.deepEqual(writes, ['rejected', 'accepted'])
+  const { gate } = outcome.result.value
+  assert.deepEqual([gate.base, gate.closing.tip, gate.cohort.map((entry) => entry.tag), await git(remote, 'rev-parse', 'delivery')], [planning, merged, ['worker01'], planning])
 })
 
 test('a successful planning publication becomes the next gate base and keeps its spec-only receipt', async (t) => {
-  const { a, remote, authority } = await remoteProject(t)
+  const { a, remote, closing } = await remoteProject(t)
   const planning = await addPlanning(a)
   const result = await vibePlanPush({ targetRoot: a })
   assert.deepEqual([result.ok, result.remote, result.published, result.pushed], [true, true, planning, planning])
   assert.equal(await git(remote, 'rev-parse', 'delivery'), planning)
-  await authority.ready({ tag: 'worker01' })
-  const claimed = await authority.claim({ tag: 'worker01' })
-  assert.equal(claimed.ok, true)
-  assert.equal(claimed.value.gate.base, planning)
+  assert.equal((await close(closing)).base, planning)
   assert.deepEqual(await vibePlanPush({ targetRoot: a }), { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan: 'delivery' })
 })
 
 test('a distinct plan branch keeps its canonical flow while land is frozen', async (t) => {
-  const { a, remote, base, authority } = await remoteProject(t, { plan: 'planning' })
-  await authority.ready({ tag: 'worker01' }); await authority.claim({ tag: 'worker01' })
+  const { a, remote, base, closing } = await remoteProject(t, { plan: 'planning' })
+  await close(closing)
   const planning = await addPlanning(a)
   const result = await vibePlanPush({ targetRoot: a })
   assert.equal(result.ok, true)
@@ -163,9 +190,8 @@ test('a dirty local land preserves user files, releases its reservation and can 
 })
 
 test('planning publishes during failure and moves an expired gate to history', async (t) => {
-  const { a, remote, authority } = await remoteProject(t)
-  await authority.ready({ tag: 'worker01' })
-  const claimed = await authority.claim({ tag: 'worker01' })
+  const { a, remote, authority, closing } = await remoteProject(t)
+  const gate = await close(closing)
   await authority.transaction((state) => { Object.assign(state.gate, { phase: 'failed', deadline: new Date(Date.now() + 3600000).toISOString() }); return {} })
   const first = await addPlanning(a)
   assert.deepEqual([(await vibePlanPush({ targetRoot: a })).ok, await git(remote, 'rev-parse', 'delivery')], [true, first])
@@ -176,7 +202,7 @@ test('planning publishes during failure and moves an expired gate to history', a
   assert.equal(await git(remote, 'rev-parse', 'delivery'), planning)
   const state = (await authority.read()).state
   assert.equal(state.gate, null)
-  assert.deepEqual([state.history[0].token, state.history[0].phase, state.history[0].from], [claimed.value.gate.token, 'expired', 'failed'])
+  assert.deepEqual([state.history[0].token, state.history[0].phase, state.history[0].from], [gate.token, 'expired', 'failed'])
 })
 
 test('the publication boundary refuses a range containing a reverted code change', async (t) => {

@@ -64,7 +64,7 @@ gusta-registered: true
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
-| T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
+| T317 | Preserve planning publication races on the closing path | ARCH | T246 | doing@261224.gateflow |
 | T318 | Remove the cohort path from finish | ARCH | T317 | todo |
 | T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
 | T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
