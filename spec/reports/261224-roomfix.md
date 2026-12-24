@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - task T277: completed · claude[default]/opus@medium (f17b33cc52c3)
 - task T279: completed · claude[default]/opus@high (f1ddf6cddc7f)
+- task T280: completed · claude[default]/opus@high (1a971930c9bb)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -236,10 +237,12 @@ gusta-kind: report
 - 261224 parked HYPER-38: T200 반영 뒤 소유자 확인: Android 휴대폰에서 제목 아래 줄이 엄지로 눌리는지, 머리줄이 버튼들 옆에 잘 들어가는지, 모델을 바꾼 다음 메시지에 그 모델이 대화를 알고 답하는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 parked T250: T250: review findings remain after 2 fix rounds (P1 src/conversations.mjs:100); decide how to proceed
 - 261224 parked T220: T220: review findings remain after 2 fix rounds (P2 T274 · src/git-merge.mjs:96–97, 156–167 / src/work-groups.mjs:402); decide how to proceed
+- 261224 parked T277: T277: review findings remain after 2 fix rounds (P2 T280 — 1a971930c9bbe12ed49fe66b4e6204a6bc59cdda); decide how to proceed
 
 ## checks
 - review T277 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T279
 - review T279 (unit 2): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T280
+- review T280 (unit 3): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 
 ## next
 - loop stopped: host-lost
