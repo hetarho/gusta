@@ -25,6 +25,7 @@ import {
 import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
 } from '../features/attach/image';
+import { createPushControl, readPushState, type PushPort } from '../features/push/push';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import {
   EXTERNAL_YAMMY, readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
@@ -231,8 +232,10 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
 }
 
 export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>,
-  { prepare = prepareImage, clock = Date.now, page = globalThis.document }: {
+  { prepare = prepareImage, clock = Date.now, page = globalThis.document, push }: {
     prepare?: ImagePreparer; clock?: () => number;
+    /** Absent in a browser that cannot show pushed notifications. */
+    push?: PushPort;
     /** Where the owner's pointer and key events arrive. */
     page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   } = {}) {
@@ -277,6 +280,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let lastRequest = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let touchedAt = -Infinity;
+  const pushControl = push && createPushControl(push, {
+    load: () => ask(() => transport.get(routes.push.path), readPushState),
+    save: (body) => ask(() => transport.post(routes.subscribePush.path, body)),
+    remove: () => ask(() => transport.del(routes.unsubscribePush.path)),
+  }, () => state.lang);
 
   // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
   function keep(key: string, value: string) {
@@ -823,6 +831,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     chosen = lang;
     keep(LANGUAGE_KEY, lang);
     set({ lang });
+    if (!state.external && !state.dev) void pushControl?.resend();
     // Only streams that have an engine: telling another room would open one.
     for (const stream of new Set([...told.keys(), ...[...opened].filter((stream) => state.conversations[stream])])) void tell(stream);
   }
@@ -1288,6 +1297,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade,
+    push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     // The stream empties the lobby or the room, not this device, so a second device follows.
     newLobbyConversation: () => ask(() => transport.post(routes.newLobbyConversation.path, {})),

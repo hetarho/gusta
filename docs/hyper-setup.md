@@ -64,6 +64,17 @@ Do only the steps it shows as yours:
 
 Put the phone on the same private network, open the HTTPS address shown with the code and enter the code. It works once, for 10 minutes. A paired device can show a code for another one in Settings. On the server, `gusta hyper pair` prints a new code, `gusta hyper devices` lists devices and `gusta hyper devices revoke <id>` removes one.
 
+## Notifications
+
+A paired device can show a notification when a project needs you or work ends, also while the client is closed. It is off until you turn it on, on each device for itself:
+
+1. On that device, open the client over HTTPS. On a phone, install it to the home screen if you want the notification to open the installed app.
+2. In Settings, under Notifications, press **Turn on** and allow notifications when the browser asks. **Turn off** in the same place ends them for that device alone.
+
+A notification is sent when a room asks you a question or offers option buttons, when a project asks for administrator rights, when a run ends and when a turn fails. It shows the project's name and which of these happened, in the client's language on that device, never the question, the answer or other text of the project. Pressing it opens the room. A device whose client is in the foreground shows none. The lobby's notices stay the record.
+
+The message passes the push service of the browser's vendor, for Chrome Google's `fcm.googleapis.com`. It sees the device's address there, the time and the size, never the content. The server needs outbound HTTPS to it, and the control plane stays closed to the internet. dev and the external page send no notifications. Revoking a device ends them.
+
 ## Two planes
 
 The server has two planes. The control plane accepts only paired devices and reaches your phone over your private network. The preview plane is separate and serves previews only.
@@ -300,6 +311,17 @@ gusta hyper
 ### 휴대폰 연결하기
 
 휴대폰을 같은 사설망에 두고, 코드와 함께 나온 HTTPS 주소를 열어 코드를 입력합니다. 코드는 10분 동안 한 번만 쓸 수 있습니다. 연결된 기기의 설정에서 다른 기기용 코드를 낼 수 있습니다. 서버에서는 `gusta hyper pair`로 새 코드를 출력하고, `gusta hyper devices`로 기기를 보고, `gusta hyper devices revoke <id>`로 해제합니다.
+
+### 알림
+
+연결된 기기는 프로젝트가 당신을 찾거나 맡긴 일이 끝날 때, 클라이언트를 닫아 둔 상태에서도 알림을 띄울 수 있습니다. 기본은 꺼짐이며 기기마다 따로 켭니다.
+
+1. 그 기기에서 클라이언트를 HTTPS로 엽니다. 휴대폰에서 알림이 설치한 앱을 열게 하려면 홈 화면에 설치합니다.
+2. 설정의 기기 알림에서 **켜기**를 누르고 브라우저가 물으면 알림을 허용합니다. 같은 곳의 **끄기**는 그 기기의 알림만 끕니다.
+
+방이 질문하거나 선택지 버튼을 내놓을 때, 프로젝트가 관리자 권한을 요청할 때, 실행이 끝날 때, 턴이 실패할 때 알림을 보냅니다. 알림에는 프로젝트 이름과 어떤 일인지만 그 기기의 클라이언트 언어로 나오며, 질문·답변 등 프로젝트의 글은 나오지 않습니다. 누르면 그 방이 열립니다. 클라이언트가 화면에 떠 있는 기기에는 띄우지 않습니다. 기록은 로비의 알림에 남습니다.
+
+메시지는 브라우저 제조사의 푸시 서비스를 거칩니다. Chrome은 Google의 `fcm.googleapis.com`입니다. 그 서비스는 거기에 등록된 기기 주소, 시각, 크기를 보며 내용은 보지 못합니다. 서버는 그곳으로 나가는 HTTPS가 필요하고, 제어 평면은 인터넷에 열지 않습니다. dev와 외부 페이지는 알림을 보내지 않습니다. 기기를 해제하면 알림도 끝납니다.
 
 ### 두 평면
 
