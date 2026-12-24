@@ -286,6 +286,7 @@ gusta-kind: sessions
 - 261224 suggest T255: T255: 작업 공간의 대화에서 /gusta-yammy는 설정을 조정자 폴더에서 읽는다(src/tui-coordinator.mjs yammyPlan). HYPER-41은 설정을 프로젝트 폴더의 것으로 정하므로 T255가 그 파일을 고칠 때 project를 넘겨 읽게 한다.
 - 261224 parked T220: T220: review findings remain after 2 fix rounds (P2 T274 · src/git-merge.mjs:96–97, 156–167 / src/work-groups.mjs:402); decide how to proceed
 - 261224 decided T276: 취향 폴더 0700 확인 범위 → 선택: replace()의 비공개 모드는 그대로 두고 파일 0600만 테스트. 대안: 런타임·전역 폴더를 0700으로 강제. 이유: 잠금이 폴더를 먼저 만들어 이전 코드에서도 umask를 따르며(0027에서 0750), 공유 런타임 폴더를 좁히면 서버의 group 읽기가 깨질 수 있다
+- 261224 suggest T280: 리뷰어가 샌드박스 실패로 커밋을 읽지 못해도 changes_requested와 P2로 답해 loop가 고칠 것 없는 수리 태스크를 만든다(T277 → T279 → T280). 리뷰 결과에 검토 못 함을 뜻하는 값을 두고 src/vibe-loop.mjs가 이를 not-run으로 기록하게 하자. 대안: 그때 다른 도구로 한 번 더 리뷰한다. T277과 T279는 아직 다른 도구의 리뷰를 받지 못했다
 
 ## unlanded
 | id | tag | branch | commit | at |
