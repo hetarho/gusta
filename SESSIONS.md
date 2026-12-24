@@ -209,6 +209,7 @@ gusta-kind: sessions
 - 261224 decided ARCH-13: 바로 전달된 메시지의 표시 → 전달함, 세션이 읽으면 읽음. 철회 불가, 읽기 전에 턴이 멈추면 대기로 돌아감 (alt: 표시 없음 | 전달 전 유예 시간)
 - 261224 decided ARCH-13: /gusta-yammy 턴 중 메시지 → 지금처럼 대기, 턴이 끝난 뒤 실행 중에는 지금처럼 바로 새 턴 (alt: Yammy 턴에도 바로 전달)
 - 261224 parked HYPER-6: 미리보기 serve 명령이 127.0.0.1 밖(0.0.0.0 등)에 바인드하면 start가 거절할지 경고할지는 보안 정책이라 소유자 결정이 필요. 지금은 안내 문장만 넣음. 추천: 거절
+- 261224 suggest ARCH-23 HYPER-10: 방의 마지막 답에 선택 버튼이 있으면 방 목록에서 답이 필요한 방으로 올리기. 지금은 방 상태를 바꾸지 않음
 
 ## log
 - 261224 gusta-update-ssot ARCH HYPER start
