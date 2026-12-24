@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fixture, git, machines, execute } from './helpers/vibe-fixture.mjs'
 import { finalizeIntegration, vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
-import { vibeSession, vibeBeat, vibePush } from '../src/vibe.mjs'
+import { vibeSession, vibeBeat, vibePush, vibeStatus } from '../src/vibe.mjs'
 import { vibePlanPush } from '../src/vibe-plan.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
 import { validateAgentAcceptance } from '../src/agent-acceptance.mjs'
@@ -1117,6 +1117,20 @@ test('push false: the landing moves land on this device alone, the integration b
   assert.deepEqual([await git(root, 'rev-parse', 'delivery'), await onRemote('delivery'), await runs()], [landed.landed, published, 'B'])
   assert.deepEqual([await holds(root, landed.landed, planning), await holds(root, landed.landed, landed.gate.candidate)], [true, true])
   assert.deepEqual([await onRemote(NEXT), await shows(NEXT, 'spec/notes/next.md'), await git(session.root, 'rev-parse', 'HEAD')], [landed.landed, 'spec/notes/next.md', landed.landed])
+})
+
+test('push false: the command status offers for merged work nobody closes lands it', async (t) => {
+  const { root, runs, onRemote } = await counted(await project(t), '- push: false\n'), published = await onRemote('delivery')
+  const session = await opened(root, 'gone0001'), work = await commitIn(session.root, 'work.txt')
+  assert.equal((await vibeIntegration({ targetRoot: session.root, tag: 'gone0001', step: 'merge' })).ok, true)
+  await vibeBeat({ targetRoot: session.root, tag: 'gone0001', end: true })
+  const [{ kind, commands }] = (await vibeStatus({ targetRoot: root })).attention
+  assert.equal(kind, 'merged-not-landed')
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), words = commands[0].split('#')[0].trim().split(' ')
+  const landed = JSON.parse((await execute(process.execPath, [cli, ...words, '--json'], { cwd: root }).catch((error) => error)).stdout)
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual([await git(root, 'rev-parse', 'delivery'), await holds(root, 'delivery', work), await onRemote('delivery'), await runs()], [landed.landed, true, published, 'B'])
+  assert.equal((await vibeStatus({ targetRoot: root })).attention, undefined)
 })
 
 for (const live of [true, false]) test(`work merged during the check ${live ? 'waits for the session that still works' : 'is closed by the same session when nobody works'}`, async (t) => {

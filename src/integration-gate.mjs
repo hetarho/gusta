@@ -156,6 +156,11 @@ function parse(text) {
 
 export const onlyParticipant = (gate, participant) => gate.cohort.length === 1 && gate.cohort[0].id === participant.id && gate.cohort[0].head === participant.head
 
+// push: false with a remote, without pull requests: a landing advances this clone's land alone.
+const landsLocally = ({ remote, branches }) => Boolean(remote) && !branches.push && branches.via !== 'pr'
+// The finish that closes the merged work here. Without --no-push a local landing stops at waiting-publication.
+export const finishCommand = (context) => `vibe integration finish${landsLocally(context) ? ' --no-push' : ''}`
+
 export async function openIntegration(context, injected = {}) {
   if (context.yammy) fail('Yammy 후보는 공동 통합에 제출하지 않습니다. 사용자가 고른 뒤 vibe yammy pick으로 분리하세요.')
   const root = context.root, git = injected.git ?? runGit, input = injected.gitInput ?? runInput
@@ -245,7 +250,7 @@ export async function openIntegration(context, injected = {}) {
   // A gate's base is the land it advances (tip). push: false with a remote advances this clone's
   // land branch, which may hold landings the remote lacks; what the remote land gained meanwhile (a
   // planning push) joins the candidate as upstream. Otherwise: the remote (or only) land.
-  const localLanding = shared && !context.branches.push && context.branches.via !== 'pr'
+  const localLanding = landsLocally(context)
   const landBase = async (land) => {
     const published = await remoteLand(land)
     if (shared && published && !await sha(published)) await remoteGit(['fetch', '--quiet', '--no-tags', remote, `refs/heads/${land}`])
@@ -319,7 +324,7 @@ export async function openIntegration(context, injected = {}) {
   const own = (state, token) => {
     if (!state.gate || state.gate.token !== token) {
       const taken = [state.gate, ...state.history].some((entry) => entry && (entry.token === token && entry.reason === NO_SIGNAL || entry.adopted?.some((former) => former.token === token)))
-      return wait('integration-owner-changed', { automaticRecheck: false, ...(taken ? { nextAction: `This closing gave no signal for ${STALE_MINUTES} minutes and another one took it over, so nothing of it counts any more. The merged work is still on the integration branch: vibe integration finish closes what land lacks.` } : {}) })
+      return wait('integration-owner-changed', { automaticRecheck: false, ...(taken ? { nextAction: `This closing gave no signal for ${STALE_MINUTES} minutes and another one took it over, so nothing of it counts any more. The merged work is still on the integration branch: ${finishCommand(context)} closes what land lacks.` } : {}) })
     }
     return state.gate
   }
@@ -1012,8 +1017,8 @@ export async function openIntegration(context, injected = {}) {
 // What a person must do about the shared gate, first in every status: a gate waiting on acceptance
 // nobody is running, a failed gate, and sessions held out after an unobserved deadline. Each item
 // carries the commands to paste; nothing here is inferred from elapsed time except overdue.
-// merged: mergedWork's answer. When nobody closes it, the owner does.
-export function integrationAttention(state, { now = Date.now(), merged = null } = {}) {
+// merged: mergedWork's answer. When nobody closes it, the owner does, with finish (finishCommand).
+export function integrationAttention(state, { now = Date.now(), merged = null, finish = 'vibe integration finish' } = {}) {
   const items = [], gate = state?.gate ?? null
   const overdue = (entry) => Boolean(entry.deadline && Date.parse(entry.deadline) <= now)
   if (gate?.phase === 'waiting-agent') {
@@ -1035,7 +1040,7 @@ export function integrationAttention(state, { now = Date.now(), merged = null } 
   }
   if (merged && !merged.sessions.length && !merged.closing) {
     const { branch, tasks, commits, since } = merged
-    items.push({ kind: 'merged-not-landed', branch, tasks, commits, since, commands: ['vibe integration finish    # nobody works on it: checks this work and lands it'] })
+    items.push({ kind: 'merged-not-landed', branch, tasks, commits, since, commands: [`${finish}    # nobody works on it: checks this work and lands it`] })
   }
   for (const entry of Object.values(state?.participants ?? {})) {
     if (!entry.hold || terminal.has(entry.status)) continue

@@ -28,7 +28,7 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
-import { openIntegration, integrationAttention } from './integration-gate.mjs'
+import { openIntegration, integrationAttention, finishCommand } from './integration-gate.mjs'
 import { mergedWork } from './integration-closing.mjs'
 import { openIntegrationBranch, outsideIntegration } from './integration-branch.mjs'
 import { unpublishedPlanning } from './vibe-plan.mjs'
@@ -643,7 +643,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     try { await git(root, ['fetch', '--quiet', context.remote]) } catch (error) { fetchError = (error.stderr || error.message).trim() }
   }
   const merged = shared?.ok ? await mergedWork(context, shared.state).catch(() => null) : null
-  const attention = shared?.ok ? integrationAttention(shared.state, { merged }) : []
+  const attention = shared?.ok ? integrationAttention(shared.state, { merged, finish: finishCommand(context) }) : []
   const result = { schemaVersion: 1, ...(attention.length ? { attention } : {}), tag: options.tag ?? null, cfg: { level: cfg.get('level') ?? null, lang: cfg.get('lang') ?? null },
     settings: { 'ab-mode': settings.values['ab-mode'], land: settings.values.land, landVia: settings.values['land-via'], push: settings.values.push, sessionPush: context?.branches.sessionPush, ...(settings.values['usage-measurement'] ? { 'usage-measurement': true } : {}), deploy: settings.values.deploy, plan: settings.values.plan, version: settings.values.version, unset: settings.unset, ...(settings.legacy.length ? { legacy: settings.legacy } : {}) },
     ...(settings.values.observe ? { observe: OBSERVE_HINT } : {}) }

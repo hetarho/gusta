@@ -457,3 +457,12 @@ test('with push false, what another device landed is not closed again here', asy
   const newer = await merge(b, 'two.txt')
   assert.equal((await two.closing.endMerged({ tag: 'two' })).value.gate.closing.tip, newer)
 })
+
+test('with push false, a closing taken over is told the finish that lands here', async (t) => {
+  const { a, b } = await project(t, { push: false }), one = await session(a, 'one', { at: ago(STALE_MINUTES) })
+  await merge(a, 'one.txt')
+  const { gate } = (await one.closing.endMerged({ tag: 'one' })).value, two = await session(b, 'two')
+  await merge(b, 'two.txt')
+  assert.notEqual((await two.closing.endMerged({ tag: 'two' })).value.gate.token, gate.token)
+  assert.match((await one.store.candidate(gate.token)).nextAction, /another one took it over.*vibe integration finish --no-push closes/)
+})

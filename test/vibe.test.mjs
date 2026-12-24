@@ -701,7 +701,7 @@ for (const push of [true, false]) test(`status shows the merged work land lacks,
   const idle = await elsewhere()
   assert.equal(Object.keys(idle)[1], 'attention')
   assert.deepEqual(idle.attention.map(({ kind, branch, tasks, commits, since }) => ({ kind, branch, tasks, commits, since })), [{ kind: 'merged-not-landed', branch: 'main-next', tasks: 1, commits: 2, since }])
-  assert.match(idle.attention[0].commands[0], /^vibe integration finish /)
+  assert.match(idle.attention[0].commands[0], push ? /^vibe integration finish {4}#/ : /^vibe integration finish --no-push {4}#/)
   assert.deepEqual((await elsewhere({ section: 'route' })).attention, idle.attention)
   // A closing that runs is named instead, until its session is quiet.
   const { gate } = (await closing.closeNow({ tag: 'one' })).value
