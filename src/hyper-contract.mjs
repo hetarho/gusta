@@ -146,6 +146,24 @@ import { fileURLToPath } from 'node:url'
  *
  * A refused read answers 424 with `reason`, one of CONTRACT.progressRefusals.
  *
+ * @typedef {object} SettingList the answer of `GET` and `POST` on `/api/rooms/:id/settings` and `/api/settings` (HYPER-44)
+ * @property {SettingRow[]} settings every key of the registry
+ * @property {string[]} errors what is wrong in the files. Such a key shows the value it falls back to.
+ * @typedef {object} SettingRow
+ * @property {string} key
+ * @property {string} group one of CONTRACT.settingGroups
+ * @property {string} kind one of CONTRACT.settingKinds
+ * @property {string[] | null} values of a choice
+ * @property {string | boolean} value the effective one. A boolean stands for the choice of the same name.
+ * @property {boolean} own the place that was asked, the project or the settings for every project, has a value of its own
+ * @property {string | boolean} inherited what holds without an own value: for a project the value for every project, else the default
+ * @property {string | null} confirm what a change allows or publishes, when it needs the owner's yes
+ * @property {boolean} lobbyOnly in a project: a setting of the server, which only the lobby changes
+ * @property {string} note the registry's own line, in English
+ *
+ * The `POST` takes `{key, value, confirmed?: true}`; `value` null removes the own value. A refusal carries `reason`, one of
+ * CONTRACT.settingRefusals: `value` (400), `confirm`, `sheet` and `lobby-only` (409), `failed` (424). Its `error` is for the owner.
+ *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
  * @property {(id: string) => Promise<void>} close
@@ -223,6 +241,7 @@ export const SERVICES = {
   accounts: './hyper-accounts-view.mjs',
   rights: './hyper-rights.mjs',
   progress: './hyper-progress.mjs',
+  settings: './hyper-settings.mjs',
   external: './hyper-external.mjs',
   externalHost: './hyper-external-host.mjs',
   domain: './hyper-domain.mjs',

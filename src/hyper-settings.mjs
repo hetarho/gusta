@@ -1,0 +1,149 @@
+// Every GUSTA setting for the web client, of one project or of every project (HYPER-44). No model and no session: a saved
+// value holds from the next session on.
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { CONTRACT } from './hyper-contract.mjs'
+import { validateHyperPorts } from './hyper-dev.mjs'
+import { projectAccess } from './hyper-users.mjs'
+import { effectiveSettings, parseSettings, projectSettingsEdit, readGlobalSettings, SETTINGS, SETTINGS_FILE, vibeSettings } from './settings.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
+
+const REASON_CHARS = 300
+// These have a sheet of their own (ARCH-9).
+const SHEETS = ['agents', 'yammy-level']
+
+const refuse = (statusCode, message, reason) => Object.assign(new Error(message), { statusCode, ...(reason && { data: { reason } }) })
+const forServer = key => SETTINGS[key].group === 'server'
+
+// A key that takes free input beside its named values is a text.
+export function kindOf(key) {
+  const { values } = SETTINGS[key]
+  if (SHEETS.includes(key)) return { kind: 'sheet', values: null }
+  if (values === 'true|false') return { kind: 'switch', values: null }
+  return values.includes('|') && !values.includes('<') ? { kind: 'choice', values: values.split('|') } : { kind: 'text', values: null }
+}
+
+// Runs as the project user when there is one.
+export async function readProjectFiles(root) {
+  const read = file => readFile(path.join(root, file), 'utf8').catch(error => { if (error.code === 'ENOENT') return null; throw error })
+  const [text, state] = await Promise.all([read(SETTINGS_FILE), read('spec/STATE.md')])
+  return { text, state }
+}
+
+// Pure. `global` is the text of the settings for every project. Without `project`, its files, the rows are those settings.
+export function settingRows({ global, project }, t) {
+  const every = effectiveSettings(global), { settings, errors } = project ? effectiveSettings(project.text, project.state, global) : every
+  return {
+    settings: settings.map(({ key, value, source, note }, index) => {
+      const lobbyOnly = Boolean(project) && forServer(key), { kind, values } = kindOf(key)
+      const inherited = project ? every.settings[index].value : SETTINGS[key].default
+      return { key, group: SETTINGS[key].group, kind, values, value: lobbyOnly ? inherited : value, own: !lobbyOnly && ['file', 'legacy-cfg'].includes(source),
+        inherited, confirm: SETTINGS[key].confirm ? t(...SETTINGS[key].confirm) : null, lobbyOnly, note }
+    }),
+    errors,
+  }
+}
+
+// Pure: the change of `key` as vibeSettings takes it. Throws the registry's reason when the files would not hold the value.
+function planChange({ key, value }, { text, state = null, global = null }) {
+  const change = value === null
+    // An interpretation without its policy would be left behind.
+    ? { set: [], unset: key === 'agents' ? ['agents', 'agents-route'] : [key] }
+    : { set: [`${key}=${value}`], unset: [] }
+  let next
+  try { next = projectSettingsEdit(text, change).text } catch (error) { throw refuse(400, error.message, 'value') }
+  const before = effectiveSettings(text, state, global), after = effectiveSettings(next, state, global)
+  const added = after.errors.filter(error => !before.errors.includes(error))
+  const row = after.settings.find(entry => entry.key === key)
+  // What the file reads back: a line that is there twice is not edited, and a `#` would cut the value.
+  const holds = value === null ? !['file', 'legacy-cfg'].includes(row.source) : String(parseSettings(next ?? '').values[key]) === String(value).trim()
+  if (added.length || !holds) throw refuse(400, (added.length ? added : before.errors).join('\n') || `${key}: ${value ?? '-'} (${SETTINGS[key].values})`, 'value')
+  return { change, values: Object.fromEntries(after.settings.map(entry => [entry.key, entry.value])) }
+}
+
+export function create({ env, services, deps = {} }) {
+  const access = () => (deps.projectAccess ?? projectAccess)({ env })
+  const words = async () => translator(await readUiLanguage())
+  let last = Promise.resolve()
+
+  // Each save reads the file and writes it whole, so two of them never overlap.
+  function inTurn(save) {
+    const next = last.then(save)
+    last = next.catch(() => {})
+    return next
+  }
+
+  async function rootOf(id) {
+    const entry = await services.projects.find(id)
+    if (!entry) throw refuse(404, 'There is no such room.')
+    return entry.root
+  }
+
+  // A file that cannot be read or written is told with its reason.
+  async function files(work) {
+    try { return await work() } catch (error) {
+      throw refuse(424, `The settings could not be read or saved: ${String(error.message).split('\n')[0].slice(0, REASON_CHARS)}`, 'failed')
+    }
+  }
+
+  const readFiles = (users, root) => users ? users.invoke('./hyper-settings.mjs', 'readProjectFiles', root) : readProjectFiles(root)
+  const write = (users, options) => users ? users.invoke('./settings.mjs', 'vibeSettings', options) : vibeSettings(options)
+
+  const list = async root => {
+    const [global, project, t] = await files(async () => Promise.all([readGlobalSettings(), root && readFiles(await access(), root), words()]))
+    return settingRows({ global, project }, t)
+  }
+
+  // Everything that needs no file is decided first. `value` null removes the value of this place.
+  async function check(body, inProject) {
+    const { key, value, confirmed } = body ?? {}, t = await words()
+    if (typeof key !== 'string' || !Object.hasOwn(SETTINGS, key)) throw refuse(400, t('There is no such setting.', '그런 설정은 없습니다.'), 'value')
+    if (value !== null && typeof value !== 'boolean' && (typeof value !== 'string' || /[\x00-\x1f\x7f]/.test(value))) {
+      throw refuse(400, t('The value must be one line of text, or on or off.', '값은 한 줄 글이거나 켬·끔이어야 합니다.'), 'value')
+    }
+    if (inProject && forServer(key)) throw refuse(409, t('This setting belongs to the server. Change it in the lobby.', '서버 전체의 설정입니다. 로비에서 바꾸세요.'), 'lobby-only')
+    if (key === 'agents' && value !== null) throw refuse(409, t('Change the policy in its sheet: the coordinator interprets it first.', '정책은 전용 시트에서 바꾸세요. 조정자가 먼저 해석합니다.'), 'sheet')
+    return { key, value, needsYes: () => { if (SETTINGS[key].confirm && confirmed !== true) throw refuse(409, t(...SETTINGS[key].confirm), 'confirm') } }
+  }
+
+  return {
+    /** @returns {Promise<import('./hyper-contract.mjs').SettingList>} */
+    project: async id => list(await rootOf(id)),
+    /** @returns {Promise<import('./hyper-contract.mjs').SettingList>} */
+    every: () => list(null),
+    async saveProject(id, body) {
+      const root = await rootOf(id), { needsYes, ...asked } = await check(body, true)
+      return inTurn(async () => {
+        const [users, global] = await files(() => Promise.all([access(), readGlobalSettings()]))
+        const { change } = planChange(asked, { ...await files(() => readFiles(users, root)), global })
+        needsYes()
+        await files(() => write(users, { root, ...change }))
+        return list(root)
+      })
+    },
+    async saveEvery(body) {
+      const { needsYes, ...asked } = await check(body, false)
+      return inTurn(async () => {
+        const [users, text] = await files(() => Promise.all([access(), readGlobalSettings()]))
+        const { change, values } = planChange(asked, { text })
+        // The server would not start again.
+        if (forServer(asked.key)) try { validateHyperPorts(values) } catch (error) { throw refuse(400, error.message, 'value') }
+        needsYes()
+        // A project's sessions inherit from the global file of their own user. That one is first: when it fails, nothing
+        // has changed for the server.
+        if (users && !forServer(asked.key)) await files(() => write(users, { global: true, ...change }))
+        await files(() => write(null, { global: true, ...change }))
+        return list(null)
+      })
+    },
+  }
+}
+
+export function routes(context, service) {
+  return [
+    { ...CONTRACT.routes.roomSettings, handler: ({ params }) => service.project(params.id) },
+    { ...CONTRACT.routes.saveRoomSetting, handler: ({ params, body }) => service.saveProject(params.id, body) },
+    { ...CONTRACT.routes.settings, handler: () => service.every() },
+    { ...CONTRACT.routes.saveSetting, handler: ({ body }) => service.saveEvery(body) },
+  ]
+}

@@ -388,3 +388,10 @@ test('GUSTA_SETTINGS_PROJECT: how agents run is read and saved in the project fo
   await vibeSettings({ root: other.root, set: ['agents=claude'] })
   assert.match(await text(other.root), /- agents: claude /)
 })
+
+test('every key has a group, and the keys that widen or publish say so in both languages', () => {
+  for (const [key, { group }] of Object.entries(SETTINGS)) assert.ok(group, key)
+  const confirmed = Object.entries(SETTINGS).filter(([, { confirm }]) => confirm)
+  assert.deepEqual(confirmed.map(([key]) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode'])
+  for (const [key, { confirm }] of confirmed) assert.ok(confirm.length === 2 && confirm.every(Boolean), key)
+})
