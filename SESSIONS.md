@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T18:01Z | - | gusta-session-start-gateflow-79bae76b | 76acaa36c43a | 31bfeac155b0639d35e2e353 |
+| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T18:02Z | T266 | gusta-session-start-gateflow-79bae76b | be231504c6fa | 31bfeac155b0639d35e2e353 |
 | hypsess | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T17:54Z | - | gusta-session-start-hypsess-731b15a1 | 7597b41aec6c | 28a4dbe4b574e504c0885a14 |
 
 ## inbox
