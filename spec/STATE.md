@@ -41,7 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | doing@261224.pushntf |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
 | T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
@@ -79,6 +78,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T181 T184
 - gusta-implement-task T189
-- gusta-implement-task T180
 - gusta-implement-task T201
