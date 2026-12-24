@@ -10,11 +10,7 @@ import type { ChatFrame } from '../../chat/reduce';
 import { conversationServer } from '../../test/conversations';
 
 const ROUTE = '/api/lobby/conversation';
-const BUSY = 'The lobby is answering a message. Start a new conversation when it is done.';
-const QUESTION = 'The new conversation starts empty. Memory and procedures stay, and the earlier conversation is not deleted.';
 const ROOM_ROUTE = '/api/rooms/sample/conversation';
-const ROOM_BUSY = 'The room is working. Start a new conversation when it is done.';
-const ROOM_QUESTION = 'The new conversation starts empty. The earlier conversation is not deleted.';
 const ROOM = { stream: 'room:sample', id: 'sample' };
 
 async function mount({ language = 'en', instance, external, server }: {
@@ -59,13 +55,10 @@ async function mount({ language = 'en', instance, external, server }: {
   const header = () => host.querySelector('.conversation-heading')!;
   const button = () => host.querySelector<HTMLButtonElement>('.conversation-heading button[aria-label="New conversation"]');
   const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
-  const answers = () => [...(dialog()?.querySelectorAll('button') ?? [])];
   const press = (target: HTMLElement) => act(async () => target.click());
   let id = 0;
   return {
     host, store, post, header, button, dialog, press,
-    buttons: () => answers().map((element) => element.textContent),
-    answer: (name: string) => answers().find((element) => element.textContent === name)!,
     /** What a screen reader reads after the button's name. */
     description: () => document.getElementById(button()!.getAttribute('aria-describedby') ?? '')?.textContent,
     open: (view: View = { stream: lobbyStream }) => act(async () => store.navigate(view)),
@@ -119,45 +112,13 @@ it('has the button at the end of the lobby header in every state and none in acc
   expect(app!.header().querySelector('h1')!.textContent).toBe('Own screen');
 });
 
-it('asks in a sheet of the page and posts nothing on cancel or dismissal', async () => {
-  const confirm = vi.fn(() => true);
-  vi.stubGlobal('confirm', confirm);
-  await open();
-  expect(app!.button()!.hasAttribute('aria-disabled')).toBe(false);
-  await app!.press(app!.button()!);
-  expect(app!.dialog()!.textContent).toContain(QUESTION);
-  expect(app!.buttons()).toEqual(['Cancel', 'Start']);
-  // The header's rules for its buttons and lines do not reach the sheet.
-  expect(app!.header().contains(app!.dialog())).toBe(false);
-
-  await app!.press(app!.answer('Cancel'));
-  expect(app!.dialog()).toBeNull();
-  await app!.press(app!.button()!);
-  await act(async () => app!.dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-  expect(app!.dialog()).toBeNull();
-  await app!.press(app!.button()!);
-  await app!.press(document.querySelector<HTMLElement>('.sheet-backdrop')!);
-  expect(app!.dialog()).toBeNull();
-  expect(app!.post).not.toHaveBeenCalled();
-  expect(confirm).not.toHaveBeenCalled();
-});
-
-it('posts once on start and closes the sheet', async () => {
-  await open();
-  await app!.press(app!.button()!);
-  await app!.press(app!.answer('Start'));
-  expect(app!.posted()).toEqual([[ROUTE, {}]]);
-  expect(app!.post).toHaveBeenCalledOnce();
-  expect(app!.dialog()).toBeNull();
-});
-
 const shown = () => [...app!.host.querySelectorAll('.message-list article')].map((message) => message.textContent);
 
 it.each([
   ['the lobby', { stream: lobbyStream } as View, ROUTE],
   ['a room', ROOM as View, ROOM_ROUTE],
   ['a room in an external session', ROOM as View, ROOM_ROUTE],
-])('closes the sheet and shows the empty conversation of %s before the server answers', async (name, view, route) => {
+])('opens no sheet and shows the empty conversation of %s before the server answers', async (name, view, route) => {
   const server = conversationServer([lobbyStream, ROOM.stream]);
   server.add(view.stream, [['Earlier', 'Answer']]);
   await open({ external: name.endsWith('session'), server });
@@ -165,13 +126,12 @@ it.each([
   app!.post.mockImplementation((path) => path === route ? new Promise(() => {}) : Promise.resolve(null));
   expect(shown()).toHaveLength(2);
   await app!.press(app!.button()!);
-  await app!.press(app!.answer('Start'));
   expect(app!.dialog()).toBeNull();
   expect(shown()).toEqual([]);
-  expect(app!.posted(route)).toHaveLength(1);
+  expect(app!.posted(route)).toEqual([[route, {}]]);
 });
 
-it('brings the earlier conversation back and opens the sheet with the reason when the server refuses', async () => {
+it('brings the earlier conversation back with the reason when the server refuses', async () => {
   const server = conversationServer([lobbyStream]);
   const earlier = server.add(lobbyStream, [['Earlier', 'Answer']]);
   await open({ server });
@@ -179,58 +139,56 @@ it('brings the earlier conversation back and opens the sheet with the reason whe
   let refuse!: () => void;
   app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = () => reject(new HttpError(409, { error: reason })); }));
   await app!.press(app!.button()!);
-  await app!.press(app!.answer('Start'));
   await act(async () => server.say(lobbyStream, earlier, { type: 'notice', text: 'Arrived meanwhile' }));
   expect(shown()).toEqual([]);
   await act(async () => refuse());
   expect(shown()).toHaveLength(3);
-  expect(app!.dialog()!.querySelector('[role="alert"]')!.textContent).toBe(reason);
-  expect(app!.buttons()).toEqual(['Cancel', 'Start']);
-  await app!.press(app!.answer('Cancel'));
   expect(app!.dialog()).toBeNull();
-  // The next opening is a plain question again.
+  const error = () => app!.host.querySelector('.tab-error');
+  expect(error()!.querySelector('[role="alert"]')!.textContent).toBe(reason);
+  await app!.press(error()!.querySelector('button')!);
+  expect(error()).toBeNull();
   await app!.press(app!.button()!);
-  expect(app!.dialog()!.querySelector('[role="alert"]')).toBeNull();
-  await app!.press(app!.answer('Start'));
   expect(app!.posted()).toHaveLength(2);
-  expect(app!.dialog()).toBeNull();
 });
 
-it('is dimmed while a lobby turn runs and gives the reason on a press', async () => {
-  await open();
-  await app!.frame({ type: 'start', text: 'work' });
-  expect(app!.button()!.getAttribute('aria-disabled')).toBe('true');
-  expect(app!.button()!.disabled).toBe(false);
-  expect(app!.button()!.classList.contains('aria-disabled:opacity-45')).toBe(true);
-  expect(app!.description()).toBe(BUSY);
-
-  await app!.press(app!.button()!);
-  expect(app!.dialog()!.textContent).toContain(BUSY);
-  expect(app!.buttons()).toEqual(['Close']);
-  await app!.press(app!.answer('Close'));
-  expect(app!.post).not.toHaveBeenCalled();
-
-  await app!.frame({ type: 'answer', text: 'Done.' });
+it.each([
+  ['the lobby', { stream: lobbyStream } as View, ROUTE],
+  ['a room', ROOM as View, ROOM_ROUTE],
+])('starts one in %s while another conversation works and goes back to the empty one', async (_name, view, route) => {
+  const server = conversationServer([lobbyStream, ROOM.stream]);
+  const busy = server.add(view.stream);
+  server.say(view.stream, busy, { type: 'start', text: 'Work', speaker: 'claude' });
+  await open({ server });
+  await app!.open(view);
+  await app!.roomState('locked');
   expect(app!.button()!.hasAttribute('aria-disabled')).toBe(false);
-  expect(app!.button()!.hasAttribute('aria-describedby')).toBe(false);
+  await app!.press(app!.button()!);
+  expect(shown()).toEqual([]);
+  expect(app!.posted(route)).toHaveLength(1);
+  await act(async () => app!.store.showConversation(view.stream, busy));
+  expect(shown()).toEqual(['Work']);
+  await app!.press(app!.button()!);
+  expect(shown()).toEqual([]);
+  expect(app!.host.querySelectorAll('[role="tab"]')).toHaveLength(2);
+  expect(app!.posted(route)).toHaveLength(1);
+  expect(app!.post).toHaveBeenCalledOnce();
 });
 
-it('starts nothing while offline', async () => {
-  await open();
-  await app!.connect('lost');
-  await app!.press(app!.button()!);
-  expect((app!.answer('Start') as HTMLButtonElement).disabled).toBe(true);
-  await app!.press(app!.answer('Start'));
-  expect(app!.post).not.toHaveBeenCalled();
-});
-
-it('starts nothing on the dev instance and gives the dev banner’s reason', async () => {
-  await open({ instance: 'dev' });
-  expect(app!.button()!.getAttribute('aria-disabled')).toBe('true');
-  expect(app!.description()).toContain('to view only');
-  await app!.press(app!.button()!);
-  expect(app!.dialog()!.textContent).toContain('to view only');
-  expect(app!.buttons()).toEqual(['Close']);
+it.each([
+  ['offline', {}, 'Connection lost'],
+  ['on the dev instance', { instance: 'dev' }, 'to view only'],
+])('starts nothing %s and tells the reason', async (name, options, reason) => {
+  await open(options);
+  for (const view of [{ stream: lobbyStream }, ROOM]) {
+    await app!.open(view);
+    if (name === 'offline') await app!.connect('lost');
+    expect(app!.button()!.getAttribute('aria-disabled')).toBe('true');
+    expect(app!.button()!.disabled).toBe(false);
+    expect(app!.description()).toContain(reason);
+    await app!.press(app!.button()!);
+  }
+  expect(app!.dialog()).toBeNull();
   expect(app!.post).not.toHaveBeenCalled();
 });
 
@@ -245,19 +203,6 @@ it('draws the icon at the input box’s icon and pressing sizes', async () => {
   expect(theme).toMatch(/^ *\.icon \{ @apply size-\(--size-icon\)/m);
 });
 
-it('speaks Korean', async () => {
-  await open({ language: 'ko' });
-  const button = app!.header().querySelector<HTMLButtonElement>('button[aria-label="새 대화"]')!;
-  await app!.press(button);
-  expect(app!.dialog()!.textContent).toContain('이전 대화는 삭제되지 않습니다');
-  expect(app!.buttons()).toEqual(['취소', '시작']);
-  await app!.press(app!.answer('취소'));
-  await app!.frame({ type: 'start', text: '작업' });
-  await app!.press(button);
-  expect(app!.dialog()!.textContent).toContain('답변이 끝난 뒤 새 대화를 시작하세요');
-  expect(app!.buttons()).toEqual(['닫기']);
-});
-
 it('has the button at the right end of a room header in each of its three views', async () => {
   await open();
   await app!.open(ROOM);
@@ -270,81 +215,20 @@ it('has the button at the right end of a room header in each of its three views'
   }
 });
 
-it('asks about a room in the sheet, posts nothing on cancel or dismissal and once on start', async () => {
-  const confirm = vi.fn(() => true);
-  vi.stubGlobal('confirm', confirm);
-  await open();
-  await app!.open(ROOM);
-  await app!.press(app!.button()!);
-  expect(app!.dialog()!.querySelector('p')!.textContent).toBe(ROOM_QUESTION);
-  expect(app!.dialog()!.textContent).not.toContain('Memory');
-  expect(app!.buttons()).toEqual(['Cancel', 'Start']);
-
-  await app!.press(app!.answer('Cancel'));
-  await app!.press(app!.button()!);
-  await act(async () => app!.dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-  await app!.press(app!.button()!);
-  await app!.press(document.querySelector<HTMLElement>('.sheet-backdrop')!);
-  expect(app!.dialog()).toBeNull();
-  expect(app!.posted(ROOM_ROUTE)).toEqual([]);
-
-  await app!.press(app!.button()!);
-  await app!.press(app!.answer('Start'));
-  expect(app!.posted(ROOM_ROUTE)).toEqual([[ROOM_ROUTE, {}]]);
-  expect(app!.posted()).toEqual([]);
-  expect(app!.dialog()).toBeNull();
-  expect(confirm).not.toHaveBeenCalled();
-});
-
-it('opens a room’s sheet again with the server’s reason when it refuses', async () => {
-  await open();
-  await app!.open(ROOM);
-  app!.post.mockImplementation(async (path) => {
-    if (path === ROOM_ROUTE) throw new HttpError(409, { error: ROOM_BUSY });
-    return null;
-  });
-  await app!.press(app!.button()!);
-  await app!.press(app!.answer('Start'));
-  expect(app!.dialog()!.querySelector('[role="alert"]')!.textContent).toBe(ROOM_BUSY);
+it('shows the Chat view of a room from its other views, also when the room was opened at a report', async () => {
+  const server = conversationServer([lobbyStream, ROOM.stream]);
+  server.add(ROOM.stream, [['Earlier', 'Answer']]);
+  await open({ server });
+  const tab = (name: string) => [...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
+    .find((element) => element.textContent === name)!;
+  await app!.open({ ...ROOM, report: 'a-report' });
+  expect(tab('Report').getAttribute('aria-pressed')).toBe('true');
+  for (const from of ['Report', 'Previews', 'Report']) {
+    await app!.press(tab(from));
+    expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
+    await app!.press(app!.button()!);
+    expect(tab('Chat').getAttribute('aria-pressed')).toBe('true');
+    expect(app!.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('New conversation');
+  }
   expect(app!.posted(ROOM_ROUTE)).toHaveLength(1);
-});
-
-it.each([
-  ['a turn', () => app!.frame({ type: 'start', text: 'work' }, ROOM.stream)],
-  ['a turn on a server that keeps messages waiting', async () => {
-    await app!.frame({ type: 'ready', waiting: true }, ROOM.stream);
-    await app!.frame({ type: 'start', text: 'work' }, ROOM.stream);
-  }],
-  ['a run', () => app!.frame({ type: 'run', state: 'working' }, ROOM.stream)],
-  ['a working room', () => app!.roomState('working')],
-  ['a locked room', () => app!.roomState('locked')],
-])('dims a room’s button during %s and gives the reason on a press', async (_name, work) => {
-  await open();
-  await app!.open(ROOM);
-  expect(app!.button()!.hasAttribute('aria-disabled')).toBe(false);
-  await work();
-  expect(app!.button()!.getAttribute('aria-disabled')).toBe('true');
-  expect(app!.button()!.disabled).toBe(false);
-  expect(app!.description()).toBe(ROOM_BUSY);
-  await app!.press(app!.button()!);
-  expect(app!.dialog()!.textContent).toContain(ROOM_BUSY);
-  expect(app!.buttons()).toEqual(['Close']);
-  expect(app!.posted(ROOM_ROUTE)).toEqual([]);
-});
-
-it('starts no room conversation on the dev instance or while offline', async () => {
-  await open({ instance: 'dev' });
-  await app!.open(ROOM);
-  expect(app!.button()!.getAttribute('aria-disabled')).toBe('true');
-  await app!.press(app!.button()!);
-  expect(app!.buttons()).toEqual(['Close']);
-  await app!.unmount();
-
-  await open();
-  await app!.open(ROOM);
-  await app!.connect('lost');
-  await app!.press(app!.button()!);
-  expect((app!.answer('Start') as HTMLButtonElement).disabled).toBe(true);
-  await app!.press(app!.answer('Start'));
-  expect(app!.post).not.toHaveBeenCalled();
 });

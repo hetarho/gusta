@@ -151,7 +151,6 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.click('Report');
   await app.click('Chat');
   await app.click('New conversation');
-  await pressIn('Start');
   await app.open(null);
   await app.click('Log out');
 

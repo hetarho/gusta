@@ -160,7 +160,6 @@ it('leaves the last model with the old conversation before the server answers a 
   let refuse!: (error: unknown) => void;
   app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
   await press(app.host.querySelector<HTMLElement>('[aria-label="New conversation"]')!);
-  await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Start')!);
   expect(line()!.textContent).toBe('Idle · Automatic');
   // A refused one brings the conversation back, and its model with it.
   await act(async () => refuse(new HttpError(409, null)));
