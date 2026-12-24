@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:03Z | 2026-12-24T12:04Z | T236 | gusta-session-start-gateflow-79bae76b | 4d00d3a543d4 | 31bfeac155b0639d35e2e353 |
-| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T09:27Z | T275 | gusta-session-start-hypsess-8d037dec | e902fff7fe9d | f431a13c8461d1c7f30d95ea |
+| hypsess | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T08:39Z | 2026-12-24T12:04Z | T275 | gusta-session-start-hypsess-731b15a1 | 5cf3175c652b | 28a4dbe4b574e504c0885a14 |
 | roomfix | srv2304254 | autopilot | 2026-12-24T12:04Z | 2026-12-24T12:04Z | T277 | gusta-session-start-roomfix-fb9da3eb | f500fe443049 | d5ca18bbe0a18080290b14ce |
 
 ## inbox
