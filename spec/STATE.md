@@ -56,7 +56,6 @@ gusta-registered: true
 | T158 | Web client: what the screens show in an external session | HYPER ARCH | T157 | todo |
 | T159 | Web client: rights cards and the external mark | HYPER | T151 T158 | todo |
 | T160 | Docs: how to use external access and where it stops | HYPER ARCH SITE | T154 T155 T156 T158 T159 | todo |
-| T163 | Site: one light on each framed picture | SITE | T162 | doing@261224.sitetabs |
 | T164 | Site: the hyper place's picture | SITE | T162 | todo |
 | T165 | README: the same four places in the start sections | SITE ARCH | - | todo |
 
