@@ -66,6 +66,8 @@ test('batch boundaries start no checks or extra worktrees before closing', async
   manifest[['phase', 'Gates'].join('')] = { every: 2, enabled: true, runs: 1, active: null }
   manifest.batches.push({ phase: 1, command: 'earlier check', outcome: 'pass', ok: true, ms: 10 })
   manifest.running = true
+  // The run is over, so its own supervisor exits at any moment: this live process stands in for it.
+  manifest.supervisor = { ...manifest.supervisor, pid: process.pid }
   manifest.status = 'unit'
   const reportPath = path.join(root, result.report)
   const oldLine = '- earlier check: pass (old log)'
