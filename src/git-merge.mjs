@@ -109,10 +109,10 @@ async function withIndex(root, runtime, tree, work) {
 }
 const writeBlob = async (root, text) => (await gitInput(root, ['hash-object', '-w', '--stdin'], text)).toString().trim()
 
-// Apply the rule to an index that holds a merge result, stopped or not. Returns the paths it wrote
-// and removed.
-async function settleIndex(root, run, settled) {
-  const entries = (await run(['ls-files', '-s', '-z', '--', TASKS, STATE])).split('\0').filter(Boolean).map((line) => {
+// Apply the rule to an index that holds a merge result, stopped or not, and settle the conflicted
+// files in `ours` as this side has them. Returns the paths it wrote and removed.
+async function settleIndex(root, run, settled, ours = []) {
+  const entries = (await run(['ls-files', '-s', '-z', '--', TASKS, STATE, ...ours])).split('\0').filter(Boolean).map((line) => {
     const [mode, oid, stage] = line.split('\t')[0].split(' ')
     return { mode, oid, stage, path: line.slice(line.indexOf('\t') + 1) }
   })
@@ -125,6 +125,10 @@ async function settleIndex(root, run, settled) {
     if (archived && (now.length !== 1 || now[0].stage !== '0' || now[0].oid !== archived.oid || now[0].mode !== archived.mode)) write(done, archived.mode, archived.oid)
     if (left.length) { remove(open, left[0].oid); removed.push(open) }
   }
+  for (const file of ours) {
+    const { mode, oid } = at(file).find((entry) => entry.stage === '2') ?? at(file).find((entry) => entry.stage === '3') ?? at(file)[0]
+    write(file, mode, oid)
+  }
   const state = at(STATE), text = state.length ? await settledState(root, state, settled.map(({ id }) => id)) : null
   if (text !== null) write(STATE, state[0].mode, await writeBlob(root, text))
   if (lines.length) await run(['update-index', '-z', '--index-info'], `${lines.join('\0')}\0`)
@@ -134,7 +138,10 @@ async function settleIndex(root, run, settled) {
 // `git merge <args> <ref>` in this checkout, STATE merged by section and done tasks kept done. With
 // --no-commit in args the settled result stays uncommitted. A refusal puts the checkout back and
 // throws; error.conflicts names the files (empty when Git failed for another reason).
-export async function mergeCheckout(root, runtime, args, ref) {
+// rewritten: files the caller writes anew after the merge, so their conflicts stop nothing.
+// keepConflicts: conflicts that remain stay in the checkout, the done tasks settled already, for a
+// person to resolve and commit there (error.kept).
+export async function mergeCheckout(root, runtime, args, ref, { rewritten = [], keepConflicts = false } = {}) {
   const commitOf = async (name) => (await git(root, ['rev-parse', '--verify', `${name}^{commit}`])).trim()
   const ours = await commitOf('HEAD'), theirs = await commitOf(ref), bases = await basesOf(root, ours, theirs)
   const { settled, clashes, duplicates } = bases.includes(ours) || bases.includes(theirs) ? { settled: [], clashes: [] } : await compareTasks(root, ours, theirs, bases)
@@ -142,9 +149,11 @@ export async function mergeCheckout(root, runtime, args, ref) {
   const run = indexed(root)
   try {
     const stopped = await git(root, [...await stateMergeArgs(root, runtime), 'merge', ...args, ref]).then(() => null, (error) => error)
-    if (stopped && !(settled.length && (await unmergedIn(run)).length)) throw stopped
-    if (!settled.length) return
-    const { written, removed } = await settleIndex(root, run, settled)
+    const unmerged = stopped ? await unmergedIn(run) : []
+    const mine = rewritten.filter((file) => unmerged.includes(file))
+    if (stopped && !(unmerged.length && (settled.length || mine.length))) throw stopped
+    if (!settled.length && !mine.length) return
+    const { written, removed } = await settleIndex(root, run, settled, mine)
     // Files before the verdict: an abort restores only what the index still matches.
     if (written.length) await run(['checkout-index', '-f', '-u', '--', ...written])
     for (const file of removed) await rm(path.join(root, file), { force: true })
@@ -155,6 +164,7 @@ export async function mergeCheckout(root, runtime, args, ref) {
     else if (written.length || removed.length) await git(root, ['commit', '--quiet', '--amend', '--no-edit', '--no-verify'])
   } catch (error) {
     error.conflicts = await unmergedIn(run)
+    if (keepConflicts && error.conflicts.length) throw Object.assign(error, { kept: true })
     await git(root, ['merge', '--abort'], [1, 128])
     if (await commitOf('HEAD') !== ours) await git(root, ['reset', '--quiet', '--merge', ours])
     throw error
