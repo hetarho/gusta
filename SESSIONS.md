@@ -233,6 +233,7 @@ gusta-kind: sessions
 - 261224 parked HYPER-37: T190 반영 뒤 소유자 확인: 휴대폰에서 새 대화·Yammy·설정 시트를 열고 닫을 때 부드러운지, 버튼을 누를 때 반응이 보이는지 확인한다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 decided ARCH-22 T208: 외부 페이지는 소유자의 누름·키 입력을 서버에 언제 알리나? → 처음은 바로, 그 뒤는 10초에 한 번, 마지막 조작은 늦어도 10초 안에(화면이 숨으면 바로) 알린다. 이유: 지금은 60초 안의 다음 조작을 버려 마지막 사용보다 최대 1분 일찍 끊긴다. 결과로 종료가 최대 10초 늦을 수 있다. 대안: 조작마다 전송(요청이 많음), 조작 시각을 함께 전송(정확하지만 복잡). 사용으로 세는 조작은 지금 구분 그대로라 마우스 휠로 읽기만 하는 것은 세지 않는다.
 - 261224 decided HYPER-31 T209: 외부 세션의 끝을 어떻게 보여 주나? → 종료 시각 대신 "마지막 사용 후 30분이 지나면 끝납니다"처럼 규칙으로 보여 주고, 신뢰 기기 목록에는 시작 시각과 이 규칙을 둔다. 이유: 쓸 때마다 끝이 밀려 시각 표시는 곧 틀린다. 대안: 시각을 계속 갱신(주기적 조회나 이벤트가 늘어남).
+- 261224 decided T208: T208 full hyper check is assigned to the shared final gate; this unit runs affected deterministic tests and type checking (alternative: repeat the full suite here). This avoids duplicate integration work.
 
 ## unlanded
 | id | tag | branch | commit | at |
