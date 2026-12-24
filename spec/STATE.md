@@ -43,7 +43,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
+| T263 | List and read past conversations in the web client | HYPER | T262 T252 | doing@261224.hypsess |
 | T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
 | T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
 | T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | doing@261224.gateflow |

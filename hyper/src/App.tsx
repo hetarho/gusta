@@ -17,6 +17,7 @@ import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
 import { ModelLine } from './features/model/ModelChoice';
+import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
@@ -161,7 +162,11 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     <Tabs state={state} stream={stream} show={(id) => store.showConversation(stream, id)}
       // An external session closes no tab (HYPER-32).
       close={external ? undefined : (id) => void store.closeConversation(stream, id)}
-      dismissTab={() => store.dismissTabError(stream)} dismissNew={() => store.dismissConversationError(stream)} />
+      dismissTab={() => store.dismissTabError(stream)} dismissNew={() => store.dismissConversationError(stream)}
+      end={external ? undefined : (
+        <PastConversations state={state} stream={stream} load={(more) => void store.loadPast(stream, more)}
+          show={(id) => store.showConversation(stream, id)} />
+      )} />
   );
 
   return (

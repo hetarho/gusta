@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { recordOf } from '../app/places';
 import { isSendBlocked, shownConversation, type createStore, type State, type View } from '../app/store';
 import type { Room } from '../api/transport';
 import { SettingCard } from '../features/setup/SettingCard';
@@ -17,7 +18,10 @@ import { Question } from './Question';
 import { RunSummaryDetails } from './Report';
 import { TurnActivity } from './TurnActivity';
 import { RunBand } from './RunBand';
-import { emptyConversation } from './reduce';
+import { emptyConversation, type Message } from './reduce';
+
+/** How close to the top of the list the page before it is asked for. */
+const NEAR_TOP = 80;
 
 export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy }: {
   store: ReturnType<typeof createStore>; state: State;
@@ -29,10 +33,36 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const conversation = shownConversation(state, view.stream) ?? emptyConversation;
   const transcript = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  // The view's stream is the key of the shown conversation.
+  const history = state.histories[view.stream];
+  const earlier = history?.earlier;
+  // A conversation with a title has messages: until they are here the list says why it is empty.
+  const unread = history && history.page !== 'ready' && !conversation.messages.length
+    && recordOf(state, view.stream)?.title ? history.page : undefined;
+  // The line above the messages about the earlier ones.
+  const above = earlier === 'loading' || earlier === 'failed' ? earlier : undefined;
+  const drawn = useRef<{ first?: Message; height: number; above?: string }>(undefined);
   useLayoutEffect(() => {
     const list = transcript.current;
-    if (list && follow.current) list.scrollTop = list.scrollHeight;
+    if (!list) return;
+    const before = drawn.current;
+    const [first] = conversation.messages;
+    if (follow.current) list.scrollTop = list.scrollHeight;
+    // What came or went above the reading place moves it by that height.
+    else if (before && (before.above !== above
+      || (before.first !== first && before.first && conversation.messages.includes(before.first)))) {
+      list.scrollTop += list.scrollHeight - before.height;
+    }
+    drawn.current = { first, height: list.scrollHeight, above };
   });
+  function loadNearTop() {
+    const list = transcript.current;
+    if (list && earlier === 'more' && state.connection === 'online' && list.scrollTop <= NEAR_TOP) {
+      void store.loadEarlier(view.stream);
+    }
+  }
+  // A list that is not filled brings no scroll event.
+  useEffect(loadNearTop, [earlier, state.connection]);
   // The keyboard opening or the input box growing changes the height of the list without a new message.
   useEffect(() => {
     const list = transcript.current;
@@ -94,9 +124,25 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
         marked={!external && rights.external}
         online={state.connection === 'online'} withdraw={store.withdrawRights} />}
-      <div ref={transcript} className="chat-scroll" onScroll={({ currentTarget }) => {
+      {/* The reading place is kept here, so the browser's own anchoring would move it twice. */}
+      <div ref={transcript} className="chat-scroll [overflow-anchor:none]" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
+        if (drawn.current) drawn.current.height = currentTarget.scrollHeight;
+        loadNearTop();
       }}>
+        {unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
+        {unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}
+        {above === 'loading' && <p className="chat-card animate-[notice-in_0.15s_ease-out]" role="status">
+          {t(lang, 'earlierLoading')}
+        </p>}
+        {above === 'failed' && (
+          <section className="chat-card animate-[notice-in_0.15s_ease-out]">
+            <p className="error" role="alert">{t(lang, 'earlierError')}</p>
+            <div className="chat-actions">
+              <button type="button" disabled={offline} onClick={() => void store.loadEarlier(view.stream)}>{t(lang, 'retry')}</button>
+            </div>
+          </section>
+        )}
         <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
