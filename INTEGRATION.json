@@ -629,8 +629,8 @@
       "branch": "gusta-session-start-roomfix-fb9da3eb",
       "head": "fb437af18cd6e61108e4c3d901928667551b4882",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T12:16:05.487Z",
+      "status": "ready",
+      "at": "2026-12-24T12:16:08.993Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
