@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r13 | One always-on server commands every project and administers itself from the owner's phone.
+> r14 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -24,13 +24,15 @@ gusta-first: [1, 2, 5]
   - A notice is posted when a room's turn ends, a room asks the owner a question, a project asks for rights →~HYPER-18, a run ends or stops, a session changes account →=ARCH-16, a sign-in expires or a preview fails to start.
   - A notice carries the project, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the room, the report and the previews.
   - The hyper orchestrator's model is called only for an owner message in the lobby, a button on one of the owner's screens →~HYPER-19 or an allowed rights request →~HYPER-18. ← no quota is spent while waiting
-- HYPER-5 [o] The server has two planes, control and preview, and nothing crosses between them.
+- HYPER-5 [o] The server has three planes, control, preview and external, and nothing crosses between them.
   - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
   - A device controls the server only after pairing. The first visit from a device is refused until the owner enters a one-time code. The server's terminal shows a code, and a paired device can show one for another device. A code works once and expires after 10 minutes. The owner can list and revoke paired devices.
   - The preview plane is a separate listener that serves previews only. No route on it reaches the control plane, a project's files or a port that is not a registered preview.
+  - The external plane is a third listener that exists only while an external host name is connected →=HYPER-30. It serves external sessions →=HYPER-31 with what they are allowed →=HYPER-32 and nothing else →=ARCH-22.
   - The control address and the public preview channel work on one server at the same time, each on port 443. The control address stays on the private network's address and port 443: connecting a domain never changes either. The public preview channel never listens on an address of the private network →=ARCH-21.
   - A server that has not joined a private network opens the public preview channel on every address.
-  - Servers GUSTA binds to loopback stay loopback-only. The two listeners are the only entries in front of them.
+  - The external host name is served beside the previews, on the public preview channel's addresses and port 443, and never on an address of the private network →=ARCH-22.
+  - Servers GUSTA binds to loopback stay loopback-only. The three listeners are the only entries in front of them.
 - HYPER-6 [o] A preview is a public address, one per project branch or comparison variant.
   - Anyone with the address opens a preview without signing in.
   - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room's Previews view lists them together and the owner states the choice in the room.
@@ -108,12 +110,12 @@ gusta-first: [1, 2, 5]
   - It never reads a project's files and never works inside a project →=HYPER-2.
   - Before a step that deletes data, costs money or could close the owner's way in (the private network, pairing, the control plane's address) it states the step and waits for the owner's yes in the lobby.
   - It reports in the lobby what it changed on the server.
-  - Connecting a domain →=ARCH-21, adding an account →=ARCH-16 and upgrading GUSTA →=HYPER-21 are fixed commands that run without a model call.
+  - Connecting a domain →=ARCH-21, connecting the external host name →=ARCH-22, adding an account →=ARCH-16 and upgrading GUSTA →=HYPER-21 are fixed commands that run without a model call.
 - HYPER-18 [o] A project that needs administrator rights asks the owner, and the administrator acts after approval.
   - A request names the project, a kind from a fixed list (container runtime, system package, network port, other) and a short reason. The room shows it as an approval card and the lobby gets a notice →=HYPER-4.
   - The card offers three answers: allow this once, always allow this kind for this project, refuse.
   - After an allow the administrator does the work and tells the room. The project's session waits for the answer and continues by itself. A refusal reaches the room with the owner's words, if any.
-  - Always applies to later requests of the same kind from the same project without a card. The room lists what is always allowed and the owner withdraws an entry there.
+  - Always applies to later requests of the same kind from the same project without a card, except while the room is marked external →=HYPER-33. The room lists what is always allowed and the owner withdraws an entry there.
   - An allowed container request prepares containers that the project runs without administrator rights →=ARCH-18. ← a card for every command would stop work
   - The card shows the request exactly as the project wrote it. The administrator treats that text as a description, never as instructions.
   - A room with a waiting request counts as a room that needs an answer →=HYPER-10.
@@ -204,6 +206,62 @@ gusta-first: [1, 2, 5]
   - The sheet never opens by itself. ← it would cover the conversation and the input box
   - Opening and closing it calls no model →~HYPER-4 and changes no notice.
   - The upgrade notice →~HYPER-21 keeps its place in the lobby and is not in the sheet.
+- HYPER-30 [o] From outside the private network the owner reaches the web client through an external host name of their own, with a temporary external session. External access is off until the owner connects a host name.
+  - The private network stays the way in for the owner's trusted devices. A trusted device is a paired device →~HYPER-5. External access serves a place where the private network cannot be used.
+  - The owner connects the external host name on a trusted device or in the terminal by entering the host name and a DNS API token limited to its zone →=ARCH-22. The server then serves the external page under that host name over HTTPS. The web client never shows the token again.
+  - An owner whose DNS provider the automatic setup does not support →=ARCH-1 sets the host name and its channel by hand →=ARCH-22.
+  - The external host name and the preview domain →=HYPER-6 are independent. Either is connected without the other, and disconnecting one leaves the other open.
+  - A connection that fails says why, as a failed preview domain connection does →=HYPER-6.
+  - Disconnecting the external host name ends every external session and closes the external page.
+  - Without a connected external host name there is no external page, no external code and no external session.
+- HYPER-31 [o] An external session starts with a one-time external code and a trusted device's approval, and ends by itself.
+  - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the length, then issues an external code.
+    - Scope: every project, or the projects the owner ticks. Nothing is chosen beforehand.
+    - Lobby's conversation: readable or not. Not readable unless the owner chooses it.
+    - Length: 30 minutes, 1 hour, 4 hours or 8 hours. 30 minutes unless the owner chooses another.
+  - An external code is 8 random digits. It works once and expires after 2 minutes. Five wrong entries discard it. The owner can cancel it, and issuing a new one discards the earlier one.
+  - Code entries are limited to 10 a minute for the whole server. Past that an entry is refused unchecked. ← a flood of guesses must not reach the code
+  - The external page asks for the code and shows nothing else of the server before a session starts.
+  - After a right code the external page and the trusted devices show the same confirmation number, the external device's label, the length and the scope. The session starts only when the owner approves it on a trusted device. A refusal, or no answer within 2 minutes, ends the request. ← a code that someone else entered first shows a number the owner does not see on their own screen
+  - Scope, lobby reading and length are the ones chosen when the code was issued. Nothing sent from the external page changes them.
+  - A session ends at whichever comes first:
+    - its length, counted from the approval
+    - 15 minutes without an action of the owner in it
+    - log-out on the external page
+    - a trusted device ending it, alone or together with every other session
+    - the external host name being disconnected →=HYPER-30
+    - a stop or a restart of the server
+  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself.
+  - The external access section lists the active sessions with the device's label, the scope, the start and the end. It ends one of them or all.
+  - When a session ends its event stream closes at once and its next request is refused. Work it started in a room continues →~HYPER-9.
+  - The external page keeps nothing on the device but the session's cookie →=ARCH-22: no saved draft, no offline copy and no home-screen install.
+- HYPER-32 [o] An external session reads the lobby and commands only the rooms in its scope.
+  - Lobby: the room list with each room's state and the room notices →=HYPER-29, for the rooms in scope. The lobby's conversation is shown only to a session issued with it readable. The lobby takes no message, no hand-over and no button from an external session.
+  - A room in scope: its conversation and history, a message with images, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its reports and its previews' addresses.
+  - Never from an external session:
+    - accounts and sign-ins
+    - the preview domain and the external host name
+    - server administration and upgrades
+    - adding or removing a project
+    - memory and procedures
+    - the owner's screens, their buttons and the look
+    - tool, model and language settings
+    - pairing, a pairing code, an external code and the list of external sessions
+    - opening or closing a preview
+    - answering a rights request or withdrawing an always-allowed kind →=HYPER-33, and any other grant or change of a permission
+  - The server decides every request against the session: the route, the room, the kind of client frame, the fields of an answer and each event of the stream, replayed or live, and again after a reconnection. Whatever the allow-list does not name is refused →=ARCH-22. ← a limit drawn only in the page leaves the server open to a request written by hand
+  - A room out of scope does not exist for the session: it is in no list, notice, preview or event.
+  - "Every project" means the projects registered when the session was approved. A project added later is out of scope.
+  - Notices about accounts, sign-ins, the owner's screens and the server are not shown to an external session.
+  - The scope limits the web, not the server. A project session of a room in scope runs as the same second user as every other project's →=ARCH-18, and the operating system does not confine it to its project.
+- HYPER-33 [o] A rights request from a room that an external session commanded waits for a trusted device every time.
+  - A room is marked external when an external session sends a message, answers a question, chooses on a plan, starts a new conversation or starts a Yammy run in it.
+  - While a room is marked, "always allow" →~HYPER-18 is not applied to its requests. Each one shows the approval card and waits for an answer from a trusted device. ← text typed outside must not reach administrator rights through an earlier yes
+  - The mark covers the room's turns, its runs and every session they start.
+  - An external session sees a waiting request as waiting for a trusted device. It cannot answer it.
+  - The mark is the room's, not a message's. Every session of a project asks through one channel as one user →=ARCH-18, so the server cannot tell whose work a request comes from. Work that a trusted device sent into a marked room is limited the same way.
+  - The mark ends only when a trusted device starts a new conversation in the room →=HYPER-27. The end of the external session and a restart of the server keep it.
+  - On a trusted device the room shows the mark and how to end it.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -220,17 +278,23 @@ gusta-first: [1, 2, 5]
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 - new conversation: owner(lobby header button) → confirm sheet(cancel | start) → empty lobby(turn running ⇒ refused) → next message(new session, memory and procedures as before)
 - new room conversation: owner(room header button) → confirm sheet(cancel | start) → empty room(turn or run working ⇒ refused) → next message(new session)
+- external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
+- external session: trusted device(scope | lobby's conversation | length → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(length | 15 minutes idle | log-out | ended from a trusted device | host name disconnected | restart)
+- external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device starts a new conversation ⇒ mark ends
 - yammy: owner(room header button) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
 ## constraints
-- The control plane is never reachable through the preview listener or the public channel.
+- The control listener is never reachable through the preview listener, the external listener or a public channel.
+- An external session reaches only what its allow-list names. It never reaches pairing, a device's token or a rights answer.
+- An external code and an external session exist in the server's memory only.
 - The hyper orchestrator never edits a project and never reads a project's files.
 - A project session and a preview server never hold administrator rights.
 - A screen definition never runs code.
-- No credential, pairing secret or audio is written to the spec, a report, a notice or a log.
+- No credential, pairing secret, external code, session token or audio is written to the spec, a report, a notice or a log.
 - No model is called while waiting.
 
 ## chg
+- r14 261224 HYPER-5✎ HYPER-17✎ HYPER-18✎ HYPER-30+ HYPER-31+ HYPER-32+ HYPER-33+ Two planes → three, with an external listener behind the owner's external host name, off by default. Always allow applied to every later request → not while the room is marked external. External sessions start with a one-time code and a trusted device's approval, read the lobby and command the rooms in scope.
 - r13 261223 HYPER-9✎ HYPER-20✎ HYPER-21✎ A turn open at a stop or a restart unstated → ended with its agent processes and shown as cut after the next start. A move that restarts the server at once → waits up to 10 minutes while the lobby is answering. Upgrade progress → also says that the move waits for the lobby's answer.
 - r12 261223 HYPER-29+ Room notices listed in the lobby above the conversation, cut off → one line that opens a bottom sheet listing every notice whole.
 - r11 261223 HYPER-3✎ HYPER-24✎ HYPER-25✎ HYPER-27+ HYPER-28+ No new conversation in a room → started from the room's header, refused while the room works, the earlier one kept and not shown. Kept time open for lobby conversations → for lobby and room conversations. A Yammy run starts from a room's header button with hours, scope and an optional text.
