@@ -253,6 +253,7 @@ gusta-kind: sessions
 | T201 | hyui | gusta-session-start-hyui-997f0843 | b3292fe4b3fc | 2026-12-24T06:31Z |
 
 ## log
+- 261224 fix site: the wall change ends at the next press, key or scroll
 - 261224 T201 done
 - 261224 T181 done
 - 261224 SITE r3..r4 no-op (implemented by 5721e7a3)
@@ -272,4 +273,3 @@ gusta-kind: sessions
 - 261224 sketch gate-plan-flow start
 - 261224 T189 done
 - 261224 gusta-create-task ARCH HYPER: T184 T185 T186 T187 T188 T200 (delegated difficulty, orchestrator model)
-- 261224 ideation hyper-ui-polish converted; HYPER r17; tasks T189-T199
