@@ -244,6 +244,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-15: ARCH-15 후속: vibe ab start·run이 --difficulty를 받지만 gusta-sketch(references/prototype.md)에는 안내가 없어 조정자가 비교에는 난이도를 붙이지 않는다. 추천: work scout 안내처럼 한 줄을 더한다.
 - 261224 decided T191: T191 runs on codex/gpt-6.1-terra@high instead of claude/sonnet@high: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261224 suggest ARCH-4: A session that takes a finished task back out of its branch cannot release its unlanded row: no vibe command does it and every other session is refused the task. Add an owner command that names the task and the reason.
+- 261224 suggest T214: vibe ab bench fails with ENOENT on its log file when no session, setup or server ran in the comparison before it: benchRun (src/vibe-ab.mjs) opens the log without creating the comparison's runtime folder. Found in T214, outside its finding. Recommendation: create the folder first, as headless does
 
 ## unlanded
 | id | tag | branch | commit | at |
