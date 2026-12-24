@@ -10,6 +10,7 @@ gusta-kind: report
 - task T183: completed · claude[default] (ad26cbae3ced)
 - fix -: completed · claude[default] (f346fc85a1d0)
 - task T180: completed · claude[default]/opus@medium (1f766eb96a19)
+- task T181: completed · claude[default]/sonnet@high (3b747a06494b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -190,6 +191,8 @@ gusta-kind: report
 - 261224 decided HYPER-31 T209: 외부 세션의 끝을 어떻게 보여 주나? → 종료 시각 대신 "마지막 사용 후 30분이 지나면 끝납니다"처럼 규칙으로 보여 주고, 신뢰 기기 목록에는 시작 시각과 이 규칙을 둔다. 이유: 쓸 때마다 끝이 밀려 시각 표시는 곧 틀린다. 대안: 시각을 계속 갱신(주기적 조회나 이벤트가 늘어남).
 - 261224 decided HYPER-34: 열린 턴 없이 엔진이 실패하면(방을 여는 중 등) 기기 알림을 보낼까? → 보내지 않고 로비 알림만 남긴다 (대안: 모든 엔진 실패에 보낸다). 이유: HYPER-34는 방의 턴이 실패할 때만 정했다. 알림은 절전 중인 휴대폰에도 바로 닿도록 긴급도 high로 보낸다
 - 261224 decided T208: T208 full hyper check is assigned to the shared final gate; this unit runs affected deterministic tests and type checking (alternative: repeat the full suite here). This avoids duplicate integration work.
+- 261224 decided T184: T184: 완료기준 밖 테스트 vibe-loop-limits·work-autopilot도 run: 없는 단위가 도구 기본 설정으로 돈다고 기대함 → 선택: 조합 이름만 새 기본값으로 고침(한도 흐름 기대는 그대로). 대안: 그 테스트의 태스크에 run:을 넣는다. 이유: 이번 결정이 바꾸는 같은 종류의 기대다. 함께 정함: --provider로 지정한 도구는 한도·로그인 기록과 상관없이 전처럼 돌고 모델·에포트만 채운다.
+- 261224 decided T181: 반영 뒤 Android 확인이 done을 막는다 → 완료기준을 소유자 post-land 인계로 고쳐 씀, 확인은 미실행: 설치한 클라이언트를 닫은 Android 휴대폰에서 방의 질문이 알림을 띄우고 누르면 그 방이 열리는지 본다 (대안: parked로 남김). 이유: 이 세션은 실기기를 볼 수 없다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -208,6 +211,7 @@ gusta-kind: report
 - time: 39m — implementation 12m/4 (model 12m, task checks 0m), gate 0m, CI 0m, host 27m; slowest T182 7m; input 5.9M tokens, cache read 94%
 - task checks: 5 runs, 0m
 - review T180 (unit 1): approved by claude[default]/sonnet@max, 1 findings
+- review T181 (unit 2): approved by claude[default]/sonnet@high, 2 findings
 
 ## next
 - loop stopped: scope-blocked
