@@ -10,7 +10,9 @@ import { policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { vibePush, vibeDeploy, vibeStatus, vibeBeat } from '../src/vibe.mjs'
 import { reserveTaskIds, vibePlanPush, vibePlanSync } from '../src/vibe-plan.mjs'
-import { vibeIntegration } from '../src/integration-run.mjs'
+import { vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
+import { openIntegration } from '../src/integration-gate.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
 import { fixture as workFixture } from './helpers/work-fixture.mjs'
 import { startWork } from '../src/work-groups.mjs'
 import { workRun } from '../src/work-runner.mjs'
@@ -162,7 +164,7 @@ test('a fresh clone selects exactly one reviewed change and explicit verificatio
   assert.equal(await git(picked.targetRoot, 'diff', '--name-only', base), 'pretty.txt')
   assert.equal(await git(picked.targetRoot, 'log', '--format=%P', '-1'), base)
   assert.equal(await readFile(path.join(root, 'local.txt'), 'utf8'), 'untouched')
-  const finish = await vibeIntegration({ step: 'finish', targetRoot: picked.targetRoot, tag: picked.tag, solo: true, noPush: true, verify: ['node --version'] })
+  const finish = await vibeIntegration({ step: 'finish', targetRoot: picked.targetRoot, tag: picked.tag, noPush: true, verify: ['node --version'] })
   assert.ok(finish.ok && finish.verified, JSON.stringify([finish.reason, finish.error]))
   assert.equal(await git(other, 'rev-parse', 'release'), base)
   const approved = { targetRoot: other, verifiedCommit: finish.landed, diffBase: base }
@@ -171,6 +173,64 @@ test('a fresh clone selects exactly one reviewed change and explicit verificatio
   assert.ok((await vibeDeploy(approved)).ok)
   assert.equal(await git(other, 'diff', '--name-only', base, 'release'), 'pretty.txt')
   assert.equal(await git(origin, 'rev-parse', 'main'), base)
+})
+
+// Another session works beside the run and has merged work that land does not hold yet.
+async function besideAnother(t) {
+  const value = await project(t)
+  const { root, origin } = value
+  const other = await openSessionWorkspace({ targetRoot: root, tag: 'other01' })
+  await writeFile(path.join(other.targetRoot, 'other.txt'), 'other')
+  await git(other.targetRoot, 'add', '.')
+  await git(other.targetRoot, 'commit', '-qm', 'other work')
+  const merged = await vibeIntegration({ step: 'merge', targetRoot: other.targetRoot, tag: 'other01' })
+  assert.ok(merged.ok, JSON.stringify(merged))
+  const integration = () => git(origin, 'rev-parse', 'main-next')
+  const sessions = async () => Object.values((await (await openIntegration(await vibeSession({ targetRoot: root }))).read()).state.participants).map(({ tag }) => tag).sort()
+  const finish = (session, more = {}) => vibeIntegration({ step: 'finish', targetRoot: session.targetRoot, tag: session.tag, noPush: true, verify: ['node --version'], ...more })
+  const files = async (cwd, ref) => (await git(cwd, 'ls-tree', '--name-only', ref)).split('\n').filter((name) => name.endsWith('.txt'))
+  return { ...value, other, integration, sessions, finish, files }
+}
+
+test('an unpicked run starts from land and leaves the integration branch and its sessions alone', async (t) => {
+  const { base, run, review, integration, sessions } = await besideAnother(t)
+  const before = [await integration(), await sessions()]
+  const first = await run('open')
+  assert.equal(first.base, base)
+  assert.equal(await git(first.targetRoot, 'rev-parse', 'HEAD'), base)
+  await run('save', { file: await review(first, 'fast.txt') })
+  const second = await run('next')
+  assert.equal(await git(second.targetRoot, 'rev-parse', 'HEAD'), base)
+  await run('status')
+  await run('list')
+  await run('close')
+  assert.deepEqual([await integration(), await sessions()], before)
+})
+
+test('a picked candidate is built on land, joins the integration branch and lands with the next closing', async (t) => {
+  const { root, base, run, review, other, integration, finish, files } = await besideAnother(t)
+  const item = await run('open')
+  const saved = await run('save', { file: await review(item, 'picked.txt') })
+  const picked = await run('pick', { commit: [saved.saved] })
+  assert.equal(await git(picked.targetRoot, 'log', '--format=%P', '-1'), base)
+  const joined = await finish(picked)
+  assert.ok(joined.ok, JSON.stringify(joined))
+  assert.deepEqual(joined.working.map(({ tag }) => tag), ['other01'])
+  assert.deepEqual(await files(root, await integration()), ['other.txt', 'picked.txt'])
+  assert.equal(await git(root, 'rev-parse', 'main'), base)
+  const closed = await finish(other)
+  assert.ok(closed.ok && closed.verified, JSON.stringify(closed))
+  assert.deepEqual(await files(root, 'main'), ['other.txt', 'picked.txt'])
+})
+
+test('--now lands a pick at once while another session works', async (t) => {
+  const { root, run, review, finish, files } = await besideAnother(t)
+  const item = await run('open')
+  const saved = await run('save', { file: await review(item, 'picked.txt') })
+  const picked = await run('pick', { commit: [saved.saved] })
+  const landed = await finish(picked, { closeNow: true })
+  assert.ok(landed.ok && landed.verified, JSON.stringify(landed))
+  assert.deepEqual(await files(root, 'main'), ['other.txt', 'picked.txt'])
 })
 
 test('a Yammy group stays isolated through worker, review and finish and keeps the final checks for selection', async (t) => {
