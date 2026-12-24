@@ -56,7 +56,6 @@ gusta-registered: true
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
-| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
 | T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | todo |
 | T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
