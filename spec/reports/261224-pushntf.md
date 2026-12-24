@@ -176,6 +176,17 @@ gusta-kind: report
 - 261224 decided ARCH-13: /share 턴 중 보낸 메시지 → 선택: 바로 전달하지 않고 대기(T169). 대안: 바로 전달. 이유: /share 턴은 대화 기록에 저장되지 않아 전달한 메시지와 답이 기록에서 사라진다.
 - 261224 decided ARCH-13: 턴의 메시지 합이 24,000자를 넘게 되는 턴 중 메시지 → 선택: 넘기지 않고 지금처럼 대기, 대기 합계 한도와 알림은 그대로. 비밀 값이 든 메시지는 알림으로 거절(T170). 대안: 넘는 메시지를 바로 거절. 이유: 지금도 긴 턴 중의 메시지는 대기하므로 거절하면 보낼 수 있던 메시지를 잃는다.
 - 261224 decided T183: T183: 터미널 내장 대화(cliCoordinator 로컬 경로)는 GUSTA 작성자를 턴마다 채우되 알림은 내지 않는다. 대안: stderr 알림(전체 화면 TUI를 깨뜨림), TUI 종료 후 알림(배선 추가). hyper 방과 같은 동작이라 무알림을 택함. 알림이 필요하면 대화 프레임으로 내는 태스크를 /gusta sketch에서 만든다.
+- 261224 decided ARCH-15 T184: `run:` 없는 맡김 세션의 난이도를 무엇으로 정하나 → 선택: 역할별 고정 시작점. 탐색은 중간 계열 medium, 비교 변형과 scaffold는 중간 계열 high, loop 단위(기획·수리)와 맞출 워커가 없는 리뷰어는 한 계열 위 high. 대안: 모두 중간 계열 high. 이유: 기획 단위가 놓친 것은 뒤의 모든 단위가 물려받고, 단순 탐색은 비싼 모델이 필요 없다.
+- 261224 decided ARCH-15 T185: 조정자가 난이도를 어떻게 넘기나 → 선택: `--difficulty simple·normal·hard`(work scout, vibe ab). 대안: 모델·에포트를 직접 지정, 숫자 점수. 이유: 조정자는 질문의 난이도는 알지만 도구별 모델 이름은 몰라도 된다.
+- 261224 decided ARCH-15 T185: 탐색이 빈손으로 끝나면 → 선택: 기존 상향 규칙(avoid)으로 다른 도구나 한 단계 위에서 한 번만 다시 돌린다. 중단·시간 초과·직접 고정한 도구는 제외. 대안: 실패만 알린다, 될 때까지 반복. 이유: 한 번은 싸고, 반복은 사용량을 끝없이 쓴다.
+- 261224 decided ARCH-15 T186: 비교 도중 그 조합을 못 쓰게 되면 → 선택: 첫 세션의 도구·모델·에포트를 비교에 저장하고, 같은 도구의 다른 계정까지만 넘긴 뒤 이유와 리셋 시각을 알리고 멈춘다. 대안: 다른 도구로 이어 간다. 이유: 모델이 다른 변형끼리는 비교가 되지 않는다.
+- 261224 decided HYPER-38 T188: 선택을 어디에 두나 → 선택: 서버에 로비 하나와 작업방마다 하나, 도구별로 따로 기억한다. 재시작·새 대화 뒤에도 남고 프로젝트를 지우면 사라진다. 대안: 기기별 저장, 프로젝트 SETTINGS, 도구 구분 없이 하나. 이유: 모든 기기가 같은 값을 보고, 한도로 도구가 바뀌었다 돌아와도 선택이 살아 있다.
+- 261224 decided HYPER-38 T187: 모델을 바꾸면 세션은 → 선택: 같은 네이티브 세션을 새 모델로 이어 간다. 세 도구 모두 되는 것을 짧은 실행으로 확인했다(Claude Code 2.1.357, codex-cli 0.179.0, agy 1.6.4). 대안: 저장된 기록으로 새 세션. 이유: 저장된 기록은 최근 6턴뿐이라 맥락을 잃는다.
+- 261224 decided HYPER-38 T187: 자동으로 되돌리면 어느 모델로 도나 → 선택: 도구 자신의 설정 모델을 모델 호출 없이 읽어 넘기고, 못 읽으면 마지막 모델로 계속하며 대화에 알린다. 대안: 모델을 안 넘긴다(Claude·Codex는 마지막 모델에 머문다), 새 세션을 연다(맥락을 잃는다).
+- 261224 decided HYPER-38 T200: 모델 선택을 화면 어디에 두나 → 선택: 머리줄 제목 아래 줄에 지금 모델을 적고, 누르면 시트에서 고른다. 자동이면 마지막 턴의 모델도 도구가 알려 줄 때 함께 적는다. 대안: 머리줄에 버튼 추가, 머리줄 아래 새 줄, 입력창 도구 줄. 이유: 휴대폰 폭에서 자리를 더 쓰지 않고 Yammy 버튼을 옮길 여지를 남긴다.
+- 261224 decided T189: <progress>를 hyper/src에 남기지 않는 완료기준 → touches 밖의 계정 사용량·업그레이드 알림도 공용 ProgressBar로 바꿨다 (alt: 두 곳은 남기고 완료기준을 계획 카드로 좁힘). 이유: 완료기준이 명시했고 바 모양이 하나로 모인다
+- 261224 decided ARCH-22 T208: 외부 페이지는 소유자의 누름·키 입력을 서버에 언제 알리나? → 처음은 바로, 그 뒤는 10초에 한 번, 마지막 조작은 늦어도 10초 안에(화면이 숨으면 바로) 알린다. 이유: 지금은 60초 안의 다음 조작을 버려 마지막 사용보다 최대 1분 일찍 끊긴다. 결과로 종료가 최대 10초 늦을 수 있다. 대안: 조작마다 전송(요청이 많음), 조작 시각을 함께 전송(정확하지만 복잡). 사용으로 세는 조작은 지금 구분 그대로라 마우스 휠로 읽기만 하는 것은 세지 않는다.
+- 261224 decided HYPER-31 T209: 외부 세션의 끝을 어떻게 보여 주나? → 종료 시각 대신 "마지막 사용 후 30분이 지나면 끝납니다"처럼 규칙으로 보여 주고, 신뢰 기기 목록에는 시작 시각과 이 규칙을 둔다. 이유: 쓸 때마다 끝이 밀려 시각 표시는 곧 틀린다. 대안: 시각을 계속 갱신(주기적 조회나 이벤트가 늘어남).
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -184,15 +195,17 @@ gusta-kind: report
 - 261223 parked HYPER-25: data retention of earlier lobby conversations: the saved history keeps the newest 40 conversations of a folder, so the 41st new lobby conversation drops the oldest. T115 leaves that limit as it is. Needs the owner's choice: keep every one | keep the limit | let the owner delete them
 - 261223 parked ARCH-18: 서비스 사용자 홈(.local/share/gusta/versions)의 권한을 넓혀 프로젝트 사용자가 읽게 하는 방법은 보안 정책 변경이라 적용하지 않았다. T123은 권한을 넓히지 않고 root 소유 사본으로 해결한다. 홈 권한을 바꾸려면 /gusta sketch에서 정한다.
 - 261224 parked HYPER-6: 미리보기 serve 명령이 127.0.0.1 밖(0.0.0.0 등)에 바인드하면 start가 거절할지 경고할지는 보안 정책이라 소유자 결정이 필요. 지금은 안내 문장만 넣음. 추천: 거절
+- 261224 parked HYPER-37: T190 반영 뒤 소유자 확인: 휴대폰에서 새 대화·Yammy·설정 시트를 열고 닫을 때 부드러운지, 버튼을 누를 때 반응이 보이는지 확인한다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T179 (unit 1): approved by claude[default]/sonnet@max, 2 findings
 - review T182 (unit 2): changes_requested by claude[default]/sonnet@high, 3 findings → T183
 - review T183 (unit 3): approved by claude[default]
-- time: 18m — implementation 12m/4 (model 12m, task checks 0m), gate 0m, CI 0m, host 7m; slowest T182 7m; input 5.9M tokens, cache read 94%
+- shared integration: landed (-); full verification is not repeated automatically.
+- time: 39m — implementation 12m/4 (model 12m, task checks 0m), gate 0m, CI 0m, host 27m; slowest T182 7m; input 5.9M tokens, cache read 94%
 - task checks: 5 runs, 0m
 
 ## next
 - loop stopped: scope-blocked
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-pushntf-5dac41b4 at 524548e59caa044da41ecb89636eec87c5743c7c
+- session branch on origin: gusta-session-start-pushntf-5dac41b4 at cba0ff8f3a5363c6503bb56bc7146f2c27eef6cc
