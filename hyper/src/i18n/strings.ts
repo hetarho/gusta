@@ -232,7 +232,7 @@ const en = {
   externalReadLobby: 'Let it read the lobby’s conversation',
   externalLobbyShown: 'The lobby’s conversation is readable.',
   externalLobbyHidden: 'The lobby’s conversation is not readable.',
-  externalLength: 'Length',
+  externalLength: 'Ends after no use for',
   externalMinutes: '{n} minutes',
   externalHour: '1 hour',
   externalHours: '{n} hours',
@@ -244,7 +244,7 @@ const en = {
   externalCompare: 'Compare this number with the one on the external screen. Approve only if they match.',
   externalSessions: 'Active external sessions',
   externalNoSessions: 'No active external sessions.',
-  externalSpan: 'From {start} to {end}',
+  externalStarted: 'Started {start}',
   externalEnd: 'End',
   externalEndAll: 'End all',
   externalHostConnect: 'Connect a host name',
@@ -267,7 +267,8 @@ const en = {
   externalApproveSame: 'Approve on a trusted device only if it shows the same number.',
   externalUnapproved: 'The request ended without approval. Issue a new code on a trusted device to try again.',
   externalEnded: 'The external session has ended. Issue a new code on a trusted device to enter again.',
-  externalSessionLine: 'This is an external session. It ends at {time}.',
+  externalSessionLine: 'This is an external session. It ends {time} after the last use.',
+  externalIdleLine: 'Ends {time} after the last use.',
   externalLobbyHint: 'Room notices of this session.',
   externalNoLobby: 'The lobby’s conversation is not part of this session.',
   logOut: 'Log out',
@@ -579,7 +580,7 @@ const ko: Record<Key, string> = {
   externalReadLobby: '로비 대화 읽기 허용',
   externalLobbyShown: '로비 대화를 읽을 수 있습니다.',
   externalLobbyHidden: '로비 대화는 읽을 수 없습니다.',
-  externalLength: '이용 시간',
+  externalLength: '사용하지 않으면 끝나는 시간',
   externalMinutes: '{n}분',
   externalHour: '1시간',
   externalHours: '{n}시간',
@@ -591,7 +592,7 @@ const ko: Record<Key, string> = {
   externalCompare: '이 번호를 외부 화면의 번호와 비교하세요. 같을 때만 승인하세요.',
   externalSessions: '활성 외부 세션',
   externalNoSessions: '활성 외부 세션이 없습니다.',
-  externalSpan: '{start}부터 {end}까지',
+  externalStarted: '시작: {start}',
   externalEnd: '종료',
   externalEndAll: '모두 종료',
   externalHostConnect: '호스트 이름 연결',
@@ -614,7 +615,8 @@ const ko: Record<Key, string> = {
   externalApproveSame: '연결된 기기에 같은 번호가 보일 때만 승인하세요.',
   externalUnapproved: '승인 없이 요청이 끝났습니다. 다시 하려면 연결된 기기에서 새 코드를 발급하세요.',
   externalEnded: '외부 세션이 끝났습니다. 다시 접속하려면 연결된 기기에서 새 코드를 발급하세요.',
-  externalSessionLine: '외부 세션입니다. {time}에 끝납니다.',
+  externalSessionLine: '외부 세션입니다. 마지막 사용 후 {time}이 지나면 끝납니다.',
+  externalIdleLine: '마지막 사용 후 {time}이 지나면 끝납니다.',
   externalLobbyHint: '이 세션의 작업방 알림입니다.',
   externalNoLobby: '로비 대화는 이 세션에 포함되지 않습니다.',
   logOut: '로그아웃',
@@ -701,7 +703,7 @@ export const t = (lang: Language, key: Key) => tables[lang][key];
 export const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
 
-/** A length of external access, chosen in minutes. */
+/** An idle time of external access, chosen in minutes. */
 export function lengthLabel(lang: Language, minutes: number) {
   if (minutes < 60) return fill(t(lang, 'externalMinutes'), { n: minutes });
   return minutes === 60 ? t(lang, 'externalHour') : fill(t(lang, 'externalHours'), { n: minutes / 60 });

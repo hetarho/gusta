@@ -31,7 +31,6 @@ export type Session = {
   projects?: 'all' | { id: string; name: string }[];
   lobby?: boolean;
   minutes?: number;
-  endsAt?: string;
 };
 export type PairResult = { paired?: boolean; error?: string; triesLeft?: number; remaining?: number };
 type Payloads = { rooms: Room | Room[] | { rooms: Room[] } | null; notice: Notice; frame: ChatFrame };

@@ -202,7 +202,7 @@ test('a right code waits with the confirmation number and becomes active on appr
   assert.deepEqual([early.status, early.headers['set-cookie']], [401, undefined])
   await approve()
   const active = await call('GET', '/api/session', { headers })
-  assert.deepEqual(active.json(), { ...shown, state: 'active', endsAt: new Date(time.now + 30 * MINUTE).toISOString() })
+  assert.deepEqual(active.json(), { ...shown, state: 'active' })
   assert.equal(active.headers['set-cookie'], undefined)
 
   const all = await enter({ projects: 'all' })
@@ -323,10 +323,7 @@ test('the stream replays and sends only what the session may read', { timeout: 1
 test('every end of a session cuts its stream and clears its cookie, and stops no work', { timeout: 10_000 }, async t => {
   const { call, calls, external, open, session, time } = await start(t)
   const ends = {
-    length: () => {
-      for (let minute = 0; minute < 30; minute += 10) { external.touch(current.id); time.now += 10 * MINUTE }
-    },
-    idle: () => { time.now += EXTERNAL.idleMs },
+    idle: () => { time.now += 30 * MINUTE },
     'log-out': () => call('POST', '/api/external/logout', { headers: current.headers }),
     device: () => external.end(current.id),
     all: () => external.endAll(),
@@ -373,7 +370,7 @@ test('only an action of the owner starts the idle time again', { timeout: 10_000
   // Asks once near the end of the idle time and says whether the session outlives it.
   const outlives = async (method, target, body) => {
     const { headers } = await session()
-    time.now += EXTERNAL.idleMs - 1000
+    time.now += 30 * MINUTE - 1000
     const response = await open(method, target, { headers, body })
     assert.ok(response.statusCode < 300, target)
     response.destroy()
@@ -389,7 +386,7 @@ test('only an action of the owner starts the idle time again', { timeout: 10_000
     ['POST', '/api/rooms/a/frame', { type: 'runStatus' }],
   ]) assert.equal(await outlives(method, target, body), false, target)
   const { headers } = await session()
-  time.now += EXTERNAL.idleMs - 1000
+  time.now += 30 * MINUTE - 1000
   assert.equal((await call('POST', '/api/rooms/a/frame', { headers, body: { type: 'models' } })).status, 403)
   time.now += 2000
   assert.equal((await call('GET', '/api/session', { headers })).json().state, 'none')

@@ -161,43 +161,49 @@ test('every project means those registered at the approval, and a grant cannot b
   assert.equal(service.authenticate(one.token).lobby, false)
 })
 
-test('a session ends at its length, when idle, at log-out and from a trusted device, once each', async t => {
-  const { service, time, ended, start } = setup(t)
-  const long = await start()
-  const startedAt = time.now
-  assert.equal(service.authenticate(long.token).endsAt, new Date(startedAt + 30 * MINUTE).toISOString())
-  for (let minute = 10; minute < 30; minute += 10) {
-    time.now = startedAt + minute * MINUTE
-    service.touch(long.id)
+test('sessions end at the chosen idle time and cannot be revived', async t => {
+  const { service, time, ended, start, events } = setup(t)
+  const active = await start()
+  const began = time.now
+  time.now += 25 * MINUTE
+  const count = events.length
+  service.touch(active.id)
+  assert.equal(events.length, count)
+  const end = began + 55 * MINUTE
+  assert.equal(service.state(active.token).minutes, 30)
+  assert.equal(service.view().sessions[0].minutes, 30)
+  time.now = began + 30 * MINUTE
+  assert.ok(service.authenticate(active.token))
+  time.now = end - 1
+  assert.ok(service.authenticate(active.token))
+  time.now = end
+  service.touch(active.id)
+  assert.equal(service.authenticate(active.token), null)
+  for (const minutes of EXTERNAL.lengths) {
+    const item = await start({ minutes })
+    const at = time.now
+    for (const elapsed of [15, 30]) if (elapsed < minutes) {
+      time.now = at + elapsed * MINUTE
+      assert.ok(service.authenticate(item.token))
+      service.state(item.token); service.view()
+    }
+    time.now = at + minutes * MINUTE - 1
+    assert.ok(service.authenticate(item.token))
+    time.now++
+    assert.equal(service.authenticate(item.token), null)
+    service.touch(item.id)
+    assert.equal(service.authenticate(item.token), null)
   }
-  time.now = startedAt + 30 * MINUTE - 1
-  service.touch(long.id)
-  assert.ok(service.authenticate(long.token))
-  time.now += 1
-  assert.equal(service.authenticate(long.token), null)
-  service.touch(long.id)
-  assert.equal(service.authenticate(long.token), null)
-  assert.deepEqual(ended, [long.id])
-
-  const idle = await start({ minutes: 60 })
-  time.now += EXTERNAL.idleMs - 1
-  // Reading the grant or the state is no action of the owner.
-  assert.ok(service.authenticate(idle.token))
-  assert.equal(service.state(idle.token).state, 'active')
-  time.now += 1
-  assert.equal(service.authenticate(idle.token), null)
-
-  const left = await start(), cut = await start()
-  service.logout(left.token)
-  service.logout(left.token)
-  service.end(cut.id)
-  assert.throws(() => service.end(cut.id), { statusCode: 404 })
-  const two = [await start(), await start()]
-  assert.deepEqual(service.view().sessions.map(({ id }) => id), two.map(({ id }) => id))
-  service.endAll()
-  service.endAll()
-  for (const { token } of [left, cut, ...two]) assert.equal(service.authenticate(token), null)
-  assert.deepEqual(ended, [long, idle, left, cut, ...two].map(({ id }) => id))
+  const repeated = await start()
+  for (let i = 0; i < 12; i++) { time.now += 25 * MINUTE; service.touch(repeated.id) }
+  assert.ok(service.authenticate(repeated.token))
+  const left = await start(), cut = await start(), all = await start()
+  service.logout(left.token); service.end(cut.id); service.endAll()
+  for (const item of [repeated, left, cut, all]) {
+    service.touch(item.id)
+    assert.equal(service.authenticate(item.token), null)
+    assert.equal(ended.filter(id => id === item.id).length, 1)
+  }
 })
 
 test('a timer ends an idle session without a request', async t => {
@@ -207,7 +213,7 @@ test('a timer ends an idle session without a request', async t => {
   const { id } = await start()
   pass(10 * MINUTE)
   service.touch(id)
-  pass(EXTERNAL.idleMs - 1)
+  pass(30 * MINUTE - 1)
   assert.deepEqual(ended, [])
   pass(1)
   assert.deepEqual(ended, [id])

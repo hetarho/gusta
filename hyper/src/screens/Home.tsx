@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { lobbyStream, roomStream, type Room } from '../api/transport';
 import { orderRooms, ownerView, type ExternalMode, type OwnerScreen, type View } from '../app/store';
-import { clockLabel, fill, roomStatusLabel, t, type Language } from '../i18n/strings';
+import { lengthLabel, fill, roomStatusLabel, t, type Language } from '../i18n/strings';
 
 // What replaces the header's screens in an external session: what this page is, its end and the way out.
-function ExternalBar({ lang, endsAt, logout }: { lang: Language; endsAt: string; logout: () => Promise<boolean> }) {
+function ExternalBar({ lang, minutes, logout }: { lang: Language; minutes: number; logout: () => Promise<boolean> }) {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const end = new Date(endsAt);
-  const time = Number.isNaN(end.getTime()) ? '' : clockLabel(lang, end);
+  const time = lengthLabel(lang, minutes);
 
   async function leave() {
     setSending(true);
@@ -45,7 +44,7 @@ export function Home({ lang, rooms, screens, unread, latestNotice, navigate, ext
       <header className="page-heading">
         <p>{t(lang, 'product')}</p>
         <h1 id="rooms-heading">{t(lang, 'home')}</h1>
-        {external ? <ExternalBar lang={lang} endsAt={external.endsAt} logout={logout} /> : (
+        {external ? <ExternalBar lang={lang} minutes={external.minutes} logout={logout} /> : (
           <nav className="home-actions">
             {(['accounts', 'settings'] as const).map((screen) => (
               <button key={screen} onClick={() => navigate({ stream: screen, screen })}>{t(lang, screen)}</button>
