@@ -27,7 +27,7 @@ gusta-registered: true
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 21 | 21 | - | 0 |
 | HYPER | 15 | 15 | - | 1 |
-| SITE | 1 | 1 | - | 0 |
+| SITE | 2 | 2 | - | 0 |
 
 ## review
 | id | st |
