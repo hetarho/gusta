@@ -251,6 +251,7 @@ gusta-kind: sessions
 - 261224 decided T215: 턴 시작 시점의 모델 선택을 어떻게 고정할지: modelChoice()가 턴 시작 때 도구별 선택 전체를 한 번에 돌려주게 계약을 바꿈. 대안은 도구 하나씩 묻는 기존 modelChoice(tool) 유지. 도구는 라우팅 뒤에 정해져 시작 시점에 물을 수 없어서 택하지 않음. T188 메모도 맞춤.
 - 261224 decided HYPER-29: T194: 넘기기 버튼은 카드를 어느 쪽으로 보낼까, 방향키를 누르고 있으면 어떻게 할까 → 버튼은 왼쪽, 누르고 있는 키의 반복은 무시 (alt: 오른쪽 / 반복마다 한 장). 이유: 왼쪽 밀기가 다음으로 넘기는 익숙한 방향이고, 키를 오래 눌러 읽지 않은 알림이 모두 사라지면 안 된다
 - 261224 parked HYPER-37: T194 반영 뒤 소유자 확인: 휴대폰에서 알림 카드를 양쪽으로 밀어 넘길 때 부드러운지, 페이지 뒤로 가기가 일어나지 않는지, 긴 카드 안에서 세로로 잘 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261224 suggest ARCH-5: Tests run inside a unit session inherit GUSTA_VIBE_UNIT, GUSTA_DIFF_BASE and CLAUDE_CODE_EFFORT_LEVEL and fail falsely (about 40 loop and work tests in T202). Have the test run or its fixtures clear these variables.
 
 ## unlanded
 | id | tag | branch | commit | at |
