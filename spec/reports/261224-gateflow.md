@@ -21,6 +21,7 @@ gusta-kind: report
 - task T236: completed · claude[default]/opus@medium (a4cd3012e72c)
 - task T283: completed · claude[default]/opus@high (7fed6a816ed5)
 - task T284: completed · claude[default]/opus@high (1c6126889976)
+- task T237: completed · codex/gpt-6.1-terra@medium (a9c02be26f86)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -237,6 +238,7 @@ gusta-kind: report
 - 261224 decided HYPER-25 T251 T253: 실패·중단된 턴을 모든 Chat에 저장하나 → whole로 연 대화(하이퍼 서버)에만 저장한다. 목록의 제목과 시각이 저장된 모든 턴에서 나와 VS Code에도 저장하면 그 프레임이 달라진다. 서버가 멈추며 dispose()로 끝난 턴은 엔진이 저장하지 않으니 T253이 cut으로 저장한다 (alt: 모든 Chat에 저장하고 VS Code 목록의 제목·시각 변화를 받아들이기)
 - 261224 decided T276: 취향 폴더 0700 확인 범위 → 선택: replace()의 비공개 모드는 그대로 두고 파일 0600만 테스트. 대안: 런타임·전역 폴더를 0700으로 강제. 이유: 잠금이 폴더를 먼저 만들어 이전 코드에서도 umask를 따르며(0027에서 0750), 공유 런타임 폴더를 좁히면 서버의 group 읽기가 깨질 수 있다
 - 261224 decided T236: Remote away while a session opens: chose to open from the commit of the checkout and report the reason (alternative: refuse to open), because a later task boundary takes the branch in. An auto name that another setting uses is refused only at opening, so existing projects keep valid settings.
+- 261224 decided T275: 작업 사본에서 도는 대화의 에이전트 설정을 어디서 읽고 쓰나? 추천안: 에이전트 실행 키(agents, agents-route, agents-models, yammy-level, yammy-hours, permission-mode, headless-mcp)만 프로젝트 폴더에서 읽고 쓰고 나머지 키는 브랜치를 따름. 대안: 모든 키를 프로젝트에서 읽기, 또는 조정자에게 --target을 안내만 하기. 이유: 안내는 빠질 수 있고, 모든 키를 옮기면 브랜치의 설정 커밋이 깨짐
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -277,6 +279,7 @@ gusta-kind: report
 - review T236 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T283
 - review T283 (unit 2): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T284
 - review T284 (unit 3): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T237 (unit 4): approved by claude[default]/haiku@max, 1 findings
 
 ## next
 - loop stopped: stop-file
