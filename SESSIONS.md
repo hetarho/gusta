@@ -343,6 +343,7 @@ gusta-kind: sessions
 | T292 | gateflow | gusta-session-start-gateflow-79bae76b | e331aa90be81 | 2026-12-24T13:13Z |
 
 ## log
+- 261224 sketch session-steer start
 - 261224 T292 done
 - 261224 T290 done
 - 261224 T291 done
@@ -362,4 +363,3 @@ gusta-kind: sessions
 - 261224 T282 done
 - 261224 T236 done
 - 261224 T281 done
-- 261224 T278 done
