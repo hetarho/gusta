@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { EXTERNAL_PAGE } from '../app/store';
 import { mount, roomView } from '../test/harness';
-import { tables } from './strings';
+import { clockLabel, tables } from './strings';
 
 it('has the same keys and placeholders in both tables', () => {
   expect(Object.keys(tables.ko).sort()).toEqual(Object.keys(tables.en).sort());
@@ -11,6 +11,15 @@ it('has the same keys and placeholders in both tables', () => {
   for (const [key, english] of Object.entries(tables.en)) {
     expect(placeholders(tables.ko[key as keyof typeof tables.ko]), key).toEqual(placeholders(english));
   }
+});
+
+it('names the half of the day in the language whatever the runtime calls it', () => {
+  const morning = new Date(2026, 0, 5, 0, 30);
+  const evening = new Date(2026, 0, 5, 14, 30);
+  expect(clockLabel('ko', morning)).toMatch(/^오전 12:30$/);
+  expect(clockLabel('ko', evening, { month: 'numeric', day: 'numeric' })).toMatch(/오후 2:30$/);
+  expect(clockLabel('en', evening)).toMatch(/^2:30\sPM$/);
+  expect(clockLabel('ko', new Date(NaN))).toBe('');
 });
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { lobbyStream, roomStream, type Room } from '../api/transport';
 import { orderRooms, ownerView, type ExternalMode, type OwnerScreen, type View } from '../app/store';
-import { fill, roomStatusLabel, t, type Language } from '../i18n/strings';
+import { clockLabel, fill, roomStatusLabel, t, type Language } from '../i18n/strings';
 
 // What replaces the header's screens in an external session: what this page is, its end and the way out.
 function ExternalBar({ lang, endsAt, logout }: { lang: Language; endsAt: string; logout: () => Promise<boolean> }) {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const end = new Date(endsAt);
-  const time = Number.isNaN(end.getTime()) ? '' : end.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+  const time = Number.isNaN(end.getTime()) ? '' : clockLabel(lang, end);
 
   async function leave() {
     setSending(true);

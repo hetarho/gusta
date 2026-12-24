@@ -1,5 +1,5 @@
 import type { Run } from './reduce';
-import { t, type Language } from '../i18n/strings';
+import { clockLabel, t, type Language } from '../i18n/strings';
 
 export function RunBand({ lang, run, disabled, stop, dismiss }: {
   lang: Language; run?: Run; disabled: boolean; stop: () => void; dismiss: () => void;
@@ -7,7 +7,7 @@ export function RunBand({ lang, run, disabled, stop, dismiss }: {
   const { status, unreadable, stopFailed } = run ?? {};
   const deadline = new Date(status?.deadline ?? NaN);
   const until = Number.isFinite(deadline.getTime())
-    ? deadline.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }) : '';
+    ? clockLabel(lang, deadline) : '';
   return (
     <div className="run-band">
       <div role="status">

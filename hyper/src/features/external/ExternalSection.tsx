@@ -6,7 +6,7 @@ import {
   externalLengths, type External, type ExternalActions, type ExternalCode, type ExternalHost, type ExternalScope,
 } from '../../api/external';
 import type { Room } from '../../api/transport';
-import { fill, type Language, lengthLabel, t } from '../../i18n/strings';
+import { clockLabel, fill, type Language, lengthLabel, t } from '../../i18n/strings';
 import { HostCard } from './HostCard';
 
 export type ExternalProps = {
@@ -49,7 +49,7 @@ function scopeName(lang: Language, scope: ExternalScope, rooms: Room[]) {
 const lobbyName = (lang: Language, readable: boolean) => t(lang, readable ? 'externalLobbyShown' : 'externalLobbyHidden');
 
 const clockTime = (lang: Language, at: string) =>
-  new Date(at).toLocaleString(lang, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  clockLabel(lang, new Date(at), { month: 'numeric', day: 'numeric' });
 
 export function ExternalSection({ lang, online, external, failed, hostName, hostFailed, rooms, actions }: ExternalProps & {
   lang: Language; online: boolean;

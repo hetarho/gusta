@@ -677,6 +677,18 @@ export function lengthLabel(lang: Language, minutes: number) {
   return minutes === 60 ? t(lang, 'externalHour') : fill(t(lang, 'externalHours'), { n: minutes / 60 });
 }
 
+// Korean day periods: the runtime's locale data names them "AM"/"PM" in some versions.
+const dayPeriods: Partial<Record<Language, readonly [string, string]>> = { ko: ['오전', '오후'] };
+/** A time of day, with its date when the options ask for one, in the words of the language; '' when unreadable. */
+export function clockLabel(lang: Language, date: Date, options: Intl.DateTimeFormatOptions = {}) {
+  if (Number.isNaN(date.getTime())) return '';
+  const shown: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', ...options };
+  const text = date.toLocaleString(lang, shown);
+  const period = dayPeriods[lang]?.[date.getHours() < 12 ? 0 : 1];
+  const named = new Intl.DateTimeFormat(lang, shown).formatToParts(date).find((part) => part.type === 'dayPeriod')?.value;
+  return period && named ? text.replace(named, period) : text;
+}
+
 const ageUnits = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const;
 // How long ago an ISO time was, or '' when it cannot be read.
 function age(lang: Language, at: string | undefined, now: number) {
