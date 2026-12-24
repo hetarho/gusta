@@ -51,22 +51,26 @@ async function readLoops(runtime) {
 }
 
 // Workers and reviewers of the work groups. One without a runner was started by a person's session and shows its life itself.
-async function readWorkers(runtime) {
+// `groups`: those at work, which also integrate and check between two workers. `owner`: the tag a group lands with.
+async function readGroups(runtime) {
   const [{ readRuntime }, { runnerHealth }, { workerBusy }, { STALE_MINUTES }] = await Promise.all([
     import('./work-runtime.mjs'), import('./work-runner.mjs'), import('./work-policy.mjs'), import('./coord-doc.mjs')])
   const { groups, attempts } = await readRuntime(runtime)
   const fresh = at => Date.now() - Date.parse(at) < STALE_MINUTES * 60_000
-  return Object.values(attempts).flatMap(({ group, taskId, status, createdAt, heartbeatAt, dispatch, review }) => {
+  const runs = runner => Boolean(runner) && ['running', 'heartbeat-stale'].includes(runnerHealth(runner))
+  const workers = Object.values(attempts).flatMap(({ group, taskId, status, createdAt, heartbeatAt, dispatch, review }) => {
     const entry = { tag: group, task: taskId }
     if (['starting', 'running'].includes(dispatch?.status)) {
       const runner = groups[group]?.runner
-      if (runner?.id !== dispatch.runner || !['running', 'heartbeat-stale'].includes(runnerHealth(runner))) return []
+      if (runner?.id !== dispatch.runner || !runs(runner)) return []
       const { role, provider, model, route, startedAt } = dispatch
       return [{ ...entry, kind: role, tool: provider, model, account: route?.account, startedAt, seenAt: latest(runner.heartbeatAt, startedAt) }]
     }
     if (review?.status === 'reviewing' && fresh(review.heartbeatAt)) return [{ ...entry, kind: 'reviewer', startedAt: review.createdAt, seenAt: review.heartbeatAt }]
     return workerBusy({ status }) && fresh(heartbeatAt) ? [{ ...entry, kind: 'worker', startedAt: createdAt, seenAt: heartbeatAt }] : []
   })
+  const busy = new Set(workers.map(({ tag }) => tag))
+  return { workers, groups: Object.values(groups).filter(({ id, runner }) => busy.has(id) || runs(runner)).map(({ id, branch, integrationTag }) => ({ id, branch, owner: integrationTag })) }
 }
 
 // Task id → title, from the task files of the commits that sessions stand on. This checkout can lack those tasks.
@@ -93,12 +97,12 @@ export async function readProject(root) {
   if (!status.remaining) return projectParts({})
   const { git } = await inspectWorkspace({ targetRoot: root })
   const runtime = git && runtimeRoot({ git })
-  const [{ inbox }, loops, workers, scouts, titles] = await Promise.all([
+  const [{ inbox }, loops, { workers, groups }, scouts, titles] = await Promise.all([
     // The status itself carries only the first entries.
     vibeStatus({ ...options, section: 'inbox' }),
-    ...git ? [readLoops(runtime), readWorkers(runtime), runningScouts(runtime), readTitles(root, status)] : [[], [], [], {}],
+    ...git ? [readLoops(runtime), readGroups(runtime), runningScouts(runtime), readTitles(root, status)] : [[], {}, [], {}],
   ])
-  return projectParts({ status, inbox, loops, workers, scouts, titles, now: new Date().toISOString() })
+  return projectParts({ status, inbox, loops, workers, groups, scouts, titles, now: new Date().toISOString() })
 }
 
 const session = ({ kind, tag, task, question, tool, model, account, startedAt, seenAt }) => ({
@@ -134,10 +138,15 @@ function taskGroups({ status, sessions, titles }) {
 const CHECKING = ['preparing', 'checking']
 const GATE_HOLDS = { failed: 'checks-failed', conflict: 'conflict', 'waiting-agent': 'acceptance' }
 
-function landingState({ status, sessions, count }) {
+// A verified candidate that nobody lands: the settings say what it waits for.
+const landingWait = ({ landVia, push } = {}) => landVia === 'pr' ? 'waiting-pr' : push === false ? 'waiting-push' : 'not-started'
+
+function landingState({ status, sessions, groups, count }) {
   const { phase = null, owner = null, reason, participants } = status.integration ?? {}
   const hold = (reason, tag, detail) => ({ reason, tag: text(tag), detail: text(detail) })
-  const running = CHECKING.includes(phase) ? 'check' : phase === 'verified' ? 'landing' : null
+  // The gate stays verified after its owner stopped, so only an owner that still runs is landing it.
+  const lands = phase === 'verified' && (sessions.some(({ kind, tag }) => kind === 'loop' && tag === owner) || groups.some(group => group.owner === owner))
+  const running = CHECKING.includes(phase) ? 'check' : lands ? 'landing' : null
   const attention = list(status.attention)
   // Work held back by a check that nobody observed waits beside whatever else lands.
   const holds = attention.filter(({ kind }) => kind === 'acceptance-held').map(({ tag, checks }) => hold('acceptance', tag, list(checks).join(', ')))
@@ -145,17 +154,21 @@ function landingState({ status, sessions, count }) {
     const gate = attention.find(({ kind }) => kind === 'gate-failed' || kind === 'gate-waiting-agent')
     const detail = gate?.error ?? [...list(gate?.failed), ...list(gate?.checks).map(({ scenario, id }) => scenario ?? id)].join(', ')
     holds.unshift(hold(GATE_HOLDS[phase], owner, detail))
+  } else if (phase === 'verified') {
+    if (!lands) holds.unshift(hold(landingWait(status.settings), owner))
   } else if (!running && count) {
     if (reason) holds.unshift(hold('unknown', null, status.integration.error ?? reason))
-    else holds.push(...waitingFor({ participants: list(participants), sessions, unlanded: list(status.unlanded), held: holds.map(({ tag }) => tag), hold }))
+    else holds.push(...waitingFor({ participants: list(participants), sessions, groups, unlanded: list(status.unlanded), held: holds.map(({ tag }) => tag), hold }))
   }
   return { count, running, tag: text(owner), holds }
 }
 
-// No check runs, so finished work waits for the live sessions that still work, or else for someone to land it.
-function waitingFor({ participants, sessions, unlanded, held, hold }) {
+// No check runs, so finished work waits for the live sessions and work groups that still work, or else for someone to land it.
+function waitingFor({ participants, sessions, groups, unlanded, held, hold }) {
   const live = new Set(sessions.filter(({ kind }) => kind === 'loop' || kind === 'session').map(({ tag }) => tag))
-  const working = [...new Set(participants.filter(({ status, tag }) => status === 'working' && live.has(tag)).map(({ tag }) => tag))]
+  // A group started outside a session has a participant and no session row. Its name is the one its workers show.
+  const atWork = new Map(groups.map(({ branch, id }) => [branch, id]))
+  const working = [...new Set(participants.filter(({ status }) => status === 'working').map(({ tag, branch }) => live.has(tag) ? tag : atWork.get(branch)).filter(Boolean))]
   if (working.length) return working.map(tag => hold('session-working', tag))
   return [...new Map(unlanded.map(({ tag, branch }) => [tag, branch]))].filter(([tag]) => !held.includes(tag)).map(([tag, branch]) => {
     const ready = participants.some(entry => entry.tag === tag && entry.branch === branch && entry.status === 'ready')
@@ -164,11 +177,11 @@ function waitingFor({ participants, sessions, unlanded, held, hold }) {
 }
 
 // Pure: only the named fields leave the project's records, and a missing one is an empty part.
-export function projectParts({ status = {}, inbox, loops = [], workers = [], scouts = [], titles = {}, now }) {
+export function projectParts({ status = {}, inbox, loops = [], workers = [], groups = [], scouts = [], titles = {}, now }) {
   const parked = list(inbox).filter(({ kind }) => kind === 'parked').map(({ id, date, refs, text }) => ({ id, date, refs: list(refs), text }))
   const sessions = runningSessions({ others: list(status.others), loops, workers, scouts, now })
   const tasks = taskGroups({ status, sessions, titles })
-  return { parked, running: { count: sessions.length, sessions }, tasks, landing: landingState({ status, sessions, count: tasks.done.length }) }
+  return { parked, running: { count: sessions.length, sessions }, tasks, landing: landingState({ status, sessions, groups, count: tasks.done.length }) }
 }
 
 export function create({ env, journal, services, clock = Date.now, deps = {} }) {

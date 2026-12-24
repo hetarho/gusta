@@ -8,6 +8,8 @@ import { COORD_BRANCH, openCoord } from '../src/coord-branch.mjs'
 import { EMPTY_SESSIONS, UNLANDED_HEADER } from '../src/coord-doc.mjs'
 import { CONTRACT } from '../src/hyper-contract.mjs'
 import { create, PROGRESS, projectParts, readProject, routes } from '../src/hyper-progress.mjs'
+import { openIntegration } from '../src/integration-gate.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 
 const AT = '2026-01-01T00:00:00.000Z', NOW = Date.parse(AT)
@@ -149,13 +151,19 @@ test('a task stands in one of three groups with its title', () => {
 
 test('landing says what runs, or what holds the finished work', () => {
   const unlanded = [{ id: 'T001', tag: 'one', branch: 'b-one' }]
-  const landing = (integration, { attention, others = [], rows = unlanded } = {}) => projectParts({ status: { integration, attention, others, unlanded: rows } }).landing
+  const landing = (integration, { attention, others = [], rows = unlanded, settings, ...records } = {}) => projectParts({ status: { integration, attention, others, unlanded: rows, settings }, ...records }).landing
   const hold = (reason, tag = null, detail = null) => {
     assert.ok(CONTRACT.landingHolds.includes(reason), reason)
     return { reason, tag, detail }
   }
   assert.deepEqual(landing({ phase: 'checking', owner: 'one' }), { count: 1, running: 'check', tag: 'one', holds: [] })
-  assert.deepEqual(landing({ phase: 'verified', owner: 'one' }), { count: 1, running: 'landing', tag: 'one', holds: [] })
+  // A verified gate is landing only while its owner runs. After that it waits for what the settings leave to a person.
+  const verified = { phase: 'verified', owner: 'one' }, lands = { count: 1, running: 'landing', tag: 'one', holds: [] }
+  assert.deepEqual(landing(verified, { others: [row('one')], settings: { landVia: 'pr', push: false } }), lands)
+  assert.deepEqual(landing(verified, { groups: [{ id: 'group', branch: 'work/group', owner: 'one' }] }), lands)
+  for (const [settings, reason] of [[{ landVia: 'pr', push: true }, 'waiting-pr'], [{ landVia: 'merge', push: false }, 'waiting-push'], [{ landVia: 'merge', push: true }, 'not-started'], [undefined, 'not-started']])
+    for (const others of [[], [row('one', { stale: true })], [row('one', { mode: 'pair' })], [row('two')]])
+      assert.deepEqual(landing(verified, { others, settings }), { count: 1, running: null, tag: 'one', holds: [hold(reason, 'one')] })
   assert.deepEqual(landing({ phase: 'failed', owner: 'one' }, { attention: [{ kind: 'gate-failed', failed: ['npm test', 'lint'] }] }).holds, [hold('checks-failed', 'one', 'npm test, lint')])
   assert.deepEqual(landing({ phase: 'conflict', owner: 'one' }, { attention: [{ kind: 'gate-failed', failed: [], error: 'both changed a' }] }).holds, [hold('conflict', 'one', 'both changed a')])
   assert.deepEqual(landing({ phase: 'waiting-agent', owner: 'one' }, { attention: [{ kind: 'gate-waiting-agent', checks: [{ id: 'x', scenario: 'look at it' }] }] }).holds, [hold('acceptance', 'one', 'look at it')])
@@ -166,6 +174,11 @@ test('landing says what runs, or what holds the finished work', () => {
   assert.deepEqual(landing({ phase: null, participants }).holds, [hold('not-started', 'one')])
   assert.deepEqual(landing({ phase: null, participants: [participant('one', 'paused')] }).holds, [hold('session-ended', 'one')])
   assert.deepEqual(landing({ phase: null, participants: [participant('one', 'paused')] }, { attention: [{ kind: 'acceptance-held', tag: 'one', checks: ['x'] }] }).holds, [hold('acceptance', 'one', 'x')])
+  // A work group without a session of its own: its integrated tasks wait for the group while it works.
+  const integrated = [{ id: 'T001', tag: 'work', branch: 'work/group' }], member = [{ tag: 'abcd1234', branch: 'work/group', status: 'working' }]
+  const group = { id: 'group', branch: 'work/group', owner: 'abcd1234' }
+  assert.deepEqual(landing({ phase: null, participants: member }, { rows: integrated, groups: [group] }).holds, [hold('session-working', 'group')])
+  assert.deepEqual(landing({ phase: null, participants: member }, { rows: integrated, groups: [{ ...group, branch: 'work/other' }] }).holds, [hold('session-ended', 'work')])
   assert.deepEqual(landing({ phase: null, reason: 'coordination-unknown' }).holds, [hold('unknown', null, 'coordination-unknown')])
   assert.deepEqual(landing({ phase: null, participants }, { rows: [] }), { count: 0, running: null, tag: null, holds: [] })
 })
@@ -247,4 +260,27 @@ test('a project without spec/ answers empty parts', async t => {
   assert.deepEqual(await readProject(root), EMPTY)
   await git(root, 'init', '-q')
   assert.deepEqual(await readProject(root), EMPTY)
+})
+
+test('the tasks a running work group integrated are not answered as left by an ended session', async t => {
+  const { root } = await fixture(t, 2)
+  const commit = await git(root, 'rev-parse', '--short=12', 'HEAD')
+  await git(root, 'checkout', '-q', '-b', 'work/group')
+  assert.equal((await (await openIntegration(await vibeSession({ targetRoot: root }))).register({ tag: 'abcd1234', verificationCommands: [] })).ok, true)
+  const coord = await openCoord({ cwd: root, branch: COORD_BRANCH, push: false, remote: null })
+  await coord.update(() => [EMPTY_SESSIONS, '## unlanded', ...UNLANDED_HEADER, `| T001 | work | work/group | ${commit} | 2026-01-01T00:00Z |`, ''].join('\n'))
+  const now = new Date().toISOString(), runner = { id: 'r', pid: process.pid, host: os.hostname(), startedAt: now, heartbeatAt: now }
+  const file = path.join(root, '.git/gusta/v1/state.json')
+  const holds = async (group, attempts = {}) => {
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, JSON.stringify({ schemaVersion: 1, groups: { group: { id: 'group', status: 'active', branch: 'work/group', integrationTag: 'abcd1234', ...group } }, attempts, history: [] }))
+    return (await readProject(root)).landing.holds.map(({ reason, tag }) => [reason, tag])
+  }
+  const dispatch = { runner: 'r', role: 'worker', provider: 'codex', status: 'running', startedAt: now }
+  assert.deepEqual(await holds({ runner }, { a: { id: 'a', group: 'group', taskId: 'T002', status: 'doing', dispatch } }), [['session-working', 'group']])
+  // Between two workers its runner integrates and checks.
+  assert.deepEqual(await holds({ runner }), [['session-working', 'group']])
+  // A worker that a person's session started has no runner.
+  assert.deepEqual(await holds({}, { a: { id: 'a', group: 'group', taskId: 'T002', status: 'doing', createdAt: now, heartbeatAt: now } }), [['session-working', 'group']])
+  assert.deepEqual(await holds({ runner: { ...runner, pid: 2 ** 30 } }), [['session-ended', 'work']])
 })

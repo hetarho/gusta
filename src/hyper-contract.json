@@ -8,7 +8,7 @@
   "rightsAnswers": ["once", "always", "refuse"],
   "progressKinds": ["loop", "scout", "worker", "reviewer", "session"],
   "progressRefusals": ["timeout", "failed"],
-  "landingHolds": ["checks-failed", "conflict", "acceptance", "session-working", "session-ended", "not-started", "unknown"],
+  "landingHolds": ["checks-failed", "conflict", "acceptance", "session-working", "session-ended", "not-started", "waiting-pr", "waiting-push", "unknown"],
   "toolReasons": ["not-installed", "signed-out", "not-allowed", "not-in-rooms"],
   "externalLengths": [30, 60, 240, 480],
   "externalCodeLength": 8,

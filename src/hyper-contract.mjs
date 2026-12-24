@@ -119,6 +119,7 @@ import { fileURLToPath } from 'node:url'
  * @property {{count: number, working: ProgressTask[], done: ProgressTask[], left: ProgressTask[]}} tasks `done`: finished and not landed
  * @property {{count: number, running: 'check' | 'landing' | null, tag: string | null, holds: {reason: string, tag: string | null, detail: string | null}[]}} landing
  *   `count`: finished tasks that wait for it. `tag`: the session that runs it. A `reason` is one of CONTRACT.landingHolds.
+ *   `waiting-pr`, `waiting-push`: the final check passed, and the pull request or the push is the owner's.
  *
  * @typedef {{conversation: string, title: string, status: string, at: string, count: number, work: string | null}} ProgressQuestion
  *   `count`: how many questions wait there. `work`: the work run that asked, null for the conversation itself
