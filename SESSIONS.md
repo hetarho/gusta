@@ -355,6 +355,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-5: T258: hyper 로비·계정 테스트 일부가 이 서버의 프로젝트 세션에서 변경 전(73a37cb5)에도 실패한다. PATH에 로그인된 codex가 있으면 로비 테스트가 실제 도구를 부르는 것으로 보인다 → 테스트가 도구 목록·로그인 상태를 주입해 기기 설치에 기대지 않게 하는 태스크
 - 261224 decided T259: 외부 페이지는 닫힌 로비 탭과 새 대화를 어떻게 아나? → 닫힌 탭은 아무 이벤트도 보내지 않고 목록이나 404로 알게 하며, 새 대화 요청은 204 대신 그 대화의 기록을 답한다. 저장된 턴의 도구 이름은 뺀다 (대안: 닫힘 이벤트 전송, 204 유지, 도구 이름 표시). 이유: 닫힌 로비 대화는 아무것도 보이지 않는다는 HYPER-32와, 여러 대화 중 어느 것이 새로 생겼는지 알아야 하는 T265
 - 261224 decided T317: T317: the closing API has no land-base-moved reply for a claim that lost to a planning publication. Chosen: the test asserts one refused write and the retry on the moved base inside the same call (alternative: add the reply to the closing, a product change outside this test task).
+- 261224 decided T260: T260 완료기준 3의 "이전 버전 파일의 바이트 유지"에 rights.json도 드는가 → 예외로 적었다. 첫 시작이 표시에 속한 대화(commanded)를 더하고 이전 키와 값은 그대로다(T257). 이전 버전은 그 파일을 계속 읽는다 (alt: 별도 파일로 옮겨 rights.json을 쓰지 않기)
 
 ## unlanded
 | id | tag | branch | commit | at |
