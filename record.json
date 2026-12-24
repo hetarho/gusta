@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "tag": "extweb",
+  "branch": "gusta-session-start-extweb-8c42f022",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261223-extweb.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T149",
+    "T150",
+    "T151",
+    "T152",
+    "T153",
+    "T154",
+    "T155",
+    "T156",
+    "T157",
+    "T158",
+    "T159",
+    "T160"
+  ],
+  "request": {
+    "digest": "d2e186700f4153a2",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
