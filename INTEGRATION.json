@@ -664,8 +664,8 @@
       "branch": "gusta-session-start-hypsess-731b15a1",
       "head": "1b580839ffef1cf2ce4322e275db0741c4dc7c7d",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T19:24:51.374Z",
+      "status": "ready",
+      "at": "2026-12-24T19:24:54.605Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "resumes with a Claude reviewer after nowait and codexrev land"
