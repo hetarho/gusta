@@ -319,6 +319,7 @@ gusta-kind: sessions
 - 261224 parked T294: T294: review findings remain after 2 fix rounds (P2 T301 · 검토 근거); decide how to proceed
 - 261224 parked T242: T242: review findings remain after 2 fix rounds (P2 T298 — commit 93de5b85139eb1ad2e80e92e2634721c74cfdd6c); decide how to proceed
 - 261224 suggest HYPER-39: 방 엔진의 계정 전환 알림(announceAccountSwitch → switched → rooms.routed)에 대화 ID가 없어, 계정과 대화가 여럿이면 마지막에 쓴 대화의 계정으로 기록된다. 로그인 거절 알림이 잘못 풀리거나 남을 수 있다. 추천: T256이 GUSTA_HYPER_CONVERSATION을 방 엔진 환경에 넣은 뒤 이 알림에도 실어 routed에 넘긴다(T300 검토).
+- 261224 decided ARCH-13: 턴 한도(24,000자)에 걸려 대기 중인 메시지 뒤에 온 짧은 메시지 → 선택: 보낸 순서를 지켜 함께 대기하고, 앞의 긴 메시지를 철회하면 바로 전달(T295). 대안: 짧은 메시지를 먼저 전달. 이유: ARCH-13이 앞선 대기 메시지를 순서대로 전달한 뒤에 전달하라고 정했다.
 
 ## unlanded
 | id | tag | branch | commit | at |
