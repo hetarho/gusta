@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "tag": "upgfix",
+  "branch": "gusta-session-start-upgfix-d4d41d0a",
+  "host": "srv2298706",
+  "report": "spec/reports/261224-upgfix.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": {
+    "task": "T166",
+    "token": "1da0ef2d-b984-4998-919b-07c8e391ef5e",
+    "candidate": "18adc53c35ca83b2e258af53b41780efd0d67db9",
+    "submitted": true,
+    "again": true
+  },
+  "scope": [
+    "T166"
+  ],
+  "requiredVerificationTiers": true
+}
