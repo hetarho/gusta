@@ -212,6 +212,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-23 HYPER-10: 방의 마지막 답에 선택 버튼이 있으면 방 목록에서 답이 필요한 방으로 올리기. 지금은 방 상태를 바꾸지 않음
 - 261224 suggest ARCH-13: Codex와 agy가 설치된 기기에서 실행 중 입력이 되는지 재고, 되면 바로 전달에 포함하기
 - 261224 suggest T168: hyper 프로젝트 세션 안에서는 tui-coordinator(agy 계정 1건)·hyper-lobby(계정 선택 8건, 파일 제한시간까지 대기) 테스트가 변경 전 base에서도 실패함 → 테스트가 세션의 GUSTA_* 환경과 프로젝트 역할을 격리하도록 고치는 태스크 추천
+- 261224 decided ARCH-13: /share 턴 중 보낸 메시지 → 선택: 바로 전달하지 않고 대기(T169). 대안: 바로 전달. 이유: /share 턴은 대화 기록에 저장되지 않아 전달한 메시지와 답이 기록에서 사라진다.
 
 ## unlanded
 | id | tag | branch | commit | at |
