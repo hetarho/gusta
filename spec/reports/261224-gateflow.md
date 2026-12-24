@@ -345,11 +345,13 @@ gusta-kind: report
 - review T311 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - phase gate 5 805de677: pass (-)
 - review T249 (unit 18): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T314
+- shared integration: unregistered-sessions (-); full verification is not repeated automatically.
 - time: 2h29m — implementation 2h13m/18 (model 1h09m, task checks 1h04m), gate 0m, CI 0m, host 16m, phase gates 24m/5 (beside units); slowest T243 20m; input 31.2M tokens, cache read 92%
 - task checks: 86 runs, 1h04m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` avg 74s ×2 — suggested for the batch gate (inbox)
 
 ## next
-- loop stopped: stop-after-unit
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
 - priority task: T314
-- session branch on origin: gusta-session-start-gateflow-79bae76b at b40c7558a40251843bf2be0b7c8fe14b094edcab
+- landing waits: unregistered-sessions — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
+- session branch on origin: gusta-session-start-gateflow-79bae76b at 7f88fd2e48f4240fa9c58ac8712ebd340767e65c
