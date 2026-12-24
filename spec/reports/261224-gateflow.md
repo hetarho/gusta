@@ -11,6 +11,7 @@ gusta-kind: report
 - task T203: completed · claude/opus@medium (52026ab1d1af)
 - session T204: cancelled (stop-file) · claude/opus@medium (1e35c94da0c7)
 - task T218: completed · claude (ba36507466b9)
+- task T234: completed · claude (33cd81f3f0f9)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -203,6 +204,8 @@ gusta-kind: report
 - 261224 decided HYPER-29: T194: 넘기기 버튼은 카드를 어느 쪽으로 보낼까, 방향키를 누르고 있으면 어떻게 할까 → 버튼은 왼쪽, 누르고 있는 키의 반복은 무시 (alt: 오른쪽 / 반복마다 한 장). 이유: 왼쪽 밀기가 다음으로 넘기는 익숙한 방향이고, 키를 오래 눌러 읽지 않은 알림이 모두 사라지면 안 된다
 - 261224 decided T198: Expand T198 touches to Chat.tsx so proposal decisions retain postFrame failure results; alternative leaving recovery for later would leave the assigned acceptance incomplete.
 - 261224 decided T218: T218: 코드가 아직 land에 없는 태스크의 완료 커밋을 plan-push할 때 거절할지, 완료만 빼고 올릴지 → 완료만 빼고 올린다(leftOpen으로 알림). 대안: 커밋 전체 거절. 이유: ARCH-28이 land에서 열린 채로 둔다고 정했고, 같은 커밋의 새 기획은 막지 않는다.
+- 261224 decided T199: Extend T199 touches to the accounts and memory screens: the required sign-in and pending rows live there (alternative: defer these acceptance requirements); this completes the existing task scope.
+- 261224 decided T234: T234: 부모 커밋에도 기획 브랜치에도 없는 태스크의 보관본을 새로 담은 기획 커밋을 plan-push가 어떻게 할지 → 거절하고 코드가 land에 반영된 뒤 올리게 함. 대안: T218처럼 그대로 발행. 이유: ARCH-28은 코드 없이 land에 완료로 보이는 것을 막는다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -226,6 +229,7 @@ gusta-kind: report
 - time: 47m — implementation 34m/4 (model 26m, task checks 8m), failed 0m/1, gate 0m, CI 0m, host 13m, phase gates 5m/1 (beside units); slowest T202 13m; input 4.9M tokens, cache read 92%
 - task checks: 10 runs, 8m
 - review T218 (unit 1): changes_requested by codex, 2 findings → T234
+- review T234 (unit 2): approved by codex, 1 findings
 
 ## next
 - loop stopped: stop-file
