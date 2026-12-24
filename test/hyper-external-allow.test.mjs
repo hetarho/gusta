@@ -12,6 +12,7 @@ const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }
 const ALLOWED = {
   events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
+  roomProgress: QUIET, roomReports: QUIET,
   report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET,
 }
 const REFUSED = [
@@ -22,7 +23,7 @@ const REFUSED = [
   'push', 'subscribePush', 'unsubscribePush',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
-  'openLobbyConversation', 'openRoomConversation', 'roomProgress', 'roomReports',
+  'openLobbyConversation', 'openRoomConversation',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
@@ -45,6 +46,29 @@ test('every route of the contract is named, and only the allowed ones open', () 
     assert.equal(params.id, 'a')
     assert.equal(allowRoute(method, pathOf(path, 'b'), GRANT), null, `${name} out of scope`)
   }
+})
+
+test('progress and report pages expose named fields and only readable conversations', () => {
+  const extra = { secret: 'hidden' }
+  const question = { conversation: 'c', title: 'Question', status: 'waiting', at: 'now', count: 1, work: null, ...extra }
+  const right = { id: 'r', conversation: 'c', kind: 'other', reason: 'why', at: 'now', ...extra }
+  const parked = { id: 'p', date: 'today', refs: ['A', extra], text: 'held', ...extra }
+  const progress = { at: 'now', ...extra,
+    waiting: { count: 8, questions: [question, { ...question, conversation: 'other' }], rights: [right, { ...right, conversation: 'other' }, { ...right, conversation: null }], parked: [parked], ...extra },
+    running: { count: 1, sessions: [{ kind: 'worker', account: 'label', accountId: 'hidden', ...extra }], ...extra },
+    tasks: { count: 1, working: [{ id: 'T001', title: 'Task', ...extra }], done: [], left: [], ...extra },
+    landing: { count: 1, running: null, tag: null, holds: [{ reason: 'waiting', tag: null, detail: null, ...extra }], ...extra },
+  }
+  assert.deepEqual(filterAnswer('roomProgress', progress, GRANT, new Set(['c'])), {
+    at: 'now', waiting: { count: 3, questions: [{ conversation: 'c', title: 'Question', status: 'waiting', at: 'now', count: 1, work: null }],
+      rights: [{ id: 'r', conversation: 'c', kind: 'other', reason: 'why', at: 'now' }], parked: [{ id: 'p', date: 'today', text: 'held', refs: ['A'] }] },
+    running: { count: 1, sessions: [{ kind: 'worker', account: 'label' }] },
+    tasks: { count: 1, working: [{ id: 'T001', title: 'Task' }], done: [], left: [] },
+    landing: { count: 1, running: null, tag: null, holds: [{ reason: 'waiting', tag: null, detail: null }] },
+  })
+  assert.deepEqual(filterAnswer('roomProgress', progress, GRANT).waiting.count, 1)
+  assert.deepEqual(filterAnswer('roomReports', { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', ...extra }], next: 'cursor', ...extra }, GRANT),
+    { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
 })
 
 test('local, project, asset and unknown paths are refused', () => {

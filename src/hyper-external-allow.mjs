@@ -26,6 +26,8 @@ const ROUTES = {
   newRoomConversation: { ...commands, answer: record => conversation(record) },
   roomConversations: { ...quiet, answer: list => conversationList(list) },
   roomConversation: { ...quiet, answer: page => conversationPage(page) },
+  roomProgress: { ...quiet, answer: (progress, grant, readable) => roomProgress(progress, readable) },
+  roomReports: { ...quiet, answer: page => ({ reports: page.reports.map(row => pick(row, ['name', 'title', 'at', 'summary'])), next: page.next }) },
   lobbyConversations: { ...quiet, lobby: true, answer: list => openOnly(conversationList(list)) },
   lobbyConversation: { ...quiet, lobby: true, answer: page => page.conversation.open ? conversationPage(page) : null },
   report: { ...acts, answer: report => pick(report, ['name', 'text']) },
@@ -81,6 +83,25 @@ const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'o
 // Without the owner's answer, their words and the administrator's result.
 const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', 'at', 'state', 'conversation'])
 const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'removed'])
+function roomProgress(value, readable = new Set()) {
+  const waiting = value.waiting
+  const questions = waiting.questions.filter(row => readable.has(row.conversation))
+    .map(row => pick(row, ['conversation', 'title', 'status', 'at', 'count', 'work']))
+  const rights = waiting.rights.filter(row => readable.has(row.conversation))
+    .map(row => pick(row, ['id', 'conversation', 'kind', 'reason', 'at']))
+  const parked = waiting.parked.map(row => ({ ...pick(row, ['id', 'date', 'text']), refs: row.refs.filter(ref => typeof ref === 'string') }))
+  const task = row => pick(row, ['id', 'title'])
+  return {
+    ...pick(value, ['at']),
+    waiting: { count: questions.length + rights.length + parked.length, questions, rights, parked },
+    running: { ...pick(value.running, ['count']), sessions: value.running.sessions.map(row => ({
+      ...pick(row, ['kind', 'tag', 'task', 'question', 'tool', 'model', 'startedAt', 'seenAt']),
+      ...(typeof row.account === 'string' || row.account === null ? { account: row.account } : {}),
+    })) },
+    tasks: { ...pick(value.tasks, ['count']), working: value.tasks.working.map(task), done: value.tasks.done.map(task), left: value.tasks.left.map(task) },
+    landing: { ...pick(value.landing, ['count', 'running', 'tag']), holds: value.landing.holds.map(row => pick(row, ['reason', 'tag', 'detail'])) },
+  }
+}
 const conversationList = ({ conversations, next, last }) => ({
   conversations: conversations.map(conversation), next, last,
 })
@@ -158,10 +179,10 @@ function decidable({ id, approve }, proposal) {
 }
 
 // Reduces the answer of an allowed route. It throws for a route without a filter, so its answer is never sent whole.
-export function filterAnswer(name, value, grant) {
+export function filterAnswer(name, value, grant, readable) {
   const answer = named(ROUTES, name)?.answer
   if (!answer) throw new Error(`The external allow-list has no filter for the answer of ${name}.`)
-  return answer(value, grant)
+  return answer(value, grant, readable)
 }
 
 /**
