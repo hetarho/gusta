@@ -389,10 +389,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-vpsguide-bb8460cc",
-      "head": "c1d4ec48f47efc91ecd96aa5c105f20f93ebdbfe",
+      "head": "920cc5e8ebf52f443db04b2a1d5f38bdaa98683f",
       "land": "main",
-      "status": "ready",
-      "at": "2026-12-24T05:05:52.494Z",
+      "status": "working",
+      "at": "2026-12-24T05:09:55.082Z",
       "agentChecks": [],
       "verificationCommands": []
     }
