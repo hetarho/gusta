@@ -344,6 +344,7 @@ gusta-kind: sessions
 - 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
 - 261224 suggest HYPER-33: T257: 외부 세션이 연 빈 대화가 방의 유일한 탭이면 그 탭은 닫을 수 없고 새 대화도 같은 빈 대화를 돌려주므로, 신뢰 기기가 그 대화에 메시지를 보내거나 다른 탭을 연 뒤에야 방의 외부 표시를 끝낼 수 있다(권한은 더 열리지 않는다) → 새 대화가 표시된 빈 대화를 건너뛰게 할지 /gusta sketch에서 검토
 - 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
+- 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
 
 ## unlanded
 | id | tag | branch | commit | at |
