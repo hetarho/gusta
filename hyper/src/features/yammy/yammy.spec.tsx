@@ -35,7 +35,7 @@ const type = (value: string) => act(async () => {
   field.dispatchEvent(new Event('input', { bubbles: true }));
 });
 const header = () => app!.host.querySelector('.conversation-heading')!;
-const button = () => header().querySelectorAll('button')[1]!;
+const button = () => app!.host.querySelector<HTMLButtonElement>('.yammy-button')!;
 const description = () => document.getElementById(button().getAttribute('aria-describedby') ?? '')?.textContent;
 const frames = () => app!.frames() as { type: string; request?: number; text?: string }[];
 
@@ -56,21 +56,18 @@ async function openSheet(result?: Record<string, unknown>) {
   await reply(result);
 }
 
-it('has a text button before the new-conversation icon in each view of a room and nowhere else', async () => {
-  await open({ answers: { '/api/owner/screens': { screens: [{ id: 'own', title: 'Own screen', definition: {} }] } } });
-  for (const tab of ['Chat', 'Previews', 'Report']) {
+it('shows the line only in the room chat above the composer', async () => {
+  await open();
+  expect(button().textContent).toBe('Start Yammy');
+  expect(description()).toBe('Improves the project for the hours you set');
+  expect(button().closest('.chat-input')?.querySelector('.composer')).not.toBeNull();
+  expect(header().textContent).not.toContain('Yammy');
+  for (const tab of ['Previews', 'Report']) {
     await app!.click(tab);
-    const found = [...header().querySelectorAll('button')];
-    expect(found.map((entry) => entry.getAttribute('aria-label') ?? entry.textContent), tab)
-      .toEqual(['Back to rooms', 'Yammy', 'New conversation']);
+    expect(app!.host.querySelector('.yammy-button')).toBeNull();
   }
-  for (const view of [{ stream: 'lobby' }, { stream: 'accounts', screen: 'accounts' as const },
-    { stream: 'settings', screen: 'settings' as const },
-    { stream: 'screen:own', screen: 'owner' as const, screenId: 'own' }]) {
-    await app!.open(view);
-    expect(header()).not.toBeNull();
-    expect([...header().querySelectorAll('button')].map((entry) => entry.textContent), view.stream).not.toContain('Yammy');
-  }
+  await app!.open({ stream: 'lobby' });
+  expect(app!.host.querySelector('.yammy-button')).toBeNull();
 });
 
 it('asks the room for its setup and offers its hours, scopes and an empty text', async () => {
@@ -167,22 +164,25 @@ it('shows the reason when the request cannot be posted or no reply arrives', asy
   expect(buttons()).toEqual(['Close']);
 });
 
-it.each([
-  ['a turn', () => app!.frame({ type: 'start', text: 'work' })],
-  ['a run', () => app!.frame({ type: 'run', state: 'working', status: { step: 'exploring' } })],
-])('is dimmed while %s works, gives the reason on a press and sends nothing', async (_name, work) => {
+it('is dimmed during a turn and sends nothing on a press', async () => {
   await open();
   // A server that keeps messages waiting still starts no run beside the working one.
   await app!.frame({ type: 'ready', waiting: true });
-  await work();
+  await app!.frame({ type: 'start', text: 'work' });
   expect(button().getAttribute('aria-disabled')).toBe('true');
   expect(description()).toBe(BUSY);
   await press(button());
-  expect(dialog()!.textContent).toContain(BUSY);
-  expect(buttons()).toEqual(['Close']);
-  await press(inDialog('Close'));
   expect(dialog()).toBeNull();
   expect(frames().filter(({ type }) => type === 'setup' || type === 'send')).toEqual([]);
+});
+
+
+it('replaces the line with the run band while a run works', async () => {
+  await open();
+  await app!.frame({ type: 'ready', waiting: true });
+  await app!.frame({ type: 'run', state: 'working', status: { step: 'exploring' } });
+  expect(app!.host.querySelector('.yammy-button')).toBeNull();
+  expect(app!.host.querySelector('.run-band')).not.toBeNull();
 });
 
 it('cannot start from an open sheet once the room works', async () => {
@@ -200,8 +200,7 @@ it('starts none on the dev instance', async () => {
   expect(button().getAttribute('aria-disabled')).toBe('true');
   expect(description()).toContain('Dev:');
   await press(button());
-  expect(dialog()!.textContent).toContain('Dev:');
-  expect(buttons()).toEqual(['Close']);
+  expect(dialog()).toBeNull();
   expect(app!.post).not.toHaveBeenCalled();
 });
 

@@ -203,6 +203,12 @@
   .notice-list { @apply max-h-[50dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply shrink-0 bg-panel; }
+  .yammy-fold { display: grid; grid-template-rows: 1fr; opacity: 1; }
+  .yammy-line { @apply mx-3 mb-2 flex min-w-0 items-center gap-2 text-small text-muted; overflow: hidden; }
+  .yammy-line span { min-width: 0; overflow-wrap: anywhere; }
+  .yammy-button { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 font-semibold text-canvas aria-disabled:opacity-45; white-space: nowrap; min-height: var(--size-target); }
+  @media (pointer: coarse) { .chat-input:has(textarea:focus) .yammy-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; } }
+  @media (prefers-reduced-motion: no-preference) { .yammy-fold { transition: grid-template-rows 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s; } }
   .approval-preview { white-space: pre-wrap; }
   .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-small; }
   .run-band [role="status"] { @apply min-w-0 flex-1; overflow-wrap: anywhere; }

@@ -151,13 +151,6 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation} />
                     )}
                     {room && (
-                      <YammyStart lang={lang} sheet={state.yammy?.stream === view.stream ? state.yammy : null}
-                        working={isWorking(state.conversations[view.stream], room)}
-                        online={state.connection === 'online'} dev={state.dev} sending={state.sending}
-                        open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(choices)}
-                        close={store.closeYammy} />
-                    )}
-                    {room && (
                       <NewConversation lang={lang} question={t(lang, 'newRoomConversationQuestion')}
                         busy={t(lang, 'newRoomConversationBusy')}
                         working={isWorking(state.conversations[view.stream], room)}
@@ -197,8 +190,13 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Room key={view.stream} lang={lang} roomId={view.id} requestedReport={view.report} loadReport={store.loadReport}
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
-                      chat={viewOnly(<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
-                        reduceMotion={Boolean(reduceMotion)} />)}
+                      chat={<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
+                        reduceMotion={Boolean(reduceMotion)} yammy={room && (
+                          <YammyStart lang={lang} sheet={state.yammy?.stream === view.stream ? state.yammy : null}
+                            working={isWorking(state.conversations[view.stream], room)}
+                            online={state.connection === 'online'} dev={state.dev} sending={state.sending}
+                            open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(choices)}
+                            close={store.closeYammy} />)} />}
                       summary={state.conversations[view.stream]?.report}
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
