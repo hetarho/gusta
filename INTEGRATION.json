@@ -414,10 +414,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-pushntf-5dac41b4",
-      "head": "c732b5525342c7023ace352f8675946a9bc67902",
+      "head": "cba0ff8f3a5363c6503bb56bc7146f2c27eef6cc",
       "land": "main",
-      "status": "ready",
-      "at": "2026-12-24T06:11:25.331Z",
+      "status": "working",
+      "at": "2026-12-24T06:11:54.171Z",
       "agentChecks": [],
       "verificationCommands": []
     },
