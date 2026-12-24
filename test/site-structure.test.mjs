@@ -33,6 +33,13 @@ const all = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[
 const places = ['cli-skills', 'vscode', 'terminal', 'hyper'];
 const radios = ['place-skills', 'place-vscode', 'place-terminal', 'place-hyper'];
 
+test('the hyper picture is a 1920 by 1080 PNG', () => {
+  const png = readFileSync(new URL('../site/assets/img/gusta-hyper.png', import.meta.url));
+  assert.equal(png.toString('latin1', 1, 4), 'PNG');
+  // The IHDR chunk comes first: width and height follow the signature, its length and its name.
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1920, 1080]);
+});
+
 for (const { file, nav, labels, needs } of pages) {
   const html = read(file);
   const main = html.slice(html.indexOf('<main>'), html.indexOf('</main>'));
@@ -91,8 +98,7 @@ for (const { file, needs } of pages) {
   test(`${file}: each panel holds its picture, heading, line, steps, ticket and requirements`, () => {
     for (const [, id, panel] of panels) {
       const parts = all(panel, /(<a class="frame"|<h3>|<p class="adds">|<ol class="steps">|<a class="ticket"|<p class="needs">)/g);
-      const text = ['<h3>', '<p class="adds">', '<ol class="steps">', '<a class="ticket"', '<p class="needs">'];
-      assert.deepEqual(parts, id === 'hyper' ? text : ['<a class="frame"', ...text], id);
+      assert.deepEqual(parts, ['<a class="frame"', '<h3>', '<p class="adds">', '<ol class="steps">', '<a class="ticket"', '<p class="needs">'], id);
       const steps = all(panel, /<li>([\s\S]*?)<\/li>/g).length;
       assert.ok(steps === 2 || steps === 3, `${id}: ${steps} steps`);
       const requirements = /<p class="needs">([\s\S]*?)<\/p>/.exec(panel)[1];
