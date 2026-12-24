@@ -540,10 +540,10 @@ test('a session Yammy started gets the ordinary rules once, and a stale or clear
     assert.doesNotMatch((await last()).prompt, PRIOR)
     session.dispose()
   }
-  // Clients before this one reject a stored request that starts with `/`, and with it the whole store.
+  // The store keeps the command apart from the text of its message.
   const folder = path.join(temporary, 'state/gusta/conversations')
-  const stores = await Promise.all((await readdir(folder)).filter(name => name.endsWith('.json')).map(name => readFile(path.join(folder, name), 'utf8')))
-  const turns = stores.flatMap(store => JSON.parse(store).chats.flatMap(chat => chat.turns))
+  const files = (await readdir(folder, { recursive: true })).filter(name => name.endsWith('.jsonl'))
+  const turns = (await Promise.all(files.map(name => readFile(path.join(folder, name), 'utf8')))).flatMap(text => text.trim().split('\n').map(line => JSON.parse(line)))
   assert.ok(turns.some(turn => turn.command && turn.request === 'gusta-yammy first'))
   assert.ok(turns.every(turn => !turn.request.startsWith('/')))
 })
