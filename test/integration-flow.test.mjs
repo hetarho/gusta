@@ -199,25 +199,13 @@ test('finish recognizes a required failure handed in for its exact SHA and waits
   assert.equal(next.acceptance.failed, 0)
 })
 
-test('active idle display fields cannot impersonate the durable ready participant identity', async (t) => {
-  const { root } = await project(t), context = await vibeSession({ targetRoot: root }), store = await openIntegration(context)
-  const ready = await store.ready({ tag: 'owner001', host: 'same-host' }), participant = ready.state.participants[ready.value.id]
-  const unknown = { tag: participant.tag, branch: participant.branch, host: participant.host, commit: participant.head, doing: '-', at: new Date().toISOString().slice(0, 16) + 'Z' }
-  const refused = await store.claim({ tag: 'owner001', active: [unknown] })
-  assert.equal(refused.reason, 'unregistered-sessions')
-  assert.deepEqual(refused.participants, [{ tag: participant.tag, branch: participant.branch, cause: 'no matching participant' }])
-  assert.match(refused.nextAction, /vibe integration ready --tag <tag>/)
-  assert.equal((await store.claim({ tag: 'owner001', active: [{ ...unknown, session: participant.id, doing: 'T001' }] })).participants[0].cause, 'doing T001')
-  const claimed = await store.claim({ tag: 'owner001', active: [{ ...unknown, session: participant.id }] })
-  assert.equal(claimed.ok, true)
-})
-
-test('upgraded presence carries the exact participant ID through beat and ready mapping', async (t) => {
+test('a session that beat first is the same participant at its closing', async (t) => {
   const { root } = await project(t)
   const beat = await vibeBeat({ targetRoot: root, tag: 'owner001', mode: 'pair' })
   assert.match(beat.row.session, /^[a-f0-9]{24}$/)
   const result = await finalizeIntegration({ targetRoot: root, tag: 'owner001' })
   assert.equal(result.ok, true, JSON.stringify(result))
+  assert.deepEqual(result.gate.cohort.map(({ id }) => id), [beat.row.session])
 })
 
 test('fixed land permits an ordinary child; ambiguous commit-only default requires an owned linked session', async (t) => {
@@ -241,7 +229,7 @@ test('version auto is prepared on the fixed candidate before its one actual comm
   assert.equal((await finalizeIntegration({ targetRoot: root, tag: 'version1' })).alreadyLanded, true)
 })
 
-test('two real session-open CLI calls announce work before any beat, and empty close unblocks the one fixed gate', async (t) => {
+test('two real session-open CLI calls announce work before any beat, and after an empty close the last one runs the one check', async (t) => {
   const { a, b, temporary } = await machines(t), counter = path.join(temporary, 'opened-counter')
   await writeFile(path.join(a, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: true\n- coord: session-ledger\n')
   await writeFile(path.join(a, 'spec/ssot/ARCH.md'), '# ARCH Architecture\n> r1 | Architecture\n\n## decisions\n- ARCH-1 [o] Verification.\n  - task: `node --version`.\n  - batch: `' + node(`require('node:fs').appendFileSync(${JSON.stringify(counter)},'X')`) + '`.\n  - CI: workflow.\n\n## chg\n- r1 261101 initial\n')
@@ -250,12 +238,13 @@ test('two real session-open CLI calls announce work before any beat, and empty c
   await git(b, 'fetch', '-q', 'origin'); await git(b, 'merge', '--ff-only', '-q', 'origin/main')
   const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
   const call = async (root, ...args) => JSON.parse((await execute(process.execPath, [cli, 'vibe', ...args, '--target', root], { encoding: 'utf8' })).stdout)
-  const first = await call(a, 'session', 'open', '--kind', 'self-improve', '--tag', 'opened01')
-  const second = await call(b, 'session', 'open', '--kind', 'self-improve', '--tag', 'opened02')
+  const first = await call(a, 'session', 'open', '--kind', 'start', '--tag', 'opened01')
+  const second = await call(b, 'session', 'open', '--kind', 'start', '--tag', 'opened02')
   const state = await (await openIntegration(await vibeSession({ targetRoot: first.root }))).read()
   assert.equal(Object.values(state.state.participants).filter((entry) => entry.status === 'working').length, 2)
-  const blocked = await finalizeIntegration({ targetRoot: first.root, tag: 'opened01' })
-  assert.equal(blocked.reason, 'sessions-working')
+  await commitIn(first.root, 'first.txt')
+  const early = await finalizeIntegration({ targetRoot: first.root, tag: 'opened01' })
+  assert.deepEqual([early.reason, early.working.map(({ tag }) => tag)], ['merged', ['opened02']], JSON.stringify(early))
   await assert.rejects(readFile(counter), { code: 'ENOENT' })
   const closed = await call(second.root, 'integration', 'close', '--tag', 'opened02')
   assert.equal(closed.value.status, 'withdrawn')
@@ -266,7 +255,7 @@ test('two real session-open CLI calls announce work before any beat, and empty c
 
 test('nested worker acceptance and required group commands are handed to the owning session without an extra full gate', async (t) => {
   const { root, temporary } = await project(t, { count: 1 }), counter = path.join(temporary, 'nested-counter')
-  const parent = await openSessionWorkspace({ targetRoot: root, kind: 'self-improve', tag: 'parent01' })
+  const parent = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'parent01' })
   const command = node(`require('node:fs').appendFileSync(${JSON.stringify(counter)},'G')`)
   const group = await startWork({ targetRoot: parent.root, name: 'nested', groupVerify: [command] })
   const adapterFile = path.join(temporary, 'worker.mjs'), config = path.join(temporary, 'worker.json')
@@ -295,27 +284,40 @@ console.log(JSON.stringify({outcome:'completed',summary:'done',agentChecks:[${JS
   assert.equal(await readFile(counter, 'utf8'), 'G')
 })
 
-for (const publication of [
-  { push: true, via: 'merge', solo: true, name: 'an improvement session, which stays outside the integration branch, never lands directly' },
-  { push: false, via: 'pr', name: 'configured PR strategy permits working branch publication with direct push disabled' },
-]) test(`${publication.name}; post-merge reconciliation does not recheck`, async (t) => {
+const published = async (t, settings) => {
   const { root, temporary } = await project(t), remote = path.join(temporary, 'origin.git')
   await execute('git', ['init', '--bare', '-q', remote])
   await git(root, 'remote', 'add', 'origin', remote); await git(root, 'push', '-q', 'origin', 'delivery')
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n- push: ${publication.push}\n- land-via: ${publication.via}\n- coord: session-ledger\n`)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: delivery\n${settings}- coord: session-ledger\n`)
   await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'published session policy')
-  const original = (await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0]
+  return { root, onRemote: async () => (await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0] }
+}
+
+test('an improvement session, which stays outside the integration branch, never lands its own work', async (t) => {
+  const { root, onRemote } = await published(t, '- push: true\n')
+  const original = await onRemote()
   const proposal = await openSessionWorkspace({ targetRoot: root, kind: 'self-improve-remote', tag: 'remote01' })
-  const ordinary = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'normal01' })
+  const head = await commitIn(proposal.root, 'proposal.txt')
   await vibeIntegration({ targetRoot: proposal.root, step: 'ready', tag: 'remote01' })
-  const closing = publication.solo ? { targetRoot: proposal.root, tag: 'remote01', solo: true } : { targetRoot: ordinary.root, tag: 'normal01' }
+  const result = await finalizeIntegration({ targetRoot: proposal.root, tag: 'remote01' }, { pr: { open: () => assert.fail('no pull request'), state: async () => null } })
+  assert.deepEqual([result.reason, result.landed, result.gate], ['nothing-merged', null, undefined], JSON.stringify(result))
+  assert.deepEqual([await onRemote(), (await git(root, 'rev-parse', 'delivery')).trim() === head], [original, false])
+  assert.equal((await (await sessionStore(root)).read()).state.gate, null)
+})
+
+test('configured PR strategy permits working branch publication with direct push disabled; post-merge reconciliation does not recheck', async (t) => {
+  const { root, onRemote } = await published(t, '- push: false\n- land-via: pr\n')
+  const original = await onRemote()
+  const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'normal01' })
+  await commitIn(session.root, 'work.txt')
+  const closing = { targetRoot: session.root, tag: 'normal01' }
   let prs = 0
   const pr = { open: async () => { prs++; return 'https://example.invalid/pull/1' }, state: async () => null }
   const waiting = await finalizeIntegration(closing, { pr })
   assert.equal(waiting.reason, 'waiting-pr', JSON.stringify(waiting)); assert.equal(waiting.gate.via, 'pr')
-  assert.equal((await git(root, 'ls-remote', '--heads', 'origin', 'delivery')).split(/\s/)[0], original)
-  const store = await openIntegration(await vibeSession({ targetRoot: ordinary.root }))
-  assert.equal((await store.complete({ token: waiting.gate.token, candidate: waiting.gate.candidate })).reason, publication.solo ? 'pr-required' : 'integration-owner-changed')
+  assert.equal(await onRemote(), original)
+  const store = await sessionStore(session.root)
+  assert.equal((await store.complete({ token: waiting.gate.token, candidate: waiting.gate.candidate })).reason, 'integration-owner-changed')
   await git(root, 'push', '-q', 'origin', `${waiting.gate.candidate}:refs/heads/delivery`)
   const settled = await finalizeIntegration(closing, { pr })
   assert.equal(settled.ok, true, JSON.stringify(settled)); assert.equal(prs, 1)
@@ -594,41 +596,6 @@ test('prune keeps a live session worktree whose HEAD land already holds, and the
   assert.equal(await readFile(path.join(session.root, 'spec/STATE.md'), 'utf8').then(Boolean), true)
 })
 
-test('finish --solo lands this session alone unless another live session changes or declares the same files', async (t) => {
-  const { root } = await project(t, { count: 1 })
-  // A live session doing T001 (touches src/) with nothing committed yet.
-  const busy = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'busy0001' })
-  await vibeTask({ targetRoot: busy.root, tag: 'busy0001', task: 'T001', step: 'start' }, { env: { GUSTA_VIBE_UNIT: '1' } })
-  const overlapping = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'solo0001' })
-  await writeFile(path.join(overlapping.root, 'src.txt'), 'not under src/\n')
-  await git(overlapping.root, 'add', '.'); await git(overlapping.root, 'commit', '-qm', 'outside src')
-  await import('node:fs/promises').then(({ mkdir }) => mkdir(path.join(overlapping.root, 'src')))
-  await writeFile(path.join(overlapping.root, 'src/app.js'), '// app\n')
-  await git(overlapping.root, 'add', '.'); await git(overlapping.root, 'commit', '-qm', 'app')
-  const refused = await finalizeIntegration({ targetRoot: overlapping.root, tag: 'solo0001', solo: true })
-  assert.equal(refused.reason, 'solo-overlap', JSON.stringify(refused))
-  assert.deepEqual(refused.blocking.map(({ tag, doing, declared, overlap }) => [tag, doing, declared, overlap]), [['busy0001', 'T001', ['src/'], ['src/app.js']]])
-  // A session whose changes touch neither lands alone; the others keep their status for a later integration.
-  const disjoint = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'solo0002' })
-  await writeFile(path.join(disjoint.root, 'notes.txt'), 'notes\n')
-  await git(disjoint.root, 'add', '.'); await git(disjoint.root, 'commit', '-qm', 'notes')
-  const landed = await finalizeIntegration({ targetRoot: disjoint.root, tag: 'solo0002', solo: true })
-  assert.equal(landed.ok, true, JSON.stringify(landed))
-  assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['solo0002'])
-  assert.deepEqual(landed.gate.deferred.filter((entry) => entry.reason === 'solo').map((entry) => entry.tag).sort(), ['busy0001', 'solo0001'])
-  const state = (await (await openIntegration(await vibeSession({ targetRoot: root }))).read()).state
-  assert.deepEqual(Object.values(state.participants).map((entry) => [entry.tag, entry.status]).sort(), [['busy0001', 'working'], ['solo0001', 'ready'], ['solo0002', 'landed']])
-})
-
-test('coordination-unknown names its cause instead of carrying the whole coordination view', async (t) => {
-  const { root } = await project(t)
-  const view = async () => ({ doc: { active: [{ tag: 'x' }], inbox: ['- 261130 decided -: long'] }, branch: 'session-ledger', sync: { action: 'none' }, push: { enabled: true, backoff: { reason: 'timeout', until: '2026-11-30T10:30Z' } } })
-  const result = await finalizeIntegration({ targetRoot: root, tag: 'cause001', solo: true }, { view })
-  assert.deepEqual([result.reason, result.cause], ['coordination-unknown', 'push-backoff'], JSON.stringify(result))
-  assert.match(result.nextAction, /2026-11-30T10:30Z/)
-  assert.equal(result.coordination.doc, undefined)
-})
-
 test('a gate command the candidate does not have stops the gate as an environment failure', async (t) => {
   const { root } = await project(t)
   const counter = path.join(root, '..', 'later-runs')
@@ -656,8 +623,6 @@ test('finish --no-push lands the verified candidate on the local land only; the 
   assert.equal(held.ok, true, JSON.stringify(held))
   assert.deepEqual([held.held, held.pushed, await remoteTip()], [true, null, before])
   assert.equal((await git(root, 'rev-parse', 'delivery')).trim(), held.landed)
-  const other = await finalizeIntegration({ targetRoot: session.root, tag: 'pick0001', solo: true })
-  assert.deepEqual([other.reason, await remoteTip()], ['solo-other-landing', before])
   const published = await finalizeIntegration({ targetRoot: session.root, tag: 'hold0001' })
   assert.equal(published.ok, true, JSON.stringify(published))
   assert.equal(await remoteTip(), held.landed)
@@ -727,12 +692,12 @@ test('with push false and a remote, a gate builds on the land this clone advance
   const first = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'local001' }), second = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'local002' })
   await commitIn(first.root, 'first.txt')
   const published = await remoteTip()
-  const one = await finalizeIntegration({ targetRoot: first.root, tag: 'local001', noPush: true, solo: true })
+  const one = await finalizeIntegration({ targetRoot: first.root, tag: 'local001', noPush: true, closeNow: true })
   assert.equal(one.ok, true, JSON.stringify(one))
   assert.deepEqual([(await git(root, 'rev-parse', 'delivery')), await remoteTip()], [one.landed, published])
   const planning = await planningPush('next')
   const head = await commitIn(second.root, 'second.txt')
-  const two = await finalizeIntegration({ targetRoot: second.root, tag: 'local002', noPush: true, solo: true })
+  const two = await finalizeIntegration({ targetRoot: second.root, tag: 'local002', noPush: true })
   assert.equal(two.ok, true, JSON.stringify(two))
   assert.deepEqual([two.gate.base, two.gate.upstream], [one.landed, planning])
   const land = await git(root, 'rev-parse', 'delivery')
@@ -745,7 +710,7 @@ test('a local landing leaves the landed commits on the remote as a work copy, ne
   const remoteHead = async (branch) => (await git(root, 'ls-remote', '--heads', 'origin', branch)).split(/\s/)[0]
   const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'copy0001' }), branch = await git(session.root, 'branch', '--show-current')
   const head = await commitIn(session.root, 'work.txt'), planning = await planningPush('plan')
-  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'copy0001', noPush: true, solo: true })
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'copy0001', noPush: true })
   assert.equal(landed.ok, true, JSON.stringify(landed))
   // The candidate merges what the remote land gained: it is more than the head ready published.
   assert.notEqual(landed.landed, head)
@@ -753,21 +718,27 @@ test('a local landing leaves the landed commits on the remote as a work copy, ne
   assert.deepEqual([await remoteHead(branch), await git(session.root, 'rev-parse', 'HEAD'), await git(root, 'rev-parse', 'delivery'), await remoteTip()], [landed.landed, landed.landed, landed.landed, planning])
   assert.equal(await git(root, 'ls-remote', '--heads', 'origin', 'integration/*'), '')
   // Standing on the landed commit is nothing new: finishing again neither claims a gate nor reruns checks.
-  assert.equal((await finalizeIntegration({ targetRoot: session.root, tag: 'copy0001', noPush: true, solo: true })).alreadyLanded, true)
+  assert.equal((await finalizeIntegration({ targetRoot: session.root, tag: 'copy0001', noPush: true })).alreadyLanded, true)
 
   // A checkout that cannot take the landed commits (uncommitted edits made meanwhile) is left alone:
   // the candidate goes up under its own branch and stays there as the landing's only copy.
   const busy = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'copy0002' }), busyBranch = await git(busy.root, 'branch', '--show-current')
   const busyHead = await commitIn(busy.root, 'more.txt'), next = await planningPush('later')
-  const kept = await finalizeIntegration({ targetRoot: busy.root, tag: 'copy0002', noPush: true, solo: true }, { localLand: async (context, gate) => {
+  let merged
+  const kept = await finalizeIntegration({ targetRoot: busy.root, tag: 'copy0002', noPush: true }, { localLand: async (context, gate) => {
     await git(root, 'update-ref', 'refs/heads/delivery', gate.candidate)
-    await writeFile(path.join(busy.root, 'scratch.txt'), 'not committed\n')
+    // Its last merge already took the remote land in; the edit is to a tracked file.
+    merged = await git(busy.root, 'rev-parse', 'HEAD')
+    await writeFile(path.join(busy.root, 'more.txt'), 'not committed\n')
     return { ok: true, landed: gate.candidate, mode: 'local' }
   } })
   assert.equal(kept.ok, true, JSON.stringify(kept))
   assert.deepEqual(kept.landedCopy, { pushed: true, remote: 'origin', branch: kept.gate.branch, head: kept.landed })
   assert.match(kept.gate.branch, /^integration\//)
-  assert.deepEqual([await remoteHead(kept.gate.branch), await remoteHead(busyBranch), await git(busy.root, 'rev-parse', 'HEAD'), await remoteTip()], [kept.landed, busyHead, busyHead, next])
+  assert.deepEqual([await remoteHead(kept.gate.branch), await remoteHead(busyBranch), await git(busy.root, 'rev-parse', 'HEAD'), await remoteTip()], [kept.landed, merged, merged, next])
+  assert.notEqual(merged, kept.landed)
+  await git(root, 'merge-base', '--is-ancestor', busyHead, merged)
+  assert.equal(kept.checkout.reason, 'dirty')
   assert.ok(!kept.cleanup.pruned.includes(`origin/${kept.gate.branch}`))
 })
 
@@ -778,7 +749,7 @@ test('a local landing finished from a protected branch does not move that branch
   const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'guard001' })
   await commitIn(session.root, 'work.txt')
   // Verified, and waiting for the word to land: the person lands it from the planning checkout.
-  const waiting = await finalizeIntegration({ targetRoot: session.root, tag: 'guard001', solo: true })
+  const waiting = await finalizeIntegration({ targetRoot: session.root, tag: 'guard001' })
   assert.deepEqual([waiting.reason, waiting.gate.phase], ['waiting-publication', 'verified'])
   await git(root, 'switch', '-qc', 'roadmap')
   const planning = await git(root, 'rev-parse', 'HEAD'), published = await remoteTip()
@@ -796,26 +767,26 @@ test('with session-push false, or without a remote, a local landing stays on thi
   await git(root, 'add', '.'); await git(root, 'commit', '-qm', 'local-only code')
   const session = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'quiet001' }), published = await remoteTip()
   await commitIn(session.root, 'work.txt')
-  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'quiet001', noPush: true, solo: true })
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'quiet001', noPush: true })
   assert.equal(landed.ok, true, JSON.stringify(landed))
   assert.deepEqual([landed.landedCopy, await git(root, 'rev-parse', 'delivery'), await remoteTip()], [{ pushed: false, reason: 'push-disabled' }, landed.landed, published])
   assert.deepEqual((await git(root, 'ls-remote', '--heads', 'origin')).split('\n').map((line) => line.split('refs/heads/')[1]).sort(), ['delivery', 'session-ledger-integration'])
   const alone = await project(t), one = await openSessionWorkspace({ targetRoot: alone.root, kind: 'start', tag: 'alone001' })
   await commitIn(one.root, 'work.txt')
-  assert.deepEqual((await finalizeIntegration({ targetRoot: one.root, tag: 'alone001', solo: true })).landedCopy, { pushed: false, reason: 'no-remote' })
+  assert.deepEqual((await finalizeIntegration({ targetRoot: one.root, tag: 'alone001' })).landedCopy, { pushed: false, reason: 'no-remote' })
 })
 
 test('a verified gate land already holds is recorded landed by another session\'s finish, which then lands its own work', async (t) => {
   const { root, remoteTip } = await localLandingProject(t)
   const stuck = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'stuck001' })
   await commitIn(stuck.root, 'stuck.txt')
-  const waiting = await finalizeIntegration({ targetRoot: stuck.root, tag: 'stuck001', solo: true })
+  const waiting = await finalizeIntegration({ targetRoot: stuck.root, tag: 'stuck001' })
   assert.deepEqual([waiting.reason, waiting.gate.phase], ['waiting-publication', 'verified'])
   // Its owner ended; the work reached land outside the gate (merged and pushed by hand).
   await git(root, 'push', '-q', 'origin', `${waiting.gate.candidate}:refs/heads/delivery`)
   const other = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'other001' })
   await commitIn(other.root, 'other.txt')
-  const landed = await finalizeIntegration({ targetRoot: other.root, tag: 'other001', noPush: true, solo: true })
+  const landed = await finalizeIntegration({ targetRoot: other.root, tag: 'other001', noPush: true })
   assert.equal(landed.ok, true, JSON.stringify(landed))
   assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['other001'])
   const history = (await sessionStore(root).then((store) => store.read())).state.history
@@ -845,25 +816,15 @@ test('a --verify command naming one device\'s paths is refused; one an older ver
   assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag).sort(), ['away0001', 'local001'])
 })
 
-test('another ready session whose head land already holds is recorded landed before the cohort forms, and its commands do not run', async (t) => {
-  const { root, temporary } = await project(t), counter = path.join(temporary, 'contained-runs')
+test('a ready session whose head land already holds is answered as landed, not verified, by its own finish', async (t) => {
+  const { root } = await project(t)
   const done = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'done0001' })
   const doneHead = await commitIn(done.root, 'done.txt')
-  await (await sessionStore(done.root)).ready({ tag: 'done0001', verificationCommands: [node(`require('node:fs').appendFileSync(${JSON.stringify(counter)},'X')`)] })
+  await (await sessionStore(done.root)).ready({ tag: 'done0001' })
   // Its work reached land outside the gate (fast-forwarded by hand).
   await git(root, 'branch', '-f', 'delivery', doneHead)
-  const next = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'next0001' })
-  await commitIn(next.root, 'next.txt')
-  const landed = await finalizeIntegration({ targetRoot: next.root, tag: 'next0001', solo: true })
-  assert.equal(landed.ok, true, JSON.stringify(landed))
-  assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['next0001'])
-  assert.deepEqual(landed.gate.reconciled.map((entry) => [entry.tag, entry.head, entry.landed]), [['done0001', doneHead, doneHead]])
-  await assert.rejects(readFile(counter), { code: 'ENOENT' })
-  const entry = Object.values((await sessionStore(root).then((store) => store.read())).state.participants).find((item) => item.tag === 'done0001')
-  assert.deepEqual([entry.status, entry.reconciled.reason, entry.reconciled.verified, entry.reconciled.from], ['landed', 'head-in-land', false, 'ready'])
-  // Its own finish reports it landed, not verified by a gate.
   const own = await finalizeIntegration({ targetRoot: done.root, tag: 'done0001' })
-  assert.deepEqual([own.ok, own.alreadyLanded, own.verified], [true, true, false])
+  assert.deepEqual([own.ok, own.alreadyLanded, own.verified, own.landed, own.gate], [true, true, false, doneHead, undefined], JSON.stringify(own))
 })
 
 test('a participant command whose own script is missing on the candidate fails as the environment, not the implementation', async (t) => {
@@ -938,7 +899,7 @@ test('the shared gate records an E2E-only tier as not run without queuing a repa
   assert.equal(result.gate.checks[0].cached, false)
 })
 
-test('a held local result already in remote history does not block an unrelated solo finish', async (t) => {
+test('a held local result already in remote history does not block an unrelated finish', async (t) => {
   const { root, temporary } = await project(t)
   const remote = path.join(temporary, 'held-origin.git')
   await execute('git', ['init', '--bare', '-q', '-b', 'delivery', remote])
@@ -956,37 +917,10 @@ test('a held local result already in remote history does not block an unrelated 
   await git(peer, 'push', '-q', 'origin', 'HEAD:delivery')
   const next = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'later01' })
   await commitIn(next.root, 'independent.txt')
-  const result = await finalizeIntegration({ targetRoot: next.root, tag: next.tag, solo: true })
+  const result = await finalizeIntegration({ targetRoot: next.root, tag: next.tag })
   assert.ok(result.ok, result.reason)
   assert.equal(await git(remote, 'merge-base', '--is-ancestor', other, 'delivery'), '')
   assert.equal(await git(remote, 'show', 'delivery:independent.txt'), 'independent.txt')
-})
-
-test('finish --solo does not wait for a session that began after the work was ready, though both change one file', async (t) => {
-  const { root } = await project(t, { count: 1 })
-  const change = async (session, text) => {
-    await mkdir(path.join(session.root, 'src'), { recursive: true })
-    await writeFile(path.join(session.root, 'src/app.js'), `// ${text}\n`)
-    await git(session.root, 'add', '.'); await git(session.root, 'commit', '-qm', text)
-    return git(session.root, 'rev-parse', 'HEAD')
-  }
-  const first = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'early001' })
-  await change(first, 'first')
-  assert.equal((await vibeIntegration({ targetRoot: first.root, step: 'ready', tag: 'early001' })).ok, true)
-  const next = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'later001' })
-  await vibeTask({ targetRoot: next.root, tag: 'later001', task: 'T001', step: 'start' }, { env: { GUSTA_VIBE_UNIT: '1' } })
-  const head = await change(next, 'next')
-  await vibeBeat({ targetRoot: next.root, tag: 'later001' })
-  const store = await openIntegration(await vibeSession({ targetRoot: root }))
-  const seen = async () => ({ record: Object.values((await store.read()).state.participants).find((entry) => entry.tag === 'later001'),
-    row: (await git(root, 'show', 'session-ledger:SESSIONS.md')).split('\n').filter((line) => line.includes('later001')), head: await git(next.root, 'rev-parse', 'HEAD') })
-  const before = await seen()
-  assert.deepEqual([before.record.status, before.record.head, before.row.some((line) => line.includes('T001'))], ['working', head, true])
-  const landed = await finalizeIntegration({ targetRoot: first.root, tag: 'early001', solo: true })
-  assert.equal(landed.ok, true, JSON.stringify(landed))
-  assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['early001'])
-  assert.deepEqual(landed.gate.deferred.map((entry) => [entry.tag, entry.reason]), [['later001', 'began-later']])
-  assert.deepEqual(await seen(), before)
 })
 
 test('planning that reaches land after the candidate was fixed lands with it: one batch run, observed acceptance kept', async (t) => {

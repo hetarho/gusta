@@ -1,4 +1,4 @@
-import { readFile, readdir, open, mkdir, writeFile, rm } from 'node:fs/promises'
+import { readFile, open, mkdir, writeFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -9,7 +9,7 @@ import { git } from './workspace.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView, recordLanded } from './vibe-coord.mjs'
 import { readSetting } from './settings.mjs'
-import { onlyParticipant, openIntegration, participantSummary, gateExpired, executorGone, gateQuiet, gateSilent, gateObserving, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
+import { openIntegration, participantSummary, gateExpired, executorGone, gateQuiet, gateSilent, gateObserving, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
 import { readVerification, verificationTiers } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { bumpGate, versionBump } from './version-bump.mjs'
@@ -27,7 +27,6 @@ import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
 import { STALE_MINUTES, REFRESH_MINUTES, inboxEntries } from './coord-doc.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
-import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
 
 const execute = promisify(execFile)
 // A failed gate's next step: an environment failure is fixed in the environment, not in code. A cause
@@ -261,35 +260,6 @@ async function openPull(context, store, gate, injected) {
 }
 const pullNext = ({ pr, branch, gate }) => `The checked work waits in the pull request ${pr ?? branch}, and no session waits for it. The owner merges it into ${gate.land}; the next session or vibe status then records the landing.`
 
-// What a task declares it touches (null: unknown): its file in this checkout, else on the plan branch.
-async function declaredTouches(context, taskId) {
-  if (!TASK_ID.test(taskId ?? '')) return null
-  const read = (text) => {
-    const value = quoteFields(quoteLine(text) ?? '').get('touches')
-    return value === '-' ? [] : value ? value.split(/\s+/).filter(Boolean) : null
-  }
-  for (const directory of ['spec/tasks', 'spec/tasks/done']) {
-    const name = (await readdir(path.join(context.root, directory)).catch(() => [])).find((entry) => entry.startsWith(`${taskId}.`) && entry.endsWith('.md'))
-    if (name) return read(await readFile(path.join(context.root, directory, name), 'utf8'))
-  }
-  const plan = context.branches.plan
-  for (const ref of plan ? [`refs/heads/${plan}`, ...(context.remote ? [`refs/remotes/${context.remote}/${plan}`] : [])] : []) {
-    const listed = await git(context.root, ['ls-tree', '--name-only', ref, 'spec/tasks/', 'spec/tasks/done/'], [128]).catch(() => null)
-    const name = listed?.split('\n').find((entry) => path.basename(entry).startsWith(`${taskId}.`) && entry.endsWith('.md'))
-    if (name) return read(await git(context.root, ['show', `${ref}:${name}`]))
-  }
-  return null
-}
-
-// Why the coordination branch cannot vouch for the live sessions, without the whole view.
-function coordinationCause(peers) {
-  const cause = peers.error ? 'coordination-error' : peers.sync?.error ? 'sync-failed' : peers.push?.backoff ? 'push-backoff' : peers.push?.unpublished ? 'unpublished' : 'push-disabled'
-  return { cause, coordination: { branch: peers.branch ?? null, ...(peers.error ? { error: peers.error } : {}), sync: peers.sync, push: peers.push },
-    nextAction: { 'coordination-error': 'Fix the coordination error, then finish again.', 'sync-failed': 'The coordination branch could not be fetched: check the remote, then finish again.',
-      'push-backoff': `The remote is left alone until ${peers.push?.backoff?.until ?? 'the backoff ends'} (${peers.push?.backoff?.reason ?? 'a failure'}): finish again after it.`,
-      unpublished: 'This clone holds coordination writes the remote lacks; the next coordination event publishes them (vibe beat --tag <tag>), then finish again.', 'push-disabled': 'SETTINGS coord-push is false, so the remote cannot show every live session: set it to true, then finish again.' }[cause] }
-}
-
 // ARCH agent-runner: the project's own command that executes agent acceptance on the candidate with
 // nobody present (a browser script, a headless agent with browser tools). It reads the open checks
 // (GUSTA_AGENT_CHECKS), writes what it observed (GUSTA_AGENT_RESULTS: {checks:[{id,status,observed,
@@ -519,19 +489,15 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   }
   const store = await openIntegration(context, { prepareCandidate: prepareVersion, checkSpec: async (commit) => (await import('./vibe.mjs')).assertSpecClose(context.root, commit), ...injected.store })
   if (!claimed && !options.repair) await settleBefore(context, injected)
-  // --solo and an improvement session, which stays outside the integration branch, still claim a cohort.
-  const cohort = Boolean(options.solo) || await outsideIntegration(context) === 'outside-until-picked'
   // Without a tag: the session this worktree was opened for, else a checkout without a session.
   if (!options.tag && !options.token) {
     const marker = await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then(JSON.parse).catch(() => null)
     options = marker?.root === context.root && marker.tag ? { ...options, tag: marker.tag } : { ...options, idle: true, tag: createHash('sha256').update(context.branch ?? context.root).digest('hex').slice(0, 8) }
   }
-  // Solo selection cannot publish or take over an earlier cohort on someone else's behalf.
-  const solo = options.solo ? { id: await store.participantId(options.tag), head: context.workspace.git.head } : null
   // A landing an earlier --no-push held on the local land branch goes out first, as verified.
   if (!options.noPush) {
     const tip = (await git(context.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${context.branches.land}^{commit}`], [1]))?.trim()
-    const published = await store.publishHeld(tip, solo)
+    const published = await store.publishHeld(tip)
     if (!published.ok) return { schemaVersion: 1, ...published }
   }
   const status = await store.read()
@@ -540,11 +506,11 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   // A loop repair belongs to one failed candidate. Never claim a new gate for a stale repair.
   if (options.repair && options.failedCandidate && (gate?.token !== options.token || gate?.owner !== options.tag || gate?.candidate !== options.failedCandidate)) return pending('repair-candidate-changed', gate)
   // A failed gate past its deadline or one whose checker on this
-  // machine is gone is released by the registration and claim below (history: expired, abandoned), and
+  // machine is gone is released by the merge and the closing below (history: expired, abandoned), and
   // so is a closing whose session is quiet.
   if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive) || gateQuiet(gate, now()))) gate = null
   // A named gate that is gone is never replaced by whatever this checkout could close.
-  if (!cohort && options.token && gate?.token !== options.token && (options.repair || !options.tag)) return pending('integration-owner-changed', gate)
+  if (options.token && gate?.token !== options.token && (options.repair || !options.tag)) return pending('integration-owner-changed', gate)
   let peers = null
   const view = async () => peers ??= await (injected.view ?? coordView)(context, { tag: options.tag })
   const unknown = (seen) => seen.error || seen.sync?.error || seen.push?.backoff || context.remote && (seen.push?.unpublished || seen.push?.enabled === false)
@@ -558,8 +524,6 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
       gate = null
     }
   }
-  // A solo finish may acknowledge a completed landing, but must never take over a pending one.
-  if (solo && gate && !onlyParticipant(gate, solo)) return pending('solo-other-gate', gate)
   // A waiting or verified gate whose owner session is gone (no live row) is taken over by the session
   // finishing now: the last one to finish carries the waiting cohort to land instead of queueing behind it.
   const takeOver = async () => {
@@ -572,9 +536,9 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
       if (taken.ok) { adopted = { from: gate.owner, token: gate.token }; gate = taken.value.gate }
     }
   }
-  if (cohort) await takeOver()
-  // The session of a waiting closing that finishes again may bring newer work, as any other one.
-  else if (!gate || gate.token !== options.token && (gate.owner !== options.tag || gate.closing && gate.phase === 'waiting-agent' && !options.repair)) {
+  // Whoever does not hold the gate ends its session and may close. So does the owner of a waiting
+  // closing that finishes again: it may bring newer work, as any other one.
+  if (!gate || gate.token !== options.token && (gate.owner !== options.tag || gate.closing && gate.phase === 'waiting-agent' && !options.repair)) {
     const ended = await endSession(context, store, options, options.deadline ?? new Date(invocationDeadline).toISOString(), submitted, injected)
     unfinished = ended.held ?? null
     if (ended.gate) { gate = ended.gate; created = true }
@@ -588,18 +552,6 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
         gate = replaced.value.gate; created = true
       }
     }
-  }
-  if (!gate) {
-    const ready = await store.ready({ tag: options.tag, ...(options.agentChecks === undefined ? {} : { agentChecks: validateAgentAcceptance(options.agentChecks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) })
-    submitted(ready.sessionBranch)
-    if (!ready.ok) return { schemaVersion: 1, ...ready }
-    if (ready.value.alreadyLanded) return { schemaVersion: 1, ok: true, verified: !ready.value.reconciled, alreadyLanded: true, landed: ready.value.landed, scope: ready.scope, pushed: null }
-    const seen = await view()
-    if (unknown(seen)) return pending('coordination-unknown', null, coordinationCause(seen))
-    const claimed = await store.claim({ tag: options.tag, active: seen.doc?.active ?? seen.active ?? [], deadline: options.deadline ?? new Date(invocationDeadline).toISOString(),
-      ...(options.solo ? { solo: { touches: (task) => declaredTouches(context, task) } } : {}) })
-    if (!claimed.ok) return { schemaVersion: 1, ...claimed, ...(claimed.gate ? { attention: integrationAttention({ gate: claimed.gate, participants: {} }) } : {}) }
-    gate = claimed.value.gate; created = true
   }
   if (gate.owner !== options.tag && gate.token !== options.token) return pending('integration-owned', gate, { attention: integrationAttention({ gate, participants: {} }) })
   if (options.repair) {
