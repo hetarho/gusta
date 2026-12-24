@@ -17,6 +17,9 @@ GUSTA began as a skill set and now also ships a VS Code extension, a terminal UI
 - [o] The two entry skills (GUSTA, Yammy) move into the start room as one strip under the places ← owner chose it over leaving the site or repeating them inside every place; the site still says what to ask for after installing
 - [o] The hero has one link down to the start room in place of the VS Code install ticket and the terminal link ← owner chose it; the first screen also tells the philosophy only
 - [o] The four places are four tabs and the chosen place is shown large ← owner chose it over the card grid and the top-to-bottom sequence
+- [o] The fourth place's picture is the hyper web client rendered with stand-in data and captured by the implementing session ← owner: the other three were made the same way and none comes from the owner
+- [o] The shown place's picture hangs centred under one light from above with the wall around it dimmer, and its text sits under it ← owner: pictures did not hold attention one by one, and the room should feel as grand as an exhibition
+- [?] Whether room 2's two exhibits are staged under the same light
 - [x] A code prototype of the tabs ← the remaining differences (two-by-two tabs on a phone, the first tab open) are small enough to settle in the task
 
 ## shape
@@ -24,7 +27,7 @@ GUSTA began as a skill set and now also ships a VS Code extension, a terminal UI
 - v1: Korean and English pages, the navigation, room numbers, README start section naming the same four places in the same order / not: new philosophy copy, the curating experience, colours and frames
 
 ## views
-- [o] tabs: four tabs in the owner's order, the chosen place shown large with its steps, ticket and requirements; the first tab is open; two by two on a phone → site-start-places/tabs.html
+- [o] tabs: four tabs in the owner's order, the chosen place alone and centred under one light from above with its steps, ticket and requirements under it; the first tab is open; two by two on a phone → site-start-places/tabs.html
 - [x] row: the current card grid with four cards ← the columns get too narrow to read the captures and four cards read as four products
 - [x] steps: one place per row from top to bottom, each saying what it adds ← the room becomes four screens long
 
@@ -36,4 +39,5 @@ GUSTA began as a skill set and now also ships a VS Code extension, a terminal UI
 - [?] ARCH: `site/` and README name the same places in the same order
 
 ## open
-- The fourth place has no picture on the site yet: a real phone capture from the owner, a made image, or text only?
+- The fourth place has no picture on the site yet → the session renders the hyper web client with stand-in data and captures it; the owner supplies none
+- Do room 2's two exhibits get the same single light as the start room's picture?
