@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-gateflow
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:2026-12-24T18:21:30.448Z | push:-
 
 ## done
 - task T205: completed · claude/opus@medium (a3a70f72477c)
@@ -386,8 +386,6 @@ gusta-kind: report
 - phase gate 5 805de677: pass (-)
 - review T249 (unit 18): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T314
 - shared integration: unregistered-sessions (-); full verification is not repeated automatically.
-- time: 2h29m — implementation 2h13m/18 (model 1h09m, task checks 1h04m), gate 0m, CI 0m, host 16m, phase gates 24m/5 (beside units); slowest T243 20m; input 31.2M tokens, cache read 92%
-- task checks: 86 runs, 1h04m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` avg 74s ×2 — suggested for the batch gate (inbox)
 - review T244 (unit 1): changes_requested by claude[default]/sonnet@max, 2 findings → T316
 - review T316 (unit 3): approved by claude[default]/opus@high, 1 findings
 - review T245 (unit 4): approved by claude[default]/sonnet@max, 5 findings
@@ -409,10 +407,10 @@ gusta-kind: report
 - review T334 (unit 20): approved by claude[default]/opus@high
 - review T206 (unit 21): approved by claude[default]/haiku@max, 2 findings
 - phase gate 5 4f0f40e8: pass (-)
+- time: 3h28m — implementation 2h30m/20 (model 2h15m, task checks 15m), planning 3m/1 (model 3m, task checks 0m), gate 0m, CI 0m, host 55m, phase gates 38m/5 (beside units); slowest T248 38m; input 30.0M tokens, cache read 93%
+- task checks: 33 runs, 15m
 
 ## next
-- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- priority task: T314
-- landing waits: unregistered-sessions — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
-- session branch on origin: gusta-session-start-gateflow-79bae76b at 7f88fd2e48f4240fa9c58ac8712ebd340767e65c
+- session branch on origin: gusta-session-start-gateflow-79bae76b at a13fc90ea421f9f6bd8e46c8048fa86df0e93d93
