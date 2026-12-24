@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T03:16Z | T171 | gusta-session-start-chatux-648df014 | 6dfffa96efec | 906e3629db95376deb55d8a0 |
+| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T03:39Z | - | gusta-session-start-chatux-648df014 | 95d0b8100fb9 | 906e3629db95376deb55d8a0 |
 | museum | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T03:08Z | 2026-12-24T03:08Z | - | gusta-session-start-museum-249b6e0c | 877cdcefc785 | d8b88dc86483d056c85d409b |
 
 ## inbox
@@ -223,8 +223,10 @@ gusta-kind: sessions
 | T168 | chatux | gusta-session-start-chatux-648df014 | 16a3c2a05640 | 2026-12-24T02:28Z |
 | T169 | chatux | gusta-session-start-chatux-648df014 | c9ca31674 | 2026-12-24T02:49Z |
 | T170 | chatux | gusta-session-start-chatux-648df014 | a22245a2fb80 | 2026-12-24T03:10Z |
+| T171 | chatux | gusta-session-start-chatux-648df014 | 95d0b8100fb9 | 2026-12-24T03:39Z |
 
 ## log
+- 261224 T171 done
 - 261224 T170 done
 - 261224 SITE r2 follows the built design (4c5b5d16): SITE-6✎ SITE-9+ SITE-10+, no task
 - 261224 gusta-update-ssot SITE start
@@ -244,4 +246,3 @@ gusta-kind: sessions
 - 261224 T164 done
 - 261224 T156 done
 - 261224 T163 done
-- 261224 T154 done
