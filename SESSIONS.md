@@ -313,14 +313,7 @@ gusta-kind: sessions
 | T272 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 86b881204a8e | 2026-12-24T09:13Z |
 | T251 | hypsess | gusta-session-start-hypsess-8d037dec | cdc9878425bf | 2026-12-24T09:19Z |
 | T274 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 2ba2dce9599c | 2026-12-24T09:27Z |
-| T276 | roomfix | gusta-session-start-roomfix-fb9da3eb | 6782a6304fd2 | 2026-12-24T11:56Z |
-| T277 | roomfix | gusta-session-start-roomfix-fb9da3eb | ac3cda421d75 | 2026-12-24T12:06Z |
-| T279 | roomfix | gusta-session-start-roomfix-fb9da3eb | 7cbcaa0cee9c | 2026-12-24T12:08Z |
-| T280 | roomfix | gusta-session-start-roomfix-fb9da3eb | 7514f9e75072 | 2026-12-24T12:09Z |
-| T278 | roomfix | gusta-session-start-roomfix-fb9da3eb | 3d35156a0fbc | 2026-12-24T12:12Z |
-| T281 | roomfix | gusta-session-start-roomfix-fb9da3eb | 17447d251dce | 2026-12-24T12:14Z |
 | T236 | gateflow | gusta-session-start-gateflow-79bae76b | 670ce891f55b | 2026-12-24T12:14Z |
-| T282 | roomfix | gusta-session-start-roomfix-fb9da3eb | 45b7268905d2 | 2026-12-24T12:15Z |
 | T283 | gateflow | gusta-session-start-gateflow-79bae76b | 7a27b27750c0 | 2026-12-24T12:16Z |
 | T284 | gateflow | gusta-session-start-gateflow-79bae76b | 245d713f0851 | 2026-12-24T12:18Z |
 | T237 | gateflow | gusta-session-start-gateflow-79bae76b | 83bea1998f1a | 2026-12-24T12:20Z |
