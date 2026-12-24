@@ -1601,6 +1601,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (reason) break
       // What landed while this session was away (a device that slept, another session's gate) comes
       // in before the next unit. One merge unit takes precedence over any pending task recovery.
+      await followTasks()
       const prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
       const landed = await deps.syncLand({ ...options, targetRoot: root }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
       if (landed.ok && landed.action !== 'none') {
