@@ -8,7 +8,7 @@ import { inspectWorkspace } from './workspace.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { recordLimit, BLOCKING } from './provider-limits.mjs'
-import { runLabel } from './agent-route.mjs'
+import { above, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 
 // Resolve every slot before starting any billable work. Keep a single scout's
@@ -64,7 +64,8 @@ export async function workScout(options = {}, injected = {}) {
     return true
   }).catch(error => { process.stderr.write(`Usage limit not recorded: ${error.message}\n`); return false })
   // A scout that ends with nothing to show runs once more on another route, in what is left of its time.
-  // A pinned route is not left. shown: the slot, which takes the route of the repeat.
+  // Without a route above the failed one it ends with the reason. A pinned route is not left.
+  // shown: the slot, which takes the route of the repeat.
   async function run({ slot, pinned, flags, ...route }, shown = {}) {
     const began = deps.now()
     const once = ({ provider, model, effort, account }, flags, budget) => runScout({ provider, model, effort, account, flags, workspace, prompt: options.prompts?.[slot - 1] ?? prompt, settings, inspected, env: options.env, signal: options.signal, budget, deps })
@@ -77,7 +78,10 @@ export async function workScout(options = {}, injected = {}) {
     if (pinned || options.signal?.aborted || left() <= 0) throw first
     let other, otherFlags
     try {
-      other = shownRoute(await sessionRoute({ ...options, provider: 'auto' }, 'scout', { ...routing, avoid: limited ? [] : [{ tool: route.provider, model: route.model, effort: route.effort ?? null }] }))
+      const avoid = limited ? [] : [{ tool: route.provider, model: route.model, effort: route.effort ?? null }]
+      const next = await sessionRoute({ ...options, provider: 'auto' }, 'scout', { ...routing, avoid })
+      if (avoid.length && !above(avoid)(next)) throw new SkillPackageError(`${runLabel(avoid[0])}보다 높은 수준이나 같은 수준 이상의 다른 도구가 없습니다.`)
+      other = shownRoute(next)
       otherFlags = await flagsOf(other.provider)
     } catch (error) {
       first.details.push(`다시 돌릴 조합이 없습니다: ${error.message}`)

@@ -31,7 +31,7 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work runner-recover --work <name>
   work scout --prompt-file <file> [--provider auto|codex|claude|agy | --providers claude,codex] [--model <id>] [--difficulty simple|normal|hard] [--parallel 3] [--timeout-ms 900000] [--dry-run]
                                     읽기 전용 탐색. --providers는 여러 세션의 제안을 입력 순서로 모은다(동시 실행 최대 8개).
-                                    실패하거나 빈손인 탐색은 그 조합을 피해 한 번 더 돈다(도구·모델을 지정하면 그대로 실패)
+                                    실패하거나 빈손인 탐색은 그 조합을 피해 한 번 더 돈다(도구·모델을 지정했거나 더 나은 조합이 없으면 그대로 실패)
   work status [--work <name>] [--details]     기본은 소유권·현재 태스크 요약; 전체 기록은 --details
   work monitor [--work <name> [--task <T###>]]               태스크·담당·질문·최근 활동 조회
   work board --work <name>
