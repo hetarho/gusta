@@ -133,6 +133,24 @@ test('each event the owner must know of is sent once, in the language of the dev
   for (const secret of [keys.privateKey, 'fcm.googleapis.com', devices.one.subscription.keys.auth]) assert.ok(!journal.includes(secret))
 })
 
+test('a notification carries the conversation id and never its title, and replaces only one of the same conversation', async t => {
+  const first = '11111111-1111-4111-8111-111111111111', second = '22222222-2222-4222-8222-222222222222'
+  const { context, push, calls, notices, project, room } = open(t)
+  context.services.conversations = { list: async () => ({ conversations: [{ id: first, title: SECRET }, { id: second, title: SECRET }] }), folder: () => first }
+  const device = browser('one')
+  push.subscribe('one', { subscription: device.subscription, language: 'en' })
+  const fail = conversation => {
+    context.journal.append(room, 'frame', { type: 'start' }, conversation)
+    context.journal.append(room, 'frame', { type: 'answer', error: true, text: 'x' }, conversation)
+  }
+  for (const conversation of [first, second, first]) fail(conversation)
+  assert.deepEqual((await notices.list()).map(({ data }) => data.conversation.title), [SECRET, SECRET, SECRET])
+  await settle()
+  assert.deepEqual(calls.map(({ headers }) => headers.topic), [first, second, first].map(id => id.replaceAll('-', '')))
+  assert.deepEqual(calls.map(({ body }) => device.read(body)), [first, second, first].map(conversation => (
+    { title: project.name, body: 'A turn failed', room: project.id, conversation })))
+})
+
 test('nothing else is sent', async t => {
   const { context, push, frame, sent, notices, project, room } = open(t)
   push.subscribe('one', { subscription: browser('one').subscription, language: 'en' })
