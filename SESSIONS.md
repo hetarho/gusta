@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:56Z | T185 | gusta-session-start-orchmdl-b71e0fbd | d33148483fea | 16bf53420d944c0b85f876f1 |
+| orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:57Z | - | gusta-session-start-orchmdl-b71e0fbd | d33148483fea | 16bf53420d944c0b85f876f1 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:22Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:32Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
 
@@ -252,8 +252,10 @@ gusta-kind: sessions
 | T181 | pushntf | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | 2026-12-24T06:31Z |
 | T201 | hyui | gusta-session-start-hyui-997f0843 | b3292fe4b3fc | 2026-12-24T06:31Z |
 | T211 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 2adfc8d245bc | 2026-12-24T06:48Z |
+| T185 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | d33148483fea | 2026-12-24T06:57Z |
 
 ## log
+- 261224 T185 done
 - 261224 T211 done
 - 261224 fix site: the wall change ends at the next press, key or scroll
 - 261224 T201 done
@@ -273,4 +275,3 @@ gusta-kind: sessions
 - 261224 gusta-update-ssot ARCH r24: ARCH-26+ ARCH-27+ ARCH-28+ planning lands during a final check, later sessions are not waited for, done tasks stay done
 - 261224 gusta-update-ssot ARCH start
 - 261224 sketch gate-plan-flow start
-- 261224 T189 done
