@@ -1,16 +1,23 @@
 import { formatText, type ChipActions } from './format';
-import type { Conversation } from './reduce';
+import type { Conversation, Message } from './reduce';
 import { t, type Language } from '../i18n/strings';
 
-export function Messages({ conversation, actions, lang, online, withdraw }: {
+export function Messages({ conversation, actions, lang, online, withdraw, choose, held }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
+  /** Sends an option as the owner's message. None where the conversation is only read: no option is a button. */
+  choose?: (option: string) => void;
+  /** No option can be pressed now. */
+  held?: boolean;
 }) {
+  const { messages } = conversation;
   return (
     <div className="message-list">
-      {conversation.messages.map(({ who, text }, index) => (
+      {messages.map(({ who, text, choices }, index) => (
         <article className={who === 'user' ? 'message owner-message' : 'message'}
           aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
           {formatText(text, actions)}
+          {choices && <Choices lang={lang} options={choices} later={messages.slice(index + 1)}
+            choose={choose} held={held} />}
         </article>
       ))}
       {conversation.partial && <article className="message">{formatText(conversation.partial, actions)}</article>}
@@ -24,6 +31,28 @@ export function Messages({ conversation, actions, lang, online, withdraw }: {
           </div>
         </article>
       ))}
+    </div>
+  );
+}
+
+// The options of a question (ARCH-23). Once a message follows it, they only show which one the owner answered.
+function Choices({ lang, options, later, choose, held }: {
+  lang: Language; options: string[]; later: Message[]; choose?: (option: string) => void; held?: boolean;
+}) {
+  const answer = later.find(({ who }) => who === 'user')?.text.trim();
+  return (
+    <div className="chat-actions choices">
+      {options.map((option, index) => {
+        const chosen = option === answer;
+        const className = chosen ? 'chosen' : undefined;
+        const name = chosen ? <>
+          <span aria-hidden="true">✓</span>{option}<span className="sr-only">({t(lang, 'chosenOption')})</span>
+        </> : option;
+        return choose
+          ? <button type="button" className={className} key={index} disabled={held || later.length > 0}
+            onClick={() => choose(option)}>{name}</button>
+          : <span className={className} key={index}>{name}</span>;
+      })}
     </div>
   );
 }

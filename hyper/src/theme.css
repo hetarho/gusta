@@ -202,6 +202,13 @@
   .attachments button span { @apply grid size-(--size-icon) place-items-center rounded-full bg-canvas/80 leading-none; }
   .chat-actions button[aria-pressed] { @apply border border-edge; }
   .chat-actions button[aria-pressed="true"] { @apply border-accent text-accent; }
+  /* The options under a question: one above the other on a phone. The answered one has a check mark and an edge. */
+  .choices { @apply flex-col; }
+  @media (width >= 768px) { .choices { @apply flex-row; } }
+  .choices > * { @apply flex min-h-(--size-target) items-center gap-1 rounded-lg border border-edge px-2 py-1 text-left; overflow-wrap: anywhere; }
+  .choices button { @apply text-accent; }
+  .choices button:disabled:not(.chosen) { @apply opacity-45; }
+  .choices > .chosen { @apply border-accent font-semibold; }
   .preview-row { @apply space-y-1; }
   .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
   .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center bg-scrim; }

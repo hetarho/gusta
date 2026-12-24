@@ -41,7 +41,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T172 | Show option buttons in the web client | ARCH HYPER | T171 | todo |
+| T172 | Show option buttons in the web client | ARCH HYPER | T171 | doing@261224.chatux |
 | T173 | Show in the web client that a message was passed on | ARCH HYPER | T172 | todo |
 | T174 | Show option buttons and passed messages in the editor's Chat | ARCH | T170 | todo |
 

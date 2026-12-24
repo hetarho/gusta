@@ -2,9 +2,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { spokenParts } from '../features/voice/speech';
+import { LobbyRecord } from '../screens/Lobby';
 import { createStore } from '../app/store';
 import { HttpError, type HyperEvent, type RoomState, type Transport } from '../api/transport';
-import type { ChatFrame } from './reduce';
+import { emptyConversation, reduceConversation, type ChatFrame } from './reduce';
 import { mount, roomView } from '../test/harness';
 
 const project = { id: 'sample', name: 'Sample project' };
@@ -659,4 +661,125 @@ it.each([
   } finally {
     await app.unmount();
   }
+});
+
+const options = ['Keep the draft', 'Start over'];
+const question: ChatFrame = { type: 'answer', text: 'Which one?', choices: options };
+const optionButtons = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('.choices button')];
+/** Per option: whether it can be pressed, and the name it is read by (its text without what is hidden from readers). */
+const shownOptions = (host: HTMLElement) => optionButtons(host).map((button) => {
+  const read = button.cloneNode(true) as HTMLElement;
+  read.querySelectorAll('[aria-hidden]').forEach((hidden) => hidden.remove());
+  return [button.disabled ? 'off' : 'on', read.textContent];
+});
+
+it('shows a button per option and sends the pressed one beside the draft and photos', async () => {
+  const app = await mount({ prepare: async () => ({ image: { mediaType: 'image/png', data: 'AAAA' } }) });
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(question);
+    expect(app.host.querySelector('.message')!.textContent).toBe('Which one?Keep the draftStart over');
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+    await app.type('#draft', 'Half a sentence');
+    await act(async () => app.store.addImages(roomView.stream, [new Blob(['x'])]));
+    await app.click('Start over');
+    expect(app.frames()).toEqual([{ type: 'send', text: 'Start over' }]);
+    expect(app.host.querySelector('textarea')!.value).toBe('Half a sentence');
+    expect(app.host.querySelectorAll('.attachments li')).toHaveLength(1);
+
+    await app.frame({ type: 'start', text: 'Start over' });
+    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over(chosen)']]);
+    expect(app.host.querySelector('.choices .chosen')!.textContent).toBe('✓Start over(chosen)');
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('disables the options during a turn, offline and during a send, and leaves the input box usable', async () => {
+  const answers: Record<string, unknown> = {};
+  const app = await mount({ answers });
+  const roomTurns = async (state: RoomState) => {
+    answers['/api/rooms'] = [{ ...project, state, status: '' }];
+    await app.emit({ stream: 'hyper', kind: 'rooms', data: null });
+  };
+  const pressable = () => optionButtons(app.host).map((button) => !button.disabled);
+  const usable = () => !app.host.querySelector('textarea')!.disabled;
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(question);
+    await roomTurns('working');
+    expect([pressable(), usable()]).toEqual([[false, false], true]);
+    await roomTurns('idle');
+    expect(pressable()).toEqual([true, true]);
+
+    await app.connect('lost');
+    expect(pressable()).toEqual([false, false]);
+    await app.connect('online');
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(question);
+
+    let answer!: (value: unknown) => void;
+    app.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await app.type('#draft', 'On its way');
+    await app.click('Send');
+    expect(pressable().at(-1)).toBe(false);
+    expect(usable()).toBe(true);
+    await act(async () => answer({}));
+    expect(pressable().at(-1)).toBe(true);
+    // The turn of this page: the question is the last message no more, and the one before stays off.
+    await app.frame({ type: 'start', text: 'On its way' });
+    expect([pressable().includes(true), usable()]).toEqual([false, true]);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('builds the same answered and open options from the history and the replayed frames', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'history', messages: [
+      { who: 'assistant', text: 'First?', choices: options }, { who: 'user', text: 'Keep the draft' },
+      { who: 'assistant', text: 'Second?', choices: ['Yes', 'No'] }, { who: 'user', text: 'Neither of them' },
+    ] });
+    expect(shownOptions(app.host)).toEqual([
+      ['off', 'Keep the draft(chosen)'], ['off', 'Start over'], ['off', 'Yes'], ['off', 'No'],
+    ]);
+    await app.frame({ type: 'history', messages: [] });
+    await app.frame({ type: 'start', text: 'Ask me' });
+    await app.frame(question);
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+    // Any later message closes the question, the coordinator's own notice too.
+    await app.frame({ type: 'notice', text: 'A run ended' });
+    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over']]);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('shows the options without buttons in the lobby an external session reads', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  try {
+    const conversation = reduceConversation(emptyConversation, { type: 'history', messages: [
+      { who: 'assistant', text: 'First?', choices: options }, { who: 'user', text: 'Start over' },
+      { who: 'assistant', text: 'Second?', choices: ['Yes', 'No'] },
+    ] });
+    await act(async () => root.render(<LobbyRecord lang="en" readable conversation={conversation} />));
+    expect(host.querySelector('button')).toBeNull();
+    expect([...host.querySelectorAll('.choices')].map((list) => list.textContent))
+      .toEqual(['Keep the draft✓Start over(chosen)', 'YesNo']);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it('reads the options aloud after the text of the question', () => {
+  const { reply, messages } = reduceConversation(emptyConversation, question);
+  expect(spokenParts(reply!.text, 'en')).toEqual(['Which one?', ...options]);
+  expect(messages).toEqual([{ who: 'assistant', text: 'Which one?', choices: options }]);
 });

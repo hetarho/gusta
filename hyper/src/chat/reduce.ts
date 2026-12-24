@@ -1,6 +1,7 @@
 import type { ImageLimit } from '../features/attach/image';
 
-export type Message = { who: string; text: string };
+/** `choices` are the options of a coordinator's question (ARCH-23). */
+export type Message = { who: string; text: string; choices?: string[] };
 export type Plan = {
   plan?: { steps: string[]; completed: number };
   work?: { total: number; completed: number };
@@ -39,7 +40,7 @@ export type Conversation = {
   asked?: string;
   suggestion?: SettingSuggestion;
   setup?: SetupReply;
-  /** Turns that ended while this page was open, and the latest answer that had text to show. */
+  /** Turns that ended while this page was open, and the latest answer that had something to show. */
   finished?: number;
   reply?: { turn: number; text: string };
 };
@@ -53,7 +54,7 @@ export type ChatFrame =
   | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
   | { type: 'plan'; snapshot: Plan }
-  | { type: 'answer'; text: string; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'> }
+  | { type: 'answer'; text: string; choices?: string[]; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'> }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -109,11 +110,14 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       return { ...state, plan: frame.snapshot };
     case 'answer': {
       const finished = (state.finished ?? 0) + 1;
-      const shown = Boolean(frame.text.trim()) && !frame.error;
+      const choices = frame.choices?.length ? frame.choices : undefined;
+      const shown = Boolean(frame.text.trim() || choices) && !frame.error;
+      // What voice mode reads: the options follow the text as a list.
+      const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
-        messages: shown ? [...state.messages, { who: 'assistant', text: frame.text }] : state.messages,
-        finished, reply: shown ? { turn: finished, text: frame.text } : state.reply };
+        messages: shown ? [...state.messages, { who: 'assistant', text: frame.text, choices }] : state.messages,
+        finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }
     case 'questions':
       return { ...state, questions: frame.questions };

@@ -43,6 +43,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   }, []);
   const blocked = state.connection !== 'online' || state.sending;
   const locked = room?.state === 'locked' || Boolean(conversation.run);
+  // An option answers only a free conversation: no turn works and no message waits to be delivered.
+  const held = blocked || Boolean(view.id && !room) || conversation.active || room?.state === 'working'
+    || Boolean(conversation.waiting?.length) || isSendBlocked(conversation, room);
   // An older server refuses a message during a run, so there the run band takes the input box's place.
   const boxTaken = locked && !conversation.canWait;
   const draft = state.drafts[view.stream] ?? '';
@@ -78,7 +81,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
       }}>
         <Messages lang={lang} conversation={conversation} actions={{ copy, fill: draftCommand }}
-          online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })} />
+          online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
+          held={held} choose={(text) => void store.postFrame(view, { type: 'send', text })} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
         {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} />}
