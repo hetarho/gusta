@@ -41,7 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T167 | Give the client the options of a coordinator's question | ARCH | - | todo |
 | T168 | Tell the coordinator what a preview's serve command must do | HYPER | - | todo |
 | T169 | Pass a message into a working Claude turn | ARCH | T167 | todo |
 | T170 | Pass a message sent during a turn instead of holding it | ARCH | T169 | todo |
@@ -62,4 +61,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T167
+- gusta-implement-task T168 T169
