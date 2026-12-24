@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 3]
 ---
 # SITE Website
-> r3 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
+> r4 | The website is a museum at night. It tells one philosophy first and names the places to use GUSTA only where the visitor starts.
 
 ## decisions
 - SITE-1 [o] The website presents one product with one philosophy, "the user is a curator", and several places to use it. It never presents the places as separate products or services. ← a visitor would have to choose a service before understanding the product
@@ -16,6 +16,7 @@ gusta-first: [1, 2, 3]
   - Places in tab order: add the skills to another CLI → VS Code extension → terminal UI → hyper on the owner's server. The lightest comes first.
   - A place shows its picture, the steps to start there, its link to the install guide and its requirements.
   - The first tab is open when the room appears. On a phone the tabs sit two by two.
+  - Once the tabs have scrolled away, the numbers 1 to 4 float small under the navigation until the places end. Choosing one opens that place without scrolling back up. ← the picture fills a screen and its text is a screen below the tabs
   - The room says once that every place works the same way: AI makes and shows, the user chooses.
 - SITE-4 [o] Hyper has no room of its own. Its place says what it is and links to the server setup guide, which holds the planes, pairing, previews and accounts.
 - SITE-5 [o] The two entry skills, GUSTA and Yammy, are introduced once: in the start room, under the places. ← what to ask for is the same in every place and matters only after choosing one
@@ -30,8 +31,10 @@ gusta-first: [1, 2, 3]
 - SITE-9 [o] The visitor stands in a real museum: every room is a photograph of the same large, dark building. ← drawn scenery looks cheap and breaks the feeling of being there
   - No lamp, light cone, wall or ornament is drawn with CSS or SVG. Drawn are only the slim black frame of a hung work and the still points of light on the entrance hall's ceiling, in the photograph's perspective.
   - The photographs are made by AI and show no real place or person.
+  - The way out on the last screen opens onto a wide, quiet landscape at first light. No single tree or object stands in it. ← one object behind the door looks artificial
 - SITE-10 [o] The chosen concept dresses the whole building, not only the curating wall: the wallpaper changes the wall's material in every room and the music sets how strong the light on the hung works is.
   - Every room has one photograph per wallpaper in the same composition, so nothing moves when the wall changes. Before a choice the walls are plain clay.
+  - The page takes clicks while the walls change. Another wallpaper can be chosen before the change has finished.
 - SITE-11 [o] Room 2 lets the visitor choose among works of art. It never shows wireframes, screens or mockups as exhibits. ← pictures of wireframes on a museum wall look cheap and show a tool instead of the act of choosing
   - Each of its two exhibits is one work made three times with small differences, side by side: one landscape in three compositions, one jar with three decorations.
   - Nothing is chosen at first. After a choice the page says that the other two stay out of the show.
@@ -46,6 +49,7 @@ gusta-first: [1, 2, 3]
 - A capture shows no real project, account, host or address.
 
 ## chg
+- r4 261224 SITE-3✎ SITE-9✎ SITE-10✎ Places open only from the tabs → also from small floating numbers once the tabs have scrolled away. The way out opens onto a wide landscape without a single tree. The page takes clicks while the walls change.
 - r3 261224 SITE-6✎ SITE-11+ SITE-12+ Room 2: one light on each exhibit → one light on each work, kept by the chosen one. Room 2 shows works of art to choose from instead of wireframes and prototypes. No person stands in the museum.
 - r2 261224 SITE-6✎ SITE-9+ SITE-10+ One light on framed pictures only, not on the curating wall or the finished show → on every exhibit, steady and never flickering, with its strength set by the chosen music where the visitor hangs works. Rooms are photographs of one dark building. The chosen wallpaper changes the wall in every room.
 - r1 261224 initial
