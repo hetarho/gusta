@@ -60,7 +60,6 @@ gusta-registered: true
 | T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
 | T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
-| T201 | Keep a done task done when a branch takes in land or planning | ARCH | - | doing@261224.hyui |
 | T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
@@ -84,5 +83,5 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T210
-- gusta-implement-task T184 T201 T207
+- gusta-implement-task T184 T207
 - gusta-implement-task T179 T182
