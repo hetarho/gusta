@@ -212,7 +212,8 @@ export function create(context) {
         session.taken?.()
         break
       case 'waiting':
-        // Only a message that waits carries its text. It opens no turn now.
+      case 'passed':
+        // Only the frame that first takes a message carries its text. It opens no turn now.
         if (frame.text !== undefined) session.taken?.()
         break
       case 'answer':
@@ -283,7 +284,8 @@ export function create(context) {
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     session.engine = await openChat({
       targetRoot: root, env: roomEnv, provider, access: values['permission-mode'],
-      language, conversation: conversations.get(id), emit: frame => onFrame(room, session, frame),
+      // The web client shows option buttons (ARCH-23) and passed messages (ARCH-13).
+      language, conversation: conversations.get(id), accepts: ['choices', 'passed'], emit: frame => onFrame(room, session, frame),
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
@@ -325,7 +327,8 @@ export function create(context) {
   // A turn or a run works, or a message is on its way to start one.
   const works = (room, session) => room.turn || room.locked || Boolean(session.taken)
 
-  // Whether the engine took the message. It opens a turn with `start` or keeps it with `waiting`, or returns without either.
+  // Whether the engine took the message: it opens a turn with `start`, keeps it with `waiting` or hands it
+  // to the working session with `passed`, or returns without any of them.
   async function deliver(room, session, frame) {
     session.notice = null
     const taken = await new Promise(resolve => {

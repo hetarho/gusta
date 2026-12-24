@@ -82,7 +82,8 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
   assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two' }])
 
   assert.equal(log.length, 1)
-  const { targetRoot, provider, access, env } = log[0][1]
+  const { targetRoot, provider, access, accepts, env } = log[0][1]
+  assert.deepEqual(accepts, ['choices', 'passed'])
   assert.deepEqual({ targetRoot, provider, access, env }, { targetRoot: root, provider: 'claude', access: 'acceptEdits', env: { KEEP: 'yes', XDG_STATE_HOME: context.env.XDG_STATE_HOME, GUSTA_HYPER: '1', [PROJECT_ENV.token]: env[PROJECT_ENV.token], [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: 'http://127.0.0.1:4600' } })
   assert.equal(rooms.projectOfToken(env[PROJECT_ENV.token]), id)
 })
@@ -163,12 +164,31 @@ test('the owner sends to a room whose turn or run works, and a waiting message c
   assert.deepEqual(states(), ['working', 'idle', 'locked'])
 })
 
-test('a message the engine keeps waiting while no turn works is taken', async t => {
-  const { id, rooms, emit } = setup(t, { onReceive: (frame, emit) => { if (frame.type === 'send') emit({ type: 'waiting', id: 'w1', text: frame.text }) } })
-  await rooms.receive(id, { type: 'models' })
-  emit({ type: 'start' })
-  emit({ type: 'answer', approval: { id: 'a' } })
-  assert.deepEqual(await rooms.receive(id, { type: 'send', text: 'later' }), { state: 'question', status: '' })
+for (const type of ['waiting', 'passed']) {
+  test(`a message the engine takes with a ${type} frame while no turn works is taken`, async t => {
+    const { id, rooms, emit } = setup(t, { onReceive: (frame, emit) => { if (frame.type === 'send') emit({ type, id: 'w1', text: frame.text }) } })
+    await rooms.receive(id, { type: 'models' })
+    emit({ type: 'start' })
+    emit({ type: 'answer', approval: { id: 'a' } })
+    assert.deepEqual(await rooms.receive(id, { type: 'send', text: 'later' }), { state: 'question', status: '' })
+  })
+}
+
+test('a message passed to the working session changes neither the state nor the room list', async t => {
+  let busy = false
+  const { id, context, rooms, states, emit } = setup(t, { onReceive: (frame, emit) => {
+    if (frame.type === 'send') emit(busy ? { type: 'passed', id: 'p1', text: frame.text } : { type: 'start', text: frame.text })
+  } })
+  await rooms.receive(id, { type: 'send', text: 'first' })
+  emit({ type: 'progress', text: 'reading' })
+  busy = true
+  const events = () => context.journal.since(0, ['lobby']).length
+  const before = events()
+  assert.deepEqual(await rooms.receive(id, { type: 'send', text: 'also this' }), { state: 'working', status: 'reading' })
+  emit({ type: 'passed', id: 'p1', read: true })
+  emit({ type: 'passed', id: 'p1', returned: true })
+  assert.deepEqual([rooms.state(id), states(), events()], ['working', ['working'], before])
+  assert.deepEqual(await rooms.send(id, 'from the lobby'), { ok: false, state: 'working', status: 'reading' })
 })
 
 test('the owner withdraws a waiting message and closes a run that cannot be read', async t => {

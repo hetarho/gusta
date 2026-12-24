@@ -32,7 +32,7 @@ export async function serveChat({ input = process.stdin, output = process.stdout
     await checkChatFolder(message.cwd, cwd)
     await (await import('./project-registry.mjs')).registerProject({ targetRoot: cwd, optional: true, mark: false })
     session = await editorChat({ targetRoot: cwd, env, emit: send, provider: message.provider, model: message.model, access: message.access,
-      language: message.language, conversation: message.conversation })
+      language: message.language, conversation: message.conversation, accepts: message.accepts })
     if (closed) session.dispose()
   }
   const decode = chatDecoder(message => { handle(message).catch(fail) })

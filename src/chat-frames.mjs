@@ -37,6 +37,71 @@ export function chatDecoder(receive) {
 
 const unprintable = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u
 
+// ARCH-23: a coordinator marks the options of a question as a fenced `choices` block at the very end of its answer.
+const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/
+// An opening line of that block that is still being written.
+const halfOpening = /^ {0,3}(?:`{1,2}|~{1,2}|(?:`{3,}|~{3,}) *(?:c(?:h(?:o(?:i(?:c(?:es?)?)?)?)?)?)?)$/
+const closes = (line, opening) => {
+  const [, marks, rest] = fence.exec(line) ?? []
+  return Boolean(marks) && marks[0] === opening[0] && marks.length >= opening.length && !rest.trim()
+}
+
+function choiceBlock(text) {
+  const lines = text.trimEnd().split(/\r?\n/)
+  const last = fence.exec(lines.at(-1))
+  if (!last || last[2].trim()) return null
+  for (let index = lines.length - 2; index >= 0; index--) {
+    const [, marks, language] = fence.exec(lines[index]) ?? []
+    if (!marks || marks[0] !== last[1][0]) continue
+    if (language.trim() !== 'choices' || !closes(lines.at(-1), marks)) return null
+    return { head: lines.slice(0, index).join('\n').trimEnd(), block: lines.slice(index).join('\n'),
+      options: lines.slice(index + 1, -1).map(line => line.trim()).filter(Boolean) }
+  }
+  return null
+}
+
+const after = (text, list) => [text, list.join('\n')].filter(Boolean).join('\n\n')
+
+// The answer without its block, and the options that may become buttons. Options outside the limits,
+// or one that reads as a command, stay in the text as a plain list.
+export function splitChoices(text) {
+  const found = choiceBlock(text)
+  if (!found) return { text }
+  const { head, options } = found
+  const usable = options.length >= 2 && options.length <= 6 &&
+    options.every(option => option.length <= 80 && !option.startsWith('/') && !unprintable.test(option))
+  return usable ? { text: head, choices: options } : { text: after(head, options.map(option => '- ' + option)) }
+}
+
+// What a client is given: the options as data when it shows buttons, else as a numbered list.
+export function showChoices(text, buttons = false) {
+  const split = splitChoices(text)
+  if (buttons || !split.choices) return split
+  return { text: after(split.text, split.choices.map((option, index) => `${index + 1}. ${option}`)) }
+}
+
+// An answer that is still being written, without the block or its half-written start.
+export function hideChoices(text) {
+  const lines = text.split('\n')
+  const half = halfOpening.test(lines.at(-1))
+  if (half) lines.pop()
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const [, marks, language] = fence.exec(lines[index]) ?? []
+    if (!marks || language.trim() !== 'choices') continue
+    const end = lines.findIndex((line, at) => at > index && closes(line, marks))
+    // A block with text after it does not end the answer: it is ordinary text.
+    if (end >= 0 && lines.slice(end + 1).join('').trim()) break
+    return lines.slice(0, index).join('\n').trimEnd()
+  }
+  return half ? lines.join('\n').trimEnd() : text
+}
+
+// Adds a note to an answer without moving its block away from the end.
+export function withNote(answer, note) {
+  const found = choiceBlock(answer)
+  return found ? [found.head, note, found.block].filter(Boolean).join('\n\n') : answer + '\n\n' + note
+}
+
 // A suggestion only fills a card. Nothing changes until the owner saves it.
 export function settingSuggestion(value) {
   const { key, value: suggested, why } = value ?? {}

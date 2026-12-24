@@ -169,6 +169,17 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
   }
 })
 
+test('the options of a question and a passed message are shown with their named fields only', () => {
+  for (const stream of ['lobby', 'room:a']) {
+    const cut = data => filterEvent(event(stream, 'frame', data), READER).data
+    assert.deepEqual(cut({ type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null, canShare: true }),
+      { type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null })
+    for (const passed of [{ id: 'p1', text: 'more' }, { id: 'p1', read: true }, { id: 'p1', returned: true }]) {
+      assert.deepEqual(cut({ type: 'passed', ...passed, account: 'secret' }), { type: 'passed', ...passed })
+    }
+  }
+})
+
 test('a replay reads the streams of the scope, whatever the request names', () => {
   assert.deepEqual(streamsFor(GRANT), ['lobby', 'system', 'room:a'])
   assert.deepEqual(streamsFor(GRANT, 'room:a,room:b,other,*'), ['room:a'])
