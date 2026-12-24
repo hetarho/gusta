@@ -2,6 +2,8 @@ import { workPicker } from './tui-work.mjs'
 import { embeddedChat } from './embedded-chat.mjs'
 import { toolLabel } from './providers.mjs'
 import { activityLabel } from './chat-activity.mjs'
+import { hideChoices, showChoices } from './chat-frames.mjs'
+import { yammyCommand } from './chat.mjs'
 
 export function conversation(ui, { root, orchestrator: provider, model, skill, env, back, open, thread, snapshot, controls }) {
   const { t } = ui
@@ -9,7 +11,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     'Describe what to build, or ask a question. Your coordinator picks the GUSTA skill and runs agents.\n\nTab     Show chat actions\nCtrl+G  Track work and answer agent questions\nCtrl+P  Choose coordinator',
     '만들고 싶은 것을 설명하거나 질문하세요. 조정자가 GUSTA 스킬을 골라 에이전트와 진행합니다.\n\nTab     대화 메뉴\nCtrl+G  진행 확인과 에이전트 질문 답변\nCtrl+P  조정자 선택')
   const author = name => name === 'user' ? t('› You   ', '› 나   ') : '● ' + (toolLabel(name) ?? 'GUSTA') + '\n'
-  let history = snapshot.messages.map(item => author(item.who) + item.text + '\n\n').join('')
+  let history = snapshot.messages.map(item => author(item.who) + (item.who === 'user' ? item.text : showChoices(item.text).text) + '\n\n').join('')
   const page = {
     kind: 'chat', team, restore, toggle: actions, ...controls, get title() { return t('Chat', '대화') }, provider, back, open, submit, text: '', index: 0, items: [], offset: Infinity,
     content: history || welcome(), subtitle: model ?? undefined,
@@ -24,7 +26,7 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     if (hint === page.hint && Date.now() - painted < 60) return
     painted = Date.now()
     page.hint = hint
-    page.content = prefix + text.slice(0, 12000)
+    page.content = prefix + hideChoices(text).slice(0, 12000)
     ui.redraw?.()
   }
   function restore() {
@@ -113,13 +115,15 @@ export function conversation(ui, { root, orchestrator: provider, model, skill, e
     ui.abort = controller
     page.offset = Infinity
     const speaker = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) ? provider : 'GUSTA'
+    const fromCoordinator = speaker !== 'GUSTA' || yammyCommand.test(line)
     prefix = history + author('user') + line + '\n\n' + author(speaker)
     page.content = prefix
     page.hint = working()
     ui.redraw?.()
     try {
       const result = await chat.turn(line, controller.signal, expectedDecision)
-      page.content = line === '/clear' ? result : prefix + result
+      // The terminal has no buttons. What is saved below stays the raw answer.
+      page.content = line === '/clear' ? result : prefix + (fromCoordinator ? showChoices(result).text : result)
       if (line === '/clear' || chat.history) {
         page.notice = ''
         page.message = ''

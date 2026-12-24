@@ -34,7 +34,8 @@ fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, prompt, images,
   tool: ${JSON.stringify(name)}, agents: process.env.GUSTA_YAMMY_AGENTS, access: process.env.GUSTA_YAMMY_ACCESS }) + '\\n')
 console.error('private log')
 send({type:'system', text:'private event'})
-const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.' : '답변입니다.'
+const answer = prompt.endsWith('다른 도구에 질문') ? '확인해 볼게요.'
+  : prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60choices\\nyes\\nno\\n\x60\x60\x60' : '답변입니다.'
 if (agy) {
   const conversation_id = args.includes('--conversation') ? args[args.indexOf('--conversation') + 1] : 'example-conversation'
   // A tool step carries its input and output: neither may reach the chat.
@@ -51,7 +52,7 @@ if (agy) {
 else if (args.includes('--print')) {
   send({type:'stream_event',event:{type:'content_block_start',content_block:{type:'tool_use',name:'Read',input:{file_path:'/private tool input'}}}})
   send({type:'user',message:{content:[{type:'tool_result',content:'private tool output'}]}})
-  send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text:'partial'}}})
+  send({type:'stream_event',event:{type:'content_block_delta',delta:{type:'text_delta', text: prompt.endsWith('ask me') ? 'Go on?\\n\\n\x60\x60\x60cho' : 'partial'}}})
   send({type:'result', subtype:'success', session_id:'example-session',
     result: answer})
 } else {

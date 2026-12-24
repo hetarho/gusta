@@ -17,7 +17,9 @@ import { limitsRuntime, readLimits, recordUsage } from '../src/provider-limits.m
 import { startWork, workStatus } from '../src/work-groups.mjs'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
-import { chatDecoder, chatFrame } from '../src/chat-frames.mjs'
+import { conversation as terminalChat } from '../src/tui-chat.mjs'
+import { openConversation } from '../src/conversations.mjs'
+import { chatDecoder, chatFrame, hideChoices, showChoices, splitChoices, withNote } from '../src/chat-frames.mjs'
 
 async function project(t) {
   const { root, temporary } = await fixture(t)
@@ -75,6 +77,64 @@ test('the framed editor protocol handles split lines, Unicode, terminal control 
   assert.throws(() => decode('GUSTA1_invalid!\n'))
   assert.throws(() => decode('a'.repeat(1100000)))
   assert.throws(() => chatFrame({ type: 'send', text: 'a'.repeat(900000) }))
+})
+
+const block = (...options) => ['```choices', ...options, '```'].join('\n')
+
+test('a closed choices block at the end becomes options only inside their limits', () => {
+  assert.deepEqual(splitChoices('Go?\n\n' + block('yes', ' no ') + '\n'), { text: 'Go?', choices: ['yes', 'no'] })
+  assert.equal(splitChoices(block(...'abcdef')).choices.length, 6)
+  assert.equal(splitChoices(block('a'.repeat(80), 'b')).choices.length, 2)
+  for (const options of [['a'], [...'abcdefg'], ['a'.repeat(81), 'b'], ['a\tb', 'c'], ['yes', '/approve'], ['yes', '  /approve']]) {
+    assert.deepEqual(splitChoices('Go?\n' + block(...options)), { text: 'Go?\n\n' + options.map(option => '- ' + option.trim()).join('\n') })
+  }
+  for (const text of ['Go?', 'Go?\n```choices\na\nb', 'Go?\n' + block('a', 'b') + '\nmore', 'Go?\n```\na\nb\n```',
+    block('a', 'b') + '\n```js title\ncode\n```']) assert.deepEqual(splitChoices(text), { text })
+  assert.deepEqual(showChoices('Go?\n' + block('a', 'b')), { text: 'Go?\n\n1. a\n2. b' })
+  assert.equal(withNote('Go?\n' + block('a', 'b'), 'Note.'), 'Go?\n\nNote.\n\n' + block('a', 'b'))
+  assert.equal(withNote('Done.', 'Note.'), 'Done.\n\nNote.')
+})
+
+test('a half-written answer never shows the choices block or its start', () => {
+  const answer = 'Go?\n\n' + block('yes', 'no')
+  for (let end = 'Go?\n\n`'.length; end <= answer.length; end++) assert.equal(hideChoices(answer.slice(0, end)), 'Go?', answer.slice(0, end))
+  for (const text of ['Go?', 'Run `x`', '```js\ncode', block('a', 'b') + '\nmore']) assert.equal(hideChoices(text), text)
+})
+
+test('only a client that accepts choices gets them as data, and the saved answer stays raw', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  for (const [accepts, expected] of [[['choices', 'unknown'], { text: 'Go on?', choices: ['yes', 'no'] }], [undefined, { text: 'Go on?\n\n1. yes\n2. no' }]]) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', accepts, conversation: 'new' })
+    t.after(() => session.dispose())
+    const from = events.length
+    await session.receive({ type: 'send', text: 'ask me' })
+    const turn = events.slice(from)
+    const pick = ({ text, choices }) => ({ text, ...(choices ? { choices } : {}) })
+    assert.deepEqual([...new Set(turn.filter(e => e.type === 'progress' && e.text).map(e => e.text))], ['Go on?'])
+    assert.deepEqual(pick(turn.at(-1)), expected)
+    assert.deepEqual(pick(turn.findLast(e => e.type === 'history').messages.at(-1)), expected)
+    await session.receive({ type: 'send', text: 'more' })
+    assert.deepEqual(pick(events.findLast(e => e.type === 'history').messages.at(-3)), expected)
+  }
+  // A new native session reads the options from the raw saved answer.
+  const reopened = await editorChat({ ...setup, env, provider: 'claude' })
+  t.after(() => reopened.dispose())
+  await reopened.receive({ type: 'send', text: 'again' })
+  assert.match((await calls()).at(-1).prompt, /```choices\\nyes\\nno\\n```/)
+
+  // The terminal Chat lists the options, live and from saved history.
+  const thread = await openConversation(root, 'new')
+  const terminal = async () => terminalChat({ t: english => english, language: 'en', redraw() {} },
+    { root, orchestrator: 'claude', env, thread, snapshot: await thread.snapshot(), controls: { rows: () => [] } })
+  const page = await terminal()
+  await page.submit('ask me')
+  for (const { content } of [page, await terminal()]) {
+    assert.match(content, /Go on\?\n\n1\. yes\n2\. no/)
+    assert.doesNotMatch(content, /```/)
+  }
+  assert.match((await thread.snapshot()).messages.at(-1).text, /```choices/)
 })
 
 test('chat is scoped to its working directory, is not recursive and binds each approval to one preview', async t => {

@@ -4,6 +4,7 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { ACTIVITIES } from './chat-activity.mjs'
+import { hideChoices, showChoices } from './chat-frames.mjs'
 import { yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
@@ -54,7 +55,8 @@ export async function checkChatFolder(requested, cwd) {
 // `instructions`: the coordinator's whole role as text. It replaces the GUSTA entry skill and the project rules, and
 // the conversation runs in `targetRoot` itself: a plain folder, whatever repository surrounds it.
 // `launcher` starts the coordinator as the project user of a hyper server (src/hyper-launch.mjs).
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, deps = {} }) {
+// `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
+export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const workspace = instructions ? { targetRoot: await realpath(targetRoot), git: null } : await inspectWorkspace({ targetRoot })
@@ -71,12 +73,16 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   let active, approval, suggestion = null, disposed = false
   let painted = 0, shown
   const send = event => { if (!disposed) emit(event) }
+  const buttons = Array.isArray(accepts) && accepts.includes('choices')
+  // The store keeps the raw answer, so the next native session reads the options.
+  const viewed = snapshot => ({ ...snapshot, messages: snapshot.messages.map(message =>
+    message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons) }) })
   // A new activity is sent at once. Text alone waits out the throttle.
   function progress(text, activity) {
     if (!active || active.signal.aborted || activity === shown && Date.now() - painted < 75) return
     painted = Date.now()
     shown = activity
-    send({ type: 'progress', text: plain(text).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
+    send({ type: 'progress', text: hideChoices(plain(text)).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(root, requested)
   // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).
@@ -101,7 +107,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   if (stored) run = { ...stored, state: 'working' }
   send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, waiting: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
-  send({ type: 'history', ...initial })
+  send({ type: 'history', ...viewed(initial) })
   // Frames: `run` { state: 'working', status } or, when it cannot be read, { state: 'working', unreadable: { reason } },
   // both with `stopFailed: true` after a failed Stop. Then { state: 'ended', summary } or, closed by the owner, { state: 'dismissed' }.
   function runEvent() {
@@ -368,7 +374,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
         else await conversation.append({ user: line, answer: text, provider: chat.provider, history: chat.history })
-        send({ type: 'history', updated: true, ...await conversation.snapshot() })
+        send({ type: 'history', updated: true, ...viewed(await conversation.snapshot()) })
       }
       setting = await suggested()
     } catch (reason) {
@@ -386,7 +392,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', text, error, approval, canShare: chat.canShare, ...(setting ? { setting } : {}),
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons) : { text }), error, approval, canShare: chat.canShare, ...(setting ? { setting } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

@@ -17,11 +17,15 @@ async function conversation(t, options = {}, extra = {}) {
   return calls()
 }
 
+// ARCH-23
+const marking = /^When you ask the user a yes\/no question or one that takes one answer out of 2 to 6, .*language is `choices`.*\n/m
+
 test('a coordinator under the hyper orchestrator learns the preview command once, on its first turn', async t => {
   const line = /^This conversation runs under the hyper orchestrator\..*`gusta hyper preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
   const [first, second] = await conversation(t, {}, { GUSTA_HYPER: '1' })
   assert.match(first.prompt, line)
   assert.equal(second.prompt, 'User: two')
+  assert.match(first.prompt, marking)
   const [plain] = await conversation(t)
   const rights = /^This server gives the project no administrator rights\..*`gusta hyper request --kind <containers\|system-package\|network-port\|other> --reason "<why>"`.*exit 75 end the turn\.\n/m
   assert.match(first.prompt, rights)
@@ -38,13 +42,16 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   const [edits] = await conversation(t, { access: 'acceptEdits' })
   assert.doesNotMatch(edits.prompt, named)
   // ARCH-14: both kinds of writing coordinator may change the model choices on the owner's ask.
+  for (const { prompt } of [bypass, edits]) assert.match(prompt, marking)
+  assert.match((await conversation(t, { access: 'plan' }))[0].prompt, marking)
   for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` .*Report the old and new values\./)
 })
 
 test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {
   const allowed = ({ args }) => args[args.indexOf('--allowedTools') + 1]
   const [first] = await conversation(t, { access: 'acceptEdits', instructions: 'Only assign.' })
-  assert.match(first.prompt, /^Only assign\.\n\nRun gusta as node ".*gusta\.mjs"\. .*permission-mode=bypass\.\nUser: one$/)
+  assert.match(first.prompt, /^Only assign\.\n\nRun gusta as node ".*gusta\.mjs"\. .*permission-mode=bypass\.\n.*`choices`.*\nUser: one$/)
+  assert.match(first.prompt, marking)
   assert.match(allowed(first), /^Read,Glob,Grep,Bash\(gusta hyper:\*\),Bash\(node ".*gusta\.mjs" hyper:\*\)$/)
   const [plain] = await conversation(t, { access: 'acceptEdits' })
   assert.equal(allowed(plain), 'Read,Glob,Grep')
