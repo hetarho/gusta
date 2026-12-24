@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { execFile } from 'node:child_process'
 import { access, readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -5,7 +6,10 @@ import { promisify } from 'node:util'
 import { readInOrder } from './read-in-order.mjs'
 
 const execute = promisify(execFile)
-const gitEnv = () => ({ ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' })
+const added = new AsyncLocalStorage()
+const gitEnv = () => ({ ...process.env, ...added.getStore(), LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' })
+// Git started by `run`, and by nothing else in this process, gets `variables` as well.
+export const withGitEnv = (variables, run) => added.run(variables, run)
 const SHOW_LIMIT = 4 * 1024 * 1024
 
 // Git refuses a folder of another user before it reads anything in it. Whoever knows the owner of the folders registers
