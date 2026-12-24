@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-gateflow
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T07:15:26.300Z | to:2026-12-24T14:33:16.941Z | push:-
 
 ## done
 - task T205: completed · claude/opus@medium (a3a70f72477c)
@@ -312,8 +312,6 @@ gusta-kind: report
 - review T202 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T203 (unit 4): changes_requested by codex/gpt-6.1-terra@max, 3 findings → T211
 - phase gate 1 02394589: pass (-)
-- time: 47m — implementation 34m/4 (model 26m, task checks 8m), failed 0m/1, gate 0m, CI 0m, host 13m, phase gates 5m/1 (beside units); slowest T202 13m; input 4.9M tokens, cache read 92%
-- task checks: 10 runs, 8m
 - review T218 (unit 1): changes_requested by codex, 2 findings → T234
 - review T234 (unit 2): approved by codex, 1 findings
 - review T219 (unit 3): approved by codex, 2 findings
@@ -347,9 +345,11 @@ gusta-kind: report
 - review T311 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - phase gate 5 805de677: pass (-)
 - review T249 (unit 18): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T314
+- time: 2h29m — implementation 2h13m/18 (model 1h09m, task checks 1h04m), gate 0m, CI 0m, host 16m, phase gates 24m/5 (beside units); slowest T243 20m; input 31.2M tokens, cache read 92%
+- task checks: 86 runs, 1h04m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` avg 74s ×2 — suggested for the batch gate (inbox)
 
 ## next
-- loop stopped: stop-file
+- loop stopped: stop-after-unit
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- priority task: T211
-- session branch on origin: gusta-session-start-gateflow-94d4e3c7 at 3f75534ab752e78a0d6ffdbe796d27890f8c8d6c
+- priority task: T314
+- session branch on origin: gusta-session-start-gateflow-79bae76b at b40c7558a40251843bf2be0b7c8fe14b094edcab
