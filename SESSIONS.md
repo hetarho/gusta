@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-24T00:15Z | - | gusta-session-start-upgfix-d4d41d0a | 0a2736386650 | 7e0aae8f41b806da8ed30aa4 |
 | extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-24T00:45Z | - | gusta-session-start-extweb-8c42f022 | e1bbaf94b9b3 | f4a147ff285aed1706f38f89 |
-| sitetabs | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T00:36Z | 2026-12-24T00:42Z | T164 | gusta-session-start-sitetabs-76989176 | 75c7833be6bf | 99553a94fea1b9d7271f94b6 |
+| sitetabs | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T00:36Z | 2026-12-24T00:45Z | - | gusta-session-start-sitetabs-76989176 | e7e81ea57f95 | 99553a94fea1b9d7271f94b6 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -218,8 +218,10 @@ gusta-kind: sessions
 | T154 | extweb | gusta-session-start-extweb-8c42f022 | e3fa5a9b327e | 2026-12-24T00:41Z |
 | T163 | sitetabs | gusta-session-start-sitetabs-76989176 | f5d233b7e656 | 2026-12-24T00:42Z |
 | T156 | extweb | gusta-session-start-extweb-8c42f022 | e1bbaf94b9b3 | 2026-12-24T00:45Z |
+| T164 | sitetabs | gusta-session-start-sitetabs-76989176 | e7e81ea57f95 | 2026-12-24T00:45Z |
 
 ## log
+- 261224 T164 done
 - 261224 T156 done
 - 261224 T163 done
 - 261224 T154 done
@@ -239,4 +241,3 @@ gusta-kind: sessions
 - 261224 gusta-create-ssot site start
 - 261224 T148 done
 - 261224 gusta-create-task HYPER ARCH: T149-T160 created (external access: server T149-T154, web client T155-T159, docs T160)
-- 261224 warning: todo T146-T148 (base HYPER@13 ARCH@19) cite HYPER-17, whose r14 change only adds the external host name to the fixed commands; their behaviour is unchanged
