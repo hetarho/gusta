@@ -210,6 +210,8 @@ gusta-kind: report
 - 261224 decided HYPER-29 T193: 알림의 미리보기 링크를 연 뒤 그 카드를 어떻게 둘까 → 읽음으로 표시하되 넘길 때까지 맨 위에 둔다 (alt: 바로 다음 카드로 넘김). 이유: 미리보기가 여럿일 수 있고 패널도 열린 채로 남는다
 - 261224 decided T215: 턴 시작 시점의 모델 선택을 어떻게 고정할지: modelChoice()가 턴 시작 때 도구별 선택 전체를 한 번에 돌려주게 계약을 바꿈. 대안은 도구 하나씩 묻는 기존 modelChoice(tool) 유지. 도구는 라우팅 뒤에 정해져 시작 시점에 물을 수 없어서 택하지 않음. T188 메모도 맞춤.
 - 261224 decided HYPER-29: T194: 넘기기 버튼은 카드를 어느 쪽으로 보낼까, 방향키를 누르고 있으면 어떻게 할까 → 버튼은 왼쪽, 누르고 있는 키의 반복은 무시 (alt: 오른쪽 / 반복마다 한 장). 이유: 왼쪽 밀기가 다음으로 넘기는 익숙한 방향이고, 키를 오래 눌러 읽지 않은 알림이 모두 사라지면 안 된다
+- 261224 decided T198: Expand T198 touches to Chat.tsx so proposal decisions retain postFrame failure results; alternative leaving recovery for later would leave the assigned acceptance incomplete.
+- 261224 decided T218: T218: 코드가 아직 land에 없는 태스크의 완료 커밋을 plan-push할 때 거절할지, 완료만 빼고 올릴지 → 완료만 빼고 올린다(leftOpen으로 알림). 대안: 커밋 전체 거절. 이유: ARCH-28이 land에서 열린 채로 둔다고 정했고, 같은 커밋의 새 기획은 막지 않는다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -241,10 +243,12 @@ gusta-kind: report
 - review T217 (unit 14): changes_requested by codex, 2 findings → parked
 - phase gate 3 5d2c41e9: pass (-)
 - review T200 (unit 15): approved by codex/gpt-6.1-terra@high, 1 findings
-- time: 2h12m — planning 10m/1 (model 10m, task checks 0m), implementation 1h36m/14 (model 1h29m, task checks 7m), gate 0m, CI 0m, host 25m, phase gates 21m/3 (beside units); slowest T211 18m; input 30.3M tokens, cache read 93%
+- shared integration: unregistered-sessions (-); full verification is not repeated automatically.
+- time: 2h17m — planning 10m/1 (model 10m, task checks 0m), implementation 1h36m/14 (model 1h29m, task checks 7m), gate 0m, CI 0m, host 31m, phase gates 21m/3 (beside units); slowest T211 18m; input 30.3M tokens, cache read 93%
 - task checks: 19 runs, 7m
 
 ## next
-- loop stopped: scope-blocked
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-orchmdl-b71e0fbd at b045bbe7a08eada7185075eb29f0086fa51c4b69
+- landing waits: unregistered-sessions — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
+- session branch on origin: gusta-session-start-orchmdl-b71e0fbd at ae75b08ada3cfe8ba24cf0dbc2af43fdd164670c
