@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://gusta.haeram.me/sitemap.xml
