@@ -196,10 +196,7 @@
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center rounded-lg px-2; }
   .chat-actions a, .chat-card > a { @apply text-accent underline; }
   .lobby-notices { @apply shrink-0 border-b border-edge; }
-  .lobby-notices summary, .lobby-notices > button { @apply min-h-(--size-target) cursor-pointer px-3 py-2 text-small; }
-  .lobby-notices > button { @apply w-full text-left; }
-  /* The sheet alone limits and scrolls the room notices. The other two lists scroll in their own box. */
-  .room-notices .chat-card { @apply mx-0; }
+  .lobby-notices summary { @apply min-h-(--size-target) cursor-pointer px-3 py-2 text-small; }
   .notice-list { @apply max-h-[50dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply shrink-0 bg-panel; }
@@ -255,4 +252,56 @@
   .sheet fieldset legend { @apply mb-1 text-muted; }
   .setup-tools select { @apply block w-full rounded-lg border border-edge bg-canvas px-3; min-height: var(--size-target); }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
+}
+
+/* The room notices: the lobby's line and the panel it opens. */
+@layer components {
+  .notice-line { @apply flex w-full items-center gap-2 px-3 py-2 text-left text-small; animation: notice-in 0.15s ease-out; }
+  .notice-line[data-unread="false"] { @apply text-muted; }
+  .notice-badge { @apply rounded-full bg-accent px-2 font-semibold text-on-accent; animation: notice-in 0.15s ease-out; }
+  @keyframes notice-in { from { opacity: 0; } }
+  .notice-backdrop {
+    @apply fixed inset-0 z-20 flex items-start justify-center;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .notice-backdrop[inert] { @apply pointer-events-none; }
+  .notice-scrim { @apply absolute inset-0 bg-scrim; }
+  /* The view inside shrinks and scrolls. On a screen too low even for its least height the whole panel scrolls. */
+  .notice-panel {
+    @apply relative flex w-full max-w-(--shell-max) flex-col overflow-y-auto rounded-b-2xl border border-t-0 border-edge bg-panel px-4 shadow-surface;
+    max-height: min(90dvh, 100%);
+    padding-top: calc(env(safe-area-inset-top) + var(--spacing));
+  }
+  .notice-bar { @apply flex shrink-0 items-center justify-between gap-2; min-height: var(--size-header); }
+  .notice-bar h2 { @apply text-title font-semibold; }
+  .notice-bar .tool { margin-right: calc(var(--spacing) * -2); }
+  .notice-tabs { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
+  .notice-tabs button { @apply flex-1 rounded-lg px-2 text-small text-muted; }
+  .notice-tabs button[aria-selected="true"] { @apply bg-raised font-semibold text-accent; }
+  .notice-view { @apply flex min-h-36 flex-col; }
+  .notice-card { @apply min-h-0 overflow-y-auto rounded-2xl border border-edge bg-canvas p-4; }
+  .notice-head { @apply flex items-center gap-3; }
+  .notice-who { @apply flex flex-wrap items-center gap-x-2; }
+  .notice-who strong { @apply min-w-0 max-w-full whitespace-normal; overflow-wrap: anywhere; }
+  .notice-status { @apply rounded-full border border-edge px-2 text-small text-muted; }
+  .notice-status[data-tone="warning"] { @apply border-warning text-warning; }
+  .notice-status[data-tone="positive"] { @apply border-positive text-positive; }
+  .notice-time { @apply ml-auto text-small text-muted; }
+  .notice-summary { @apply text-body; max-width: var(--measure); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .notice-card .notice-summary { @apply mt-3; }
+  .notice-links { @apply mt-2 flex flex-wrap gap-2; }
+  .notice-card .notice-links { margin-inline: calc(var(--spacing) * -2); }
+  .notice-links button, .notice-links a { @apply inline-flex min-h-(--size-target) max-w-full items-center rounded-lg px-2 text-left text-small text-accent hover:bg-raised; overflow-wrap: anywhere; outline-offset: -2px; }
+  .notice-links a { @apply underline; }
+  .notice-next { @apply mt-2 flex shrink-0 items-center justify-between gap-2 text-small text-muted; }
+  .notice-next button { @apply rounded-lg border border-edge px-4 font-semibold text-accent hover:bg-raised; }
+  .notice-empty { @apply m-auto text-muted; }
+  .notice-days { @apply min-h-0 overflow-y-auto; }
+  .notice-days h3 { @apply pt-2 pb-1 text-small text-muted; }
+  .notice-days li { @apply border-t border-edge; }
+  .notice-row { @apply flex w-full items-center gap-3 py-2 text-left; outline-offset: -2px; }
+  .notice-whole { @apply pb-3; }
+  /* The mark is small and the area to push is as high as a control. */
+  .notice-grip { @apply grid shrink-0 cursor-grab place-items-center; min-height: var(--size-target); touch-action: none; }
+  .notice-grip::before { content: ""; @apply h-1 w-10 rounded-full bg-edge; }
 }

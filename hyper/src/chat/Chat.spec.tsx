@@ -59,15 +59,18 @@ async function renderApp(test: (app: {
   }
 }
 
-// The notice sheet is rendered outside the app's own element.
+// The notice panel is rendered outside the app's own element.
 const noticeLine = () => [...document.querySelectorAll('button')]
-  .find(({ textContent }) => /^Room notices \(\d+\)$/.test(textContent ?? ''));
-const noticeSheet = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Room notices"]');
-const sheetButton = (name: string) => [...noticeSheet()!.querySelectorAll('button')]
-  .find(({ textContent }) => textContent === name)!;
+  .find(({ textContent }) => textContent === 'Past notices' || /^\d+ Room notices$/.test(textContent ?? ''));
+const noticePanel = () => document.querySelector<HTMLElement>('.notice-backdrop:not([inert]) [role="dialog"][aria-label="Room notices"]');
+const panelButton = (name: string) => [...noticePanel()!.querySelectorAll('button')]
+  .find(({ textContent, ariaLabel }) => textContent === name || ariaLabel === name)!;
+/** Opens the panel's list of every notice, each of them whole. */
 async function openNotices() {
   await act(async () => noticeLine()!.click());
-  return noticeSheet()!;
+  await act(async () => noticePanel()!.querySelector<HTMLElement>('[role="tab"]:last-child')!.click());
+  await act(async () => noticePanel()!.querySelectorAll<HTMLElement>('.notice-row').forEach((row) => row.click()));
+  return noticePanel()!;
 }
 
 it('renders history, streamed text, a plan, approval choices and a fatal error', async () => {
@@ -117,11 +120,13 @@ it('displays lobby notice links and opens the notice room', async () => {
   await renderApp(async ({ host, store, emit }) => {
     await act(async () => store.navigate({ stream: 'lobby' }));
     const notices = await openNotices();
-    expect(notices.textContent).toContain('Sample projectDoneFinished a check');
+    const entries = () => [...notices.querySelectorAll('li')];
+    expect(entries()[0].textContent).toContain('Sample projectDone');
+    expect(entries()[0].textContent).toContain('Finished a check');
     expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Preview']);
     expect(notices.querySelector('a')?.target).toBe('_blank');
     expect(notices.querySelector('a')?.rel).toBe('noopener noreferrer');
-    expect([...notices.querySelectorAll('article button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
+    expect([...notices.querySelectorAll('.notice-links button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
     expect(store.getState().notices[0].id).toBe(12);
     await act(async () => {
       emit({ id: 12, stream: 'lobby', kind: 'notice',
@@ -129,10 +134,9 @@ it('displays lobby notice links and opens the notice room', async () => {
       emit({ id: 20, stream: 'lobby', kind: 'notice',
         data: { project: null, kind: 'sign-in', summary: 'Sign in on the server', at: '2026-12-22T14:01:00Z' } });
     });
-    expect([...notices.querySelectorAll('article')].map((card) => card.querySelector('strong')?.textContent))
-      .toEqual([undefined, 'Sample project']);
-    expect(notices.querySelector('article')?.textContent).toBe('Sign-in requiredSign in on the server');
-    expect(noticeLine()?.textContent).toBe('Room notices (2)');
+    expect(entries().map((entry) => entry.querySelector('strong')?.textContent)).toEqual([undefined, 'Sample project']);
+    expect(entries()[0].textContent).toMatch(/Sign-in required.*Sign in on the server$/);
+    expect(noticeLine()?.textContent).toBe('1 Room notices');
     const transcript = host.querySelector('.chat-scroll')!;
     expect(transcript.contains(notices)).toBe(false);
     await act(async () => {
@@ -141,7 +145,7 @@ it('displays lobby notice links and opens the notice room', async () => {
     });
     expect(transcript.textContent).toContain('Open a project');
     expect(transcript.querySelector('[role="alert"]')?.textContent).toBe('Which project?');
-    await act(async () => sheetButton('Open room').click());
+    await act(async () => panelButton('Open room').click());
     expect(store.getState().view?.id).toBe('sample');
     expect(window.history.state.hyperView.id).toBe('sample');
     await act(async () => {
@@ -267,7 +271,7 @@ it('opens a notice report inside its room and formats the response as read-only 
   await renderApp(async ({ host, store, requestReport }) => {
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
-    await act(async () => sheetButton('Report').click());
+    await act(async () => panelButton('Report').click());
     expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
     expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Report');
     expect(host.querySelector('article h3')?.textContent).toBe('Findings');
@@ -283,7 +287,7 @@ it('shows the server error in the Report view when the latest report cannot be r
     requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
-    await act(async () => sheetButton('Open room').click());
+    await act(async () => panelButton('Open room').click());
     expect(requestReport).not.toHaveBeenCalled();
     const tab = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
       .find((button) => button.textContent === 'Report')!;
@@ -355,14 +359,14 @@ it('shows the version and labels the new lobby notices with where each leads', a
       emit(notice(33, 'screen-skipped'));
       emit(notice(34, 'owner-returned'));
     });
-    const cards = [...(await openNotices()).querySelectorAll('article')].slice(0, 4);
-    expect(cards.map((card) => [...card.querySelectorAll('p')][0]!.textContent))
+    const cards = [...(await openNotices()).querySelectorAll('li')].slice(0, 4);
+    expect(cards.map((card) => card.querySelector('.notice-status')!.textContent))
       .toEqual(['Returned to the previous state', 'Screen left out', 'Sign-in required', 'Rights request']);
-    await act(async () => cards[3]!.querySelector('button')!.click());
+    await act(async () => cards[3]!.querySelector<HTMLElement>('.notice-links button')!.click());
     expect(store.getState().view?.id).toBe('sample');
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
-    await act(async () => sheetButton('Accounts').click());
+    await act(async () => panelButton('Accounts').click());
     expect(store.getState().view?.screen).toBe('accounts');
   });
 });
@@ -379,46 +383,46 @@ it('keeps the room notices behind one line that only the owner opens', async () 
     await app.emit({ stream: 'lobby', kind: 'notice', data: notice(2, 'Second result') });
     await app.open(null);
     await app.open({ stream: 'lobby' });
-    expect(noticeLine()?.textContent).toBe('Room notices (2)');
-    expect(noticeSheet()).toBeNull();
-    expect(document.body.querySelector('article.chat-card')).toBeNull();
+    expect(noticeLine()?.textContent).toBe('2 Room notices');
+    expect(noticePanel()).toBeNull();
+    expect(document.body.querySelector('.notice-summary')).toBeNull();
 
     const requests = () => [app.get.mock.calls.length, app.post.mock.calls.length];
     const before = requests();
-    const sheet = await openNotices();
-    expect([...sheet.querySelectorAll('article p:last-of-type')].map(({ textContent }) => textContent))
+    const panel = await openNotices();
+    expect([...panel.querySelectorAll('.notice-summary')].map(({ textContent }) => textContent))
       .toEqual(['Second result', 'First result']);
     expect(requests()).toEqual(before);
 
     const closers = [
-      () => sheetButton('Close').click(),
-      () => noticeSheet()!.parentElement!.click(),
-      () => noticeSheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      () => panelButton('Close').click(),
+      () => document.querySelector<HTMLElement>('.notice-backdrop:not([inert]) .notice-scrim')!.click(),
+      () => noticePanel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
     ];
     for (const close of closers) {
-      if (!noticeSheet()) await openNotices();
-      await act(async () => noticeSheet()!.querySelector('article')!.click());
-      expect(noticeSheet()).not.toBeNull();
+      if (!noticePanel()) await openNotices();
+      await act(async () => noticePanel()!.querySelector<HTMLElement>('.notice-summary')!.click());
+      expect(noticePanel()).not.toBeNull();
       await act(async () => { close(); });
-      expect(noticeSheet()).toBeNull();
+      expect(noticePanel()).toBeNull();
       expect(noticeLine()).toBeDefined();
     }
 
     await openNotices();
-    const preview = noticeSheet()!.querySelector('a')!;
+    const preview = noticePanel()!.querySelector('a')!;
     expect([preview.target, preview.rel]).toEqual(['_blank', 'noopener noreferrer']);
     preview.addEventListener('click', (event) => event.preventDefault());
     await act(async () => preview.click());
-    expect(noticeSheet()).not.toBeNull();
-    await act(async () => sheetButton('Close').click());
+    expect(noticePanel()).not.toBeNull();
+    await act(async () => panelButton('Close').click());
 
     for (const name of ['Open room', 'Report', 'Accounts']) {
       await openNotices();
-      await act(async () => sheetButton(name).click());
-      expect(noticeSheet()).toBeNull();
+      await act(async () => panelButton(name).click());
+      expect(noticePanel()).toBeNull();
       expect(app.store.getState().view?.stream).toBe(name === 'Accounts' ? 'accounts' : 'room:sample');
       await app.open({ stream: 'lobby' });
-      expect(noticeSheet()).toBeNull();
+      expect(noticePanel()).toBeNull();
     }
   } finally {
     await app.unmount();
@@ -456,8 +460,8 @@ it('says that a dev page is view only and disables every control that reaches a 
     expect(lobby.querySelector('.composer [aria-label="Stop"]')!.matches(':disabled')).toBe(true);
     expect(noticeLine()!.matches(':disabled')).toBe(false);
     await openNotices();
-    expect(sheetButton('Open room').matches(':disabled')).toBe(false);
-    await act(async () => sheetButton('Close').click());
+    expect(panelButton('Open room').matches(':disabled')).toBe(false);
+    await act(async () => panelButton('Close').click());
 
     await view.open({ stream: 'screen:status', screen: 'owner', screenId: 'status' });
     expect(view.button('Check')!.disabled).toBe(true);

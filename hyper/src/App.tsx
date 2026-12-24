@@ -202,7 +202,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   ) : (
                     <>
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
-                      <Lobby lang={lang} notices={state.notices} open={openView} upgrade={external ? undefined : {
+                      <Lobby lang={lang} notices={state.notices} unread={state.unreadNotices} read={store.readNotice}
+                        open={openView} upgrade={external ? undefined : {
                         upgrade, version, dev: state.dev, closed: state.upgradeClosed, refusal: state.upgradeRefusal,
                         starting: state.upgradeStarting, online: state.connection === 'online',
                         start: store.startUpgrade, close: store.closeUpgrade }} />
