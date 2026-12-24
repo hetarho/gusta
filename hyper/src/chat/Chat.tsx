@@ -113,7 +113,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
         <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
           disabled={blocked || boxTaken || conversation.active} fill={fill}
-          decide={(id, approve) => void store.postFrame(view, { type: 'decision', id, approve })} />
+          decide={(id, approve) => store.postFrame(view, { type: 'decision', id, approve })} />
         {view.id && state.rightsErrors[view.id] && (
           <section className="chat-card">
             <p className="error" aria-live="polite">{t(lang, 'rightsError')}</p>

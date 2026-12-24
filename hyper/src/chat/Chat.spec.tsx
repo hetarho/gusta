@@ -94,6 +94,27 @@ it('renders history, streamed text, a plan, approval choices and a fatal error',
   });
 });
 
+it.each([['Approve', true], ['Decline', false]] as const)('keeps %s pending until confirmation and restores it on refusal', async (label, choice) => {
+  await renderApp(async ({ host, store, frame, post }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Review' } });
+    let reject!: (reason: Error) => void;
+    post.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const selected = [...host.querySelectorAll<HTMLButtonElement>('.chat-card .chat-actions button')].find((button) => button.textContent === label)!;
+    const buttons = [...selected.closest('.chat-actions')!.querySelectorAll('button')];
+    await act(async () => selected.click());
+    expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'decision', id: 'proposal', approve: choice });
+    expect(selected.getAttribute('aria-busy')).toBe('true');
+    expect(selected.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(selected.querySelector('[role="status"]')?.textContent).toContain('In progress');
+    expect(buttons.every((button) => button.disabled)).toBe(true);
+    await act(async () => reject(new HttpError(409, { error: 'Please try again.' })));
+    expect(selected.getAttribute('aria-busy')).toBeNull();
+    expect(buttons.every((button) => !button.disabled)).toBe(true);
+    expect(host.textContent).toContain('Please try again.');
+  });
+});
+
 it('replaces the composer with the allowed run status fields and posts Stop', async () => {
   await renderApp(async ({ host, store, frame, post }) => {
     await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
