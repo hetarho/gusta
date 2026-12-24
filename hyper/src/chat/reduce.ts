@@ -1,6 +1,11 @@
 import type { ImageLimit } from '../features/attach/image';
 
-export type Message = { who: string; text: string };
+/** `choices` are the options of a coordinator's question (ARCH-23). */
+export type Message = {
+  who: string; text: string; choices?: string[];
+  /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
+  passed?: { id: string; read?: boolean };
+};
 export type Plan = {
   plan?: { steps: string[]; completed: number };
   work?: { total: number; completed: number };
@@ -32,6 +37,8 @@ export type Conversation = {
   canWait?: boolean;
   /** Messages sent during a turn and not yet delivered, in the order sent. */
   waiting?: Waiting[];
+  /** Passed messages the ending turn gave back unread: they wait ahead of the others, in the order sent. */
+  returned?: string[];
   report?: RunSummary;
   showRunSummary?: boolean;
   error?: string;
@@ -39,7 +46,7 @@ export type Conversation = {
   asked?: string;
   suggestion?: SettingSuggestion;
   setup?: SetupReply;
-  /** Turns that ended while this page was open, and the latest answer that had text to show. */
+  /** Turns that ended while this page was open, and the latest answer that had something to show. */
   finished?: number;
   reply?: { turn: number; text: string };
 };
@@ -48,12 +55,14 @@ export type ChatFrame =
   | { type: 'ready'; images?: ImageLimit; waiting?: boolean }
   /** With `text` a message starts to wait; then it is `withdrawn` or `delivered`. */
   | { type: 'waiting'; id: string; text?: string; withdrawn?: boolean; delivered?: boolean }
+  /** With `text` a message is passed to the working turn; then it is `read` or `returned` to wait under its id. */
+  | { type: 'passed'; id: string; text?: string; read?: boolean; returned?: boolean }
   | { type: 'history'; messages: Message[]; updated?: boolean }
   | { type: 'start'; text: string; speaker?: string | null }
   | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
   | { type: 'plan'; snapshot: Plan }
-  | { type: 'answer'; text: string; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'> }
+  | { type: 'answer'; text: string; choices?: string[]; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'> }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -76,11 +85,17 @@ function suggestionOf(setting: Omit<SettingSuggestion, 'request'> | undefined, r
   return { ...setting, request };
 }
 
+// The marks leave with the turn. With `drop` (its engine is gone) the unread passed messages leave with them.
+const unmarked = (messages: Message[], unread: 'keep' | 'drop') => messages
+  .filter(({ passed }) => unread === 'keep' || !passed || passed.read)
+  .map(({ passed, ...message }) => message);
+
 export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0): Conversation {
   if (state.turn) state = { ...state, turn: { ...state.turn, updated: Math.max(at, state.turn.updated) } };
   switch (frame.type) {
     case 'ready':
       return { ...state, active: false, turn: undefined, partial: '', plan: undefined, approval: null,
+        messages: unmarked(state.messages, 'drop'), returned: undefined,
         questions: null, run: undefined, error: undefined, images: frame.images ?? state.images,
         asked: undefined, suggestion: undefined, setup: undefined,
         // Waiting messages live in the engine: a new one holds none.
@@ -100,8 +115,21 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
     case 'waiting': {
       const others = (state.waiting ?? []).filter(({ id }) => id !== frame.id);
       // A delivered message leaves the list: the `start` that follows shows it as a normal one.
-      return { ...state, waiting: frame.text === undefined ? others : [...others, { id: frame.id, text: frame.text }] };
+      if (frame.text === undefined) return { ...state, waiting: others };
+      const at = state.returned?.includes(frame.id)
+        ? others.filter(({ id }) => state.returned?.includes(id)).length : others.length;
+      return { ...state, waiting: others.toSpliced(at, 0, { id: frame.id, text: frame.text }) };
     }
+    case 'passed':
+      if (frame.returned) {
+        return { ...state, messages: state.messages.filter(({ passed }) => passed?.id !== frame.id),
+          returned: [...state.returned ?? [], frame.id] };
+      }
+      if (frame.text !== undefined) {
+        return { ...state, messages: [...state.messages, { who: 'user', text: frame.text, passed: { id: frame.id } }] };
+      }
+      return { ...state, messages: state.messages.map((message) => frame.read && message.passed?.id === frame.id
+        ? { ...message, passed: { id: frame.id, read: true } } : message) };
     case 'progress':
       return { ...state, partial: frame.text,
         turn: state.turn && { ...state.turn, activity: frame.activity } };
@@ -109,11 +137,16 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       return { ...state, plan: frame.snapshot };
     case 'answer': {
       const finished = (state.finished ?? 0) + 1;
-      const shown = Boolean(frame.text.trim()) && !frame.error;
+      const choices = frame.choices?.length ? frame.choices : undefined;
+      const shown = Boolean(frame.text.trim() || choices) && !frame.error;
+      // What voice mode reads: the options follow the text as a list.
+      const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
-        messages: shown ? [...state.messages, { who: 'assistant', text: frame.text }] : state.messages,
-        finished, reply: shown ? { turn: finished, text: frame.text } : state.reply };
+        // The unread ones were returned before this frame.
+        messages: [...unmarked(state.messages, 'keep'), ...shown ? [{ who: 'assistant', text: frame.text, choices }] : []],
+        returned: undefined,
+        finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }
     case 'questions':
       return { ...state, questions: frame.questions };
@@ -128,6 +161,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       return { ...state, messages: [...state.messages, { who: 'assistant', text: frame.text }] };
     case 'fatal':
       return { ...state, active: false, turn: undefined, partial: '', approval: null, error: frame.text, waiting: undefined,
+        messages: unmarked(state.messages, 'drop'), returned: undefined,
         finished: (state.finished ?? 0) + 1 };
     default:
       return state;

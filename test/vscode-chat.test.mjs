@@ -101,7 +101,7 @@ test('a dedicated remote shell exchanges only framed data after the CLI handshak
   t.stream.write('shell start\r\n\x1b]633;C\x07')
   t.emit(hello)
   await tick()
-  assert.deepEqual(decode(t.sent[0]), { type: 'open', cwd: remote.uri.path, provider })
+  assert.deepEqual(decode(t.sent[0]), { type: 'open', cwd: remote.uri.path, provider, accepts: ['choices', 'passed'] })
   t.emit({ type: 'ready', provider })
   await tick()
   assert.deepEqual(t.events, [{ type: 'ready', provider }])
@@ -1048,4 +1048,125 @@ test('the run band replaces the composer and the summary card follows, also afte
   }
   view.render({ run: null })
   assert.deepEqual([card.hidden, $('#runBand').hidden, card.children.length], [true, true, 0])
+})
+
+const options = ['Keep the draft', 'Start over']
+const marks = messages => messages.map(({ text, passed }) => text + (passed ? passed.read ? ' (read)' : ' (passed)' : ''))
+
+test('the host checks the options again and shows refused ones as a plain list, live and from the history', async () => {
+  const c = await waitingController()
+  const ask = choices => {
+    c.emit({ type: 'start', text: 'ask', speaker: 'claude' })
+    c.emit({ type: 'answer', text: 'Which one?', choices })
+    return c.current().messages.at(-1)
+  }
+  assert.deepEqual(ask(options), { who: 'claude', text: 'Which one?', error: false, choices: options })
+  assert.equal(ask(undefined).choices, undefined)
+  for (const bad of [['one'], Array(7).fill('x'), ['a', '/clear'], ['a', 'x'.repeat(81)], ['a', 'b\u202e'], ['a', 'b\nc'], ['a', 3], ['a', '```']]) {
+    const message = ask(bad)
+    assert.equal(message.choices, undefined, JSON.stringify(bad))
+    assert.ok(message.text.startsWith('Which one?\n\n- '), message.text)
+  }
+  c.emit({ type: 'start', text: 'ask', speaker: 'claude' })
+  c.emit({ type: 'answer', text: '', choices: options })
+  assert.deepEqual(c.current().messages.at(-1).choices, options)
+
+  await c.send('new')
+  c.emit({ type: 'ready', provider: 'claude', history: true, conversation: first })
+  c.emit({ type: 'history', conversation: first, conversations: [], messages: [
+    { who: 'claude', text: 'Which one?', choices: options }, { who: 'user', text: 'Start over', choices: options },
+    { who: 'claude', text: 'And now?', choices: ['a', '/clear'] }] })
+  assert.deepEqual(c.current().messages, [
+    { who: 'claude', text: 'Which one?', error: false, choices: options }, { who: 'user', text: 'Start over', error: false },
+    { who: 'claude', text: 'And now?\n\n- a\n- /clear', error: false }])
+  c.chat.dispose()
+})
+
+test('a GUSTA without the check of the options gets them as a plain list', () => {
+  const states = [], { splitChoices, ...older } = protocol
+  let emit
+  const chat = host.chatController({ vscode: { workspace: { workspaceFolders: [local], isTrusted: true } }, protocol: older, refresh() {},
+    post: event => states.push(event), connect: ({ receive }) => { emit = receive; return { send() {}, dispose() {} } } })
+  chat.newChat()
+  emit({ type: 'answer', text: 'Which one?', choices: options })
+  assert.deepEqual(states.at(-1).messages.map(({ text, choices }) => [text, choices]), [['Which one?\n\n- Keep the draft\n- Start over', undefined]])
+  chat.dispose()
+})
+
+test('the host marks a passed message, then as read, and lets a returned one wait ahead of the others', async () => {
+  const c = await waitingController()
+  c.emit({ type: 'start', text: 'question', speaker: 'claude' })
+  const third = first.replace(/1$/, '3')
+  c.emit({ type: 'passed', id: first, text: 'one' })
+  c.emit({ type: 'passed', id: second, text: 'two' })
+  for (const bad of [{ id: 'x', text: 'no id' }, { id: third, read: true }, { id: third, text: 'x'.repeat(24001) }]) c.emit({ type: 'passed', ...bad })
+  assert.deepEqual(marks(c.current().messages), ['question', 'one (passed)', 'two (passed)'])
+  c.emit({ type: 'passed', id: first, read: true })
+  assert.deepEqual(marks(c.current().messages), ['question', 'one (read)', 'two (passed)'])
+  c.emit({ type: 'waiting', id: third, text: 'three' })
+  c.emit({ type: 'passed', id: second, returned: true })
+  c.emit({ type: 'waiting', id: second, text: 'two' })
+  c.emit({ type: 'answer', text: 'done' })
+  assert.deepEqual(marks(c.current().messages), ['question', 'one', 'done'])
+  assert.deepEqual(c.current().waiting.map(entry => entry.text), ['two', 'three'])
+
+  c.emit({ type: 'start', text: 'next', speaker: 'claude' })
+  c.emit({ type: 'passed', id: first, text: 'read' })
+  c.emit({ type: 'passed', id: first, read: true })
+  c.emit({ type: 'passed', id: second, text: 'unread' })
+  c.emit({ type: 'fatal', text: 'gone' })
+  assert.deepEqual(marks(c.current().messages), ['question', 'one', 'done', 'next', 'read'])
+  c.chat.dispose()
+})
+
+const optionButtons = view => view.$('#thread').children.flatMap(row => row.children)
+  .filter(child => child.className === 'options').flatMap(box => box.children)
+
+test('an option button sends its text beside the draft, only in a free conversation', () => {
+  const view = composer()
+  const asked = { canWait: true, revision: 1, messages: [{ who: 'claude', text: 'Which one?', choices: options }] }
+  const pressable = extra => {
+    view.render({ ...asked, ...extra })
+    return optionButtons(view).map(button => !button.disabled)
+  }
+  assert.deepEqual(pressable(), [true, true])
+  for (const extra of [{ active: true }, { connection: 'offline' }, { approval: { id: 'held', preview: 'plan' } },
+    { waiting: [{ id: first, text: 'later' }] }, { canWait: false, run: { state: 'working', status: null } }]) {
+    assert.deepEqual(pressable(extra), [false, false], JSON.stringify(extra))
+  }
+  assert.deepEqual(pressable({ run: { state: 'working', status: null } }), [true, true])
+  view.type('Half a sentence')
+  optionButtons(view)[1].click()
+  assert.deepEqual([view.requests(), view.input.value], [['Start over'], 'Half a sentence'])
+  assert.deepEqual(optionButtons(view).map(button => button.disabled), [true, true])
+})
+
+test('answered options stay without being pressable and mark the chosen one, also in a reloaded view', () => {
+  const messages = [{ who: 'claude', text: 'First?', choices: options }, { who: 'user', text: 'Start over' },
+    { who: 'claude', text: 'Second?', choices: ['Yes', 'No'] }, { who: 'user', text: 'Neither' }]
+  const view = composer()
+  view.render({ revision: 1, messages: messages.slice(0, 1) })
+  for (const shown of [view, composer()]) {
+    shown.render({ revision: 2, messages })
+    assert.deepEqual(optionButtons(shown).map(({ textContent, className, disabled }) => [textContent, className ?? '', disabled]),
+      [['Keep the draft', '', true], ['✓ Start over', 'chosen', true], ['Yes', '', true], ['No', '', true]])
+    assert.equal(optionButtons(shown)[1]['aria-label'], 'Start over (chosen)')
+  }
+})
+
+test('a passed message shows its mark without a withdraw button and counts toward the limit until it is read', () => {
+  const view = composer()
+  const turn = (read, revision) => view.render({ canWait: true, active: true, partial: '', revision,
+    messages: [{ who: 'user', text: 'question' }, { who: 'user', text: 'x'.repeat(23999), passed: { id: first, read } }] })
+  const mark = () => view.$('#thread').children[1].children.at(-1).textContent
+  turn(false, 1)
+  assert.equal(mark(), 'Passed on')
+  assert.equal(view.$('#thread').children[1].children.length, 2)
+  view.type('more')
+  view.enter()
+  assert.deepEqual([view.requests(), view.input.value], [[], 'more'])
+  turn(true, 2)
+  assert.equal(mark(), 'Read')
+  view.enter()
+  assert.deepEqual(view.requests(), ['more'])
 })

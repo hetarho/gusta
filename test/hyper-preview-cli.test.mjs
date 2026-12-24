@@ -11,6 +11,7 @@ import { PROJECT_ENV, projectId } from '../src/hyper-contract.mjs'
 import { processAlive } from '../src/loop-control.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
+import { setUiLanguage } from '../src/ui-language.mjs'
 
 // Serves the branch's own page.txt.
 const SERVER = `node -e "require('http').createServer((q,s)=>s.end(require('fs').readFileSync('page.txt'))).listen(process.env.PORT,'127.0.0.1')"`
@@ -117,6 +118,24 @@ test('start refuses without a command, a known branch or a running orchestrator'
   assert.deepEqual(bodies.map(body => Object.keys(body)), [['failed']])
   await assert.rejects(run('restart'), /start\|stop\|list/)
   await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') } }), { code: 'HYPER_NOT_RUNNING' })
+})
+
+test('the missing --command refusal names what the serve command must do, in English and Korean', async t => {
+  const { run, root } = await setup(t)
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(root, '..', 'config')
+  t.after(() => {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+  })
+  const rules = {
+    en: [/new worktree with tracked files only and supplies its environment values and API/, /public HTTPS.*its own origin or over HTTPS, never localhost/, /\/api\/ and \/local\/ paths are not answered/, /127\.0\.0\.1 on \$PORT only/],
+    ko: [/추적 파일만 있는 새 worktree.*환경 값과 API/, /공개 HTTPS.*같은 origin이나 HTTPS.*localhost는 쓰지/, /\/api\/·\/local\/ 경로는 응답하지/, /127\.0\.0\.1의 \$PORT에만/],
+  }
+  for (const [language, expected] of Object.entries(rules)) {
+    await setUiLanguage(language)
+    await assert.rejects(run('start', '--branch', 'feat/cart'), ({ message }) => expected.every(rule => assert.match(message, rule) ?? true))
+  }
 })
 
 test('a project session announces, lists and withdraws over its project route and names no project there', async () => {

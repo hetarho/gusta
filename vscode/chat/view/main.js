@@ -16,17 +16,39 @@ function element(tag, text, className) {
   return node
 }
 
+// The options of a question (ARCH-23). Once a message follows it, they only show which one the owner answered.
+let answerable = []
+function options({ choices }, later) {
+  const box = element('div', null, 'options')
+  const answer = later.find(item => item.who === 'user')?.text.trim()
+  for (const option of choices) {
+    const chosen = option === answer
+    const button = element('button', (chosen ? '✓ ' : '') + option, chosen ? 'chosen' : '')
+    if (chosen) button.setAttribute('aria-label', option + t(' (chosen)', ' (선택함)'))
+    button.disabled = true
+    if (!later.length) {
+      button.onclick = () => submit(option)
+      answerable.push(button)
+    }
+    box.append(button)
+  }
+  return box
+}
+
 function renderMessages() {
   const thread = $('#thread')
   if (thread.dataset.revision === String(state.revision)) return
   thread.replaceChildren()
   thread.dataset.revision = String(state.revision)
-  for (const item of state.messages) {
+  answerable = []
+  for (const [index, item] of state.messages.entries()) {
     const mine = item.who === 'user'
     const row = element('article', null, mine ? 'mine' : item.error ? 'error' : '')
     if (!mine) row.append(element('strong', names[item.who] || 'GUSTA'))
     if (mine || item.error || !names[item.who]) row.append(item.text)
     else markdown(row, item.text)
+    if (item.choices) row.append(options(item, state.messages.slice(index + 1)))
+    if (item.passed) row.append(element('small', item.passed.read ? t('Read', '읽음') : t('Passed on', '전달함'), 'passedMark'))
     thread.append(row)
   }
 }
@@ -114,7 +136,9 @@ function cannotWait(text, images) {
   if (!state.canWait || !state.active && !waiting.length) return ''
   if (images) return t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.')
   if (text.startsWith('/')) return state.active ? t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.') : ''
-  return [...waiting.map(entry => entry.text), text].join('\n\n').length > 24000
+  // Passed messages that were not read may come back and wait too.
+  const unread = state.messages.filter(({ passed }) => passed && !passed.read)
+  return [...unread, ...waiting].map(entry => entry.text).concat(text).join('\n\n').length > 24000
     ? t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.') : ''
 }
 function updateComposer() {
@@ -132,6 +156,9 @@ function updateComposer() {
     if ($('#yammyHint').textContent !== info) $('#yammyHint').textContent = info
   }
   $('#provider').disabled = busy
+  // An option answers only a free conversation: no turn, proposal or waiting message, and a CLI that takes a message.
+  const held = busy || !!state.approval || !!state.waiting?.length || runWorking() && !state.canWait
+  for (const button of answerable) button.disabled = held
   const label = state.provider ? t('Message ' + names[state.provider], names[state.provider] + '에게 메시지 보내기') : t('Write a message', '메시지를 입력하세요')
   input.placeholder = yammy ? t('Time or focus (leave blank for defaults)', '시간이나 관심 영역 (비우면 설정값 사용)') : label
   const status = imageQueue ? t('Preparing images…', '이미지 준비 중…') : ''

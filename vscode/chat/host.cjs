@@ -78,6 +78,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   let updatedAt = 0
   // The last request a coordinator received: a suggestion belongs to it.
   let asked = ''
+  // Passed messages the ending turn gave back unread: they wait ahead of the others, in the order sent.
+  let returned = []
 
   function render() {
     if (disposed) return
@@ -87,10 +89,26 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
     post(base.trusted && folder ? { ...base, ...state, elapsed: state.active ? Date.now() - state.startedAt : 0,
       updateAge: state.active ? Date.now() - updatedAt : 0 } : base)
   }
-  function append(who, text, error = false) {
-    if (!text) return
+  // A coordinator's answer with the options of its question (ARCH-23). They pass the CLI's own check again.
+  // Others, or a GUSTA without that check, leave them in the text as a plain list.
+  function question(text, choices) {
+    if (!Array.isArray(choices)) return { text }
+    const options = choices.filter(option => typeof option === 'string')
+    const checked = protocol.splitChoices?.(['```choices', ...options, '```'].join('\n')).choices
+    return checked?.length === choices.length && checked.every((option, index) => option === choices[index])
+      ? { text, choices: checked } : { text: [text, options.map(option => '- ' + option).join('\n')].filter(Boolean).join('\n\n') }
+  }
+  // The marks of passed messages leave with their turn. The unread ones were returned, or left with their engine.
+  function unmark() {
+    returned = []
+    if (!state.messages.some(item => item.passed)) return
+    state.messages = state.messages.filter(({ passed }) => !passed || passed.read).map(({ passed, ...item }) => item)
     state.revision++
-    state.messages.push({ who, text, error })
+  }
+  function append(who, text, error = false, extra = {}) {
+    if (!text && !extra.choices) return
+    state.revision++
+    state.messages.push({ who, text, error, ...extra })
     let size = 0
     for (let i = state.messages.length - 1; i >= 0; i--) {
       size += state.messages[i].text.length
@@ -147,7 +165,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         // start/answer and can contain transient reports and approvals.
         if (!event.updated && !state.messages.length && !state.active && Array.isArray(event.messages)) {
           state.messages = event.messages.filter(item => typeof item?.text === 'string' && typeof item.who === 'string')
-            .map(({ who, text, error }) => ({ who, text, error: !!error }))
+            .map(({ who, text, error, choices }) => ({ who, error: !!error, ...(who === 'user' ? { text } : question(text, choices)) }))
           state.revision++
         }
         break
@@ -190,8 +208,28 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         if (!state.canWait || !uuid(id)) return
         const others = state.waiting.filter(entry => entry.id !== id)
         if (withdrawn === true || delivered === true) state.waiting = others
-        else if (typeof text === 'string' && text && text.length <= 24000) state.waiting = [...others, { id, text }]
+        else if (typeof text === 'string' && text && text.length <= 24000) {
+          const at = returned.includes(id) ? others.filter(entry => returned.includes(entry.id)).length : others.length
+          state.waiting = [...others.slice(0, at), { id, text }, ...others.slice(at)]
+        } else return
+        break
+      }
+      // With `text` a message went to the working turn. Then it is read, or returned to wait under its id.
+      case 'passed': {
+        const { id, text, read } = event
+        if (!state.canWait || !uuid(id)) return
+        const index = state.messages.findIndex(item => item.passed?.id === id)
+        if (index < 0) {
+          if (typeof text !== 'string' || text.length > 24000) return
+          append('user', text, false, { passed: { id, read: false } })
+          break
+        }
+        if (event.returned === true) {
+          state.messages.splice(index, 1)
+          returned.push(id)
+        } else if (read === true) state.messages[index].passed.read = true
         else return
+        state.revision++
         break
       }
       case 'run': {
@@ -218,7 +256,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.activity = activities.includes(event.activity) ? event.activity : ''
         post({ type: 'progress', generation, text: event.text, activity: state.activity })
         return
-      case 'answer':
+      case 'answer': {
         state.active = false
         state.snapshot = null
         state.partial = ''
@@ -226,12 +264,15 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.approval = event.approval
         state.canShare = event.canShare
         state.suggestion = suggestion(event.setting)
-        append(state.speaker, event.text, event.error)
+        unmark()
+        const { text, ...options } = question(event.text, event.choices)
+        append(state.speaker, text, event.error, options)
         if (event.completed) {
           refresh()
           post({ type: 'completed', generation, action: event.completed.action, work: event.completed.work })
         }
         break
+      }
       case 'notice':
         state.error = event.text
         break
@@ -247,6 +288,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.canShare = false
         state.run = null
         state.waiting = []
+        unmark()
         state.error = event.text
         state.cli = event.cli ?? null
         break
