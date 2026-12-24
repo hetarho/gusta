@@ -385,9 +385,11 @@ export async function openIntegration(context, injected = {}) {
   async function end({ tag, reason = 'session-ended' }) {
     const id = participantKey({ owner: await ownerId(), tag, branch: context.branch }), seen = await read()
     // Only a participant that exists: ending never creates one that would then hold the gate.
-    // One that merged its head and ended stays as it is.
-    const entry = seen.ok ? seen.state.participants[id] : null
-    if (entry && !(entry.status === 'paused' && entry.reason === 'merged' && entry.head === await sha('HEAD'))) await register({ tag })
+    // One that merged its head and ended stays as it is, also after its closing report: a newer head
+    // would take its commands and observations out of the closing.
+    const entry = seen.ok ? seen.state.participants[id] : null, tip = await sha('HEAD')
+    if (entry?.status === 'paused' && entry.reason === 'merged' && (entry.head === tip || await ancestor(entry.head, tip).catch(() => false) && !await newWork(entry.head, tip, entry.land))) return { ok: true, value: { id, unchanged: true, status: entry.status }, state: seen.state, scope: seen.scope }
+    if (entry) await register({ tag })
     const marker = context.workspace?.git?.gitDir ? await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then(JSON.parse).catch(() => null) : null
     const changed = marker?.root === root && marker.tag === tag ? (await git(root, ['diff', '--name-only', marker.sourceHead, 'HEAD'])).trim() : 'unknown'
     return close({ tag, empty: !changed && !(await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim(), reason })

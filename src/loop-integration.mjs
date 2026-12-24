@@ -1,10 +1,8 @@
-// What a loop host does about the shared gate beyond one finish call: it holds its closing gate
-// until it lands or the run's deadline, keeps finished work on the remote while it waits, and gives
-// a parked task back. Nothing here calls a model.
+// What a loop host does about its last merge and the closing beyond one finish call: it tries again
+// while the remote does not answer, tells a failed check a repair can fix from one it cannot, and
+// gives a parked task back. Nothing here calls a model.
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { git } from './workspace.mjs'
-import { runRemote } from './session-publish.mjs'
 import { setTaskSt } from './state-doc.mjs'
 import { withSt } from './task-doc.mjs'
 import { quoteLine, quoteFields, TASK_ID } from './spec-format.mjs'
@@ -21,56 +19,35 @@ export function failedGateChecks(result, tag) {
     .filter((entry) => !entry.ok && entry.command && entry.failure !== 'timeout' && !entry.cancelled && !entry.timedOut && !entry.stale && !['not-run', 'skipped'].includes(entry.status))
 }
 
-// A gate result that changes without this session: another session readies or ends, a gate someone
-// else owns lands or is released, somebody observes open acceptance, the remote answers again.
-export const WAITABLE = new Set(['sessions-working', 'unregistered-sessions', 'integration-owned', 'integration-preparing', 'integration-checking', 'planning-in-progress',
-  'waiting-agent', 'coordination-unknown', 'coordination-conflict', 'participants-changed', 'land-base-moved', 'land-moved', 'session-head-moved', 'integration-phase-changed'])
-// Results the next finish settles at once (a released gate, a lost race): no wait before the retry.
-const IMMEDIATE = new Set(['land-moved', 'participants-changed', 'land-base-moved', 'coordination-conflict', 'integration-phase-changed', 'session-head-moved'])
-export const INTEGRATION_POLL_MS = 30000
-// Without any change the result is still read again: a session's signal goes stale by time alone.
-export const INTEGRATION_RECHECK_MS = 300000
+// The remote (or the shared record on it) did not answer. That is all a finished loop waits for: nothing
+// another session does is one of these.
+const UNREACHABLE = new Set(['coordination-unknown', 'unavailable', 'not-created', 'push-failed', 'error'])
+// cause push-disabled: the settings keep the record from this device, and no retry changes that.
+export const unreachable = (result) => Boolean(result && !result.ok && UNREACHABLE.has(result.reason) && result.cause !== 'push-disabled')
+// A lost race, or a gate that was just released: the next finish settles it, with no wait before it.
+const RACES = new Set(['land-moved', 'land-base-moved', 'coordination-conflict', 'integration-phase-changed', 'session-head-moved', 'head-not-merged', 'outpaced', 'planning-in-progress'])
+const RACE_RETRIES = 5
+export const UNREACHABLE_RETRY_MS = 30000
+export const UNREACHABLE_LIMIT_MS = 600000
 
-// The tips of the two shared records (session rows, integration) as the remote — or, with no remote,
-// this clone — has them now: one cheap read. null: the remote did not answer.
-export async function integrationTips(context) {
-  const refs = [context.branches.coord, `${context.branches.coord}-integration`].map((name) => `refs/heads/${name}`)
-  if (context.remote && context.branches.coordPush) return runRemote(context, ['ls-remote', '--heads', context.remote, ...refs]).then((text) => text.trim(), () => null)
-  return (await Promise.all(refs.map((ref) => git(context.root, ['rev-parse', '--verify', '--quiet', ref], [1, 128])))).map((sha) => sha?.trim() ?? '-').join(' ')
-}
-
-// Until a shared record moves, `until` passes or the run stops: changed | elapsed | stopped.
-export async function waitIntegrationChange({ tips, sleep, now = Date.now, until, pollMs = INTEGRATION_POLL_MS, stopped = () => false }) {
-  const before = await tips()
-  while (now() < until && !stopped()) {
-    await sleep(Math.min(pollMs, Math.max(1, until - now())))
-    if (stopped()) break
-    const current = await tips()
-    if (current !== null && before !== null && current !== before) return 'changed'
-  }
-  return stopped() ? 'stopped' : 'elapsed'
-}
-
-// Holds a waiting gate result until it is settled or deadline() (the run's, which a configuration
-// request may move): each retry is one more finish call. finish() → the gate result; onWait(result)
-// is told once per distinct cause (the owner's notice).
-export async function holdIntegration(first, { finish, tips, sleep, now = Date.now, deadline, stopped = () => false, onWait = async () => {}, pollMs, recheckMs = INTEGRATION_RECHECK_MS }) {
-  let result = first, told = null, retries = 0
-  const waits = () => result && !result.ok && WAITABLE.has(result.reason)
-  while (waits() && !stopped() && now() < deadline()) {
-    if (!IMMEDIATE.has(result.reason) || retries > 3) {
-      const cause = `${result.reason}:${result.gate?.token ?? ''}`
-      if (cause !== told) { told = cause; await onWait(result) }
-      // A gate waiting on acceptance is read again at its deadline: its expiry policy applies then.
-      const gateEnd = result.reason === 'waiting-agent' && result.gate?.deadline ? Date.parse(result.gate.deadline) + 1000 : Infinity
-      const until = Math.min(deadline(), now() + recheckMs, gateEnd > now() ? gateEnd : Infinity)
-      if (await waitIntegrationChange({ tips, sleep, now, until, pollMs, stopped }) === 'stopped') break
-    }
+// Calls finish again while its result is one of the two above: a lost race at once and a few times, a
+// remote that does not answer every retryMs, for at most ten minutes in all and never past deadline().
+// onWait(result) is told once, before the first wait.
+export async function holdIntegration(first, { finish, sleep, now = Date.now, deadline, stopped = () => false, onWait = async () => {}, retryMs = UNREACHABLE_RETRY_MS, limitMs = UNREACHABLE_LIMIT_MS }) {
+  let result = first, retries = 0, races = 0, until = null
+  for (;;) {
     if (stopped() || now() >= deadline()) break
+    if (unreachable(result)) {
+      if (until === null) { until = now() + limitMs; await onWait(result) }
+      const left = Math.min(until, deadline()) - now()
+      if (left <= 0) break
+      await sleep(Math.min(retryMs, left))
+      if (stopped() || now() >= deadline()) break
+    } else if (!result || result.ok || !RACES.has(result.reason) || ++races > RACE_RETRIES) break
     retries++
     result = await finish()
   }
-  return { result, retries, waited: Boolean(told) }
+  return { result, retries, waited: until !== null }
 }
 
 // A parked task goes back to todo (task file and STATE row) when this session's tag holds it, so the

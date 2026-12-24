@@ -54,7 +54,10 @@ const TABLE = [
   ['host-lost', {}, 'user', /ended without closing the run: vibe loop --recover-metadata closes its report and puts the committed work on the remote/],
   ['session-moved', {}, 'user', /another device went on with the session/],
   ['integration-waiting', { integration: { reason: 'waiting-agent', gate: { candidate: 'c0ffee' } } }, 'user', /required acceptance nobody has observed on candidate c0ffee/],
-  ['integration-waiting', { integration: { reason: 'sessions-working' } }, 'user', /waits on other sessions/],
+  ['integration-waiting', { integration: { reason: 'integration-owned' } }, 'user', /vibe status/],
+  ['integration-waiting', { integration: { reason: 'remote-unreachable', branch: 'gusta-session-start-ab12' } }, 'user', /remote did not answer.*gusta-session-start-ab12 of this device/],
+  ['integration-waiting', { integration: { reason: 'conflict', from: 'refs/heads/main-next', conflicts: ['a.txt'] } }, 'user', /conflicts with refs\/heads\/main-next \(a\.txt\)/],
+  ['no-work', { integration: { ok: true, merged: 'abc', nextAction: 'The work is on main-next. late@there still work.' }, blocking: [] }, 'done', /Not on land yet: The work is on main-next\. late@there/],
   ['integration-waiting', { integration: { reason: 'land-unset' } }, 'user', /\/gusta init/],
   ['integration-waiting', { integration: { reason: 'integration-failed', gate: { candidate: 'c0ffee' }, failure: { summary: 'cancelled' } } }, 'user', /final gate failed on candidate c0ffee \(cancelled\)/],
   ['failed', { error: 'push refused' }, 'user', /the run failed \(push refused\)/],
@@ -108,6 +111,9 @@ test('the objective is complete only with evidence for every term; an unreadable
     integration: { ok: true, landed: 'abc' }, specErrors: 0, ci: { ok: true, outcome: 'success' }, externalWaits: [], secretLeak: false, agentChecks: [], reviews: [] }
   assert.deepEqual(objectiveBlockers(clean), [])
   assert.deepEqual(objectiveBlockers({ ...clean, integration: null, ci: null }), [], 'a run that changed nothing submits nothing')
+  const merged = { ok: true, reason: 'merged', merged: 'abc', branch: 'main-next', verified: false, working: [{ tag: 'late', host: 'there' }] }
+  assert.deepEqual(objectiveBlockers({ ...clean, integration: merged, ci: null }), [], 'a session that is not last is complete after its last merge')
+  assert.deepEqual(finishedSummary({ status: 'stopped', reason: 'no-work', integration: merged }).merged, { branch: 'main-next', commit: 'abc', working: ['late@there'] })
   for (const ended of CLEAN_ENDS) assert.deepEqual(objectiveBlockers({ ...clean, ended }), [])
   const cases = [
     [{ running: true }, 'running'], [{ ended: 'parked-only' }, 'ended: parked-only'], [{ ended: null }, 'ended: unknown'], [{ closed: false }, 'not-closed'],

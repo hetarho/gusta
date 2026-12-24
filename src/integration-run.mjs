@@ -2,6 +2,7 @@ import { readFile, readdir, open, mkdir, writeFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { git } from './workspace.mjs'
@@ -18,7 +19,9 @@ import { lintSpec } from './spec-lint.mjs'
 import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, workCopyRefusal } from './session-publish.mjs'
-import { mergeSession, unfinishedWork } from './integration-branch.mjs'
+import { mergeSession, outsideIntegration, unfinishedWork } from './integration-branch.mjs'
+import { openClosing, takeLanding } from './integration-closing.mjs'
+import { mergeCheckout } from './git-merge.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
 import { STALE_MINUTES, inboxEntries } from './coord-doc.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
@@ -237,7 +240,7 @@ async function writeAcceptFile(context, gate, target = null) {
 const waitingAgent = async (context, gate, extra = {}) => {
   const [attention] = integrationAttention({ gate, participants: {} }), acceptFile = await writeAcceptFile(context, gate).catch(() => null)
   return pending('waiting-agent', gate, { ...extra, attention: [attention], ...(acceptFile ? { acceptFile } : {}),
-    nextAction: `Required acceptance is still open on candidate ${gate.candidate}. A session that can observe it submits its own observation with vibe integration propose --tag <tag> --file <JSON> (the gate owner: vibe integration accept --file <JSON>); the owner then runs ${attention?.commands?.[0]?.split('    #')[0] ?? `vibe integration approve --token ${gate.token}`}. ${gate.agentExpiry === 'exclude' ? `At the deadline (${gate.deadline}) the sessions with open checks are held out and the rest lands.` : 'SETTINGS agent-check-expiry is hold: the gate waits for the owner.'} Do not add another automated E2E suite.` })
+    nextAction: `Required acceptance is still open on candidate ${gate.candidate}. A session that can observe it submits its own observation with vibe integration propose --tag <tag> --file <JSON> (the gate owner: vibe integration accept --file <JSON>); the owner then runs ${attention?.commands?.[0]?.split('    #')[0] ?? `vibe integration approve --token ${gate.token}`}. ${gate.agentExpiry === 'exclude' && gate.closing ? `After the deadline (${gate.deadline}) the next closing takes this work and its open checks over.` : gate.agentExpiry === 'exclude' ? `At the deadline (${gate.deadline}) the sessions with open checks are held out and the rest lands.` : 'SETTINGS agent-check-expiry is hold: the gate waits for the owner.'} Do not add another automated E2E suite.` })
 }
 // The candidate commit as a worktree on this machine: the gate's own, or (another device's gate) a
 // detached checkout of its published candidate. null when the commit cannot be had here.
@@ -251,10 +254,88 @@ async function candidateHere(context, gate) {
   return { root: directory, temporary: true }
 }
 
+// The end of a session (vibe integration finish, a loop's close, vibe push): its last merge into the
+// integration branch and, when no other session works, the closing (ARCH-30). The result is one of
+//   landed: this call landed the verified candidate, or land holds the work already (alreadyLanded)
+//   merged without landed: the work is on the integration branch and working names who goes on
+//   ok: false: reason and nextAction
 export async function finalizeIntegration(options = {}, injected = {}) {
   let sessionBranch
   const result = await finishCandidate(options, injected, (receipt) => { sessionBranch = receipt })
-  return sessionBranch && !result.sessionBranch ? { ...result, sessionBranch } : result
+  const received = result.ok && result.gate?.closing && result.landed ? await receiveLanding(options, result, injected) : {}
+  return { ...result, ...received, ...(sessionBranch && !result.sessionBranch ? { sessionBranch } : {}) }
+}
+
+// The integration branch and, when the closing session itself finishes from its own checkout, that
+// branch take the landed commit in. Neither can undo the landing: what fails is named in the result.
+async function receiveLanding(options, { gate, landed }, injected) {
+  const context = await vibeSession(options), { root } = context, { advanceBranch } = await import('./vibe.mjs')
+  const integrationBranch = await takeLanding(context, landed, { advance: (name, commit) => advanceBranch(context, name, commit) }, injected)
+  if (!options.tag || options.tag !== gate.owner || await outsideIntegration(context)) return { integrationBranch }
+  const refused = (reason, extra = {}) => ({ integrationBranch, checkout: { ok: false, branch: context.branch, reason, ...extra } })
+  if ((await git(root, ['merge-base', '--is-ancestor', landed, 'HEAD'], [1])) === null) {
+    if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) return refused('dirty')
+    try { await mergeCheckout(root, context.runtime, ['--quiet', '-m', `Merge the landed ${gate.land} into ${context.branch}`], landed) } catch (error) {
+      return refused(error.conflicts?.length ? 'conflict' : 'error', error.conflicts?.length ? { conflicts: error.conflicts } : { error: String(error.stderr || error.message).trim().slice(-400) })
+    }
+  }
+  return { integrationBranch, checkout: { ok: true, branch: context.branch, head: (await git(root, ['rev-parse', 'HEAD'])).trim() } }
+}
+
+const FINISH_NOW = 'vibe integration finish --now'
+const named = (sessions = []) => sessions.map(({ tag, host }) => `${tag}@${host}`).join(', ')
+// This checkout's last merge and what the shared record says after it: { gate } claimed for this
+// session, { taken } a gate of somebody else that stands in the way, or { result }, the answer.
+// unfinished (a loop that ends): work that may not merge yet stays on its own branch, and what the
+// session merged before is still closed when nobody else works.
+async function endSession(context, store, options, deadline, submitted, injected) {
+  const closing = openClosing(context, store, injected.store), { tag } = options
+  const session = !options.idle && !await outsideIntegration(context)
+  // The settings keep the shared record from this device: no retry changes that.
+  const answer = (value) => value.reason === 'coordination-unknown' && context.remote && !context.branches.coordPush
+    ? { ...value, cause: 'push-disabled', nextAction: 'SETTINGS coord-push is false, so the remote cannot show every live session: set it to true, then finish again.' } : value
+  let ended = {}, merge = null, held = null
+  if (session) {
+    merge = await mergeIntegration({ ...options, targetRoot: context.root }, injected)
+    if (merge.reason !== 'secret-leak') submitted(await publishSessionBranch(context))
+    if (!merge.ok) {
+      const unit = merge.held?.reason === 'unit-observation'
+      const refusal = { ...merge, ok: false, waiting: true, ...(unit ? { reason: 'waiting-unit-agent', checks: merge.held.checks } : {}) }
+      if (merge.reason !== 'held' || !options.unfinished) return { result: refusal }
+      held = refusal
+      const left = await store.end({ tag, reason: 'unfinished' })
+      if (!left.ok) return { result: answer({ schemaVersion: 1, ...left }) }
+    } else {
+      const last = await closing.endMerged({ tag, deadline, ...(options.agentChecks === undefined ? {} : { agentChecks: validateAgentAcceptance(options.agentChecks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) })
+      if (!last.ok) return { result: answer({ schemaVersion: 1, ...last }) }
+      ended = { ...last.value, entry: last.state.participants[last.value.id] }
+      if (ended.gate) return ended
+    }
+  }
+  const on = context.branches.integration
+  const merged = { schemaVersion: 1, ok: true, verified: false, ...(merge?.ok ? { merged: merge.merged } : {}), branch: on }
+  if (ended.nothing) {
+    const { entry } = ended, { base, upstream } = await store.landBase(context.branches.land)
+    const landed = entry.status === 'landed' ? entry.landed : !upstream || await git(context.root, ['merge-base', '--is-ancestor', entry.head, base], [1]) !== null ? base : upstream
+    return { result: { ...merged, verified: entry.status === 'landed' && !entry.reconciled, alreadyLanded: true, landed, pushed: null } }
+  }
+  if (!session || held || options.closeNow && !ended.closing) {
+    const claimed = await closing.closeNow({ tag, deadline, whenIdle: !options.closeNow })
+    if (claimed.ok && claimed.value.gate) return { gate: claimed.value.gate, held }
+    if (!claimed.ok && claimed.reason === 'integration-owned') {
+      const { gate } = claimed
+      if (!merge?.ok) return { taken: gate, held, result: held ?? pending('integration-owned', gate, { attention: integrationAttention({ gate, participants: {} }) }) }
+      ended.closing = { token: gate.token, owner: gate.owner, phase: gate.phase }
+    } else if (!claimed.ok && claimed.reason !== 'nothing-merged') return { result: answer({ schemaVersion: 1, ...claimed }) }
+    else if (held) return { result: held }
+    else if (claimed.value?.working) return { result: { ...merged, ok: false, waiting: true, reason: 'others-work', working: claimed.value.working, nextAction: `${named(claimed.value.working)} still work on ${on}, and the last one to end lands it. To land what is merged so far now: ${FINISH_NOW}.` } }
+    else return { result: { ...merged, reason: 'nothing-merged', landed: null, pushed: null, nextAction: `Land holds everything that is merged on ${on}.${options.idle || session ? '' : ` ${context.branch ?? 'This checkout'} is no session branch, so commits of its own are not part of that.`}` } }
+  }
+  const { working = [], closing: other } = ended
+  return { ...(other && !working.length ? { taken: (await store.read()).state?.gate ?? null } : {}),
+    result: { ...merged, reason: 'merged', working, ...(other ? { closing: other } : {}), pushed: null,
+      nextAction: working.length ? `The work is on ${on}. ${named(working)} still work, and the last one to end checks and lands it. To land it now: ${FINISH_NOW}.`
+        : `The work is on ${on}. ${other?.owner ?? 'Another session'} closes an earlier state of it now (${other?.phase ?? '-'}); after that, vibe integration finish lands the rest.` } }
 }
 
 async function finishCandidate(options, injected, submitted) {
@@ -268,6 +349,13 @@ async function finishCandidate(options, injected, submitted) {
     return { schemaVersion: 1, ok: sessionBranch.pushed || ['no-remote', 'push-disabled'].includes(sessionBranch.reason), pending: true, reason: 'land-unset', verified: false, landed: null, sessionBranch }
   }
   const store = await openIntegration(context, { prepareCandidate: prepareVersion, checkSpec: async (commit) => (await import('./vibe.mjs')).assertSpecClose(context.root, commit), ...injected.store })
+  // --solo and an improvement session, which stays outside the integration branch, still claim a cohort.
+  const cohort = Boolean(options.solo) || await outsideIntegration(context) === 'outside-until-picked'
+  // Without a tag: the session this worktree was opened for, else a checkout without a session.
+  if (!options.tag && !options.token) {
+    const marker = await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then(JSON.parse).catch(() => null)
+    options = marker?.root === context.root && marker.tag ? { ...options, tag: marker.tag } : { ...options, idle: true, tag: createHash('sha256').update(context.branch ?? context.root).digest('hex').slice(0, 8) }
+  }
   // Solo selection cannot publish or take over an earlier cohort on someone else's behalf.
   const solo = options.solo ? { id: await store.participantId(options.tag), head: context.workspace.git.head } : null
   // A landing an earlier --no-push held on the local land branch goes out first, as verified.
@@ -278,12 +366,14 @@ async function finishCandidate(options, injected, submitted) {
   }
   const status = await store.read()
   if (!status.ok) return { schemaVersion: 1, ...status }
-  let gate = status.state.gate, created = false, repaired = false, adopted = null, heldSelf = null
+  let gate = status.state.gate, created = false, repaired = false, adopted = null, heldSelf = null, unfinished = null
   // A loop repair belongs to one failed candidate. Never claim a new gate for a stale repair.
   if (options.repair && options.failedCandidate && (gate?.token !== options.token || gate?.owner !== options.tag || gate?.candidate !== options.failedCandidate)) return pending('repair-candidate-changed', gate)
   // A gate past its deadline (failed, or waiting on acceptance nobody ran) or whose checker on this
   // machine is gone is released by the registration and claim below (history: expired, abandoned).
   if (gate && !options.repair && (gateExpired(gate) || executorGone(gate, injected.store?.alive))) gate = null
+  // A named gate that is gone is never replaced by whatever this checkout could close.
+  if (!cohort && options.token && gate?.token !== options.token && (options.repair || !options.tag)) return pending('integration-owner-changed', gate)
   let peers = null
   const view = async () => peers ??= await (injected.view ?? coordView)(context, { tag: options.tag })
   const unknown = (seen) => seen.error || seen.sync?.error || seen.push?.backoff || context.remote && (seen.push?.unpublished || seen.push?.enabled === false)
@@ -301,12 +391,24 @@ async function finishCandidate(options, injected, submitted) {
   if (solo && gate && !onlyParticipant(gate, solo)) return pending('solo-other-gate', gate)
   // A waiting or verified gate whose owner session is gone (no live row) is taken over by the session
   // finishing now: the last one to finish carries the waiting cohort to land instead of queueing behind it.
-  if (gate && !options.repair && options.tag && gate.owner !== options.tag && gate.token !== options.token && ['waiting-agent', 'verified'].includes(gate.phase)) {
+  const takeOver = async () => {
+    if (!gate || options.repair || !options.tag || gate.owner === options.tag || gate.token === options.token || !['waiting-agent', 'verified'].includes(gate.phase)) return
     const seen = await view()
     const live = unknown(seen) || (seen.doc?.active ?? seen.active ?? []).some((row) => (gate.ownerId && row.session ? row.session === gate.ownerId : row.tag === gate.owner) && now() - Date.parse(row.at) < STALE_MINUTES * 60000)
     if (!live) {
       const taken = await store.adopt({ token: gate.token, tag: options.tag, participant: await store.participantId(options.tag) })
       if (taken.ok) { adopted = { from: gate.owner, token: gate.token }; gate = taken.value.gate }
+    }
+  }
+  if (cohort) await takeOver()
+  else if (!gate || gate.owner !== options.tag && gate.token !== options.token) {
+    const ended = await endSession(context, store, options, options.deadline ?? new Date(invocationDeadline).toISOString(), submitted, injected)
+    unfinished = ended.held ?? null
+    if (ended.gate) { gate = ended.gate; created = true }
+    else {
+      gate = ended.taken ?? null
+      await takeOver()
+      if (!adopted) return ended.result
     }
   }
   if (!gate) {
@@ -463,13 +565,15 @@ async function finishCandidate(options, injected, submitted) {
   const held = Boolean(completed.value.held)
   // A gate this session took over landed someone else's cohort: its own work goes through its own gate next.
   const took = gate.adopted?.findLast((entry) => entry.by === options.tag)
-  if (took && !options.continued && !heldSelf && !gate.cohort.some((entry) => entry.tag === options.tag) && (await git(context.root, ['merge-base', '--is-ancestor', 'HEAD', contained ?? landed], [1])) === null) {
+  // A closing lists every session it holds, this one perhaps at an older head: only HEAD decides there.
+  if (took && !options.continued && !heldSelf && (gate.closing || !gate.cohort.some((entry) => entry.tag === options.tag)) && (await git(context.root, ['merge-base', '--is-ancestor', 'HEAD', contained ?? landed], [1])) === null) {
     const own = await finalizeIntegration({ ...options, token: undefined, continued: true }, injected)
     return { ...own, adoptedLanding: { from: took.from, token: gate.token, landed, cohort: gate.cohort.map(({ tag, host }) => ({ tag, host })), ...settled } }
   }
   // What only the landed commit's CI can show: never waited for here, handed on as work after landing.
   const postLand = validateAgentAcceptance(gate.cohort.flatMap((entry) => entry.agentChecks ?? []).filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')).map(({ id, scenario, owner }) => ({ id, scenario, owner }))
   return { schemaVersion: 1, ok: true, verified: true, gate: completed.value.gate, version: gate.version, landed, pushed: context.remote && context.branches.push && !options.noPush && !contained ? landed : null, ...(contained ? { contained } : {}), target: gate.land, scope: completed.scope, acceptance, ...settled,
+    ...(unfinished ? { unfinished: { reason: unfinished.reason, held: unfinished.held, nextAction: unfinished.nextAction } } : {}),
     ...(postLand.length ? { postLand, postLandAction: 'Observe each post-land check on the landed commit (vibe ci wait --commit <landed>) and record it in the report checks.' } : {}),
     ...(adopted ? { adopted } : {}), ...(heldSelf ? { heldSession: heldSelf } : {}), ...(gate.runner ? { runner: { ok: gate.runner.ok, observed: gate.runner.observed, ...(gate.runner.error ? { error: gate.runner.error } : {}) } } : {}),
     ...(gate.waived?.length ? { waived: gate.waived } : {}),
@@ -597,6 +701,6 @@ export async function vibeIntegration(options = {}, injected = {}) {
     return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
   }
   if (options.step === 'merge') return mergeIntegration(options, injected)
-  if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
+  if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.now ? { closeNow: true } : {}), ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
   throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
 }

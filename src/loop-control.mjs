@@ -160,6 +160,7 @@ const listed = (items = []) => `${items.slice(0, 8).join(' ')}${items.length > 8
 // (the shared gate's result, null when nothing was submitted) · specErrors (count) · ci (last CI
 // result) · externalWaits · secretLeak · agentChecks (required acceptance not passed) · reviews
 // (asked for and parked or not run).
+const mergedOnly = (landing) => Boolean(landing?.ok && landing.merged && !landing.landed && !landing.waiting && !landing.pending)
 export function objectiveBlockers(facts = {}) {
   const blockers = [], add = (term, detail) => blockers.push(detail ? `${term}: ${detail}` : term)
   if (facts.running) add('running')
@@ -178,7 +179,8 @@ export function objectiveBlockers(facts = {}) {
   else if (facts.gate?.failedCommit || facts.gate?.pendingRepairTasks?.length) add('gate', facts.gate.pendingRepairTasks?.length ? `repair ${listed(facts.gate.pendingRepairTasks)}` : `failed on ${String(facts.gate.failedCommit).slice(0, 12)}`)
   const landing = facts.integration
   if (landing?.heldSession || landing?.held) add('integration', 'agent-checks-held')
-  else if (landing && (landing.ok !== true || landing.waiting || landing.pending || landing.verified === false || !landing.landed)) add('integration', landing.reason ?? 'not verified')
+  // Merged and not last: the session that ends last lands it, and nothing is left for this one.
+  else if (landing && !mergedOnly(landing) && (landing.ok !== true || landing.waiting || landing.pending || landing.verified === false || !landing.landed)) add('integration', landing.reason ?? 'not verified')
   if (!Number.isSafeInteger(facts.specErrors)) add('spec-unknown')
   else if (facts.specErrors) add('spec', `${facts.specErrors} error(s)`)
   if (facts.ci && (facts.ci.ok !== true || !['success', 'neutral', 'skipped'].includes(facts.ci.outcome))) add('ci', facts.ci.outcome ?? 'failed')
@@ -228,6 +230,8 @@ const LANDING = {
   'land-unset': () => 'SETTINGS land is unset, so the work stays on the session branch and nothing landed: the owner sets the branch strategy with /gusta init',
   'waiting-publication': () => 'the candidate is verified and waits for a publication this run may not make: the owner pushes it or allows the push',
   'session-head-unpublished': () => 'the work branch is not on the remote. Keep the session checkout, check remote access and retry integration ready from that checkout',
+  'remote-unreachable': (landing) => `the remote did not answer, so the finished work is not merged or not landed. It is on the session branch ${landing.branch ?? '-'} of this device: when the remote answers, run vibe integration finish in that worktree`,
+  conflict: (landing) => `the last merge conflicts with ${landing.from ?? 'the integration branch'} (${listed(landing.conflicts ?? [])}): the work is on the session branch, and the owner has it merged there before vibe integration finish`,
   'waiting-pr': (landing) => `the candidate is verified and waits for its pull request to merge${landing.pr ? ` (${landing.pr})` : ''}: the owner merges it`,
   'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' again after one repair unit' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
 export function loopContinuation(facts = {}) {
@@ -242,7 +246,7 @@ export function loopContinuation(facts = {}) {
 
   // A stop someone asked for, then a reason only the owner moves on from, come before any rerun.
   for (const why of [stop, reason, facts.secretLeak ? 'secret-leak' : null]) if (Object.hasOwn(STOPPED, why)) return user(STOPPED[why](facts))
-  if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', 'none: the requested scope is complete — report the result to the user')
+  if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', `none: the requested scope is complete — report the result to the user${mergedOnly(facts.integration) ? `. Not on land yet: ${said(facts.integration.nextAction)}` : ''}`)
   const room = !hardStop && remainingUnits > 0 && roomMs > 0
   if (reason === 'usage-limit') {
     const reset = facts.limit?.resetAt ? Date.parse(facts.limit.resetAt) : NaN
@@ -260,7 +264,7 @@ export function loopContinuation(facts = {}) {
   if (reason === 'gate-failed') return user(LANDING['integration-failed'](facts.integration ?? {}, facts))
   if (reason === 'integration-waiting') {
     const landing = facts.integration ?? {}
-    return user(LANDING[landing.reason]?.(landing, facts) ?? `the landing did not finish (${landing.reason ?? 'unknown'}): it waits on other sessions or shared records. The owner checks vibe status for details`)
+    return user(LANDING[landing.reason]?.(landing, facts) ?? `the landing did not finish (${landing.reason ?? 'unknown'}): ${landing.nextAction ?? landing.error ? said(landing.nextAction ?? landing.error) : 'the owner checks vibe status for details'}`)
   }
   if (reason === 'failed') return user(`the run failed${facts.error ? ` (${said(facts.error)})` : ''}: the owner checks the loop logs before restarting`)
   if (CLEAN_ENDS.includes(reason)) return user(`the run ended (${reason}) with its objective not complete — ${blocking.join(', ') || 'missing completion evidence'}. The owner reviews these items before the next run`)
@@ -346,8 +350,10 @@ export function finishedSummary(state, now = {}) {
     : { pushed: false, reason: last?.reason ?? (last?.landed ? 'local' : status === 'stopped' ? 'not-attempted' : status), ...(last?.landed ? { landed: last.landed, target: last.target ?? null } : {}) }
   const ciUnchecked = (state.batches ?? []).filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => ({ commit: entry.ci.commit ?? null, url: entry.ci.checkUrl ?? null }))
   const hint = state.hint ?? loopHint(state.reason)
+  // Merged into the integration branch, and not on land yet: who still works there.
+  const landing = mergedOnly(state.integration) ? { branch: state.integration.branch ?? null, commit: state.integration.merged, working: (state.integration.working ?? []).map(({ tag, host }) => `${tag}@${host}`) } : null
   return { level: status === 'failed' ? 'failure' : waiting.length || ciUnchecked.length || hint ? 'attention' : 'info', status, reason: state.reason ?? null, ...(hint ? { hint } : {}), ...(state.error ? { error: state.error } : {}),
-    units: state.units ?? 0, judgment: capped(waiting), parked: waiting.filter((item) => item.kind === 'parked').length, push, ...(ciUnchecked.length ? { ciUnchecked } : {}), report: state.report ?? null,
+    units: state.units ?? 0, judgment: capped(waiting), parked: waiting.filter((item) => item.kind === 'parked').length, push, ...(landing ? { merged: landing } : {}), ...(ciUnchecked.length ? { ciUnchecked } : {}), report: state.report ?? null,
     ...(state.sessionBranch ? { sessionBranch: state.sessionBranch } : {}),
     ...(state.measurement ? { measurement: state.measurement } : {}),
     ...(state.gate ? { verification: state.gate } : {}), ...(state.continuation ? { objectiveComplete: state.continuation.objectiveComplete === true, continuation: state.continuation } : {}),
