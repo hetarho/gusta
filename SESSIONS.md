@@ -379,6 +379,7 @@ gusta-kind: sessions
 - 261224 decided T326: Report pages use a stable change-time and filename cursor, 30 rows per page and 240 summary characters; workspace copies take precedence (alternative: offset pagination). The full report reader shares its checked file opener with the bounded preview reader.
 - 261224 suggest HYPER-42: The roomReports route also needs scoped external access and prod forwarding from dev; src/hyper-external-allow.mjs and src/hyper-dev.mjs are outside T326 touches. Cover these with the existing Progress access work.
 - 261224 suggest T336: Two tests fail on 6ccc9610 before T336 and will fail the final gate on this host: test/hyper-notices.test.mjs (rejected sign-in posts a sign-in notice that names the tool) and test/hyper-rooms.test.mjs (real engine of the chosen tool continues from the saved history: claude is called three times instead of once). They need a fix task.
+- 261224 decided T328: T328: App.tsx 배선과 Report 탭을 누르던 기존 스펙이 touches에 없었다 → touches에 App.tsx·features/progress/reads.ts·해당 스펙 7개를 더했다 (alt: 후속 태스크로 분리). 이유: 그대로 두면 새 화면이 연결되지 않고 hyper 검사가 실패한다
 
 ## unlanded
 | id | tag | branch | commit | at |
