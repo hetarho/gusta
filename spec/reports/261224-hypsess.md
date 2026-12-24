@@ -33,6 +33,7 @@ gusta-kind: report
 - task T269: completed · claude[default]/sonnet@medium (59f15d71d3ed)
 - fix -: completed · claude[default]/opus@high (f3aba2950936)
 - task T257: completed · claude[default]/opus@high (a35ad1b3cabd)
+- task T258: completed · claude[default]/sonnet@high (968cdd9aecf2)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -274,6 +275,9 @@ gusta-kind: report
 - 261224 decided T244 ARCH-30: T244: what happens to a checked candidate when its closing session goes quiet. Chosen: the session that takes over lands it under a new token, and closes again only when the candidate never left the other device (alternative: always check again, which repeats a full check for nothing). A landing in the shared record also stops a second closing of the same work on a device whose own land lacks it.
 - 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
 - 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
+- 261224 decided T246: T246: when to run the closing, landing, held landing and pull request suite → defer the unchanged full integration command to the shared final gate (alternative: run it in the unit, duplicating the shared gate).
+- 261224 decided T246: Split remaining legacy-claim removal: first preserve planning-fence coverage on the closing API, then remove the finish cohort path, then remove the unused claim and its remaining tests; downstream work waits for the last task (alternative: one large removal unit, which has exceeded two unit cuts).
+- 261224 decided ARCH-30: T247 needs vibe status to record a merged pull request, but src/vibe.mjs was not in its touches. Chosen: add that file to the touches and call the new settlement there, in the full status with fetch alone (alternative: hide a write inside the read-only mergedWork of integration-closing.mjs). A pull request step that fails keeps the verified gate, and the result of an opened one stays waiting-pr so that the run tells the owner to merge.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -340,6 +344,7 @@ gusta-kind: report
 - task checks: 21 runs, 22m
 - review T269 (unit 1): approved by claude[default]/haiku@max, 2 findings
 - review T257 (unit 3): approved by claude[default]/opus@high, 1 findings
+- review T258 (unit 4): approved by claude[default]/sonnet@high, 2 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
