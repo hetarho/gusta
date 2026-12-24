@@ -98,6 +98,8 @@ export type AdditionReport = { name: string; result: typeof additionResults[numb
 export type UpgradeState = {
   state: typeof upgradeStates[number]; from: string; to: string; step: string; reason: string; address: string;
   additions: AdditionReport[];
+  /** 'answer' while a move to prod waits for the lobby's answer to end. */
+  waits: string;
 };
 
 const textOf = (value: unknown) => typeof value === 'string' ? value : '';
@@ -113,11 +115,11 @@ const readReport = ({ name, result, changes, missing }: Record<string, unknown>)
 };
 
 export function readUpgrade(data: unknown): UpgradeState | undefined {
-  const { state, from, to, step, reason, address, report } = (data ?? {}) as Record<string, unknown>;
+  const { state, from, to, step, reason, address, report, waits } = (data ?? {}) as Record<string, unknown>;
   const known = upgradeStates.find((entry) => entry === state);
   return known ? {
     state: known, from: textOf(from), to: textOf(to), step: textOf(step), reason: textOf(reason), address: textOf(address),
-    additions: readList(report, 'additions', readReport) ?? [],
+    additions: readList(report, 'additions', readReport) ?? [], waits: textOf(waits),
   } : undefined;
 }
 
