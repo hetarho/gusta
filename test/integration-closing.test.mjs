@@ -193,6 +193,35 @@ test('a session that went on after its merge is in the closing with the head, ob
   assert.deepEqual((await one.closing.closeNow({ tag: 'one' })).value.gate.cohort.map(({ tag }) => tag), ['one'])
 })
 
+test('a merge keeps its observation in the closing also when the session registered no newer head after it', async (t) => {
+  const reported = { ...CHECK, required: true }
+  // The session has its last signal before the merge, one at the merged head, or ends without naming the check again.
+  const signals = { before: async () => {}, 'at the merge': ({ store }) => store.register({ tag: 'two' }), 'at its end': ({ closing }) => closing.endMerged({ tag: 'two' }) }
+  for (const [name, signal] of Object.entries(signals)) await t.test(`signal ${name}`, async (t) => {
+    const { a, b } = await project(t), one = await session(a, 'one'), two = await session(b, 'two')
+    await one.store.register({ tag: 'one' }); await two.store.register({ tag: 'two' })
+    const merged = await merge(b, 'two.txt')
+    await two.closing.recordMerged({ tag: 'two', head: merged, agentChecks: [reported] })
+    await signal(two)
+    const { gate } = (await one.closing.closeNow({ tag: 'one' })).value
+    assert.deepEqual(gate.cohort.flatMap(({ agentChecks }) => agentChecks.map(({ id }) => id)), ['flow'])
+    await land(one, gate)
+    // Land holds that merge now, so work of the others does not bring the observation back.
+    await merge(a, 'one.txt')
+    assert.deepEqual((await one.closing.closeNow({ tag: 'one' })).value.gate.cohort.flatMap(({ agentChecks }) => agentChecks), [])
+  })
+})
+
+test('a check the session had on record is in the closing as its merge reported it last', async (t) => {
+  const { a, b } = await project(t), one = await session(a, 'one'), two = await session(b, 'two')
+  await one.store.register({ tag: 'one' })
+  await two.store.register({ tag: 'two', agentChecks: [CHECK] })
+  const head = await merge(b, 'two.txt')
+  await two.closing.recordMerged({ tag: 'two', head, agentChecks: [{ ...CHECK, scenario: 'Open the new view', required: true }] })
+  const { gate } = (await one.closing.closeNow({ tag: 'one' })).value
+  assert.deepEqual(gate.cohort.flatMap(({ agentChecks }) => agentChecks.map(({ id, scenario, required }) => [id, scenario, required])), [['flow', 'Open the new view', true]])
+})
+
 test('the session that closes stays ended, and a claim whose answer was lost is given again', async (t) => {
   const { a } = await project(t)
   let lose = false

@@ -11,6 +11,9 @@ import { commitTree } from './commit-tree.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { runRemote } from './session-publish.mjs'
 
+// Both lists by id; where both name a check, the later one counts.
+const restated = (known = [], later = []) => [...known.filter(({ id }) => !later.some((check) => check.id === id)), ...later]
+
 // store: openIntegration's, of the same context and injected.
 export function openClosing(context, store, injected = {}) {
   const { root, branches } = context, { land } = branches, git = injected.git ?? runGit
@@ -52,9 +55,12 @@ export function openClosing(context, store, injected = {}) {
     const cohort = []
     for (const entry of await sessions(state, merged)) {
       if (['landed', 'withdrawn'].includes(entry.status)) continue
-      if (await heldBy(entry.head, [tip, base, upstream])) cohort.push(entry)
-      // It went on after its last merge: what it merged is in the candidate, with the checks of that work.
-      else if (entry.merged && await heldBy(entry.merged.head, [tip]) && !await heldBy(entry.merged.head, [base, upstream])) cohort.push({ ...entry, ...entry.merged })
+      // Its last merge is part of this candidate and not on land yet: the checks of that work come along.
+      const { merged: last } = entry, due = Boolean(last) && await heldBy(last.head, [tip]) && !await heldBy(last.head, [base, upstream])
+      // The registered head can be older than that merge or the same, so what the merge recorded joins it.
+      if (await heldBy(entry.head, [tip, base, upstream])) cohort.push(due ? { ...entry, agentChecks: restated(last.agentChecks, entry.agentChecks) } : entry)
+      // It went on after the merge: its newer head and what it recorded since belong to a later closing.
+      else if (due) cohort.push({ ...entry, ...last })
     }
     state.gate = newGate({ token: (injected.uuid ?? randomUUID)(), owner: tag, ownerId: id, agentExpiry: store.agentExpiry, via: branches.via === 'pr' ? 'pr' : 'merge', land, base, ...(upstream ? { upstream } : {}), closing: { branch, tip }, cohort, at: at.now, deadline })
     return { gate: state.gate }
@@ -68,7 +74,9 @@ export function openClosing(context, store, injected = {}) {
     return store.transaction((state) => {
       const entry = state.participants[id]
       if (!entry) return { absent: true }
-      const checks = [...(entry.agentChecks ?? []).filter((known) => !agentChecks.some((check) => check.id === known.id)), ...agentChecks], commands = entry.verificationCommands ?? []
+      const checks = restated(entry.agentChecks, agentChecks), commands = entry.verificationCommands ?? []
+      // A check on the session's own record takes the latest report too, so that record is never the older one.
+      if (entry.agentChecks) entry.agentChecks = entry.agentChecks.map((known) => agentChecks.find(({ id }) => id === known.id) ?? known)
       if (checks.length || commands.length || entry.merged) entry.merged = { head, agentChecks: checks, verificationCommands: commands }
       return { id }
     })

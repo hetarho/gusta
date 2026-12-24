@@ -74,7 +74,7 @@ gusta-registered: true
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
 | T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
 | T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
-| T298 | Fix review findings of T296 | ARCH | - | todo |
+| T298 | Fix review findings of T296 | ARCH | - | doing@261224.gateflow |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
