@@ -206,7 +206,7 @@ it('draws the icon at the input box’s icon and pressing sizes', async () => {
 it('has the button at the right end of a room header in each of its three views', async () => {
   await open();
   await app!.open(ROOM);
-  for (const tab of ['Chat', 'Previews', 'Report']) {
+  for (const tab of ['Chat', 'Previews', 'Progress']) {
     await app!.press([...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
       .find((element) => element.textContent === tab)!);
     expect(app!.header().lastElementChild).toBe(app!.button());
@@ -222,8 +222,8 @@ it('shows the Chat view of a room from its other views, also when the room was o
   const tab = (name: string) => [...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
     .find((element) => element.textContent === name)!;
   await app!.open({ ...ROOM, report: 'a-report' });
-  expect(tab('Report').getAttribute('aria-pressed')).toBe('true');
-  for (const from of ['Report', 'Previews', 'Report']) {
+  expect(tab('Progress').getAttribute('aria-pressed')).toBe('true');
+  for (const from of ['Progress', 'Previews', 'Progress']) {
     await app!.press(tab(from));
     expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
     await app!.press(app!.button()!);

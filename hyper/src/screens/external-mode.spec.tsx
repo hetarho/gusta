@@ -16,6 +16,8 @@ afterEach(async () => {
 const rights = `/api/rooms/${project.id}/rights`;
 const report = `/api/rooms/${project.id}/reports/261223-a.md`;
 const previews = `/api/previews?project=${project.id}`;
+const progress = `/api/rooms/${project.id}/progress`;
+const reports = `/api/rooms/${project.id}/reports`;
 
 type Stored = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -121,7 +123,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
   for (const name of ['Start Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
-    'Chat', 'Previews', 'Report']) expect(buttons(), name).toContain(name);
+    'Chat', 'Previews', 'Progress']) expect(buttons(), name).toContain(name);
   expect(app.host.querySelector('textarea')).not.toBeNull();
   expect(app.host.querySelector('input[type="file"]')).not.toBeNull();
   expect(text()).not.toContain('Suggested setting');
@@ -142,8 +144,27 @@ it('keeps a room in scope with its commands and no setting', async () => {
   const link = app.host.querySelector<HTMLAnchorElement>('.preview-row a')!;
   expect(link.href).toBe('https://topic.example.test/');
   expect(app.host.querySelector('.preview-row button')).toBeNull();
-  await app.click('Report');
+  await app.click('Progress');
   expect(text()).toContain('All checks passed.');
+});
+
+it('shows the progress of a room in scope, and a question leads to its closed conversation', async () => {
+  const server = conversations();
+  server.add(roomView.stream, [['First', 'One']]);
+  const asking = server.add(roomView.stream, [['Old', 'Long ago']], false);
+  const app = await openPage({ server });
+  const other = app.get.getMockImplementation()!;
+  app.get.mockImplementation(async (path) => path === progress ? {
+    at: new Date().toISOString(), running: { sessions: [] }, tasks: {}, landing: {},
+    waiting: { questions: [{ conversation: asking, title: 'Which one?', at: new Date().toISOString(), count: 1 }] },
+  } : path === reports ? { reports: [], next: null } : other(path));
+  await app.open(roomView);
+  await app.click('Progress');
+  expect(app.host.querySelectorAll('.progress-part')).toHaveLength(5);
+  await press(app.host.querySelector('.progress-part button'));
+  expect(messages()).toContain('Long ago');
+  // The session opens no tab (HYPER-32).
+  expect(app.post).not.toHaveBeenCalled();
 });
 
 it('shows the tabs and the past conversations of a room in scope and starts a new one', async () => {
@@ -248,7 +269,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.type('textarea', 'Check the build');
   await pressIn('Send');
   await app.click('Previews');
-  await app.click('Report');
+  await app.click('Progress');
   await app.click('Chat');
   await app.click('New conversation');
   await app.open(null);
@@ -256,7 +277,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
 
   const allowed = [
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights],
-    ['get', report], ['get', previews], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
+    ['get', report], ['get', previews], ['get', progress], ['get', reports], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
   ].map((entry) => entry.join(' '));
   const sent = [

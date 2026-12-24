@@ -21,6 +21,7 @@ import {
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
+import { createProgressReads } from '../features/progress/reads';
 import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
@@ -663,6 +664,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     return {};
   }
+
+  const progress = createProgressReads(transport, () => {
+    const current = generation;
+    return () => { if (current === generation) unpair(); };
+  });
 
   // Journal events may predate the current room snapshot after a restart.
   async function refreshRooms(reconnected = false) {
@@ -1387,7 +1393,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // The id can come from the address of the page.
     if (single || isTemporary(id) || splitKey(conversationKey(stream, id)).id !== id) return;
     enter(stream);
-    // An external session opens no tab (HYPER-32): it is shown only what it knows already.
+    // An external session opens no tab (HYPER-32): it is shown only what it knows already, or what the past list names.
+    if (state.external && !state.places[stream]?.records[id]) {
+      await loadPast(stream);
+      if (linked !== link) return;
+    }
     if (state.external || placeTabs(state.places[stream]).some((record) => record.id === id)) return showConversation(stream, id);
     const current = generation;
     // A client that a notification opened is not connected yet.
@@ -2407,7 +2417,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, loadReport, setLanguage, editSheet, saveSheet, closeSheet,
+    start, pair, enterExternal, logout, loadReport, progress, setLanguage, editSheet, saveSheet, closeSheet,
     // A screen names a place or a conversation. A place means the conversation it shows.
     send: (view: View) => send(inConversation(view)),
     choose: (view: View, text: string) => choose(inConversation(view), text),

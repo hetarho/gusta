@@ -52,7 +52,7 @@ it('names the status or the version and then the model, in the lobby and in each
   expect(line()!.textContent).toBe('GUSTA 1.2.3 · claude · Automatic (model-large)');
 
   await app.open(roomView);
-  for (const tab of ['Chat', 'Previews', 'Report']) {
+  for (const tab of ['Chat', 'Previews', 'Progress']) {
     await app.click(tab);
     expect(line()!.textContent, tab).toBe('Idle · claude · model-small');
   }

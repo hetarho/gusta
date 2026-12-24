@@ -277,8 +277,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
                       online={state.connection === 'online'} load={store.loadAccounts} actions={store.accountActions} />
                   ) : view.id && chatView ? (
-                    <Room key={`${view.stream}#${toChat}`} lang={lang} roomId={view.id}
+                    <Room key={`${view.stream}#${toChat}`} lang={lang} roomId={view.id} roomState={room?.state}
                       requestedReport={toChat ? undefined : view.report} loadReport={store.loadReport}
+                      progress={store.progress} openConversation={(id) => void store.openLinked(view.stream, id)}
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
                       chat={<>
