@@ -9,6 +9,7 @@ import {
 import {
   applyDomainEvent, readDomain, type Domain, type DomainActions, type DomainProgress,
 } from '../api/domain';
+import { readExternal, readExternalCode, type External, type ExternalActions } from '../api/external';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
@@ -72,6 +73,8 @@ export type State = {
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
+  external: External | null;
+  externalError: boolean;
   ownerScreens: OwnerScreen[];
   additions: Addition[] | null;
   additionsError: boolean;
@@ -197,7 +200,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
-    domain: null, domainError: false, domainProgress: null,
+    domain: null, domainError: false, domainProgress: null, external: null, externalError: false,
     ownerScreens: [], additions: null, additionsError: false,
     memory: null, memoryError: null, dev: false, version: null,
     upgrade: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
@@ -221,6 +224,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const rightsLoads = new Map<string, symbol>();
   let accountsLoad: symbol | undefined;
   let domainLoad: symbol | undefined;
+  let externalLoad: symbol | undefined;
   let memoryLoad: symbol | undefined;
   let versionLoad: symbol | undefined;
   let upgradeRefresh: { generation: number; pending: boolean } | undefined;
@@ -277,12 +281,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cursor = 0;
     results.clear();
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
-    accountsLoad = domainLoad = undefined;
+    accountsLoad = domainLoad = externalLoad = undefined;
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
-      domain: null, domainError: false, domainProgress: null,
+      domain: null, domainError: false, domainProgress: null, external: null, externalError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
       upgrade: null, upgradeStarting: false, upgradeRefusal: null });
   }
@@ -294,6 +298,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
     if (event.kind === 'domain') onDomain(event.data);
+    // The event says only that something changed. The transport's event type does not name it either.
+    if ((event.kind as string) === 'external' && externalLoad) void loadExternal();
     if (event.kind === 'owner') void loadOwner();
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
@@ -896,6 +902,38 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     disconnect: () => changeDomain(() => transport.del(routes.disconnectDomain.path)),
   };
 
+  async function loadExternal() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = externalLoad = Symbol();
+    try {
+      const external = readExternal(await transport.get(routes.external.path));
+      if (current !== generation || externalLoad !== request) return;
+      set(external ? { external, externalError: false } : { externalError: true });
+    } catch (error) {
+      if (current !== generation || externalLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ externalError: true });
+    }
+  }
+
+  // Read again after a refusal too: it can say the request or the session is already gone.
+  async function changeExternal<T>(request: () => Promise<unknown>, read?: (data: unknown) => T | undefined) {
+    const answer = await ask<T>(request, read);
+    void loadExternal();
+    return answer;
+  }
+
+  const externalActions: ExternalActions = {
+    load: () => { void loadExternal(); },
+    issue: (grant) => changeExternal(() => transport.post(routes.issueExternalCode.path, grant), readExternalCode),
+    cancel: () => changeExternal(() => transport.del(routes.cancelExternalCode.path)),
+    answer: (id, approve) => changeExternal(() =>
+      transport.post(routes.answerExternal.path.replace(':id', encodeURIComponent(id)), { approve })),
+    end: (id) => changeExternal(() => transport.del(routes.endExternalSession.path.replace(':id', encodeURIComponent(id)))),
+    endAll: () => changeExternal(() => transport.del(routes.endExternalSessions.path)),
+  };
+
   // One request of a view. Its answer goes to the view that asked and is not kept here.
   async function ask<T = unknown>(request: () => Promise<unknown>, read = (data: unknown) => (data ?? null) as T | undefined): Promise<Answer<T>> {
     const none = { ok: false, refusal: '', status: 0 } as const;
@@ -1055,7 +1093,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   return {
     start, pair, send, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
     openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
-    loadRights, answerRights, withdrawRights, domainActions, sendRequest, loadOwner, loadMemory, deleteMemory,
+    loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     // The stream empties the lobby or the room, not this device, so a second device follows.

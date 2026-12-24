@@ -166,7 +166,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       <Settings lang={lang} secure={secure} setLanguage={store.setLanguage}
                         online={state.connection === 'online'} pairCode={store.pairCode}
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
-                          actions: store.domainActions }} />
+                          actions: store.domainActions }}
+                        external={{ external: state.external, failed: state.externalError, rooms: state.rooms,
+                          actions: store.externalActions }} />
                     </>
                   ) : view.screen === 'additions' ? (
                     <Additions lang={lang} additions={state.additions} failed={state.additionsError}

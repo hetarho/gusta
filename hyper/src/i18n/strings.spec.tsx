@@ -37,6 +37,12 @@ const room = { id: 'sample', name: '샘플', state: 'idle', status: '' };
 const answers = {
   '/api/previews?project=sample': [{ id: 'a', project: 'sample', name: '가', kind: 'branch', url: 'https://example.test/' }],
   '/api/accounts': [{ tool: 'claude', label: '업무', loggedIn: true, usage: 10 }],
+  '/api/external': {
+    host: '바깥.한국', code: null,
+    request: { id: 'r', confirm: '123456', device: '휴대폰', projects: 'all', lobby: true, minutes: 30 },
+    sessions: [{ id: 's', device: '노트북', projects: ['sample'], lobby: false, minutes: 240,
+      startedAt: '2026-01-05T00:00:00.000Z', endsAt: '2026-01-05T04:00:00.000Z' }],
+  },
 };
 const view = { ...roomView, name: room.name, title: room.name };
 
