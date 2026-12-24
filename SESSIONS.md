@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T02:09Z | T167 | gusta-session-start-chatux-648df014 | 9e127e8649e6 | 906e3629db95376deb55d8a0 |
+| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T02:09Z | - | gusta-session-start-chatux-648df014 | 9e127e8649e6 | 906e3629db95376deb55d8a0 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -212,7 +212,13 @@ gusta-kind: sessions
 - 261224 suggest ARCH-23 HYPER-10: 방의 마지막 답에 선택 버튼이 있으면 방 목록에서 답이 필요한 방으로 올리기. 지금은 방 상태를 바꾸지 않음
 - 261224 suggest ARCH-13: Codex와 agy가 설치된 기기에서 실행 중 입력이 되는지 재고, 되면 바로 전달에 포함하기
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T167 | chatux | gusta-session-start-chatux-648df014 | 9e127e8649e6 | 2026-12-24T02:09Z |
+
 ## log
+- 261224 T167 done
 - 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
 - 261224 fix hyper rooms: closing cut turns skips a room list frame without data
@@ -232,4 +238,3 @@ gusta-kind: sessions
 - 261224 sketch site-start-places done: SITE r1, T161-T165, plan pushed
 - 261224 gusta-create-task SITE r1: T161-T165 (page order, tabs, exhibit light, hyper picture, README); T160 aligned with SITE-4
 - 261224 T151 done
-- 261224 T155 done
