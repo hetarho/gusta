@@ -66,7 +66,6 @@ gusta-registered: true
 | T202 | Keep a done task done in work group, Yammy and handover merges | ARCH | T201 | todo |
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
-| T205 | Do not wait for sessions that began after the work was ready | ARCH | - | doing@261224.gateflow |
 | T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
 | T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
 | T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
@@ -84,6 +83,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
 - gusta-implement-task T201
 - gusta-implement-task T207
