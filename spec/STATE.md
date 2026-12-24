@@ -80,6 +80,7 @@ gusta-registered: true
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
 | T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
 | T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
+| T305 | Fix review findings of T255 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -93,6 +94,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T305
 - gusta-implement-task T256
 - gusta-implement-task T201 T205
 - gusta-implement-task T294
