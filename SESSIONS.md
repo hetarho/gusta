@@ -11,7 +11,7 @@ gusta-kind: sessions
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T07:41Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:46Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:58Z | T196 | gusta-session-start-hyui-997f0843 | 733e296c94e8 | b85ac88296c521a51610dc11 |
-| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:50Z | T203 | gusta-session-start-gateflow-94d4e3c7 | 02394589ca37 | 95a6c42d9212d1db20bcfe39 |
+| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:58Z | - | gusta-session-start-gateflow-94d4e3c7 | fd1ef48410e8 | 95a6c42d9212d1db20bcfe39 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -284,8 +284,10 @@ gusta-kind: sessions
 | T195 | hyui | gusta-session-start-hyui-997f0843 | 1d6b9a94c41c | 2026-12-24T07:49Z |
 | T202 | gateflow | gusta-session-start-gateflow-94d4e3c7 | b4bf360fe11f | 2026-12-24T07:50Z |
 | T216 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 6f6cd00eb0ae | 2026-12-24T07:52Z |
+| T203 | gateflow | gusta-session-start-gateflow-94d4e3c7 | fd1ef48410e8 | 2026-12-24T07:58Z |
 
 ## log
+- 261224 T203 done
 - 261224 sketch token-cost start
 - 261224 T216 done
 - 261224 SITE r4..r5 no-op (implemented by 6cd3fa90)
@@ -305,4 +307,3 @@ gusta-kind: sessions
 - 261224 T201 released from hyui by the owner: taken back out in 9881d702, gateflow does it
 - 261224 gusta-update-ssot ARCH r26: ARCH-28✎ land shows a task done only once its code landed; T201 updated
 - 261224 T191 done
-- 261224 T210 done
