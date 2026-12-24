@@ -220,10 +220,12 @@ gusta-kind: report
 
 ## checks
 - review T233 (unit 1): approved by codex
-- time: 6m — implementation 4m/2 (model 4m, task checks 0m), failed 0m/2, gate 0m, CI 0m, host 2m; slowest T233 2m; input 1.8M tokens, cache read 90%
+- shared integration: unregistered-sessions (-); full verification is not repeated automatically.
+- time: 8m — implementation 4m/2 (model 4m, task checks 0m), failed 0m/2, gate 0m, CI 0m, host 3m; slowest T233 2m; input 1.8M tokens, cache read 90%
 - task checks: 2 runs, 0m
 
 ## next
 - loop stopped: session-failures
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-hyuifix-5c64b583 at 353d0216e954a801133b4d2ab4cb7a13b9d8b2f5
+- landing waits: unregistered-sessions — Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for 90 minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting
+- session branch on origin: gusta-session-start-hyuifix-5c64b583 at 5e5a56f8be05b2d9ee0eff39ada6e5df6d711dd0
