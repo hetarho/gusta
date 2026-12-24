@@ -373,6 +373,7 @@ gusta-kind: sessions
 - 261224 decided T333: T333: does the task STATE next names go before a task free of overlap? Chosen: no, next only ranks tasks inside the overlap order, as ARCH-27 says (free first, else the usual order); a repair of the running loop and a resumed task keep precedence. Why: closing a task and planning write the same line, so the two cannot be told apart, and T248 acceptance 2 read literally undoes acceptance 1. Alternative: mark planned next lines and let only those win.
 - 261224 suggest ARCH-30 T334: ARCH-30 says a closing with push: false moves land on this device, but by hand it does so only with --no-push: vibe integration finish, approve and repair without it, and vibe push always, stop at waiting-publication (src/integration-run.mjs). The docs now say so (T334). Decide: land locally without the flag at push: false with land-via: merge (recommended), or keep the flag and write it in ARCH-30. If it stays, nextAction of waiting-publication, the approve commands and the --help line of finish --no-push (it says held) should name the flag.
 - 261224 decided T206: T206: acceptance search and tests needed two files outside touches (gusta-start/SKILL.md, test/skill-rules.test.mjs). Chosen: add them to touches and edit them (alternative: leave stale phaseGates text and a failing test).
+- 261224 decided T323: 턴이 끝날 때 아직 기다리는 메시지는 그사이 고른 도구로 가나 → 선택: 새 도구의 턴으로 보낸다. 새 도구를 쓸 수 없으면 메시지를 이유와 함께 대화에 남긴다. 실행 중인 run이나 열린 제안이 있으면 앞 도구에 둔다. 대안: 기다리던 메시지까지 앞 도구로 처리(다음 턴부터 적용한다는 HYPER-38과 어긋남)
 
 ## unlanded
 | id | tag | branch | commit | at |
