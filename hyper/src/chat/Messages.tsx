@@ -12,12 +12,13 @@ export function Messages({ conversation, actions, lang, online, withdraw, choose
   const { messages } = conversation;
   return (
     <div className="message-list">
-      {messages.map(({ who, text, choices }, index) => (
+      {messages.map(({ who, text, choices, passed }, index) => (
         <article className={who === 'user' ? 'message owner-message' : 'message'}
           aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
           {formatText(text, actions)}
           {choices && <Choices lang={lang} options={choices} later={messages.slice(index + 1)}
             choose={choose} held={held} />}
+          {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
         </article>
       ))}
       {conversation.partial && <article className="message">{formatText(conversation.partial, actions)}</article>}

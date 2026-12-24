@@ -581,6 +581,45 @@ it('keeps the input box usable during a turn and shows a waiting message that ca
   }
 });
 
+const shownMessages = (host: HTMLElement) => [...host.querySelectorAll('.chat-scroll .message')].map((line) => line.textContent);
+
+it('shows a passed message at once with its mark and no withdraw button, and hands a returned one to the waiting list', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'start', text: 'First request' });
+    await app.frame({ type: 'passed', id: 'p1', text: 'Second request' });
+    await app.frame({ type: 'passed', id: 'p2', text: 'Third request' });
+    expect(shownMessages(app.host)).toEqual(['First request', 'Second requestPassed on', 'Third requestPassed on']);
+    expect(app.button('Withdraw')).toBeUndefined();
+    await app.frame({ type: 'passed', id: 'p1', read: true });
+    expect(shownMessages(app.host)[1]).toBe('Second requestRead');
+
+    await app.frame({ type: 'passed', id: 'p2', returned: true });
+    expect(shownMessages(app.host)).toHaveLength(2);
+    await app.frame({ type: 'waiting', id: 'p2', text: 'Third request' });
+    expect(app.host.querySelector('.waiting-message')!.textContent).toBe('Third requestWaitingWithdraw');
+    await app.frame({ type: 'answer', text: 'Done' });
+    expect(shownMessages(app.host)).toEqual(['First request', 'Second request', 'Done', 'Third requestWaitingWithdraw']);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('closes a question once a passed message follows it', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(question);
+    await app.frame({ type: 'passed', id: 'p1', text: 'Start over' });
+    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over(chosen)']]);
+  } finally {
+    await app.unmount();
+  }
+});
+
 it.each([
   ['a command', '/monitor sample-plan', 'Commands cannot wait. Send this after the response ends.'],
   ['a message past the total limit', 'x'.repeat(23_999), 'Waiting messages can contain up to 24,000 characters in total.'],

@@ -187,6 +187,7 @@
   .run-band [role="status"] { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
   .run-band p { @apply text-muted; }
   .run-band button { @apply min-w-(--size-target) justify-center; }
+  .passed-mark { @apply text-right text-small text-muted; }
   .waiting-mark { @apply flex items-center justify-end gap-2 text-small text-muted; }
   .waiting-mark button { @apply min-w-(--size-target) rounded-lg px-2 text-accent; }
 }
