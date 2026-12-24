@@ -771,3 +771,20 @@ if ('IntersectionObserver' in window) {
     if (room) here.observe(room)
   }
 }
+
+// A link to a place opens its tab and shows the start room. It runs again on load, after the browser's own jump.
+const places = new Map([
+  ['#cli-skills', 'place-skills'],
+  ['#vscode', 'place-vscode'],
+  ['#terminal', 'place-terminal'],
+  ['#hyper', 'place-hyper'],
+])
+const showPlace = () => {
+  const radio = document.getElementById(places.get(location.hash))
+  if (!radio) return
+  radio.checked = true
+  document.getElementById('start').scrollIntoView()
+}
+addEventListener('hashchange', showPlace)
+addEventListener('load', showPlace, { once: true })
+showPlace()

@@ -41,11 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T161 | Site: philosophy only until the start room | SITE | - | todo |
-| T162 | Site: the four places as tabs | SITE | T161 | todo |
-| T163 | Site: one light on each framed picture | SITE | T162 | todo |
-| T164 | Site: the hyper place's picture | SITE | T162 | todo |
-| T165 | README: the same four places in the start sections | SITE ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,6 +54,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T161
 - no runnable task: plan next with gusta-sketch
 - gusta-implement-task T165
+- gusta-implement-task T151

@@ -9,7 +9,7 @@ GUSTA는 **제품을 만드는 프로덕트 엔지니어를 위한 kit**입니�
 
 ## 시작하기
 
-[**VS Code 확장 설치**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**터미널 UI 시작하기**](#터미널에서-여러-도구에-맡기기)
+GUSTA를 사용하는 곳: [**다른 CLI에 스킬로 추가**](docs/cli.md#직접-설치하기) · [**VS Code 확장**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**터미널 UI**](#터미널에서-여러-도구에-맡기기) · [**하이퍼**](#모든-프로젝트를-휴대폰에서-맡기기)
 
 프로젝트를 작업할 장비에 Git과 Node.js 20 이상을 준비하세요. 신뢰하는 VS Code 창에서 **GUSTA: Install or Update Global CLI**를 실행하고 설정 질문에 답하세요. **Actions → 새 프로젝트**에서 폴더 이름과 VISION을 먼저 입력한 뒤 기술 스택을 선택하세요. GUSTA가 새 폴더에 Git 저장소와 첫 커밋을 만듭니다.
 

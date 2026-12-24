@@ -27,7 +27,13 @@ Do only the steps it shows as yours:
 
 Put the phone on the same private network, open the HTTPS address shown with the code and enter the code. It works once, for 10 minutes. A paired device can show a code for another one in Settings. On the server, `gusta hyper pair` prints a new code, `gusta hyper devices` lists devices and `gusta hyper devices revoke <id>` removes one.
 
+## Two planes
+
+The server has two planes. The control plane accepts only paired devices and reaches your phone over your private network. The preview plane is separate and serves previews only.
+
 ## Add projects and use them
+
+The lobby hands each request to the right project. It assigns work and never edits a project itself. Every project has a room where you answer, approve and stop.
 
 Ask in the lobby, or run:
 
@@ -60,7 +66,7 @@ On the server the accounts belong to `gusta`, so run the commands as that user:
 sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bin:/bin gusta agents accounts list
 ```
 
-The other forms are `gusta agents accounts add <tool> <label>`, `gusta agents accounts sign-in <tool> [label]` and `gusta agents accounts remove <tool> <label>`. `remove` unregisters the account and keeps its profile folder.
+The other forms are `gusta agents accounts add <tool> <label>` (for a second sign-in, for example `add claude work`), `gusta agents accounts sign-in <tool> [label]` and `gusta agents accounts remove <tool> <label>`. `remove` unregisters the account and keeps its profile folder.
 
 ## Rights requests
 
@@ -221,7 +227,13 @@ gusta hyper
 
 휴대폰을 같은 사설망에 두고, 코드와 함께 나온 HTTPS 주소를 열어 코드를 입력합니다. 코드는 10분 동안 한 번만 쓸 수 있습니다. 연결된 기기의 설정에서 다른 기기용 코드를 낼 수 있습니다. 서버에서는 `gusta hyper pair`로 새 코드를 출력하고, `gusta hyper devices`로 기기를 보고, `gusta hyper devices revoke <id>`로 해제합니다.
 
+### 두 평면
+
+서버는 두 평면으로 나뉩니다. 제어 평면은 연결한 기기만 받고 사설망을 거쳐 휴대폰에 닿습니다. 미리보기 평면은 따로 있고 미리보기만 보여 줍니다.
+
 ### 프로젝트 추가하고 쓰기
+
+로비는 요청을 알맞은 프로젝트에 넘깁니다. 일을 나눠 줄 뿐 프로젝트를 직접 고치지는 않습니다. 프로젝트마다 있는 방에서 답하고, 승인하고, 멈춥니다.
 
 로비에 요청하거나 다음을 실행합니다.
 
@@ -254,7 +266,7 @@ gusta hyper projects
 sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bin:/bin gusta agents accounts list
 ```
 
-그 밖의 형태는 `gusta agents accounts add <tool> <label>`, `gusta agents accounts sign-in <tool> [label]`, `gusta agents accounts remove <tool> <label>`입니다. `remove`는 등록만 해제하고 프로필 폴더는 남깁니다.
+그 밖의 형태는 `gusta agents accounts add <tool> <label>`(계정을 하나 더 둘 때는 예를 들어 `add claude work`), `gusta agents accounts sign-in <tool> [label]`, `gusta agents accounts remove <tool> <label>`입니다. `remove`는 등록만 해제하고 프로필 폴더는 남깁니다.
 
 ### 권한 요청
 

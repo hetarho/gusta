@@ -48,6 +48,12 @@
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "D2Coding", monospace;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --bar: 3.5rem;
+  /* Below this the place tabs sit two by two. Media queries cannot read it, so they repeat the value. */
+  --places-narrow: 46rem;
+  /* The light on a framed picture: how long it takes to come on, how soft it is and its colour. See "Exhibit light". */
+  --spot-on: 1.1s;
+  --spot-blur: 14px;
+  --spot: var(--gold-hi);
   /* Every work on the wall is this tall. The wall stays low so the page under it can be read, and five of the widest fit in one row (a framed 4:3 work is 1.513 times as wide). */
   --gap: clamp(0.5rem, 2.2vw, 1.9rem);
   --h: clamp(2.6rem, (min(100vw, 72rem) - 2rem - 4 * var(--gap)) / 7.7, min(4.5rem, 13vh));
@@ -530,12 +536,6 @@ h1 {
   justify-content: center;
   gap: 0.85rem 1.75rem;
   margin-top: 2.1rem;
-}
-
-.tui-link {
-  padding: 0.65rem 0;
-  font-size: 1rem;
-  font-weight: 600;
 }
 
 .enter {
@@ -1896,56 +1896,159 @@ h2 i {
 
 /* Start */
 
-.screens {
-  max-width: 72rem;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3.5rem 2rem;
+/* The places to start, one at a time. The checked radio picks the tab and its panel, so it works without scripts. */
+.places {
+  position: relative;
+  max-width: 60rem;
+  margin: 3rem auto 0;
 }
 
-@media (min-width: 58rem) {
-  .screens {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.places > input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.places-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+/* --places-narrow */
+@media (min-width: 46rem) {
+  .places-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-.screens li {
-  grid-template-rows: auto auto 1fr auto;
+.places-tabs label {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding: 0.8rem 0.6rem 0.9rem;
+  border: 1px solid var(--rule);
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color 0.25s, box-shadow 0.25s;
 }
 
-.screens h3 {
-  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+.places-tabs label:hover {
+  border-color: var(--gold);
 }
 
-:lang(ko) .screens h3 {
-  font-size: clamp(1.25rem, 1.8vw, 1.45rem);
+.places-tabs .no {
+  color: var(--gold);
+  font: 500 0.75rem/1.6 var(--caps);
 }
 
-.screens .frame {
-  max-width: 34rem;
+.places-tabs b {
+  color: var(--gold-hi);
+  font: 400 1.45rem/1.3 var(--serif);
+}
+
+:lang(ko) .places-tabs b {
+  font: 600 1.15rem/1.5 var(--serif-ko);
+}
+
+.places-tabs .where {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+#place-skills:checked ~ .places-tabs [for="place-skills"],
+#place-vscode:checked ~ .places-tabs [for="place-vscode"],
+#place-terminal:checked ~ .places-tabs [for="place-terminal"],
+#place-hyper:checked ~ .places-tabs [for="place-hyper"] {
+  border-color: var(--gold-hi);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+#place-skills:focus-visible ~ .places-tabs [for="place-skills"],
+#place-vscode:focus-visible ~ .places-tabs [for="place-vscode"],
+#place-terminal:focus-visible ~ .places-tabs [for="place-terminal"],
+#place-hyper:focus-visible ~ .places-tabs [for="place-hyper"] {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 3px;
+}
+
+.place {
+  display: none;
+  justify-items: center;
+  gap: 2rem;
+}
+
+#place-skills:checked ~ .places-panels #cli-skills,
+#place-vscode:checked ~ .places-panels #vscode,
+#place-terminal:checked ~ .places-panels #terminal,
+#place-hyper:checked ~ .places-panels #hyper {
+  display: grid;
+}
+
+.place-work {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.place .frame {
+  display: block;
   border-width: 0.24rem;
   padding: 0.25rem;
   cursor: zoom-in;
 }
 
-.screens .canvas {
+.place .canvas {
   display: block;
   border-width: 0.12rem;
 }
 
-.screens p {
+.place .canvas img {
+  width: 100%;
+  height: auto;
+}
+
+.place-plaque {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  max-width: 34rem;
+}
+
+.place h3 {
+  margin: 0;
+  color: var(--gold);
+  font: 400 2rem/1.15 var(--serif);
+}
+
+:lang(ko) .place h3 {
+  font: 600 1.45rem/1.4 var(--serif-ko);
+  letter-spacing: -0.03em;
+}
+
+.place p {
+  margin: 0;
   text-wrap: balance;
 }
 
-.screens p b {
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: decimal inside;
+}
+
+.steps code {
+  overflow-wrap: anywhere;
+}
+
+.steps b {
   white-space: nowrap;
 }
 
-.screens .ticket .pass {
-  padding-inline: 1.3rem;
-}
-
-.requirements {
-  margin: 2.5rem auto 0;
+.place .needs {
   font-size: 0.9rem;
   color: var(--muted);
 }
@@ -1956,6 +2059,101 @@ h2 i {
   padding-top: 1.25rem;
   border-top: 2px solid var(--gold);
   font-size: 0.95rem;
+}
+
+/* Exhibit light */
+
+/* One lamp and one cone for each framed picture: the shown place in the start room, and both exhibits of room 2.
+   A place without a picture gets the dark wall but no lamp. The chosen music does not change this light. */
+
+.place {
+  position: relative;
+  isolation: isolate;
+  margin-top: 1.2rem;
+  padding: 3.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
+  background: color-mix(in srgb, var(--base) 80%, #000);
+  overflow: clip;
+}
+
+/* Isolated here and not on each exhibit, so a cone wider than its column stays behind the neighbour too. */
+.exhibits {
+  isolation: isolate;
+}
+
+.exhibits li {
+  position: relative;
+  padding-top: 3rem;
+}
+
+#see {
+  overflow-x: clip;
+}
+
+.place:has(.frame)::before,
+.exhibits li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 5.5rem;
+  height: 0.55rem;
+  border-radius: 0 0 0.6rem 0.6rem;
+  background: var(--brass);
+  box-shadow: 0 0 1.2rem 0.2rem color-mix(in srgb, var(--spot) 55%, transparent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.place:has(.frame)::after,
+.exhibits li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: -1;
+  width: min(60rem, 150%);
+  height: 100%;
+  background:
+    radial-gradient(ellipse 34% 9% at 50% 71%, color-mix(in srgb, var(--spot) 16%, transparent), transparent 70%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--spot) 34%, transparent), color-mix(in srgb, var(--spot) 10%, transparent) 45%, transparent 78%);
+  clip-path: polygon(46.5% 0, 53.5% 0, 92% 100%, 8% 100%);
+  filter: blur(var(--spot-blur));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* The shadow of .frame, with the light around it. */
+.place .frame,
+.exhibits .frame {
+  box-shadow:
+    0 0 0 1px #4a3412,
+    0 1.6rem 2.2rem -0.9rem rgb(0 0 0 / 0.8),
+    0 0.6rem 1rem rgb(0 0 0 / 0.42),
+    0 0 5rem color-mix(in srgb, var(--spot) 20%, transparent);
+}
+
+/* A panel that becomes shown starts its animation again, so the light comes on with every place chosen. */
+.place:has(.frame)::before,
+.place:has(.frame)::after {
+  animation: spot-on var(--spot-on) linear;
+}
+
+@keyframes spot-on {
+  0% {
+    opacity: 0;
+  }
+
+  35% {
+    opacity: 0.55;
+  }
+
+  45% {
+    opacity: 0.3;
+  }
+
+  100% {
+    opacity: 1;
+  }
 }
 
 /* Footer */
