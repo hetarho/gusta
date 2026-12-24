@@ -16,7 +16,7 @@ const off: External = { host: null, code: null, request: null, sessions: [] };
 const on: External = { ...off, host: 'out.example.test' };
 const session = (id: string, device: string): ExternalSession => ({
   id, device, projects: ['sample'], lobby: false,
-  startedAt: new Date(2026, 0, 5, 9, 0).toISOString(), endsAt: new Date(2026, 0, 5, 9, 30).toISOString(),
+  startedAt: new Date(2026, 0, 5, 9, 0).toISOString(), minutes: 30,
 });
 
 let server: External;
@@ -94,6 +94,7 @@ it('issues a code only once a scope is chosen, with the narrowest choices to sta
   expect([...view.section().querySelectorAll('input')].filter((input) => input.checked).map((input) => input.type))
     .toEqual(['radio']);
   expect(view.box('30 minutes').checked).toBe(true);
+  expect(view.box('30 minutes').closest('fieldset')!.querySelector('legend')!.textContent).toBe('Ends after no use for');
   expect([...view.section().querySelectorAll('input[type="radio"]')].map((input) => input.parentElement!.textContent))
     .toEqual(['30 minutes', '1 hour', '4 hours', '8 hours']);
 
@@ -161,7 +162,7 @@ it('shows a waiting request with what to compare and sends the answer', async ()
   expect([...group.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
     'A device asks to connect', '582931',
     'Compare this number with the one on the external screen. Approve only if they match.',
-    'Chrome on Windows', '1 hour', 'Sample project, Other project', 'The lobby’s conversation is readable.',
+    'Chrome on Windows', 'Ends 1 hour after the last use.', 'Sample project, Other project', 'The lobby’s conversation is readable.',
   ]);
 
   // The server keeps the request here, so both answers can be given.
@@ -173,11 +174,15 @@ it('shows a waiting request with what to compare and sends the answer', async ()
 });
 
 it('ends one active session or all of them', async () => {
-  server.sessions = [session('s1', 'Safari on iPhone'), { ...session('s2', 'Firefox on Linux'), projects: 'all' }];
+  server.sessions = [session('s1', 'Safari on iPhone'), { ...session('s2', 'Firefox on Linux'), projects: 'all', minutes: 240 }];
   const view = await open();
   const rows = () => [...view.section().querySelectorAll('li')];
   expect(rows()[0].textContent).toContain('Safari on iPhoneSample project');
-  expect(rows()[0].textContent).toMatch(/From 1\/5, 9:00\sAM to 1\/5, 9:30\sAM/);
+  expect(rows()[0].textContent).toMatch(/Started 1\/5, 9:00\sAM/);
+  expect(rows()[0].textContent).toContain('Ends 30 minutes after the last use.');
+  expect(rows()[1].textContent).toContain('Ends 4 hours after the last use.');
+  // The start is the only clock time.
+  expect(rows()[0].textContent!.match(/\d:\d\d/g)).toEqual(['9:00']);
   expect(rows()[1].textContent).toContain('Firefox on LinuxEvery project');
 
   server.sessions = [server.sessions[1]];

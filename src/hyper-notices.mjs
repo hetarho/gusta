@@ -83,7 +83,8 @@ export function create(context) {
     } catch { return undefined }
   }
 
-  async function post(project, kind, text, at, { ended = false, failed = false, accounts = false } = {}) {
+  // `alert` marks what a device is notified of (HYPER-34). A notice without it stays in the lobby only.
+  async function post(project, kind, text, at, { alert, ended = false, failed = false, accounts = false } = {}) {
     const id = project?.id
     const links = { room: roomLink(id), ...(accounts && { accounts }) }
     if (ended) {
@@ -95,7 +96,7 @@ export function create(context) {
       const urls = previews.map(preview => preview.url).filter(Boolean)
       if (urls.length) links.previews = urls
     }
-    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, kind, summary: summary(text), links, at })
+    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, kind, summary: summary(text), links, at, ...(alert && { alert }) })
   }
 
   function endRejection({ tool, account, id }) {
@@ -144,7 +145,7 @@ export function create(context) {
       // An always-allowed request never waits.
       if (event.data?.state !== 'waiting') return
       const project = await services.projects?.find(id)
-      if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, kind: 'rights', summary: rightsText(event.data), links: { room: roomLink(id) }, at: event.at })
+      if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, kind: 'rights', summary: rightsText(event.data), links: { room: roomLink(id) }, at: event.at, alert: 'rights' })
       return
     }
     if (event.kind !== 'frame') return
@@ -152,9 +153,11 @@ export function create(context) {
     const state = states.get(id) ?? newState()
     states.set(id, state)
     if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }
-    let kind, text, ended = false
+    let kind, text, alert, ended = false
     if (frame.type === 'answer') {
       kind = frame.error === true ? 'stopped' : frame.approval && !frame.completed ? 'question' : 'done'
+      if (kind === 'question' || (kind === 'done' && frame.choices?.length)) alert = 'question'
+      else if (kind === 'stopped' && !frame.stopped) alert = 'failed'
       state.active = false
       if (state.turnNotice) return
       state.turnNotice = true
@@ -168,7 +171,7 @@ export function create(context) {
       state.questionWork = work
       if (!count || count < previous || (count === previous && !changedWork)) return
       text = `${count} pending question${count === 1 ? '' : 's'}${frame.questions.work ? ` in ${frame.questions.work}` : ''}.`
-      kind = 'question'
+      kind = alert = 'question'
     } else if (frame.type === 'run') {
       const previous = state.run
       state.run = frame.state
@@ -179,13 +182,15 @@ export function create(context) {
       kind = 'done'
       text = runText(frame.summary)
       ended = true
+      alert = 'ended'
     } else if (frame.type === 'fatal') {
       if (state.active && state.turnNotice) return
-      if (state.active) state.turnNotice = true
+      // Without an open turn the engine failed, not a turn.
+      if (state.active) { state.turnNotice = true; alert = 'failed' }
       kind = 'stopped'; text = frame.text
     } else return
     const project = await services.projects?.find(id)
-    if (project) await post(project, kind, text, event.at, { ended })
+    if (project) await post(project, kind, text, event.at, { alert, ended })
   }
   const enqueue = task => { queue = queue.then(task).catch(error => { process.emitWarning(`Notice processing failed: ${error.message}`) }) }
   const unsubscribe = journal.subscribe(event => enqueue(() => handle(event)))

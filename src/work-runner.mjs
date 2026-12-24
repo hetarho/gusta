@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builtInAdapter, adapterArgs } from './work-providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
-import { routeAgent, routeRecord, runLabel } from './agent-route.mjs'
+import { routeAgent, routeNamed, routeRecord, runLabel } from './agent-route.mjs'
 import { quoteLine, quoteFields, runValue, EFFORTS } from './spec-format.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
 import { announceAccountSwitch, announceSignIn, announceSignedIn, loopHint } from './loop-control.mjs'
@@ -191,13 +191,15 @@ async function runGroup(options, deps, taken) {
   const mcp = settings['headless-mcp']
   // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
   // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
-  // The catalog is read once; pinned or adapter runs under the default policy need none
-  // unless SETTINGS chooses a model.
+  // The catalog is read once. Under the default policy, with no model chosen in SETTINGS, a command
+  // adapter needs none, and a run with every tool pinned reads it for a task without a run: (routeNamed).
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null
-  const loadCatalog = () => catalogRead ??= !routedConfig(config) && !accounts().length && policy.source === 'default' && !Object.keys(models).length ? Promise.resolve(null)
-    : Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
+  const asWritten = () => !routedConfig(config) && !accounts().length && policy.source === 'default' && !Object.keys(models).length
+  const loadCatalog = () => catalogRead ??= Promise.resolve(config.kind !== 'builtin' && asWritten() ? null
+    : (deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
+  const routeDispatch = async (request) => config.kind === 'builtin' && asWritten() ? routeNamed(request, loadCatalog) : routeAgent({ ...request, catalog: await loadCatalog() })
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
   // A usage or rate limit, an overload or a failed sign-in is not a run of the task (maxTaskRuns): the clone's
   // limits.json and this run's signed-out tools steer the next dispatch to another allowed combination.
@@ -391,7 +393,7 @@ async function runGroup(options, deps, taken) {
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
     const store = await readLimits(context.root), at = limitNow()
     const held = activeLimits(store, at), usage = routingUsage(store, policy.tools, at)
-    const routed = routeAgent({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, catalog: await loadCatalog(), models, explicit: pin,
+    const routed = await routeDispatch({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, models, explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     if (routed.warning && !warned.has(routed.warning)) {
       warned.add(routed.warning)

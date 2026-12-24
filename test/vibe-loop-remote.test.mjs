@@ -46,7 +46,7 @@ const cut = async (options) => {
   await writeFile(path.join(options.targetRoot, 'half.txt'), 'uncommitted half\n')
   return { exitCode: 1, stopped: 'unit-timeout', result: null }
 }
-const base = { preflight: async () => ({ ok: true, checks: [] }), ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
+const base = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
 const events = async (result) => (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -221,7 +221,7 @@ test('recover-metadata after a lost host puts the committed work on the remote a
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-await vibeLoop(${JSON.stringify({ targetRoot: root, tag, provider: 'codex', maxUnits: 2 })}, { preflight: async () => ({ ok: true, checks: [] }), execute: async (options) => {
+await vibeLoop(${JSON.stringify({ targetRoot: root, tag, provider: 'codex', maxUnits: 2 })}, { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, execute: async (options) => {
   writeFileSync(path.join(options.targetRoot, 'work.txt'), 'work\\n')
   execFileSync('git', ['-C', options.targetRoot, 'add', '.']); execFileSync('git', ['-C', options.targetRoot, 'commit', '-qm', 'unit work'])
   writeFileSync(${JSON.stringify(path.join(temporary, 'committed'))}, '')

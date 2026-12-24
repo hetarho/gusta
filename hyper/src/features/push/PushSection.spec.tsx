@@ -1,0 +1,267 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MotionGlobalConfig } from 'motion/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { App } from '../../App';
+import { HttpError, type Transport } from '../../api/transport';
+import { createStore } from '../../app/store';
+import { browserPush, type PushPermission, type PushPort, type PushScope } from './push';
+
+const rooms = [
+  { id: 'sample', name: 'Sample project', state: 'idle', status: '' },
+  { id: 'other', name: 'Other project', state: 'idle', status: '' },
+];
+const settings = { stream: 'settings', screen: 'settings' } as const;
+const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/device', keys: { p256dh: 'key', auth: 'secret' } };
+
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+  close = undefined;
+});
+
+function fakeBrowser(permission: PushPermission = 'default', answer: PushPermission = 'granted') {
+  const state = { permission, subscribed: false, open: undefined as ((room: string) => void) | undefined };
+  const port = {
+    permission: () => state.permission,
+    requestPermission: vi.fn(async () => (state.permission = answer)),
+    current: vi.fn(async () => state.subscribed ? subscription : null),
+    subscribe: vi.fn(async (_key: string) => { state.subscribed = true; return subscription; }),
+    unsubscribe: vi.fn(async () => { state.subscribed = false; }),
+    onOpenRoom: (open: (room: string) => void) => { state.open = open; return () => { state.open = undefined; }; },
+  } satisfies PushPort;
+  return { port, state };
+}
+
+async function mount({ push, session = { paired: true, language: 'en' }, on = false }: {
+  push?: PushPort; session?: Record<string, unknown>; on?: boolean;
+} = {}) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  MotionGlobalConfig.skipAnimations = true;
+  const server = { on, refuses: null as HttpError | null };
+  const get = vi.fn(async (path: string): Promise<unknown> => {
+    if (path === '/api/session') return session;
+    if (path === '/api/rooms') return rooms;
+    if (path === '/api/notices') return [];
+    if (path === '/api/push') return { publicKey: 'server-key', on: server.on };
+    throw new HttpError(404, null);
+  });
+  const post = vi.fn(async (path: string, _body: unknown): Promise<unknown> => {
+    if (path !== '/api/push') return {};
+    if (server.refuses) throw server.refuses;
+    server.on = true;
+    return undefined;
+  });
+  const del = vi.fn(async (_path: string): Promise<unknown> => {
+    if (server.refuses) throw server.refuses;
+    server.on = false;
+    return undefined;
+  });
+  const store = createStore({
+    get: get as Transport['get'], post: post as Transport['post'], del: del as Transport['del'],
+    events: (_streams, _after, _onEvent, onState) => { onState('online'); return () => {}; },
+  }, undefined, { push });
+  const initialHistory = window.history.state;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<App store={store} />));
+  close = async () => {
+    await act(async () => root.unmount());
+    host.remove();
+    window.history.replaceState(initialHistory, '', '/');
+    vi.unstubAllGlobals();
+  };
+  const section = () => host.querySelector<HTMLElement>('[aria-label="Notifications"], [aria-label="기기 알림"]');
+  const control = () => {
+    const buttons = section()!.querySelectorAll('button');
+    expect(buttons).toHaveLength(1);
+    return buttons[0];
+  };
+  return {
+    host, store, server, get, post, del, section, control,
+    press: () => act(async () => control().click()),
+    open: () => act(async () => store.navigate(settings)),
+    saved: () => post.mock.calls.filter(([path]) => path === '/api/push').map(([, body]) => body),
+    heading: () => host.querySelector('.conversation-heading h1')?.textContent,
+  };
+}
+
+it('asks the permission only on the press and turns this device on', async () => {
+  const { port } = fakeBrowser();
+  const app = await mount({ push: port });
+  await app.open();
+  expect(app.control().textContent).toBe('Turn on');
+  expect(app.section()!.textContent).toContain('Off for this device.');
+  expect(port.requestPermission).not.toHaveBeenCalled();
+  expect(port.subscribe).not.toHaveBeenCalled();
+
+  await app.press();
+  expect(port.requestPermission).toHaveBeenCalledTimes(1);
+  expect(port.subscribe).toHaveBeenCalledWith('server-key');
+  expect(app.saved()).toEqual([{ subscription, language: 'en' }]);
+  expect(app.section()!.textContent).toContain('On for this device.');
+  expect(app.control().textContent).toBe('Turn off');
+});
+
+it('stays off when the permission is not given', async () => {
+  const { port } = fakeBrowser('default', 'default');
+  const app = await mount({ push: port });
+  await app.open();
+  await app.press();
+  expect(port.subscribe).not.toHaveBeenCalled();
+  expect(app.saved()).toEqual([]);
+  expect(app.control().textContent).toBe('Turn on');
+});
+
+it('turns off in the browser and on the server', async () => {
+  const { port, state } = fakeBrowser('granted');
+  state.subscribed = true;
+  const app = await mount({ push: port, on: true });
+  await app.open();
+  await app.press();
+  expect(app.del).toHaveBeenCalledWith('/api/push');
+  expect(port.unsubscribe).toHaveBeenCalled();
+  expect(app.section()!.textContent).toContain('Off for this device.');
+});
+
+it('shows what the server has after a failed request and says so', async () => {
+  const { port, state } = fakeBrowser('granted');
+  state.subscribed = true;
+  const app = await mount({ push: port, on: true });
+  await app.open();
+  app.server.refuses = new HttpError(500, null);
+  await app.press();
+  expect(app.section()!.textContent).toContain('On for this device.');
+  expect(app.section()!.querySelector('[role="alert"]')!.textContent).toBe('Could not change notifications.');
+  expect(port.unsubscribe).not.toHaveBeenCalled();
+});
+
+it('gives up the browser subscription when the server refuses it, with the server’s reason', async () => {
+  const { port } = fakeBrowser();
+  const app = await mount({ push: port });
+  await app.open();
+  app.server.refuses = new HttpError(400, { error: 'This browser\'s notification service is not supported.' });
+  await app.press();
+  expect(app.section()!.textContent).toContain('Off for this device.');
+  expect(app.section()!.querySelector('[role="alert"]')!.textContent).toBe('This browser\'s notification service is not supported.');
+  expect(port.unsubscribe).toHaveBeenCalled();
+});
+
+it.each([
+  ['without HTTPS', 'Notifications need HTTPS.'],
+  ['without browser support', 'This browser cannot show notifications from a server.'],
+  ['with permission blocked', 'Allow them in the browser’s settings for this site'],
+  ['on dev', 'dev sends no notifications.'],
+])('is disabled %s, with the reason', async (situation, reason) => {
+  const { port } = fakeBrowser(situation === 'with permission blocked' ? 'denied' : 'default');
+  if (situation === 'without HTTPS') vi.stubGlobal('isSecureContext', false);
+  const app = await mount({
+    push: situation === 'without browser support' ? undefined : port,
+    session: { paired: true, language: 'en', instance: situation === 'on dev' ? 'dev' : 'prod' },
+  });
+  await app.open();
+  expect(app.control().disabled).toBe(true);
+  expect(app.section()!.textContent).toContain(reason);
+  await app.press();
+  expect(port.requestPermission).not.toHaveBeenCalled();
+  if (situation === 'on dev') expect(app.get).not.toHaveBeenCalledWith('/api/push');
+});
+
+it('sends the subscription again with the new language of a device that is on', async () => {
+  const { port, state } = fakeBrowser('granted');
+  state.subscribed = true;
+  const app = await mount({ push: port, on: true });
+  await app.open();
+  await act(async () => app.store.setLanguage('ko'));
+  expect(app.saved()).toEqual([{ subscription, language: 'ko' }]);
+  expect(port.subscribe).not.toHaveBeenCalled();
+});
+
+it('sends nothing at a new language while the server has the device off', async () => {
+  const { port, state } = fakeBrowser('granted');
+  state.subscribed = true;
+  const app = await mount({ push: port });
+  await act(async () => app.store.setLanguage('ko'));
+  expect(app.saved()).toEqual([]);
+});
+
+it('registers no worker and shows no section on the external page', async () => {
+  const register = vi.fn();
+  const push = browserPush({
+    Notification: { permission: 'default', requestPermission: vi.fn() },
+    PushManager: {},
+    navigator: { serviceWorker: {
+      register, getRegistration: async () => undefined, addEventListener: () => {}, removeEventListener: () => {},
+    } as unknown as ServiceWorkerContainer },
+  });
+  const app = await mount({
+    push, session: { plane: 'external', state: 'active', language: 'en', projects: 'all', lobby: false, minutes: 30 },
+  });
+  await app.open();
+  expect(app.host.querySelector('[aria-label="Language"]')).not.toBeNull();
+  expect(app.section()).toBeNull();
+  await act(async () => app.store.setLanguage('ko'));
+  expect(register).not.toHaveBeenCalled();
+});
+
+it('opens the room of the address once and takes it out of the address', async () => {
+  window.history.replaceState(null, '', '/?room=other');
+  const app = await mount();
+  expect(window.location.search).toBe('');
+  expect(app.heading()).toBe('Other project');
+});
+
+it('opens home when the room of the address is no longer there', async () => {
+  window.history.replaceState(null, '', '/?room=gone');
+  const app = await mount();
+  expect(window.location.search).toBe('');
+  expect(app.store.getState().view).toBeNull();
+  expect(app.host.querySelector('.room-index')).not.toBeNull();
+});
+
+it('opens the room a pressed notification names in an open client, or home', async () => {
+  const { port, state } = fakeBrowser('granted');
+  const app = await mount({ push: port });
+  await app.open();
+  await act(async () => state.open!('sample'));
+  expect(app.store.getState().view?.stream).toBe('room:sample');
+  await act(async () => state.open!('other'));
+  expect(app.store.getState().view?.stream).toBe('room:other');
+  await act(async () => state.open!('gone'));
+  expect(app.store.getState().view).toBeNull();
+});
+
+it('registers the worker and subscribes only when asked to', async () => {
+  const old = { unsubscribe: vi.fn(async () => true) };
+  const pushManager = {
+    getSubscription: vi.fn(async () => old),
+    subscribe: vi.fn(async (_options: unknown) => ({ toJSON: () => subscription })),
+  };
+  const events = new EventTarget();
+  const workers = Object.assign(events, {
+    register: vi.fn(async () => ({})),
+    ready: Promise.resolve({ pushManager }),
+    getRegistration: vi.fn(async () => undefined),
+  });
+  const scope: PushScope = {
+    Notification: { permission: 'default', requestPermission: vi.fn(async () => 'granted' as const) },
+    PushManager: {},
+    navigator: { serviceWorker: workers as unknown as ServiceWorkerContainer },
+  };
+  const push = browserPush(scope)!;
+  expect(await push.current()).toBeNull();
+  expect(workers.register).not.toHaveBeenCalled();
+  expect(await push.subscribe('server-key')).toEqual(subscription);
+  expect(workers.register).toHaveBeenCalledWith('/sw.js', { scope: '/' });
+  expect(old.unsubscribe).toHaveBeenCalled();
+  expect(pushManager.subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: 'server-key' });
+
+  const open = vi.fn();
+  const stop = push.onOpenRoom(open);
+  events.dispatchEvent(new MessageEvent('message', { data: { room: 'sample' } }));
+  stop();
+  events.dispatchEvent(new MessageEvent('message', { data: { room: 'other' } }));
+  expect(open.mock.calls).toEqual([['sample']]);
+  expect(browserPush({ navigator: {} })).toBeUndefined();
+});

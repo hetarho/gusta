@@ -37,7 +37,7 @@ const complete = async (options, job) => {
   await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} complete`)
   return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: '' } }
 }
-const base = { preflight: async () => ({ ok: true, checks: [] }), ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
+const base = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, ci: async (options) => ({ ok: true, outcome: 'success', commit: options.commit, ms: 1 }) }
 const events = async (result) => (await readFile(path.join(path.dirname(result.manifest), 'events.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
 
 test('a loop whose closing gate waits on a live session holds it and lands when that session submits ready', async (t) => {

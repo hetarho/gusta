@@ -68,8 +68,8 @@ test('a loop preview shares its initial STATE but the next view sees edits', asy
     titles.push(view.remaining[0].title)
     return view
   }
-  await vibeLoop(opts, { status })
-  await vibeLoop(opts, { status })
+  await vibeLoop(opts, { status, catalog: async () => null })
+  await vibeLoop(opts, { status, catalog: async () => null })
   assert.deepEqual(titles, ['example', 'updated'])
   const latest = await vibeStatus({ targetRoot: root }, snapshot)
   assert.equal(latest.remaining[0].title, 'updated')
@@ -81,7 +81,7 @@ test('one preview uses a single limit snapshot, and a new preview takes a fresh 
   const opts = { tag: 'ab', targetRoot: root, dryRun: true, provider: 'codex' }
   const deps = { status: async () => ({ remaining: [
     { id: 'T001', run: 'codex/first@high' }, { id: 'T002' }, { id: 'T001', run: 'codex/last@high' },
-  ] }), readLimits: async () => { reads++; return { entries: [] } } }
+  ] }), readLimits: async () => { reads++; return { entries: [] } }, catalog: async () => null }
   const plan = await vibeLoop(opts, deps)
   assert.equal(reads, 1)
   assert.deepEqual(plan.routing.map(r => r.recommended), ['codex/first@high', null, 'codex/first@high'])

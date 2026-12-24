@@ -23,6 +23,16 @@ export async function archiveTask(root, id) {
   await writeFile(state, (await readFile(state, 'utf8')).split('\n').filter((line) => !line.startsWith(`| ${id} |`)).join('\n'))
   return true
 }
+// Takes the author away from the repository `root` and returns an environment in which Git finds none elsewhere
+// and does not guess one. `home` is an empty folder to make.
+export async function withoutAuthor(root, home, base = process.env) {
+  for (const key of ['user.name', 'user.email']) await git(root, 'config', '--unset', key).catch(() => {})
+  await git(root, 'config', 'user.useConfigOnly', 'true')
+  await mkdir(home, { recursive: true })
+  const env = { ...base, HOME: home, GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' }
+  for (const key of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) delete env[key]
+  return env
+}
 export async function fixture(t, count = 3) {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-v060-')))
   t.after(() => rm(temporary, { recursive: true, force: true }))

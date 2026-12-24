@@ -64,6 +64,17 @@ Do only the steps it shows as yours:
 
 Put the phone on the same private network, open the HTTPS address shown with the code and enter the code. It works once, for 10 minutes. A paired device can show a code for another one in Settings. On the server, `gusta hyper pair` prints a new code, `gusta hyper devices` lists devices and `gusta hyper devices revoke <id>` removes one.
 
+## Notifications
+
+A paired device can show a notification when a project needs you or work ends, also while the client is closed. It is off until you turn it on, on each device for itself:
+
+1. On that device, open the client over HTTPS. On a phone, install it to the home screen if you want the notification to open the installed app.
+2. In Settings, under Notifications, press **Turn on** and allow notifications when the browser asks. **Turn off** in the same place ends them for that device alone.
+
+A notification is sent when a room asks you a question or offers option buttons, when a project asks for administrator rights, when a run ends and when a turn fails. It shows the project's name and which of these happened, in the client's language on that device, never the question, the answer or other text of the project. Pressing it opens the room. A device whose client is in the foreground shows none. The lobby's notices stay the record.
+
+The message passes the push service of the browser's vendor, for Chrome Google's `fcm.googleapis.com`. It sees the device's address there, the time and the size, never the content. The server needs outbound HTTPS to it, and the control plane stays closed to the internet. dev and the external page send no notifications. Revoking a device ends them.
+
 ## Two planes
 
 The server has two planes. The control plane accepts only paired devices and reaches your phone over your private network. The preview plane is separate and serves previews only.
@@ -170,11 +181,11 @@ GUSTA then installs no proxy and creates no DNS record. Settings shows the name 
 
 ### Use it
 
-1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversation is readable (no unless you choose it) and the length: 30 minutes (the default), 1 hour, 4 hours or 8 hours. Then issue an external code.
+1. In Settings on a trusted device, choose the scope (every project or the ones you tick), whether the lobby's conversation is readable (no unless you choose it) and the time under **Ends after no use for**: 30 minutes (chosen beforehand), 1 hour, 4 hours or 8 hours. Then issue an external code.
 2. On the other device, open `https://remote.example.com` and enter the code. It has 8 digits, works once and expires after 2 minutes. Five wrong entries discard it, and a new code replaces it. The server takes at most 10 entries a minute.
-3. Both screens show the same 6-digit confirmation number, and your trusted device also shows the external device, the length and the scope. Approve within 2 minutes, only if the numbers match. If they differ or you did not ask, refuse.
+3. Both screens show the same 6-digit confirmation number, and your trusted device also shows the external device, “Ends {time} after the last use.” with the chosen time, and the scope. Approve within 2 minutes, only if the numbers match. If they differ or you did not ask, refuse.
 
-The session ends by whichever comes first: its length, 15 minutes without an action of yours, **Log out** on the external page, ending it in Settings (one or all), disconnecting the host name, or a stop or restart of the server. A page left open does not keep it alive. Work it started in a room goes on.
+A session stays open while you use it and ends the chosen time after the last use. Before that, only these close it: **Log out** on the external page, ending it in Settings (one or all), disconnecting the host name, or a stop or restart of the server. A page left open does not count as use. Settings lists each active session with its start and the same rule. Work a session started in a room goes on.
 
 ### What it allows and where it stops
 
@@ -301,6 +312,17 @@ gusta hyper
 
 휴대폰을 같은 사설망에 두고, 코드와 함께 나온 HTTPS 주소를 열어 코드를 입력합니다. 코드는 10분 동안 한 번만 쓸 수 있습니다. 연결된 기기의 설정에서 다른 기기용 코드를 낼 수 있습니다. 서버에서는 `gusta hyper pair`로 새 코드를 출력하고, `gusta hyper devices`로 기기를 보고, `gusta hyper devices revoke <id>`로 해제합니다.
 
+### 알림
+
+연결된 기기는 프로젝트가 당신을 찾거나 맡긴 일이 끝날 때, 클라이언트를 닫아 둔 상태에서도 알림을 띄울 수 있습니다. 기본은 꺼짐이며 기기마다 따로 켭니다.
+
+1. 그 기기에서 클라이언트를 HTTPS로 엽니다. 휴대폰에서 알림이 설치한 앱을 열게 하려면 홈 화면에 설치합니다.
+2. 설정의 기기 알림에서 **켜기**를 누르고 브라우저가 물으면 알림을 허용합니다. 같은 곳의 **끄기**는 그 기기의 알림만 끕니다.
+
+방이 질문하거나 선택지 버튼을 내놓을 때, 프로젝트가 관리자 권한을 요청할 때, 실행이 끝날 때, 턴이 실패할 때 알림을 보냅니다. 알림에는 프로젝트 이름과 어떤 일인지만 그 기기의 클라이언트 언어로 나오며, 질문·답변 등 프로젝트의 글은 나오지 않습니다. 누르면 그 방이 열립니다. 클라이언트가 화면에 떠 있는 기기에는 띄우지 않습니다. 기록은 로비의 알림에 남습니다.
+
+메시지는 브라우저 제조사의 푸시 서비스를 거칩니다. Chrome은 Google의 `fcm.googleapis.com`입니다. 그 서비스는 거기에 등록된 기기 주소, 시각, 크기를 보며 내용은 보지 못합니다. 서버는 그곳으로 나가는 HTTPS가 필요하고, 제어 평면은 인터넷에 열지 않습니다. dev와 외부 페이지는 알림을 보내지 않습니다. 기기를 해제하면 알림도 끝납니다.
+
 ### 두 평면
 
 서버는 두 평면으로 나뉩니다. 제어 평면은 연결한 기기만 받고 사설망을 거쳐 휴대폰에 닿습니다. 미리보기 평면은 따로 있고 미리보기만 보여 줍니다.
@@ -407,11 +429,11 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 #### 사용하기
 
-1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화 읽기(고르지 않으면 불가), 이용 시간(30분(기본)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
+1. 신뢰 기기의 설정에서 범위(모든 프로젝트 또는 고른 프로젝트), 로비 대화 읽기(고르지 않으면 불가), **사용하지 않으면 끝나는 시간**(30분(미리 선택됨)·1시간·4시간·8시간)을 정하고 외부 코드를 발급합니다.
 2. 다른 기기에서 `https://remote.example.com`을 열고 코드를 입력합니다. 코드는 8자리이고 한 번만 쓸 수 있으며 2분 뒤 만료됩니다. 다섯 번 틀리면 버려지고, 새 코드를 발급하면 이전 코드는 없어집니다. 서버는 1분에 10번까지만 입력을 받습니다.
-3. 두 화면에 같은 6자리 확인 번호가 보이고, 신뢰 기기에는 외부 기기·이용 시간·범위도 보입니다. 번호가 같을 때만 2분 안에 승인합니다. 다르거나 내가 요청하지 않았으면 거절합니다.
+3. 두 화면에 같은 6자리 확인 번호가 보이고, 신뢰 기기에는 외부 기기, 고른 시간을 넣은 “마지막 사용 후 {time}이 지나면 끝납니다.”, 범위도 보입니다. 번호가 같을 때만 2분 안에 승인합니다. 다르거나 내가 요청하지 않았으면 거절합니다.
 
-세션은 다음 중 먼저 오는 것에 끝납니다. 이용 시간, 내 조작 없이 15분, 외부 페이지의 **로그아웃**, 설정에서 종료(하나 또는 모두), 호스트 이름 연결 해제, 서버 중지나 재시작. 페이지를 열어 두기만 해서는 유지되지 않습니다. 세션이 방에서 시작한 작업은 계속됩니다.
+세션은 사용하는 동안 열려 있고, 마지막 사용 후 고른 시간이 지나면 끝납니다. 그 전에 세션을 닫는 것은 외부 페이지의 **로그아웃**, 설정에서 종료(하나 또는 모두), 호스트 이름 연결 해제, 서버 중지나 재시작뿐입니다. 페이지를 열어 두기만 한 것은 사용이 아닙니다. 설정에는 활성 세션마다 시작 시각과 같은 규칙이 보입니다. 세션이 방에서 시작한 작업은 계속됩니다.
 
 #### 할 수 있는 것과 한계
 

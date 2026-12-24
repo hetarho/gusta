@@ -35,7 +35,7 @@ for (const repaired of [true, false, 'observation']) test(`a shared gate repair 
   await git(root, 'branch', 'delivery')
   const options = { targetRoot: root, tag: 'fix01', provider: 'codex', maxUnits: 4, integrationWait: false, tasks: ['T001'] }
   const units = []
-  const deps = { preflight: async () => ({ ok: true, checks: [] }), execute: async (opt, job) => {
+  const deps = { preflight: async () => ({ ok: true, checks: [] }), catalog: async () => null, execute: async (opt, job) => {
     const id = job.brief.taskId, work = job.workspace
     units.push(id)
     await archiveTask(work, id)

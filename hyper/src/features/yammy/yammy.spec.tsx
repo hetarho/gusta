@@ -35,7 +35,9 @@ const type = (value: string) => act(async () => {
   field.dispatchEvent(new Event('input', { bubbles: true }));
 });
 const header = () => app!.host.querySelector('.conversation-heading')!;
-const button = () => header().querySelectorAll('button')[1]!;
+// The header's own buttons: the title's line also presses, and opens the model sheet (HYPER-38).
+const headerButtons = () => [...header().querySelectorAll('button:not([aria-haspopup])')] as HTMLButtonElement[];
+const button = () => headerButtons()[1]!;
 const description = () => document.getElementById(button().getAttribute('aria-describedby') ?? '')?.textContent;
 const frames = () => app!.frames() as { type: string; request?: number; text?: string }[];
 
@@ -60,7 +62,7 @@ it('has a text button before the new-conversation icon in each view of a room an
   await open({ answers: { '/api/owner/screens': { screens: [{ id: 'own', title: 'Own screen', definition: {} }] } } });
   for (const tab of ['Chat', 'Previews', 'Report']) {
     await app!.click(tab);
-    const found = [...header().querySelectorAll('button')];
+    const found = headerButtons();
     expect(found.map((entry) => entry.getAttribute('aria-label') ?? entry.textContent), tab)
       .toEqual(['Back to rooms', 'Yammy', 'New conversation']);
   }

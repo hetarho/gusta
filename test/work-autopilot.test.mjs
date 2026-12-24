@@ -26,6 +26,8 @@ const commit = async (cwd, message) => {
   await git(cwd, 'commit', '-q', '-m', message)
   return (await git(cwd, 'rev-parse', 'HEAD')).stdout.trim()
 }
+// A run with a named tool asks no tool installed on this machine; the routing tests inject a catalog.
+const unread = { catalog: async () => null }
 const taskFile = (id, ssot, base) => `# ${id} example\n> st:todo | ssot:${ssot} | base:${base} | dep:- | touches:- | lane:-\n\n## goal\nimplement ${id}\n\n## acceptance\n- [ ] result exists\n\n## impl notes\n- -\n\n## result\n`
 
 async function fixture(t) {
@@ -129,7 +131,7 @@ for (const provider of ['claude', 'codex']) test(`맡김 ${provider}: 기획 공
   const { env, log } = await fakeProvider(setup, provider)
   const landBase = (await git(setup.root, 'rev-parse', 'HEAD')).stdout.trim()
   const group = await startWork({ ...setup, name: 'auto', verify: ['node -e "0"'], push: 'trunk', allowTool: ['Bash(npm test *)'] })
-  const running = runWork({ ...setup, work: group.id, provider, env, autopilot: true, pollMs: 50, decisionWaitMs: 60000 })
+  const running = runWork({ ...setup, work: group.id, provider, env, autopilot: true, pollMs: 50, decisionWaitMs: 60000 }, unread)
   // The coordinator loop: answer the filed decision, never wait for a person.
   let decided = null
   for (let round = 0; round < 1200 && !decided; round += 1) {
@@ -265,7 +267,7 @@ for (const [provider, repaired] of [['claude', true], ['codex', true], ['codex',
     const { verify, log } = await unitCheck(setup)
     const group = await startWork({ ...setup, name: 'resubmit', verify, review: 'all' })
     const runtime = runtimeRoot(await inspectWorkspace(setup))
-    const running = runWork({ ...setup, work: group.id, provider, env, autopilot: true, pollMs: 20 })
+    const running = runWork({ ...setup, work: group.id, provider, env, autopilot: true, pollMs: 20 }, unread)
     // Handle early runner errors while inspecting the concurrent state; finally always drains it.
     running.catch(() => {})
     let failed, submitted
@@ -301,7 +303,7 @@ test('맡김: 실패한 승인 제출물과 미응답 결정이 남으면 재시
   const { verify, log } = await unitCheck(setup)
   const group = await startWork({ ...setup, name: 'stalled', verify })
   // Without the idle guard this would return decision-wait after the configured interval.
-  const result = await runWork({ ...setup, work: group.id, provider: 'codex', env, autopilot: true, pollMs: 20, decisionWaitMs: 300, maxDispatches: 3 })
+  const result = await runWork({ ...setup, work: group.id, provider: 'codex', env, autopilot: true, pollMs: 20, decisionWaitMs: 300, maxDispatches: 3 }, unread)
   assert.equal(result.outcome, 'needs-attention', JSON.stringify(result))
   assert.equal(result.dispatched, 3, 'an exhausted dispatch budget must not hide the failed integration')
   const failure = result.failures.find((entry) => entry.role === 'integration')
@@ -349,7 +351,7 @@ console.log(JSON.stringify({type:'result',is_error:false,structured_output:resul
   const env = { ...process.env, PATH: `${directory}${path.delimiter}${process.env.PATH}`, GUSTA_NO_AWAKE: '1' }
   const group = await startWork({ ...setup, name: 'auto', verify: ['node -e "0"'] })
   const runtime = runtimeRoot(await inspectWorkspace(setup))
-  const running = runWork({ ...setup, work: group.id, provider: 'claude', env, autopilot: true, pollMs: 20, timeoutMs: 3000 })
+  const running = runWork({ ...setup, work: group.id, provider: 'claude', env, autopilot: true, pollMs: 20, timeoutMs: 3000 }, unread)
   running.catch(() => {})
   // While the hung provider still runs, its dispatch record already names a log holding its output.
   let live = null
@@ -411,6 +413,21 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
   })
 })
 
+test('work run --provider: run: 없는 태스크의 워커와 리뷰어도 난이도에 맞는 모델·에포트로 돌고, run:은 적힌 대로 돈다', async (t) => {
+  const setup = await fixture(t)
+  const file = path.join(setup.root, 'spec/tasks/T002.runtime.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', 'lane:- | run:claude/sonnet@low'))
+  await commit(setup.root, 'plan T002')
+  const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
+  const group = await startWork({ ...setup, name: 'pinned', verify: ['node -e "0"'] })
+  const result = await runWork({ ...setup, work: group.id, provider: 'claude', reviewerProvider: 'codex', env, autopilot: true, pollMs: 20 }, { catalog: () => buildCatalog({ claude: LIMIT_CLAUDE, codex: LIMIT_CODEX }, ['claude', 'codex']) })
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
+  const ran = (role) => Object.fromEntries(calls.filter((call) => call.role === role).map(({ taskId, tool, model, effort }) => [taskId, [tool, model, effort]]))
+  assert.deepEqual(ran('worker'), { T001: ['claude', 'opus', 'high'], T002: ['claude', 'sonnet', 'low'] })
+  assert.deepEqual(ran('reviewer').T001, ['codex', 'sol', 'model_reasoning_effort=high'])
+})
+
 test('맡김 work run: agents 줄이 없으면 기본 정책으로 배정해 끝까지 돌고, 해석 없는 정책 문장은 경고만 한다', async (t) => {
   const setup = await fixture(t)
   const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
@@ -441,10 +458,10 @@ test('맡김 work run: 사용량 한도는 max-task-runs를 쓰지 않고 같은
   const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20, maxTaskRuns: 1 }, { catalog })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   assert.deepEqual(result.failures, [])
-  assert.deepEqual(result.limitHits.map(({ taskId, role, kind, target, route }) => [taskId, role, kind, target, route]), [['T001', 'worker', 'usage-limit', 'claude', 'claude']])
+  assert.deepEqual(result.limitHits.map(({ taskId, role, kind, target, route }) => [taskId, role, kind, target, route]), [['T001', 'worker', 'usage-limit', 'claude', 'claude/opus@high']])
   const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker' && call.taskId === 'T001')
-  // The default route is the first tool at its own setting; after the limit, Codex in a new session with the note.
-  assert.deepEqual(calls.map(({ tool, model, resume }) => [tool, model, resume]), [['claude', null, null], ['codex', null, null]])
+  // The default route is the first tool at a worker's start; after the limit, Codex at the same start in a new session with the note.
+  assert.deepEqual(calls.map(({ tool, model, resume }) => [tool, model, resume]), [['claude', 'opus', null], ['codex', 'sol', null]])
   assert.match(calls[1].note, /claude's usage-limit; your work so far is committed as [0-9a-f]{40}\. Continue from it\./)
   const runtime = runtimeRoot(await inspectWorkspace(setup))
   const limits = JSON.parse(await readFile(path.join(runtime, 'limits.json'), 'utf8'))
@@ -528,7 +545,7 @@ test('pair mode resumes an answered worker before an unrelated slow sibling fini
   }
   const control = new AbortController()
   const run = runWork({ ...setup, work: group.id, provider: 'claude', env, waitForDecisions: true,
-    pollMs: 50, decisionWaitMs: 60000, stopSignal: control.signal })
+    pollMs: 50, decisionWaitMs: 60000, stopSignal: control.signal }, unread)
   try {
     const attempt = await waitFor(a => a.taskId === 'T001' && a.status === 'blocked' && a.decision)
     await waitFor(a => a.taskId === 'T002' && a.dispatch?.status === 'running')

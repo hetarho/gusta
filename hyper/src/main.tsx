@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createTransport } from './api/transport';
 import { createStore } from './app/store';
+import { browserPush } from './features/push/push';
 import { browserSpeech } from './features/voice/speech';
 import './tailwind.css';
 
@@ -14,7 +15,7 @@ function browserStorage() {
   try { return window.localStorage; } catch { return undefined; }
 }
 
-const store = MockApp ? null : createStore(createTransport(), browserStorage());
+const store = MockApp ? null : createStore(createTransport(), browserStorage(), { push: browserPush() });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

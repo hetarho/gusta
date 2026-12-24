@@ -11,7 +11,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const endsAt = '2026-01-05T04:00:00.000Z';
 const rights = `/api/rooms/${project.id}/rights`;
 const report = `/api/rooms/${project.id}/reports/261223-a.md`;
 const previews = `/api/previews?project=${project.id}`;
@@ -21,7 +20,7 @@ type Stored = Pick<Storage, 'getItem' | 'setItem'>;
 async function openPage({ lobby = false, language = 'en', storage }: {
   lobby?: boolean; language?: string; storage?: Stored;
 } = {}) {
-  const session = { plane: 'external', state: 'active', language, lobby, minutes: 240, endsAt,
+  const session = { plane: 'external', state: 'active', language, lobby, minutes: 240,
     projects: [{ id: project.id, name: project.name }] };
   app = await mount({ storage, answers: {
     '/api/session': session,
@@ -45,8 +44,7 @@ const pressIn = (name: string) => press([...document.querySelectorAll('button')]
 
 it('lists the lobby and the rooms in scope, says what the page is and offers the log-out', async () => {
   const app = await openPage();
-  expect(text()).toContain('This is an external session. It ends at ');
-  expect(text()).toContain(new Date(endsAt).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }));
+  expect(text()).toContain('This is an external session. It ends 4 hours after the last use.');
   expect([...app.host.querySelectorAll('.room-row strong')].map((row) => row.textContent)).toEqual(['Lobby', project.name]);
   expect(app.host.querySelectorAll('button')).toHaveLength(3);
   expect(buttons()).toContain('Log out');
@@ -93,6 +91,10 @@ it('keeps a room in scope with its commands and no setting', async () => {
   await app.frame({ type: 'answer', text: 'It can be changed.', approval: { id: 'a', action: 'reply' },
     setting: { key: 'yammy-level', value: 'ux', current: 'performance', why: 'Wider.' } });
   await app.frame({ type: 'questions', questions: [{ text: 'Which one?', options: [{ label: 'The first' }] }] });
+  // The line under the title is plain text without a model (HYPER-38, HYPER-32).
+  const line = app.host.querySelector('.conversation-heading p')!;
+  expect(line.textContent).toBe('Idle');
+  expect(line.querySelector('button')).toBeNull();
   for (const name of ['Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
     'Chat', 'Previews', 'Report']) expect(buttons(), name).toContain(name);
   expect(app.host.querySelector('textarea')).not.toBeNull();

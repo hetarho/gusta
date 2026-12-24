@@ -189,7 +189,7 @@ test('a unit that parks its task leaves the run for the owner, never done', asyn
 test('a CI failure at the close queues its repair and ends run; the command reruns inside the same budget and ends done', async (t) => {
   const { root } = await fixture(t, 1)
   let units = 0, ci = 0
-  const deps = { prepareWorkspace: unitWorkspace, preflight: passed, execute: async (options, job) => { units++; return complete(root, job.brief.taskId) },
+  const deps = { prepareWorkspace: unitWorkspace, preflight: passed, catalog: async () => null, execute: async (options, job) => { units++; return complete(root, job.brief.taskId) },
     integration: async () => { const head = await git(root, 'rev-parse', 'HEAD'); return { ok: true, verified: true, landed: head, pushed: head, target: 'main', gate: { candidate: head, base: head } } },
     ci: async () => ++ci === 1 ? { ok: false, outcome: 'failure', runUrl: 'https://example.test/run/1', jobs: [{ name: 'unit', conclusion: 'failure' }] } : { ok: true, outcome: 'success' } }
   const first = await realLoop(opts(root, { maxHours: 4 }), deps)
@@ -213,7 +213,7 @@ test('a request that is planned is not planned again: the rerun line names its t
     await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan request')
     return { exitCode: 0, result: { kind: 'planning', id: '-', outcome: 'completed', pushed: false, next: '' } }
   }
-  const first = await realLoop(opts(root, { requestFile: request, maxHours: 4 }), { prepareWorkspace: unitWorkspace, preflight: passed,
+  const first = await realLoop(opts(root, { requestFile: request, maxHours: 4 }), { prepareWorkspace: unitWorkspace, preflight: passed, catalog: async () => null,
     execute: async (options, job) => job.recovery?.reason === 'request' ? plan() : complete(root, job.brief.taskId),
     integration: async () => { const head = await git(root, 'rev-parse', 'HEAD'); return { ok: true, verified: true, landed: head, pushed: head, target: 'main', gate: { candidate: head, base: head } } },
     ci: async () => ++ci === 1 ? { ok: false, outcome: 'failure', jobs: [] } : { ok: true, outcome: 'success' } })
@@ -225,7 +225,7 @@ test('a request that is planned is not planned again: the rerun line names its t
 test('dry-run gives the exact CLI launch line, preserving scope, repeated options and quoting', async (t) => {
   const { root } = await fixture(t, 2)
   const plan = await realLoop(opts(root, { tasks: ['T001', 'T002'], dryRun: true, json: true, detach: true, maxHours: 3, verify: ['npm test', 'npm run lint'], pushEachUnit: false }), {
-    prepareWorkspace: () => assert.fail('no workspace'), execute: () => assert.fail('no unit'),
+    prepareWorkspace: () => assert.fail('no workspace'), execute: () => assert.fail('no unit'), catalog: async () => null,
   })
   assert.deepEqual(plan.launch, { command: `vibe loop --tag rc01 --json --target ${root} --provider codex --max-units 6 --max-hours 3 --tasks T001,T002 --verify 'npm test' --verify 'npm run lint' --no-push-each-unit`, wait: LAUNCH_WAIT })
 })

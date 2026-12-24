@@ -42,6 +42,11 @@ async function planTip(context) {
   const { plan } = context
   return await branchTip(context, plan) ?? fail(`기획 브랜치 ${plan}이 없습니다. spec/SETTINGS.md plan에 기획 정본 브랜치를 적거나 -로 두세요(/gusta config).`)
 }
+// The plan branch as this clone last saw it, asking no remote.
+async function knownTip({ root, remote, plan, workspace }) {
+  for (const ref of [remote && `refs/remotes/${remote}/${plan}`, `refs/heads/${plan}`]) if (ref && await exists(root, ref)) return { commit: await sha(root, ref), label: plan }
+  return { commit: workspace.git.head, label: null }
+}
 
 // Never touches the working tree; STATE merges by section and a done task stays done, like every other merge.
 const mergeTrees = (context, base, ours, theirs) => mergeTree(context.root, context.runtime, ours, theirs, { base })
@@ -274,12 +279,13 @@ async function publishPlan(context, commits) {
 // not) and any outstanding reservation knows. A reservation is a create-only ref
 // refs/gusta/task-ids/T### (a tiny commit naming the tag): created atomically here and, with a
 // remote and coord-push, pushed create-only too — of two devices exactly one gets a number.
-// prune drops the refs once the plan branch has those tasks.
+// prune drops the refs once the plan branch has those tasks. offline: the remote is not asked — the
+// number is unique in this clone only.
 export const RESERVATION_PREFIX = 'refs/gusta/task-ids/'
 const idNumber = (name) => Number(name.match(/^T(\d+)/)?.[1] ?? NaN)
 export async function reserveTaskIds(options = {}) {
   const context = await planContext(options)
-  const { root, remote } = context
+  const { root } = context, remote = options.offline ? null : context.remote
   const count = Number(options.count ?? 1)
   if (!Number.isSafeInteger(count) || count < 1 || count > 50) fail('--count에는 1~50이 필요합니다.')
   if (!/^[A-Za-z0-9]{2,8}$/.test(options.tag ?? '')) fail('--tag에는 영숫자 2-8자의 세션 tag가 필요합니다.')
@@ -289,7 +295,7 @@ export async function reserveTaskIds(options = {}) {
     .split('\n').map((line) => line.split('\t')[1]).filter(Boolean)
   const width = (ids) => Math.max(3, ...ids.map((id) => String(id).length))
   for (let attempt = 0; attempt < 5; attempt++) {
-    const tip = !context.plan ? { commit: context.workspace.git.head, label: null } : await planTip(context)
+    const tip = !context.plan ? { commit: context.workspace.git.head, label: null } : options.offline ? await knownTip(context) : await planTip(context)
     const used = []
     const names = (await git(root, ['ls-tree', '-r', '--name-only', tip.commit, '--', 'spec/tasks'])).split('\n').map((file) => path.basename(file))
     used.push(...names.map(idNumber))

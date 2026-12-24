@@ -41,15 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
-| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
-| T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
-| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
-| T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
-| T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
-| T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
-| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
 | T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
 | T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
@@ -61,12 +52,8 @@ gusta-registered: true
 | T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
-| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 T218 T219 | todo |
 | T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
-| T207 | End an external session only after its chosen idle time | HYPER ARCH | - | todo |
-| T208 | Report the last use from the external page and show the idle rule | HYPER ARCH | T207 | todo |
-| T209 | Name the idle time in the external access settings and the guide | HYPER | T207 T208 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 
 ## work
@@ -83,4 +70,6 @@ gusta-registered: true
 ## next
 - gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
-- gusta-implement-task T207
+- gusta-implement-task T190
+- gusta-implement-task T184
+- gusta-implement-task T179 T182
