@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "tag": "exidle",
+  "branch": "gusta-session-start-exidle-96ec2622",
+  "host": "hq-dev1-pve2-vm2",
+  "report": "spec/reports/261224-exidle.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T207",
+    "T208",
+    "T209"
+  ],
+  "request": {
+    "digest": "f423b51595c9d78f",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
