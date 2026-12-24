@@ -229,6 +229,9 @@ gusta-kind: sessions
 | T174 | chatux | gusta-session-start-chatux-648df014 | 1180b4259f3e | 2026-12-24T03:54Z |
 
 ## log
+- 261224 fix release: deploy only the VPS guide and website, keeping the current npm version
+- 261224 release: prepare 0.25.6 for the fresh VPS guide and site
+- 261224 fix hyper: start both setup guides and site instructions from a fresh Ubuntu VPS before npm
 - 261224 T174 done
 - 261224 T173 done
 - 261224 T172 done
@@ -246,6 +249,3 @@ gusta-kind: sessions
 - 261224 T160 done
 - 261224 T159 done
 - 261224 T158 done
-- 261224 T157 done
-- 261224 T165 done
-- 261224 T164 done
