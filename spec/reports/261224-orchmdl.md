@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-orchmdl
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T05:57:02.030Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T05:57:02.030Z | to:2026-12-24T08:08:39.829Z | push:-
 
 ## done
 - planning T184 T185 T186 T187 T188 T200: completed · claude (551bf44ee97f)
@@ -241,6 +241,10 @@ gusta-kind: report
 - review T217 (unit 14): changes_requested by codex, 2 findings → parked
 - phase gate 3 5d2c41e9: pass (-)
 - review T200 (unit 15): approved by codex/gpt-6.1-terra@high, 1 findings
+- time: 2h12m — planning 10m/1 (model 10m, task checks 0m), implementation 1h36m/14 (model 1h29m, task checks 7m), gate 0m, CI 0m, host 25m, phase gates 21m/3 (beside units); slowest T211 18m; input 30.3M tokens, cache read 93%
+- task checks: 19 runs, 7m
 
 ## next
-- continue remaining work
+- loop stopped: scope-blocked
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-orchmdl-b71e0fbd at b045bbe7a08eada7185075eb29f0086fa51c4b69
