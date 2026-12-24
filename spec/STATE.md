@@ -82,7 +82,6 @@ gusta-registered: true
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
-| T279 | Fix review findings of T277 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -96,7 +95,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T279
 - gusta-implement-task T278
 - gusta-implement-task T201 T205
 - gusta-implement-task T250
