@@ -8,6 +8,7 @@ gusta-kind: report
 - task T205: completed · claude/opus@medium (a3a70f72477c)
 - task T201: completed · claude/opus@medium (0f3b8ffdec36)
 - task T202: completed · claude/sonnet@high (6ee5ae475962)
+- task T203: completed · claude/opus@medium (52026ab1d1af)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -214,6 +215,7 @@ gusta-kind: report
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
 - review T201 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T210
 - review T202 (unit 3): approved by codex/gpt-6.1-terra@high
+- review T203 (unit 4): changes_requested by codex/gpt-6.1-terra@max, 3 findings → T211
 
 ## next
 - continue remaining work
