@@ -53,7 +53,6 @@ gusta-registered: true
 | T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
 | T318 | Remove the cohort path from finish | ARCH | T317 | todo |
 | T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
-| T328 | Show Progress in a room instead of Report | HYPER | T326 T327 T324 T265 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
