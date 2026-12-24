@@ -198,6 +198,7 @@ gusta-kind: sessions
 | T147 | upgfix | gusta-session-start-upgfix-d4d41d0a | d4f97544d0ae | 2026-12-24T00:03Z |
 
 ## log
+- 261224 warning: todo T146-T148 (base HYPER@13 ARCH@19) cite HYPER-17, whose r14 change only adds the external host name to the fixed commands; their behaviour is unchanged
 - 261224 gusta-update-ssot HYPER r14 (HYPER-5✎ HYPER-17✎ HYPER-18✎ HYPER-30+ HYPER-31+ HYPER-32+ HYPER-33+) ARCH r20 (ARCH-1✎ ARCH-21✎ ARCH-22+) external access
 - 261224 sketch site-start-places start
 - 261224 T147 done
@@ -217,4 +218,3 @@ gusta-kind: sessions
 - 261223 gusta-create-task HYPER r10..r11 T141 T142 T143 T144
 - 261223 gusta-update-ssot HYPER start
 - 261223 gusta-update-ssot HYPER start
-- 261223 T136 done
