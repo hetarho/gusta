@@ -25,8 +25,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 26 | 26 | - | 0 |
-| HYPER | 19 | 19 | - | 1 |
+| ARCH | 27 | 27 | - | 0 |
+| HYPER | 20 | 20 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -46,11 +46,43 @@ gusta-registered: true
 | T203 | Land a verified candidate over planning commits | ARCH | T201 | todo |
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
-| T206 | State the new landing and waiting rules in the guides | ARCH | T204 T205 | todo |
+| T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T227 | Fix review findings of T191 | ARCH | - | todo |
 | T228 | Fix review findings of T193 | ARCH | - | todo |
 | T229 | Fix phase 1 gate failure | ARCH | - | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
+| T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
+| T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
+| T252 | Add the conversations of the lobby and the rooms to the server contract | ARCH HYPER | T250 | todo |
+| T253 | Run the conversations of the lobby side by side | ARCH HYPER | T251 T252 | todo |
+| T254 | Run the conversations of a room side by side | ARCH HYPER | T253 | todo |
+| T255 | Give every further conversation of a room a workspace of its own | ARCH HYPER | T254 | todo |
+| T256 | Send the question of a work run to the conversation that started it | ARCH HYPER | T255 | todo |
+| T269 | Send an account event to the conversation it came from | ARCH HYPER | T256 | todo |
+| T257 | Show a rights request in its conversation and keep the external mark strict | ARCH HYPER | T256 | todo |
+| T258 | Name the conversation in notices and notifications | HYPER | T257 | todo |
+| T259 | Let an external session read and command the conversations in its scope | ARCH HYPER | T258 | todo |
+| T260 | Check the first start on the files of the earlier version and describe the conversations | HYPER | T259 T269 | todo |
+| T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | todo |
+| T262 | Show the open conversations as tabs in the lobby and in rooms | HYPER | T261 | todo |
+| T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
+| T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
+| T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
+| T236 | Open sessions from an integration branch | ARCH | T204 T220 | todo |
+| T237 | Keep other commands off the integration branch | ARCH | T236 | todo |
+| T239 | Merge each finished task into the integration branch | ARCH | T236 | todo |
+| T240 | Remove the full checks between tasks | ARCH | T239 | todo |
+| T241 | Decide in the shared record which session is last | ARCH | T237 T239 | todo |
+| T242 | End a session after its last merge and let the last one close | ARCH | T241 | todo |
+| T243 | Repair in the closing until the check passes | ARCH | T242 | todo |
+| T244 | Take over a closing and show work that nobody closes | ARCH | T242 | todo |
+| T245 | Let a missing observation hold the landing and no session | ARCH | T244 | todo |
+| T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | todo |
+| T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
+| T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
+| T249 | Let a work group join as one session | ARCH | T242 | todo |
+| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
+| T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -68,3 +100,4 @@ gusta-registered: true
 - gusta-implement-task T228
 - gusta-implement-task T227
 - gusta-implement-task T201 T205
+- gusta-implement-task T250
