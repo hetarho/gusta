@@ -210,7 +210,8 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   const ends = (await until(event => event.stream === `room:${old.app}` && event.data?.type === 'answer' && event.data.cut)).data
   assert.equal(ends.error, true)
 
-  assert.deepEqual(await get(`/api/lobby/model`), modelState('claude', 'opus', ['opus', 'sonnet']))
+  assert.deepEqual(await get(`/api/lobby/model`), { ...modelState('claude', 'opus', ['opus', 'sonnet']),
+    tools: [{ tool: 'claude', available: true, reason: null }, ...['codex', 'agy'].map(tool => ({ tool, available: false, reason: 'not-installed' }))] })
   assert.deepEqual(await get(`/api/rooms/${old.app}/model`), modelState('claude', 'sonnet', ['opus', 'sonnet']))
   const rights = await get(`/api/rooms/${old.app}/rights`)
   assert.deepEqual([rights.external, rights.always], [true, ['network-port']])

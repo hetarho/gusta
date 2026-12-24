@@ -11,9 +11,10 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
-import { modelChoices } from './hyper-models.mjs'
+import { modelChoices, MODELS } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
+import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -90,6 +91,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       startedAt: undefined, used: null,
       // The route of the last turn, null when no tool could run, and a route that is being worked out before a turn.
       current: null, routing: null,
+      // The tool the owner had chosen as the turn started, null for automatic, and the one that `current` was found for.
+      picked: null, currentFor: null,
       // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
       began: null, attached: false,
       // Tells the caller of `administer` how the turn it started ended.
@@ -139,18 +142,64 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       talk.owned = false
     }
     if (['ready', 'start', 'answer', 'fatal'].includes(frame.type)) settle(talk)
+    if (frame.failure?.kind === 'auth') listed = null
     // The lobby belongs to no project.
     if (frame.failure?.kind === 'auth') journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: null } })
   }
   let setupRead, checkSignIn = false
   const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))
+  // What the tools last said of themselves, for the owner's choice. Callers at the same time share one read.
+  let listed = null, listing = null
+  const listTools = () => listing ??= (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null })
+    .then(catalog => {
+      listed = { catalog, at: clock() }
+      return catalog
+    }).finally(() => { listing = null })
+  // Every tool and whether the lobby can run it, a ToolState of the contract each (HYPER-38).
+  async function toolStates() {
+    const kept = listed && clock() - listed.at < MODELS.keepMs ? listed.catalog : null
+    const [{ settings }, { tools }] = await Promise.all([readSettings({ root }), kept ?? listTools().catch(() => ({ tools: [] }))])
+    const policy = policyFromSettings(settings), entries = accounts()
+    async function reasonOf(tool) {
+      const known = tools.find(entry => entry.tool === tool)
+      const labels = [DEFAULT_ACCOUNT, ...entries.filter(entry => entry.tool === tool).map(({ label }) => label)]
+        .filter(label => !policy.excludedAccounts?.includes(accountKey(tool, label)))
+      const allowed = policy.tools.includes(tool) && labels.length > 0
+      if (known?.installed) {
+        if (!allowed) return 'not-allowed'
+        const profiles = known.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: known.loggedIn }]
+        if (profiles.some(({ label, loggedIn }) => labels.includes(label) && loggedIn !== false)) return null
+      }
+      // The owner can have installed it or signed in since. Only this tool is asked.
+      if (allowed) {
+        const signedIn = await Promise.all(labels.map(label => signIn(tool, label, { env: cleaned, cwd: root }).catch(() => null)))
+        if (signedIn.includes(true)) return null
+      }
+      return known?.installed ? 'signed-out' : 'not-installed'
+    }
+    return Promise.all(AGENT_TOOLS.map(async tool => {
+      const reason = await reasonOf(tool)
+      return { tool, available: !reason, reason }
+    }))
+  }
+  // The owner's tool is never left for another one, so its turn ends here with the reason.
+  async function refuseChosen(tool) {
+    listed = null
+    const { reason } = (await toolStates()).find(entry => entry.tool === tool)
+    const t = translator(await readUiLanguage())
+    refuse(409, {
+      'not-installed': t(`The chosen tool ${tool} is not installed on the server.`, `고른 도구 ${tool}: 서버에 설치되어 있지 않습니다.`),
+      'signed-out': t(`The chosen tool ${tool} is not signed in. Sign in again or choose another tool.`, `고른 도구 ${tool}: 로그인되어 있지 않습니다. 다시 로그인하거나 다른 도구를 고르세요.`),
+      'not-allowed': t(`The agents policy does not allow the chosen tool ${tool}.`, `고른 도구 ${tool}: agents 정책이 허용하지 않습니다.`),
+    }[reason] ?? t(`The chosen tool ${tool} cannot run here now.`, `고른 도구 ${tool}: 지금 여기에서 쓸 수 없습니다.`))
+  }
   const ownerModels = modelChoices({
-    file: path.join(lobbyDirectory(env), 'models.json'), clock,
-    catalog: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null }),
+    file: path.join(lobbyDirectory(env), 'models.json'), clock, catalog: listTools, tools: toolStates,
     announce: (key, now) => { if (!disposed) journal.append(STREAM, 'model', now, key.slice(STREAM.length + 1)) },
   })
   // `models`: the owner's choices as the turn started. A limit of one's family counts against its tool.
-  async function select(failed, models) {
+  // `chosen`: the tool the owner chose, null for automatic. No other tool then runs.
+  async function select(failed, models, chosen) {
     const env = cleaned
     const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps })])
     const now = clock()
@@ -158,28 +207,46 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const entries = accounts()
     const held = activeLimits(limits, now)
     if (failed) checkSignIn = true
+    if (chosen && !policy.tools.includes(chosen)) await refuseChosen(chosen)
     if (entries.length || policy.excludedAccounts?.length || held.length || checkSignIn) {
-      const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
+      const tools = chosen ? [chosen] : [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
       const scopedPolicy = { ...policy, tools }
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
       let limited = null
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
         const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, models, blocked: [...blocks, ...signedOut] }).chosen
-        const chosen = pick(blocked)
+        const picked = pick(blocked)
         // First a tool that a limit holds for some models only: the owner can go on with another of them.
-        limited = chosen ? null : pick(blocked.filter(({ family }) => !family)) ?? pick([])
-        return chosen
+        limited = picked ? null : pick(blocked.filter(({ family }) => !family)) ?? pick([])
+        return picked
       })
       if (!route && limited) {
         const allowed = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
         const until = limitTimes(allowed, now), t = translator(await readUiLanguage())
-        refuse(409, t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
+        refuse(409, chosen
+          ? t(`Every account of the chosen tool ${chosen} is at its usage limit until ${until}.`, `고른 도구 ${chosen}: 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`)
+          : t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
           { resetAt: new Date(earliestReset(allowed)).toISOString() }, limited)
       }
-      if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
+      if (!route && chosen) await refuseChosen(chosen)
+      if (!route) {
+        listed = null
+        refuse(409, 'No signed-in account is available under the agents policy.')
+      }
       return { route }
     }
-    const choices = await (setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error }))
+    const kept = setupRead
+    const readTools = () => setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error })
+    if (chosen) {
+      const canRun = async () => (await readTools()).tools.some(entry => entry.tool === chosen && entry.available)
+      if (!await canRun()) {
+        // The owner can have signed in since the kept answer.
+        setupRead = null
+        if (!kept || !await canRun()) await refuseChosen(chosen)
+      }
+      return { route: { tool: chosen } }
+    }
+    const choices = await readTools()
     const tools = choices.tools.map(entry => {
       const percent = usageShare(limits, entry.tool, now)
       return { ...entry, usage: percent === null ? null : { percent } }
@@ -191,38 +258,53 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: allowed }) }, unready }
   }
   // The route a turn would take now. `unready`: no tool can run, and a turn on this route lets the tool say why.
-  const nextRoute = talk => talk.routing ??= ownerModels.turn(talk.key).then(models => select(undefined, models))
-    .finally(() => { talk.routing = null })
+  function nextRoute(talk, chosen = ownerModels.chosen(talk.key)) {
+    if (talk.routing?.chosen !== chosen) {
+      const routing = talk.routing = { chosen, route: ownerModels.turn(talk.key).then(models => select(undefined, models, chosen))
+        .finally(() => { if (talk.routing === routing) talk.routing = null }) }
+    }
+    return talk.routing.route
+  }
   // A usage limit leaves the tool in place: it can hold for one model only, and the owner then chooses another (HYPER-38).
-  const usableRoute = talk => nextRoute(talk).then(({ route, unready }) => unready ? null : route, error => {
+  const usableRoute = (talk, chosen) => nextRoute(talk, chosen).then(({ route, unready }) => unready ? null : route, error => {
     if (error.statusCode) return error.route ?? null
     throw error
   })
-  const toolNow = talk => ({ known: () => talk.current?.tool, find: async () => (await usableRoute(talk))?.tool ?? null })
+  // The route of the last turn says nothing about the next one once the owner chose another tool or automatic.
+  const currentRoute = talk => talk.currentFor === ownerModels.chosen(talk.key) ? talk.current : null
+  // Both are asked for automatic only: a chosen tool comes before them.
+  const toolNow = talk => ({ known: () => talk.currentFor === null ? talk.current?.tool : undefined,
+    find: async () => (await usableRoute(talk, null))?.tool ?? null })
   function runsOn(talk, route) {
-    talk.current = route
-    ownerModels.ran(talk.key, route?.tool ?? null)
+    Object.assign(talk, { current: route, currentFor: talk.picked })
+    // With another choice since the turn started, the devices already know the tool of the next turn.
+    if (talk.picked === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, route?.tool ?? null)
   }
   // The owner can sign out of the tool outside a turn. What was read while it was signed in then no longer counts.
   // Only this tool is asked: reading every tool again takes seconds.
   async function checkSignedIn(talk) {
     if (talk.working) return
-    const before = talk.current, route = before ?? await usableRoute(talk)
+    const before = currentRoute(talk), route = before ?? await usableRoute(talk)
     if (!route) return
     const signedIn = await signIn(route.tool, route.account ?? DEFAULT_ACCOUNT, { env: cleaned, cwd: root }).catch(() => null)
     if (signedIn !== false) return
-    setupRead = talk.routing = null
+    setupRead = talk.routing = listed = null
     chooseAccount.outdate()
     // A turn can have taken another route meanwhile.
-    if (talk.current === before) talk.current = null
+    if (currentRoute(talk) === before) talk.current = null
   }
   async function open(talk) {
     const [{ route }, skill, language] = await Promise.all([nextRoute(talk),
       readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), saved])
     const opened = await openChat({ targetRoot: root, env: { ...cleaned, [CONVERSATION_ENV]: talk.id }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
-      provider: route.tool, account: route.account, modelChoice: () => ownerModels.turn(talk.key),
+      provider: route.tool, account: route.account,
+      // Called as a turn starts, before its route: a later choice is for the next turn (HYPER-38).
+      modelChoice() {
+        talk.picked = ownerModels.chosen(talk.key)
+        return ownerModels.turn(talk.key)
+      },
       async selectRoute(failed, models) {
-        const { route, unready } = await select(failed, models).catch(error => {
+        const { route, unready } = await select(failed, models, talk.picked).catch(error => {
           if (error.statusCode) runsOn(talk, error.route ?? null)
           throw error
         })
@@ -272,7 +354,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       talk.owned = true
       forward(talk, frame).then(() => { talk.owned = false })
     },
-    // The model the owner chose for the administrator in a conversation (HYPER-38): { tool, model, models }.
+    // The tool and the model the owner chose for the administrator in a conversation (HYPER-38): a ModelState.
     async model(conversation) {
       const talk = await target(conversation)
       await checkSignedIn(talk)
