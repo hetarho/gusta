@@ -596,8 +596,8 @@
       "branch": "gusta-session-start-hyuiend-5c876fd1",
       "head": "3b310f19f18e9d64287c15fc9e55cae597fa4eaf",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-24T09:17:25.200Z",
+      "status": "working",
+      "at": "2026-12-24T09:17:55.201Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
