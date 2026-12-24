@@ -158,6 +158,22 @@ test('a run that ends in the middle of a task lands what it finished before, and
   assert.equal(result.objectiveComplete, false)
 })
 
+test('what a run merged before it ended inside a task never lands without the observation that work requires', async (t) => {
+  const { root } = await project(t, 2), land = await remoteHead(root, 'delivery')
+  const look = { id: 'T001-look', scenario: 'Open the view', steps: ['Open the candidate'], expected: 'It renders', status: 'not-run', reason: 'Needs a host', stage: 'integration', required: true, owner: 'human' }
+  const result = await vibeLoop({ targetRoot: root, tag: 'half0002', provider: 'codex', maxUnits: 2 }, { ...base, execute: async (options, job) => {
+    const id = job.brief.taskId, source = options.targetRoot
+    if (id === 'T001') { const done = await complete(options, job); return { ...done, result: { ...done.result, agentChecks: [look] } } }
+    await vibeTask({ targetRoot: source, tag: options.tag, task: id, step: 'start' })
+    await writeFile(path.join(source, 'half.txt'), 'half'); await git(source, 'add', '.'); await git(source, 'commit', '-qm', `${id} half`)
+    return { exitCode: 0, result: { kind: 'task', id, outcome: 'continue', pushed: false, next: 'the rest' } }
+  } })
+  assert.equal(result.error, null)
+  assert.deepEqual([result.integration.reason, result.integration.gate?.agentChecks.map(({ id }) => id), await remoteHead(root, 'delivery')], ['waiting-agent', ['T001-look'], land], JSON.stringify(result.integration))
+  const waived = await vibeIntegration({ targetRoot: root, step: 'approve', token: result.integration.gate.token, waive: ['T001-look'] })
+  assert.deepEqual([waived.ok, await git(root, 'show', `${await remoteHead(root, 'delivery')}:T001.txt`)], [true, 'done'], JSON.stringify(waived))
+})
+
 test('the last session closes the work of others also when it did nothing itself', async (t) => {
   const { root } = await project(t, 1)
   const idle = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'idle0001' }), peer = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'peer0003' })

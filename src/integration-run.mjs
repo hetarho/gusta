@@ -296,7 +296,7 @@ async function endSession(context, store, options, deadline, submitted, injected
     ? { ...value, cause: 'push-disabled', nextAction: 'SETTINGS coord-push is false, so the remote cannot show every live session: set it to true, then finish again.' } : value
   let ended = {}, merge = null, held = null
   if (session) {
-    merge = await mergeIntegration({ ...options, targetRoot: context.root }, injected)
+    merge = await mergeIntegration({ ...options, targetRoot: context.root, ends: true }, injected)
     if (merge.reason !== 'secret-leak') submitted(await publishSessionBranch(context))
     if (!merge.ok) {
       const unit = merge.held?.reason === 'unit-observation'
@@ -610,6 +610,15 @@ export async function mergeIntegration(options = {}, injected = {}) {
   }
   const result = await mergeSession(context, { hold, takeIn: () => syncLand({ ...options, create: true }, injected), advance: (name, commit) => advanceBranch(context, name, commit),
     check: async (commit) => { const { lint, close } = await specErrors(root, commit); return [...lint, ...close] } }, injected)
+  // ends: endMerged records this head and its checks at once. Without coord-push no closing takes this branch.
+  if (result.ok && result.merged && !options.ends && (!context.remote || context.branches.coordPush)) {
+    const store = await openIntegration(context, injected.store), agentChecks = validateAgentAcceptance(options.agentChecks ?? [])
+    const record = () => openClosing(context, store, injected.store).recordMerged({ tag: options.tag, head: result.merged, agentChecks })
+    let recorded = await record()
+    if (recorded.ok && recorded.value.absent && agentChecks.length) recorded = (await store.register({ tag: options.tag })).ok ? await record() : recorded
+    // The work is merged, its checks are not on record: merging again writes them.
+    if (!recorded.ok) return { schemaVersion: 1, ...result, ok: false, waiting: true, reason: recorded.reason, ...(recorded.error ? { error: recorded.error } : {}) }
+  }
   return { schemaVersion: 1, ...result, ...(MERGE_NEXT[result.reason] ? { nextAction: MERGE_NEXT[result.reason](result) } : {}) }
 }
 // What the session does about a merge that waits.

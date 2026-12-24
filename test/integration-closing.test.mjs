@@ -174,6 +174,25 @@ test('closeNow closes what is merged and leaves the sessions that work as they a
   assert.deepEqual((await one.closing.closeNow({ tag: 'one' })).value, { nothing: true })
 })
 
+test('a session that went on after its merge is in the closing with the head, observations and commands of that merge', async (t) => {
+  const { a, b } = await project(t), required = { ...CHECK, required: true }
+  const one = await session(a, 'one'), two = await session(b, 'two')
+  const merged = await merge(b, 'two.txt')
+  await two.store.register({ tag: 'two', verificationCommands: ['node --version'] })
+  assert.equal((await two.closing.recordMerged({ tag: 'two', head: merged, agentChecks: [required] })).ok, true)
+  const next = await commit(b, 'next.txt')
+  await two.store.register({ tag: 'two' })
+  await one.store.register({ tag: 'one' })
+  const { gate } = (await one.closing.closeNow({ tag: 'one' })).value, member = gate.cohort.find(({ tag }) => tag === 'two')
+  assert.deepEqual([member.head, member.agentChecks.map(({ id }) => id), member.verificationCommands], [merged, ['flow'], ['node --version']])
+  await land(one, gate)
+  const after = (await participants(one))[two.id]
+  assert.deepEqual([after.status, after.head], ['working', next])
+  // Land holds that merge now, so the next closing does not ask for its observation again.
+  await merge(a, 'one.txt')
+  assert.deepEqual((await one.closing.closeNow({ tag: 'one' })).value.gate.cohort.map(({ tag }) => tag), ['one'])
+})
+
 test('the session that closes stays ended, and a claim whose answer was lost is given again', async (t) => {
   const { a } = await project(t)
   let lose = false

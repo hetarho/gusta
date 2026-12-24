@@ -50,9 +50,28 @@ export function openClosing(context, store, injected = {}) {
     if (state.planning?.phase === 'publishing') return wait('planning-in-progress', { planning: state.planning })
     if (await heldBy(tip, [base, upstream])) return { nothing: true }
     const cohort = []
-    for (const entry of await sessions(state, merged)) if (!['landed', 'withdrawn'].includes(entry.status) && await heldBy(entry.head, [tip, base, upstream])) cohort.push(entry)
+    for (const entry of await sessions(state, merged)) {
+      if (['landed', 'withdrawn'].includes(entry.status)) continue
+      if (await heldBy(entry.head, [tip, base, upstream])) cohort.push(entry)
+      // It went on after its last merge: what it merged is in the candidate, with the checks of that work.
+      else if (entry.merged && await heldBy(entry.merged.head, [tip]) && !await heldBy(entry.merged.head, [base, upstream])) cohort.push({ ...entry, ...entry.merged })
+    }
     state.gate = newGate({ token: (injected.uuid ?? randomUUID)(), owner: tag, ownerId: id, agentExpiry: store.agentExpiry, via: branches.via === 'pr' ? 'pr' : 'merge', land, base, ...(upstream ? { upstream } : {}), closing: { branch, tip }, cohort, at: at.now, deadline })
     return { gate: state.gate }
+  }
+
+  // A session that goes on merged this head. Its record names the head with the observations and commands
+  // of the work up to there, because its own head moves on and a closing may take the merged work before
+  // the session ends (finish --now, a run cut off or ended inside a task).
+  async function recordMerged({ tag, head, agentChecks = [] }) {
+    const id = await store.participantId(tag)
+    return store.transaction((state) => {
+      const entry = state.participants[id]
+      if (!entry) return { absent: true }
+      const checks = [...(entry.agentChecks ?? []).filter((known) => !agentChecks.some((check) => check.id === known.id)), ...agentChecks], commands = entry.verificationCommands ?? []
+      if (checks.length || commands.length || entry.merged) entry.merged = { head, agentChecks: checks, verificationCommands: commands }
+      return { id }
+    })
   }
 
   // This session merged its head and ends. The value is { id, working } with the sessions that still
@@ -95,7 +114,7 @@ export function openClosing(context, store, injected = {}) {
     })
   }
 
-  return { endMerged, closeNow }
+  return { recordMerged, endMerged, closeNow }
 }
 
 // After a landing the integration branch takes the landed commit in: a version bump, a repair and planning
