@@ -11,7 +11,7 @@ gusta-kind: sessions
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:30Z | T211 | gusta-session-start-orchmdl-b71e0fbd | 998a505a2989 | 16bf53420d944c0b85f876f1 |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:20Z | T201 | gusta-session-start-hyui-997f0843 | 21ea1b1f1f45 | b85ac88296c521a51610dc11 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:22Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
-| pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:30Z | T181 | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | bbb5aae87a3219fd98019aec |
+| pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:31Z | - | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | bbb5aae87a3219fd98019aec |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -238,6 +238,7 @@ gusta-kind: sessions
 - 261224 decided T184: T184: 완료기준 밖 테스트 vibe-loop-limits·work-autopilot도 run: 없는 단위가 도구 기본 설정으로 돈다고 기대함 → 선택: 조합 이름만 새 기본값으로 고침(한도 흐름 기대는 그대로). 대안: 그 테스트의 태스크에 run:을 넣는다. 이유: 이번 결정이 바꾸는 같은 종류의 기대다. 함께 정함: --provider로 지정한 도구는 한도·로그인 기록과 상관없이 전처럼 돌고 모델·에포트만 채운다.
 - 261224 suggest ARCH-15: ARCH-15 후속: 기본 정책에서 vibe loop --provider와 work run 도구 고정은 카탈로그를 읽지 않아 run: 없는 단위가 아직 도구 기본 설정으로 돈다(src/vibe-loop.mjs·src/work-runner.mjs의 loadCatalog). docs/autopilot.md와 src/vibe-cli.mjs 도움말의 옛 기본값 설명도 고쳐야 한다. 추천: 태스크 하나로 묶어 고친다.
 - 261224 decided T201: 병합 기준점에 이미 보관된 태스크가 한쪽에만 열려 있으면 어떻게 할까? 추천안: Git 병합 결과를 그대로 둔다. 대안: 항상 보관본으로 되돌린다. 이유: 아직 land에 반영되지 않은 완료가 기획 발행만으로 land에서 완료로 바뀌는 것을 막는다.
+- 261224 decided T181: 반영 뒤 Android 확인이 done을 막는다 → 완료기준을 소유자 post-land 인계로 고쳐 씀, 확인은 미실행: 설치한 클라이언트를 닫은 Android 휴대폰에서 방의 질문이 알림을 띄우고 누르면 그 방이 열리는지 본다 (대안: parked로 남김). 이유: 이 세션은 실기기를 볼 수 없다
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -249,8 +250,10 @@ gusta-kind: sessions
 | T180 | pushntf | gusta-session-start-pushntf-5dac41b4 | 5356a320bcb1 | 2026-12-24T06:19Z |
 | T209 | exidle | gusta-session-start-exidle-96ec2622 | a10e26999b2a | 2026-12-24T06:22Z |
 | T184 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 283f9674d7fa | 2026-12-24T06:25Z |
+| T181 | pushntf | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | 2026-12-24T06:31Z |
 
 ## log
+- 261224 T181 done
 - 261224 SITE r3..r4 no-op (implemented by 5721e7a3)
 - 261224 design site: page stays clickable while walls change, floating 1-4 in the start room, new way out without a tree
 - 261224 T184 done
@@ -270,4 +273,3 @@ gusta-kind: sessions
 - 261224 gusta-create-task ARCH HYPER: T184 T185 T186 T187 T188 T200 (delegated difficulty, orchestrator model)
 - 261224 ideation hyper-ui-polish converted; HYPER r17; tasks T189-T199
 - 261224 gusta-update-ssot HYPER start
-- 261224 gusta-update-ssot ARCH HYPER start
