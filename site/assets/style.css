@@ -1663,6 +1663,11 @@ code {
   max-width: 35rem;
   margin: 0.9rem auto 0;
   color: #d9cfbd;
+  text-wrap: balance;
+}
+
+.swipe {
+  display: none;
 }
 
 /* The whole wall fits in the window, so the three can be compared at a glance. */
@@ -1689,7 +1694,7 @@ code {
   aspect-ratio: 2508 / 1412;
 }
 
-.three[aria-labelledby="jars"] {
+.three.jars {
   --first: 19.68%;
   --third: 80.08%;
   --name: 80.6%;
@@ -1707,17 +1712,17 @@ code {
   cursor: pointer;
 }
 
-.three :nth-of-type(1) {
+.three > :nth-of-type(1) {
   --at: var(--first);
   --turn: 0;
 }
 
-.three :nth-of-type(2) {
+.three > :nth-of-type(2) {
   --at: var(--second);
   --turn: 1;
 }
 
-.three :nth-of-type(3) {
+.three > :nth-of-type(3) {
   --at: var(--third);
   --turn: 2;
 }
@@ -1747,7 +1752,7 @@ code {
   inset-block: 0;
   left: calc(var(--turn) * 29.8%);
   width: 40.4%;
-  background: #000;
+  background: var(--base);
   -webkit-mask-image: linear-gradient(90deg, var(--edge)), linear-gradient(-90deg, var(--edge));
   mask-image: linear-gradient(90deg, var(--edge)), linear-gradient(-90deg, var(--edge));
   -webkit-mask-composite: source-in;
@@ -1850,6 +1855,10 @@ code {
     display: none;
   }
 
+  .swipe {
+    display: inline;
+  }
+
   .three {
     width: 56.8rem;
   }
@@ -1865,6 +1874,7 @@ code {
   max-width: 35rem;
   margin: clamp(-1.6rem, -1.6vw, -0.6rem) auto 0;
   color: var(--muted);
+  text-wrap: balance;
 }
 
 .verdict span {
