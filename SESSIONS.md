@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T02:28Z | T168 | gusta-session-start-chatux-648df014 | 16a3c2a05640 | 906e3629db95376deb55d8a0 |
+| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T02:28Z | - | gusta-session-start-chatux-648df014 | 16a3c2a05640 | 906e3629db95376deb55d8a0 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -217,8 +217,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T167 | chatux | gusta-session-start-chatux-648df014 | 9e127e8649e6 | 2026-12-24T02:09Z |
+| T168 | chatux | gusta-session-start-chatux-648df014 | 16a3c2a05640 | 2026-12-24T02:28Z |
 
 ## log
+- 261224 T168 done
 - 261224 T167 done
 - 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
@@ -238,4 +240,3 @@ gusta-kind: sessions
 - 261224 T152 done
 - 261224 sketch site-start-places done: SITE r1, T161-T165, plan pushed
 - 261224 gusta-create-task SITE r1: T161-T165 (page order, tabs, exhibit light, hyper picture, README); T160 aligned with SITE-4
-- 261224 T151 done
