@@ -498,10 +498,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-drawing-7e11575d",
-      "head": "cde79b7727699f13498c0c8a6bab53245614ac73",
+      "head": "fc2498e7566121427becf0dcd060803c7f6fd39b",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T07:51:11.493Z",
+      "at": "2026-12-24T07:52:45.234Z",
       "agentChecks": [],
       "verificationCommands": []
     },
