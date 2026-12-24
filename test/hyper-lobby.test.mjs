@@ -16,7 +16,7 @@ import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
-import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
 const role = skillBody(await readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8')).trimEnd()
 const ready = (...names) => names.map(tool => ({ tool, available: true, usage: null }))
@@ -491,8 +491,7 @@ test('lobby records a provider limit in its own state and routes around it after
   await recordUsage(project, { tool: 'claude', percent: 15, at: '2020-01-01T00:00:00.000Z' })
   const original = await readFile(limitsFile(project), 'utf8')
   await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
-const fs = require('node:fs')
-fs.readFileSync(0)
+${claudeLine}
 if (process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}) {
   console.log(JSON.stringify({ type:'result', subtype:'success', session_id:'fixture', result:'backup answered' }))
 } else {

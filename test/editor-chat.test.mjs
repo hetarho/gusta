@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import path from 'node:path'
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { claudePrompt, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { cli, fixture, commit, execute, checkFile } from './helpers/work-fixture.mjs'
 import { globalSettingsFile, readSettings, vibeSettings } from '../src/settings.mjs'
@@ -695,7 +695,6 @@ test('a pasted image reaches each coordinator for that turn only and never with 
     await session.receive({ type: 'send', text: 'and now' })
     const next = (await calls()).at(-1)
     assert.deepEqual([next.images, next.paths], [[], []])
-    if (provider === 'claude') assert.ok(!next.args.includes('--input-format'))
     session.dispose()
   }
   const session = await editorChat({ ...setup, env, provider: 'claude' })
@@ -862,7 +861,7 @@ async function reportingChat(t) {
   await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
 const fs = require('node:fs'), path = require('node:path')
 if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
-const prompt = fs.readFileSync(0, 'utf8')
+const prompt = ${claudePrompt}
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(prompt) + '\\n')
 if (prompt.includes('User: open a run') || prompt.includes('User: open another run')) {
   fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'yammy.json'), JSON.stringify({ tag: prompt.includes('User: open a run') ? 'run01' : 'run02' }))
@@ -1255,7 +1254,7 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: true })); process.exit(0) }
 const backup = process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(backup.dir)}
-const prompt = fs.readFileSync(0, 'utf8')
+const prompt = ${claudePrompt}
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ backup, resume: args.includes('--resume'), prompt }) + '\\n')
 if (prompt.endsWith('User: limited')) {
   console.log(JSON.stringify({type:'rate_limit_event', rate_limit_info:{status:'rejected',rateLimitType:'five_hour',unifiedWindows:{five_hour:{utilization:1}}}}))

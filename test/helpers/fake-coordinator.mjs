@@ -1,6 +1,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+// Claude's input stays open during its turn (ARCH-13), so a fake reads the first line and not to the end.
+export const claudeLine = `(() => {
+  const fs = require('node:fs'), byte = Buffer.alloc(1), bytes = []
+  while (fs.readSync(0, byte) && byte[0] !== 10) bytes.push(byte[0])
+  return JSON.parse(Buffer.from(bytes).toString()).message.content
+})()`
+export const claudePrompt = `${claudeLine}.find(part => part.type === 'text').text`
+
 export async function fakeCoordinator(root, name, base = process.env) {
   const bin = path.join(root, 'bin')
   await mkdir(bin, { recursive: true })
@@ -22,9 +30,9 @@ if (args[0] === 'auth' || args[0] === 'login') { console.log('private login resp
 if (args[0] === 'models') { console.log('test-agent-high\\tTest Agent (High)'); process.exit(0) }
 if (args[0] === 'conversations') process.exit(0)
 const agy = ${JSON.stringify(name === 'agy')}
-const input = fs.readFileSync(0, 'utf8')
-// agy reads one stream-json user event. Claude reads one when images come inline.
-const inline = !agy && args.includes('--input-format') ? JSON.parse(input.trim()).message.content : null
+// Claude and agy read one stream-json user event. Images come inline for Claude.
+const inline = !agy && args.includes('--input-format') ? ${claudeLine} : null
+const input = inline ? '' : fs.readFileSync(0, 'utf8')
 const prompt = agy ? JSON.parse(input.trim().split('\\n')[0]).message.content : inline ? inline.find(part => part.type === 'text').text : input
 // Images: inline blocks (Claude), --image files (Codex) or paths named in the prompt (agy), as they exist during the turn.
 const images = inline ? inline.filter(part => part.type === 'image').map(part => part.source.media_type + ':' + Buffer.from(part.source.data, 'base64').length) : []
