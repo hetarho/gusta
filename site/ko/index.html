@@ -194,43 +194,44 @@
       <div class="wrap">
         <p class="label" data-reveal>제2전시실 — 보고 고르기</p>
         <h2 data-reveal>여러 안을 눈앞에 펼쳐 두고, 직접 골라요.</h2>
-        <p class="prose" data-reveal>GUSTA가 다른 도구와 가장 다른 점이에요. 따로 시키지 않아도 결정이 필요한 순간이 오면, GUSTA가 먼저 여러 안을 제안하고 만들어 보여 줘요. 고르지 않은 안은 제품에 들어가지 않아요. 먼저 아래에서 작품을 한 점씩 골라 보세요.</p>
-        <ol class="exhibits">
-          <li>
-            <h3 data-reveal id="paintings">같은 호수, 세 가지 구도</h3>
-            <p data-reveal>달과 소나무, 배의 자리만 조금씩 달라요. 가장 마음에 드는 한 점을 골라 보세요. <span class="swipe">옆으로 넘기면 세 점을 모두 볼 수 있어요.</span></p>
-            <div class="view" data-reveal>
-              <div class="three" role="radiogroup" aria-labelledby="paintings">
-                <img src="../assets/img/see-paintings.webp" data-scene="see-paintings" alt="어두운 전시실 벽에 금빛 액자로 나란히 걸린 유화 세 점. 같은 달밤의 호수를 그렸지만 달과 소나무, 배의 자리가 조금씩 다르고, 작품마다 위에서 조명이 내려온다." width="2508" height="1412" loading="lazy">
-                <input type="radio" name="paintings" id="paintings-1">
-                <input type="radio" name="paintings" id="paintings-2">
-                <input type="radio" name="paintings" id="paintings-3">
-                <label for="paintings-1"><b>막 떠오른 달</b></label>
-                <label for="paintings-2"><b>높이 뜬 달</b></label>
-                <label for="paintings-3"><b>소나무에 걸린 달</b></label>
-              </div>
-            </div>
-            <p class="verdict" role="status"><span>아직 고르지 않았어요.</span><span>이 한 점을 골랐어요. 고르지 않은 두 점은 전시에 걸리지 않아요.</span></p>
-            <p class="gusta" data-reveal><b>GUSTA에서는</b>화면도 이렇게 골라요. 배치나 흐름을 두고 고민될 때, GUSTA가 먼저 시안을 제안하고 프로젝트의 UI 컴포넌트로 와이어프레임을 여러 장 그려 줘요. 나란히 비교해 보고 마음에 드는 안만 남기면 돼요.</p>
-          </li>
-          <li>
-            <h3 data-reveal id="jars">같은 항아리, 세 가지 무늬</h3>
-            <p data-reveal>흙도 크기도 같은데 무늬가 달라요. 곁에 두고 싶은 한 점을 골라 보세요. <span class="swipe">옆으로 넘기면 세 점을 모두 볼 수 있어요.</span></p>
-            <div class="view" data-reveal>
-              <div class="three jars" role="radiogroup" aria-labelledby="jars">
-                <img src="../assets/img/see-jars.webp" data-scene="see-jars" alt="검은 돌 탁자 위에 나란히 놓인 백자 달항아리 세 점. 모양은 같지만 하나는 무늬가 없고, 하나에는 푸른 매화 가지가, 하나에는 갈색 풀꽃이 그려져 있다." width="2508" height="1412" loading="lazy">
-                <input type="radio" name="jars" id="jars-1">
-                <input type="radio" name="jars" id="jars-2">
-                <input type="radio" name="jars" id="jars-3">
-                <label for="jars-1"><b>민무늬</b></label>
-                <label for="jars-2"><b>매화무늬</b></label>
-                <label for="jars-3"><b>풀꽃무늬</b></label>
-              </div>
-            </div>
-            <p class="verdict" role="status"><span>아직 고르지 않았어요.</span><span>이 한 점을 골랐어요. 고르지 않은 두 점은 전시에 놓이지 않아요.</span></p>
-            <p class="gusta" data-reveal><b>GUSTA에서는</b>써 봐야 알 수 있는 것도 이렇게 골라요. 동작감이나 성능이 갈릴 때, GUSTA가 먼저 비교를 제안하고 실제 코드로 2~6개의 안을 만들어 줘요. 데스크톱과 모바일 화면으로 나란히 띄워 써 보고 하나를 고르면 돼요.</p>
-          </li>
-        </ol>
+        <p class="prose" data-reveal>GUSTA가 다른 도구와 가장 다른 점이에요. 따로 시키지 않아도 결정이 필요한 순간이 오면, GUSTA가 먼저 여러 안을 제안하고 스케치해서 보여 줘요. 우리가 하나를 고르면 그 안을 완성에 가깝게 만들어 가요. 고르지 않은 안은 제품에 들어가지 않아요. 아래에서 직접 골라 보세요.</p>
+        <div class="studies">
+          <h3 data-reveal id="studies">스케치 다섯 장, 완성은 한 점</h3>
+          <p data-reveal>같은 달밤의 호수를 다섯 가지 구도로 스케치했어요. 마음에 드는 한 장을 고르면, 그 스케치에 색을 입혀 그림으로 완성해요.</p>
+          <div class="studio" role="radiogroup" aria-labelledby="studies" data-reveal>
+            <input type="radio" name="study" id="study-1">
+            <input type="radio" name="study" id="study-2">
+            <input type="radio" name="study" id="study-3">
+            <input type="radio" name="study" id="study-4">
+            <input type="radio" name="study" id="study-5">
+            <span class="pool"></span><span class="pool"></span><span class="pool"></span><span class="pool"></span><span class="pool"></span>
+            <label for="study-1">
+              <b>막 떠오른 달</b>
+              <span class="sheet"><span class="frame"><span class="canvas"><img class="drawing" src="../assets/img/studies/1-drawing.webp" alt="연필 소묘. 산 위로 막 떠오른 달, 오른쪽 물가의 소나무, 왼쪽 아래의 빈 배." width="768" height="1152" loading="lazy"><img class="painting" src="../assets/img/studies/1-painting.webp" alt="" width="960" height="1440" loading="lazy"></span></span></span>
+            </label>
+            <label for="study-2">
+              <b>높이 뜬 달</b>
+              <span class="sheet"><span class="frame"><span class="canvas"><img class="drawing" src="../assets/img/studies/2-drawing.webp" alt="연필 소묘. 넓은 하늘 높이 뜬 작은 달, 낮은 산, 호수 한가운데의 빈 배." width="768" height="1152" loading="lazy"><img class="painting" src="../assets/img/studies/2-painting.webp" alt="" width="960" height="1440" loading="lazy"></span></span></span>
+            </label>
+            <label for="study-3">
+              <b>소나무에 걸린 달</b>
+              <span class="sheet"><span class="frame"><span class="canvas"><img class="drawing" src="../assets/img/studies/3-drawing.webp" alt="연필 소묘. 크게 굽은 소나무의 가지 사이에 걸린 달, 오른쪽 아래의 빈 배." width="768" height="1152" loading="lazy"><img class="painting" src="../assets/img/studies/3-painting.webp" alt="" width="960" height="1440" loading="lazy"></span></span></span>
+            </label>
+            <label for="study-4">
+              <b>나루 끝에 뜬 달</b>
+              <span class="sheet"><span class="frame"><span class="canvas"><img class="drawing" src="../assets/img/studies/4-drawing.webp" alt="연필 소묘. 달을 향해 곧게 뻗은 나무 나루, 그 옆에 매어 둔 빈 배." width="768" height="1152" loading="lazy"><img class="painting" src="../assets/img/studies/4-painting.webp" alt="" width="960" height="1440" loading="lazy"></span></span></span>
+            </label>
+            <label for="study-5">
+              <b>다리 아래 뜬 달</b>
+              <span class="sheet"><span class="frame"><span class="canvas"><img class="drawing" src="../assets/img/studies/5-drawing.webp" alt="연필 소묘. 둥근 돌다리 아래로 보이는 달, 물에 비쳐 원이 되는 다리, 오른쪽 아래의 빈 배." width="768" height="1152" loading="lazy"><img class="painting" src="../assets/img/studies/5-painting.webp" alt="" width="960" height="1440" loading="lazy"></span></span></span>
+            </label>
+          </div>
+          <p class="verdict" role="status"><span>아직 고르지 않았어요.</span><span>고른 스케치에 색을 입히고 있어요.</span><span>고른 스케치가 그림으로 완성됐어요. 나머지 네 장은 스케치로 남아요.</span></p>
+          <div class="notes">
+            <p class="gusta" data-reveal><b>GUSTA의 스케치</b>배치나 흐름을 두고 고민될 때, GUSTA가 먼저 시안을 제안하고 프로젝트의 UI 컴포넌트로 와이어프레임을 여러 장 그려 줘요. 나란히 비교해 보고 마음에 드는 안만 남기면 돼요.</p>
+            <p class="gusta" data-reveal><b>GUSTA의 프로토타입</b>남긴 안은 실제 코드로 완성에 가깝게 만들어요. 동작감이나 성능이 갈릴 때는 2~6개의 안을 만들어 데스크톱과 모바일 화면으로 나란히 띄워 줘요. 직접 써 보고 하나를 고르면 돼요.</p>
+          </div>
+        </div>
       </div>
     </section>
 
