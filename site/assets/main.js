@@ -757,12 +757,13 @@ if ('IntersectionObserver' in window) {
     const arrive = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue
+          // The lights over a wall of room 2 wait until a good part of it is in front of you, so you see them come up.
+          if (!entry.isIntersecting || (entry.target.matches('.view') && entry.intersectionRatio < 0.35)) continue
           entry.target.classList.remove('pre')
           arrive.unobserve(entry.target)
         }
       },
-      { rootMargin: '0px 0px -10% 0px' },
+      { rootMargin: '0px 0px -10% 0px', threshold: [0, 0.35] },
     )
     for (const piece of document.querySelectorAll('[data-reveal]')) {
       if (piece.getBoundingClientRect().top < innerHeight * 0.9) continue

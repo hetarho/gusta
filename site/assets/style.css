@@ -336,7 +336,6 @@ code {
 }
 
 .scene[data-reveal],
-.view[data-reveal],
 .acrostic[data-reveal] {
   transition: opacity 2.6s var(--slow);
 }
@@ -1710,6 +1709,9 @@ code {
 .three label {
   z-index: 1;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .three > :nth-of-type(1) {
