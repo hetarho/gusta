@@ -14,6 +14,7 @@ gusta-kind: report
 - task T234: completed · claude (33cd81f3f0f9)
 - task T219: completed · claude (87271ee8aba5)
 - task T204: completed · claude/opus@medium → codex/gpt-6.1-terra@max (ce1424f84480)
+- task T270: completed · claude (8abb3352693a)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -224,6 +225,7 @@ gusta-kind: report
 - 261224 decided HYPER-39 T252 T262: 탭의 순서와 빈 대화 → 연 순서대로 새 탭이 끝에 온다. 빈 대화가 열려 있으면 새 대화 버튼은 그 대화로 간다. 마지막 탭을 닫으면 빈 대화가 열린다. 보고 있던 탭과 읽음 표시는 기기마다 따로다 (alt: 급한 순서로 정렬 | 새 탭을 앞에 | 읽음도 서버에 저장)
 - 261224 decided HYPER-40 T263: 지난 대화 버튼의 자리 → 탭 줄 끝에 고정하고, 닫은 대화가 답을 기다리거나 읽지 않은 결과가 있으면 표시를 단다 (alt: 헤더에 버튼 추가 | 답이 필요하면 닫은 탭을 다시 열기)
 - 261224 decided T261: 웹 태스크 T261~T265의 선행에 T194 T196 T197 T199를 걸었다: 끝났지만 main에 아직 없다(unlanded). hyuiend 세션이 반영하기 전에는 시작하지 못하고, 이 실행이 그 태스크를 다시 구현하지 않는다 (alt: 그 브랜치를 먼저 병합해 시작)
+- 261224 decided T270: T204 리뷰 수정에서 land 변화 판정의 비교 기준: 공통 조상 하나(리뷰 제안) 대신 가장 가까운 공통 조상 전부와 트리를 비교하도록 정함. 이유: 후보가 원격 기획을 이미 합친 경우 조상이 둘이라 하나만 보면 새 회귀 테스트가 3번 중 1번 실패함. 코드가 달라지는 병합은 spec/ 밖 비교가 따로 막음.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -250,6 +252,8 @@ gusta-kind: report
 - review T234 (unit 2): approved by codex, 1 findings
 - review T219 (unit 3): approved by codex, 2 findings
 - review T204 (unit 4): changes_requested by claude/sonnet@max, 2 findings → T270
+- phase gate 1 824b7939: pass (-)
+- review T270 (unit 5): approved by codex, 2 findings
 
 ## next
 - loop stopped: stop-file
