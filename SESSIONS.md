@@ -240,6 +240,7 @@ gusta-kind: sessions
 | T189 | hyui | gusta-session-start-hyui-997f0843 | 936b81dd1e6e | 2026-12-24T06:08Z |
 
 ## log
+- 261224 gusta-update-ssot ARCH r24: ARCH-26+ ARCH-27+ ARCH-28+ planning lands during a final check, later sessions are not waited for, done tasks stay done
 - 261224 gusta-update-ssot ARCH start
 - 261224 sketch gate-plan-flow start
 - 261224 T189 done
@@ -259,4 +260,3 @@ gusta-kind: sessions
 - 261224 release: prepare 0.25.6 for the fresh VPS guide and site
 - 261224 fix hyper: start both setup guides and site instructions from a fresh Ubuntu VPS before npm
 - 261224 T174 done
-- 261224 T173 done
