@@ -26,7 +26,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 28 | 28 | - | 0 |
+| ARCH | 29 | 29 | - | 0 |
 | HYPER | 21 | 21 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -73,6 +73,8 @@ gusta-registered: true
 | T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
 | T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
+| T312 | Start Codex readers without the sandbox | ARCH | - | todo |
+| T313 | Check what a reader left in the checkout | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -94,3 +96,4 @@ gusta-registered: true
 - gusta-implement-task T250
 - gusta-implement-task T201 T205
 - gusta-implement-task T294
+- gusta-implement-task T312 T313
