@@ -9,6 +9,7 @@ gusta-kind: report
 - task T162: completed · claude/sonnet@high (003aac75d883)
 - task T163: completed · claude/opus@medium (a59f5b711f0a)
 - task T164: completed · claude/sonnet@xhigh (42e015d717fb)
+- task T165: completed · claude/sonnet@low (50ffce9214d0)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -164,6 +165,7 @@ gusta-kind: report
 - 261224 decided HYPER-33 T151: 표시가 바뀔 때 화면은 어떻게 아나? → 요청 없는 rights 이벤트 {project, external}를 한 번 보낸다 (대안: 다음 요청 때까지 기다린다). 프로젝트 폴더가 바뀌면 허용 목록은 지우고 표시는 남긴다. 이유: 방의 대화가 이어져 외부 입력이 남는다
 - 261224 decided T152 HYPER-31: 승인 전 로그아웃과 외부 세션의 상태 답에 무엇을 담나? → 대기 중인 쿠키의 로그아웃은 받아 요청을 끝낸다(쿠키가 없거나 죽었으면 401). /api/session은 범위를 프로젝트 이름과 함께, 길이를 분으로 답한다 (대안: 대기 중 로그아웃도 401, 범위를 id로만). 이유: 대기 중 나가면 요청도 끝난다는 T149 결정과, 외부 페이지가 범위와 길이를 보여야 한다는 HYPER-31을 따른다
 - 261224 decided T154: 손으로 정한 외부 호스트 이름이 있을 때 connect·disconnect는? → 둘 다 거절하고 해제 명령을 알린다 (대안: 도메인처럼 --replace로 바꾸기). 이유: 손으로 만든 채널은 소유자 것이고 실패 때 설정이 항상 비워진다. 해제 때 설정은 리스너를 닫은 직후 비운다 (대안: 맨 끝). 이유: 도중에 멈춰도 다음 시작에 다시 열리지 않는다
+- 261224 decided T165: README 네 번째 장소 이름: 웹사이트 패널 제목은 Hyper server·하이퍼 서버, 탭은 Hyper. 완료기준에 적힌 Hyper·하이퍼를 따름(대안: 패널 제목과 일치)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
