@@ -220,6 +220,7 @@ gusta-kind: sessions
 - 261224 suggest T182: T182 follow-up (ARCH-25): sessions that start outside a repository command still get no GUSTA author where Git has none — a TUI session in another folder than the one gusta started in (including right after gusta new), editor chat for another folder, the lobby and rooms of a development run. The lookup belongs at the session launch: src/orchestrator.mjs terminalSession and src/tui-coordinator.mjs direct spawn. Also: a TUI or editor chat started in a repository without an author keeps GUSTA's variables when it moves to a project that configures its own.
 - 261224 decided T183: T183: 터미널 내장 대화(cliCoordinator 로컬 경로)는 GUSTA 작성자를 턴마다 채우되 알림은 내지 않는다. 대안: stderr 알림(전체 화면 TUI를 깨뜨림), TUI 종료 후 알림(배선 추가). hyper 방과 같은 동작이라 무알림을 택함. 알림이 필요하면 대화 프레임으로 내는 태스크를 /gusta sketch에서 만든다.
 - 261224 decided ARCH-15 T184: `run:` 없는 맡김 세션의 난이도를 무엇으로 정하나 → 선택: 역할별 고정 시작점. 탐색은 중간 계열 medium, 비교 변형과 scaffold는 중간 계열 high, loop 단위(기획·수리)와 맞출 워커가 없는 리뷰어는 한 계열 위 high. 대안: 모두 중간 계열 high. 이유: 기획 단위가 놓친 것은 뒤의 모든 단위가 물려받고, 단순 탐색은 비싼 모델이 필요 없다.
+- 261224 decided ARCH-15 T185: 조정자가 난이도를 어떻게 넘기나 → 선택: `--difficulty simple·normal·hard`(work scout, vibe ab). 대안: 모델·에포트를 직접 지정, 숫자 점수. 이유: 조정자는 질문의 난이도는 알지만 도구별 모델 이름은 몰라도 된다.
 
 ## unlanded
 | id | tag | branch | commit | at |
