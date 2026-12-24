@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r26 | Development and verification rules for the GUSTA kit.
+> r27 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -225,12 +225,13 @@ gusta-first: [1, 3, 5]
   - The same rule holds for a landing on the local land branch and for one held on a device and published later.
   - A verification command that a planning commit changes applies from the next candidate.
   - Under `land-via: pr` the Git host merges, so this rule adds nothing there.
-- ARCH-27 [o] A final check never waits for a session that began after the submitted work was ready.
-  - The line is the earliest time at which one of the ready sessions of that candidate became ready. A live session that registered later and still works is left out with its record, branch and claims untouched. ← it can merge the changed land, while waiting would hold finished work for as long as new sessions keep starting
-  - A later session that is ready itself joins the candidate.
-  - It holds also when both sessions change the same files.
-  - A session keeps its ready time through renewed signals and through merging land. New work of its own sets a new one.
-  - Live sessions that began earlier are waited for as before. A record without a start time counts as earlier.
+- ARCH-27 [o] A finished session never waits for a session that is still working, on this device or another.
+  - A final check starts as soon as one session is ready and no other check runs. Its candidate is the current land with every session that is ready at that moment, the longest ready first.
+  - A session that still works is left out with its record, branch and claims untouched, whenever it began and whichever files it changes. So is one that went on past the head it submitted. ← on 261224 a finished session waited 100 of 127 minutes for sessions that were still working, while a full check takes about 6
+  - Sessions that become ready while a check runs form the next candidate together. ← the number of full checks follows the finished batches, not the sessions
+  - The session left out merges the changed land before its next task and before it submits, and resolves the conflicts on its own branch.
+  - A check that fails or conflicts holds nobody else. A candidate of several sessions is released and its sessions are checked one by one, the longest ready first, until each has landed or failed alone. A session that failed alone leaves the check free, repairs on its own branch and submits again.
+  - `--solo` checks this session alone. It waits only for a check that is running.
 - ARCH-28 [o] A task that is done stays done through every merge GUSTA makes.
   - When one side archived a task and the other still has it open, the result keeps the archived file alone and drops the open file and its STATE row. ← planning published after the work was done carries the open task again
   - The same task means the same ID and the same file name. The same ID under another name is two tasks with one number, and the merge is refused as a number collision.
@@ -240,6 +241,7 @@ gusta-first: [1, 3, 5]
   - A task that the common ancestor already holds archived and one side opened again stays open. ← that side took the work back out
 
 ## chg
+- r27 261224 ARCH-27✎ A final check waited for every live session that began before the submitted work was ready, and a failed check held the others → it takes the sessions that are ready and waits for none that works, and a failed candidate is split and released.
 - r26 261224 ARCH-28✎ Publishing planning archives a task on land → land shows it done only once its code landed. A task one side opened again after the common ancestor archived it: unstated → stays open. Two differing archives: unstated → merged or reported as a conflict.
 - r25 261224 ARCH-22✎ When the external page reports the owner's actions unstated → at once, then at most every 10 seconds, the last one always.
 - r24 261224 ARCH-26+ ARCH-27+ ARCH-28+ Planning commits refused while a final check holds land → published at any time, and the verified candidate lands merged with them after the spec checks alone. Every live session waited for → only those that began before the submitted work was ready. A merge could bring a done task back as open → the archived task stays.
