@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T16:23Z | T329 | gusta-session-start-gateflow-79bae76b | a772986bb144 | 31bfeac155b0639d35e2e353 |
+| gateflow | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T16:29Z | - | gusta-session-start-gateflow-79bae76b | 680426477acc | 31bfeac155b0639d35e2e353 |
 | hypsess | srv2304254 | autopilot | 2026-12-24T14:53Z | 2026-12-24T16:28Z | T260 | gusta-session-start-hypsess-731b15a1 | 1b7ee6748304 | 28a4dbe4b574e504c0885a14 |
 
 ## inbox
@@ -421,8 +421,10 @@ gusta-kind: sessions
 | T247 | gateflow | gusta-session-start-gateflow-79bae76b | 9f682df8989a | 2026-12-24T16:11Z |
 | T258 | hypsess | gusta-session-start-hypsess-731b15a1 | 3ee79ec80e1e | 2026-12-24T16:13Z |
 | T259 | hypsess | gusta-session-start-hypsess-731b15a1 | 9b9d24e716f3 | 2026-12-24T16:19Z |
+| T329 | gateflow | gusta-session-start-gateflow-79bae76b | 680426477acc | 2026-12-24T16:29Z |
 
 ## log
+- 261224 T329 done
 - 261224 T259 done
 - 261224 T258 done
 - 261224 T247 done
@@ -442,4 +444,3 @@ gusta-kind: sessions
 - 261224 T249 done
 - 261224 T312 done
 - 261224 gusta-create-task ARCH r29 → T312 T313
-- 261224 gusta-update-ssot ARCH start
