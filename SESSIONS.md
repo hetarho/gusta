@@ -321,6 +321,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-39: 방 엔진의 계정 전환 알림(announceAccountSwitch → switched → rooms.routed)에 대화 ID가 없어, 계정과 대화가 여럿이면 마지막에 쓴 대화의 계정으로 기록된다. 로그인 거절 알림이 잘못 풀리거나 남을 수 있다. 추천: T256이 GUSTA_HYPER_CONVERSATION을 방 엔진 환경에 넣은 뒤 이 알림에도 실어 routed에 넘긴다(T300 검토).
 - 261224 decided ARCH-13: 턴 한도(24,000자)에 걸려 대기 중인 메시지 뒤에 온 짧은 메시지 → 선택: 보낸 순서를 지켜 함께 대기하고, 앞의 긴 메시지를 철회하면 바로 전달(T295). 대안: 짧은 메시지를 먼저 전달. 이유: ARCH-13이 앞선 대기 메시지를 순서대로 전달한 뒤에 전달하라고 정했다.
 - 261224 parked T295: T295: review findings remain after 2 fix rounds (P2 T303 review evidence); decide how to proceed
+- 261224 decided T304: T300 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T300의 근거(T254 소스, 테스트 171개, 로비 실패 14개의 전후 비교)를 다시 확인해 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T254와 T300은 다른 도구의 리뷰를 받지 못했다. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 
 ## unlanded
 | id | tag | branch | commit | at |
