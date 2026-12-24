@@ -518,3 +518,104 @@ test('a task archived in the common past and opened again on one side stays open
   assert.match(await readFile(path.join(one, 'spec/tasks/T002.alpha.md'), 'utf8'), /st:todo/)
   assert.match(await readFile(path.join(one, 'spec/STATE.md'), 'utf8'), /\| T002 \|/)
 })
+
+const edit = async (file, change) => writeFile(file, change(await readFile(file, 'utf8')))
+const landed = (origin, file) => git(origin, 'show', `main:spec/${file}`)
+// T002 is planned on land; the branch commits its code, then closes it in a spec-only commit of its
+// own, as vibe task done writes it. `plan` adds planning to that same commit.
+async function closed(t, { plan } = {}) {
+  const made = await project(t), { one } = made
+  await edit(path.join(one, 'spec/STATE.md'), (text) => text.replace('- gusta-implement-task T001', '- gusta-implement-task T002\n- ask the owner about T001'))
+  await planTask(one, 'T002', 'alpha')
+  assert.equal((await vibePlanPush({ targetRoot: one })).ok, true)
+  await writeFile(path.join(one, 'src/app.js'), 'export const app = 2\n'); await git(one, 'commit', '-qam', 'code of T002')
+  await archiveTask(one, 'T002')
+  await edit(path.join(one, 'spec/STATE.md'), (text) => text.replace('- gusta-implement-task T002', '- gusta-implement-task T001'))
+  if (plan) await plan(one)
+  await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'close T002')
+  return { ...made, archived: await readFile(path.join(one, 'spec/tasks/done/T002.alpha.md'), 'utf8') }
+}
+
+test('a done commit published as planning leaves land as it was until the code of the task lands', async (t) => {
+  const { one, origin, archived } = await closed(t)
+  const land = await git(origin, 'rev-parse', 'main'), head = await git(one, 'rev-parse', 'HEAD')
+  const result = await vibePlanPush({ targetRoot: one })
+  assert.deepEqual([result.ok, result.pushed, result.reason, result.leftOpen.tasks], [true, null, 'up-to-date', ['T002']])
+  assert.equal(await git(origin, 'rev-parse', 'main'), land)
+  assert.equal(await git(one, 'rev-parse', 'HEAD'), head)
+  await assertArchived(one, archived)
+  // The code landed without the closing commit: now that commit says what land holds.
+  await git(one, 'push', '-q', 'origin', 'HEAD~1:main')
+  const after = await vibePlanPush({ targetRoot: one })
+  assert.deepEqual([after.ok, after.pushed, after.leftOpen], [true, head, undefined])
+  assert.equal(await landed(origin, 'tasks/done/T002.alpha.md'), archived.trimEnd())
+})
+
+for (const moved of [false, true]) test(`planning in the commit that closes a task reaches land with the task still open${moved ? ', land moved on' : ''}`, async (t) => {
+  const { main, one, origin, archived } = await closed(t, { plan: async (root) => {
+    await writeFile(path.join(root, 'spec/tasks/T003.beta.md'), task('T003', 'beta'))
+    await edit(path.join(root, 'spec/STATE.md'), (text) => text.replace('\n\n## next\n- gusta-implement-task T001', '\n| T003 | beta | ARCH | - | todo |\n\n## next\n- gusta-implement-task T003 T001'))
+  } })
+  if (moved) {
+    await git(main, 'pull', '-q', 'origin', 'main')
+    await writeFile(path.join(main, 'src/other.js'), 'export const other = 1\n')
+    await git(main, 'add', '-A'); await git(main, 'commit', '-qm', 'land moved'); await git(main, 'push', '-q', 'origin', 'main')
+  }
+  const result = await vibePlanPush({ targetRoot: one })
+  assert.deepEqual([result.ok, result.merge, result.leftOpen.tasks], [true, 'merge', ['T002']], JSON.stringify(result))
+  assert.match(await landed(origin, 'tasks/T002.alpha.md'), /st:todo/)
+  assert.match(await landed(origin, 'tasks/T003.beta.md'), /st:todo/)
+  await assert.rejects(landed(origin, 'tasks/done/T002.alpha.md'))
+  assert.match(await landed(origin, 'STATE.md'), /\| T001 \|.*\n\| T002 \| alpha \| ARCH \| - \| todo \|\n\| T003 \|.*\n\n## next\n- gusta-implement-task T003\n- gusta-implement-task T002\n- ask the owner about T001\n/)
+  assert.equal(await git(origin, 'show', 'main:src/app.js'), 'export const app = 1')
+  await assertArchived(one, archived)
+  const state = await readFile(path.join(one, 'spec/STATE.md'), 'utf8')
+  assert.match(state, /\| T003 \| beta \|/)
+  assert.doesNotMatch(state.slice(state.indexOf('## next')), /T002/)
+  // Landing the branch closes the task there.
+  const merged = await mergeTree(one, path.join(path.dirname(one), 'runtime'), 'origin/main', 'HEAD')
+  assert.equal(await git(one, 'ls-tree', '-r', '--name-only', merged.tree, '--', 'spec/tasks'), ['spec/tasks/T001.first.md', 'spec/tasks/T003.beta.md', 'spec/tasks/done/.keep', 'spec/tasks/done/T002.alpha.md'].join('\n'))
+})
+
+test('closing a task whose planning never reached land is refused alone and left open beside that planning', async (t) => {
+  const { one, origin, planned, archived } = await finished(t)
+  const land = await git(origin, 'rev-parse', 'main')
+  await assert.rejects(vibePlanPush({ targetRoot: one }), (error) => /만든 기획 커밋을 --commit/.test(error.message) && error.details.includes('T002') && error.details.some((line) => /사본/.test(line)))
+  assert.equal(await git(origin, 'rev-parse', 'main'), land)
+  const result = await vibePlanPush({ targetRoot: one, commit: [planned, 'HEAD'] })
+  assert.deepEqual([result.ok, result.leftOpen?.tasks], [true, ['T002']], JSON.stringify(result))
+  assert.match(await landed(origin, 'tasks/T002.alpha.md'), /st:todo/)
+  await assertArchived(one, archived)
+})
+
+test('a planning branch apart from land takes a done task only once land holds its code', async (t) => {
+  const { main, one, origin } = await project(t)
+  await writeFile(path.join(main, 'spec/SETTINGS.md'), '# SETTINGS\n- land: main\n- plan: planning\n')
+  await git(main, 'add', '-A'); await git(main, 'commit', '-qm', 'settings'); await git(main, 'push', '-q', 'origin', 'main', 'main:planning')
+  await git(one, 'merge', '-q', '--ff-only', 'main')
+  await planTask(one, 'T002', 'alpha')
+  assert.equal((await vibePlanPush({ targetRoot: one })).ok, true)
+  await writeFile(path.join(one, 'src/app.js'), 'export const app = 2\n'); await git(one, 'commit', '-qam', 'code of T002')
+  await archiveTask(one, 'T002')
+  await git(one, 'add', '-A'); await git(one, 'commit', '-qm', 'close T002')
+  assert.deepEqual((await vibePlanPush({ targetRoot: one })).leftOpen.tasks, ['T002'])
+  const names = () => git(origin, 'ls-tree', '-r', '--name-only', 'planning', '--', 'spec/tasks')
+  assert.match(await names(), /tasks\/T002/)
+  await git(one, 'push', '-q', 'origin', 'HEAD:main')
+  const result = await vibePlanPush({ targetRoot: one })
+  assert.deepEqual([result.ok, result.leftOpen], [true, undefined], JSON.stringify(result))
+  assert.match(await names(), /tasks\/done\/T002/)
+  assert.doesNotMatch(await names(), /tasks\/T002/)
+})
+
+test('late planning leaves no line in STATE next for a task that is done', async (t) => {
+  const { main, one, planned, archived } = await finished(t)
+  await edit(path.join(one, 'spec/STATE.md'), (text) => text.replace('- gusta-implement-task T001', '- no runnable task: resolve blocked, parked or deps'))
+  await git(one, 'commit', '-qam', 'next')
+  await git(main, 'merge', '-q', '--ff-only', planned)
+  await edit(path.join(main, 'spec/STATE.md'), (text) => text.replace('- gusta-implement-task T001', '- gusta-implement-task T002'))
+  await git(main, 'commit', '-qam', 'T002 is next'); await git(main, 'push', '-q', 'origin', 'main')
+  assert.equal((await syncLand({ targetRoot: one })).ok, true)
+  await assertArchived(one, archived)
+  assert.match(await readFile(path.join(one, 'spec/STATE.md'), 'utf8'), /## next\n- no runnable task: resolve blocked, parked or deps\n\n/)
+})

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SkillPackageError } from './errors.mjs'
 import { TASK_ID } from './spec-format.mjs'
-import { closeTasks, mergeState, taskRow } from './state-doc.mjs'
+import { closeTasks, dropDoneTasks, mergeState, reopenTasks, taskRow } from './state-doc.mjs'
 import { git, gitInput } from './workspace.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -85,16 +85,29 @@ const indexed = (root, index) => (args, input) => new Promise((resolve, reject) 
 })
 const unmergedIn = async (run) => [...new Set((await run(['ls-files', '-u', '-z'])).split('\0').filter(Boolean).map((line) => line.slice(line.indexOf('\t') + 1)))]
 
-// STATE without the rows of the settled tasks: null when nothing changes or it stays in conflict.
+// STATE without the settled tasks, neither a row nor a place in next: null when nothing changes or
+// it stays in conflict.
 async function settledState(root, stages, ids) {
   const text = (stage) => { const entry = stages.find((item) => item.stage === stage); return entry ? git(root, ['cat-file', 'blob', entry.oid]) : null }
   const drop = (value) => value !== null && ids.some((id) => taskRow(value, id)) ? closeTasks(value, ids).text : value
   const [merged, base, ours, theirs] = await Promise.all(['0', '1', '2', '3'].map(text))
-  if (merged !== null) { const next = drop(merged); return next === merged ? null : next }
+  if (merged !== null) { const next = dropDoneTasks(merged, ids); return next === merged ? null : next }
   if (ours === null || theirs === null) return null
   const again = mergeState(drop(base) ?? '', drop(ours), drop(theirs))
-  return again.conflicts.length ? null : again.text
+  return again.conflicts.length ? null : dropDoneTasks(again.text, ids)
 }
+
+// Run work on a temporary index that holds a tree, never on the checkout's.
+async function withIndex(root, runtime, tree, work) {
+  await mkdir(runtime, { recursive: true })
+  const folder = await mkdtemp(path.join(runtime, 'merge-'))
+  try {
+    const run = indexed(root, path.join(folder, 'index'))
+    await run(['read-tree', tree])
+    return await work(run)
+  } finally { await rm(folder, { recursive: true, force: true }) }
+}
+const writeBlob = async (root, text) => (await gitInput(root, ['hash-object', '-w', '--stdin'], text)).toString().trim()
 
 // Apply the rule to an index that holds a merge result, stopped or not. Returns the paths it wrote
 // and removed.
@@ -113,7 +126,7 @@ async function settleIndex(root, run, settled) {
     if (left.length) { remove(open, left[0].oid); removed.push(open) }
   }
   const state = at(STATE), text = state.length ? await settledState(root, state, settled.map(({ id }) => id)) : null
-  if (text !== null) write(STATE, state[0].mode, (await gitInput(root, ['hash-object', '-w', '--stdin'], text)).toString().trim())
+  if (text !== null) write(STATE, state[0].mode, await writeBlob(root, text))
   if (lines.length) await run(['update-index', '-z', '--index-info'], `${lines.join('\0')}\0`)
   return { written, removed }
 }
@@ -164,14 +177,33 @@ export async function mergeTree(root, runtime, ours, theirs, { base } = {}) {
   const [tree, ...stages] = output.split('\0').filter(Boolean)
   const files = [...new Set(stages.map((line) => line.slice(line.indexOf('\t') + 1)))]
   if (!settled.length || (stopped && !files.length)) return { tree: stopped ? null : tree, conflicts: files, duplicates }
-  const folder = await mkdtemp(path.join(runtime, 'merge-'))
-  try {
-    const run = indexed(root, path.join(folder, 'index'))
-    await run(['read-tree', tree])
+  return withIndex(root, runtime, tree, async (run) => {
     // The conflicted files as a stopped merge leaves them in an index.
     if (stages.length) await run(['update-index', '-z', '--index-info'], `${[...files.map((file) => `0 ${'0'.repeat(tree.length)}\t${file}`), ...stages].join('\0')}\0`)
     await settleIndex(root, run, settled)
     const conflicts = await unmergedIn(run)
     return { tree: conflicts.length ? null : (await run(['write-tree'])).trim(), conflicts, duplicates }
-  } finally { await rm(folder, { recursive: true, force: true }) }
+  })
+}
+
+// The planning part of a spec commit: every task it archived is open again as the parent has it, with
+// its STATE row and next. Land learns that a task is done from its code alone (ARCH-28). Returns
+// { tree, open }: open names those tasks, and tree is null when there is none.
+export async function planningPart(root, runtime, parent, commit) {
+  const [before, after] = await Promise.all([parent, commit].map((side) => taskFiles(root, side)))
+  const open = [], lines = []
+  for (const [id, names] of before) for (const [name, { open: file, done }] of names) {
+    const now = after.get(id)?.get(name)
+    if (!file || done || !now?.done || now.open) continue
+    open.push(id)
+    lines.push(`0 ${'0'.repeat(file.oid.length)}\t${DONE}/${name}`, `${file.mode} ${file.oid} 0\t${TASKS}/${name}`)
+  }
+  if (!open.length) return { tree: null, open }
+  const stateAt = (side) => git(root, ['show', `${side}:${STATE}`], [128])
+  const [past, state] = await Promise.all([parent, commit].map(stateAt))
+  if (past && state) lines.push(`100644 ${await writeBlob(root, reopenTasks(state, past, open))} 0\t${STATE}`)
+  return withIndex(root, runtime, commit, async (run) => {
+    await run(['update-index', '-z', '--index-info'], `${lines.join('\0')}\0`)
+    return { tree: (await run(['write-tree'])).trim(), open }
+  })
 }

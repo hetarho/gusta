@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { git, gitInput } from './workspace.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { vibeSession, fetchBranch, exists, sha, ancestor, advanceBranch } from './vibe.mjs'
-import { mergeTree } from './git-merge.mjs'
+import { mergeTree, planningPart } from './git-merge.mjs'
 import { TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { openIntegration, gateExpired } from './integration-gate.mjs'
@@ -29,16 +29,18 @@ async function planContext(options) {
   return { ...context, plan: context.branches.plan }
 }
 
-// The remote branch when the remote has it, else the local one.
-async function planTip(context) {
-  const { root, remote, plan } = context
+// The remote branch when the remote has it, else the local one, else null.
+async function branchTip({ root, remote }, branch) {
   if (remote) {
-    const tracking = `refs/remotes/${remote}/${plan}`
-    if (await fetchBranch(root, remote, `refs/heads/${plan}`, tracking)) return { commit: await sha(root, tracking), remote: true, label: `${remote}/${plan}` }
+    const tracking = `refs/remotes/${remote}/${branch}`
+    if (await fetchBranch(root, remote, `refs/heads/${branch}`, tracking)) return { commit: await sha(root, tracking), remote: true, label: `${remote}/${branch}` }
   }
-  const local = `refs/heads/${plan}`
-  if (await exists(root, local)) return { commit: await sha(root, local), remote: false, label: plan }
-  return fail(`기획 브랜치 ${plan}이 없습니다. spec/SETTINGS.md plan에 기획 정본 브랜치를 적거나 -로 두세요(/gusta config).`)
+  const local = `refs/heads/${branch}`
+  return await exists(root, local) ? { commit: await sha(root, local), remote: false, label: branch } : null
+}
+async function planTip(context) {
+  const { plan } = context
+  return await branchTip(context, plan) ?? fail(`기획 브랜치 ${plan}이 없습니다. spec/SETTINGS.md plan에 기획 정본 브랜치를 적거나 -로 두세요(/gusta config).`)
 }
 
 // Never touches the working tree; STATE merges by section and a done task stays done, like every other merge.
@@ -166,6 +168,17 @@ export async function vibePlanPush(options = {}) {
   }
 }
 
+// What of a planning commit may reach the planning branch (at tip): { commit, open }. While land lacks
+// the work the commit was made on, the tasks it closes (`open`) stay open there.
+async function publishable(context, { commit, parent }, tip) {
+  const { root, plan, branches: { land } } = context
+  const { tree, open } = await planningPart(root, context.runtime, parent, commit)
+  if (!open.length) return { commit, open }
+  const landed = land && land !== plan ? await branchTip(context, land) : tip
+  if (landed && await ancestor(root, parent, landed.commit)) return { commit, open: [] }
+  return { commit: await commitTree(root, tree, [parent], 'gusta: planning part'), open }
+}
+
 async function publishPlan(context, commits) {
   const { root, plan } = context
   // A plan branch distinct from land retains its independent canonical numbering flow.
@@ -176,8 +189,10 @@ async function publishPlan(context, commits) {
   let last, lastPending
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const tip = await planTip(context)
+    const open = new Set()
+    const leftOpen = () => open.size ? { leftOpen: { tasks: [...open], reason: '코드가 아직 land에 없어 기획 브랜치에는 완료로 올리지 않았습니다. 코드가 land에 반영될 때 완료됩니다.' } } : {}
     const unchanged = async () => {
-      const receipt = { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan }
+      const receipt = { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan, ...leftOpen() }
       const { syncLandedTaste } = await import('./taste.mjs')
       const taste = await syncLandedTaste(context, tip.commit, plan)
       if (taste) receipt.taste = taste
@@ -195,8 +210,13 @@ async function publishPlan(context, commits) {
     let current = tip.commit, applied = 0
     for (const entry of commits) {
       if (await ancestor(root, entry.commit, current)) continue
-      if (entry.parent === current) { current = entry.commit; applied += 1; continue }
-      const merged = await mergeTrees(context, entry.parent, current, entry.commit)
+      const part = await publishable(context, entry, tip)
+      if (part.open.length) {
+        const known = await taskFiles(root, current), unknown = part.open.filter((id) => !known.has(id))
+        if (unknown.length) fail(`기획 브랜치 ${tip.label}에 없는 태스크를 완료한 커밋입니다. 그 태스크를 만든 기획 커밋을 --commit으로 먼저 지정해 함께 올리세요.`, unknown)
+        part.open.filter((id) => known.get(id).some((file) => !file.startsWith('spec/tasks/done/'))).forEach((id) => open.add(id))
+      } else if (entry.parent === current) { current = entry.commit; applied += 1; continue }
+      const merged = await mergeTrees(context, entry.parent, current, part.commit)
       if (merged.duplicates.length) collision(merged.duplicates)
       if (!merged.tree) fail(`기획 브랜치 ${tip.label}과 충돌했습니다. plan-sync로 합친 뒤 기획 커밋을 다시 만드세요.`, merged.conflicts)
       if (merged.tree === await treeOf(root, current)) continue
@@ -235,7 +255,7 @@ async function publishPlan(context, commits) {
     if (!tip.remote && local === 'moved') continue
     if (!tip.remote && ['dirty', 'diverged'].includes(local)) fail(`로컬 기획 브랜치 ${plan}에 반영하지 못했습니다(${local === 'dirty' ? '그 checkout에 커밋하지 않은 변경' : '갈라진 이력'}).`, [current])
     const receipt = await mergeInto(context, current, plan)
-    const result = { schemaVersion: 1, ok: !['conflict', 'collision'].includes(receipt.action), pushed: tip.remote ? current : null, published: current, plan, remote: tip.remote, local, merge: receipt.action, attempts: attempt }
+    const result = { schemaVersion: 1, ok: !['conflict', 'collision'].includes(receipt.action), pushed: tip.remote ? current : null, published: current, plan, remote: tip.remote, local, merge: receipt.action, attempts: attempt, ...leftOpen() }
     if (!result.ok) Object.assign(result, { error: `${plan}에는 올렸지만 이 checkout에 합치지 못했습니다. 충돌을 해결한 뒤 plan-sync하세요.`, details: receipt.conflicts ?? receipt.duplicates })
     const { syncLandedTaste } = await import('./taste.mjs')
     const taste = await syncLandedTaste(context, current, plan)
