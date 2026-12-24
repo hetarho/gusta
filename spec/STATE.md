@@ -85,6 +85,7 @@ gusta-registered: true
 | T249 | Let a work group join as one session | ARCH | T242 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
+| T274 | Fix review findings of T272 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -98,6 +99,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T274
 - gusta-implement-task T191
 - gusta-implement-task T179 T182 T184
 - gusta-implement-task T189
