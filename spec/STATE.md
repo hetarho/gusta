@@ -45,7 +45,6 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
 | T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
 | T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
 | T192 | Remember on the device which notices were read | HYPER | - | todo |
@@ -69,4 +68,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T189
+- gusta-implement-task T179 T182 T190
