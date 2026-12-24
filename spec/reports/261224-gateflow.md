@@ -56,6 +56,7 @@ gusta-kind: report
 - task T333: completed · claude[default]/opus@high (d0a954a7a35b)
 - task T266: completed · claude[default]/sonnet@medium (07d8cec01d37)
 - task T334: completed · claude[default]/opus@high (626461d50a21)
+- task T206: completed · claude[default]/sonnet@medium (61fe78eaddc6)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -312,6 +313,7 @@ gusta-kind: report
 - 261224 decided HYPER-32: T265: docs/hyper-setup.md 외부 접속에 진행(Progress) 화면을 적을까? → 아직 없어 보고서까지만 적었다. 화면이 생기는 T328 뒤에 영문·국문 문장에 진행을 더해야 한다 (대안: 미리 적기). 이유: 없는 기능을 문서가 말하지 않게 한다. T327·T328의 touches에는 이 문서가 없다
 - 261224 decided HYPER-38 T321: 고른 도구가 아직 돌지 않은 대화의 상태(tool)에 무엇을 적나 → 선택: 고른 도구. 바로 그 도구의 모델 목록과 모델 선택이 나오고, 엔진이 앞 도구로 돌고 있어도 선택을 덮지 않는다. 도구와 그 도구의 모델은 한 요청으로 함께 고를 수 있다. 대안: 턴이 끝날 때까지 돌고 있는 도구를 적는다(다음 턴 전에는 새 도구의 모델을 못 고른다)
 - 261224 decided T333: T333: does the task STATE next names go before a task free of overlap? Chosen: no, next only ranks tasks inside the overlap order, as ARCH-27 says (free first, else the usual order); a repair of the running loop and a resumed task keep precedence. Why: closing a task and planning write the same line, so the two cannot be told apart, and T248 acceptance 2 read literally undoes acceptance 1. Alternative: mark planned next lines and let only those win.
+- 261224 decided T206: T206: acceptance search and tests needed two files outside touches (gusta-start/SKILL.md, test/skill-rules.test.mjs). Chosen: add them to touches and edit them (alternative: leave stale phaseGates text and a failing test).
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -405,6 +407,7 @@ gusta-kind: report
 - review T333 (unit 18): approved by claude[default]/opus@high, 1 findings
 - review T266 (unit 19): changes_requested by claude[default]/haiku@max, 2 findings → T334
 - review T334 (unit 20): approved by claude[default]/opus@high
+- review T206 (unit 21): approved by claude[default]/haiku@max, 2 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
