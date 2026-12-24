@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r22 | Development and verification rules for the GUSTA kit.
+> r29 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -29,7 +29,7 @@ gusta-first: [1, 3, 5]
 - ARCH-5 [o] Verification
   - prepare: `node ./bin/gusta.mjs check`
   - task, before each done commit: `node ./bin/gusta.mjs lint`
-  - batch, before code push or final completion: `XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check`
+  - batch, once at the closing of the integration branch →~ARCH-30: `XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check`
   - CI, after code push: GitHub Actions CI on pull requests and pushes to the release branch
   - Run affected deterministic tests for each task. Validate skill structure for skill changes. Run the full suite once per fixed integration candidate and retry failed or affected checks.
   - Isolate test settings and state in the verification worktree so the developer's agent list and language cannot affect fixtures.
@@ -67,7 +67,11 @@ gusta-first: [1, 3, 5]
     - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
     - The turn's messages are saved together in the order sent, with everything the session answered to them.
     - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
-  - A message waits when it cannot be passed: the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, or a proposal is open. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+  - A message waits only when it cannot be passed: the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+    - No other state of a turn makes a message wait. ← the owner talks with the coordinator whenever the tool can take the message
+    - A session that has answered and stays open for work it started in the background still takes a message. The message is passed to it, or the turn ends at that answer and the message starts the next turn at once.
+    - A message sent while the turn starts is passed when the session is ready. A message sent while the turn closes starts the next turn at once.
+    - A message that waits does not hold a later one: the later message is passed when it can be, after the waiting ones were passed in the order sent.
   - The mark on the message tells the owner which of the two happened.
   - Stopping the turn keeps the waiting messages. They are delivered after the stop.
   - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
@@ -87,10 +91,21 @@ gusta-first: [1, 3, 5]
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+  - A delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work, never from the tool's own setting. The owner sets neither. No model call judges the difficulty. ← the tool's own setting can be its most expensive one, also for a simple search
+    - The interpretation chooses the tool as before. The difficulty chooses the model and the effort among those the tool lists.
+    - A scout starts at a balanced model with medium effort.
+    - A comparison variant and its scaffold start at a balanced model with high effort.
+    - A loop unit, and a reviewer without a worker's level to match, start one model class above balanced with high effort. ← what a planning unit misses, every later unit inherits
+    - A coordinator can name the difficulty of a scout or a comparison: simple (the smallest class with high effort), normal (the start above) or hard (one class above balanced with high effort).
+    - Without that exact combination the nearest one by the catalog's capability score runs. A tie goes to the same model class, then to the cheaper one.
+    - A tool whose models cannot be read runs at its own setting.
+  - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
+  - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner can choose one model per tool for delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
-    - A session routed to that tool runs the chosen model in place of the model its task `run:` names. An explicit pin on the command still wins. A tool without a choice is routed as before.
+    - A session routed to that tool runs the chosen model in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
     - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
     - The choice does not change the coordinator's own model, probes or Yammy.
+  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38.
   - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
@@ -170,6 +185,8 @@ gusta-first: [1, 3, 5]
   - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
   - External codes, waiting approvals and sessions live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
   - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
+    - The external page reports a press or a key of the owner at once, then at most every 10 seconds. The last one reaches the server within those 10 seconds, or at once when the page is hidden. ← an unreported action would end the session early
+    - Such a report writes no event to the journal.
   - The automatic channel is the preview channel's proxy →=ARCH-21 with a second site: the external host name with a certificate of its own, issued through the DNS provider's API, forwarded to the external listener. It listens on the addresses that proxy listens on.
   - The external host name has a DNS record and a DNS API token of its own. The token is checked and kept by the rules of the preview token →=ARCH-21, in a file of its own.
   - Whichever of the two connections comes first installs the proxy, and the proxy is removed when neither remains. Connecting or disconnecting one rewrites the proxy's configuration and leaves the other's site, DNS record, token and certificate as they are.
@@ -203,8 +220,68 @@ gusta-first: [1, 3, 5]
   - GUSTA never guesses the author from an account, an earlier commit or the owner's address.
   - The command that first uses it says so once and names the setting that replaces it.
   - The `Co-Authored-By` line of an agent tool is separate and stays as the tool writes it.
+- ARCH-26 [o] Code reaches land only as the shared candidate a final check verified →~ARCH-30. A planning commit, one that changes `spec/` alone, reaches land at any time.
+  - `vibe plan-push` publishes while a final check prepares, runs, waits for acceptance or has failed. It neither stops that check nor changes its candidate. ← a check of code takes minutes, and planning in other sessions must not stand still for it
+  - When land gained only changes in `spec/` since the candidate was fixed, the verified candidate is merged with land and the merge lands. Only the spec checks (lint and close) run on the merge. No other check runs again and observed acceptance stays valid.
+  - The merge has exactly the candidate's files outside `spec/`. A merge that differs there never lands.
+  - When land gained any change outside `spec/`, the candidate is released and a new one is checked from the current land.
+  - A conflict in `spec/` or a failed spec check on the merge lands nothing. The candidate is released the same way, and the reason names the files or the lint errors.
+  - The same rule holds for a landing on the local land branch and for one held on a device and published later.
+  - A verification command that a planning commit changes applies from the next candidate.
+  - Under `land-via: pr` the Git host merges, so this rule adds nothing there.
+  - The integration branch takes planning in from land at the next task boundary of any session →~ARCH-27.
+- ARCH-27 [o] All sessions of a project work from one integration branch, on whichever device they run.
+  - SETTINGS `integration` names the branch. Its default `auto` means `<land>-next`, so an existing project gets it without a change. Where no land branch is set (`land: current` or undecided) there is none, and a session's own branch is its result.
+  - Opening a session creates the integration branch from land when there is none, and then the session's own branch from it. What the opening checkout has committed beyond it, such as planning not published yet, is merged into the session's branch.
+  - A branch of that name that GUSTA did not create is never used. Opening is refused and names the setting. ← it can hold someone's work
+  - At each task boundary and at its end a session takes in land and the integration branch, then merges its own branch into the integration branch. ← the others build on a finished task within minutes, and conflicts stay small
+  - Only finished work is merged. After a review that asked for a change, the session merges again once the repair is done.
+  - The merge is a push that the remote accepts only when it holds everything on the branch. When another session was faster, the session takes that in and pushes again. Nothing is forced.
+  - A conflict is resolved on the session's own branch, before its merge.
+  - Before a merge only the spec lint runs, and the tests that a resolved conflict affects. No full check and no phase check runs before the closing. ← a full check loads the machine others work on, and only the check of the fixed commit counts →~ARCH-30
+  - A session whose work is merged ends, the last one after the closing →~ARCH-30. None waits for another. ← on 261224 a finished session waited 100 of 127 minutes for sessions that still worked, while a full check takes about 6
+  - The coordination branch is pushed at every event. At open and at each task boundary a session reads which tasks the others do and which files those tasks declare. Of its runnable tasks it takes first one that overlaps none of them, and when all overlap, the next in the usual order. ← choosing costs nothing, waiting does
+  - A work group is one session here. Its lanes merge into the group branch, the finished group merges into the integration branch, and the group runs no full check of its own.
+  - Yammy candidates and improvement pull requests stay outside until the owner picks them. A picked candidate joins as a session, and a merged pull request arrives with land.
+  - Without a remote, or with `session-push` or `coord-push` off, the integration branch stays in this clone and joins the sessions of this device alone. ← limit: nothing of the code leaves the device there
+- ARCH-28 [o] A task that is done stays done through every merge GUSTA makes.
+  - When one side archived a task and the other still has it open, the result keeps the archived file alone and drops the open file and its STATE row. ← planning published after the work was done carries the open task again
+  - The same task means the same ID and the same file name. The same ID under another name is two tasks with one number, and the merge is refused as a number collision.
+  - The archived file is kept as it is. What the open copy says differently is not taken over. Where both sides hold the archived file, only the open copy and its row go, and differing archives merge or conflict like any other file.
+  - It covers every merge between land, planning, the integration branch, session branches and candidates, and the merges of a work group.
+  - The integration branch shows a task as done from the merge of its code, land only from the landing of it. Publishing planning leaves a task open on land that is done on the publishing branch alone. ← land must not call a feature done that it does not hold
+  - A task that the common ancestor already holds archived and one side opened again stays open. ← that side took the work back out
+- ARCH-30 [o] The session that ends last closes the integration branch: one full check, every repair, then land.
+  - Last means that at its final merge no other live session on any device works on the integration branch. A session without a signal for 30 minutes is quiet and does not count. A session alone in the project is always the last one.
+  - The shared integration record decides it in one step, so of two sessions that end together exactly one is last.
+  - The closing fixes the commit of the integration branch with land taken in, its candidate, and runs the full check, the final check, once on it. After a failure only the failed and the affected checks run again.
+  - The closing session repairs what fails, whoever caused it, until the check passes. It stops when two repairs in a row leave as many failures as before, when the environment fails, or when its time is over. Then nothing lands, the work stays on the integration branch and the report names the failures. ← the others have ended, so there is nobody to hand a failure back to
+  - Repairs are committed on the candidate and merged into the integration branch too. The verified candidate lands by SETTINGS and →~ARCH-26. The integration branch stays and takes the landed commit in.
+  - Sessions that open or merge during a closing go on and belong to the next one. When the closing session has landed, newer merged work is left and no other live session works, it closes again. ← nobody else would
+  - One closing runs at a time. When its session is quiet, the next session that ends last or `vibe integration finish` takes it over, and a late result of the former one is refused.
+  - `vibe integration finish` also closes for work whose sessions all ended. With `--now` the owner closes at any time with what is merged so far, while other sessions go on.
+  - `vibe status` shows merged work that has not landed, since when, who still works on it, and the command when no live session closes it.
+  - A required observation that nobody has made keeps the candidate from landing but holds no session. The closing session ends, and `vibe status` names the observation. The owner makes or waives it, or the next closing takes over both the work and the observation. ← merged work cannot be taken out of a shared branch, and landing it unseen would call it checked
+  - `land-via: pr`: the closing opens one pull request from the verified candidate and ends without waiting for the merge. While it is open, the next closing moves the same pull request forward.
+  - `push: false`: the landing moves land on the device that closed and nowhere else. The other devices get the landed commit through the integration branch, and their land follows once the owner pushes it. ← limit: the owner publishes land by hand there
+- ARCH-31 [o] A delegated session that only reads runs in Codex without Codex's operating-system sandbox.
+  - It covers every role the CLI starts that does not write: reviewers and scouts now, and any such role added later. It holds on every host and with every `permission-mode`. ← on a host that forbids unprivileged user namespaces the sandbox cannot start, and the reader then cannot read even the commit it reviews
+  - The session never asks for approval. Its prompt tells it to edit nothing, change no Git state and update no runtime. ← nobody is there to answer
+  - The host checks what a reader left, whichever tool ran it.
+    - `vibe loop`: files a reviewer changed are set aside on a local ref and its verdict counts. When it made a commit or switched the branch, the host keeps that on a local ref, returns the checkout to the reviewed commit and branch, and reports the review as not run.
+    - `work run`: a review whose own worktree has changed files or another commit is rejected.
+    - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
+  - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
+  - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 
 ## chg
+- r29 261224 ARCH-31+ A Codex reviewer or scout started in the read-only sandbox → without a sandbox, read-only by its prompt, and the host checks what it left in the checkout.
+- r28 261224 ARCH-13✎ A message could wait while the session stayed open after its answer, while the turn started or closed, or behind another waiting message → it waits only when the tool takes no input, in a Yammy or local command turn, while a proposal is open or past 24,000 characters in one turn.
+- r27 261224 ARCH-5✎ ARCH-26✎ ARCH-27✎ ARCH-28✎ ARCH-30+ Sessions meet in a final check that waits for those begun earlier → each finished task is merged into one integration branch, a session ends at once, the last one checks, repairs and lands. Full check every few tasks → only at the closing. `--solo` → `--now`. Unobserved check: its session held out → landing held, nobody waits.
+- r26 261224 ARCH-28✎ Publishing planning archives a task on land → land shows it done only once its code landed. A task one side opened again after the common ancestor archived it: unstated → stays open. Two differing archives: unstated → merged or reported as a conflict.
+- r25 261224 ARCH-22✎ When the external page reports the owner's actions unstated → at once, then at most every 10 seconds, the last one always.
+- r24 261224 ARCH-26+ ARCH-27+ ARCH-28+ Planning commits refused while a final check holds land → published at any time, and the verified candidate lands merged with them after the spec checks alone. Every live session waited for → only those that began before the submitted work was ready. A merge could bring a done task back as open → the archived task stays.
+- r23 261224 ARCH-15✎ A delegated session without `run:` at the tool's own model and effort → at a model and an effort by the difficulty of its work, without a model call. One route per comparison command → one for the whole comparison. A scout that ended with nothing: reported → repeated once on a stronger route.
 - r22 261224 ARCH-24+ ARCH-25+ Notifications to a paired device through Web Push, signed and encrypted with Node.js built-ins. A commit without a Git author refused → made as GUSTA.
 - r21 261224 ARCH-13✎ ARCH-23+ A message sent during a turn waits for its end with every tool → passed at once to the working session of a tool that takes input during a turn (Claude), waiting only where it cannot be passed. Questions with a few options are answered with a button.
 - r20 261224 ARCH-1✎ ARCH-21✎ ARCH-22+ Web client → its external page included. Cloudflare for the preview domain → also for the external host name. Proxy serves the preview base only → also the external host name as a second site. External access: a loopback listener with an allow-list, sessions in memory and a strict cookie.

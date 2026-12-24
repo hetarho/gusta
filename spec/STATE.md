@@ -20,14 +20,15 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
+| account-reach | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 22 | 22 | - | 0 |
-| HYPER | 16 | 16 | - | 1 |
-| SITE | 2 | 2 | - | 0 |
+| ARCH | 29 | 29 | - | 0 |
+| HYPER | 21 | 21 | - | 0 |
+| SITE | 5 | 5 | - | 0 |
 
 ## review
 | id | st |
@@ -41,18 +42,33 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T167 | Give the client the options of a coordinator's question | ARCH | - | todo |
-| T168 | Tell the coordinator what a preview's serve command must do | HYPER | - | todo |
-| T169 | Pass a message into a working Claude turn | ARCH | T167 | todo |
-| T170 | Pass a message sent during a turn instead of holding it | ARCH | T169 | todo |
-| T171 | Let the hyper server ask for and relay the new Chat frames | ARCH HYPER | T170 | todo |
-| T172 | Show option buttons in the web client | ARCH HYPER | T171 | todo |
-| T173 | Show in the web client that a message was passed on | ARCH HYPER | T172 | todo |
-| T174 | Show option buttons and passed messages in the editor's Chat | ARCH | T170 | todo |
-| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
-| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
-| T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
-| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
+| T206 | State the new landing process in the guides | ARCH | T266 | todo |
+| T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
+| T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
+| T252 | Add the conversations of the lobby and the rooms to the server contract | ARCH HYPER | T250 | todo |
+| T253 | Run the conversations of the lobby side by side | ARCH HYPER | T251 T252 | todo |
+| T254 | Run the conversations of a room side by side | ARCH HYPER | T253 | todo |
+| T255 | Give every further conversation of a room a workspace of its own | ARCH HYPER | T254 | todo |
+| T256 | Send the question of a work run to the conversation that started it | ARCH HYPER | T255 | todo |
+| T269 | Send an account event to the conversation it came from | ARCH HYPER | T256 | todo |
+| T257 | Show a rights request in its conversation and keep the external mark strict | ARCH HYPER | T256 | todo |
+| T258 | Name the conversation in notices and notifications | HYPER | T257 | todo |
+| T259 | Let an external session read and command the conversations in its scope | ARCH HYPER | T258 | todo |
+| T260 | Check the first start on the files of the earlier version and describe the conversations | HYPER | T259 T269 | todo |
+| T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | todo |
+| T262 | Show the open conversations as tabs in the lobby and in rooms | HYPER | T261 | todo |
+| T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
+| T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
+| T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
+| T246 | Remove the waiting of final checks for other sessions | ARCH | T243 T245 T249 | doing@261224.gateflow |
+| T247 | Close through one pull request that moves forward | ARCH | T245 | todo |
+| T248 | Take first the task that overlaps nobody | ARCH | T239 | todo |
+| T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T319 | todo |
+| T266 | Describe the integration branch in the docs | ARCH | T240 T319 T247 T248 T267 | todo |
+| T314 | Fix review findings of T249 | ARCH | - | todo |
+| T317 | Preserve planning publication races on the closing path | ARCH | T246 | todo |
+| T318 | Remove the cohort path from finish | ARCH | T317 | todo |
+| T319 | Remove the legacy cohort claim | ARCH | T318 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,4 +82,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T167
+- gusta-implement-task T246 T247
+- gusta-implement-task T314
+- gusta-implement-task T248
+- gusta-implement-task T250
