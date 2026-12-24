@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -155,10 +155,11 @@ async function played(t, { provider = 'claude', env = {}, ...options } = {}) {
   const coordinator = cliCoordinator({ root, provider, instructions: 'Role.', language: 'en', env: saved, spawn, progress: text => progress.push(text), ...options })
   const chat = createChat({ root, provider, env: saved, coordinator, conversation: { context: async () => store } })
   const next = () => new Promise(resolve => { started = resolve })
-  return { chat, coordinator, store, turns, progress, next, async start(text, signal = new AbortController().signal) {
+  return { root, chat, coordinator, store, turns, progress, next, async start(text, signal = new AbortController().signal) {
     const running = next(), answer = chat.turn(text, signal)
     answer.catch(() => {})
-    const turn = await running
+    // A turn that fails before its process starts must not hang the test.
+    const turn = await Promise.race([running, answer.then(() => { throw new Error('No process started.') })])
     await tick()
     return { turn, answer }
   } }
@@ -222,18 +223,137 @@ test('messages read after the first result keep the turn open until each has its
   assert.match(progress.at(-1), /^first\n\n\s*third$/)
 })
 
+const running = (...ids) => ({ type: 'system', subtype: 'background_tasks_changed', tasks: ids.map(task_id => ({ task_id })) })
+const begins = { type: 'system', subtype: 'init', model: 'test' }
+
+test('a session that answered and waits for background work takes a message and reads it (ARCH-13)', async t => {
+  const { chat, start } = await played(t)
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  await turn.send(running('a', 'b'))
+  await turn.result('started')
+  assert.equal(turn.closed(), false)
+  let reads = 0
+  assert.equal(await chat.pass('meanwhile', () => reads++), true)
+  await tick()
+  assert.equal(turn.written[1], 'User: meanwhile')
+  assert.equal(reads, 0)
+  await turn.send(begins)
+  await turn.read('User: meanwhile')
+  assert.equal(reads, 1)
+  await turn.result('noted')
+  await turn.send(running('b'))
+  await turn.send(begins)
+  await turn.result('a is done')
+  assert.equal(turn.closed(), false, 'b still works')
+  // The session works on the end of the last task, so a message still reaches it.
+  await turn.send(running())
+  await turn.send(begins)
+  assert.equal(await chat.pass('and now', () => reads++), true)
+  await turn.read('User: and now')
+  await turn.result('b is done')
+  assert.equal(turn.closed(), true)
+  assert.equal(await chat.pass('late'), false)
+  turn.end(0)
+  assert.equal(await answer, 'started\n\nnoted\n\na is done\n\nb is done')
+  assert.equal(chat.history.request, 'one\n\nmeanwhile\n\nand now')
+  assert.equal(reads, 2)
+})
+
+test('a turn ends at its result when its background work ended before, and without a word about that work', async t => {
+  const { start } = await played(t)
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  await turn.send(running('a'))
+  await turn.send(running())
+  await turn.result('done')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  assert.equal(await answer, 'done')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const silent = await start('two')
+  await silent.turn.read(silent.turn.written[0])
+  await silent.turn.send(running('a'))
+  await silent.turn.result('started')
+  t.mock.timers.tick(60_000)
+  assert.equal(silent.turn.closed(), false, 'the task still works')
+  await silent.turn.send(running())
+  assert.equal(silent.turn.closed(), false)
+  t.mock.timers.tick(5000)
+  assert.equal(silent.turn.closed(), true, 'the session says nothing more')
+  silent.turn.end(0)
+  assert.equal(await silent.answer, 'started')
+})
+
+test('background work whose end is never reported ends with a stop or with the process', async t => {
+  const { chat, start } = await played(t)
+  const controller = new AbortController()
+  const { turn, answer } = await start('one', controller.signal)
+  await turn.read(turn.written[0])
+  await turn.send(running('a'))
+  await turn.result('started')
+  controller.abort()
+  assert.equal(await chat.pass('late'), false)
+  await assert.rejects(answer, { name: 'AbortError' })
+  assert.equal(turn.closed(), true)
+  const second = await start('two')
+  await second.turn.read(second.turn.written[0])
+  await second.turn.send(running('a'))
+  await second.turn.result('started again')
+  second.turn.end(0)
+  assert.equal(await second.answer, 'started again')
+  assert.equal(await chat.pass('later'), false)
+  assert.equal(chat.history.request, 'two')
+})
+
+test('a Yammy turn closes its input at its result, background work or not', async t => {
+  const { start, root } = await played(t, { instructions: undefined, access: 'bypass' })
+  const skill = path.join(root, '.claude/skills/gusta-yammy')
+  await mkdir(skill, { recursive: true })
+  await writeFile(path.join(skill, 'SKILL.md'), '---\nname: gusta-yammy\n---\n')
+  const { turn, answer } = await start('/gusta-yammy')
+  await turn.send(running('a'))
+  await turn.result('started')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  await answer
+})
+
+test('a real process that waits for background work gets the message and ends by itself', { timeout: 30_000 }, async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { env } = await fakeCoordinator(root, 'claude')
+  let answered
+  const first = new Promise(resolve => { answered = resolve })
+  let reads = 0
+  const coordinator = cliCoordinator({ root, provider: 'claude', instructions: 'Role.', language: 'en', env, progress() {}, onModel() {}, spawn: (...args) => {
+    const child = spawn(...args)
+    child.stdout.on('data', chunk => { if (String(chunk).includes('Started.')) setImmediate(answered) })
+    return child
+  } })
+  const answer = coordinator.ask('work in background', undefined, new AbortController().signal)
+  await Promise.race([first, answer])
+  assert.equal(coordinator.pass('more', () => reads++), true)
+  assert.equal(await answer, 'Started.\n\nRead: User: more\n\nFinished.')
+  assert.equal(reads, 1)
+})
+
 test('a message passed before the process takes input follows the prompt, and a held one is refused', async t => {
   const { chat, turns, next } = await played(t, { env: { OPENAI_API_KEY: 'sample-held-value-123456' } })
-  const running = next(), answer = chat.turn('one', new AbortController().signal)
-  const passed = [chat.pass('first'), chat.pass('my key is sample-held-value-123456'), chat.pass('second'), chat.pass('/status')]
-  assert.equal(turns.length, 0)
-  await assert.rejects(passed[1], { name: 'SkillPackageError' })
-  assert.deepEqual([await passed[0], await passed[2], await passed[3]], [true, true, false])
+  let ready
+  const opened = new Promise(resolve => { ready = resolve })
+  const running = next(), answer = chat.turn('one', new AbortController().signal, undefined, [], undefined, () => {
+    assert.equal(turns.length, 0)
+    assert.throws(() => chat.pass('my key is sample-held-value-123456'), { name: 'SkillPackageError' })
+    ready(['first', 'second', '/status'].map(text => chat.pass(text)))
+  })
+  assert.equal(chat.pass('early'), false, 'the session takes nothing yet')
+  assert.deepEqual(await opened, [true, true, false])
   const turn = await running
   await tick()
   assert.match(turn.written[0], /User: one$/)
   assert.deepEqual(turn.written.slice(1), ['User: first', 'User: second'])
-  await assert.rejects(chat.pass('sample-held-value-123456'), { name: 'SkillPackageError' })
+  assert.throws(() => chat.pass('sample-held-value-123456'), { name: 'SkillPackageError' })
   await turn.read(turn.written[0])
   await turn.read('User: first')
   await turn.read('User: second')

@@ -81,8 +81,6 @@ gusta-registered: true
 | T249 | Let a work group join as one session | ARCH | T242 | todo |
 | T267 | Bring picked Yammy candidates in through the integration branch | ARCH | T246 | todo |
 | T266 | Describe the integration branch in the docs | ARCH | T240 T246 T247 T248 T267 | todo |
-| T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
-| T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
 | T312 | Start Codex readers without the sandbox | ARCH | - | todo |
 | T313 | Check what a reader left in the checkout | ARCH | - | todo |
 
@@ -99,6 +97,5 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T312 T313
-- gusta-implement-task T294
 - gusta-implement-task T201 T205
 - gusta-implement-task T250
