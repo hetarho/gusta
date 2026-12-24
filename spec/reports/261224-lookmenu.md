@@ -11,6 +11,7 @@ gusta-kind: report
 - task T340: completed · claude[default]/sonnet@high (ee299bfcaaf1)
 - task T351: completed · claude[default]/opus@high (6bdedaf54bb5)
 - task T341: completed · claude[default]/opus@medium (65bbd3a9bf65)
+- task T352: completed · claude[default]/opus@high (08818b652cfc)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -279,6 +280,8 @@ gusta-kind: report
 - 261224 decided HYPER-15: T340: 어떤 벽지 사진을 어디에 두나 → 항아리 전시실은 페어링·외부 페이지, 빛 받는 벽 띠는 로비 상단, 빈 액자는 빈 방 목록·빈 대화. 글자는 사진 위에 올리지 않았고, 화면 높이가 32rem 미만이거나 키보드가 열리면 사진을 접는다. 휴대폰에서 모양을 확인해 달라 (alt: 로비 제목을 사진 위에 얹고 scrim)
 - 261224 decided HYPER-15: 질문: 페어링·외부 접속 화면이 인증 전에 선택한 테마를 보여줄까? 선택: 사설망의 페어링 화면은 서버가 테마 이름만 알려 보여주고, 공개된 외부 화면은 세션이 없으면 항상 walnut이다. 대안: 외부 화면에도 테마 이름 공개, 또는 두 화면 모두 walnut. 이유: 외부 화면은 세션 전에 서버 정보를 보이지 않는다는 HYPER-31을 그대로 지킨다.
 - 261224 decided HYPER-44 ARCH-18: 모든 프로젝트의 값을 어디에 저장하나? → 서버(서비스 사용자)와 프로젝트 사용자의 전역 설정 파일 둘 다에 쓰고, 화면은 서버 파일을 읽는다. hyper-* 키는 서버 파일에만 쓰고 프로젝트 방에서는 바꾸지 못한다(로비에서만). 대안: 서버 파일에만 저장. 이유: 프로젝트 세션은 프로젝트 사용자의 전역 파일을 물려받아, 서버 파일에만 쓰면 프로젝트 세션에 적용되지 않는다
+- 261224 decided HYPER-44: 웹 설정에서 외부 호스트 이름과 미리보기 기준 이름은 끄기만 가능(연결을 즉시 종료), 이름 지정은 연결 화면에서. 대안: 이름도 저장하고 재시작 때 적용. 이유: 저장값과 실제 접근 상태가 어긋나지 않게
+- 261224 decided ARCH-14: 두 사용자 서버의 프로젝트 방 대화는 모든 프로젝트 설정(agents 정책 포함)을 저장하지 않고 로비로 안내. 대안: 프로젝트 사용자 파일에 계속 저장. 이유: 서버 값과 갈라지고 프로젝트 세션이 서버 설정을 바꾸면 안 됨
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -318,6 +321,7 @@ gusta-kind: report
 - review T351 (unit 5): approved by codex/gpt-6.1-terra@ultra, 1 findings
 - phase gate 1 4f51fe94: pass (-)
 - review T341 (unit 6): changes_requested by codex/gpt-6.1-terra@max, 6 findings → T352
+- review T352 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T353
 
 ## next
 - continue remaining work
