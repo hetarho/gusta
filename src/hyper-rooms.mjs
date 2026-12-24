@@ -50,8 +50,8 @@ function runLine({ status, summary }) {
   return status ? [status.step, `saved ${status.saved ?? 0}`, `held ${status.held ?? 0}`].filter(Boolean).join(' · ') : ''
 }
 
-// The text of one Markdown file that lies directly in the project's own `spec/reports/`, links resolved.
-export async function readReport(root, name, fs = nodeFs.promises) {
+// Open one Markdown file directly in the project's own reports folder, links resolved.
+export async function openReport(root, name, fs = nodeFs.promises) {
   const missing = () => refuse(404, 'There is no such report.')
   const folder = path.join(root, 'spec', 'reports')
   let handle
@@ -63,12 +63,20 @@ export async function readReport(root, name, fs = nodeFs.promises) {
     handle = await fs.open(file, nodeFs.constants.O_RDONLY | (nodeFs.constants.O_NOFOLLOW ?? 0) | (nodeFs.constants.O_NONBLOCK ?? 0))
     const stat = await handle.stat()
     if (!stat.isFile()) throw missing()
-    if (stat.size > REPORT.maxBytes) throw refuse(413, 'The report is too large to show.')
-    return await handle.readFile('utf8')
+    return { handle, stat }
   } catch (error) {
+    await handle?.close()
     if (['ENOENT', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG'].includes(error.code)) throw missing()
     throw error
-  } finally { await handle?.close() }
+  }
+}
+
+export async function readReport(root, name, fs = nodeFs.promises) {
+  const { handle, stat } = await openReport(root, name, fs)
+  try {
+    if (stat.size > REPORT.maxBytes) throw refuse(413, 'The report is too large to show.')
+    return await handle.readFile('utf8')
+  } finally { await handle.close() }
 }
 
 export function create(context) {

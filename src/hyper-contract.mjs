@@ -124,6 +124,9 @@ import { fileURLToPath } from 'node:url'
  * @typedef {{conversation: string, title: string, status: string, at: string, count: number, work: string | null}} ProgressQuestion
  *   `count`: how many questions wait there. `work`: the work run that asked, null for the conversation itself
  * @typedef {{id: string, title: string | null}} ProgressTask null when no commit of this clone holds the task's file
+ * @typedef {{name: string, title: string, at: string, summary: string}} ReportRow
+ * @typedef {{reports: ReportRow[], next: string | null}} ReportPage `GET /api/rooms/:id/reports?before=` newest first;
+ *   `next` is the `before` cursor of the following page, or null on the last page.
  *
  * @typedef {object} ProgressSession
  * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to.

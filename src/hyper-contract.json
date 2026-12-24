@@ -26,6 +26,7 @@
     "roomModel": { "method": "GET", "path": "/api/rooms/:id/model" },
     "chooseRoomModel": { "method": "POST", "path": "/api/rooms/:id/model" },
     "report": { "method": "GET", "path": "/api/rooms/:id/reports/:name" },
+    "roomReports": { "method": "GET", "path": "/api/rooms/:id/reports" },
     "lobbyFrame": { "method": "POST", "path": "/api/lobby/frame" },
     "newLobbyConversation": { "method": "POST", "path": "/api/lobby/conversation" },
     "lobbyConversations": { "method": "GET", "path": "/api/lobby/conversations" },

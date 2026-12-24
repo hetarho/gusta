@@ -1,13 +1,15 @@
 // What waits, what runs, the tasks and the landing of a room's project (HYPER-42). It only reads: no model, no session,
 // no remote and no write.
-import { readdir, stat } from 'node:fs/promises'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
 import { projectAccess } from './hyper-users.mjs'
+import { openReport, REPORT } from './hyper-rooms.mjs'
+import { findWorkspace } from './hyper-workspaces.mjs'
 
 // `readMs`: how long a read may take. `keepMs`: how long its result is answered again.
-export const PROGRESS = { readMs: 20_000, keepMs: 2_000 }
+export const PROGRESS = { readMs: 20_000, keepMs: 2_000, summaryChars: 240, pageSize: 30 }
 const REASON_CHARS = 300
 const JOB = '.job.json'
 
@@ -17,6 +19,55 @@ const list = value => Array.isArray(value) ? value : []
 const text = value => typeof value === 'string' && value && value !== '-' ? value : null
 const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null
 const latest = (...times) => times.map(iso).filter(Boolean).sort().at(-1) ?? null
+
+// Plain text for a short row, retaining the words of links and images.
+const plain = value => value.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '')
+  .replace(/^\s{0,3}(?:#{1,6}\s+|>\s*|[-+*]\s+|\d+[.)]\s+)/gm, '')
+  .replace(/[*_~`\\]/g, '').replace(/\s+/g, ' ').trim()
+
+function reportText(name, content) {
+  const lines = content.split(/\r?\n/)
+  const heading = lines.findIndex(line => /^\s{0,3}#{1,6}\s+\S/.test(line))
+  const title = heading < 0 ? name : plain(lines[heading].replace(/\s+#+\s*$/, ''))
+  return { title, summary: plain(lines.slice(heading + 1).join('\n')).slice(0, PROGRESS.summaryChars) }
+}
+
+// The caller gives folders in precedence order: workspaces before the project.
+export async function readReportRows(folders) {
+  const rows = new Map()
+  for (const root of new Set(folders)) {
+    const folder = path.join(root, 'spec', 'reports')
+    let names
+    try {
+      if (await realpath(folder) !== folder) continue
+      names = await readdir(folder)
+    } catch (error) {
+      if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) continue
+      throw error
+    }
+    for (const name of names) {
+      if (rows.has(name) || !/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) continue
+      let opened
+      try {
+        opened = await openReport(root, name)
+        const buffer = Buffer.alloc(Math.min(opened.stat.size, REPORT.maxBytes))
+        const { bytesRead } = await opened.handle.read(buffer, 0, buffer.length, 0)
+        rows.set(name, { name, ...reportText(name, buffer.subarray(0, bytesRead).toString('utf8')), at: opened.stat.mtime.toISOString() })
+      } catch (error) {
+        if (![400, 404].includes(error.statusCode)) throw error
+      } finally { await opened?.handle.close() }
+    }
+  }
+  return [...rows.values()]
+}
+
+// Git knows the folders; it and all report reads run as the project user.
+export async function readReports(root, conversations) {
+  const workspaces = await Promise.all(conversations.map(id => findWorkspace(root, id)))
+  return readReportRows([...workspaces.map(entry => entry?.folder).filter(Boolean), root])
+}
+
+const reportCursor = row => `${row.at}~${row.name}`
 
 // What a loop runs now: the newest job it wrote, unless that one has ended.
 async function currentJob(directory, state, readJSON) {
@@ -257,10 +308,26 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
         throw error
       }
     },
+    /** @returns {Promise<import('./hyper-contract.mjs').ReportPage>} */
+    async reports(id, before) {
+      const entry = await services.projects.find(id)
+      if (!entry) throw refuse(404, 'There is no such room.')
+      const { conversations } = services.conversations ? await services.conversations.list(placeOf(id), { limit: Infinity }) : { conversations: [] }
+      const ids = conversations.map(({ id }) => id)
+      const users = await access()
+      const rows = await (users ? users.invoke('./hyper-progress.mjs', 'readReports', entry.root, ids) : (deps.readReports ?? readReports)(entry.root, ids))
+      const rest = rows.sort((a, b) => reportCursor(a) < reportCursor(b) ? 1 : reportCursor(a) > reportCursor(b) ? -1 : 0)
+        .filter(row => before === undefined || reportCursor(row) < before)
+      const reports = rest.slice(0, PROGRESS.pageSize)
+      return { reports, next: rest.length > reports.length ? reportCursor(reports.at(-1)) : null }
+    },
     dispose: () => unsubscribe(),
   }
 }
 
 export function routes(context, service) {
-  return [{ ...CONTRACT.routes.roomProgress, handler: ({ params }) => service.progress(params.id) }]
+  return [
+    { ...CONTRACT.routes.roomProgress, handler: ({ params }) => service.progress(params.id) },
+    { ...CONTRACT.routes.roomReports, handler: ({ params, query }) => service.reports(params.id, query?.get('before') ?? undefined) },
+  ]
 }
