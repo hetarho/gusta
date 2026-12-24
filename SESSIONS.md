@@ -361,6 +361,7 @@ gusta-kind: sessions
 - 261224 suggest T318: T318: cohort claim에만 있던 두 동작이 마감 경로에는 없다 — land에 이미 들어간 ready 세션의 정리(명령이 다시 돈다)와 coordination-unknown의 원인 안내. 비closing PR gate 처리 분기도 integration-run에 남았다. T319 뒤 정리 태스크 여부를 정한다.
 - 261224 decided T319: T319: does removing the old claim also drop the handling of gates it left in the shared record? Kept: an old-style gate is still built from its members heads, frozen and finishable (alternative: drop it, which strands a record an older GUSTA version wrote).
 - 261224 suggest T267: gusta choices finish looks for the pick head in the landed cohort. When the pick session merged other integration work first, the head differs and cleanup is refused (src/choice-finish.mjs, from code reading). Recommendation: a task that matches the cohort entry by tag and branch and requires it to hold the pick head. docs/branching.md also still says a pick is checked alone.
+- 261224 decided HYPER-39 T262: 탭 줄의 키보드와 끊김: 화살표는 초점만 옮기고 누를 때 대화가 바뀐다, 닫기는 Delete 또는 닫기 버튼. 새 대화 버튼은 작업 중에는 흐려지지 않고 연결이 끊겼거나 dev일 때만 흐려진다 (alt: 화살표로 바로 전환 | 항상 진하게). 이유: 대화를 보이면 읽음으로 표시되므로 지나가기만 해도 읽음이 되는 것을 막고, 끊겼을 때는 서버가 새 대화를 받을 수 없다
 
 ## unlanded
 | id | tag | branch | commit | at |
