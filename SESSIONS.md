@@ -224,6 +224,7 @@ gusta-kind: sessions
 | T179 | pushntf | gusta-session-start-pushntf-5dac41b4 | 17a638144e87 | 2026-12-24T05:38Z |
 
 ## log
+- 261224 release: include ready artwork and bilingual setup instructions with verified chat and VPS guide
 - 261224 T179 done
 - 261224 gusta-create-task HYPER ARCH: T179-T182 push notifications and Git author fallback
 - 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
@@ -243,4 +244,3 @@ gusta-kind: sessions
 - 261224 T167 done
 - 261224 gusta-create-task ARCH r21 HYPER r15: T167-T174
 - 261224 gusta-update-ssot ARCH HYPER start
-- 261224 fix release check: read streamed coordinator input in the account profile fixture; 35 targeted tests passed
