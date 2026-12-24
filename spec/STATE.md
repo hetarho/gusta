@@ -25,8 +25,9 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 19 | 19 | - | 0 |
-| HYPER | 13 | 13 | - | 1 |
+| ARCH | 20 | 20 | - | 0 |
+| HYPER | 14 | 14 | - | 1 |
+| SITE | 1 | 1 | - | 0 |
 
 ## review
 | id | st |
@@ -43,6 +44,23 @@ gusta-registered: true
 | T146 | Hyper server: a turn open at a stop or a restart ends as cut | HYPER ARCH | - | todo |
 | T147 | Hyper server: a move that restarts prod waits for the lobby's answer | HYPER ARCH | T146 | todo |
 | T148 | Web client: upgrade progress says the move waits for the lobby's answer | HYPER | T147 | todo |
+| T149 | Hyper server: external codes, approvals and sessions in memory | HYPER ARCH | - | todo |
+| T150 | Hyper server: the allow-list of an external session | HYPER ARCH | T149 | todo |
+| T151 | Hyper server: a room marked external gets no always-allowed answer | HYPER ARCH | - | todo |
+| T152 | Hyper server: the external listener | HYPER ARCH | T149 T150 T151 | todo |
+| T153 | Hyper server: the proxy serves the preview base and the external host name as two sites | HYPER ARCH | - | todo |
+| T154 | Hyper server: connecting and disconnecting the external host name | HYPER ARCH | T152 T153 | todo |
+| T155 | Web client: the external access section on a trusted device | HYPER ARCH | T149 | todo |
+| T156 | Web client: connecting the external host name in Settings | HYPER ARCH | T154 T155 | todo |
+| T157 | Web client: entering and leaving an external session | HYPER ARCH | T152 | todo |
+| T158 | Web client: what the screens show in an external session | HYPER ARCH | T157 | todo |
+| T159 | Web client: rights cards and the external mark | HYPER | T151 T158 | todo |
+| T160 | Docs: how to use external access and where it stops | HYPER ARCH SITE | T154 T155 T156 T158 T159 | todo |
+| T161 | Site: philosophy only until the start room | SITE | - | todo |
+| T162 | Site: the four places as tabs | SITE | T161 | todo |
+| T163 | Site: one light on each framed picture | SITE | T162 | todo |
+| T164 | Site: the hyper place's picture | SITE | T162 | todo |
+| T165 | README: the same four places in the start sections | SITE ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -57,3 +75,5 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T146
+- gusta-implement-task T149
+- gusta-implement-task T161
