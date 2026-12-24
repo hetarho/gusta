@@ -6,10 +6,10 @@ import { promisify } from 'node:util'
 import { git, gitInput } from './workspace.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { vibeSession, fetchBranch, exists, sha, ancestor, advanceBranch } from './vibe.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { mergeTree, planningPart } from './git-merge.mjs'
 import { TASK_ID } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { openIntegration, gateExpired } from './integration-gate.mjs'
+import { openIntegration } from './integration-gate.mjs'
 import { refuseCommitSecrets } from './secret-guard.mjs'
 import { publishSessionBranch, runRemote } from './session-publish.mjs'
 
@@ -29,16 +29,18 @@ async function planContext(options) {
   return { ...context, plan: context.branches.plan }
 }
 
-// The remote branch when the remote has it, else the local one.
-async function planTip(context) {
-  const { root, remote, plan } = context
+// The remote branch when the remote has it, else the local one, else null.
+async function branchTip({ root, remote }, branch) {
   if (remote) {
-    const tracking = `refs/remotes/${remote}/${plan}`
-    if (await fetchBranch(root, remote, `refs/heads/${plan}`, tracking)) return { commit: await sha(root, tracking), remote: true, label: `${remote}/${plan}` }
+    const tracking = `refs/remotes/${remote}/${branch}`
+    if (await fetchBranch(root, remote, `refs/heads/${branch}`, tracking)) return { commit: await sha(root, tracking), remote: true, label: `${remote}/${branch}` }
   }
-  const local = `refs/heads/${plan}`
-  if (await exists(root, local)) return { commit: await sha(root, local), remote: false, label: plan }
-  return fail(`기획 브랜치 ${plan}이 없습니다. spec/SETTINGS.md plan에 기획 정본 브랜치를 적거나 -로 두세요(/gusta config).`)
+  const local = `refs/heads/${branch}`
+  return await exists(root, local) ? { commit: await sha(root, local), remote: false, label: branch } : null
+}
+async function planTip(context) {
+  const { plan } = context
+  return await branchTip(context, plan) ?? fail(`기획 브랜치 ${plan}이 없습니다. spec/SETTINGS.md plan에 기획 정본 브랜치를 적거나 -로 두세요(/gusta config).`)
 }
 // The plan branch as this clone last saw it, asking no remote.
 async function knownTip({ root, remote, plan, workspace }) {
@@ -46,39 +48,24 @@ async function knownTip({ root, remote, plan, workspace }) {
   return { commit: workspace.git.head, label: null }
 }
 
-// merge-tree never touches the working tree; STATE merges by section like every other merge.
-async function mergeTrees(context, base, ours, theirs) {
-  const args = ['-C', context.root, ...await stateMergeArgs(context.root, context.runtime), 'merge-tree', '--write-tree', '--name-only', '--no-messages', ...(base ? [`--merge-base=${base}`] : []), ours, theirs]
-  try {
-    const { stdout } = await execute('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, LC_ALL: 'C' } })
-    return { tree: stdout.split('\n')[0].trim(), conflicts: [] }
-  } catch (error) {
-    if (error.code !== 1 || !error.stdout) fail('기획 브랜치와 합치지 못했습니다.', [(error.stderr || error.message).trim()])
-    return { tree: null, conflicts: [...new Set(error.stdout.split('\n').slice(1).map((line) => line.trim()).filter(Boolean))] }
-  }
-}
+// Never touches the working tree; STATE merges by section and a done task stays done, like every other merge.
+const mergeTrees = (context, base, ours, theirs) => mergeTree(context.root, context.runtime, ours, theirs, { base })
+  .catch((error) => fail('기획 브랜치와 합치지 못했습니다.', [(error.stderr || error.message).trim()]))
 
-// task id → path:blob of every file under spec/tasks (active and done).
+// task id → path of every file under spec/tasks (active and done).
 async function taskFiles(root, tree) {
   const byId = new Map()
   for (const entry of (await git(root, ['ls-tree', '-r', '-z', tree, '--', 'spec/tasks'])).split('\0').filter(Boolean)) {
-    const [meta, file] = entry.split('\t')
+    const file = entry.split('\t')[1]
     const id = path.posix.basename(file).split('.')[0]
-    if (TASK_ID.test(id)) byId.set(id, [...(byId.get(id) ?? []), `${file}:${meta.split(' ')[2]}`])
+    if (TASK_ID.test(id)) byId.set(id, [...(byId.get(id) ?? []), file])
   }
   return byId
 }
 
-// Both sides adding the same T### (absent from the base) in different files means two
-// checkouts numbered the same task; two files for one T### afterwards means the same.
-async function collisions(root, base, ours, theirs) {
-  const [before, left, right] = await Promise.all([base, ours, theirs].map((tree) => taskFiles(root, tree)))
-  return [...left].filter(([id, files]) => !before.has(id) && right.has(id) && files.join() !== right.get(id).join())
-    .map(([id, files]) => `${id}: ${[...new Set([...files, ...right.get(id)].map((entry) => entry.split(':')[0]))].join(' ')}`)
-}
-
+// Two files for one T### mean two checkouts numbered the same task.
 async function duplicateTasks(root, tree) {
-  return [...await taskFiles(root, tree)].filter(([, files]) => files.length > 1).map(([id, files]) => `${id}: ${files.map((entry) => entry.split(':')[0]).join(' ')}`)
+  return [...await taskFiles(root, tree)].filter(([, files]) => files.length > 1).map(([id, files]) => `${id}: ${files.join(' ')}`)
 }
 
 async function commitTree(root, tree, parents, message, env = {}) {
@@ -94,10 +81,8 @@ async function mergeInto(context, commit, label) {
   if (await ancestor(root, commit, head)) return { action: 'none', head }
   let next = commit, action = 'ff'
   if (!(await ancestor(root, head, commit))) {
-    const base = (await git(root, ['merge-base', head, commit], [1]))?.trim()
-    const clashes = base ? await collisions(root, base, head, commit) : []
-    if (clashes.length) return { action: 'collision', duplicates: clashes }
     const merged = await mergeTrees(context, null, head, commit)
+    if (merged.duplicates.length) return { action: 'collision', duplicates: merged.duplicates }
     if (!merged.tree) return { action: 'conflict', conflicts: merged.conflicts }
     const duplicates = await duplicateTasks(root, merged.tree)
     if (duplicates.length) return { action: 'collision', duplicates }
@@ -114,9 +99,7 @@ const advanceLocal = (context, commit) => advanceBranch(context, context.plan, c
 
 const collision = (duplicates) => fail('태스크 ID 충돌: 다른 checkout이 같은 번호를 먼저 기획 브랜치에 올렸습니다. plan-sync 후 이 checkout의 미발행 태스크를 다시 채번하세요.', duplicates)
 const pendingPlanning = (context, result) => ({ schemaVersion: 1, ...result, pending: true, pushed: null, plan: context.plan, automaticRecheck: false,
-  nextAction: result.reason === 'integration-frozen'
-    ? '기획 커밋과 현재 태스크 ID를 보존하고 고정 통합이 끝난 뒤 plan-push를 다시 실행하세요. 준비 관문 때문에 재채번하거나 전체 검수를 다시 시작하지 마세요.'
-    : '기획 커밋을 보존하고 통합/기획 발행 상태를 확인한 뒤 plan-push를 다시 실행하세요. 미발행을 성공으로 처리하지 마세요.' })
+  nextAction: '기획 커밋을 보존하고 통합/기획 발행 상태를 확인한 뒤 plan-push를 다시 실행하세요. 미발행을 성공으로 처리하지 마세요.' })
 
 // Before planning: merge the plan branch's latest into this checkout.
 export async function vibePlanSync(options = {}) {
@@ -188,6 +171,17 @@ export async function vibePlanPush(options = {}) {
   }
 }
 
+// What of a planning commit may reach the planning branch (at tip): { commit, closed }. While land lacks
+// the work the commit was made on, the tasks it closes (`closed`, as planningPart has them) stay open there.
+async function publishable(context, { commit, parent }, tip) {
+  const { root, plan, branches: { land } } = context
+  const { tree, closed } = await planningPart(root, context.runtime, parent, commit)
+  if (!closed.length) return { commit, closed }
+  const landed = land && land !== plan ? await branchTip(context, land) : tip
+  if (landed && await ancestor(root, parent, landed.commit)) return { commit, closed: [] }
+  return { commit: await commitTree(root, tree, [parent], 'gusta: planning part'), closed }
+}
+
 async function publishPlan(context, commits) {
   const { root, plan } = context
   // A plan branch distinct from land retains its independent canonical numbering flow.
@@ -198,29 +192,30 @@ async function publishPlan(context, commits) {
   let last, lastPending
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const tip = await planTip(context)
+    const open = new Set()
+    const leftOpen = () => open.size ? { leftOpen: { tasks: [...open], reason: '코드가 아직 land에 없어 기획 브랜치에는 완료로 올리지 않았습니다. 코드가 land에 반영될 때 완료됩니다.' } } : {}
     const unchanged = async () => {
-      const receipt = { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan }
+      const receipt = { schemaVersion: 1, ok: true, pushed: null, reason: 'up-to-date', plan, ...leftOpen() }
       const { syncLandedTaste } = await import('./taste.mjs')
       const taste = await syncLandedTaste(context, tip.commit, plan)
       if (taste) receipt.taste = taste
       return tip.remote ? receipt : preservePlan(context, tip.commit, receipt)
     }
     if (authority && (await Promise.all(commits.map((entry) => ancestor(root, entry.commit, tip.commit)))).every(Boolean)) return unchanged()
-    if (authority) {
-      const status = await authority.read()
-      if (!status.ok) return pending(status)
-      // This is only an early refusal, not publication authority: the late atomic CAS below
-      // re-evaluates the predicate if a gate claims ownership while commits are prepared. A failed
-      // gate past its deadline does not freeze land: the publication moves it to history.
-      if (status.state.gate?.land === plan && !gateExpired(status.state.gate)) return pending({ ok: false, waiting: true, reason: 'integration-frozen', gate: status.state.gate })
-    }
     let current = tip.commit, applied = 0
     for (const entry of commits) {
       if (await ancestor(root, entry.commit, current)) continue
-      if (entry.parent === current) { current = entry.commit; applied += 1; continue }
-      const clashes = await collisions(root, entry.parent, current, entry.commit)
-      if (clashes.length) collision(clashes)
-      const merged = await mergeTrees(context, entry.parent, current, entry.commit)
+      const part = await publishable(context, entry, tip)
+      if (part.closed.length) {
+        const known = await taskFiles(root, current), unknown = part.closed.filter(({ id }) => !known.has(id))
+        if (unknown.length) fail(`기획 브랜치 ${tip.label}에 없는 태스크를 완료한 커밋입니다. 그 태스크를 만든 기획 커밋을 --commit으로 먼저 지정해 함께 올리세요. 그런 커밋이 없으면 코드가 land에 반영된 뒤 올리세요.`, unknown.map(({ id }) => id))
+        // Left open, the task is not in the merge below: its number is compared here (ARCH-28).
+        const clashes = part.closed.filter(({ id, files }) => !files.some((file) => known.get(id).some((other) => path.posix.basename(other) === path.posix.basename(file))))
+        if (clashes.length) collision(clashes.map(({ id, files }) => `${id}: ${[...known.get(id), ...files].join(' ')}`))
+        part.closed.filter(({ id }) => known.get(id).some((file) => !file.startsWith('spec/tasks/done/'))).forEach(({ id }) => open.add(id))
+      } else if (entry.parent === current) { current = entry.commit; applied += 1; continue }
+      const merged = await mergeTrees(context, entry.parent, current, part.commit)
+      if (merged.duplicates.length) collision(merged.duplicates)
       if (!merged.tree) fail(`기획 브랜치 ${tip.label}과 충돌했습니다. plan-sync로 합친 뒤 기획 커밋을 다시 만드세요.`, merged.conflicts)
       if (merged.tree === await treeOf(root, current)) continue
       const [name, email, date, ...message] = (await git(root, ['log', '-1', '--format=%an%x00%ae%x00%aI%x00%B', entry.commit])).split('\0')
@@ -242,7 +237,7 @@ async function publishPlan(context, commits) {
       if (!publication.ok) {
         if (['dirty', 'diverged'].includes(local)) fail(`로컬 기획 브랜치 ${plan}에 반영하지 못했습니다(${local === 'dirty' ? '그 checkout에 커밋하지 않은 변경' : '갈라진 이력'}).`, [current])
         lastPending = publication
-        if (local === 'moved' || publication.reason === 'land-base-moved') continue
+        if (local === 'moved' || ['land-base-moved', 'land-moved'].includes(publication.reason)) continue
         return pending(publication)
       }
       if (tip.remote) await git(root, ['update-ref', `refs/remotes/${context.remote}/${plan}`, current])
@@ -258,7 +253,7 @@ async function publishPlan(context, commits) {
     if (!tip.remote && local === 'moved') continue
     if (!tip.remote && ['dirty', 'diverged'].includes(local)) fail(`로컬 기획 브랜치 ${plan}에 반영하지 못했습니다(${local === 'dirty' ? '그 checkout에 커밋하지 않은 변경' : '갈라진 이력'}).`, [current])
     const receipt = await mergeInto(context, current, plan)
-    const result = { schemaVersion: 1, ok: !['conflict', 'collision'].includes(receipt.action), pushed: tip.remote ? current : null, published: current, plan, remote: tip.remote, local, merge: receipt.action, attempts: attempt }
+    const result = { schemaVersion: 1, ok: !['conflict', 'collision'].includes(receipt.action), pushed: tip.remote ? current : null, published: current, plan, remote: tip.remote, local, merge: receipt.action, attempts: attempt, ...leftOpen() }
     if (!result.ok) Object.assign(result, { error: `${plan}에는 올렸지만 이 checkout에 합치지 못했습니다. 충돌을 해결한 뒤 plan-sync하세요.`, details: receipt.conflicts ?? receipt.duplicates })
     const { syncLandedTaste } = await import('./taste.mjs')
     const taste = await syncLandedTaste(context, current, plan)

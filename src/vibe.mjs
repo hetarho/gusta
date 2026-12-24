@@ -15,7 +15,7 @@ import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, a
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
-import { stateMergeArgs } from './git-merge.mjs'
+import { stateMergeArgs, mergeCheckout } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode } from './settings.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
@@ -173,10 +173,11 @@ export async function vibeSync(options = {}) {
   }
   const action = context.branch === target ? 'rebase' : 'merge'
   try {
-    await git(root, [...await stateMergeArgs(context.root, context.runtime), ...(action === 'rebase' ? ['rebase', '--quiet', upstream] : ['merge', '--no-edit', '--quiet', upstream])])
+    if (action === 'merge') await mergeCheckout(root, context.runtime, ['--no-edit', '--quiet'], upstream)
+    else await git(root, [...await stateMergeArgs(root, context.runtime), 'rebase', '--quiet', upstream])
   } catch (error) {
-    const conflicts = await unmerged(root)
-    await git(root, [action, '--abort'], [1, 128])
+    const conflicts = error.conflicts ?? await unmerged(root)
+    if (action === 'rebase') await git(root, ['rebase', '--abort'], [1, 128])
     fail(`원격 ${target}과 충돌했습니다. 직접 ${action}해 충돌을 해결하세요.`, conflicts.length ? conflicts : [error.stderr || error.message])
   }
   return { schemaVersion: 1, ok: true, action, head: await sha(root, 'HEAD'), target }
@@ -198,31 +199,32 @@ export async function syncLand(options = {}) {
   if (await ancestor(root, theirs, head)) return { schemaVersion: 1, ok: true, action: 'none', head, land: ref }
   if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) return { schemaVersion: 1, ok: false, reason: 'dirty', land: ref, behind: theirs }
   try {
-    await git(root, [...await stateMergeArgs(root, context.runtime), 'merge', '--no-edit', '--quiet', ref])
+    await mergeCheckout(root, context.runtime, ['--no-edit', '--quiet'], ref)
   } catch (error) {
-    const conflicts = await unmerged(root)
-    await git(root, ['merge', '--abort'], [1, 128])
-    return { schemaVersion: 1, ok: false, reason: 'conflict', land: ref, behind: theirs, conflicts: conflicts.length ? conflicts : [(error.stderr || error.message).trim().slice(-400)] }
+    return { schemaVersion: 1, ok: false, reason: 'conflict', land: ref, behind: theirs, conflicts: error.conflicts?.length ? error.conflicts : [(error.stderr || error.message).trim().slice(-400)] }
   }
   return { schemaVersion: 1, ok: true, action: (await ancestor(root, head, theirs)) && (await sha(root, 'HEAD')) === theirs ? 'ff' : 'merge', head: await sha(root, 'HEAD'), land: ref, merged: theirs }
 }
 
 // Final integration uses the candidate after sync/merge. A project without spec/ stays supported;
 // an existing but incomplete spec is an error. WIP checkpoint/handoff does not call this gate.
-async function assertSpecClose(root, commit) {
+export async function assertSpecClose(root, commit) {
   const spec = await git(root, ['ls-tree', '-z', commit, '--', 'spec'])
   if (!spec) return
   if (!spec.startsWith('040000 tree ')) fail('spec lint 실패: spec/은 디렉터리여야 합니다.')
   const entries = (await git(root, ['ls-tree', '--name-only', '-z', `${commit}:spec`])).split('\0').filter(Boolean)
   // SETTINGS alone configures branch movement without bootstrapping a spec document tree.
   if (entries.every((name) => name === 'SETTINGS.md')) return
-  // Publication sends this commit, not the index or working tree. Snapshot only Markdown spec
-  // inputs so unrelated dirty files remain supported and an unstaged repair cannot mask HEAD.
-  const files = (await git(root, ['ls-tree', '-r', '--name-only', '-z', commit, '--', 'spec'])).split('\0').filter((file) => file.endsWith('.md'))
+  // Publication sends this commit, not the index or working tree. Snapshot only its spec files so
+  // unrelated dirty files remain supported and an unstaged repair cannot mask HEAD. Lint reads
+  // Markdown; of any other file (a view, a file its folder may not hold) it reads the name alone.
+  const files = (await git(root, ['ls-tree', '-r', '--name-only', '-z', commit, '--', 'spec'])).split('\0').filter(Boolean)
   const candidate = await mkdtemp(path.join(os.tmpdir(), 'gusta-spec-close-'))
   try {
     const specs = files.map((file) => `${commit}:${file}`)
-    const contents = await batchShow(root, specs)
+    const documents = files.flatMap((file, index) => file.endsWith('.md') ? [index] : [])
+    const contents = files.map(() => '')
+    for (const [position, content] of (await batchShow(root, documents.map((index) => specs[index]))).entries()) contents[documents[position]] = content
     // In a temporary snapshot every destination is distinct. Bound fallback Git
     // subprocesses and wait for in-flight writes even if another file fails.
     const directories = new Map()
@@ -338,10 +340,8 @@ async function landLocal(context, options) {
   if ((await git(root, ['status', '--porcelain', '--untracked-files=no'])).trim()) fail('커밋하지 않은 변경이 있습니다. 먼저 커밋하세요.')
   let merged = false
   if (!(await ancestor(root, ref, 'HEAD'))) {
-    try { await git(root, [...await stateMergeArgs(root, context.runtime), 'merge', '--no-edit', '--quiet', ref]); merged = true } catch (error) {
-      const conflicts = await unmerged(root)
-      await git(root, ['merge', '--abort'], [1, 128])
-      fail(`${land}과 충돌했습니다. 직접 merge해 충돌을 해결한 뒤 다시 반영하세요.`, conflicts.length ? conflicts : [error.stderr || error.message])
+    try { await mergeCheckout(root, context.runtime, ['--no-edit', '--quiet'], ref); merged = true } catch (error) {
+      fail(`${land}과 충돌했습니다. 직접 merge해 충돌을 해결한 뒤 다시 반영하세요.`, error.conflicts?.length ? error.conflicts : [error.stderr || error.message])
     }
   }
   const head = await sha(root, 'HEAD')

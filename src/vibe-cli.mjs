@@ -98,6 +98,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe sync                                     원격 push 브랜치를 HEAD에 반영 (STATE는 섹션 단위 병합)
   vibe plan-sync                                기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 HEAD에 합침 — 기획·채번 전
   vibe plan-push [--commit <sha> ...]           spec/만 바꾼 기획 커밋(기본 HEAD)을 기획 브랜치에 올리고 다시 합침.
+                                                코드가 아직 land에 없는 태스크의 완료는 빼고 올린다(leftOpen) — land에는 코드와 함께 완료로 들어간다.
                                                 원격 기획 브랜치에 올리지 못하면(원격에 없음·거절·plan -) spec/ 사본(planBackup)을 별도 브랜치에 보존. ID 충돌이면 거절
   vibe claim --tag <tag> [--task T###] [--mode pair|autopilot] [--host <name>]
                                                 조정 브랜치에서 태스크 선점(같은 clone의 worktree는 하나만 성공). push 대상·깨끗한

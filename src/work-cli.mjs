@@ -37,7 +37,7 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work board --work <name>
   work brief --attempt <id>
   work history --work <name> [--task <T###>]
-  work sync --work <name>
+  work sync --work <name> [--merge-remote]     --merge-remote는 다른 기기가 발행한 묶음 브랜치를 먼저 합친다(완료된 태스크는 보관본 그대로)
   work publish --work <name> | pull --work <name>
                                     원격 사본(SETTINGS session-push): run이 어떻게 멈추든, 그리고 submit·update --status blocked·release·review-finish·integrate·sync·
                                     finish·runner-recover와 더 할 일이 없는 next가 끝날 때 묶음 브랜치·단위 브랜치·단위 작업 공간의 미커밋 스냅샷(wip/<attempt8>)·
@@ -165,6 +165,7 @@ async function dispatch(args) {
     if (argument === '--wait-for-decisions' && action === 'run') { options.waitForDecisions = true; continue }
     if (argument === '--autopilot' && ['next', 'run'].includes(action)) { options.autopilot = true; continue }
     if (argument === '--auto-correct' && action === 'integrate') { options.autoCorrect = true; continue }
+    if (argument === '--merge-remote' && action === 'sync') { options.mergeRemote = true; continue }
     if (argument === '--json') { options.json = true; continue }
     const equals = argument.indexOf('=')
     const key = argument.slice(2, equals === -1 ? undefined : equals)

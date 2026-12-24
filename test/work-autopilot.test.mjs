@@ -565,3 +565,43 @@ test('pair mode resumes an answered worker before an unrelated slow sibling fini
     await run
   }
 })
+
+test('an answered worker that takes in the group branch keeps a task the group archived meanwhile archived', async (t) => {
+  const setup = await fixture(t)
+  const { env } = await fakeProvider(setup, 'claude')
+  const group = await startWork({ ...setup, name: 'kept', verify: ['node -e "0"'], workers: 2 })
+  const runtime = runtimeRoot(await inspectWorkspace(setup))
+  const running = runWork({ ...setup, work: group.id, provider: 'claude', env, autopilot: true, pollMs: 50, decisionWaitMs: 60000 })
+  running.catch(() => {})
+  const asked = await waitForAttempt(runtime, (entry) => entry.taskId === 'T001' && entry.status === 'blocked' && entry.decision)
+  await waitForAttempt(runtime, (entry) => entry.taskId === 'T002' && entry.status === 'integrated')
+  const archived = (await git(group.path, 'show', 'HEAD:spec/tasks/done/T002.runtime.md')).stdout
+  // The worker's branch holds the open task in another state than the one the group archived.
+  const open = path.join(asked.workspace, 'spec/tasks/T002.runtime.md')
+  await writeFile(open, (await readFile(open, 'utf8')).replace('## impl notes\n- -\n', '## impl notes\n- -\n- carried again\n'))
+  await commit(asked.workspace, 'carry the open task again')
+  await answer(setup, group, { attempt: asked })
+  const result = await running
+  assert.equal(result.outcome, 'completed', JSON.stringify(result))
+  assert.equal((await git(group.path, 'show', 'HEAD:spec/tasks/done/T002.runtime.md')).stdout, archived)
+  assert.deepEqual((await git(group.path, 'ls-tree', '-r', '--name-only', 'HEAD', 'spec/tasks')).stdout.trim().split('\n'),
+    ['spec/tasks/done/T001.limits.md', 'spec/tasks/done/T002.runtime.md'])
+})
+
+test('an answered worker whose branch really conflicts with the group branch stops and keeps its workspace', async (t) => {
+  const setup = await fixture(t)
+  const { env } = await fakeProvider(setup, 'claude')
+  const group = await startWork({ ...setup, name: 'clash', verify: ['node -e "0"'] })
+  const runtime = runtimeRoot(await inspectWorkspace(setup))
+  const running = runWork({ ...setup, work: group.id, provider: 'claude', env, autopilot: true, pollMs: 50, decisionWaitMs: 60000 })
+  running.catch(() => {})
+  const asked = await waitForAttempt(runtime, (entry) => entry.taskId === 'T001' && entry.status === 'blocked' && entry.decision)
+  const file = path.join(asked.workspace, 'spec/ssot/ITEM.md')
+  await writeFile(file, (await readFile(file, 'utf8')).replace('a user keeps items\n', 'a user keeps any item\n'))
+  const mine = await commit(asked.workspace, 'a change the planning branch also makes')
+  await answer(setup, group, { attempt: asked })
+  const result = await running
+  assert.match(result.failures.map((entry) => entry.error).join('\n'), /기획 브랜치를 워커 공간에 합치지 못했습니다/)
+  assert.equal((await git(asked.workspace, 'rev-parse', 'HEAD')).stdout.trim(), mine)
+  assert.equal((await git(asked.workspace, 'status', '--porcelain')).stdout, '')
+})

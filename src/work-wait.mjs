@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readTaskBoard } from './task-board.mjs'
 import { readRuntime, transaction } from './work-runtime.mjs'
-import { startWork, claimNextWork, recoverWork, workInternals } from './work-groups.mjs'
+import { startWork, claimNextWork, recoverWork, blockArchived, workInternals } from './work-groups.mjs'
 import { claimReview, resumeWork } from './work-review.mjs'
 import { activeAttempt, unitTasks, overlaps, scopedBoard } from './work-policy.mjs'
 import { planUnits, mainSessionTasks } from './task-graph.mjs'
@@ -70,6 +70,7 @@ async function refusedUnit(group) {
 // Integration and the group finish are mechanical, so no session spends a model turn on
 // them: the first session that looks starts them as a detached CLI process.
 async function kickGate(context, options, id) {
+  await blockArchived(context, id)
   const state = await readRuntime(context.root)
   const group = groupOf(state, id)
   await reap(options, group)

@@ -71,6 +71,10 @@ export function overlaps(left = [], right = []) {
 // Attempts created before lanes carry only taskId.
 export const unitTasks = (attempt) => attempt.tasks ?? [attempt.taskId]
 
+// Those of ids a board holds as done, with no open file: a merge brought in the archive another
+// device made (ARCH-28). A live unit with one can only be released.
+export const archivedTasks = (board, ids) => ids.filter((id) => board.doneIds.includes(id) && !board.tasks.some((task) => task.id === id))
+
 // Units that unlock the most outside work go first, then the oldest task ID.
 export function rankedUnits(units, tasks) {
   const dependents = new Map()
