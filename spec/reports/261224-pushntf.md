@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - task T179: completed · claude[default]/opus@medium (29005997dc45)
 - task T182: completed · claude[default]/sonnet@high (9a35ba63ceca)
+- task T183: completed · claude[default] (ad26cbae3ced)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -173,6 +174,7 @@ gusta-kind: report
 - 261224 decided ARCH-13: /gusta-yammy 턴 중 메시지 → 지금처럼 대기, 턴이 끝난 뒤 실행 중에는 지금처럼 바로 새 턴 (alt: Yammy 턴에도 바로 전달)
 - 261224 decided ARCH-13: /share 턴 중 보낸 메시지 → 선택: 바로 전달하지 않고 대기(T169). 대안: 바로 전달. 이유: /share 턴은 대화 기록에 저장되지 않아 전달한 메시지와 답이 기록에서 사라진다.
 - 261224 decided ARCH-13: 턴의 메시지 합이 24,000자를 넘게 되는 턴 중 메시지 → 선택: 넘기지 않고 지금처럼 대기, 대기 합계 한도와 알림은 그대로. 비밀 값이 든 메시지는 알림으로 거절(T170). 대안: 넘는 메시지를 바로 거절. 이유: 지금도 긴 턴 중의 메시지는 대기하므로 거절하면 보낼 수 있던 메시지를 잃는다.
+- 261224 decided T183: T183: 터미널 내장 대화(cliCoordinator 로컬 경로)는 GUSTA 작성자를 턴마다 채우되 알림은 내지 않는다. 대안: stderr 알림(전체 화면 TUI를 깨뜨림), TUI 종료 후 알림(배선 추가). hyper 방과 같은 동작이라 무알림을 택함. 알림이 필요하면 대화 프레임으로 내는 태스크를 /gusta sketch에서 만든다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -185,6 +187,7 @@ gusta-kind: report
 ## checks
 - review T179 (unit 1): approved by claude[default]/sonnet@max, 2 findings
 - review T182 (unit 2): changes_requested by claude[default]/sonnet@high, 3 findings → T183
+- review T183 (unit 3): approved by claude[default]
 
 ## next
 - continue remaining work
