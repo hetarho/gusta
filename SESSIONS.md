@@ -261,6 +261,7 @@ gusta-kind: sessions
 - 261224 decided T219: 기획 병합 커밋의 서명이 실패하면? → 반영하지 않고 sign-failed로 알리며 verified 관문을 남긴다(서명을 고친 뒤 finish를 다시 하면 재검수 없이 반영) (대안: 서명 없이 반영 | 관문을 놓고 새 후보 검수). 이유: 서명 없는 병합은 서명을 요구하는 land가 거절하고, 새 후보의 병합도 같은 서명에서 막힌다.
 - 261224 decided T232: T232 runs on codex instead of claude: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261224 decided T204: T204 runs on codex/gpt-6.1-terra@max instead of claude/opus@medium: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
+- 261224 suggest ARCH-4: Cleanup removed the worktree of a landed session (taskid) while the loop of another session still ran its CLI from there, and that loop could not start a unit. Recommendation: skip a worktree that a live loop runs its CLI from and name that loop. Alternative: the loop runs from its own copy of the CLI.
 
 ## unlanded
 | id | tag | branch | commit | at |
