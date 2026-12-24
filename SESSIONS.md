@@ -266,6 +266,7 @@ gusta-kind: sessions
 - 261224 decided T204: The acceptance names regression files omitted from touches: update only those named test files and record the scope mismatch (alt: leave obsolete freeze expectations for a separate task).
 - 261224 decided T204: Who runs the real Git and batch regressions? The shared final gate runs them with all original scenarios retained (alt: run integration or the batch in this unit, contrary to the unit contract).
 - 261224 decided HYPER-2 T254: 넘겨받은 요청은 방의 어느 대화로 가나 → 마지막에 쓴 대화. 그 대화가 일하거나 답을 기다릴 때만 보내지 않는다. 이유: 이어지는 요청이 맥락을 잃지 않고 기존 HYPER-2 규칙이 유지된다 (alt: 넘길 때마다 새 대화 | 일하는 중이면 새 대화)
+- 261224 decided HYPER-41 T255: 같은 프로젝트의 대화들이 파일을 덮어쓰나 → 그렇다. 조정자가 프로젝트 폴더에서 직접 고치고 브랜치를 바꾼다. 첫 대화는 프로젝트 폴더를 쓰고 그다음 대화마다 land 브랜치에서 시작한 자기 worktree를 쓴다. 작업 공간은 서버가 지우지 않는다 (alt: 모든 대화가 worktree | 폴더는 함께 쓰고 지시문으로만 막기 | 반영된 작업 공간 자동 정리)
 
 ## unlanded
 | id | tag | branch | commit | at |
