@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r18 | One always-on server commands every project and administers itself from the owner's phone.
+> r19 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -228,24 +228,25 @@ gusta-first: [1, 2, 5]
   - Disconnecting the external host name ends every external session and closes the external page.
   - Without a connected external host name there is no external page, no external code and no external session.
 - HYPER-31 [o] An external session starts with a one-time external code and a trusted device's approval, and ends by itself.
-  - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the length, then issues an external code.
+  - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the idle time, then issues an external code.
     - Scope: every project, or the projects the owner ticks. Nothing is chosen beforehand.
     - Lobby's conversation: readable or not. Not readable unless the owner chooses it.
-    - Length: 30 minutes, 1 hour, 4 hours or 8 hours. 30 minutes unless the owner chooses another.
+    - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours or 8 hours. 30 minutes unless the owner chooses another.
   - An external code is 8 random digits. It works once and expires after 2 minutes. Five wrong entries discard it. The owner can cancel it, and issuing a new one discards the earlier one.
   - Code entries are limited to 10 a minute for the whole server. Past that an entry is refused unchecked. ← a flood of guesses must not reach the code
   - The external page asks for the code and shows nothing else of the server before a session starts.
-  - After a right code the external page and the trusted devices show the same confirmation number, the external device's label, the length and the scope. The session starts only when the owner approves it on a trusted device. A refusal, or no answer within 2 minutes, ends the request. ← a code that someone else entered first shows a number the owner does not see on their own screen
-  - Scope, lobby reading and length are the ones chosen when the code was issued. Nothing sent from the external page changes them.
+  - After a right code the external page and the trusted devices show the same confirmation number, the external device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. A refusal, or no answer within 2 minutes, ends the request. ← a code that someone else entered first shows a number the owner does not see on their own screen
+  - Scope, lobby reading and idle time are the ones chosen when the code was issued. Nothing sent from the external page changes them.
   - A session ends at whichever comes first:
-    - its length, counted from the approval
-    - 15 minutes without an action of the owner in it
+    - its idle time without an action of the owner in it, counted from the last action, or from the approval before the first one
     - log-out on the external page
     - a trusted device ending it, alone or together with every other session
     - the external host name being disconnected →=HYPER-30
     - a stop or a restart of the server
-  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself.
-  - The external access section lists the active sessions with the device's label, the scope, the start and the end. It ends one of them or all.
+  - A session in use has no longest duration and no idle limit but the chosen one. ← a session must not end in the middle of the owner's work
+  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back.
+  - The external page and the external access section say how long after the last use a session ends, never a clock time. ← each use moves the end
+  - The external access section lists the active sessions with the device's label, the scope, the start and the idle time. It ends one of them or all.
   - When a session ends its event stream closes at once and its next request is refused. Work it started in a room continues →~HYPER-9.
   - The external page keeps nothing on the device but the session's cookie →=ARCH-22: no saved draft, no offline copy and no home-screen install.
 - HYPER-32 [o] An external session reads the lobby and commands only the rooms in its scope.
@@ -344,7 +345,7 @@ gusta-first: [1, 2, 5]
 - new conversation: owner(lobby header button) → confirm sheet(cancel | start) → empty lobby(turn running ⇒ refused) → next message(new session, memory and procedures as before)
 - new room conversation: owner(room header button) → confirm sheet(cancel | start) → empty room(turn or run working ⇒ refused) → next message(new session)
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
-- external session: trusted device(scope | lobby's conversation | length → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(length | 15 minutes idle | log-out | ended from a trusted device | host name disconnected | restart)
+- external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device starts a new conversation ⇒ mark ends
 - orchestrator model: owner(line under the title) → sheet(automatic | a model of the tool) → kept on the server → next turn(same native session)
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
@@ -360,6 +361,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r19 261224 HYPER-31✎ An external session ends at its length from the approval or after 15 minutes idle → only after the chosen idle time since its last use, without a longest duration. Its end shown as a clock time → as the time after the last use.
 - r18 261224 HYPER-38+ The orchestrator's model only the tool's own setting → chosen by the owner in the lobby and in each room, automatic by default, without a choice of effort.
 - r17 261224 HYPER-28✎ HYPER-29✎ HYPER-35+ HYPER-36+ HYPER-37+ Yammy button in the room's header in all three views → on its own line above the input box in the Chat view. Notices listed in a sheet from the bottom, unchanged by reading → a panel from the top with an unread stack and an all list, read marks kept on the device. A press shown after the server's answer → shown at once and taken back on failure, sensitive ones as in progress. Times in seconds → hours, minutes and seconds. Unstyled plan bar and abrupt sheets → one finish for surfaces and movement.
 - r16 261224 HYPER-14✎ HYPER-34+ No push notifications → a paired device can turn on notifications for a question, a rights request, the end of a run and a failed turn. They show the project and the kind only.
