@@ -7,7 +7,7 @@ import { PendingButton } from '../../ui/PendingButton';
 
 export type AnswerRights = (project: string, id: string, answer: RightsAnswer, words?: string) => Promise<Answer>;
 
-const outcomes = { allowed: 'rightsAllowed', refused: 'rightsRefused', done: 'rightsDone', failed: 'rightsFailed' } as const;
+const outcomes = { allowed: 'rightsAllowed', refused: 'rightsRefused', done: 'rightsDone', failed: 'rightsFailed', interrupted: 'rightsInterrupted' } as const;
 
 function Card({ lang, request, online, answer }: {
   lang: Language; request: RightsRequest; online: boolean; answer?: AnswerRights;
@@ -18,7 +18,7 @@ function Card({ lang, request, online, answer }: {
   const [sent, setSent] = useState<RightsAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const disabled = !online || sent !== null;
-  const detail = state === 'refused' ? request.words : state === 'done' || state === 'failed' ? request.result : '';
+  const detail = state === 'refused' ? request.words : state === 'waiting' || state === 'allowed' ? '' : request.result;
 
   async function send(choice: RightsAnswer) {
     if (!answer) return;

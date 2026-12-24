@@ -74,7 +74,7 @@ test('a request is stored, shown in the room, noticed once and waits for the own
   const request = await rights.request({ project: 'a', kind: 'containers', reason })
   assert.deepEqual(request, { id: request.id, project: 'a', kind: 'containers', reason, at: '2026-01-01T00:00:01.000Z', state: 'waiting', answer: null, words: null, result: null })
   assert.deepEqual(events('a'), [request])
-  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null, external: [] })
+  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null, givenVersion: null, external: [] })
   assert.equal(rooms.state('a'), 'question')
   assert.equal(rooms.state('b'), 'idle')
   assert.deepEqual(await notices(), [{ project: { id: 'a', name: 'app-a' }, kind: 'rights', summary: 'containers: Tests need Postgres 16.', links: { room: '/rooms/a' }, at: 'now', alert: 'rights' }])
@@ -604,7 +604,7 @@ test('a room that cannot open keeps the message, and a removed project drops it'
 })
 
 // A lobby that takes one message and works until `answer`.
-async function administrator(t, { fs = memoryFs(), controlUrl = 'http://127.0.0.1:1', working = false } = {}) {
+async function administrator(t, { fs = memoryFs(), controlUrl = 'http://127.0.0.1:1', working = false, version = '1.0.0', rooms } = {}) {
   t.mock.timers.reset()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const taken = [], journal = memoryJournal(), projects = [{ id: 'a', name: 'shop', root: '/srv/a' }]
@@ -620,8 +620,8 @@ async function administrator(t, { fs = memoryFs(), controlUrl = 'http://127.0.0.
     return true
   } }
   const context = {
-    env: { XDG_STATE_HOME: STATE }, journal, controlUrl, deps: { fs },
-    services: { lobby, projects: { find: async id => projects.find(project => project.id === id), list: async () => projects } },
+    env: { XDG_STATE_HOME: STATE }, journal, controlUrl, deps: { fs, getPackageInfo: async () => ({ version }) },
+    services: { lobby, rooms, projects: { find: async id => projects.find(project => project.id === id), list: async () => projects } },
   }
   const rights = await create(context)
   t.after(() => rights.dispose())
@@ -754,20 +754,83 @@ test('a request whose turn failed is closed for the project and never given agai
   }
 })
 
-test('a restart in the middle of a turn closes its request and tells the room', async t => {
-  const before = await administrator(t)
+const UNKNOWN = /outcome of this request is not known\. It is not given again\./
+
+// A request whose administrator turn the server's stop cut.
+async function cut(t, version) {
+  const before = await administrator(t, { version })
   const id = await before.ask()
   await before.reply(id, 'once')
   assert.deepEqual(before.ids(), [id])
   before.rights.dispose()
-  const after = await administrator(t, { fs: before.fs })
-  const sent = []
-  after.context.services.rooms = { flag() {}, async send(project, text) { sent.push([project, text]); return { ok: true } } }
-  assert.equal(after.rights.get('a', id).state, 'failed')
+  return { fs: before.fs, id }
+}
+
+test('a restart in the middle of a turn ends its request as interrupted, tells the room once and never gives it again', async t => {
+  const { fs, id } = await cut(t)
+  const sent = [], rooms = { flag() {}, async send(project, text) { sent.push([project, text]); return { ok: true } } }
+  const after = await administrator(t, { fs, rooms })
+  const { state, result } = await after.rights.settled(id)
+  assert.equal(state, 'interrupted')
+  assert.match(result, UNKNOWN)
+  assert.deepEqual((await after.rights.open()), [])
+  await assert.rejects(after.rights.settle(id, { ok: true }), { statusCode: 409, data: { state: 'interrupted' } })
+  t.mock.timers.tick(2 * REQUEST.pollMs)
+  await after.rest()
+  assert.deepEqual(sent, [['a', `Rights request ${id} (containers): interrupted — ${result}`]])
   await after.pass()
   await after.answer()
   assert.deepEqual(after.taken, [])
-  assert.equal(JSON.parse(after.fs.files.get(FILE).text).given, null)
+  // The room has it, or the command confirms it: either way a later start tells nothing.
+  after.rights.confirm('a', id)
+  const stored = JSON.parse(fs.files.get(FILE).text)
+  assert.deepEqual([stored.given, stored.givenVersion, stored.untold], [null, null, []])
+  after.rights.dispose()
+  const third = await administrator(t, { fs, rooms })
+  t.mock.timers.tick(2 * REQUEST.pollMs)
+  await third.rest()
+  assert.deepEqual([third.rights.get('a', id).state, third.taken, sent.length], ['interrupted', [], 1])
+})
+
+test('an interrupted request names the running version only when the restart changed it', async t => {
+  const result = async (version, change = stored => stored) => {
+    const { fs, id } = await cut(t, '1.0.0')
+    fs.files.set(FILE, { text: JSON.stringify(change(JSON.parse(fs.files.get(FILE).text))) })
+    const { rights } = await administrator(t, { fs, version })
+    assert.equal(rights.get('a', id).state, 'interrupted')
+    return rights.get('a', id).result
+  }
+  assert.match(await result('1.1.0'), /not known.* The server now runs GUSTA 1\.1\.0\.$/)
+  assert.doesNotMatch(await result('1.0.0'), /GUSTA|1\.0/)
+  // A file of an earlier version records none.
+  assert.doesNotMatch(await result('1.1.0', ({ givenVersion, ...older }) => older), /GUSTA|1\.1/)
+})
+
+test('interrupted requests are dropped past the limit like the other finished ones', async t => {
+  const { fs, id } = await cut(t)
+  const after = await administrator(t, { fs, working: true })
+  after.rights.confirm('a', id)
+  for (let index = 0; index < RIGHTS.keep; index += 1) {
+    assert.equal(after.rights.get('a', id).state, 'interrupted')
+    const next = await after.ask()
+    await after.reply(next, 'refuse')
+    after.rights.confirm('a', next)
+  }
+  assert.throws(() => after.rights.get('a', id), { statusCode: 404 })
+})
+
+test('a request an earlier version stored as failed stays failed', async t => {
+  const first = await administrator(t)
+  const id = await first.ask()
+  await first.reply(id, 'once')
+  await first.answer('fatal')
+  const failed = first.rights.get('a', id)
+  first.rights.dispose()
+  const { givenVersion, ...older } = JSON.parse(first.fs.files.get(FILE).text)
+  first.fs.files.set(FILE, { text: JSON.stringify(older) })
+  const { rights } = await administrator(t, { fs: first.fs, version: '1.1.0' })
+  assert.equal(failed.state, 'failed')
+  assert.deepEqual(rights.get('a', id), failed)
 })
 
 test('removing a project ends its grants and open requests, and no other project\'s', async t => {

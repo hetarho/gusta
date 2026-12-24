@@ -3,17 +3,17 @@
 import { randomBytes } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
-import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, RIGHTS_FINISHED } from './hyper-contract.mjs'
 import { REQUEST, rightsMessage } from './hyper-request-cli.mjs'
+import { getPackageInfo } from './package-info.mjs'
 
 // `keep`: finished requests that stay for display, per project. One whose end no session has heard stays too.
 // `startMs`: how often a started service looks whether the server accepts requests yet.
 // `retryMs`: how long an answer waits after each failed turn of the room before it is sent again.
 export const RIGHTS = { reasonChars: 500, wordsChars: 500, resultChars: 2000, keep: 50, startMs: 1000, retryMs: [60_000, 600_000, 3_600_000] }
 const CUT_OFF = 'The administrator was cut off while working on this request, so it is not given again. Check what was already done before asking again.'
+const INTERRUPTED = 'A server restart cut the administrator off, so the outcome of this request is not known. It is not given again. Check what was already done before asking again.'
 const REMOVED = 'The project was removed.'
-
-const FINISHED = new Set(['refused', 'done', 'failed'])
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 
@@ -42,23 +42,25 @@ export function approvedMessage({ id, kind, reason }, name) {
  * @property {string} kind one of CONTRACT.rightsKinds
  * @property {string} reason exactly as the project wrote it
  * @property {string} at ISO time of the request
- * @property {'waiting' | 'allowed' | 'refused' | 'done' | 'failed'} state
+ * @property {'waiting' | 'allowed' | 'refused' | 'done' | 'failed' | 'interrupted'} state
  * @property {'once' | 'always' | 'refuse' | null} answer
  * @property {string | null} words the owner's words
- * @property {string | null} result the administrator's result, or why it failed
+ * @property {string | null} result the administrator's result, or why it failed or was interrupted
  */
 export async function create(context) {
   const { env, journal, services, clock = Date.now, deps = {} } = context
   const fs = deps.fs ?? nodeFs
   const random = deps.randomBytes ?? randomBytes
+  const { version } = await (deps.getPackageInfo ?? getPackageInfo)()
   const file = path.join(hyperStateDir(env), 'rights.json')
   // No value is changed in place: `commit` replaces them once the new ones are stored.
   // `untold`: ids of finished requests whose session has not heard how they ended.
   // `queue`: ids of allowed requests the administrator has not been given, oldest first.
   // `given`: id of the request that the administrator's turn works on now.
+  // `givenVersion`: the GUSTA version that ran when `given` was given. An earlier version stored none.
   // `folders`: project id → the folder its requests and grants are for.
   // `external`: ids of projects whose room an external session commanded. No always-allowed entry counts there (HYPER-33).
-  let { always, folders, requests, untold, queue, given, external } = load()
+  let { always, folders, requests, untold, queue, given, givenVersion, external } = load()
   const waiters = new Map() // request id → the resolvers of `settled`
   const timers = new Map() // request id → the time its command has left to read the end
   const due = new Set() // ids that the room has to be told
@@ -71,7 +73,7 @@ export async function create(context) {
       const stored = JSON.parse(fs.readFileSync(file, 'utf8'))
       return {
         always: new Map(Object.entries(stored.always)), folders: new Map(Object.entries(stored.folders ?? {})), requests: [...stored.requests],
-        untold: [...stored.untold ?? []], queue: [...stored.queue ?? []], given: stored.given ?? null,
+        untold: [...stored.untold ?? []], queue: [...stored.queue ?? []], given: stored.given ?? null, givenVersion: stored.givenVersion ?? null,
         external: new Set(stored.external ?? []),
       }
     } catch (error) {
@@ -80,18 +82,19 @@ export async function create(context) {
         // Without the lists every request waits for the owner, which is the safe side.
         process.emitWarning(`${file} is damaged. Rights requests and the always-allowed lists start empty.`)
       }
-      return { always: new Map(), folders: new Map(), requests: [], untold: [], queue: [], given: null, external: new Set() }
+      return { always: new Map(), folders: new Map(), requests: [], untold: [], queue: [], given: null, givenVersion: null, external: new Set() }
     }
   }
 
   function commit(next) {
-    const state = { always, folders, requests, untold, queue, given, external, ...next }
+    const state = { always, folders, requests, untold, queue, given, givenVersion, external, ...next }
+    if (!state.given) state.givenVersion = null
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
     const draft = `${file}.tmp`
     fs.rmSync(draft, { force: true })
     fs.writeFileSync(draft, JSON.stringify({ ...state, always: Object.fromEntries(state.always), folders: Object.fromEntries(state.folders), external: [...state.external] }) + '\n', { flag: 'wx', mode: 0o600 })
     fs.renameSync(draft, file)
-    ;({ always, folders, requests, untold, queue, given, external } = state)
+    ;({ always, folders, requests, untold, queue, given, givenVersion, external } = state)
   }
 
   const report = (project, data) => journal.append(`room:${project}`, 'rights', { ...data, external: external.has(project) })
@@ -107,10 +110,10 @@ export async function create(context) {
   // Stores a new or changed request and tells the room.
   async function put(request, lists = always, marks = folders) {
     const others = requests.filter(({ id }) => id !== request.id)
-    const ended = FINISHED.has(request.state)
+    const ended = RIGHTS_FINISHED.has(request.state)
     const unheard = ended ? [...untold, request.id] : untold
     // The latest to finish is last, so the oldest results go first.
-    const finished = [...others, request].filter(({ project, state }) => project === request.project && FINISHED.has(state))
+    const finished = [...others, request].filter(({ project, state }) => project === request.project && RIGHTS_FINISHED.has(state))
     const dropped = new Set(finished.slice(0, -RIGHTS.keep).filter(entry => !unheard.includes(entry.id)))
     const kept = [...others, request].filter(entry => !dropped.has(entry))
     commit({
@@ -252,7 +255,7 @@ export async function create(context) {
       clearTimeout(timers.get(request.id))
       timers.delete(request.id)
       due.delete(request.id)
-      if (FINISHED.has(request.state)) continue
+      if (RIGHTS_FINISHED.has(request.state)) continue
       const ended = { ...request, state: 'failed', result: REMOVED }
       report(project, ended)
       for (const resolve of waiters.get(request.id) ?? []) resolve(ended)
@@ -286,7 +289,7 @@ export async function create(context) {
   // Recorded as given before the lobby gets it, so a server that stops from here on does not give it twice.
   async function give(request, name) {
     const { id } = request
-    commit({ queue: queue.filter(entry => entry !== id), given: id })
+    commit({ queue: queue.filter(entry => entry !== id), given: id, givenVersion: version })
     let taken = false
     try {
       taken = await services.lobby.administer(approvedMessage(request, name), ok => {
@@ -308,6 +311,15 @@ export async function create(context) {
     // A closed request was cleared by its last write. Either way that happens before the journal tells of
     // the turn's end, which hands over the next one.
     if (given === id) commit({ given: null })
+  }
+
+  // The administrator's turn did not outlive the server. An upgrade asked through a request restarts the server
+  // that works on it, so nobody knows how far the work came.
+  async function interrupt() {
+    const request = requests.find(entry => entry.id === given && entry.state === 'allowed')
+    if (!request) return commit({ given: null })
+    const changed = givenVersion && givenVersion !== version
+    await put({ ...request, state: 'interrupted', result: changed ? `${INTERRUPTED} The server now runs GUSTA ${version}.` : INTERRUPTED })
   }
 
   // The administrator closes a request through the server, so none is handed over before it accepts requests.
@@ -342,8 +354,7 @@ export async function create(context) {
   for (const project of new Set(requests.filter(({ state }) => state === 'waiting').map(entry => entry.project))) await flag(project)
   // Answers that no session had heard when the server stopped.
   for (const id of untold) expect(id)
-  // The administrator's turn did not outlive the server.
-  if (given) await turnEnded(given, false)
+  if (given) await interrupt()
   const unsubscribe = journal.subscribe(({ stream, kind, data }) => {
     if (stream !== 'lobby') return
     if (kind === 'rooms' && data?.state === 'idle') tell(data.id)
@@ -363,13 +374,13 @@ export async function create(context) {
     // The command has the end, so the room needs no message.
     confirm(project, id) {
       const request = find(id, project)
-      if (FINISHED.has(request.state)) heard(id)
+      if (RIGHTS_FINISHED.has(request.state)) heard(id)
       return request
     },
     // Requests of every project that have not ended, oldest first.
     async open() {
       const names = new Map((await services.projects?.list() ?? []).map(({ id, name }) => [id, name]))
-      return requests.filter(({ state }) => !FINISHED.has(state)).sort((a, b) => a.at.localeCompare(b.at))
+      return requests.filter(({ state }) => !RIGHTS_FINISHED.has(state)).sort((a, b) => a.at.localeCompare(b.at))
         .map(entry => ({ ...entry, name: names.get(entry.project) ?? entry.project }))
     },
     dispose() {
@@ -417,10 +428,10 @@ export async function create(context) {
       }
       return list(project)
     },
-    /** @returns {Promise<RightsRequest>} resolves once the request is `refused`, `done` or `failed` */
+    /** @returns {Promise<RightsRequest>} resolves once the request has one of the states of RIGHTS_FINISHED */
     async settled(id) {
       const request = find(id)
-      if (FINISHED.has(request.state)) return request
+      if (RIGHTS_FINISHED.has(request.state)) return request
       return new Promise(resolve => waiters.set(id, [...waiters.get(id) ?? [], resolve]))
     },
     settle,

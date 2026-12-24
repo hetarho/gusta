@@ -32,6 +32,7 @@ test('the request is filed, polled until it ends and printed with its exit code'
   const cases = [
     [{ state: 'done', result: 'Installed.' }, 0, 'Rights request r1 (containers): done — Installed.\n'],
     [{ state: 'failed', result: 'No space.' }, 1, 'Rights request r1 (containers): failed — No space.\n'],
+    [{ state: 'interrupted', result: 'Not known.' }, 1, 'Rights request r1 (containers): interrupted — Not known.\n'],
     [{ state: 'refused', words: 'Use SQLite.' }, 1, 'Rights request r1 (containers): refused — Use SQLite.\n'],
     [{ state: 'refused' }, 1, 'Rights request r1 (containers): refused\n'],
   ]

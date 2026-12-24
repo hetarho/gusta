@@ -164,6 +164,18 @@ it('shows the outcome of a request the owner always allowed on another device', 
   expect(app.cards()[0].textContent).toContain('Ready.');
 });
 
+it.each([
+  ['en', 'interrupted', 'Interrupted by a server restart. The outcome is not known.'],
+  ['ko', 'interrupted', '서버가 다시 시작되어 중단됐습니다. 결과를 알 수 없습니다.'],
+  ['en', 'failed', 'The administrator could not do it.'],
+])('shows in %s the status line of a request that ended as %s, then its result', async (language, state, line) => {
+  server = { requests: [answered(state, { result: 'What the server knows.' })], always: [] };
+  app = await open({ session: { paired: true, language } });
+  const status = app.cards()[0].querySelector('[role="status"]')!;
+  expect(status.textContent).toBe(line);
+  expect(status.nextElementSibling!.textContent).toBe('What the server knows.');
+});
+
 it('withdraws an always-allowed kind once the server confirms', async () => {
   server = { requests: [], always: ['containers', 'network-port'] };
   app = await open();
