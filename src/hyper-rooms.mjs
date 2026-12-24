@@ -176,7 +176,8 @@ export function create(context) {
     // `talks`: conversation id → its state here. An engine stays until the server stops, also with its tab closed: its
     // native session is the context of the conversation.
     // `ready`: what an engine said it can do, for the frames of a new conversation.
-    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), installing: Promise.resolve() }
+    // `unknown`: run of an unknown conversation → the conversation its question was put in.
+    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), installing: Promise.resolve() }
     rooms.set(id, room)
     settle(room)
     return room
@@ -240,6 +241,31 @@ export function create(context) {
     journal.append('lobby', 'rooms', { id, name, state, status })
   }
 
+  // Every engine reports the questions of all work runs of the project. Each stands once, in the conversation that
+  // started its run (HYPER-39). One of an unknown conversation stays where it was first put.
+  // `asked`: what the conversation was told last, undefined before the first report of its engine.
+  async function placeQuestions(room, reporter, runs) {
+    const last = conversations.last(room.place), unknown = new Map(), asked = new Map()
+    for (const { work, conversation, count } of runs) {
+      const known = conversation && await conversations.resolve(room.place, conversation).catch(() => null)
+      const id = known || (room.unknown.get(work) ?? last)
+      if (!known) unknown.set(work, id)
+      const there = asked.get(id)
+      asked.set(id, { count: (there?.count ?? 0) + count, work: there?.work ?? work })
+    }
+    if (!alive(room)) return
+    room.unknown = unknown
+    const before = [...room.talks.values()].filter(talk => talk.asked).map(talk => talk.id)
+    for (const id of new Set([reporter, ...before, ...asked.keys()])) {
+      const talk = talkOf(room, id), questions = asked.get(id) ?? null
+      const report = questions && JSON.stringify(questions)
+      if (talk.asked === report && talk.questions === Boolean(questions)) continue
+      Object.assign(talk, { asked: report, questions: Boolean(questions), seen: false })
+      journal.append(room.place, 'frame', { type: 'questions', questions }, id)
+      settle(room, talk)
+    }
+  }
+
   function drop(talk) {
     const { session } = talk
     talk.session = null
@@ -250,11 +276,18 @@ export function create(context) {
   function onFrame(room, talk, session, frame) {
     if (talk.session !== session) return
     const { id, name } = room.project
+    if (frame.type === 'questions' && frame.runs) {
+      // One report at a time: a later one must not be overtaken.
+      inOrder(room, () => placeQuestions(room, talk.id, frame.runs)).catch(() => { /* The room was closed. */ })
+      return
+    }
     // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
     journal.append(room.place, 'frame', frame.type === 'answer' && frame.error && talk.interrupted ? { ...frame, stopped: true } : frame, talk.id)
     switch (frame.type) {
       case 'ready':
         room.ready = frame
+        // It empties what the client shows: the next report puts the questions back.
+        Object.assign(talk, { asked: undefined, questions: false })
         break
       case 'start':
         talk.turn = true
@@ -390,7 +423,8 @@ export function create(context) {
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
     if (talk.session !== session) throw new Error('The room was closed.')
-    const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl }
+    const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl,
+      [PROJECT_ENV.conversation]: talk.id }
     const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
     const launcher = projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns })
     await launcher?.ensure(provider)
@@ -399,7 +433,8 @@ export function create(context) {
     session.engine = await openChat({
       targetRoot: session.folder, project: root, env: roomEnv, provider, access: values['permission-mode'],
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model'],
+      // The room places the questions of work runs (HYPER-39).
+      language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model', 'runs'],
       modelChoice: () => ownerModels.turn(talk.key), emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,

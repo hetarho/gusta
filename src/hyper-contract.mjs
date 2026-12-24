@@ -145,7 +145,11 @@ export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 export const LOCAL_TOKEN_HEADER = 'x-gusta-local'
 export const PROJECT_TOKEN_HEADER = 'x-gusta-project'
 // What a project session finds in its environment to reach its own project channel.
-export const PROJECT_ENV = { token: 'GUSTA_HYPER_PROJECT_TOKEN', control: 'GUSTA_HYPER_CONTROL', project: 'GUSTA_HYPER_PROJECT' }
+export const PROJECT_ENV = { token: 'GUSTA_HYPER_PROJECT_TOKEN', control: 'GUSTA_HYPER_CONTROL', project: 'GUSTA_HYPER_PROJECT',
+  conversation: 'GUSTA_HYPER_CONVERSATION' }
+// The id of the conversation a session works for, or undefined. A project session can set it: it only places something
+// and gives no right (ARCH-18).
+export const conversationOfEnv = env => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(env[PROJECT_ENV.conversation] ?? '') ? env[PROJECT_ENV.conversation] : undefined
 // Holds one of CONTRACT.instances.
 export const INSTANCE_ENV = 'GUSTA_HYPER_INSTANCE'
 

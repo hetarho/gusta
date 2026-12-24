@@ -58,6 +58,7 @@ export async function checkChatFolder(requested, cwd) {
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (HYPER-38).
+// `runs`: the client places the questions of work runs itself (HYPER-39): the `questions` frame has `runs`.
 // `modelChoice()`: see src/embedded-chat.mjs.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
@@ -258,7 +259,8 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       [tool, models.filter(m => !m.superseded && validChatModel(tool, m.model)).slice(0, 64).map(m => m.model)]))).catch(() => ({}))
     send({ type: 'models', models: await catalog })
   }
-  const unwatch = watchQuestions(workspace, questions => send({ type: 'questions', questions }))
+  const byRun = shows('runs')
+  const unwatch = watchQuestions(workspace, (questions, runs) => send({ type: 'questions', questions, ...(byRun && { runs }) }), { byRun })
   const readTasks = monitorTaskReader()
   let reading = false, queued
   // Keep status reads separate from the turn queue, model history and /share.
