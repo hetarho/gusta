@@ -55,6 +55,7 @@ gusta-kind: report
 - task T327: completed · codex/gpt-6.1-terra@high (3d4782bc6dac)
 - task T328: completed · claude[default]/sonnet@high (5d887408c62f)
 - task T337: completed · claude[default]/opus@high (7bf502f81ad3)
+- task T314: completed · claude[default]/opus@high (50f1963ba36b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -412,6 +413,7 @@ gusta-kind: report
 - shared integration: integration-conflict (-); full verification is not repeated automatically.
 - time: 4h31m — implementation 3h06m/25 (model 2h50m, task checks 16m), gate 0m, CI 0m, host 1h25m, phase gates 42m/7 (beside units); slowest T269 27m; input 45.4M tokens, cache read 94%
 - task checks: 38 runs, 16m
+- review T314 (unit 1): approved by codex/gpt-6.1-terra@ultra
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
