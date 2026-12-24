@@ -7,6 +7,7 @@ import { fill, roomStatusLabel, t } from './i18n/strings';
 import { Screen } from './owner/Screen';
 import { Accounts } from './screens/Accounts';
 import { Additions } from './screens/Additions';
+import { ExternalEnter } from './screens/ExternalEnter';
 import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
 import { Lobby } from './screens/Lobby';
@@ -97,6 +98,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
         </section>
       )}
       {state.phase === 'pair' && <Pair lang={lang} error={state.pairError} busy={state.pairing} onPair={store.pair} />}
+      {state.phase === 'external' && state.external && (
+        <ExternalEnter lang={lang} mode={state.external} onEnter={store.enterExternal} />
+      )}
       {state.phase === 'home' && (
         <>
           {state.connection !== 'online' && <p className="banner" role="status">{t(lang, state.connection)}</p>}
@@ -167,7 +171,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         online={state.connection === 'online'} pairCode={store.pairCode}
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
                           actions: store.domainActions }}
-                        external={{ external: state.external, failed: state.externalError, rooms: state.rooms,
+                        external={{ external: state.externalAccess, failed: state.externalAccessError, rooms: state.rooms,
                           hostName: state.externalHost, hostFailed: state.externalHostError,
                           actions: store.externalActions }} />
                     </>

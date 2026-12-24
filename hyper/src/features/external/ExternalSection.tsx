@@ -6,7 +6,7 @@ import {
   externalLengths, type External, type ExternalActions, type ExternalCode, type ExternalHost, type ExternalScope,
 } from '../../api/external';
 import type { Room } from '../../api/transport';
-import { fill, t, type Language } from '../../i18n/strings';
+import { fill, type Language, lengthLabel, t } from '../../i18n/strings';
 import { HostCard } from './HostCard';
 
 export type ExternalProps = {
@@ -39,11 +39,6 @@ export function Countdown({ expiresAt, text, over }: { expiresAt: string; text: 
   }, [expiresAt, left]);
 
   return left > 0 ? <p>{fill(text, { n: Math.ceil(left / MINUTE) })}</p> : null;
-}
-
-function lengthName(lang: Language, minutes: number) {
-  if (minutes < 60) return fill(t(lang, 'externalMinutes'), { n: minutes });
-  return minutes === 60 ? t(lang, 'externalHour') : fill(t(lang, 'externalHours'), { n: minutes / 60 });
 }
 
 function scopeName(lang: Language, scope: ExternalScope, rooms: Room[]) {
@@ -124,7 +119,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
               <p className="font-mono text-heading tracking-widest">{request.confirm}</p>
               <p>{t(lang, 'externalCompare')}</p>
               <p>{request.device}</p>
-              <p>{lengthName(lang, request.minutes)}</p>
+              <p>{lengthLabel(lang, request.minutes)}</p>
               <p>{scopeName(lang, request.projects, rooms)}</p>
               <p>{lobbyName(lang, request.lobby)}</p>
               <div className="chat-actions">
@@ -175,7 +170,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
                 <label key={length} className={CHOICE}>
                   <input type="radio" className={MARK} name="external-length" checked={length === minutes}
                     onChange={() => setMinutes(length)} />
-                  <span>{lengthName(lang, length)}</span>
+                  <span>{lengthLabel(lang, length)}</span>
                 </label>
               ))}
             </div>

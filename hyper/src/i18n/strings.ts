@@ -242,6 +242,16 @@ const en = {
   externalHostError: 'Could not load the external host name.',
   externalHostQuestion: 'Disconnect the external host name? Every external session ends and the external page closes.',
   externalSteps: 'Steps',
+  externalEnterHint: 'Enter the external code issued in Settings on a trusted device.',
+  externalEnter: 'Connect',
+  externalRateLimited: 'Too many entries. Wait a minute, then try again.',
+  externalDiscarded: 'No code can be entered now. Issue a new one on a trusted device.',
+  externalEnterError: 'Could not enter the code. Check your connection and try again.',
+  externalWaiting: 'Waiting for approval',
+  externalConfirmNumber: 'Confirmation number',
+  externalApproveSame: 'Approve on a trusted device only if it shows the same number.',
+  externalUnapproved: 'The request ended without approval. Issue a new code on a trusted device to try again.',
+  externalEnded: 'The external session has ended. Issue a new code on a trusted device to enter again.',
   stepToken: 'DNS token',
   stepAddress: 'Public address',
   stepRecord: 'DNS record',
@@ -556,6 +566,16 @@ const ko: Record<Key, string> = {
   externalHostError: '외부 호스트 이름을 불러오지 못했습니다.',
   externalHostQuestion: '외부 호스트 이름 연결을 해제할까요? 모든 외부 세션이 끝나고 외부 페이지가 닫힙니다.',
   externalSteps: '단계',
+  externalEnterHint: '연결된 기기의 설정에서 발급한 외부 코드를 입력하세요.',
+  externalEnter: '접속',
+  externalRateLimited: '입력이 너무 많습니다. 1분 뒤에 다시 시도하세요.',
+  externalDiscarded: '지금은 입력할 수 있는 코드가 없습니다. 연결된 기기에서 새로 발급하세요.',
+  externalEnterError: '코드를 보내지 못했습니다. 연결을 확인하고 다시 시도하세요.',
+  externalWaiting: '승인을 기다리는 중',
+  externalConfirmNumber: '확인 번호',
+  externalApproveSame: '연결된 기기에 같은 번호가 보일 때만 승인하세요.',
+  externalUnapproved: '승인 없이 요청이 끝났습니다. 다시 하려면 연결된 기기에서 새 코드를 발급하세요.',
+  externalEnded: '외부 세션이 끝났습니다. 다시 접속하려면 연결된 기기에서 새 코드를 발급하세요.',
   stepToken: 'DNS 토큰',
   stepAddress: '공개 주소',
   stepRecord: 'DNS 레코드',
@@ -634,6 +654,12 @@ export const language = (value?: string): Language => value === 'ko' ? 'ko' : 'e
 export const t = (lang: Language, key: Key) => tables[lang][key];
 export const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
+
+/** A length of external access, chosen in minutes. */
+export function lengthLabel(lang: Language, minutes: number) {
+  if (minutes < 60) return fill(t(lang, 'externalMinutes'), { n: minutes });
+  return minutes === 60 ? t(lang, 'externalHour') : fill(t(lang, 'externalHours'), { n: minutes / 60 });
+}
 
 const ageUnits = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const;
 // How long ago an ISO time was, or '' when it cannot be read.

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { createStore, orderRooms, ownerView } from './store';
+import { createStore, EXTERNAL_PAGE, orderRooms, ownerView } from './store';
 import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
 
@@ -564,4 +564,219 @@ it('empties one room from its stream’s ready and empty history and leaves anot
   expect([conversation('room:two'), conversation('lobby')]).toEqual(others);
   expect(conversation('room:two')).toMatchObject({ showRunSummary: true, questions: { count: 1 }, error: 'Old failure' });
   expect(store.getState().drafts).toMatchObject(Object.fromEntries(streams.map((stream) => [stream, `Draft of ${stream}`])));
+});
+
+const external = {
+  none: { plane: 'external', state: 'none', language: 'en' },
+  waiting: {
+    plane: 'external', state: 'waiting', confirm: '482913', minutes: 30, lobby: false,
+    projects: [{ id: 'sample', name: 'Sample' }], language: 'en',
+  },
+  active: {
+    plane: 'external', state: 'active', minutes: 30, lobby: true, projects: 'all',
+    endsAt: '2026-01-05T00:30:00.000Z', language: 'en',
+  },
+};
+
+// The external listener behind a recording transport, and a page that hands the test its listeners.
+function externalPlane(session: unknown) {
+  const server = { session, now: 1_000_000 };
+  const calls: string[] = [];
+  const get = vi.fn(async (path: string): Promise<unknown> => {
+    calls.push(`GET ${path}`);
+    if (path === '/api/session') return server.session;
+    if (path === '/api/rooms') return [{ id: 'sample', name: 'Sample', state: 'idle', status: '' }];
+    throw new HttpError(404, null);
+  });
+  const post = vi.fn(async (path: string, _body: unknown): Promise<unknown> => {
+    calls.push(`POST ${path}`);
+    return path === '/api/external/enter' ? { confirm: '482913' } : undefined;
+  });
+  const stream = {} as { emit: Parameters<Transport['events']>[2]; state: Parameters<Transport['events']>[3]; close: ReturnType<typeof vi.fn> };
+  const events = vi.fn<Transport['events']>((_streams, _after, onEvent, onState) => {
+    Object.assign(stream, { emit: onEvent, state: onState, close: vi.fn() });
+    onState('online');
+    return stream.close as () => void;
+  });
+  const listeners = new Map<string, (event: Event) => void>();
+  const page = {
+    addEventListener: (type: string, listener: unknown) => { listeners.set(type, listener as (event: Event) => void); },
+    removeEventListener: (type: string) => { listeners.delete(type); },
+  };
+  const store = createStore({
+    get: get as Transport['get'], post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); }, events,
+  }, undefined, { clock: () => server.now, page });
+  const act = (event: unknown = { isTrusted: true }) => listeners.get('pointerdown')?.(event as Event);
+  const touches = () => calls.filter((call) => call === 'POST /api/external/touch').length;
+  return { server, calls, get, post, events, stream, listeners, store, act, touches };
+}
+
+it('shows only the code screen before an external session and reads nothing else', async () => {
+  const plane = externalPlane(external.none);
+  await plane.store.start();
+  expect(plane.store.getState()).toMatchObject({
+    phase: 'external', external: { state: 'none', notice: null, error: null }, rooms: [], notices: [],
+  });
+  expect(plane.calls).toEqual(['GET /api/session']);
+  expect(plane.events).not.toHaveBeenCalled();
+  expect(plane.listeners.size).toBe(0);
+});
+
+it('keeps what the server said about a code it did not take', async () => {
+  const plane = externalPlane(external.none);
+  await plane.store.start();
+  const refusals: [number, { error: string; triesLeft?: number }][] = [[403, { error: 'The code is wrong.', triesLeft: 4 }],
+    [429, { error: 'Too many entries.' }], [403, { error: 'The code is wrong.', triesLeft: 0 }]];
+  for (const [status, data] of refusals) {
+    plane.post.mockRejectedValueOnce(new HttpError(status, data));
+    await plane.store.enterExternal('00000000');
+    expect(plane.store.getState()).toMatchObject({
+      phase: 'external',
+      external: { state: 'none', entering: false, error: { status, refusal: data.error, triesLeft: data.triesLeft } },
+    });
+  }
+  expect(plane.calls).toEqual(['GET /api/session']);
+});
+
+it('asks again while a request waits and stops when it ends or is approved', async () => {
+  vi.useFakeTimers();
+  try {
+    const plane = externalPlane(external.none);
+    const reads = () => plane.calls.filter((call) => call === 'GET /api/session').length;
+    await plane.store.start();
+    plane.server.session = external.waiting;
+    await plane.store.enterExternal('12345678');
+    expect(plane.post).toHaveBeenCalledWith('/api/external/enter', { code: '12345678' });
+    expect(plane.store.getState()).toMatchObject({
+      phase: 'external',
+      external: { state: 'waiting', confirm: '482913', minutes: 30, lobby: false, projects: external.waiting.projects },
+    });
+    expect(reads()).toBe(2);
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs - 1);
+    expect(reads()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reads()).toBe(3);
+    // A lost connection does not end the wait.
+    plane.get.mockRejectedValueOnce(new TypeError('offline'));
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs * 2);
+    expect(reads()).toBe(4);
+
+    plane.server.session = external.none;
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs);
+    expect(plane.store.getState()).toMatchObject({ phase: 'external', external: { state: 'none', notice: 'unapproved' } });
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs * 5);
+    expect(reads()).toBe(5);
+
+    plane.server.session = external.waiting;
+    await plane.store.enterExternal('87654321');
+    plane.server.session = external.active;
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs);
+    expect(plane.store.getState()).toMatchObject({ phase: 'home', external: { state: 'active' } });
+    const read = reads();
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs * 5);
+    expect(reads()).toBe(read);
+    expect(plane.touches()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('opens home in external mode with the grant and the event stream', async () => {
+  const plane = externalPlane(external.active);
+  await plane.store.start();
+  await settled();
+  plane.store.navigate({ stream: 'lobby' });
+  plane.stream.state('lost');
+  plane.stream.state('online');
+  await settled();
+  expect(plane.store.getState()).toMatchObject({
+    phase: 'home', external: { projects: 'all', lobby: true, endsAt: '2026-01-05T00:30:00.000Z' },
+    rooms: [{ id: 'sample' }],
+  });
+  expect(plane.events).toHaveBeenCalledOnce();
+  // No version, upgrade or owner's screen: an external session has none of them.
+  expect(new Set(plane.calls)).toEqual(new Set(['GET /api/session', 'GET /api/rooms', 'GET /api/notices']));
+});
+
+async function filled() {
+  const plane = externalPlane(external.active);
+  await plane.store.start();
+  plane.stream.emit({ id: 1, stream: 'room:sample', kind: 'frame', data: { type: 'history', messages: [] } });
+  plane.stream.emit({ id: 2, stream: 'lobby', kind: 'notice', data: { project: null, summary: 'Finished' } });
+  plane.store.navigate({ stream: 'room:sample', id: 'sample' });
+  plane.store.editDraft('room:sample', 'Not sent yet');
+  expect(plane.store.getState().conversations['room:sample']).toBeDefined();
+  expect(plane.store.getState().notices).toHaveLength(1);
+  return plane;
+}
+const cleared = {
+  phase: 'external', rooms: [], conversations: {}, notices: [], latestNotice: '', drafts: {}, view: null,
+};
+
+it('logs out of an external session and keeps nothing of it', async () => {
+  const plane = await filled();
+  // The server did not hear it: the session is still open, and the page says so by staying.
+  plane.post.mockRejectedValueOnce(new TypeError('offline'));
+  expect(await plane.store.logout()).toBe(false);
+  expect(plane.store.getState().phase).toBe('home');
+
+  expect(await plane.store.logout()).toBe(true);
+  expect(plane.post).toHaveBeenLastCalledWith('/api/external/logout', {});
+  expect(plane.store.getState()).toMatchObject({ ...cleared, external: { state: 'none', notice: null } });
+  expect(plane.stream.close).toHaveBeenCalledOnce();
+  expect(plane.listeners.size).toBe(0);
+});
+
+it('says that the session ended after a refusal of a request or of the stream', async () => {
+  const refused = await filled();
+  refused.post.mockRejectedValueOnce(new HttpError(401, null));
+  await refused.store.send({ stream: 'room:sample', id: 'sample' });
+  expect(refused.store.getState()).toMatchObject({ ...cleared, external: { state: 'none', notice: 'ended' } });
+  expect(refused.stream.close).toHaveBeenCalledOnce();
+
+  const dropped = await filled();
+  dropped.stream.state('unpaired');
+  expect(dropped.store.getState()).toMatchObject({ ...cleared, external: { state: 'none', notice: 'ended' } });
+  expect(dropped.listeners.size).toBe(0);
+});
+
+it('reports the owner’s own pointer and keys, at most once in a while', async () => {
+  vi.useFakeTimers();
+  try {
+    const plane = externalPlane(external.active);
+    await plane.store.start();
+    expect([...plane.listeners.keys()]).toEqual(['pointerdown', 'keydown']);
+    // A script's event is not trusted.
+    plane.act(new Event('pointerdown'));
+    expect(plane.touches()).toBe(0);
+    // Nothing the page does by itself counts: time, a stream event or the return to the tab.
+    plane.stream.emit({ id: 1, stream: 'system', kind: 'rooms', data: null });
+    plane.stream.state('lost');
+    plane.stream.state('online');
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.touchMs * 3);
+    expect(plane.touches()).toBe(0);
+
+    plane.act();
+    plane.listeners.get('keydown')!({ isTrusted: true } as Event);
+    plane.server.now += EXTERNAL_PAGE.touchMs - 1;
+    plane.act();
+    expect(plane.touches()).toBe(1);
+    plane.server.now += 1;
+    plane.listeners.get('keydown')!({ isTrusted: true } as Event);
+    expect(plane.touches()).toBe(2);
+    plane.store.stop();
+    expect(plane.listeners.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('neither watches the page nor changes pairing on the control listener', async () => {
+  for (const session of [{ paired: true }, { plane: 'control', paired: true }, { plane: 'control', paired: false }]) {
+    const plane = externalPlane(session);
+    await plane.store.start();
+    expect(plane.store.getState()).toMatchObject({ phase: session.paired ? 'home' : 'pair', external: null });
+    expect(plane.listeners.size).toBe(0);
+  }
 });
