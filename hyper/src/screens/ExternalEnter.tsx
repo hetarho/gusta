@@ -11,6 +11,7 @@ export function ExternalEnter({ lang, mode, onEnter }: {
 }) {
   return (
     <section className="pair-panel">
+      <div className="photo photo-entry" aria-hidden="true" />
       {mode.state === 'waiting' ? <Waiting lang={lang} mode={mode} /> : <CodeForm lang={lang} mode={mode} onEnter={onEnter} />}
     </section>
   );

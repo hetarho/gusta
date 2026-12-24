@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T340 | Dress entry screens and empty states with the wallpaper photographs | ARCH HYPER | T339 | todo |
+| T340 | Dress entry screens and empty states with the wallpaper photographs | ARCH HYPER | T339 | doing@261224.lookmenu |
 | T341 | Read and save every GUSTA setting through the server | ARCH HYPER | - | todo |
 | T342 | Open the room's actions from one menu button | HYPER | - | todo |
 | T343 | Show and change GUSTA settings in a room and in the lobby | ARCH HYPER | T341 T342 | todo |

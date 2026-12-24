@@ -17,6 +17,7 @@ export function Lobby({ upgrade, ...line }: NoticeProps & {
 }) {
   return (
     <>
+      <div className="photo photo-lobby" aria-hidden="true" />
       {upgrade && <UpgradeNotice lang={line.lang} {...upgrade} />}
       {line.notices.length > 0 && <NoticeLine {...line} />}
     </>

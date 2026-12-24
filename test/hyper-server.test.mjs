@@ -356,8 +356,17 @@ test('client files are served without pairing, with the security headers and not
   writeFileSync(path.join(dir, 'dist/index.html'), 'index')
   writeFileSync(path.join(dir, 'dist/assets/a.js'), 'script')
   writeFileSync(path.join(dir, 'secret.txt'), 'secret')
+  mkdirSync(path.join(dir, 'dist/walls'), { recursive: true })
+  writeFileSync(path.join(dir, 'dist/walls/hall-walnut.0a1b2c3d.webp'), 'photo')
   const script = await call('GET', '/assets/a.js')
   assert.deepEqual([script.text, script.headers['content-type']], ['script', 'text/javascript; charset=utf-8'])
+  // A photograph of the client is cached like the other files whose names carry a hash.
+  const photo = await call('GET', '/walls/hall-walnut.0a1b2c3d.webp')
+  assert.deepEqual([photo.text, photo.headers['content-type'], photo.headers['cache-control']],
+    ['photo', 'image/webp', script.headers['cache-control']])
+  assert.match(photo.headers['cache-control'], /immutable/)
+  // One that is not there answers with the page, which is never cached for good.
+  assert.equal((await call('GET', '/walls/gone.webp')).headers['cache-control'], 'no-cache')
   for (const target of ['/', '/rooms/x', '/assets', '/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/%00', '/%zz', '//api/session']) {
     assert.equal((await call('GET', target)).text, 'index', target)
   }

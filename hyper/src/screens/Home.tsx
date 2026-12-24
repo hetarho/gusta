@@ -86,6 +86,7 @@ export function Home({ lang, rooms, screens, unread, latestNotice, navigate, ext
           </li>
         ))}
       </ul>
+      {!rooms.length && <div className="photo photo-empty" aria-hidden="true" />}
     </section>
   );
 }

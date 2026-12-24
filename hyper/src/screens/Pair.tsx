@@ -9,6 +9,7 @@ export function Pair({ lang, error, busy, onPair }: {
   const tries = error?.triesLeft ?? error?.remaining;
   return (
     <section className="pair-panel">
+      <div className="photo photo-entry" aria-hidden="true" />
       <h1>{t(lang, 'pair')}</h1>
       <p id="pair-help">{t(lang, 'pairHint')}</p>
       <form onSubmit={(event) => { event.preventDefault(); onPair(code.trim()); }}>

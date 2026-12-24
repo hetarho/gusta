@@ -34,7 +34,7 @@ const HEADERS = {
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webp': 'image/webp',
 }
 const NOT_BUILT = 'The web client is not built. Run npm run build:hyper in the GUSTA package, then reload.\n'
 // The only /api/ routes a device may call before it is paired.
@@ -145,8 +145,9 @@ export async function sendStatic(res, pathname, dist, fs) {
   let bytes = await read(file)
   if (!bytes && file !== index) bytes = await read(file = index)
   if (!bytes) return send(res, 503, NOT_BUILT, { 'content-type': 'text/plain; charset=utf-8' })
-  // The build puts a content hash in the names under assets/.
-  const cache = file.startsWith(path.join(dist, 'assets') + path.sep) ? 'public, max-age=31536000, immutable' : 'no-cache'
+  // The names under assets/ (put by the build) and walls/ (the client's own) carry a hash of the content.
+  const hashed = ['assets', 'walls'].some(folder => file.startsWith(path.join(dist, folder) + path.sep))
+  const cache = hashed ? 'public, max-age=31536000, immutable' : 'no-cache'
   send(res, 200, bytes, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': cache })
 }
 
