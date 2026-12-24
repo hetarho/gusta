@@ -39,6 +39,7 @@ gusta-kind: report
 - task T244: completed · claude[default]/opus@medium (d79889273d53)
 - fix -: completed · claude[default]/opus@high (506f79e3b091)
 - task T316: completed · claude[default]/opus@high (d0ddfcaf73cf)
+- task T245: completed · claude[default]/opus@medium (d9c868bf8ab9)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -278,6 +279,8 @@ gusta-kind: report
 - 261224 decided T313 ARCH-31: How does the host protect the workspace of a Codex reader without the OS sandbox? → check afterwards: loop sets files aside and undoes a commit or branch switch (review not run), work run rejects as today, scout only names the difference because others share the checkout (alt: run every reader in its own worktree | prompt contract alone). Limit: network, push and writes elsewhere on the machine are held by the prompt only
 - 261224 decided T312 ARCH-31: Do Codex readers drop the sandbox on every host and with permission-mode acceptEdits too? → yes, as the request states no exception, so under acceptEdits a Codex reader has more access than a Codex writer (alt: only where the sandbox cannot start | keep the sandbox under acceptEdits)
 - 261224 decided T244 ARCH-30: T244: what happens to a checked candidate when its closing session goes quiet. Chosen: the session that takes over lands it under a new token, and closes again only when the candidate never left the other device (alternative: always check again, which repeats a full check for nothing). A landing in the shared record also stops a second closing of the same work on a device whose own land lacks it.
+- 261224 decided HYPER-33: T257: rights.json에 표시된 대화를 어떻게 저장할까 → 선택: external은 지금처럼 표시된 방의 목록으로 두고 대화 id는 새 키 commanded에 둔다. 대안: 태스크 메모대로 external을 프로젝트→대화 id로 바꾼다. 이유: 이전 버전은 그 형태를 손상된 파일로 읽어, 이전 버전으로 돌아가면 권한 요청과 항상 허용 목록을 모두 잃는다. 이전 버전의 표시는 그때 열려 있던 대화(0.25.7까지는 하나)에 붙인다
+- 261224 decided T245: ARCH-30: when does the next closing replace one that waits for an observation. Chosen: when code is merged that its candidate lacks, not for merged planning alone, and never while the agent-runner works (alternative: at every finish, which repeats a full check for nothing). Waivers count for one candidate only, as after a repair. A waiting --solo or improvement gate gives way too, so it blocks nobody, and its session finishes again.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -354,6 +357,7 @@ gusta-kind: report
 - task checks: 86 runs, 1h04m; avg over 60s: `node --test --import ./test/helpers/hermetic-env.mjs --test-concurrency=2 test/vibe-loop-gate-repair.test.mjs` avg 74s ×2 — suggested for the batch gate (inbox)
 - review T244 (unit 1): changes_requested by claude[default]/sonnet@max, 2 findings → T316
 - review T316 (unit 3): approved by claude[default]/opus@high, 1 findings
+- review T245 (unit 4): approved by claude[default]/sonnet@max, 5 findings
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
