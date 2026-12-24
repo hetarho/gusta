@@ -54,5 +54,7 @@ brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. �
 
 ### 단독 마감
 `vibe task start`로 선점했으면 이어서 한다. st·아카이브·STATE는 손으로 고치지 않는다.
-3. `vibe task done T### --tag <tag> [--at <sha>]`.
-4. 출력 files와 관련 변경만 커밋한다(gusta-start 밖에서는 요청받았을 때만, push는 gusta-start 몫).
+3. 관련 변경만 담아 구현을 커밋한다(커밋은 gusta-start 밖에서는 요청받았을 때만, push는 gusta-start 몫).
+4. 이어서 위 1·2와 마감 커밋을 셸 호출 하나로 끝낸다. `- outcome:`·`- verified:`·`- limits:` 줄(agent AC가 있으면 `- agent-acceptance:`도)을 `<<'EOF'`로 세션 임시 파일에 쓰고 같은 호출에서 실행한다: `vibe task done T### --tag <tag> --at HEAD --accept-all --result-file <파일> --commit '<Close T###: 한 줄>'`
+5. 충족하지 못한 acceptance가 있으면 `--accept-all`을 쓰지 않는다.
+6. 출력의 `commit`·`lint`로 마감을 확인하고, `lint.ok`가 false면 고쳐서 커밋한다.

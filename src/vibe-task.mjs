@@ -1,7 +1,8 @@
 // The solo task lifecycle, written by the CLI instead of hand-edited STATE and task files:
 // start = todo → doing@date.tag (task file, STATE row) and the task taken for this session;
 // done = done@date, archive into tasks/done/, STATE row out, next updated, one log line.
-// The model still writes acceptance checks and result; the caller commits the working tree.
+// The model still decides acceptance checks and result — written by hand, or handed to done
+// (--accept-all, --result-file); the caller commits the working tree unless done is given --commit.
 // What other sessions coordinate on — who holds the task, the finished task waiting to land, the
 // log — goes to the coordination branch (src/vibe-coord.mjs); a target without Git keeps it in STATE.
 import { reserveTaskIds } from './vibe-plan.mjs'
@@ -9,7 +10,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { readTaskBoard } from './task-board.mjs'
 import { inspectWorkspace, git } from './workspace.mjs'
-import { sections, openChecks, resultLines, yymmdd, SESSION_TAG, TASK_ID } from './spec-format.mjs'
+import { sections, openChecks, resultLines, yymmdd, SESSION_TAG, TASK_ID, EXIT_LINE } from './spec-format.mjs'
 import { activeRows, upsertActive, taskRow, setTaskSt, closeTasks, updateTaskNext } from './state-doc.mjs'
 import { withSt, withResultLine, archiveTaskFile } from './task-doc.mjs'
 import { inboxEntries, readSessions, ClaimError } from './coord-doc.mjs'
@@ -27,10 +28,12 @@ const UNFILLED = /^- (outcome|at|verified|limits): <[^>]*>$/
 
 // The work mode of a checkout (single | group | worker | reviewer), read only when every other sign says start conversation.
 const checkoutWork = async (options) => (await import('./work-groups.mjs')).inspectWork(options)
+// The spec lint of a target, read only by a close that commits (--commit).
+const specLint = async (options) => (await import('./spec-lint.mjs')).lintSpec(options)
 
-export async function vibeTask(options = {}, { now = () => new Date(), coord, assertImplementationWorkspace = assertTaskWorkspace, env = process.env, inspectWork = checkoutWork } = {}) {
+export async function vibeTask(options = {}, { now = () => new Date(), coord, assertImplementationWorkspace = assertTaskWorkspace, env = process.env, inspectWork = checkoutWork, lint = specLint } = {}) {
   if (options.step === 'reserve') return reserveTaskIds(options)
-  if (!['start', 'done'].includes(options.step) || !TASK_ID.test(options.task ?? '')) fail('vibe task start T### --tag <tag> | vibe task done T### --tag <tag> [--at <sha>] [--force-other] | vibe task reserve --tag <tag> [--count n]')
+  if (!['start', 'done'].includes(options.step) || !TASK_ID.test(options.task ?? '')) fail('vibe task start T### --tag <tag> | vibe task done T### --tag <tag> [--at <sha>] [--accept-all] [--result-file <path>] [--commit <message>] [--force-other] | vibe task reserve --tag <tag> [--count n]')
   const inspection = await inspectWorkspace({ targetRoot: options.targetRoot })
   if (options.step === 'start') await assertImplementationWorkspace({ ...options, workspace: inspection })
   const board = await readTaskBoard({ targetRoot: options.targetRoot, inspection })
@@ -40,7 +43,7 @@ export async function vibeTask(options = {}, { now = () => new Date(), coord, as
     throw error
   })
   const context = { options, board, root, state, id: options.task, date: yymmdd(now()), injected: { coord: { now, ...coord } },
-    coordination: await coordinationOf(options, inspection) }
+    coordination: await coordinationOf(options, inspection), lint }
   if (options.step === 'start' && await startConversation(options, inspection, context.coordination, env, inspectWork)) fail('시작 대화는 태스크를 직접 시작하지 않습니다. 구현은 호스트(vibe loop)가 띄우는 단위 세션에 맡기세요.',
     [`vibe loop --tag ${options.tag} --json (새 단위 세션이 태스크를 구현하고 닫습니다. 이 태스크만 맡기려면 --tasks ${options.task})`, '경량 경로(작은 버그·문구·스타일 수정)는 태스크 없이 진행하므로 vibe task start가 필요 없습니다'])
   return options.step === 'start' ? start(context) : done(context)
@@ -122,7 +125,7 @@ async function start({ options, board, root, state, id, date, injected, coordina
   return { schemaVersion: 1, task: id, st, changed: files.length > 0, files, ...(coordination.skipped === 'no-git' ? {} : { coordination: claim.coordination ?? claim }) }
 }
 
-async function done({ options, board, root, state, id, date, injected, coordination }) {
+async function done({ options, board, root, state, id, date, injected, coordination, lint }) {
   const task = board.tasks.find((entry) => entry.id === id)
   if (!task) {
     if (board.doneIds.includes(id) && !taskRow(state, id)) return { schemaVersion: 1, task: id, st: 'done', changed: false, files: [] }
@@ -135,7 +138,12 @@ async function done({ options, board, root, state, id, date, injected, coordinat
     if (task.st.split('.')[1] !== options.tag) fail('다른 세션이 선점한 태스크입니다 — 사용자가 지시했을 때만 --force-other.', [id, task.st])
   }
   if (!taskRow(state, id)) fail('STATE tasks 표에 그 태스크 행이 없습니다.', [id])
+  if (options.commit !== undefined && !String(options.commit).trim()) fail('--commit에는 커밋 메시지가 필요합니다.')
   let content = await readFile(path.join(root, task.file), 'utf8')
+  // The caller's checks and result lines, judged below like hand-written ones.
+  if (options.acceptAll) content = acceptAll(content)
+  if (options.resultFile !== undefined) content = withResultLines(content, await readFile(path.resolve(options.resultFile), 'utf8')
+    .catch((error) => fail('--result-file을 읽지 못했습니다.', [options.resultFile, error.code ?? error.message])), options.at)
   // The result is judged as the model wrote it: the `at` line --at writes proves nothing.
   const filled = resultLines(content).filter((line) => !line.startsWith('- at:'))
   const unfilled = (sections(content).get('result') ?? []).map((line) => line.trim()).filter((line) => UNFILLED.test(line) && !(options.at !== undefined && line.startsWith('- at:')))
@@ -163,8 +171,54 @@ async function done({ options, board, root, state, id, date, injected, coordinat
   const tag = SESSION_TAG.test(options.tag ?? '') ? options.tag : task.st.split('.')[1]
   const recorded = !session ? coordination : !SESSION_TAG.test(tag ?? '') ? { skipped: 'no-tag' }
     : await reported(recordTaskDone(session, { tag, task: id, commit: at && at !== '-' ? at.slice(0, 12) : undefined, log }, injected))
-  return { schemaVersion: 1, task: id, st: `done@${date}`, changed: true, files: [task.file, archived, STATE], runnable, next: sections(closed.text).get('next').filter((line) => line.startsWith('- ')),
+  const result = { schemaVersion: 1, task: id, st: `done@${date}`, changed: true, files: [task.file, archived, STATE], runnable, next: sections(closed.text).get('next').filter((line) => line.startsWith('- ')),
     ...(coordination.skipped === 'no-git' ? {} : { coordination: recorded }) }
+  return options.commit === undefined ? result : { ...result, ...await commitClose(root, result.files, options.commit, lint) }
+}
+
+// --accept-all: every open box the close would refuse becomes [v] — the caller's statement that each
+// acceptance item is met. An explore task's unchecked exit line is not owed (openChecks) and stays open.
+function acceptAll(content) {
+  let inside = false
+  return content.split('\n').map((line) => {
+    if (/^##\s/.test(line)) inside = /^##\s+acceptance\s*$/.test(line)
+    const item = line.trim()
+    return inside && item.startsWith('- [ ]') && !EXIT_LINE.test(item) ? line.replace('- [ ]', '- [v]') : line
+  }).join('\n')
+}
+
+// --result-file: the caller's result lines. The file's first line of each key replaces the task's own
+// (a key ## result lacks is added); every other line is ignored, and `- at:` stays --at's.
+// A task without ## result is given none: the close refuses it as it always did.
+const RESULT_FILE_KEYS = ['outcome', 'verified', 'limits', 'agent-acceptance']
+function withResultLines(content, text, at) {
+  if (!sections(content).has('result')) return content
+  const lines = text.split(/\r?\n/).map((line) => line.trim())
+  return RESULT_FILE_KEYS.reduce((written, key) => {
+    const line = lines.find((entry) => entry.startsWith(`- ${key}:`))
+    const next = line === undefined ? written : withResultLine(written, key, line.slice(key.length + 3).trim())
+    // The line --at writes later holds its FORMAT place, after outcome, in a result that has none yet.
+    return key === 'outcome' && at !== undefined ? withResultLine(next, 'at', '-') : next
+  }, content)
+}
+
+// --commit: one commit holding exactly the files the close wrote, then the target's spec lint.
+// The moved task file is named only where Git has it: one never added has nothing to stage, one never
+// committed nothing to commit. A failed commit leaves the close on disk for the caller to commit.
+const LINT_LINES = 5
+async function commitClose(root, files, message, lint) {
+  const [moved, ...written] = files
+  try {
+    await git(root, ['rm', '--quiet', '--cached', '--ignore-unmatch', '--', moved])
+    await git(root, ['add', '--', ...written])
+    const paths = (await git(root, ['diff', '--cached', '--name-only', '--no-renames', '-z', '--', ...files])).split('\0').filter(Boolean)
+    await git(root, ['commit', '--quiet', '--only', '-m', message, '--', ...paths])
+  } catch (error) {
+    fail('마감 커밋을 만들지 못했습니다 — 태스크는 닫혔으니 원인을 고친 뒤 이 파일들만 직접 커밋하세요.', [...files, String(error.stderr || error.message).trim().slice(-400)])
+  }
+  const commit = (await git(root, ['rev-parse', 'HEAD'])).trim()
+  const { ok, errors } = await lint({ targetRoot: root })
+  return { commit, lint: { ok, errors: errors.length, ...(ok ? {} : { lines: errors.slice(0, LINT_LINES) }) } }
 }
 
 // `--at` takes a SHA, `-` or any ref this checkout resolves.
