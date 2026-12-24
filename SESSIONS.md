@@ -11,7 +11,7 @@ gusta-kind: sessions
 | orchmdl | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T05:57Z | 2026-12-24T06:30Z | T211 | gusta-session-start-orchmdl-b71e0fbd | 998a505a2989 | 16bf53420d944c0b85f876f1 |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:05Z | 2026-12-24T06:20Z | T201 | gusta-session-start-hyui-997f0843 | 21ea1b1f1f45 | b85ac88296c521a51610dc11 |
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T06:22Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
-| pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:30Z | T181 | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | bbb5aae87a3219fd98019aec |
+| pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T06:31Z | - | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | bbb5aae87a3219fd98019aec |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -249,8 +249,10 @@ gusta-kind: sessions
 | T180 | pushntf | gusta-session-start-pushntf-5dac41b4 | 5356a320bcb1 | 2026-12-24T06:19Z |
 | T209 | exidle | gusta-session-start-exidle-96ec2622 | a10e26999b2a | 2026-12-24T06:22Z |
 | T184 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 283f9674d7fa | 2026-12-24T06:25Z |
+| T181 | pushntf | gusta-session-start-pushntf-5dac41b4 | 266b359694b6 | 2026-12-24T06:31Z |
 
 ## log
+- 261224 T181 done
 - 261224 SITE r3..r4 no-op (implemented by 5721e7a3)
 - 261224 design site: page stays clickable while walls change, floating 1-4 in the start room, new way out without a tree
 - 261224 T184 done
@@ -270,4 +272,3 @@ gusta-kind: sessions
 - 261224 gusta-create-task ARCH HYPER: T184 T185 T186 T187 T188 T200 (delegated difficulty, orchestrator model)
 - 261224 ideation hyper-ui-polish converted; HYPER r17; tasks T189-T199
 - 261224 gusta-update-ssot HYPER start
-- 261224 gusta-update-ssot ARCH HYPER start
