@@ -295,7 +295,7 @@
   .notice-place { @apply flex min-h-0 grow flex-col; }
   /* As high as the top card, whatever its own text needs. */
   .notice-place:not([data-depth="0"]) { @apply absolute inset-x-4 top-0 bottom-4; }
-  .notice-card { @apply flex min-h-0 grow flex-col rounded-2xl border border-edge bg-canvas p-4 shadow-surface; }
+  .notice-card { @apply flex min-h-0 grow flex-col rounded-2xl border border-edge bg-canvas p-4 shadow-surface select-none; touch-action: pan-y; }
   .notice-place:not([data-depth="0"]) .notice-card { @apply shadow-none; }
   /* Sideways belongs to the swipe. A scroller does not take this over from the card around it. */
   .notice-scroll { @apply -mx-2 min-h-0 overflow-y-auto overscroll-contain px-2; touch-action: pan-y; }

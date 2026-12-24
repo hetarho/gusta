@@ -1,6 +1,6 @@
 // One notice of the unread stack: the top one is moved sideways, those behind it wait with only their edge in sight.
 import { useRef, type ReactNode, type Ref } from 'react';
-import { motion, useIsPresent, useMotionValue, useTransform } from 'motion/react';
+import { animate, motion, useIsPresent, useMotionValue, useTransform } from 'motion/react';
 import { prefersReducedMotion, REDUCED_FADE, SURFACE_EASE, SURFACE_ENTER, SURFACE_LEAVE } from '../../app/motion';
 
 /** To the left or to the right. */
@@ -9,6 +9,9 @@ export type Way = -1 | 1;
 // Released beyond this distance in CSS px or this speed in CSS px a second, the card goes on in that direction.
 const SWIPE_DISTANCE = 80;
 const SWIPE_SPEED = 400;
+// The direction is settled once the finger is more than this many CSS px from where it began.
+const LOCK_DISTANCE = 10;
+const SPRING_BACK = { type: 'spring', stiffness: 200, damping: 40, restDelta: 1, restSpeed: 10 } as const;
 // The tilt in degrees, reached when the card is this many CSS px from its place.
 const TILT = 6;
 const TILT_DISTANCE = 240;
@@ -23,6 +26,12 @@ const poses = [
 ];
 export const STACK_DEPTH = poses.length;
 
+/** The larger movement decides, as a sideways swipe is rarely level. Motion's own lock takes any 10 px down for scrolling. */
+const direction = ({ x, y }: { x: number; y: number }) => {
+  if (Math.max(Math.abs(x), Math.abs(y)) <= LOCK_DISTANCE) return null;
+  return Math.abs(x) > Math.abs(y) ? 'x' : 'y';
+};
+
 /** `way` is read when the card leaves. A card without one was pushed off the end of the stack. */
 export function NoticeCard({ depth, way, moveAway, children, ref }: {
   depth: number; way: () => Way | undefined; moveAway: (way: Way) => void; children: ReactNode; ref?: Ref<HTMLElement>;
@@ -32,7 +41,9 @@ export function NoticeCard({ depth, way, moveAway, children, ref }: {
   // Only the finger moves `x`. The way out moves the place around it, so a late release cannot call the card back.
   const x = useMotionValue(0);
   const tilt = useTransform(x, [-TILT_DISTANCE, TILT_DISTANCE], [-TILT, TILT]);
-  const sideways = useRef(false);
+  // Where the finger took the card, which can still be on its way back.
+  const taken = useRef(0);
+  const axis = useRef<'x' | 'y' | null>(null);
   const reduced = prefersReducedMotion();
 
   const leave = () => {
@@ -50,25 +61,29 @@ export function NoticeCard({ depth, way, moveAway, children, ref }: {
       variants={{ leave }} initial={{ ...poses[depth], opacity: 0 }} animate={poses[depth]} exit="leave"
       transition={reduced ? { duration: 0 } : { duration: SURFACE_ENTER, ease: SURFACE_EASE }}>
       <motion.div ref={card} className="notice-card" style={{ x, rotate: tilt, originY: 1 }}
-        drag={depth === 0 && 'x'} dragDirectionLock dragSnapToOrigin
-        dragConstraints={{ left: 0, right: 0 }} dragElastic={reduced ? 0 : 1}
-        onPointerDownCapture={() => { sideways.current = false; }}
-        onDirectionLock={(axis) => { sideways.current = axis === 'x'; }}
-        onDragEnd={(event, { offset, velocity }) => {
-          const swiped = sideways.current;
-          // The click of this release came before this frame. Later ones, also of the keyboard, are presses.
-          sideways.current = false;
-          // The browser cancels the pointer when it takes the gesture over, as for scrolling.
-          if (!swiped || event.type === 'pointercancel') return;
-          const to = offset.x < 0 ? -1 : 1;
-          if (offset.x * to < SWIPE_DISTANCE && velocity.x * to < SWIPE_SPEED) return;
-          // It goes on from where it was released.
+        onPointerDownCapture={() => { axis.current = null; }}
+        onPanStart={() => {
           x.stop();
-          moveAway(to);
+          taken.current = x.get();
+        }}
+        onPan={(_event, { offset }) => {
+          axis.current ??= direction(offset);
+          if (axis.current === 'x' && !reduced) x.set(taken.current + offset.x);
+        }}
+        onPanEnd={(event, { offset, velocity }) => {
+          const swiped = axis.current === 'x';
+          // The click of this release came before this frame. Later ones, also of the keyboard, are presses.
+          axis.current = null;
+          const to = offset.x < 0 ? -1 : 1;
+          const far = offset.x * to >= SWIPE_DISTANCE || velocity.x * to >= SWIPE_SPEED;
+          // The browser cancels the pointer when it takes the gesture over, as for scrolling.
+          // A card that goes on does so from where it was released.
+          if (swiped && far && event.type !== 'pointercancel') moveAway(to);
+          else animate(x, 0, { ...SPRING_BACK, velocity: swiped && !reduced ? velocity.x : 0 });
         }}
         // A mouse released over the link where the swipe began would press that link.
         onClickCapture={(event) => {
-          if (!sideways.current) return;
+          if (axis.current !== 'x') return;
           event.preventDefault();
           event.stopPropagation();
         }}>

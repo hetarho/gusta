@@ -317,7 +317,8 @@ it('scrolls a long notice and a long list inside a panel that stays on the scree
   for (const scroller of ['.notice-scroll', '.notice-days']) expect(rule(scroller)).toMatch(/min-h-0 overflow-y-auto/);
   for (const between of ['.notice-stack', '.notice-place', '.notice-card']) expect(rule(between)).toMatch(/flex min-h-0 grow flex-col/);
   // Sideways is the swipe's, also where the card scrolls.
-  expect(rule('.notice-scroll')).toContain('touch-action: pan-y');
+  for (const swiped of ['.notice-card', '.notice-scroll']) expect(rule(swiped)).toContain('touch-action: pan-y');
+  expect(rule('.notice-card')).toContain('select-none');
   for (const fixed of ['.notice-bar', '.notice-tabs', '.notice-next', '.notice-grip']) expect(rule(fixed)).toContain('shrink-0');
 });
 
@@ -379,6 +380,38 @@ it('moves the top card away on a short fast flick', async () => {
   await press(line());
   await drag(card()!, { x: -50, flick: true });
   expect(unread()).toEqual([1]);
+});
+
+/** The finger of an unfinished `drag` goes on to this place, or lets go there. */
+const finger = (type: 'pointermove' | 'pointerup', clientX: number, clientY: number) => act(async () => {
+  window.dispatchEvent(new PointerEvent(type, { isPrimary: true, pointerId: 1, buttons: type === 'pointerup' ? 0 : 1, clientX, clientY }));
+});
+
+it.each([-1, 1])('follows a slanted swipe that is mostly sideways (%i)', async (way) => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  animated();
+  // The first movement seen is 30 px sideways and already 12 px down.
+  await drag(card()!, { x: way * 60, y: 24, end: null });
+  expect(shift(card()!)).toBe(way * 60);
+  await finger('pointermove', 100 + way * 120, 440);
+  await wait(150);
+  expect(shift(card()!)).toBe(way * 120);
+  await finger('pointerup', 100 + way * 120, 440);
+  await vi.waitFor(() => expect(unread()).toEqual([1]));
+});
+
+it('stays with scrolling once a movement began mostly downwards', async () => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  animated();
+  await drag(card()!, { x: 24, y: 60, end: null });
+  await finger('pointermove', 300, 460);
+  await wait(60);
+  expect(shift(card()!)).toBe(0);
+  await finger('pointerup', 300, 460);
+  await wait(60);
+  expect(unread()).toEqual([2, 1]);
 });
 
 it('moves cards with the button and the arrow keys, one for each press, without waiting', async () => {
