@@ -11,7 +11,7 @@ gusta-kind: sessions
 | exidle | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T06:11Z | 2026-12-24T07:11Z | - | gusta-session-start-exidle-96ec2622 | fe48da02da35 | 6921799436381c1786188bad |
 | pushntf | srv2304254 | autopilot | 2026-12-24T06:16Z | 2026-12-24T07:16Z | - | gusta-session-start-pushntf-5dac41b4 | c719500b71dc | bbb5aae87a3219fd98019aec |
 | hyui | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:22Z | - | gusta-session-start-hyui-997f0843 | 97605bbc13a9 | b85ac88296c521a51610dc11 |
-| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:15Z | T205 | gusta-session-start-gateflow-94d4e3c7 | d7cc6f2c4e91 | 95a6c42d9212d1db20bcfe39 |
+| gateflow | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T07:15Z | 2026-12-24T07:23Z | - | gusta-session-start-gateflow-94d4e3c7 | 245dd880f212 | 95a6c42d9212d1db20bcfe39 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -267,8 +267,10 @@ gusta-kind: sessions
 | T191 | hyui | gusta-session-start-hyui-997f0843 | 89ff2888f548 | 2026-12-24T07:19Z |
 | T214 | orchmdl | gusta-session-start-orchmdl-b71e0fbd | 64862cc568e0 | 2026-12-24T07:21Z |
 | T192 | hyui | gusta-session-start-hyui-997f0843 | 97605bbc13a9 | 2026-12-24T07:22Z |
+| T205 | gateflow | gusta-session-start-gateflow-94d4e3c7 | 245dd880f212 | 2026-12-24T07:23Z |
 
 ## log
+- 261224 T205 done
 - 261224 T192 done
 - 261224 T214 done
 - 261224 T201 released from hyui by the owner: taken back out in 9881d702, gateflow does it
@@ -288,4 +290,3 @@ gusta-kind: sessions
 - 261224 T184 done
 - 261224 T209 done
 - 261224 T208 done
-- 261224 T207 done
