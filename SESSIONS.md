@@ -235,6 +235,7 @@ gusta-kind: sessions
 - 261224 decided HYPER-31 T209: 외부 세션의 끝을 어떻게 보여 주나? → 종료 시각 대신 "마지막 사용 후 30분이 지나면 끝납니다"처럼 규칙으로 보여 주고, 신뢰 기기 목록에는 시작 시각과 이 규칙을 둔다. 이유: 쓸 때마다 끝이 밀려 시각 표시는 곧 틀린다. 대안: 시각을 계속 갱신(주기적 조회나 이벤트가 늘어남).
 - 261224 decided HYPER-34: 열린 턴 없이 엔진이 실패하면(방을 여는 중 등) 기기 알림을 보낼까? → 보내지 않고 로비 알림만 남긴다 (대안: 모든 엔진 실패에 보낸다). 이유: HYPER-34는 방의 턴이 실패할 때만 정했다. 알림은 절전 중인 휴대폰에도 바로 닿도록 긴급도 high로 보낸다
 - 261224 decided T208: T208 full hyper check is assigned to the shared final gate; this unit runs affected deterministic tests and type checking (alternative: repeat the full suite here). This avoids duplicate integration work.
+- 261224 decided T184: T184: 완료기준 밖 테스트 vibe-loop-limits·work-autopilot도 run: 없는 단위가 도구 기본 설정으로 돈다고 기대함 → 선택: 조합 이름만 새 기본값으로 고침(한도 흐름 기대는 그대로). 대안: 그 테스트의 태스크에 run:을 넣는다. 이유: 이번 결정이 바꾸는 같은 종류의 기대다. 함께 정함: --provider로 지정한 도구는 한도·로그인 기록과 상관없이 전처럼 돌고 모델·에포트만 채운다.
 
 ## unlanded
 | id | tag | branch | commit | at |
