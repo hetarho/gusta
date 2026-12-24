@@ -47,7 +47,6 @@ gusta-registered: true
 | T204 | Publish planning while a final check runs | ARCH | T203 | todo |
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T227 | Fix review findings of T191 | ARCH | - | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 | T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
@@ -94,6 +93,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T227
 - gusta-implement-task T201 T205
 - gusta-implement-task T250
