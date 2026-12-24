@@ -42,6 +42,27 @@ it('keeps a draft and sends nothing while disconnected, then allows an explicit 
   expect(store.getState().drafts.lobby).toBe('');
 });
 
+it('keeps the indent of the first line of a message, and none before a command', async () => {
+  const post = vi.fn(async () => ({}));
+  let connection!: Parameters<Transport['events']>[3];
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : { rooms: [] }) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, _event, onState) => { connection = onState; return () => {}; },
+  });
+  const view = { stream: 'lobby' };
+  await store.start();
+  store.navigate(view);
+  connection('online');
+  // The command goes first: one after a message waits for the frame of that message.
+  for (const [draft, text] of [['\t/usage ', '/usage'], ['\tif (x)\n\t\ty() ', '\tif (x)\n\t\ty()']]) {
+    store.editDraft(view.stream, draft);
+    await store.send(view);
+    expect(post).toHaveBeenLastCalledWith('/api/lobby/frame', { type: 'send', text });
+  }
+});
+
 it('marks the latest room result seen when opening its room and returns to pairing on 401', async () => {
   let emit!: Parameters<Transport['events']>[2];
   const setItem = vi.fn();

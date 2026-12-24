@@ -66,7 +66,7 @@ function chatMenus() {
         if (!entry.title.toLowerCase().includes(query)) continue
         const current = state.conversation === entry.id
         const date = new Date(entry.at).toLocaleString(t('en-US', 'ko-KR'), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-        const info = [date, names[entry.provider]].filter(Boolean).join(' · ')
+        const info = [date, names[entry.provider] || retired[entry.provider]].filter(Boolean).join(' · ')
         const button = element('button')
         const label = element('span', entry.title || t('Untitled chat', '제목 없는 대화'))
         label.append(element('small', info))

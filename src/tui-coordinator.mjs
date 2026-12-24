@@ -11,6 +11,7 @@ import { accountArguments } from './accounts.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
+import { framed } from './chat.mjs'
 import { chatActivity } from './chat-activity.mjs'
 import { withNote } from './chat-frames.mjs'
 import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
@@ -327,7 +328,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
             results.push(event)
             complete = results.every(result => !result.is_error && result.subtype === 'success')
             denied ||= Boolean(event.permission_denials?.length)
-            answer = results.map(({ result }) => typeof result === 'string' ? result.trim() : '').filter(Boolean).join('\n\n')
+            answer = results.map(({ result }) => typeof result === 'string' ? framed(result) : '').filter(Boolean).join('\n\n')
             if (!input.answered() && partial) partial += '\n\n'
           } else if (event.type === 'user' && event.isReplay) input.read(event)
         } else if (event.type === 'thread.started') id = event.thread_id
@@ -361,7 +362,7 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
         throw new SkillPackageError(t('Missing session ID. Start a new conversation.', '대화를 이어갈 세션 ID가 없습니다.'))
       }
       session ??= id
-      return denied ? withNote(answer.trim(), t('Some permissions were denied. Use gusta run to approve them directly.', '일부 권한이 거절됐습니다. 직접 승인하려면 gusta run을 사용하세요.')) : answer.trim()
+      return denied ? withNote(framed(answer), t('Some permissions were denied. Use gusta run to approve them directly.', '일부 권한이 거절됐습니다. 직접 승인하려면 gusta run을 사용하세요.')) : framed(answer)
     } finally {
       started.end()
     }

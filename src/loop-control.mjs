@@ -52,11 +52,12 @@ export async function atomicJSON(file, value) {
 
 // Short control transactions serialize stale-owner reclamation with acquisition.
 // Synchronous creation+write avoids exposing an empty lock to another JS turn.
-export async function controlTransaction(lock, run) {
+// `wait` (ms) is how long a busy lock is waited for.
+export async function controlTransaction(lock, run, { wait = 2000 } = {}) {
   const guard = `${lock}.control`, arbiter = `${lock}.arbiter`
   await mkdir(path.dirname(lock), { recursive: true })
   let acquired = false
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < wait / 20; attempt++) {
     let fd
     try {
       fd = openSync(arbiter, 'wx', 0o600)

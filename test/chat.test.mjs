@@ -122,3 +122,43 @@ test('/status and /stop preview and stop a running plan only after approval', as
     if ((await workRunStatus(group)).running) await stopWorkRun(group)
   }
 })
+
+test('an answer is kept whole for every client, and shown whole only on request', async t => {
+  const { root } = await fixture(t)
+  const long = 'if (a) {\n\tb()\n}\n' + 'x'.repeat(13000) + ' the end'
+  for (const whole of [undefined, true]) {
+    const chat = createChat({ root, whole, env: process.env, provider: 'claude', coordinator: scripted([long]), conversation: { context: async () => ({ history: [] }) } })
+    const shown = await chat.turn('question')
+    assert.equal(chat.history.answer, long)
+    if (whole) assert.equal(shown, long)
+    else assert.equal(shown, long.slice(0, 12000) + '\n… (truncated)')
+    assert.equal(chat.unanswered, undefined)
+  }
+})
+
+test('a turn without an answer names its message, but never a refused, private or local one', async t => {
+  const { root } = await fixture(t)
+  const env = { ...process.env, GEMINI_API_KEY: 'gemini-test-secret-0123456789abcdef' }
+  const signal = AbortSignal.abort()
+  const coordinator = { ask: async () => { throw new Error('broken') }, clear() {} }
+  const chat = createChat({ root, env, provider: 'claude', coordinator })
+  await assert.rejects(chat.turn('  first\n\tsecond'), /broken/)
+  assert.equal(chat.unanswered, '  first\n\tsecond')
+  await assert.rejects(chat.turn('key ' + env.GEMINI_API_KEY), /비밀/)
+  assert.equal(chat.unanswered, undefined)
+  await chat.turn('/config orchestrator')
+  await assert.rejects(chat.turn('stopped early', signal), { name: 'AbortError' })
+  assert.equal(chat.unanswered, 'stopped early')
+  assert.equal(chat.canShare, true)
+  await assert.rejects(chat.turn('/share look'), /broken/)
+  assert.equal(chat.unanswered, undefined)
+  // No account can take the message: it was accepted all the same. Without any coordinator it was refused.
+  const limited = createChat({ root, env, provider: 'claude', coordinatorForTurn: async () => { throw new Error('No account') } })
+  await assert.rejects(limited.turn('later'), /No account/)
+  assert.equal(limited.unanswered, 'later')
+  await assert.rejects(limited.turn(env.GEMINI_API_KEY), /비밀/)
+  assert.equal(limited.unanswered, undefined)
+  const none = createChat({ root, env })
+  await assert.rejects(none.turn('hello'), /Choose a coordinator/)
+  assert.equal(none.unanswered, undefined)
+})

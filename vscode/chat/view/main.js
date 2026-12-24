@@ -3,6 +3,8 @@ const vscode = acquireVsCodeApi()
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
 const names = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity (agy)' }
+// Named in earlier chats only.
+const retired = { openrouter: 'OpenRouter' }
 const input = $('#input')
 const historyBox = $('#messages')
 const yammyEntry = /^[$/]gusta-yammy(?=\s|$)/
@@ -44,7 +46,7 @@ function renderMessages() {
   for (const [index, item] of state.messages.entries()) {
     const mine = item.who === 'user'
     const row = element('article', null, mine ? 'mine' : item.error ? 'error' : '')
-    if (!mine) row.append(element('strong', names[item.who] || 'GUSTA'))
+    if (!mine) row.append(element('strong', names[item.who] || retired[item.who] || 'GUSTA'))
     if (mine || item.error || !names[item.who]) row.append(item.text)
     else markdown(row, item.text)
     if (item.choices) row.append(options(item, state.messages.slice(index + 1)))
@@ -487,8 +489,8 @@ function render(next) {
   if ((done || reset || !changed && state.connection === 'ready' && !state.messages.length) && !$('#chat').hidden && !$('#picker').open) input.focus()
 }
 
-function submit(text, fromInput = false, expectedDecision) {
-  text = text.trim()
+function submit(typed, fromInput = false, expectedDecision) {
+  let text = typed.trim()
   // A server that keeps messages waiting takes the composer's message during a turn (ARCH-13).
   if (state.active && !(state.canWait && fromInput) || state.approval || pending || state.connection !== 'ready') return
   if (runWorking() && !state.canWait) {
@@ -508,6 +510,8 @@ function submit(text, fromInput = false, expectedDecision) {
     }
   }
   if (!text && !images.length) return
+  // The first line of a message keeps its indent: it can be code.
+  if (!text.startsWith('/')) text = typed.trimEnd()
   if (text.length > 24000) return hint(t('Messages can contain up to 24,000 characters.', '한 번에 24,000자까지 보낼 수 있습니다.'))
   const refusal = cannotWait(text, images.length)
   if (refusal) return hint(refusal)

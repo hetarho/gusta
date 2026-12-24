@@ -16,8 +16,9 @@ import { translator } from './ui-language.mjs'
 // `modelChoice()` is called once as a turn starts and resolves to the owner's models at that moment, { [tool]: model }.
 // A tool without one runs on its own setting. It replaces `model`, which stays for the whole conversation.
 // `selectRoute(failed, models)` gets the same models.
-export function embeddedChat({ root, orchestrator: provider, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, notify, inlinePreview, language, conversation }) {
-  const options = { root, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
+// `project` and `whole`: see createChat in src/chat.mjs. The coordinator runs in `root`.
+export function embeddedChat({ root, project = root, whole, orchestrator: provider, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, notify, inlinePreview, language, conversation }) {
+  const options = { root, project, whole, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   let current = { tool: provider, account }
   let directory, failed, checkSignIn = false
   const chooseAccount = chatAccountCache(async entries => {
@@ -44,7 +45,7 @@ export function embeddedChat({ root, orchestrator: provider, model, modelChoice,
   }
   async function fixedTool(failed, models) {
     const entries = accounts(provider)
-    const { settings } = await readSettings({ root })
+    const { settings } = await readSettings({ root: project })
     const policy = policyFromSettings(settings)
     const exclusions = policy.excludedAccounts?.filter(id => id.startsWith(provider + '/'))
     if (!entries.length && !exclusions?.length && !checkSignIn) return { tool: provider, account }

@@ -1179,7 +1179,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function send(view: View) {
     const { stream } = view;
     const { text: draft, photos } = draftOf(stream);
-    const text = draft.trim();
+    const trimmed = draft.trim();
+    // The first line of a message keeps its indent: it can be code.
+    const text = trimmed.startsWith('/') ? trimmed : draft.trimEnd();
     if ((!text && !photos.length) || state.preparing[stream] || !canPost()) return false;
     if (photos.length && text.startsWith('/')) {
       setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });

@@ -437,7 +437,8 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       if (!message.text.trim() && !images.length) return
       // Each image travels in its own frame, ahead of the message it belongs to.
       for (const [index, image] of images.entries()) if (channel.send({ type: 'attach', index, ...image }) === false) return
-      channel.send({ type: 'send', text: message.text.trim(), ...(images.length ? { images: images.length } : {}), ...(key ? { expectedDecision: key } : {}) })
+      // The engine drops what is around the text and keeps the indent of its first line: it can be code.
+      channel.send({ type: 'send', text: message.text.trimEnd(), ...(images.length ? { images: images.length } : {}), ...(key ? { expectedDecision: key } : {}) })
     }
     if (message.type === 'decision' && state.approval && state.approval.id === message.id && typeof message.approve === 'boolean') {
       channel.send({ type: 'decision', id: message.id, approve: message.approve })

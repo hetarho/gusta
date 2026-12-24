@@ -465,9 +465,9 @@ test('pasted images go ahead of their message, one frame each, only to a CLI tha
     [{ ...image, data: 'A'.repeat(1400) }], 'image', [null]]) await c.send('submit', { text: 'look', images })
   assert.deepEqual(c.sent, [])
   assert.match(c.current().error, /Paste them again/)
-  await c.send('submit', { text: ' look ', images: [{ ...image, path: '/etc/passwd' }, image] })
+  await c.send('submit', { text: '\tlook ', images: [{ ...image, path: '/etc/passwd' }, image] })
   assert.deepEqual(c.sent.map(([, frame]) => frame), [
-    { type: 'attach', index: 0, ...image }, { type: 'attach', index: 1, ...image }, { type: 'send', text: 'look', images: 2 }])
+    { type: 'attach', index: 0, ...image }, { type: 'attach', index: 1, ...image }, { type: 'send', text: '\tlook', images: 2 }])
   c.handlers[0]({ type: 'answer', text: 'done' })
   await c.send('submit', { text: '', images: [image] })
   assert.deepEqual(c.sent.at(-1), [remote.name, { type: 'send', text: '', images: 1 }])
