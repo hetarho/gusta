@@ -168,6 +168,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
                           actions: store.domainActions }}
                         external={{ external: state.external, failed: state.externalError, rooms: state.rooms,
+                          hostName: state.externalHost, hostFailed: state.externalHostError,
                           actions: store.externalActions }} />
                     </>
                   ) : view.screen === 'additions' ? (

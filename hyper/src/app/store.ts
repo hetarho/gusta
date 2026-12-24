@@ -9,7 +9,10 @@ import {
 import {
   applyDomainEvent, readDomain, type Domain, type DomainActions, type DomainProgress,
 } from '../api/domain';
-import { readExternal, readExternalCode, type External, type ExternalActions } from '../api/external';
+import {
+  applyHostStep, readExternal, readExternalCode, readExternalHost, readHostEvent,
+  type External, type ExternalActions, type ExternalHost,
+} from '../api/external';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
@@ -75,6 +78,8 @@ export type State = {
   domainProgress: DomainProgress | null;
   external: External | null;
   externalError: boolean;
+  externalHost: ExternalHost | null;
+  externalHostError: boolean;
   ownerScreens: OwnerScreen[];
   additions: Addition[] | null;
   additionsError: boolean;
@@ -201,6 +206,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, external: null, externalError: false,
+    externalHost: null, externalHostError: false,
     ownerScreens: [], additions: null, additionsError: false,
     memory: null, memoryError: null, dev: false, version: null,
     upgrade: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
@@ -225,6 +231,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let accountsLoad: symbol | undefined;
   let domainLoad: symbol | undefined;
   let externalLoad: symbol | undefined;
+  let hostLoad: symbol | undefined;
   let memoryLoad: symbol | undefined;
   let versionLoad: symbol | undefined;
   let upgradeRefresh: { generation: number; pending: boolean } | undefined;
@@ -281,12 +288,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     cursor = 0;
     results.clear();
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
-    accountsLoad = domainLoad = externalLoad = undefined;
+    accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     set({ phase: 'pair', connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, external: null, externalError: false,
+      externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
       upgrade: null, upgradeStarting: false, upgradeRefusal: null });
   }
@@ -298,8 +306,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
     if (event.kind === 'domain') onDomain(event.data);
-    // The event says only that something changed. The transport's event type does not name it either.
-    if ((event.kind as string) === 'external' && externalLoad) void loadExternal();
+    // The transport's event type does not name this kind either.
+    if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
     if (event.kind === 'owner') void loadOwner();
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
@@ -917,6 +925,36 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  async function loadExternalHost() {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = hostLoad = Symbol();
+    try {
+      const externalHost = readExternalHost(await transport.get(routes.externalHost.path));
+      if (current !== generation || hostLoad !== request) return;
+      set(externalHost ? { externalHost, externalHostError: false } : { externalHostError: true });
+    } catch (error) {
+      if (current !== generation || hostLoad !== request) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ externalHostError: true });
+    }
+  }
+
+  // The event says only that something changed, but for a step of the host name.
+  function onExternal(data: unknown) {
+    const step = readHostEvent(data);
+    if (step && state.externalHost) set({ externalHost: applyHostStep(state.externalHost, step) });
+    if (step && hostLoad) void loadExternalHost();
+    if (externalLoad) void loadExternal();
+  }
+
+  async function changeExternalHost(request: () => Promise<unknown>) {
+    const answer = await ask(request);
+    void loadExternalHost();
+    void loadExternal();
+    return answer;
+  }
+
   // Read again after a refusal too: it can say the request or the session is already gone.
   async function changeExternal<T>(request: () => Promise<unknown>, read?: (data: unknown) => T | undefined) {
     const answer = await ask<T>(request, read);
@@ -925,7 +963,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   const externalActions: ExternalActions = {
-    load: () => { void loadExternal(); },
+    load: () => { void loadExternal(); void loadExternalHost(); },
+    connect: (host, token) => changeExternalHost(() => transport.post(routes.connectExternalHost.path, { host, token })),
+    disconnect: () => changeExternalHost(() => transport.del(routes.disconnectExternalHost.path)),
     issue: (grant) => changeExternal(() => transport.post(routes.issueExternalCode.path, grant), readExternalCode),
     cancel: () => changeExternal(() => transport.del(routes.cancelExternalCode.path)),
     answer: (id, approve) => changeExternal(() =>

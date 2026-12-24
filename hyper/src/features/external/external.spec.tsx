@@ -41,6 +41,9 @@ async function open() {
     if (path === '/api/session') return { paired: true, language: 'en' };
     if (path === '/api/rooms') return rooms;
     if (path === '/api/external') return structuredClone(server);
+    if (path === '/api/external/host') {
+      return server.host ? { host: server.host, state: 'connected', steps: [] } : { host: '-', state: 'none', steps: [] };
+    }
     throw new HttpError(404, null);
   });
   const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => {
@@ -204,8 +207,10 @@ it('follows the server’s external event without a reload', async () => {
 it('says that external access is off and offers no code', async () => {
   server = off;
   const view = await open();
-  expect(view.text()).toBe('External accessExternal access is off. No external host name is connected.');
-  expect(buttonsOf(view.host)).toEqual([]);
+  expect(view.text()).toBe('External accessExternal access is off. No external host name is connected.Connect a host name');
+  // Only the host name can be connected: no code, scope or session is offered.
+  expect(buttonsOf(view.host).map((button) => button.textContent)).toEqual(['Connect a host name']);
+  expect(view.section().querySelectorAll('input')).toHaveLength(0);
 });
 
 it('shows a refusal in the server’s words and offers nothing while offline', async () => {
@@ -218,7 +223,7 @@ it('shows a refusal in the server’s words and offers nothing while offline', a
 
   await view.press('Every project');
   await view.connect('lost');
-  expect(buttonsOf(view.host).map((button) => button.disabled)).toEqual([true, true, true, true, true]);
+  expect(buttonsOf(view.host).map((button) => button.disabled)).toEqual([true, true, true, true, true, true]);
   expect([...view.section().querySelectorAll('input')].every((input) => input.matches(':disabled'))).toBe(true);
 });
 

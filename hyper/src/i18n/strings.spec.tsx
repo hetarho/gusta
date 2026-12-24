@@ -30,13 +30,19 @@ function english(host: HTMLElement) {
   for (const element of host.querySelectorAll('[aria-label], [alt], [title], [placeholder]')) {
     for (const name of ['aria-label', 'alt', 'title', 'placeholder']) found.push(element.getAttribute(name) ?? '');
   }
-  return found.join(' ').replace(/GUSTA Hyper|English|Claude|Codex|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
+  return found.join(' ').replace(/GUSTA Hyper|English|Claude|Codex|DNS|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
 }
 
 const room = { id: 'sample', name: '샘플', state: 'idle', status: '' };
 const answers = {
   '/api/previews?project=sample': [{ id: 'a', project: 'sample', name: '가', kind: 'branch', url: 'https://example.test/' }],
   '/api/accounts': [{ tool: 'claude', label: '업무', loggedIn: true, usage: 10 }],
+  '/api/external/host': {
+    host: '바깥.한국', state: 'failed',
+    steps: ['token', 'address', 'record', 'proxy', 'certificate', 'host', 'listener', 'sessions']
+      .map((step, index) => ({ action: 'connect', step, state: index ? 'done' : 'started' }))
+      .concat({ action: 'connect', step: 'token', state: 'failed' }),
+  },
   '/api/external': {
     host: '바깥.한국', code: null,
     request: { id: 'r', confirm: '123456', device: '휴대폰', projects: 'all', lobby: true, minutes: 30 },

@@ -1,37 +1,39 @@
 import { useState } from 'react';
-import type { DomainActions } from '../../api/domain';
+import type { Answer } from '../../api/accounts';
 import { t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 
-export function ConnectSheet({ lang, replace, online, connect, close }: {
-  lang: Language; replace: boolean; online: boolean; connect: DomainActions['connect']; close: () => void;
+/** A host name and a DNS API token for it: the preview domain's and the external host name's (HYPER-6, HYPER-30). */
+export function ConnectSheet({ lang, title, field, label, hint, online, connect, close }: {
+  lang: Language; title: string; field: string; label: string; hint: string; online: boolean;
+  connect: (name: string, token: string) => Promise<Answer>; close: () => void;
 }) {
-  const [base, setBase] = useState('');
+  const [name, setName] = useState('');
   // The token lives in this field only, until it is sent or the sheet closes.
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    const request = { base: base.trim(), token: token.trim(), ...(replace ? { replace } : {}) };
+    const secret = token.trim();
     setToken('');
     setBusy(true);
     setError(null);
-    const answer = await connect(request);
+    const answer = await connect(name.trim(), secret);
     if (answer.ok) return close();
     setBusy(false);
     setError(answer.refusal || t(lang, 'actionFailed'));
   }
 
   return (
-    <Sheet title={t(lang, 'connectDomain')} close={close}>
+    <Sheet title={title} close={close}>
       <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label>
-          {t(lang, 'domainBase')}
-          <input className="block w-full" name="base" value={base} disabled={!online} autoComplete="off"
-            autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={({ target }) => setBase(target.value)} />
+          {label}
+          <input className="block w-full" name={field} value={name} disabled={!online} autoComplete="off"
+            autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={({ target }) => setName(target.value)} />
         </label>
-        <p>{t(lang, 'domainBaseHint')}</p>
+        <p>{hint}</p>
         <label>
           {t(lang, 'dnsToken')}
           <input className="block w-full" type="password" name="token" value={token} disabled={!online} autoComplete="off"
@@ -42,7 +44,7 @@ export function ConnectSheet({ lang, replace, online, connect, close }: {
         {error !== null && <p className="error" role="alert">{error}</p>}
         <div className="chat-actions">
           <button type="button" onClick={close}>{t(lang, 'cancel')}</button>
-          <button className="primary" disabled={!online || busy || !base.trim() || !token.trim()}>{t(lang, 'connect')}</button>
+          <button className="primary" disabled={!online || busy || !name.trim() || !token.trim()}>{t(lang, 'connect')}</button>
         </div>
       </form>
     </Sheet>

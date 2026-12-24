@@ -1,13 +1,18 @@
-// External access on a trusted device: issue a code, answer the request it opens, end sessions (HYPER-31).
+// External access on a trusted device: connect the host name, issue a code, answer the request it opens, end sessions
+// (HYPER-30, HYPER-31).
 import { useEffect, useRef, useState } from 'react';
 import type { Answer } from '../../api/accounts';
 import {
-  externalLengths, type External, type ExternalActions, type ExternalCode, type ExternalScope,
+  externalLengths, type External, type ExternalActions, type ExternalCode, type ExternalHost, type ExternalScope,
 } from '../../api/external';
 import type { Room } from '../../api/transport';
 import { fill, t, type Language } from '../../i18n/strings';
+import { HostCard } from './HostCard';
 
-export type ExternalProps = { external: External | null; failed: boolean; rooms: Room[]; actions: ExternalActions };
+export type ExternalProps = {
+  external: External | null; failed: boolean; hostName: ExternalHost | null; hostFailed: boolean;
+  rooms: Room[]; actions: ExternalActions;
+};
 
 const MINUTE = 60_000;
 // The whole line presses, not only the mark.
@@ -51,7 +56,7 @@ const lobbyName = (lang: Language, readable: boolean) => t(lang, readable ? 'ext
 const clockTime = (lang: Language, at: string) =>
   new Date(at).toLocaleString(lang, { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export function ExternalSection({ lang, online, external, failed, rooms, actions }: ExternalProps & {
+export function ExternalSection({ lang, online, external, failed, hostName, hostFailed, rooms, actions }: ExternalProps & {
   lang: Language; online: boolean;
 }) {
   const [every, setEvery] = useState(false);
@@ -101,6 +106,7 @@ export function ExternalSection({ lang, online, external, failed, rooms, actions
   return (
     <section className="chat-card" aria-label={t(lang, 'externalAccess')}>
       <strong>{t(lang, 'externalAccess')}</strong>
+      <HostCard lang={lang} online={online} status={hostName} failed={hostFailed} actions={actions} />
       {!external && !failed && <p role="status">{t(lang, 'loading')}</p>}
       {failed && (
         <>
@@ -110,10 +116,8 @@ export function ExternalSection({ lang, online, external, failed, rooms, actions
           </div>
         </>
       )}
-      {external && !external.host && <p role="status">{t(lang, 'externalOff')}</p>}
       {external?.host && (
         <>
-          <p>{fill(t(lang, 'externalHost'), { host: external.host })}</p>
           {request && (
             <div role="group" aria-label={t(lang, 'externalRequest')}>
               <p role="status">{t(lang, 'externalRequest')}</p>
