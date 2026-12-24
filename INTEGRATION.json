@@ -465,10 +465,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-sitefix-4bfc625c",
-      "head": "e8e140d605e78049423bfe2d9dc067a25f643e38",
+      "head": "cde79b7727699f13498c0c8a6bab53245614ac73",
       "land": "main",
-      "status": "landed",
-      "at": "2026-12-24T06:30:44.071Z",
+      "status": "working",
+      "at": "2026-12-24T06:45:16.207Z",
       "agentChecks": [],
       "verificationCommands": [],
       "landed": "e8e140d605e78049423bfe2d9dc067a25f643e38"
