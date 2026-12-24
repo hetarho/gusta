@@ -8,6 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-23T23:56Z | T147 | gusta-session-start-upgfix-d4d41d0a | b47d743a43cb | 7e0aae8f41b806da8ed30aa4 |
+| extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-23T23:57Z | - | gusta-session-start-extweb-8c42f022 | f5d8aa2350ec | f4a147ff285aed1706f38f89 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -184,6 +185,7 @@ gusta-kind: sessions
 | T146 | upgfix | gusta-session-start-upgfix-d4d41d0a | 72a95d2299a1 | 2026-12-23T23:53Z |
 
 ## log
+- 261223 gusta-update-ssot HYPER ARCH start
 - 261223 T146 done
 - 261223 T146 parked note closed: the owner confirmed in chat that this server's systemd unit is not changed directly; the unit template change reaches it at the next move
 - 261223 gusta-update-ssot HYPER r13: HYPER-9✎ HYPER-20✎ HYPER-21✎; gusta-create-task T146 T147 T148
@@ -203,4 +205,3 @@ gusta-kind: sessions
 - 261223 T132 done
 - 261223 T131 done
 - 261223 T130 done
-- 261223 T137 done
