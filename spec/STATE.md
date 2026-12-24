@@ -20,6 +20,7 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
+| hyper-ui-polish | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
