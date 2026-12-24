@@ -416,6 +416,7 @@ gusta-kind: sessions
 | T320 | gateflow | gusta-session-start-gateflow-79bae76b | e34a7ee09015 | 2026-12-24T15:59Z |
 
 ## log
+- 261224 sketch room-progress-and-tool-choice converted: HYPER r22, T321-T328
 - 261224 T320 done
 - 261224 gusta-update-ssot HYPER start
 - 261224 T246 done
@@ -435,4 +436,3 @@ gusta-kind: sessions
 - 261224 T311 done
 - 261224 T306 done
 - 261224 T310 done
-- 261224 T308 done
