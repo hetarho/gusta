@@ -780,3 +780,56 @@ it('neither watches the page nor changes pairing on the control listener', async
     expect(plane.listeners.size).toBe(0);
   }
 });
+
+it('persists individual notice reads and starts external sessions from their snapshot', async () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  const first = { id: 1, project: null, summary: 'old' };
+  let emit!: Parameters<Transport['events']>[2];
+  let external = false;
+  const transport: Transport = {
+    get: async <T,>(path: string) => (path === '/api/session' ? external ? { plane: 'external', state: 'active' } : { paired: true } : path === '/api/notices' ? [first] : { rooms: [] }) as T,
+    post: async <T,>() => ({}) as T,
+    del: async <T,>() => ({}) as T,
+    events: (_streams, _id, onEvent) => { emit = onEvent; return () => {}; },
+  };
+  const store = createStore(transport, storage);
+  await store.start();
+  await settled();
+  for (const id of [2, 3]) emit({ id, stream: 'lobby', kind: 'notice', data: { project: null, summary: String(id) } });
+  expect(store.getState().unreadNotices.map(({ id }) => id)).toEqual([3, 2]);
+  store.readNotice(store.getState().unreadNotices[0]);
+  expect(store.getState().unreadNotices.map(({ id }) => id)).toEqual([2]);
+  store.stop();
+  const again = createStore(transport, storage);
+  await again.start();
+  await settled();
+  for (const id of [2, 3]) emit({ id, stream: 'lobby', kind: 'notice', data: { project: null, summary: String(id) } });
+  expect(again.getState().unreadNotices.map(({ id }) => id)).toEqual([2]);
+  again.stop();
+  external = true;
+  const saved = values.get('hyper:notices-read');
+  const guest = createStore(transport, storage);
+  await guest.start();
+  await settled();
+  emit({ id: 2, stream: 'lobby', kind: 'notice', data: { project: null, summary: '2' } });
+  guest.readNotice(guest.getState().unreadNotices[0]);
+  expect(values.get('hyper:notices-read')).toBe(saved);
+  guest.stop();
+});
+
+it('keeps notice reads in memory when storage throws', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : path === '/api/notices' ? [{ id: 1, project: null, summary: 'old' }] : { rooms: [] }) as T,
+    post: async <T,>() => ({}) as T,
+    del: async <T,>() => ({}) as T,
+    events: (_streams, _id, onEvent) => { emit = onEvent; return () => {}; },
+  }, { getItem: () => { throw Error('unavailable'); }, setItem: () => { throw Error('full'); } });
+  await store.start();
+  await settled();
+  emit({ id: 2, stream: 'lobby', kind: 'notice', data: { project: null, summary: 'new' } });
+  store.readNotice(store.getState().unreadNotices[0]);
+  expect(store.getState().unreadNotices).toEqual([]);
+  store.stop();
+});

@@ -30,6 +30,7 @@ import {
   EXTERNAL_YAMMY, readYammySetup, SETUP_WAIT_MS, yammyMessage, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
+import { NOTICE_READ_KEY, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
@@ -63,6 +64,7 @@ export type State = {
   sendError: boolean | string;
   conversations: Record<string, Conversation>;
   notices: Notice[];
+  unreadNotices: Notice[];
   attachments: Record<string, Attachment[]>;
   /** Images of a stream that are still being fitted. */
   preparing: Record<string, number>;
@@ -242,7 +244,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false,
-    conversations: {}, notices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
+    conversations: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null,
     previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -253,6 +255,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
   const seen = new Map<string, number>();
+  let noticeMarks: NoticeMarks | null = null;
   let generation = 0;
   let cursor = 0;
   let stopEvents: (() => void) | undefined;
@@ -363,10 +366,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     disconnect();
     cursor = 0;
     results.clear();
+    noticeMarks = null;
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
-      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [],
+      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, conversations: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: null, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -414,7 +418,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const key = (notice: Notice) => notice.id ?? JSON.stringify([notice.project?.id, notice.at, notice.kind, notice.summary]);
     const notices = [...new Map([...incoming, ...state.notices].map((notice) => [key(notice), notice])).values()]
       .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (b.id ?? 0) - (a.id ?? 0));
-    set({ notices, latestNotice: notices[0]?.summary ?? state.latestNotice });
+    set({ notices, unreadNotices: noticeMarks ? notices.filter((notice) => !noticeIsRead(noticeMarks!, notice)) : [], latestNotice: notices[0]?.summary ?? state.latestNotice });
   }
 
   async function loadNotices() {
@@ -423,7 +427,18 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const data = await transport.get<NoticeItem[] | { notices: NoticeItem[] }>(routes.notices.path);
       if (current === generation) {
         const notices = Array.isArray(data) ? data : data?.notices;
-        if (Array.isArray(notices)) addNotices(notices);
+        if (Array.isArray(notices)) {
+          if (!noticeMarks) {
+            let saved: NoticeMarks | null = null;
+            if (!state.external) {
+              try { saved = parseNoticeMarks(storage?.getItem(NOTICE_READ_KEY)); } catch { /* Unavailable storage. */ }
+            }
+            const ids = notices.map((item) => item.id).filter((id): id is number => typeof id === 'number');
+            noticeMarks = saved ?? { before: Math.max(0, ...ids), read: [] };
+            if (!saved) keep(NOTICE_READ_KEY, JSON.stringify(noticeMarks));
+          }
+          addNotices(notices);
+        }
       }
     } catch (error) {
       if (current === generation && error instanceof HttpError && error.status === 401) unpair();
@@ -546,6 +561,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const response = await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path);
       if (current !== generation) return;
       set({ phase: 'home', rooms: roomList(response), connection: 'connecting' });
+      void loadNotices();
       subscribeEvents();
       if (state.external) {
         touchedAt = -Infinity;
@@ -1294,6 +1310,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     newRoomConversation: (id: string) =>
       ask(() => transport.post(routes.newRoomConversation.path.replace(':id', encodeURIComponent(id)), {})),
     stop() { generation++; release(); disconnect(); },
+    readNotice(notice: Notice) {
+      if (!noticeMarks) return;
+      noticeMarks = markNoticeRead(noticeMarks, notice, state.notices);
+      keep(NOTICE_READ_KEY, JSON.stringify(noticeMarks));
+      set({ unreadNotices: state.notices.filter((item) => !noticeIsRead(noticeMarks!, item)) });
+    },
     getState: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -1312,7 +1334,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       set({ view, sendError: false });
       updateUnread();
       if (view?.stream === lobbyStream) {
-        void loadNotices();
         void loadVersion();
       } else void refreshRunStatus();
     },
