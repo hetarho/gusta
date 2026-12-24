@@ -15,6 +15,7 @@ gusta-kind: report
 - task T285: completed · claude[default]/opus@high (b8996d097d22)
 - task T286: completed · claude[default]/opus@high (97b299a41cfb)
 - task T252: completed · claude[default]/opus@medium (08e0fe876181)
+- task T289: completed · claude[default]/opus@high (a32cd9aada62)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -236,6 +237,7 @@ gusta-kind: report
 - 261224 decided T239: Which spec errors stop a merge → only those the integration branch does not have already, the rule the check of a task close uses (alt: any error, which lets one old error stop the merges of every session)
 - 261224 decided T287: Whose open review repair or open findings hold a merge into the integration branch → only a session whose reviewed work neither the integration branch nor land holds yet; work a final gate already landed holds nobody (alt: hold every session until the repair is done, which stops all sharing for work already on land)
 - 261224 decided T252: 대화 페이지에 무엇을 싣나 → 저장된 턴과 그 뒤 프레임에 더해 아직 유효한 프레임(standing: 계획·질문·실행·대기 메시지·마지막 답)을 싣는다 (alt: 저장된 턴과 그 뒤 프레임만). 선택 버튼과 제안은 저장소에 없어 그것만으로는 화면에서 사라진다
+- 261224 decided T241: T241: 마감 관문이 반영될 때 목록에 있지만 아직 일하는 세션(--now)을 landed로 적을까? 선택: 기록을 그대로 둠. 대안: 모두 landed로 적기. 이유: landed로 적으면 일하는 세션으로 세지 않아, 다른 세션이 자기가 마지막이라고 잘못 판단한다. 끝난 세션은 모두 landed가 된다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -266,6 +268,8 @@ gusta-kind: report
 - review T285 (unit 2): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T286
 - review T286 (unit 3): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T252 (unit 4): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T289
+- phase gate 1 2fe8eafd: pass (-)
+- review T289 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T291
 
 ## next
 - continue remaining work
