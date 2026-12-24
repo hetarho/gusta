@@ -665,7 +665,7 @@
       "head": "ca451dd2bf948c691ae6420af46e1af5a8f2d19e",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T19:10:44.399Z",
+      "at": "2026-12-24T19:12:21.117Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "resumes with a Claude reviewer after nowait and codexrev land"
