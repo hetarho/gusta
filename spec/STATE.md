@@ -28,7 +28,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 29 | 29 | - | 0 |
-| HYPER | 23 | 22 | HYPER-15✎ HYPER-32✎ HYPER-37✎ HYPER-43+ HYPER-44+ HYPER-45+ HYPER-46+ | 0 |
+| HYPER | 23 | 23 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -43,6 +43,18 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T338 | Keep the chosen theme on the server | ARCH HYPER | - | todo |
+| T339 | Draw the client in the four site themes and choose one in Settings | ARCH HYPER | T338 | todo |
+| T340 | Dress entry screens and empty states with the wallpaper photographs | ARCH HYPER | T339 | todo |
+| T341 | Read and save every GUSTA setting through the server | ARCH HYPER | - | todo |
+| T342 | Open the room's actions from one menu button | HYPER | - | todo |
+| T343 | Show and change GUSTA settings in a room and in the lobby | ARCH HYPER | T341 T342 | todo |
+| T344 | Read a project's inbox and confirm an entry through the server | ARCH HYPER | - | todo |
+| T345 | Show the inbox in a room and settle an entry there | HYPER | T344 T342 | todo |
+| T346 | Hold a room whose project's GUSTA is missing or older | ARCH HYPER | - | todo |
+| T347 | Install or update a project's GUSTA from its room without a model | ARCH HYPER | T346 | todo |
+| T348 | Show the install or update card in a held room | HYPER | T346 T347 | todo |
+| T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -56,4 +68,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T201 T205
+- gusta-implement-task T338 T341 T342 T344 T346
