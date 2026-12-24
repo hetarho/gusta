@@ -183,6 +183,13 @@ gusta-kind: sessions
 - 261224 decided HYPER-32 T150: 외부 세션에 보일 알림 종류는? → 범위 안 방의 완료·질문·중지·preview 실패·권한 요청만 (대안: 계정 전환·로그인 만료·서버 알림도 표시). 이유: 계정과 서버는 요청문이 외부에서 막은 영역이다
 - 261224 decided HYPER-32 T150 T158: 외부에서 preview 열기·닫기와 소유자 테마·화면을 허용할까? → preview는 주소 목록만 보고, 테마와 소유자 화면은 제공하지 않아 기본 모습으로 보인다 (대안: 열기·닫기 허용, 테마 제공). 이유: 요청문은 Preview 확인만 허용했고 화면 동작은 막았다
 - 261224 decided HYPER-31 T149: 외부 코드 입력 빈도 제한의 값과 기준은? → 서버 전체 분당 10회, 넘으면 비교 없이 거절 (대안: 접속 주소별 제한). 이유: 외부 리스너는 프록시 뒤 loopback이라 주소별 제한은 전달 헤더를 믿어야 한다
+- 261224 decided HYPER-31 T149: 확인번호 형식과 승인 대기 시간은? → 서버가 따로 만든 무작위 6자리, 승인 대기 2분 (대안: 코드에서 유도한 번호, 대기 무제한). 이유: 코드와 무관해야 먼저 입력한 타인의 화면과 구분되고, 코드 만료와 같은 길이가 이해하기 쉽다
+- 261224 decided HYPER-31 T149 T155: 외부 코드 발급 화면의 기본값은? → 범위는 선택 없음, 로비 대화 열람 꺼짐, 시간 30분. 새 코드를 발급하면 이전 코드는 폐기된다 (대안: 전체 프로젝트·1시간 기본). 이유: 가장 좁은 쪽을 기본으로 둔다
+- 261224 decided HYPER-31 T152 T157: 미사용 15분에서 사용으로 치는 것은? → 허용된 명령, 보고서 열기, 실제 터치·키 입력 때 분당 1회 보내는 touch 요청 (대안: 명령만 인정). 이유: 읽기만 해도 사용이다. 타이머·이벤트 스트림·재연결·페이지가 스스로 보내는 요청은 연장하지 않는다
+- 261224 decided HYPER-31 T158: 외부 기기에 무엇을 남기나? → 세션 쿠키만 남긴다. 초안 저장·오프라인 사본·홈 화면 설치가 없다 (대안: 초안 저장 유지). 이유: 남의 기기일 수 있는 임시 세션이다
+- 261224 decided ARCH-22 T153 T154: 외부 호스트의 DNS 토큰과 인증서는? → 자체 토큰 파일과 그 호스트 이름만 담은 인증서 (대안: preview 토큰 공유, 상위 도메인 와일드카드). 이유: 요청문이 preview와 독립된 연결·해제를 정했고 와일드카드는 서버가 쓰지 않는 이름까지 인증한다. 한계: 호스트 이름이 인증서 공개 로그에 남는다
+- 261224 decided ARCH-22 T154: 외부 호스트 연결 방법은? → 고정 명령 gusta hyper external connect·disconnect·status와 Settings 화면, 수동은 hyper-external-host 설정과 소유자 프록시 (대안: 도메인 명령에 옵션 추가). 이유: preview와 독립이다. preview base 아래 이름과 hyper-hosts 이름은 외부 호스트로 거절한다
+- 261224 decided ARCH-22 T149 T152: 외부 페이지 구분과 세션 목록 알림 방식은? → 같은 빌드가 /api/session의 plane 값으로 외부 페이지를 구분하고, 세션 목록은 데이터 없는 external 이벤트 뒤 다시 읽는다 (대안: 별도 빌드, 이벤트에 세션 정보). 이유: 빌드 하나를 유지하고 저널 파일에 세션 정보를 남기지 않는다
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -191,6 +198,8 @@ gusta-kind: sessions
 | T147 | upgfix | gusta-session-start-upgfix-d4d41d0a | d4f97544d0ae | 2026-12-24T00:03Z |
 
 ## log
+- 261224 warning: todo T146-T148 (base HYPER@13 ARCH@19) cite HYPER-17, whose r14 change only adds the external host name to the fixed commands; their behaviour is unchanged
+- 261224 gusta-update-ssot HYPER r14 (HYPER-5✎ HYPER-17✎ HYPER-18✎ HYPER-30+ HYPER-31+ HYPER-32+ HYPER-33+) ARCH r20 (ARCH-1✎ ARCH-21✎ ARCH-22+) external access
 - 261224 sketch site-start-places start
 - 261224 T147 done
 - 261223 gusta-update-ssot HYPER ARCH start
@@ -209,5 +218,3 @@ gusta-kind: sessions
 - 261223 gusta-create-task HYPER r10..r11 T141 T142 T143 T144
 - 261223 gusta-update-ssot HYPER start
 - 261223 gusta-update-ssot HYPER start
-- 261223 T136 done
-- 261223 T132 done
