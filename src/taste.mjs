@@ -25,12 +25,14 @@ const safe = async (file, max = 32768) => {
   } catch (error) { if (error.code === 'ENOENT') return null; throw error }
 }
 
-async function replace(file, text) {
-  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+// Global and runtime files are private to their owner. A project's work-tree files follow the umask:
+// the hyper server reads them through the group.
+async function replace(file, text, { shared = false } = {}) {
+  await mkdir(path.dirname(file), { recursive: true, mode: shared ? undefined : 0o700 })
   if (await realpath(path.dirname(file)) !== path.dirname(file)) fail('Unsafe preference directory.')
   const temp = file + '.' + randomUUID()
   try {
-    await writeFile(temp, text, { flag: 'wx', mode: 0o600 })
+    await writeFile(temp, text, { flag: 'wx', mode: shared ? undefined : 0o600 })
     await rename(temp, file)
   } finally { await rm(temp, { force: true }) }
 }
@@ -87,7 +89,7 @@ export async function initializeTasteDocuments(root, { upgrade = false, bootstra
     if (!table.test(before)) fail('Expected the STATE ssot table.')
     await add(visionFile, await initialVision())
     const state = bootstrap && !/^\|\s*ARCH\s*\|/m.test(before) ? visionFirstState(before) : before
-    await replace(file, state.replace(table, '$1$2' + visionRow() + '$2'))
+    await replace(file, state.replace(table, '$1$2' + visionRow() + '$2'), { shared: true })
   }
   if (existing === null) await add('spec/TASTE.md', renderTaste({ confirmed: [] }))
   return created
@@ -180,7 +182,7 @@ async function edit(ctx, action, options) {
     if (level === 'confirmed') pending[key] = fingerprint(item)
     await atomicJSON(pendingFile(runtime), pending)
   }
-  await replace(file, renderTaste(doc, global))
+  await replace(file, renderTaste(doc, global), { shared: !global })
   if (action === 'confirm') await rm(questionFile(runtime), { force: true })
   return { key, level: level ?? 'removed' }
 }

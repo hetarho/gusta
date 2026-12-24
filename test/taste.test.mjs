@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readFile, writeFile, symlink } from 'node:fs/promises'
+import { chmod, readFile, writeFile, stat, symlink } from 'node:fs/promises'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 import { taste, preferencePrompt, syncLandedTaste } from '../src/taste.mjs'
 import { parseTaste, renderTaste } from '../src/taste-doc.mjs'
@@ -190,4 +190,24 @@ test('bounded ledgers reject unexpected lines, symlinks and duplicate keys witho
   await assert.rejects(act('forget', { key }), /Unsafe preference path/)
   assert.equal(await read(outside), 'preserve')
   assert.equal((await lintSpec({ targetRoot: root })).ok, false)
+})
+
+test('project documents follow the umask while global and recent-choice files stay private', { skip: process.platform === 'win32' }, async t => {
+  const { root, global, project, act, learn } = await setup(t)
+  const umask = process.umask(0o027)
+  t.after(() => process.umask(umask))
+  const mode = async file => (await stat(file)).mode & 0o777
+  const { created, choicesFile } = await act('init')
+  assert.ok(created.includes('spec/ssot/VISION.md'))
+  assert.equal(await mode(path.join(root, 'spec/STATE.md')), 0o640)
+  await chmod(project, 0o600)
+  await learn()
+  assert.equal(await mode(project), 0o640)
+  assert.equal(await mode(choicesFile), 0o600)
+  await vibeSettings({ targetRoot: root, set: ['land=main', 'plan=main', 'coord-push=false', 'session-push=false', 'version=off'] })
+  await git(root, 'add', 'spec')
+  await git(root, 'commit', '-qm', 'planning')
+  const context = await vibeSession({ targetRoot: root })
+  assert.deepEqual(await syncLandedTaste(context, await git(root, 'rev-parse', 'HEAD'), 'main'), { added: [key] })
+  assert.equal(await mode(global), 0o600)
 })
