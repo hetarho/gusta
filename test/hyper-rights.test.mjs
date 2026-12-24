@@ -408,6 +408,16 @@ test('the mark of the room ends with a new conversation of a trusted device only
   assert.deepEqual(later.rights.commanded('a'), [first, second])
 })
 
+test('a run that ended does not hold the mark while the coordinator has not heard of it', async t => {
+  const { rights, runs, first, end, tab, fresh } = await commanded(t)
+  runs.add(first)
+  await end(first, { type: 'run', state: 'working' })
+  await end(first, { type: 'run', state: 'ended' })
+  await tab(first, false)
+  await fresh()
+  assert.equal(rights.isExternal('a'), false)
+})
+
 test('a new conversation from outside never ends the mark', async t => {
   const { rights, first, tab, fresh } = await commanded(t)
   await tab(first, false)
