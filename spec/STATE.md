@@ -20,7 +20,6 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
-| site-start-places | ready@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
@@ -28,6 +27,7 @@ gusta-registered: true
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 20 | 20 | - | 0 |
 | HYPER | 14 | 14 | - | 1 |
+| SITE | 1 | 0 | all | 0 |
 
 ## review
 | id | st |
@@ -67,3 +67,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T151
 - gusta-implement-task T146
+- gusta-create-task SITE
