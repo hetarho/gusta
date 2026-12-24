@@ -290,6 +290,7 @@ gusta-kind: sessions
 - 261224 parked T277: T277: review findings remain after 2 fix rounds (P2 T280 — 1a971930c9bbe12ed49fe66b4e6204a6bc59cdda); decide how to proceed
 - 261224 suggest HYPER-18: T278: gusta hyper request가 대기 중에 끝을 받으면 방 메시지가 없어 끝난 카드가 대화 어디에도 남지 않는다(T278 완료기준대로) → 그때도 방에 끝을 남길지 /gusta sketch에서 검토
 - 261224 decided T236: Remote away while a session opens: chose to open from the commit of the checkout and report the reason (alternative: refuse to open), because a later task boundary takes the branch in. An auto name that another setting uses is refused only at opening, so existing projects keep valid settings.
+- 261224 parked T278: T278: review findings remain after 2 fix rounds (P2 T282 — 커밋 b1e6b638c217eec0e27b018cb8787c9c631c0a9b 및 작업자 테스트 증거); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
