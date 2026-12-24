@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T184 T185 T186 T187 T188 T200: completed · claude (551bf44ee97f)
+- task T184: completed · claude/opus@medium (fa7c0c1ba379)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -181,6 +182,12 @@ gusta-kind: report
 - 261224 decided HYPER-38 T187: 모델을 바꾸면 세션은 → 선택: 같은 네이티브 세션을 새 모델로 이어 간다. 세 도구 모두 되는 것을 짧은 실행으로 확인했다(Claude Code 2.1.357, codex-cli 0.179.0, agy 1.6.4). 대안: 저장된 기록으로 새 세션. 이유: 저장된 기록은 최근 6턴뿐이라 맥락을 잃는다.
 - 261224 decided HYPER-38 T187: 자동으로 되돌리면 어느 모델로 도나 → 선택: 도구 자신의 설정 모델을 모델 호출 없이 읽어 넘기고, 못 읽으면 마지막 모델로 계속하며 대화에 알린다. 대안: 모델을 안 넘긴다(Claude·Codex는 마지막 모델에 머문다), 새 세션을 연다(맥락을 잃는다).
 - 261224 decided HYPER-38 T200: 모델 선택을 화면 어디에 두나 → 선택: 머리줄 제목 아래 줄에 지금 모델을 적고, 누르면 시트에서 고른다. 자동이면 마지막 턴의 모델도 도구가 알려 줄 때 함께 적는다. 대안: 머리줄에 버튼 추가, 머리줄 아래 새 줄, 입력창 도구 줄. 이유: 휴대폰 폭에서 자리를 더 쓰지 않고 Yammy 버튼을 옮길 여지를 남긴다.
+- 261224 decided T189: <progress>를 hyper/src에 남기지 않는 완료기준 → touches 밖의 계정 사용량·업그레이드 알림도 공용 ProgressBar로 바꿨다 (alt: 두 곳은 남기고 완료기준을 계획 카드로 좁힘). 이유: 완료기준이 명시했고 바 모양이 하나로 모인다
+- 261224 decided ARCH-22 T208: 외부 페이지는 소유자의 누름·키 입력을 서버에 언제 알리나? → 처음은 바로, 그 뒤는 10초에 한 번, 마지막 조작은 늦어도 10초 안에(화면이 숨으면 바로) 알린다. 이유: 지금은 60초 안의 다음 조작을 버려 마지막 사용보다 최대 1분 일찍 끊긴다. 결과로 종료가 최대 10초 늦을 수 있다. 대안: 조작마다 전송(요청이 많음), 조작 시각을 함께 전송(정확하지만 복잡). 사용으로 세는 조작은 지금 구분 그대로라 마우스 휠로 읽기만 하는 것은 세지 않는다.
+- 261224 decided HYPER-31 T209: 외부 세션의 끝을 어떻게 보여 주나? → 종료 시각 대신 "마지막 사용 후 30분이 지나면 끝납니다"처럼 규칙으로 보여 주고, 신뢰 기기 목록에는 시작 시각과 이 규칙을 둔다. 이유: 쓸 때마다 끝이 밀려 시각 표시는 곧 틀린다. 대안: 시각을 계속 갱신(주기적 조회나 이벤트가 늘어남).
+- 261224 decided HYPER-34: 열린 턴 없이 엔진이 실패하면(방을 여는 중 등) 기기 알림을 보낼까? → 보내지 않고 로비 알림만 남긴다 (대안: 모든 엔진 실패에 보낸다). 이유: HYPER-34는 방의 턴이 실패할 때만 정했다. 알림은 절전 중인 휴대폰에도 바로 닿도록 긴급도 high로 보낸다
+- 261224 decided T208: T208 full hyper check is assigned to the shared final gate; this unit runs affected deterministic tests and type checking (alternative: repeat the full suite here). This avoids duplicate integration work.
+- 261224 decided T184: T184: 완료기준 밖 테스트 vibe-loop-limits·work-autopilot도 run: 없는 단위가 도구 기본 설정으로 돈다고 기대함 → 선택: 조합 이름만 새 기본값으로 고침(한도 흐름 기대는 그대로). 대안: 그 테스트의 태스크에 run:을 넣는다. 이유: 이번 결정이 바꾸는 같은 종류의 기대다. 함께 정함: --provider로 지정한 도구는 한도·로그인 기록과 상관없이 전처럼 돌고 모델·에포트만 채운다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -189,8 +196,10 @@ gusta-kind: report
 - 261223 parked HYPER-25: data retention of earlier lobby conversations: the saved history keeps the newest 40 conversations of a folder, so the 41st new lobby conversation drops the oldest. T115 leaves that limit as it is. Needs the owner's choice: keep every one | keep the limit | let the owner delete them
 - 261223 parked ARCH-18: 서비스 사용자 홈(.local/share/gusta/versions)의 권한을 넓혀 프로젝트 사용자가 읽게 하는 방법은 보안 정책 변경이라 적용하지 않았다. T123은 권한을 넓히지 않고 root 소유 사본으로 해결한다. 홈 권한을 바꾸려면 /gusta sketch에서 정한다.
 - 261224 parked HYPER-6: 미리보기 serve 명령이 127.0.0.1 밖(0.0.0.0 등)에 바인드하면 start가 거절할지 경고할지는 보안 정책이라 소유자 결정이 필요. 지금은 안내 문장만 넣음. 추천: 거절
+- 261224 parked HYPER-37: T190 반영 뒤 소유자 확인: 휴대폰에서 새 대화·Yammy·설정 시트를 열고 닫을 때 부드러운지, 버튼을 누를 때 반응이 보이는지 확인한다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
+- review T184 (unit 2): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T201
 
 ## next
 - continue remaining work
