@@ -318,6 +318,7 @@ gusta-kind: sessions
 - 261224 decided T301: T299 리뷰도 샌드박스 오류로 커밋을 못 읽었다. 다시 리뷰를 맡길까 → 이 단위가 spec만 바뀐 것을 확인하고 T294 소스 diff와 테스트 265개를 다시 확인해 증거로 답함 (대안: 독립 리뷰어 재배정). 이유: 구체적 결함이 없고 되돌릴 수 있음. T280의 제안(검토 못 함을 not-run으로 기록) 채택을 권한다
 - 261224 parked T294: T294: review findings remain after 2 fix rounds (P2 T301 · 검토 근거); decide how to proceed
 - 261224 parked T242: T242: review findings remain after 2 fix rounds (P2 T298 — commit 93de5b85139eb1ad2e80e92e2634721c74cfdd6c); decide how to proceed
+- 261224 suggest HYPER-39: 방 엔진의 계정 전환 알림(announceAccountSwitch → switched → rooms.routed)에 대화 ID가 없어, 계정과 대화가 여럿이면 마지막에 쓴 대화의 계정으로 기록된다. 로그인 거절 알림이 잘못 풀리거나 남을 수 있다. 추천: T256이 GUSTA_HYPER_CONVERSATION을 방 엔진 환경에 넣은 뒤 이 알림에도 실어 routed에 넘긴다(T300 검토).
 
 ## unlanded
 | id | tag | branch | commit | at |
