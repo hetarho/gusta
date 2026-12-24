@@ -40,10 +40,8 @@
         <span class="sections">
           <a href="#philosophy">Philosophy</a>
           <a href="#see">See and choose</a>
-          <a href="#skills">Skills</a>
           <a href="#name">Name</a>
           <a href="#start">Start</a>
-          <a href="#hyper">Hyper</a>
         </span>
         <a href="ko/" lang="ko" hreflang="ko" data-lang="ko">한국어</a>
         <a href="https://github.com/hetarho/gusta">GitHub</a>
@@ -61,11 +59,10 @@
         <p class="motto-meaning">Cultivate your taste continuously, and open yours to the world.</p>
         <p class="lead">AI makes several options and shows them to you. You choose. Our taste is the product.</p>
         <div class="entry-points">
-          <a class="ticket" href="https://marketplace.visualstudio.com/items?itemName=hetarho.gusta">
+          <a class="ticket" href="#start">
             <span class="stub" aria-hidden="true">Admit one</span>
-            <span class="pass">Install in VS Code <span aria-hidden="true">↗</span></span>
+            <span class="pass">Where to start <span aria-hidden="true">↓</span></span>
           </a>
-          <a class="tui-link" href="#terminal">Start in the terminal UI <span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <a class="enter" href="#philosophy">Enter the museum</a>
@@ -209,28 +206,9 @@
       </div>
     </section>
 
-    <section class="room alt" id="skills">
-      <div class="wrap">
-        <p class="label" data-reveal>Room III — Two skills</p>
-        <h2 data-reveal>What would you like to do today?</h2>
-        <div class="skills">
-          <article data-reveal>
-            <h3>GUSTA</h3>
-            <p class="invitation">Have something in mind?</p>
-            <p>“I’d like to filter this list by date.” Start with a sentence like that. GUSTA asks a few questions and shows you options. Pick one and GUSTA builds and tests it.</p>
-          </article>
-          <article data-reveal>
-            <h3>Yammy</h3>
-            <p class="invitation">In the mood for a little something special?</p>
-            <p>In GUSTA Chat in VS Code, click Yammy and ask, “Spend 30 minutes looking for slow spots.” Open Choices to review the impact and test results, then keep your favorites.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
     <section class="room" id="name">
       <div class="wrap">
-        <p class="label" data-reveal>Room IV — The name</p>
+        <p class="label" data-reveal>Room III — The name</p>
         <h2 data-reveal><i lang="la">Gusta</i>: taste it. <i lang="es">Me gusta</i>: I like it.</h2>
         <p class="prose" data-reveal><i lang="la">Gusta</i> is Latin for “taste!”, and in Spanish <i lang="es">me gusta</i> means “I like it”. To taste, then pick what you like: the name stands for taste. The first letters of the motto spell GUSTA.</p>
         <ol class="acrostic">
@@ -245,10 +223,19 @@
 
     <section class="room alt" id="start">
       <div class="wrap">
-        <p class="label" data-reveal>Room V — Start</p>
+        <p class="label" data-reveal>Room IV — Start</p>
         <h2 data-reveal>Where would you like to start?</h2>
+        <p class="prose" data-reveal>Wherever you start, it works the same way: AI makes and shows the options, and you choose.</p>
         <ul class="exhibits screens">
-          <li data-reveal>
+          <li id="cli-skills" data-reveal>
+            <a class="frame" href="assets/img/gusta-skills.png?v=2" aria-label="Enlarge · Installing and calling GUSTA skills in other CLIs">
+              <span class="canvas"><img src="assets/img/gusta-skills.png?v=2" alt="Installing and calling GUSTA skills in other CLIs" width="1920" height="1080" loading="lazy"></span>
+            </a>
+            <h3>Skills in other CLIs</h3>
+            <p>Install GUSTA skills in your project and use them in Claude Code, Codex and other CLIs.</p>
+            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.md#two-entry-skills"><span class="pass">Skill install guide <span aria-hidden="true">↗</span></span></a>
+          </li>
+          <li id="vscode" data-reveal>
             <a class="frame" href="assets/img/gusta-vscode.png?v=2" aria-label="Enlarge · VS Code with tasks on the left and GUSTA design choices on the right">
               <span class="canvas"><img src="assets/img/gusta-vscode.png?v=2" alt="VS Code with tasks on the left and GUSTA design choices on the right" width="1920" height="1080" loading="lazy"></span>
             </a>
@@ -264,27 +251,27 @@
             <p>Run <code>gusta</code> in any folder to set up your tools and open a project.</p>
             <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.md#coordinate-multiple-tools-from-the-terminal"><span class="pass">Terminal UI guide <span aria-hidden="true">↗</span></span></a>
           </li>
-          <li id="cli-skills" data-reveal>
-            <a class="frame" href="assets/img/gusta-skills.png?v=2" aria-label="Enlarge · Installing and calling GUSTA skills in other CLIs">
-              <span class="canvas"><img src="assets/img/gusta-skills.png?v=2" alt="Installing and calling GUSTA skills in other CLIs" width="1920" height="1080" loading="lazy"></span>
-            </a>
-            <h3>Skills in other CLIs</h3>
-            <p>Install GUSTA skills in your project and use them in Claude Code, Codex and other CLIs.</p>
-            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/README.md#two-entry-skills"><span class="pass">Skill install guide <span aria-hidden="true">↗</span></span></a>
+          <li id="hyper" data-reveal>
+            <h3>Hyper server</h3>
+            <p>Keep <code>gusta hyper</code> running on your server, and assign, answer, approve and stop work on every project from your phone.</p>
+            <a class="ticket" href="https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md"><span class="pass">Server setup guide <span aria-hidden="true">↗</span></span></a>
           </li>
         </ul>
-        <p class="requirements">VS Code 1.106+ · Git and Node.js 20+ for the terminal and CLI skills · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">Remote setup</a></p>
+        <p class="requirements">VS Code 1.106+ · Git and Node.js 20+ for the terminal and CLI skills · Hyper needs a Linux server with systemd, Git and Node.js 20+ · <a href="https://github.com/hetarho/gusta/blob/main/vscode/README.md#remote-ssh-wsl-and-dev-containers">Remote setup</a></p>
+        <p class="prose" data-reveal>Wherever you start, you ask for one of two things.</p>
+        <div class="skills">
+          <article data-reveal>
+            <h3>GUSTA</h3>
+            <p class="invitation">Have something in mind?</p>
+            <p>“I’d like to filter this list by date.” Start with a sentence like that. GUSTA asks a few questions and shows you options. Pick one and GUSTA builds and tests it.</p>
+          </article>
+          <article data-reveal>
+            <h3>Yammy</h3>
+            <p class="invitation">In the mood for a little something special?</p>
+            <p>In GUSTA Chat in VS Code, click Yammy and ask, “Spend 30 minutes looking for slow spots.” Open Choices to review the impact and test results, then keep your favorites.</p>
+          </article>
+        </div>
         <p class="note" data-reveal>Unattended coding sessions run commands without approval by default. <a href="https://github.com/hetarho/gusta#check-the-defaults-before-you-run">Check the permission and remote defaults</a> before your first run.</p>
-      </div>
-    </section>
-    <section class="room" id="hyper">
-      <div class="wrap">
-        <p class="label" data-reveal>Room VI — Hyper</p>
-        <h2 data-reveal>Every project, from your phone.</h2>
-        <p class="prose" data-reveal><code>gusta hyper</code> is one always-on server on your own machine. A lobby hands each request to the right project, and every project has a room where you answer, approve and stop. It assigns work and never edits a project itself. On a Linux server with systemd, install Node.js 20+ and GUSTA, run <code>gusta hyper</code>, do the steps it shows as yours and pair your phone. An older server under your own account is set up again.</p>
-        <p class="prose" data-reveal>It has two planes. The control plane accepts only paired devices and reaches your phone over your private network. <code>gusta hyper pair</code> prints a one-time code for a new device. The preview plane is separate and serves previews only.</p>
-        <p class="prose" data-reveal>Open a branch from its room. With a public preview address, anyone who has it can open it. Add a second Claude Code or Codex sign-in with <code>gusta agents accounts add claude work</code>; work moves on when an account reaches its limit.</p>
-        <p class="prose" data-reveal><a href="https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md">Set up a hyper server</a></p>
       </div>
     </section>
   </main>
