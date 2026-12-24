@@ -14,6 +14,35 @@ import { runRemote } from './session-publish.mjs'
 // Both lists by id; where both name a check, the later one counts.
 const restated = (known = [], later = []) => [...known.filter(({ id }) => !later.some((check) => check.id === id)), ...later]
 
+// How many repairs in a row left as many failures as before. The rounds of the gate decide it, so a
+// restarted run and another device count the same. A round compares with the best one before it: fewer
+// failed checks or fewer failed tests is progress.
+export const STALLED_REPAIRS = 2
+export function stalledRepairs(rounds = []) {
+  let best = null, stalled = 0
+  for (const { checks } of rounds) {
+    const failed = checks.filter((entry) => !entry.ok).flatMap((entry) => entry.checks ?? [entry]).filter((entry) => !entry.ok && !['not-run', 'skipped'].includes(entry.status))
+    if (!failed.length) continue
+    const count = { checks: failed.length, tests: failed.reduce((sum, entry) => sum + Math.max(1, entry.failedTests?.length ?? 0), 0) }
+    if (best && count.checks >= best.checks && count.tests >= best.tests) stalled++
+    else {
+      stalled = 0
+      best = best ? { checks: Math.min(best.checks, count.checks), tests: Math.min(best.tests, count.tests) } : count
+    }
+  }
+  return stalled
+}
+// Why a failed gate gets no further repair, or null while one can help. now: milliseconds.
+export function closingEnd(gate, now) {
+  const failed = (gate.checks ?? []).filter((entry) => !entry.ok), some = (fact) => failed.some((entry) => entry[fact])
+  if (some('cancelled')) return 'cancelled'
+  if (some('timedOut') || gate.deadline && Date.parse(gate.deadline) <= now) return 'no-time'
+  if (some('environment')) return 'environment'
+  return stalledRepairs(gate.rounds) >= STALLED_REPAIRS ? 'no-progress' : null
+}
+// The longest check of a closing: what another one needs.
+export const closingMs = (gate) => Math.max(0, ...(gate.rounds ?? []).map(({ checks }) => checks.reduce((sum, { ms }) => sum + (Number.isFinite(ms) ? ms : 0), 0)))
+
 // store: openIntegration's, of the same context and injected.
 export function openClosing(context, store, injected = {}) {
   const { root, branches } = context, { land } = branches, git = injected.git ?? runGit
@@ -129,8 +158,9 @@ export function openClosing(context, store, injected = {}) {
 // are on land and not on the branch yet. No checkout is needed, and what other sessions merged during
 // the closing stays. Returns { ok: true, branch, head } or { ok: false, branch, reason, ... }: the
 // landing stands either way, and the next session that takes land in brings the commit along.
-export async function takeLanding(context, landed, { advance }, injected = {}) {
-  const { root, runtime, remote, branches } = context, git = injected.git ?? runGit, name = branches.integration
+// A repair of a closing comes in the same way before it lands (message: its merge commit).
+export async function takeLanding(context, landed, { advance, message = `Merge the landed ${context.branches.land} into ${context.branches.integration}` }, injected = {}) {
+  const { root, runtime, remote } = context, git = injected.git ?? runGit, name = context.branches.integration
   const remoteGit = injected.remote ?? ((args) => runRemote(context, args))
   const holds = async (commit, other) => (await git(root, ['merge-base', '--is-ancestor', other, commit], [1])) !== null
   const refused = (reason, extra = {}) => ({ ok: false, branch: name, reason, ...extra })
@@ -145,7 +175,7 @@ export async function takeLanding(context, landed, { advance }, injected = {}) {
       if (!await holds(landed, tip)) {
         const { tree, conflicts, duplicates } = await mergeTree(root, runtime, tip, landed)
         if (!tree) return refused('conflict', { conflicts: duplicates.length ? duplicates : conflicts })
-        next = await commitTree(root, tree, [tip, landed], `Merge the landed ${branches.land} into ${name}`)
+        next = await commitTree(root, tree, [tip, landed], message)
       }
       if (scope === 'clone') {
         const moved = await advance(name, next)

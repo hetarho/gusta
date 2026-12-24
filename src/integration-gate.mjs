@@ -610,7 +610,7 @@ export async function openIntegration(context, injected = {}) {
     if (!validHead(next) || (await git(checkout, ['rev-parse', 'HEAD'])).trim() !== next || (await git(checkout, ['status', '--porcelain', '--untracked-files=all'])).trim()) return wait('repair-candidate-not-clean')
     const common = (await git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim()
     if ((await git(checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim() !== common) return wait('repair-workspace-mismatch')
-    return mutateGate(token, async (gate) => {
+    return mutateGate(token, async (gate, state) => {
       if (gate.phase !== 'failed') return wait('repair-requires-failed-receipt', { gate })
       if (expected && gate.candidate !== expected) return wait('repair-candidate-changed', { gate })
       if (gate.deadline && Date.parse(gate.deadline) <= Date.parse(now())) return wait('integration-deadline', { gate, nextAction: `The deadline passed: vibe integration finish moves this gate to history (expired) and claims a fresh candidate, reusing cached successes; vibe integration abandon --token ${gate.token} releases it explicitly.` })
@@ -618,7 +618,10 @@ export async function openIntegration(context, injected = {}) {
       // A repair unit can add acceptance. Keep the original definitions, and put any
       // new ones on the owner so expiry and the repaired gate see the same obligations.
       if (agentChecks?.length) {
-        const owner = gate.cohort.find((entry) => entry.id === gate.ownerId)
+        let owner = gate.cohort.find((entry) => entry.id === gate.ownerId)
+        // A session that closes the work of others alone, its own having landed, joins with its repair.
+        const closer = !owner && gate.closing ? state.participants[gate.ownerId] : null
+        if (closer) { const { id, tag, host, device, branch, head, publication } = closer; gate.cohort.push(owner = { id, tag, host, device, branch, head, agentChecks: [], verificationCommands: [], publication }) }
         if (!owner) return wait('integration-owner-changed', { gate })
         const combined = mergeAgentAcceptance(owner.agentChecks, agentChecks)
         const acceptance = summarizeAgentAcceptance(combined, { stage: 'unit' })

@@ -20,7 +20,7 @@ import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, workCopyRefusal } from './session-publish.mjs'
 import { mergeSession, outsideIntegration, unfinishedWork } from './integration-branch.mjs'
-import { openClosing, takeLanding } from './integration-closing.mjs'
+import { openClosing, takeLanding, closingEnd, closingMs } from './integration-closing.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { prepareWorkspace, runCheckCommand } from './workspace-prepare.mjs'
 import { STALE_MINUTES, inboxEntries } from './coord-doc.mjs'
@@ -42,6 +42,37 @@ const failedNext = (gate) => {
   if (failed.every((entry) => entry.failure === 'timeout')) return `Only test timeouts failed${failed.every((entry) => entry.reran) ? ', again when the command ran once more alone' : ''} (no assertion failed): ${failed.map((entry) => entry.command).join('; ')}. The owner can request a retry under lower load within the original deadline. ${repair}`
   const cause = environment ? 'The candidate environment failed (ARCH prepare, a command not found, or a missing script/package): the owner checks the environment, not the implementation.' : 'The failed checks need a repair unit for failed or affected inputs.'
   return `${cause} ${repair} If this cohort cannot fix it, the owner can release it with vibe integration abandon --token ${gate.token} and withdraw the affected participant.`
+}
+// The same for a closing that is over: its gate is free, so the next finish starts a new one.
+const CLOSING_ENDS = {
+  cancelled: 'Verification was cancelled: apply the latest user instruction before starting any further check.',
+  'no-time': 'The verification time budget ended: the original deadline leaves no room for a repair and its check.',
+  environment: 'The candidate environment failed (ARCH prepare, a command not found, or a missing script/package): the owner checks the environment, not the implementation.',
+  'no-progress': 'Two repairs in a row left as many failures as before.',
+  'no-units': 'The unit budget leaves no repair.',
+  stopped: 'The run was stopped before a repair.',
+  parked: 'The repair is parked.',
+  unfinished: 'The full check failed on what was merged before, and this session has unfinished work, so it cannot repair that candidate.',
+  'not-repairable': 'A repair unit cannot fix this failure (test timeouts alone, a failed observation, or a check that did not run).',
+  conflict: 'Land and the merged work conflict: merge land into a session branch, resolve it and merge again.',
+}
+// A closing that ends without a landing gives its gate back, so no other session waits for it. Land has
+// not moved, and the work stays on the integration branch. When the record cannot be written, the gate
+// goes at its deadline.
+export async function endClosing(context, result, why, injected = {}) {
+  const gate = result.gate, branch = context.branches.integration
+  if (!gate?.closing) return { ...result, ended: why, nextAction: `${CLOSING_ENDS[why]} ${result.nextAction ?? ''}`.trim() }
+  const freed = await (await openIntegration(context, injected.store)).abandon({ token: gate.token, reason: `closing-${why}` })
+  return { ...result, ended: why, released: freed.ok, nextAction: `${CLOSING_ENDS[why]} Nothing landed, and the work with its repairs stays on ${branch}. ${freed.ok ? 'The gate is free' : `The gate could not be released (${freed.reason}) and is free after its deadline`}: once the cause is gone, vibe integration finish closes ${branch} again.` }
+}
+async function endFailed(options, result, injected) {
+  if (result.reason === 'integration-conflict') {
+    const context = await vibeSession(options), { gate } = (await (await openIntegration(context, injected.store)).read()).state ?? {}
+    return gate?.token === result.token && gate.closing ? endClosing(context, { ...result, gate }, 'conflict', injected) : result
+  }
+  if (result.reason !== 'integration-failed' || result.gate?.phase !== 'failed') return result
+  const why = closingEnd(result.gate, (injected.now ?? Date.now)())
+  return why && (result.gate.closing || why === 'no-progress') ? endClosing(await vibeSession(options), result, why, injected) : result
 }
 const pending = (reason, gate, extra = {}) => ({ schemaVersion: 1, ok: false, waiting: true, reason, gate, automaticRecheck: false, ...extra })
 
@@ -260,10 +291,38 @@ async function candidateHere(context, gate) {
 //   merged without landed: the work is on the integration branch and working names who goes on
 //   ok: false: reason and nextAction
 export async function finalizeIntegration(options = {}, injected = {}) {
+  const now = injected.now ?? Date.now, until = Math.min(now() + Number(options.timeoutMs ?? 3600000), options.deadline ? Date.parse(options.deadline) : Infinity)
   let sessionBranch
-  const result = await finishCandidate(options, injected, (receipt) => { sessionBranch = receipt })
-  const received = result.ok && result.gate?.closing && result.landed ? await receiveLanding(options, result, injected) : {}
-  return { ...result, ...received, ...(sessionBranch && !result.sessionBranch ? { sessionBranch } : {}) }
+  const submitted = (receipt) => { sessionBranch = receipt }, earlierLandings = []
+  let result = await endFailed(options, await finishCandidate(options, injected, submitted), injected)
+  while (result.ok && result.gate?.closing && result.landed) {
+    result = { ...result, ...await receiveLanding(options, result, injected) }
+    const again = await claimAgain(options, result, until - now(), injected)
+    if (again.nextAction) result.nextAction ??= again.nextAction
+    if (!again.gate) break
+    const { gate, landed, pushed, target, version } = result, { owner: tag, token } = again.gate
+    try {
+      const next = await finishCandidate({ ...options, repair: undefined, failedCandidate: undefined, closeNow: undefined, agentChecks: undefined, tag, token, timeoutMs: until - now() }, injected, submitted, again.gate)
+      earlierLandings.push({ token: gate.token, landed, pushed, target, version, cohort: gate.cohort.map(({ tag, host }) => ({ tag, host })) })
+      result = await endFailed(options, next, injected)
+    } catch (error) {
+      // The landing before it stands. This gate goes when its process does.
+      result.nextAction = `Newer merged work is not on land yet, and closing it failed (${error.message}). vibe integration finish closes it.`
+      break
+    }
+  }
+  return { ...result, ...(earlierLandings.length ? { earlierLandings } : {}), ...(sessionBranch && !result.sessionBranch ? { sessionBranch } : {}) }
+}
+
+// After a landing: the gate of the next closing when newer merged work is left, no other session works
+// and the time left fits another full check. Otherwise {}, or what the owner does about the time.
+async function claimAgain(options, { gate, landed, held, integrationBranch }, roomMs, injected) {
+  // A landing that --no-push holds back is not on the remote land, so its work would look unlanded.
+  if (held || !integrationBranch?.ok || integrationBranch.head === landed) return {}
+  if (roomMs <= closingMs(gate)) return { nextAction: `Newer merged work may be left on ${integrationBranch.branch}, and the time left does not fit another full check. vibe integration finish closes it.` }
+  const context = await vibeSession(options), store = await openIntegration(context, injected.store)
+  const claimed = await openClosing(context, store, injected.store).closeNow({ tag: gate.owner, deadline: options.deadline ?? new Date((injected.now ?? Date.now)() + roomMs).toISOString(), whenIdle: true })
+  return claimed.ok && claimed.value.gate ? { gate: claimed.value.gate } : {}
 }
 
 // The integration branch and, when the closing session itself finishes from its own checkout, that
@@ -338,7 +397,8 @@ async function endSession(context, store, options, deadline, submitted, injected
         : `The work is on ${on}. ${other?.owner ?? 'Another session'} closes an earlier state of it now (${other?.phase ?? '-'}); after that, vibe integration finish lands the rest.` } }
 }
 
-async function finishCandidate(options, injected, submitted) {
+// claimed: the gate this process has already claimed for the next closing.
+async function finishCandidate(options, injected, submitted, claimed = null) {
   const now = injected.now ?? Date.now, invocationDeadline = now() + Number(options.timeoutMs ?? 3600000)
   const context = await vibeSession(options)
   if (context.yammy) throw new SkillPackageError('Yammy 후보는 vibe yammy pick으로 선택한 뒤 통합하세요.')
@@ -366,7 +426,7 @@ async function finishCandidate(options, injected, submitted) {
   }
   const status = await store.read()
   if (!status.ok) return { schemaVersion: 1, ...status }
-  let gate = status.state.gate, created = false, repaired = false, adopted = null, heldSelf = null, unfinished = null
+  let gate = claimed ?? status.state.gate, created = Boolean(claimed), repaired = false, adopted = null, heldSelf = null, unfinished = null
   // A loop repair belongs to one failed candidate. Never claim a new gate for a stale repair.
   if (options.repair && options.failedCandidate && (gate?.token !== options.token || gate?.owner !== options.tag || gate?.candidate !== options.failedCandidate)) return pending('repair-candidate-changed', gate)
   // A gate past its deadline (failed, or waiting on acceptance nobody ran) or whose checker on this

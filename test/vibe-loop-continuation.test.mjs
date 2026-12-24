@@ -30,7 +30,7 @@ const TABLE = [
   ['no-work', { rerunTasks: ['T004'], blocking: ['gate: repair T004'] }, 'run', /queued repair T004/],
   ['failed', { rerunTasks: ['T004'], blocking: ['gate: repair T004'], roomMs: 0 }, 'user', /no room for its unit/],
   ['max-units', { rerunTasks: ['T004'], blocking: ['gate: repair T004'], remainingUnits: 0 }, 'user', /unit budget leaves no room/],
-  ['gate-failed', { gateRepair: { again: true }, integration: { reason: 'integration-failed', gate: { candidate: 'c0ffee' } }, blocking: ['integration: integration-failed'] }, 'user', /final gate failed again after one repair unit on candidate c0ffee/],
+  ['gate-failed', { gateRepair: { again: true }, integration: { reason: 'integration-failed', gate: { candidate: 'c0ffee' } }, blocking: ['integration: integration-failed'] }, 'user', /final gate failed and the closing ended without a landing on candidate c0ffee/],
   ['usage-limit', { limit: { resetAt: '2026-01-01T03:00:00.000Z', now: Date.parse('2026-01-01T04:00:00.000Z') } }, 'run', /usage limits have reset/],
   ['usage-limit', { limit: { resetAt: '2026-01-01T09:00:00.000Z', now: Date.parse('2026-01-01T04:00:00.000Z') } }, 'user', /usage limit until 2026-01-01T09:00:00\.000Z/],
   ['needs-sketch', {}, 'user', /\/gusta sketch/],

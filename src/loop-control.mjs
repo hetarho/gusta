@@ -113,7 +113,7 @@ export const NOTIFY_CAP = 10
 // usage-limit: every allowed tool is at a usage limit past the work window (the run names tools and
 // reset times in its own hint). needs-login: the tools left failed sign-in.
 // gate-failed: the final gate failed and its repair is a queued task for a unit of the next run
-// (gate-failed-again: the repaired code failed it once more — the owner's now).
+// (gate-failed-again: the closing ended without a landing — the owner's now).
 // No hint asks its reader to repair, merge or continue anything itself: work belongs to a unit session.
 export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요',
   'usage-limit': 'AI 도구 사용량 한도 — 리셋 시각 뒤 다시 실행하세요', 'needs-login': 'agents의 도구에 로그인한 뒤(gusta agents로 확인) 다시 실행하세요',
@@ -123,7 +123,7 @@ export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 �
   design: '이 checkout에 디자인이 열려 있어 실행을 멈췄습니다 — /gusta design-mode로 디자인을 마친 뒤 다시 실행하세요',
   'session-moved': '다른 기기가 같은 tag의 작업을 이어 갔습니다 — 이 기기가 커밋한 작업은 작업 브랜치로 올렸고 제출하지 않았습니다. 어느 기기에서 이어 갈지 사용자에게 확인하세요',
   'gate-failed': '최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요',
-  'gate-failed-again': '수리 단위 세션 뒤에도 최종 관문이 다시 실패했습니다 — 보고서의 실패 명령·로그를 사용자에게 보고하세요',
+  'gate-failed-again': '최종 관문이 실패한 채 마감이 반영 없이 끝났습니다 — 보고서의 실패 명령·로그를 사용자에게 보고하세요',
   'land-conflict': '그사이 land에 반영된 변경과 충돌했고, 호스트가 띄운 병합 단위 세션 한 번으로 풀리지 않았습니다 — landConflict의 충돌 파일을 사용자에게 보고하세요' }
 export const loopHint = (reason) => LOOP_HINTS[reason] ?? null
 
@@ -233,7 +233,7 @@ const LANDING = {
   'remote-unreachable': (landing) => `the remote did not answer, so the finished work is not merged or not landed. It is on the session branch ${landing.branch ?? '-'} of this device: when the remote answers, run vibe integration finish in that worktree`,
   conflict: (landing) => `the last merge conflicts with ${landing.from ?? 'the integration branch'} (${listed(landing.conflicts ?? [])}): the work is on the session branch, and the owner has it merged there before vibe integration finish`,
   'waiting-pr': (landing) => `the candidate is verified and waits for its pull request to merge${landing.pr ? ` (${landing.pr})` : ''}: the owner merges it`,
-  'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' again after one repair unit' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
+  'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' and the closing ended without a landing' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
 export function loopContinuation(facts = {}) {
   const { reason = null, running = false, remainingMs = 0, remainingUnits = 0, deadline = null, pendingRepairTasks = [], rerunTasks = [], blocking = [] } = facts
   const stop = facts.stopReason ?? reason, roomMs = facts.roomMs ?? remainingMs

@@ -451,6 +451,14 @@ test('the fixed candidate lives outside .git and is prepared (ARCH prepare) befo
   assert.match(result.gate.path, /\.gusta-worktrees/); assert.doesNotMatch(result.gate.path, /[\\/]\.git[\\/]/)
 })
 
+// A closing that ended without a landing: the gate is free, land is where it was and the work is merged.
+async function freed(root, result, ended) {
+  const { gate, history } = (await (await sessionStore(root)).read()).state
+  assert.deepEqual([result.ended, result.released, gate, history[0].token, history[0].phase, history[0].reason], [ended, true, null, result.gate.token, 'abandoned', `closing-${ended}`])
+  assert.deepEqual([await git(root, 'rev-parse', 'delivery'), await git(root, 'rev-parse', 'delivery-next')], [result.gate.base, result.gate.closing.tip])
+  assert.match(result.nextAction, /Nothing landed.*stays on delivery-next/)
+}
+
 test('a candidate that cannot be prepared fails as the environment, with no check run against it', async (t) => {
   const { root } = await project(t)
   const counter = path.join(root, '..', 'batch-runs')
@@ -462,6 +470,7 @@ test('a candidate that cannot be prepared fails as the environment, with no chec
   assert.equal(failed.reason, 'integration-failed')
   assert.deepEqual([failed.gate.checks[0].command, failed.gate.checks[0].environment, failed.gate.checks.length], ['workspace prepare', true, 1])
   assert.match(failed.nextAction, /ARCH prepare.*not the implementation/)
+  await freed(root, failed, 'environment')
   await assert.rejects(readFile(counter), { code: 'ENOENT' })
 })
 
@@ -488,6 +497,7 @@ test('candidate preparation and every later gate command spend the original dead
     ['node --version', undefined, undefined], ['node --help', 'not-run', true],
   ])
   assert.match(result.nextAction, /time budget ended.*original deadline/)
+  await freed(root, result, 'no-time')
 })
 
 for (const stopped of ['cancelled', 'timedOut']) test(`preparation ${stopped} is reported without suggesting an environment repair`, async (t) => {
@@ -860,7 +870,7 @@ test('a participant command whose own script is missing on the candidate fails a
   const entry = failed.gate.checks.find((check) => check.command === 'node scripts/absent-check.mjs')
   assert.deepEqual([entry.environment, entry.missingTarget], [true, path.join(failed.gate.path, 'scripts/absent-check.mjs')])
   assert.match(failed.nextAction, /missing script\/package.*not the implementation/)
-  assert.match(failed.nextAction, new RegExp(`vibe integration abandon --token ${failed.gate.token}`))
+  await freed(root, failed, 'environment')
 })
 
 async function failedCohort(t) {
@@ -1107,4 +1117,35 @@ test('push false: the landing moves land on this device alone, the integration b
   assert.deepEqual([await git(root, 'rev-parse', 'delivery'), await onRemote('delivery'), await runs()], [landed.landed, published, 'B'])
   assert.deepEqual([await holds(root, landed.landed, planning), await holds(root, landed.landed, landed.gate.candidate)], [true, true])
   assert.deepEqual([await onRemote(NEXT), await shows(NEXT, 'spec/notes/next.md'), await git(session.root, 'rev-parse', 'HEAD')], [landed.landed, 'spec/notes/next.md', landed.landed])
+})
+
+for (const live of [true, false]) test(`work merged during the check ${live ? 'waits for the session that still works' : 'is closed by the same session when nobody works'}`, async (t) => {
+  const { root, runs, shows, onRemote } = await counted(await project(t))
+  const session = await opened(root, 'close002'); await commitIn(session.root, 'one.txt')
+  let late
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'close002' }, { check: async (options, command) => {
+    if (!late) {
+      late = await opened(root, 'later002'); await commitIn(late.root, 'two.txt')
+      assert.equal((await vibeIntegration({ targetRoot: late.root, tag: 'later002', step: 'merge' })).ok, true)
+      if (!live) await vibeIntegration({ targetRoot: late.root, tag: 'later002', step: 'close' })
+    }
+    return runVibeCheck(options, command)
+  } })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual([await shows('delivery', 'one.txt'), await shows('delivery', 'two.txt'), await runs()], ['one.txt', live ? null : 'two.txt', live ? 'B' : 'BB'])
+  assert.deepEqual([landed.landed, landed.earlierLandings?.length], [await onRemote('delivery'), live ? undefined : 1])
+  assert.equal((await (await sessionStore(root)).read()).state.gate, null)
+})
+
+test('another closing does not start when the time left is shorter than the last full check', async (t) => {
+  const { root, runs, shows } = await counted(await project(t))
+  const session = await opened(root, 'close003'); await commitIn(session.root, 'one.txt')
+  const landed = await finalizeIntegration({ targetRoot: session.root, tag: 'close003', timeoutMs: 600000 }, { check: async (options, command) => {
+    const late = await opened(root, 'later003'); await commitIn(late.root, 'two.txt')
+    await vibeIntegration({ targetRoot: late.root, tag: 'later003', step: 'merge' }); await vibeIntegration({ targetRoot: late.root, tag: 'later003', step: 'close' })
+    return { ...await runVibeCheck(options, command), ms: 700000 }
+  } })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual([await shows('delivery', 'two.txt'), await runs()], [null, 'B'])
+  assert.match(landed.nextAction, /does not fit another full check/)
 })
