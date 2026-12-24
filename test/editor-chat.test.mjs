@@ -617,6 +617,40 @@ test('Yammy uses project routing for scouts, workers and reviewers and limits wr
   assert.equal(JSON.parse((await scout()).stdout).slots[0].provider, 'codex')
 })
 
+test('a conversation in a worktree starts Yammy and its sessions by the project settings, and saves a policy there', async t => {
+  const setup = await project(t)
+  const { targetRoot: home, temporary, events } = setup
+  const { env, calls } = await fakeCoordinator(home, 'claude')
+  await fakeCoordinator(home, 'codex')
+  await installSkills({ targetRoot: home })
+  await writeFile(path.join(home, 'question'), 'check startup')
+  await vibeSettings({ root: home, set: ['agents=codex'] })
+  await commit(home)
+  const targetRoot = path.join(temporary, 'conversation')
+  await execute('git', ['-C', home, 'worktree', 'add', '-q', '-b', 'conversation', targetRoot])
+  // The branch keeps the older policy.
+  await vibeSettings({ root: home, set: ['agents=claude', 'yammy-level=design'] })
+  const before = await readFile(path.join(targetRoot, 'spec/SETTINGS.md'), 'utf8')
+  const session = await editorChat({ ...setup, targetRoot, project: home, env, provider: 'claude', access: 'bypass' })
+  t.after(() => session.dispose())
+  await session.receive({ type: 'send', text: '/gusta-yammy' })
+  assert.equal(events.at(-1).error, false, events.at(-1).text)
+  const [turn] = await calls()
+  assert.deepEqual([turn.agents, turn.project], [await stampOf(home), home])
+  assert.ok(turn.prompt.includes('in the project folder ' + home))
+
+  // What the coordinator runs in its own folder, with the variables of its turn.
+  const child = { ...env, GUSTA_YAMMY_AGENTS: turn.agents, GUSTA_YAMMY_ACCESS: turn.access, GUSTA_SETTINGS_PROJECT: turn.project }
+  const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, ...args, '--json'], { cwd: targetRoot, env: child })).stdout)
+  assert.equal((await run('work', 'scout', '--prompt-file', 'question', '--dry-run')).slots[0].provider, 'claude')
+  assert.equal((await run('config', 'get', 'yammy-level')).value, 'design')
+  await run('agents', 'policy', '--set', 'Use codex, then claude.', '--tools', 'codex,claude', '--switch', '70')
+  await session.receive({ type: 'setup', request: 1 })
+  const { policy } = events.at(-1).result
+  assert.deepEqual([policy.text, policy.tools, policy.switchAt, policy.source], ['Use codex, then claude.', ['codex', 'claude'], 70, 'route'])
+  assert.equal(await readFile(path.join(targetRoot, 'spec/SETTINGS.md'), 'utf8'), before)
+})
+
 test('Yammy requires explicit write access, an installed skill and no pending approval', async t => {
   const setup = await project(t)
   const { targetRoot, events } = setup
@@ -1554,6 +1588,31 @@ test('a whole client gets the newest page of whole turns and where the earlier o
   const [, last] = await open(true)
   assert.deepEqual(last.messages.map(message => message.text.length), ['question'.length, bytes * 2])
   assert.equal(last.more, true)
+})
+
+test('a message sent while a proposal is open waits for the decision, then is delivered and saved', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(setup.temporary, 'claude')
+  const group = await runningPlan(t, setup, 'sample')
+  const session = await editorChat({ ...setup, env, provider: 'claude', conversation: 'new', whole: true })
+  t.after(() => session.dispose())
+  const { conversation } = events.find(event => event.type === 'ready')
+  const send = (text, fields) => session.receive({ type: 'send', text, ...fields })
+  await send('/stop sample')
+  const { approval } = events.at(-1), from = events.length
+  await send('first')
+  await send('second')
+  await send('look', { images: 1 })
+  assert.deepEqual(events.slice(from).map(event => event.type), ['waiting', 'waiting', 'notice'])
+  assert.match(events.at(-1).text, /Decide on the proposal first/)
+  await assert.rejects(calls(), { code: 'ENOENT' })
+  await session.receive({ type: 'decision', id: approval.id, approve: true })
+  assert.deepEqual(events.findLast(event => event.completed).completed, { action: 'stop', work: 'sample' })
+  assert.equal(events.filter(event => event.delivered).length, 2)
+  assert.equal((await calls()).length, 1)
+  assert.deepEqual((await turnsOf(root, conversation)).map(turn => turn.request), ['first\n\nsecond'])
+  await stopped(group)
 })
 
 test('a failed or stopped turn is saved for a whole client with its message and how it ended', async t => {

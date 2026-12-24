@@ -16,8 +16,9 @@ export const secretHint = (names) => `Toolkit secrets are in this session's envi
 
 // A check for text that crosses to or from an agent outside the host's own logs: a held kit secret,
 // a provider key from the environment or a private key block stops the step.
-export async function agentGuard(root, env = process.env) {
-  const secrets = await heldSecrets(root, { env })
+// `roots`: a folder, or all folders a step belongs to. A branch can lack a kit that its project has.
+export async function agentGuard(roots, env = process.env) {
+  const secrets = (await Promise.all([...new Set([roots].flat())].map(root => heldSecrets(root, { env })))).flat()
   for (const id of ['GOOGLE_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']) {
     if (env[id]?.trim()) secrets.push({ id, value: env[id].trim() })
   }

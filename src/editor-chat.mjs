@@ -160,9 +160,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
         current.unreadable = undefined
         return run === current && shown() !== before
       }
-      summary = await yammy.runSummary({ root, tag, works, env })
+      summary = await yammy.runSummary({ root, project: home, tag, works, env })
     } catch (error) {
-      current.unreadable = { reason: await failureReason(error, { root, env }) || t('Unknown error', '알 수 없는 오류') }
+      current.unreadable = { reason: await failureReason(error, { root, project: home, env }) || t('Unknown error', '알 수 없는 오류') }
       return run === current && shown() !== before
     }
     if (run !== current) return false
@@ -183,7 +183,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       await yammy.stopRun({ root, tag, works })
       current.stopFailed = false
     } catch (error) {
-      const reason = await failureReason(error, { root, env })
+      const reason = await failureReason(error, { root, project: home, env })
       current.stopFailed = true
       current.stopReason = reason
       send({ type: 'notice', text: reason ? t(`Could not stop the Yammy run: ${reason}`, `Yammy 실행을 중단하지 못했습니다: ${reason}`)
@@ -314,6 +314,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   const unread = () => sent.filter(entry => !entry.read)
   function take(message) {
     const refuse = text => send({ type: 'notice', text })
+    if (message.images && !active && chat.pending) return refuse(t('Images cannot wait. Decide on the proposal first.', '이미지는 대기할 수 없습니다. 제안을 먼저 결정하세요.'))
     if (message.images) return refuse(t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
     const text = typedText(message.text)
     if (!text) return
@@ -390,8 +391,10 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     const images = message.type === 'send' ? staged : []
     staged = []
     if (disposed) return
-    // A message sent before the waiting ones are delivered keeps its place behind them.
-    if (message.type === 'send' && typeof message.text === 'string' && (active || waiting.length && !message.text.trim().startsWith('/'))) return take(message)
+    // An open proposal keeps a message waiting, and one sent before the waiting ones are delivered keeps its place
+    // behind them (ARCH-13). A command runs or is refused at once.
+    if (message.type === 'send' && typeof message.text === 'string' &&
+      (active || (chat.pending || waiting.length) && !message.text.trim().startsWith('/'))) return take(message)
     if (active) return
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })

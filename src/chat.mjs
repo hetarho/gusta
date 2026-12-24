@@ -72,7 +72,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   }
   async function ask(request, shared, signal, yammy = false, images = [], running) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
-    const guard = await agentGuard(root, env)
+    const guard = await agentGuard([project, root], env)
     guard(request)
     guard(clean(request))
     if (shared) guard(shared)
@@ -175,7 +175,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
       pending = undefined
       return message
     }
-    const options = { root, env, signal, language: t('en', 'ko') }
+    const options = { root, project, env, signal, language: t('en', 'ko') }
     if (input === '/approve') {
       if (!pending) fail(t('No proposal to approve.', '승인할 제안이 없습니다.'))
       const { intent, preview, binding, language: reviewed } = pending

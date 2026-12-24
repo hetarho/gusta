@@ -5,10 +5,12 @@ import test from 'node:test'
 import { createChat } from '../src/chat.mjs'
 import { terminalSession } from '../src/orchestrator.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { renderIntake } from '../src/toolkit-doc.mjs'
+import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { workStatus, startWork } from '../src/work-groups.mjs'
-import { fixture, commit, checkFile } from './helpers/work-fixture.mjs'
+import { fixture, commit, checkFile, execute } from './helpers/work-fixture.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 
 // A coordinator session that answers from a script and records what it was sent.
@@ -24,6 +26,28 @@ async function settings(root, provider) {
   await vibeSettings({ root, set: ['orchestrator=' + provider, 'session-push=false', 'coord-push=false'] })
   await commit(root)
 }
+
+test('a kit secret of the project or of the worktree never reaches the coordinator or the saved chat', async t => {
+  const { root: project, temporary } = await fixture(t)
+  const root = path.join(temporary, 'conversation')
+  await execute('git', ['-C', project, 'worktree', 'add', '-q', '-b', 'conversation', root])
+  const env = { ...process.env, GUSTA_SECRETS_HOME: path.join(temporary, 'secrets') }
+  const values = { 'project-kit': 'project-value-0123456789', 'branch-kit': 'branch-value-0123456789' }
+  for (const [folder, name, variable] of [[project, 'project-kit', 'PROJECT_KEY'], [root, 'branch-kit', 'BRANCH_KEY']]) {
+    await mkdir(path.join(folder, 'spec/kits', name), { recursive: true })
+    await writeFile(path.join(folder, 'spec/kits', name, 'INTAKE.md'), renderIntake({ name, version: '1.0.0', answers: [],
+      secrets: [{ id: 'api', env: variable, state: 'provided', spendCap: null }] }))
+    await writeKitSecrets(folder, name, { [variable]: values[name] }, { env })
+  }
+  for (const value of Object.values(values)) {
+    const coordinator = scripted(['the value is ' + value])
+    const chat = createChat({ root, project, env, provider: 'claude', coordinator, conversation: { context: async () => ({ history: [] }) } })
+    await assert.rejects(chat.turn('use ' + value), /비밀 값/)
+    assert.deepEqual([coordinator.requests, chat.unanswered], [[], undefined])
+    await assert.rejects(chat.turn('question'), /비밀 값/)
+    assert.deepEqual([coordinator.requests.length, chat.history], [1, undefined])
+  }
+})
 
 test('/config reads settings locally without asking the coordinator or applying a change', async t => {
   const { root } = await fixture(t)
