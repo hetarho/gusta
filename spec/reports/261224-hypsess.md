@@ -37,6 +37,7 @@ gusta-kind: report
 - task T259: completed · claude[default]/opus@medium (f0423449269f)
 - task T260: completed · claude[default]/sonnet@high (8f461ba3f0db)
 - task T261: completed · claude[default]/opus@high (a33bc831fddd)
+- task T331: completed · claude[default]/opus@high (c0c2c26ba8d8)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -356,6 +357,8 @@ gusta-kind: report
 - review T259 (unit 5): approved by claude[default]/sonnet@max, 1 findings
 - review T260 (unit 6): approved by claude[default]/sonnet@high, 4 findings
 - review T261 (unit 7): changes_requested by claude[default]/opus@high, 2 findings → T330
+- phase gate 2 11c6f264: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-50db7ffc-bcde-44dd-bff3-4f20ccc83f0b.log)
+- review T331 (unit 8): approved by claude[default]/opus@high
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
