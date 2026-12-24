@@ -665,11 +665,11 @@
       "branch": "gusta-session-start-hypsess-731b15a1",
       "head": "f23a696c21b9f25ca2bcb0bd59a26f7311ae98e3",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T19:44:07.281Z",
+      "status": "paused",
+      "at": "2026-12-24T19:44:08.959Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "resumes with a Claude reviewer after nowait and codexrev land",
+      "reason": "session-ended",
       "landed": "b2c37aef842ae3b3f083ae2e3c125a053aab102d"
     },
     "1235eeb5365b244243db4505": {
