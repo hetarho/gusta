@@ -678,6 +678,27 @@ test('a new conversation keeps what is always allowed', async t => {
   assert.deepEqual([(await rights.list(id)).always, readFileSync(file, 'utf8')], [['containers'], stored])
 })
 
+test('a new conversation from a trusted device ends the external mark, one from an external session sets it', async t => {
+  const { id, context, rooms, emit } = setup(t)
+  const calls = []
+  context.services.rights = { markExternal: project => calls.push(['mark', project]), clearExternal: project => calls.push(['clear', project]) }
+  await rooms.newConversation(id, { external: true })
+  assert.deepEqual(calls.splice(0), [['mark', id]])
+  await startOver(context, rooms, id)
+  assert.deepEqual(calls.splice(0), [['clear', id]])
+  // A refused one changes nothing.
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await assert.rejects(startOver(context, rooms, id), { statusCode: 409 })
+  await assert.rejects(rooms.newConversation(id, { external: true }), { statusCode: 409 })
+  assert.deepEqual(calls, [])
+  // Without the mark stored, the external session gets no new conversation.
+  emit({ type: 'answer', text: 'done' })
+  const before = chosen(context, id)
+  context.services.rights.markExternal = () => { throw new Error('full') }
+  await assert.rejects(rooms.newConversation(id, { external: true }), /full/)
+  assert.equal(chosen(context, id), before)
+})
+
 test('a room that cannot open starts a new conversation', async t => {
   let fail = true
   const { id, context, rooms, frames, log } = setup(t, { onOpen: () => { if (fail) throw new Error('no start') } })

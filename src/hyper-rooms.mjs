@@ -348,7 +348,8 @@ export function create(context) {
       return view(room)
     },
     // Puts the room on a new, empty conversation. The earlier one stays in the store (HYPER-27).
-    async newConversation(id) {
+    // One that a trusted device starts ends the room's external mark. One from an external session sets it (HYPER-33).
+    async newConversation(id, { external = false } = {}) {
       const room = await roomOf(id)
       let session
       do {
@@ -362,6 +363,8 @@ export function create(context) {
         const now = view(room), t = translator(await readUiLanguage())
         throw refuse(409, t('The room is working. Start a new conversation when it is done.', '작업방이 작업 중입니다. 작업이 끝난 뒤 새 대화를 시작하세요.'), now)
       }
+      // Marked before the change and cleared after it, so a failure in between leaves the mark on.
+      if (external) context.services.rights?.markExternal(id)
       if (session) session.replaced = true
       drop(room)
       Object.assign(room, { stopped: false, status: '' })
@@ -369,6 +372,7 @@ export function create(context) {
       // The frames an opening engine sends first. The next message opens it.
       for (const frame of [room.ready, { type: 'history', messages: [] }]) journal.append(`room:${id}`, 'frame', frame)
       settle(room)
+      if (!external) context.services.rights?.clearExternal(id)
     },
     // The room's engine went on with another account of its tool.
     routed(id, account) {

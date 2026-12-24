@@ -62,8 +62,10 @@ async function setup(t, fs = memoryFs()) {
   t.after(async () => { rooms.dispose(); await posted.dispose() })
   const rights = context.services.rights = await create(context)
   t.after(() => rights.dispose())
-  const events = project => context.journal.since(0, [`room:${project}`]).filter(({ kind }) => kind === 'rights').map(({ data }) => data)
-  return { fs, context, rooms, rights, events, notices: async () => (await posted.list()).map(({ data }) => data) }
+  const sent = project => context.journal.since(0, [`room:${project}`]).filter(({ kind }) => kind === 'rights').map(({ data }) => data)
+  // The requests of the events, without the room's external mark.
+  const events = project => sent(project).filter(({ id }) => id).map(({ external, ...request }) => request)
+  return { fs, context, rooms, rights, events, sent, notices: async () => (await posted.list()).map(({ data }) => data) }
 }
 
 test('a request is stored, shown in the room, noticed once and waits for the owner', async t => {
@@ -72,7 +74,7 @@ test('a request is stored, shown in the room, noticed once and waits for the own
   const request = await rights.request({ project: 'a', kind: 'containers', reason })
   assert.deepEqual(request, { id: request.id, project: 'a', kind: 'containers', reason, at: '2026-01-01T00:00:01.000Z', state: 'waiting', answer: null, words: null, result: null })
   assert.deepEqual(events('a'), [request])
-  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null })
+  assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null, external: [] })
   assert.equal(rooms.state('a'), 'question')
   assert.equal(rooms.state('b'), 'idle')
   assert.deepEqual(await notices(), [{ project: { id: 'a', name: 'app-a' }, kind: 'rights', summary: 'containers: Tests need Postgres 16.', links: { room: '/rooms/a' }, at: 'now' }])
@@ -138,6 +140,58 @@ test('an always-allowed kind passes for its own project until the owner withdraw
   assert.equal((await ask('a')).state, 'waiting')
   await rights.withdraw('a', 'containers')
   await assert.rejects(rights.withdraw('a', 'root'), { statusCode: 400 })
+})
+
+test('a room marked external waits for the owner every time, and only there', async t => {
+  const { fs, rooms, rights, sent, notices } = await setup(t)
+  const ask = (project, kind = 'containers') => rights.request({ project, kind, reason: 'why' })
+  for (const project of ['a', 'b']) await rights.answer(project, (await ask(project)).id, { answer: 'always' })
+  assert.deepEqual([rights.isExternal('a'), rights.list('a').external], [false, false])
+  rights.markExternal('a')
+  rights.markExternal('a')
+  assert.deepEqual([rights.isExternal('a'), rights.list('a').external, rights.list('b').external], [true, true, false])
+
+  const before = (await notices()).length
+  const waiting = await ask('a')
+  assert.equal(waiting.state, 'waiting')
+  assert.equal(rooms.state('a'), 'question')
+  assert.equal((await notices()).length, before + 1)
+  assert.equal((await ask('b')).state, 'allowed')
+  assert.equal(rooms.state('b'), 'idle')
+
+  // An always given meanwhile is recorded and does not count yet.
+  await rights.answer('a', waiting.id, { answer: 'always' })
+  await rights.answer('a', (await ask('a', 'other')).id, { answer: 'always' })
+  assert.deepEqual(rights.list('a').always, ['containers', 'other'])
+  assert.equal((await ask('a', 'other')).state, 'waiting')
+
+  // The room's conversation outlives a replaced folder, so the mark does too.
+  fs.folders.set('/srv/a', 2n)
+  await rights.answer('a', (await ask('a')).id, { answer: 'always' })
+  assert.equal((await ask('a')).state, 'waiting')
+
+  rights.clearExternal('a')
+  rights.clearExternal('a')
+  assert.equal((await ask('a')).state, 'allowed')
+  // Each change of the mark is one event, and each event of a request carries it.
+  assert.deepEqual(sent('a').filter(({ id }) => !id), [{ project: 'a', external: true }, { project: 'a', external: false }])
+  assert.deepEqual([sent('a')[0].external, sent('a').find(({ id }) => id === waiting.id).external, sent('a').at(-1).external], [false, true, false])
+  assert.ok(sent('b').every(({ external }) => external === false))
+})
+
+test('the external mark survives a restart, and an older state file has none', async t => {
+  const first = await setup(t)
+  await first.rights.answer('a', (await first.rights.request({ project: 'a', kind: 'containers', reason: 'why' })).id, { answer: 'always' })
+  first.rights.markExternal('a')
+  const again = await setup(t, first.fs)
+  assert.equal(again.rights.isExternal('a'), true)
+  assert.equal((await again.rights.request({ project: 'a', kind: 'containers', reason: 'why' })).state, 'waiting')
+
+  const { external, ...older } = JSON.parse(first.fs.files.get(FILE).text)
+  assert.deepEqual(external, ['a'])
+  first.fs.files.set(FILE, { text: JSON.stringify(older) })
+  const { rights } = await setup(t, first.fs)
+  assert.deepEqual([rights.isExternal('a'), rights.list('a').always], [false, ['containers']])
 })
 
 test('waiting requests and the always-allowed lists survive a restart in a file of the owner only', async t => {
@@ -723,13 +777,18 @@ test('removing a project ends its grants and open requests, and no other project
   await rights.answer('b', (await ask('b', 'containers')).id, { answer: 'always' })
   const waiting = await ask('a', 'other')
   const ended = rights.settled(waiting.id)
+  for (const project of ['a', 'b']) rights.markExternal(project)
   await rooms.close('a')
-  assert.deepEqual(rights.list('a'), { requests: [], always: [] })
+  assert.deepEqual(rights.list('a'), { requests: [], always: [], external: false })
   assert.deepEqual([(await ended).state, (await ended).result], ['failed', 'The project was removed.'])
   assert.deepEqual(events('a').at(-1), await ended)
   assert.equal(rooms.state('a'), 'idle')
   const stored = JSON.parse(fs.files.get(FILE).text)
-  assert.deepEqual([Object.keys(stored.always), Object.keys(stored.folders), stored.requests.map(({ project }) => project), stored.queue.length], [['b'], ['b'], ['b'], 1])
+  assert.deepEqual([Object.keys(stored.always), Object.keys(stored.folders), stored.requests.map(({ project }) => project), stored.queue.length, stored.external], [['b'], ['b'], ['b'], 1, ['b']])
+  // A mark is dropped also when it is all the project has.
+  rights.markExternal('a')
+  await rooms.close('a')
+  assert.equal(rights.isExternal('a'), false)
   await assert.rejects(rights.answer('a', waiting.id, { answer: 'once' }), { statusCode: 404 })
   // Added again at the same path, it asks the owner anew.
   assert.equal((await ask('a', 'containers')).state, 'waiting')
@@ -742,7 +801,7 @@ test('a new folder at the same path gets no grant and no request of the old one'
   const waiting = await ask('other')
   fs.folders.set('/srv/a', 2n)
   await assert.rejects(rights.answer('a', waiting.id, { answer: 'once' }), { statusCode: 404 })
-  assert.deepEqual([rights.list('a'), rooms.state('a')], [{ requests: [], always: [] }, 'idle'])
+  assert.deepEqual([rights.list('a'), rooms.state('a')], [{ requests: [], always: [], external: false }, 'idle'])
   await rights.answer('a', (await ask('containers')).id, { answer: 'always' })
   fs.folders.set('/srv/a', 3n)
   assert.equal((await ask('containers')).state, 'waiting')
