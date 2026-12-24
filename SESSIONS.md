@@ -256,6 +256,7 @@ gusta-kind: sessions
 - 261224 suggest T198: Proposal pending state needs hyper/src/chat/Chat.tsx in T198 touches: its decide callback discards the postFrame result needed to restore buttons on refusal. Expand the task scope before implementing this acceptance.
 - 261224 decided T198: Expand T198 touches to Chat.tsx so proposal decisions retain postFrame failure results; alternative leaving recovery for later would leave the assigned acceptance incomplete.
 - 261224 decided T218: T218: 코드가 아직 land에 없는 태스크의 완료 커밋을 plan-push할 때 거절할지, 완료만 빼고 올릴지 → 완료만 빼고 올린다(leftOpen으로 알림). 대안: 커밋 전체 거절. 이유: ARCH-28이 land에서 열린 채로 둔다고 정했고, 같은 커밋의 새 기획은 막지 않는다.
+- 261224 suggest T199: T199 sign-in start is implemented in hyper/src/screens/Accounts.tsx, outside its touches; extend task scope before implementing that control and its row state.
 
 ## unlanded
 | id | tag | branch | commit | at |
