@@ -126,6 +126,10 @@ gusta work scout --prompt-file question.md --providers claude,codex --parallel 2
 gusta work scout --prompt-file question.md --providers claude,codex --parallel 2
 ```
 
+`--difficulty hard`는 모듈을 가로지르는 설계 판단이 필요하거나 앞선 탐색 답이 부족할 때 붙인다. `--dry-run`은 슬롯마다 도구·모델·에포트를 보인다.
+
+실패하거나 `summary`가 빈 탐색은 그 조합을 피해 남은 `--timeout-ms` 안에서 한 번 더 돈다. 사용량·속도 한도로 실패했으면 그 한도를 기록하고 한도 밖의 다음 계정·도구로 돈다. 결과의 `earlier`가 답하지 못한 조합과 오류이고, 둘째도 실패하면 두 오류를 함께 보고한다. 중단됐거나 시간이 끝났거나 도구·모델을 지정한 탐색(`--providers`에 적은 도구 포함)은 다시 돌리지 않는다.
+
 `--providers`는 순서대로 번호를 부여한다. 같은 도구를 반복할 수 있다. 최대 동시 실행 수는 `--parallel`(기본 3, 최대 8)로 제한한다. 각 세션이 독립적으로 탐색하며 결과는 입력 순서로 모은다. 실패한 슬롯이 있으면 성공한 제안을 함께 반환하고 종료 코드 1을 낸다. 단일 `--provider`의 기존 응답 형식은 유지한다.
 
 ### 작업 묶음 실행
@@ -377,7 +381,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | 비교 변형·scaffold(`vibe ab run`) | 균형 | high |
 | loop 단위, 맞출 워커 능력이 없는 리뷰어 | 균형보다 한 계열 위(순위 3) | high |
 
-- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다.
+- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 다른 값은 거절합니다.
 - 그 도구에 정확한 조합이 없으면 score가 가장 가까운 조합입니다. 같으면 같은 계열, 그다음 싼 쪽입니다.
 - 그 도구를 쓸 수 없으면 다른 도구의 같은 난이도 조합, 그다음 score가 가까운 조합 순서입니다.
 - `--provider`만 주면 그 도구에서 난이도에 맞는 모델을 고릅니다. `--model`만 주면 그 모델에 난이도의 에포트를 맞춥니다.

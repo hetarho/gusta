@@ -52,7 +52,7 @@ async function stageImages(images) {
     throw error
   }
 }
-const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
+const routing = cli => `Use the bundled GUSTA CLI (node ${JSON.stringify(cli)}) for all GUSTA commands. Delegate scouting that needs more than a few source files via work scout. Delegate implementation and independent review via the loop or work run the routed skill names, with --review all on vibe loop or work start. Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing. Add work scout --difficulty hard only when the question needs a design judgement across modules or an earlier scout's answer was not good enough. Never launch subagents directly. When you started sessions, name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known. ${settingRule} If blocked, report the reason.`
 const editSettings = cli => `${settingRule} Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, name Bypass access for the change.`
 
 // A room under the hyper orchestrator (GUSTA_HYPER) can put a branch on a public address.

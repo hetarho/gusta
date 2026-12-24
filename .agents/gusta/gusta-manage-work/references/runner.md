@@ -54,9 +54,10 @@ gusta work run --work feature --providers codex,claude --verify '<단위 통합>
 ## 읽기 전용 탐색: work scout
 
 탐색 한 건은 묶음 없이 `summary`·`proposals[]`와 토큰 사용량을 받는다.
+모듈을 가로지르는 설계 판단이 필요하거나 앞선 탐색 답이 부족했으면 `--difficulty hard`를 붙인다.
 
 ```bash
-gusta work scout --prompt-file <filled scout prompt> --json   # 도구는 agents 정책의 해석(agents-route)에서 CLI가 배정
+gusta work scout --prompt-file <filled scout prompt> --json
 ```
 
 ## Orca 또는 다른 coordinator

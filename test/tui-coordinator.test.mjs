@@ -46,6 +46,7 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   const named = /name each in your answer: loop, scout, worker or reviewer, its task or question, and its tool and model once known\./
   const [bypass] = await conversation(t)
   assert.match(bypass.prompt, /Delegate scouting .* via work scout\. Delegate implementation and independent review via the loop or work run .*Never launch subagents directly\./)
+  assert.match(bypass.prompt, /work scout --difficulty hard only when the question needs a design judgement across modules or an earlier scout's answer was not good enough\./)
   assert.match(bypass.prompt, named)
   assert.match(bypass.prompt, /One work scout at a time needs no go-ahead\. Before starting more scouts, implementation or review agents, .*wait for the user's go-ahead/)
   const [edits] = await conversation(t, { access: 'acceptEdits' })
