@@ -380,6 +380,7 @@ gusta-kind: sessions
 - 261224 suggest T336: Two tests fail on 6ccc9610 before T336 and will fail the final gate on this host: test/hyper-notices.test.mjs (rejected sign-in posts a sign-in notice that names the tool) and test/hyper-rooms.test.mjs (real engine of the chosen tool continues from the saved history: claude is called three times instead of once). They need a fix task.
 - 261224 decided T328: T328: App.tsx 배선과 Report 탭을 누르던 기존 스펙이 touches에 없었다 → touches에 App.tsx·features/progress/reads.ts·해당 스펙 7개를 더했다 (alt: 후속 태스크로 분리). 이유: 그대로 두면 새 화면이 연결되지 않고 hyper 검사가 실패한다
 - 261224 suggest HYPER-32: T328로 진행 화면이 생겼다. docs/hyper-setup.md 외부 접속의 영문·국문 문장에 진행(Progress)을 더하는 작업이 남았다 (T265 결정, T328 touches 밖)
+- 261224 decided T338: T338: 외부 리스너 테스트의 허용 목록이 touches 밖인데 고칠까? → theme 한 이름만 더했다. 테마 모듈은 SERVICES가 아닌 prod 전용 PROD_SERVICES에 둬 src/hyper-dev.mjs를 건드리지 않았다 (대안: SERVICES와 DEV_SERVICES에 등록). 이유: 외부 세션이 테마를 읽는 완료기준이 그 목록을 바꾼다
 
 ## unlanded
 | id | tag | branch | commit | at |
