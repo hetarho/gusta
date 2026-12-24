@@ -242,6 +242,7 @@ gusta-kind: sessions
 | T190 | hyui | gusta-session-start-hyui-997f0843 | 8f8b2265d0b4 | 2026-12-24T06:13Z |
 
 ## log
+- 261224 gusta-update-ssot HYPER ARCH start
 - 261224 T190 done
 - 261224 gusta-create-task ARCH start
 - 261224 gusta-update-ssot ARCH r24: ARCH-26+ ARCH-27+ ARCH-28+ planning lands during a final check, later sessions are not waited for, done tasks stay done
@@ -261,4 +262,3 @@ gusta-kind: sessions
 - 261224 SITE r3: SITE-6✎ SITE-11+ SITE-12+ (implemented in 725366b0, no task)
 - 261224 design site: room 2 is a choice among real works (three lakes, three jars); no person in any room (725366b0)
 - 261224 fix release: deploy only the VPS guide and website, keeping the current npm version
-- 261224 release: prepare 0.25.6 for the fresh VPS guide and site
