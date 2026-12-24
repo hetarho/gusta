@@ -42,7 +42,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T315 | Fix review findings of T256 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -57,4 +56,3 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T201 T205
-- gusta-implement-task T315
