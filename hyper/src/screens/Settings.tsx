@@ -3,6 +3,7 @@ import type { Answer } from '../api/accounts';
 import type { PairCode } from '../app/store';
 import { DomainSection, type DomainProps } from '../features/domain/DomainSection';
 import { Countdown, ExternalSection, type ExternalProps } from '../features/external/ExternalSection';
+import { PushSection, type PushProps } from '../features/push/PushSection';
 import { t, type Language } from '../i18n/strings';
 
 // Each language is offered under its own name.
@@ -44,8 +45,10 @@ function PairDevice({ lang, online, pairCode }: PairProps) {
   );
 }
 
-export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external }: PairProps & {
+export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications }: PairProps & {
   secure: boolean; setLanguage: (lang: Language) => void; domain: DomainProps; external: ExternalProps;
+  /** Absent on the external page. */
+  notifications?: PushProps;
 }) {
   return (
     <div className="chat-scroll">
@@ -59,6 +62,7 @@ export function Settings({ lang, secure, setLanguage, online, pairCode, domain, 
           ))}
         </div>
       </section>
+      {notifications && <PushSection lang={lang} secure={secure} online={online} {...notifications} />}
       <PairDevice lang={lang} online={online} pairCode={pairCode} />
       <DomainSection lang={lang} online={online} {...domain} />
       <ExternalSection lang={lang} online={online} {...external} />

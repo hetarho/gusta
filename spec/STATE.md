@@ -41,10 +41,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
-| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
-| T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
-| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
 | T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
 | T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
 | T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
@@ -85,6 +81,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T190
+- gusta-implement-task T184
 - gusta-implement-task T189
 - gusta-implement-task T201
 - gusta-implement-task T207

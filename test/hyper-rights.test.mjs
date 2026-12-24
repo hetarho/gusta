@@ -77,7 +77,7 @@ test('a request is stored, shown in the room, noticed once and waits for the own
   assert.deepEqual(JSON.parse(fs.files.get(FILE).text), { always: {}, folders: { a: '1:0' }, requests: [request], untold: [], queue: [], given: null, external: [] })
   assert.equal(rooms.state('a'), 'question')
   assert.equal(rooms.state('b'), 'idle')
-  assert.deepEqual(await notices(), [{ project: { id: 'a', name: 'app-a' }, kind: 'rights', summary: 'containers: Tests need Postgres 16.', links: { room: '/rooms/a' }, at: 'now' }])
+  assert.deepEqual(await notices(), [{ project: { id: 'a', name: 'app-a' }, kind: 'rights', summary: 'containers: Tests need Postgres 16.', links: { room: '/rooms/a' }, at: 'now', alert: 'rights' }])
 })
 
 test('an unknown kind and a missing or long reason are refused and leave nothing behind', async t => {

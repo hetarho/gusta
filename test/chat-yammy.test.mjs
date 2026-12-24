@@ -6,7 +6,7 @@ import { runState, stopRun, runSummary } from '../src/chat-yammy.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
-import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { fixture, git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
 const deadline = '2030-01-02T03:04:05.000Z'
 const run = fields => ({ tag: 'run01', item: 3, saved: false, closed: false, deadline, root: '/private/candidate', source: '/private/checkout',
@@ -123,4 +123,26 @@ test('the real CLI records say when a run works, stop it and keep its saved cand
   const summary = await runSummary(query)
   assert.deepEqual([summary.choice, summary.saved.map(item => item.title), summary.held], ['yammy:run01', ['Faster start'], [{ item: 2 }]])
   await stopRun(query)
+})
+
+test('Stop in a process no command prepared commits the pending edits as GUSTA where Git has no author (ARCH-25)', async t => {
+  const { root, temporary } = await fixture(t, 0)
+  await vibeSettings({ targetRoot: root, set: ['land=main', 'agents=codex', 'version=off', 'yammy-hours=1', 'yammy-level=design'] })
+  await git(root, 'add', '.')
+  await git(root, 'commit', '-qm', 'settings')
+  const opened = await vibeYammy({ targetRoot: root, tag: 'run01', step: 'open' }, { env: {} })
+  await writeFile(path.join(opened.targetRoot, 'unfinished.txt'), 'half')
+  // The server's process of the project user: its environment names no author and its Git has none.
+  const before = { ...process.env }
+  t.after(() => { for (const name of Object.keys(process.env)) delete process.env[name]; Object.assign(process.env, before) })
+  const env = await withoutAuthor(root, path.join(temporary, 'home'))
+  for (const name of Object.keys(process.env)) delete process.env[name]
+  Object.assign(process.env, env, { XDG_CONFIG_HOME: path.join(temporary, 'config') })
+
+  await stopRun({ root, tag: 'run01' })
+  const GUSTA = 'GUSTA <noreply@gusta.haeram.me>'
+  assert.equal(await git(root, 'log', '-1', '--format=%s|%an <%ae>|%cn <%ce>', 'yammy/run01/1'), `yammy run01/1: unfinished work|${GUSTA}|${GUSTA}`)
+  assert.equal(await git(opened.targetRoot, 'status', '--porcelain'), '')
+  assert.deepEqual((await runSummary({ root, tag: 'run01' })).held, [{ item: 1 }])
+  assert.doesNotMatch(await git(root, 'config', '--list', '--local'), /user\.(name|email)/)
 })

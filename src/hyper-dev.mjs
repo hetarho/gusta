@@ -28,6 +28,7 @@ export const DEV_SERVICES = {
   projects: 'prod owns project state and mutations',
   rooms: 'prod owns the room engines and history',
   notices: 'prod owns the notice writer',
+  push: 'prod owns subscriptions and sends notifications',
   lobby: 'prod owns the lobby engine',
   previews: 'prod owns preview processes and listener',
   accounts: 'prod owns account changes and sign-in processes',

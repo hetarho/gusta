@@ -5,6 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { readJSON } from './loop-control.mjs'
 import { activeLimits, limitTarget, limitTimes } from './provider-limits.mjs'
+import { identityEnvironment } from './git-identity.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
@@ -26,6 +27,8 @@ const cli = {
   yammy: async options => (await import('./vibe-yammy.mjs')).vibeYammy(options),
   work: async options => (await import('./work-runner.mjs')).workRun(options),
   guard: agentGuard,
+  // The hyper server calls these functions in a process of the project user that no command prepared (ARCH-25).
+  identity: async root => Object.assign(process.env, await identityEnvironment(root)),
 }
 
 // A CLI refusal about a work run means there is nothing of it to watch or stop on this machine.
@@ -59,7 +62,9 @@ export async function runState({ root, tag, works = [] }, deps = {}) {
 
 // Stops the work runs first, then closes the run. Saved candidates stay.
 export async function stopRun({ root, tag, works = [] }, deps = {}) {
-  const { record, yammy, work } = { ...cli, ...deps }
+  const { record, yammy, work, identity } = { ...cli, ...deps }
+  // Closing commits the candidate's pending edits and the run record.
+  await identity(root)
   for (const name of works) await work({ targetRoot: root, work: name, stop: true }).catch(absent)
   const run = await record({ root, tag })
   if (run && !run.closed) await yammy({ targetRoot: root, step: 'close', tag })

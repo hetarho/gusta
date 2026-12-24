@@ -8,6 +8,10 @@ import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, COORDINATORS, SHARED_CLIENTS, PROVIDERS, validChatModel } from './providers.mjs'
 import { readSetting } from './settings.mjs'
 import { inspectWorkspace } from './workspace.mjs'
+import { identityNotice, sessionIdentity } from './git-identity.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
+
+const identityNotify = async filled => process.stderr.write(`${identityNotice(filled, translator(await readUiLanguage()))}\n`)
 
 export function checkCoordinatorEnvironment(env) {
   if (env.GUSTA_ORCHESTRATOR || env.GUSTA_VIBE_UNIT || env.GUSTA_ROLE) {
@@ -29,7 +33,7 @@ export async function coordinatorSkill(root, provider, entry = 'gusta') {
 // Skill entry never calls this launcher. The terminal opens exactly one interactive
 // conversation, independent of task routing, with the user's own CLI permissions.
 export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model, coordinator, account }, deps = {}) {
-  const { env = process.env, launch = spawn } = deps
+  const { env = process.env, launch = spawn, notify = identityNotify } = deps
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const configured = await readSetting({ root }, 'orchestrator')
@@ -55,11 +59,13 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   if (embedded) return { root, orchestrator: provider, external: true }
   if (dryRun) return { schemaVersion: 1, dryRun: true, root, orchestrator: provider, entry, skill, model, modelRequests: 0 }
   const prompt = request ? `${entry} ${request}` : entry
+  // The command may have started outside this project, where nothing was filled in (ARCH-25).
+  const identity = await sessionIdentity(root, { env, notify })
   const exitCode = await new Promise((resolve, reject) => {
     const interactive = PROVIDERS[provider]?.interactive
     const args = [...accountArguments(provider, account), ...(client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...(interactive ? [interactive] : []), prompt])]
     const child = launch(provider, args, {
-      cwd: root, stdio: 'inherit', shell: false, env: { ...accountEnvironment(provider, account, env), GUSTA_ORCHESTRATOR: provider },
+      cwd: root, stdio: 'inherit', shell: false, env: { ...accountEnvironment(provider, account, env), ...identity, GUSTA_ORCHESTRATOR: provider },
     })
     child.once('error', (error) => reject(error.code === 'ENOENT'
       ? new SkillPackageError(`${provider} CLI를 찾을 수 없습니다. 설치와 PATH를 확인하세요.`) : error))

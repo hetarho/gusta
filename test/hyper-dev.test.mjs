@@ -129,6 +129,8 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
     assert.equal(response.statusCode, 409, name)
     assert.match(response.json().error, /view-only/, name)
   }
+  for (const name of ['push', 'subscribePush', 'unsubscribePush']) assert.ok(CONTRACT.routes[name] && !DEV_ROUTES[name], name)
+  await assert.rejects(readFile(path.join(hyperStateDir(f.env), 'push.json')), { code: 'ENOENT' })
   for (const url of ['/local/status', '/project/rights', '/api/unknown']) assert.equal((await call('GET', url, { headers: { cookie } })).statusCode, 409)
   assert.equal((await call('GET', '/api/rooms')).statusCode, 401)
   assert.equal((await call('GET', '/api/session', { headers: { host: 'other.example' } })).statusCode, 403)

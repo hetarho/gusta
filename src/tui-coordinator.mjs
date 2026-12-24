@@ -14,6 +14,7 @@ import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs
 import { chatActivity } from './chat-activity.mjs'
 import { withNote } from './chat-frames.mjs'
 import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
+import { identityEnvironment } from './git-identity.mjs'
 import { PROJECT_ENV } from './hyper-contract.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
@@ -223,7 +224,8 @@ export function cliCoordinator({ root, provider, model, account, access = 'plan'
     signal.throwIfAborted()
     const child = launched
       ? launch(launched.command, launched.args, { env: launched.env, ...stdio })
-      : launch(provider, [...accountArguments(provider, account), ...args], { cwd: root, env: { ...providerEnvironment(provider, outer, null, null, account), ...turn }, ...stdio })
+      // What Git lacks in this folder (ARCH-25), asked each turn: the command may have started outside the project.
+      : launch(provider, [...accountArguments(provider, account), ...args], { cwd: root, env: { ...providerEnvironment(provider, outer, null, null, account), ...await identityEnvironment(root, { env: outer }), ...turn }, ...stdio })
     let failure, answer = '', partial = '', activity, id, complete = false, denied = false
     const results = []
     const closed = new Promise(resolve => {
