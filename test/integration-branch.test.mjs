@@ -227,6 +227,10 @@ test('unfinished work is not merged: a task the session is doing, an open review
   await commit(root, 'spec/STATE.md', (await readFile(state, 'utf8')).replace('\n\n## next', '\n| T003 | fix | ARCH | - | todo |\n\n## next'))
   await commit(root, 'later.txt', 'later\n')
   assert.deepEqual(await held(), [false, 'held', 'review-repair', 'T003'])
+  // Planning alone publishes the repair task, not the work it repairs.
+  const file = `spec/tasks/T003.${reviewRepair('T001')}.md`
+  await commit(a, file, repair); await git(a, 'push', '-q', 'origin', 'main')
+  assert.deepEqual(await held(), [false, 'held', 'review-repair', 'T003'])
   await archiveTask(root, 'T003'); await commit(root, 'fixed.txt', 'fixed\n')
   // Out of repair rounds: the owner's open inbox line holds it.
   const inbox = await vibeInbox({ targetRoot: root, step: 'add', tag: 'aa', kind: 'parked', ref: ['T001'], text: `T001: ${REVIEW_REMAINS} 2 fix rounds (P2 a.js:1); decide how to proceed` })
@@ -242,6 +246,21 @@ test('unfinished work is not merged: a task the session is doing, an open review
   await store.register({ tag: 'aa', agentChecks: [{ ...look, status: 'pass', reason: '', observed: 'It shows', evidence: ['page.png'] }] })
   const done = await merge(session, 'aa')
   assert.deepEqual([done.ok, await tipOf(remote)], [true, await git(root, 'rev-parse', 'HEAD')], JSON.stringify(done))
+})
+
+test('what another session landed with an open review repair or open findings holds no other session', async (t) => {
+  const { a, b, remote } = await project(t)
+  const session = await open(b, 'bb')
+  // The final gate lands a run that ended before its repair, or that ran out of repair rounds.
+  await archiveTask(a, 'T001')
+  const repair = (await readFile(path.join(a, 'spec/tasks/T002.second.md'), 'utf8')).replace('# T002 example', '# T003 Fix')
+  await writeFile(path.join(a, `spec/tasks/T003.${reviewRepair('T001')}.md`), repair)
+  const landed = await commit(a, 'spec/STATE.md', (await readFile(path.join(a, 'spec/STATE.md'), 'utf8')).replace('\n\n## next', '\n| T003 | fix | ARCH | - | todo |\n\n## next'))
+  await git(a, 'push', '-q', 'origin', 'main')
+  await vibeInbox({ targetRoot: a, step: 'add', tag: 'aa', kind: 'parked', ref: ['T001'], text: `T001: ${REVIEW_REMAINS} 2 fix rounds (P2 a.js:1); decide how to proceed` })
+  await commit(session.root, 'own.txt', 'own\n')
+  const merged = await merge(session, 'bb')
+  assert.deepEqual([merged.ok, merged.held, await holds(remote, `refs/heads/${NAME}`, landed)], [true, undefined, true], JSON.stringify(merged))
 })
 
 test('a spec error of the session stops the merge, one the branch already has does not', async (t) => {

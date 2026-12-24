@@ -133,23 +133,28 @@ export async function outsideIntegration({ workspace, branches, branch, yammy })
 // device and a session outside a loop see the same hold.
 export const reviewRepair = (task) => `review-${task.toLowerCase()}`
 export const REVIEW_REMAINS = 'review findings remain after'
-const REPAIR_FILE = /^(T\d+)\.review-t\d+\.md$/
+const REPAIR_FILE = /^(T\d+)\.review-(t\d+)\.md$/
 
 // What on this branch is not finished, or null: a task the session is doing, an open repair of a review
-// or a review without one. What the tip already holds is not this session's to hold back.
+// or a review without one. What the tip or land already holds is not this session's to hold back: a final
+// gate lands a run that ended with an open repair, and every other session takes that in. Planning
+// alone publishes a repair without the work it repairs, so the reviewed task has to be archived there.
 // parked: the owner's open inbox entries ({ kind, refs, line }).
-export async function unfinishedWork(root, { head, tip, tag, parked = [] }, injected = {}) {
+export async function unfinishedWork(root, { head, tip, land = null, tag, parked = [] }, injected = {}) {
   const git = injected.git ?? runGit
   const files = async (commit, folder) => (await git(root, ['ls-tree', '--name-only', '-z', commit, `${folder}/`])).split('\0').filter(Boolean).map((file) => path.posix.basename(file))
   const rows = tableRows(sections(await git(root, ['show', `${head}:spec/STATE.md`], [128]) ?? '').get('tasks') ?? [])
   const doing = rows.find(([id, ...cells]) => TASK_ID.test(id ?? '') && cells.some((cell) => /^doing@/.test(cell) && cell.split('.')[1] === tag))
   if (doing) return { reason: 'task-open', task: doing[0] }
-  const [open, there] = await Promise.all([head, tip].map((commit) => files(commit, 'spec/tasks')))
-  const repair = open.find((name) => REPAIR_FILE.test(name) && !there.includes(name))
-  if (repair) return { reason: 'review-repair', task: repair.split('.')[0] }
-  const [done, merged] = await Promise.all([head, tip].map((commit) => files(commit, 'spec/tasks/done')))
   const has = (names, id) => names.some((name) => name.startsWith(`${id}.`))
-  const reviewed = parked.filter(({ kind, line }) => kind === 'parked' && line.includes(REVIEW_REMAINS)).flatMap(({ refs }) => refs).find((id) => has(done, id) && !has(merged, id))
+  const [own, ...shared] = await Promise.all([head, tip, land].filter(Boolean).map(async (commit) => ({ open: await files(commit, 'spec/tasks'), done: await files(commit, 'spec/tasks/done') })))
+  const repair = own.open.map((name) => name.match(REPAIR_FILE)).find((match) => {
+    if (!match) return false
+    const [name, , origin] = match, reviewed = origin.toUpperCase()
+    return !shared.some(({ open, done }) => open.includes(name) && (has(done, reviewed) || !has(own.done, reviewed)))
+  })
+  if (repair) return { reason: 'review-repair', task: repair[1] }
+  const reviewed = parked.filter(({ kind, line }) => kind === 'parked' && line.includes(REVIEW_REMAINS)).flatMap(({ refs }) => refs).find((id) => has(own.done, id) && !shared.some(({ done }) => has(done, id)))
   return reviewed ? { reason: 'review-findings', task: reviewed } : null
 }
 
@@ -157,7 +162,7 @@ export const MERGE_ATTEMPTS = 5
 // Merge this session's branch into the integration branch. Every attempt takes the others' work in
 // first, so the merge is a plain push of HEAD that the branch accepts only when HEAD holds all of it.
 //   takeIn() → syncLand's result: { ok, taken, integration, ... }
-//   hold(range) → why the work waits, or null
+//   hold({ head, tip, land }) → why the work waits, or null. land: the commit takeIn took in, or null
 //   check(commit) → spec errors of a commit
 //   advance(name, commit) → advanceBranch's answer, for a branch of this clone
 // Returns { ok: true, branch, scope, merged, took } or { ok: false, reason, took, ... }. It throws only
@@ -177,7 +182,8 @@ export async function mergeSession(context, { takeIn, hold = async () => null, c
     const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
     const merged = (extra = {}) => ({ ok: true, branch: name, scope, merged: head, took, attempts: attempt, ...extra })
     if (head === tip) return merged({ unchanged: true })
-    const held = await hold({ head, tip })
+    const land = taken.land ? (await git(root, ['rev-parse', '--verify', '--quiet', `${taken.land}^{commit}`], [1, 128]))?.trim() || null : null
+    const held = await hold({ head, tip, land })
     if (held) return refused('held', { held })
     const errors = await check(head)
     if (errors.length) {
