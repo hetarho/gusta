@@ -68,6 +68,7 @@ gusta-registered: true
 | T214 | Fix review findings of T194 | ARCH | - | todo |
 | T215 | Fix review findings of T195 | ARCH | - | todo |
 | T216 | Fix review findings of T196 | ARCH | - | todo |
+| T217 | Fix review findings of T197 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -81,6 +82,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T217
 - gusta-implement-task T216
 - gusta-implement-task T215
 - gusta-implement-task T214
