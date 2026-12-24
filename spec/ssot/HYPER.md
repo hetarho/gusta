@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r15 | One always-on server commands every project and administers itself from the owner's phone.
+> r17 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -96,7 +96,7 @@ gusta-first: [1, 2, 5]
   - Every allowed account and tool at its limit →=ARCH-16: the room shows the reset time from the run's receipt and nothing is retried by a model call.
   - Sign-in expired: a notice names the tool and the account label. The owner signs in again from the accounts view →=ARCH-16.
   - Preview failed to start: the notice gives the reason and shows no address.
-- HYPER-14 [o] No push notifications, no code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms.
+- HYPER-14 [o] No code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms.
 - HYPER-15 [o] The web client's default look follows the default theme of the GUSTA site.
   - Colours take the site's roles: its base and wall browns for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of the default theme in `site/assets/style.css`.
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
@@ -267,11 +267,42 @@ gusta-first: [1, 2, 5]
   - The mark is the room's, not a message's. Every session of a project asks through one channel as one user →=ARCH-18, so the server cannot tell whose work a request comes from. Work that a trusted device sent into a marked room is limited the same way.
   - The mark ends only when a trusted device starts a new conversation in the room →=HYPER-27. The end of the external session and a restart of the server keep it.
   - On a trusted device the room shows the mark and how to end it.
+- HYPER-34 [o] A paired device that the owner turned notifications on for shows a system notification when a project needs the owner or work it was given ends, also while the client is closed.
+  - Notifications are off until the owner turns them on in Settings on that device. The browser's permission is asked only by that press. The same place turns them off for that device alone.
+  - A notification is sent when:
+    - a room asks the owner a question: a pending question, a proposal to approve, or an answer that ends with option buttons →=ARCH-23
+    - a project asks for rights and the request waits →=HYPER-18
+    - a run ends
+    - a room's turn fails
+  - None is sent for an answer that ends a turn without one of these, a turn the owner stopped, an answer in the lobby, or any other notice →~HYPER-4. ← a notification for every answer would teach the owner to ignore them
+  - A question written as plain text without options counts as an ordinary answer.
+  - It shows the project's name and which of these happened, in the language of the client on that device. It never carries the question, the answer, the reason of a request or any other text of the project. ← it can be read on a locked screen
+  - A later notification of the same room replaces the earlier one on the device.
+  - Pressing it opens the room in the installed client, or brings the open client to that room.
+  - A device whose client is in the foreground shows none. ← the notice is already on screen
+  - Settings gives the reason when notifications cannot be turned on: no HTTPS, a browser without them, or permission blocked in the browser and where to allow it.
+  - Revoking a device →=HYPER-5 ends its notifications. An external session never gets one and cannot turn them on →=HYPER-32.
+  - Sending calls no model. A notification that cannot be delivered is not shown later than 24 hours after it was sent. The notice in the lobby →=HYPER-4 stays the record.
+- HYPER-35 [o] The owner chooses the orchestrator's model in the lobby and in each room.
+  - The choice is automatic or one model that the current tool lists. Automatic is the default and means the tool's own setting.
+  - There is no choice of effort. The tool's own effort applies.
+  - The control is the line under the title in the header of the lobby and of a room, in each of the room's three views →~HYPER-10. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
+  - The line names the chosen model, or says automatic together with the model of the last turn where the tool reports it. Without space it is shortened, never wrapped.
+  - Pressing it opens a sheet of the web client →~HYPER-24 with automatic and the tool's models. Pressing one saves it and closes the sheet. A choice that was not saved leaves the earlier one in place, and the sheet gives the reason.
+  - The choice applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
+  - A change keeps the conversation's native session and its history →=ARCH-12. It never starts a new session and never replaces the history with a summary. ← a coordinator that lost the context is worse than one on the wrong model
+  - Back to automatic, the session goes on with the model of the tool's own setting, read without a model call. If that cannot be read, it goes on with the model it last ran and the conversation says so. ← a resumed session otherwise stays on its last model (measured 261224 with Claude Code 2.1.357 and codex-cli 0.179.0)
+  - The lobby and each room have a choice of their own, kept on the server. Every paired device shows the same one. It survives a restart and a new conversation →=HYPER-24 →=HYPER-27, and ends when the project is removed. It is never written to a project's SETTINGS.
+  - A choice belongs to the tool it was made for. While the lobby or the room runs another tool, or the tool no longer lists that model, the choice is ignored and the line says automatic. It applies again when the tool and the model are back.
+  - The models of delegated sessions are not chosen here →=ARCH-15.
+  - Showing and changing the choice calls no model →~HYPER-4.
+  - An external session neither sees the control nor changes the choice, and the server refuses its request →=HYPER-32.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
+- notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → sheet(list) → owner(room | report | accounts | preview | close)
 - preview: comparison served | branch preview asked → public address → open until closed(limit ⇒ longest-idle stopped)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
@@ -286,6 +317,7 @@ gusta-first: [1, 2, 5]
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | length → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(length | 15 minutes idle | log-out | ended from a trusted device | host name disconnected | restart)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device starts a new conversation ⇒ mark ends
+- orchestrator model: owner(line under the title) → sheet(automatic | a model of the tool) → kept on the server → next turn(same native session)
 - yammy: owner(room header button) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
 ## constraints
@@ -299,6 +331,8 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r17 261224 HYPER-35+ The orchestrator's model only the tool's own setting → chosen by the owner in the lobby and in each room, automatic by default, without a choice of effort.
+- r16 261224 HYPER-14✎ HYPER-34+ No push notifications → a paired device can turn on notifications for a question, a rights request, the end of a run and a failed turn. They show the project and the kind only.
 - r15 261224 HYPER-3✎ HYPER-6✎ Questions with options → with option buttons. What a branch preview's serve command must do unstated → told to the coordinator: its own environment and API, same origin or HTTPS, no `/api/` or `/local/` path, 127.0.0.1 only.
 - r14 261224 HYPER-5✎ HYPER-17✎ HYPER-18✎ HYPER-30+ HYPER-31+ HYPER-32+ HYPER-33+ Two planes → three, with an external listener behind the owner's external host name, off by default. Always allow applied to every later request → not while the room is marked external. External sessions start with a one-time code and a trusted device's approval, read the lobby and command the rooms in scope.
 - r13 261223 HYPER-9✎ HYPER-20✎ HYPER-21✎ A turn open at a stop or a restart unstated → ended with its agent processes and shown as cut after the next start. A move that restarts the server at once → waits up to 10 minutes while the lobby is answering. Upgrade progress → also says that the move waits for the lobby's answer.

@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r21 | Development and verification rules for the GUSTA kit.
+> r23 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -87,10 +87,21 @@ gusta-first: [1, 3, 5]
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
+  - A delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work, never from the tool's own setting. The owner sets neither. No model call judges the difficulty. ← the tool's own setting can be its most expensive one, also for a simple search
+    - The interpretation chooses the tool as before. The difficulty chooses the model and the effort among those the tool lists.
+    - A scout starts at a balanced model with medium effort.
+    - A comparison variant and its scaffold start at a balanced model with high effort.
+    - A loop unit, and a reviewer without a worker's level to match, start one model class above balanced with high effort. ← what a planning unit misses, every later unit inherits
+    - A coordinator can name the difficulty of a scout or a comparison: simple (the smallest class with high effort), normal (the start above) or hard (one class above balanced with high effort).
+    - Without that exact combination the nearest one by the catalog's capability score runs. A tie goes to the same model class, then to the cheaper one.
+    - A tool whose models cannot be read runs at its own setting.
+  - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
+  - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner can choose one model per tool for delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
-    - A session routed to that tool runs the chosen model in place of the model its task `run:` names. An explicit pin on the command still wins. A tool without a choice is routed as before.
+    - A session routed to that tool runs the chosen model in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
     - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
     - The choice does not change the coordinator's own model, probes or Yammy.
+  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-35.
   - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
@@ -187,8 +198,26 @@ gusta-first: [1, 3, 5]
   - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
   - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
   - No choice of several options at once. A question that needs one is asked in text.
+- ARCH-24 [o] Notifications to a device use the Web Push standard, sent by prod itself.
+  - The server signs (VAPID, RFC 8292) and encrypts (RFC 8291) each message with Node.js built-ins →=ARCH-17. No push library and no account with a push provider.
+  - The browser's push service carries the message, so prod needs outbound HTTPS to it. That service sees the device's address there, the time and the size, never the content. The control plane stays closed to the internet →=HYPER-5.
+  - prod sends only to an HTTPS endpoint of the push service of a supported browser →=ARCH-1: `fcm.googleapis.com`. Any other endpoint is refused when a device subscribes. It follows no redirect. ← a device must not make the server call an address of its choice
+  - The signing key and the subscriptions are in one file of the server's state folder with mode 0600. A subscription belongs to one paired device. Neither is ever written to the journal, a log or a notice.
+  - A subscription that the push service reports as gone is deleted. A failed send never holds back a notice, a room or a run.
+  - Only live events send. A restart sends nothing for events replayed from the journal.
+  - The client's service worker handles notifications only. It caches nothing and answers no request of the page. ← the client has no offline mode →~HYPER-11
+  - dev sends nothing and registers no device →=ARCH-19. The external page registers no service worker.
+- ARCH-25 [o] Where Git has no author to commit with, GUSTA commits as `GUSTA <noreply@gusta.haeram.me>`.
+  - It applies only when Git itself refuses to name an author or a committer in that folder. A name or an address the owner configured is always used, and only the missing part is filled in.
+  - It covers every commit the CLI makes and every commit an agent makes in a session that GUSTA started. ← an unattended session has nobody to set an author
+  - The identity is handed on in the environment of the process. GUSTA never writes it to a Git configuration. ← the owner's later setting takes effect by itself
+  - GUSTA never guesses the author from an account, an earlier commit or the owner's address.
+  - The command that first uses it says so once and names the setting that replaces it.
+  - The `Co-Authored-By` line of an agent tool is separate and stays as the tool writes it.
 
 ## chg
+- r23 261224 ARCH-15✎ A delegated session without `run:` at the tool's own model and effort → at a model and an effort by the difficulty of its work, without a model call. One route per comparison command → one for the whole comparison. A scout that ended with nothing: reported → repeated once on a stronger route.
+- r22 261224 ARCH-24+ ARCH-25+ Notifications to a paired device through Web Push, signed and encrypted with Node.js built-ins. A commit without a Git author refused → made as GUSTA.
 - r21 261224 ARCH-13✎ ARCH-23+ A message sent during a turn waits for its end with every tool → passed at once to the working session of a tool that takes input during a turn (Claude), waiting only where it cannot be passed. Questions with a few options are answered with a button.
 - r20 261224 ARCH-1✎ ARCH-21✎ ARCH-22+ Web client → its external page included. Cloudflare for the preview domain → also for the external host name. Proxy serves the preview base only → also the external host name as a second site. External access: a loopback listener with an allow-list, sessions in memory and a strict cookie.
 - r19 261223 ARCH-9✎ ARCH-13✎ ARCH-15✎ ARCH-16✎ ARCH-18✎ ARCH-19✎ Chat locked while a run works → takes messages while a turn or a run works; an unreadable run gives its reason. Sheet gains one model per tool for delegated sessions. Usage unknown → a figure wherever the tool reports one, else a reason. The second user loads GUSTA from the running version's root-owned copy, checked at start.

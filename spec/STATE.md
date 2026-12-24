@@ -26,8 +26,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 21 | 21 | - | 0 |
-| HYPER | 15 | 15 | - | 1 |
+| ARCH | 23 | 23 | - | 0 |
+| HYPER | 17 | 17 | - | 1 |
 | SITE | 3 | 3 | - | 0 |
 
 ## review
@@ -42,6 +42,16 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
+| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
+| T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
+| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
+| T184 | Give delegated sessions a model by difficulty | ARCH | - | todo |
+| T185 | Name a scout's difficulty and repeat an empty one | ARCH | T184 | todo |
+| T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
+| T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
+| T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
+| T200 | Choose the orchestrator's model in the web client | HYPER ARCH | T188 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -55,4 +65,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- no runnable task: plan next with gusta-sketch
+- `gusta-implement-task T184`

@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION hyper-ui-polish
-> st:open@261224 | stage:3 | The Hyper web client feels finished: a plan bar in the theme, a Yammy button that is found, notices paged from the top, answers to a press at once, and times in hours, minutes and seconds
+> st:open@261224 | stage:0 | The Hyper web client feels finished: a plan bar in the theme, a Yammy button that is found, notices paged from the top, answers to a press at once, and times in hours, minutes and seconds
 
 ## vision
 The owner works from a phone. Parts of the client still look unstyled, hide a main action or show nothing until the server answers, so it seems to hang. The owner's five requests of 261224:
@@ -20,31 +20,20 @@ The owner works from a phone. Parts of the client still look unstyled, hide a ma
 - [o] While every notice is read, the lobby's line stays without a count ← past notices must stay reachable
 - [o] A press shows its result at once, and a failure takes it back, returns the text to the input box and gives the reason ← the server answers a message only after the room's engine has opened and taken it
 - [o] Durations read as "1시간 2분 5초" and "1h 2m 5s", without leading zero units, for the working line and for the plan's verification times
-- [o] The wireframes still look a little crude to the owner: the built screens get refined spacing, depth and movement ← said when choosing
-- [o] A notice becomes read when the owner moves past it, opens one of its links or closes the panel while it is shown; a notice not yet shown stays unread ← the owner chose this over a read button and over opening the panel
-- [o] Sending, answering an option, Stop, taking a waiting message back, a new conversation and starting Yammy show their result at once. Rights approval, accounts, the domain, external access and the upgrade show at once that they are in progress and show the result only after the server confirms ← the owner chose this; a security answer must not look given and then be taken back
-- [o] The read mark is kept per device, as the gold dot of the room list is ← no server change; the owner took the recommendation
-- [o] The movement is documented and built without comparing code variants, and refined on the running screen ← the owner took the recommendation
+- [?] Where exactly the Yammy button stands and how the notice panel looks
+- [?] What marks a notice as read, and whether the mark is kept per device or on the server
+- [?] Whether rights approval, account, domain, external access and upgrade also show their result before the server confirms
 
 ## shape
 - flow: lobby line → panel from the top(not read | all) → one notice(swipe | previous | next | link) → read
 - flow: press → shown at once → server(taken ⇒ settled | refused or lost ⇒ taken back with the reason)
 - v1: the five requests, with reduced motion followed / not: a new comparison or notification feature, a light theme
 
-## views
-- [o] yammy-line: a gold filled "Yammy" button with one line of explanation directly above the input box → hyper-ui-polish/yammy-line.html
-- [x] yammy-tool: a gold outlined button in the tool row ← the owner chose the more visible place
-- [x] yammy-band: a start band in the run band's place ← the owner chose the lower button line
-- [o] notice-stack: not read as a stack of cards moved away one by one, all as a list by day → hyper-ui-polish/notice-stack.html
-- [x] notice-one: one card with its neighbours at the sides in both tabs ← the owner chose the stack and the dated list
-- [x] notice-rooms: a room is chosen and its notices are paged in large type ← the owner chose the stack and the dated list
-- [o] common: plan bar, durations, a message shown at once and its failure, and the lobby line in both states → hyper-ui-polish/common.html
-
-## prototype
-- -
-
 ## domains
 - [o] HYPER: HYPER-28 button place, HYPER-29 notice panel, HYPER-13 optimistic state and its failure, HYPER-3 plan bar and durations
 
 ## open
-- -
+- Which form and how many wireframes for the Yammy button and the notice panel?
+- What marks a notice as read?
+- Is the read mark kept per device or on the server?
+- Which actions wait for the server before they show a result?

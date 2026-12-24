@@ -9,7 +9,7 @@ The own-cloud server is run from the web client. These directions were left out 
 
 ## explored
 - [?] Self-change of server behaviour, skills and the execution engine ← the first version changes screens only
-- [?] Push notifications for approval requests ← without them a request waits until the owner opens the client
+- [o] Push notifications for questions, approval requests and the end of handed work ← without them a request waits until the owner opens the client
 - [?] Automatic setup for DNS providers other than the first one
 - [?] Isolation between projects on the server: one user per project or separate mounts per session ← the first version keeps every project under one unprivileged user
 
@@ -17,7 +17,8 @@ The own-cloud server is run from the web client. These directions were left out 
 - -
 
 ## domains
-- [?] HYPER: wider self-change and notifications
+- [?] HYPER: wider self-change
+- [o] HYPER: push notifications →HYPER
 - [?] ARCH: more DNS providers in the automatic setup
 
 ## open
