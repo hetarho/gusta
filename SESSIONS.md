@@ -352,6 +352,7 @@ gusta-kind: sessions
 - 261224 suggest T320: spec/ideation/room-progress-and-tool-choice.md의 domains 네 줄이 여러 줄로 적히거나 ID 형식이 달라 spec lint가 오류로 끝난다(main에도 있음). 그 스케치를 이어갈 때 "- [?] ID: 요약" 한 줄 형식으로 고친다
 - 261224 suggest HYPER-4: T258: 계정 전환 알림은 대화를 싣지 않는다. hyper-accounts-view의 switch 이벤트에 conversation이 없어서다 → 그 이벤트에 방의 대화 ID를 싣는 작은 태스크 (touches 밖)
 - 261224 decided ARCH-30: T247 needs vibe status to record a merged pull request, but src/vibe.mjs was not in its touches. Chosen: add that file to the touches and call the new settlement there, in the full status with fetch alone (alternative: hide a write inside the read-only mergedWork of integration-closing.mjs). A pull request step that fails keeps the verified gate, and the result of an opened one stays waiting-pr so that the run tells the owner to merge.
+- 261224 suggest ARCH-5: T258: hyper 로비·계정 테스트 일부가 이 서버의 프로젝트 세션에서 변경 전(73a37cb5)에도 실패한다. PATH에 로그인된 codex가 있으면 로비 테스트가 실제 도구를 부르는 것으로 보인다 → 테스트가 도구 목록·로그인 상태를 주입해 기기 설치에 기대지 않게 하는 태스크
 
 ## unlanded
 | id | tag | branch | commit | at |
