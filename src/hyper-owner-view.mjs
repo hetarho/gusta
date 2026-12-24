@@ -79,7 +79,7 @@ export async function create(context) {
   }
 }
 
-export function routes(_context, service) {
+export function routes(context, service) {
   return [
     { method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: async () => ({ type: 'text/css; charset=utf-8', body: await service.theme() }) },
     { ...CONTRACT.routes.ownerScreens, handler: () => service.screens() },
@@ -87,6 +87,7 @@ export function routes(_context, service) {
     {
       method: 'POST', path: CONTRACT.localRoutes.owner, local: true,
       handler: async ({ body }) => {
+        if (body?.answering === true) return { answering: context.services?.lobby?.answering() === true }
         if (body?.changed === true) await service.changed()
         if (body?.check === true) return service.status(body.version === true)
         if (typeof body?.returned === 'string') service.returned(body.returned)

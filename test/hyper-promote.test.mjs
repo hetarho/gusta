@@ -264,3 +264,106 @@ test('keep moves a waiting upgrade to moving and then to its result, and drop to
   assert.equal(refused.record.address, waiting.address)
   assert.deepEqual((await run('drop')).reported, ['idle'])
 })
+
+// Prod's answer to "is the lobby answering?" while `turn.open`. `turn.ends` closes it when the clock gets there.
+function lobbyTurn(f, turn = { open: true }) {
+  const call = f.deps.callLocal, system = f.deps.callSystem
+  turn.starts = []
+  f.deps.callLocal = async (route, body, options) => {
+    if (route !== CONTRACT.localRoutes.owner || !body?.answering) return call(route, body, options)
+    if (f.now() >= turn.ends) turn.open = false
+    return { answering: turn.open }
+  }
+  f.deps.callSystem = async (command, args) => { if (args.includes('start')) turn.starts.push(args); return system(command, args) }
+  f.deps.startWatcher = () => assert.fail('the command waited for the watcher')
+  turn.watch = change => runVersionWatcher({ env: f.env, owner: f.deps.owner, callSystem: f.deps.callSystem, callLocal: f.deps.callLocal, check: f.deps.checkPromotion,
+    now: f.deps.now, sleep: f.deps.sleep, stop: f.deps.stopDev, setPrevious: f.deps.setPrevious, ...change })
+  return turn
+}
+const aside = ['--user', 'start', '--no-block', 'gusta-hyper-promote.service']
+const phase = async f => JSON.parse(await readFile(transactionFile(f.env), 'utf8')).phase
+
+test('a keep and an undo of a version during a lobby turn return before the move, and prod restarts when the turn ends', async t => {
+  const f = await versionFixture(t), turn = lobbyTurn(f)
+  for (const [action, version, unit] of [['keep', '2.0.0', /2\.0\.0/], ['undo', '1.0.0', /^old unit\n$/]]) {
+    const before = f.restarts.length, began = f.now()
+    Object.assign(turn, { open: true, ends: began + 5 * PROMOTE.pollMs, starts: [] })
+    const held = await ownerCLI('owner', [action], f.deps)
+    assert.deepEqual([held.state, held.version], ['held', version])
+    assert.ok(f.output().endsWith(`${held.message}\n`))
+    assert.match(held.message, new RegExp(`Prod moves to version ${version} when the lobby's answer ends, after 10 minutes at most`))
+    assert.deepEqual(turn.starts, [aside])
+    assert.equal(f.restarts.length, before)
+    const result = await turn.watch({ sleep: async ms => { assert.equal(f.restarts.length, before); assert.equal(await phase(f), 'waiting'); await f.deps.sleep(ms) } })
+    assert.deepEqual([result.state, result.version], ['kept', version])
+    assert.equal(f.now(), turn.ends)
+    assert.equal(f.restarts.length, before + 1)
+    assert.match(await readFile(f.unitFile, 'utf8'), unit)
+  }
+})
+
+test('a turn that never ends holds the move until the cap only', async t => {
+  const f = await versionFixture(t), turn = lobbyTurn(f)
+  await ownerCLI('owner', ['keep'], f.deps)
+  let restartedAt
+  const system = f.deps.callSystem
+  f.deps.callSystem = async (command, args) => { if (args.includes('restart')) restartedAt = f.now(); return system(command, args) }
+  assert.equal((await turn.watch()).state, 'kept')
+  assert.equal(PROMOTE.turnWaitMs, 600_000)
+  assert.equal(restartedAt, PROMOTE.turnWaitMs)
+  assert.equal(f.restarts.length, 1)
+})
+
+test('a prod that does not answer the question, an older one and one where only a room works hold nothing back', async t => {
+  const working = { rooms: { list: () => [{ state: 'working' }] }, lobby: { answering: () => false } }
+  const route = ownerRoutes({ services: working }, {}).find(item => item.path === CONTRACT.localRoutes.owner)
+  const answers = [async () => { throw new Error('no answer') }, async () => ({ ok: true }), body => route.handler({ body })]
+  for (const answer of answers) {
+    const f = await versionFixture(t), call = f.deps.callLocal
+    f.deps.callLocal = async (url, body, options) => body?.answering ? answer(body) : call(url, body, options)
+    f.deps.sleep = async () => assert.fail('the move waited')
+    assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'kept')
+    assert.equal(f.restarts.length, 1)
+  }
+  working.lobby.answering = () => true
+  assert.deepEqual(await route.handler({ body: { answering: true } }), { answering: true })
+  // A server without a lobby.
+  assert.deepEqual(await ownerRoutes({ services: {} }, {}).at(-1).handler({ body: { answering: true } }), { answering: false })
+})
+
+test('a watcher that ended while it waited goes on with the same wait and restarts prod once', async t => {
+  const f = await versionFixture(t), turn = lobbyTurn(f)
+  await ownerCLI('owner', ['keep'], f.deps)
+  let sleeps = 0
+  await assert.rejects(turn.watch({ sleep: async ms => { if (++sleeps > 3) throw new Error('killed'); await f.deps.sleep(ms) } }), /killed/)
+  assert.equal(await phase(f), 'waiting')
+  assert.equal(f.restarts.length, 0)
+  assert.equal(f.state.prod, 'old')
+  assert.equal((await turn.watch()).state, 'kept')
+  assert.equal(f.now(), PROMOTE.turnWaitMs)
+  assert.deepEqual(await turn.watch(), { state: 'idle' })
+  assert.equal(f.restarts.length, 1)
+})
+
+test('a second owner command is refused at once while a move waits', async t => {
+  const f = await versionFixture(t), turn = lobbyTurn(f)
+  await ownerCLI('owner', ['keep'], f.deps)
+  for (const action of ['keep', 'undo', 'drop', 'candidate']) await assert.rejects(ownerCLI('owner', [action], f.deps), { statusCode: 409, message: /earlier owner move has not ended/ })
+  assert.ok(turn.starts.every(args => args.includes('--no-block')))
+  assert.equal(await phase(f), 'prepared')
+  assert.equal(f.restarts.length, 0)
+})
+
+test('a command whose watcher began to wait after it was started leaves the move to come', async t => {
+  const f = await versionFixture(t), turn = lobbyTurn(f, { open: false })
+  // The lobby takes a message now, and the wait outlasts the command's call of systemctl.
+  f.deps.startWatcher = async () => {
+    turn.open = true
+    await turn.watch({ sleep: async () => { throw new Error('systemctl start timed out') } })
+  }
+  assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'held')
+  assert.equal(await phase(f), 'waiting')
+  turn.open = false
+  assert.equal((await turn.watch()).state, 'kept')
+  assert.equal(f.restarts.length, 1)
+})

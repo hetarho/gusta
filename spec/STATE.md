@@ -40,7 +40,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T147 | Hyper server: a move that restarts prod waits for the lobby's answer | HYPER ARCH | T146 | todo |
+| T147 | Hyper server: a move that restarts prod waits for the lobby's answer | HYPER ARCH | T146 | doing@261223.upgfix |
 | T148 | Web client: upgrade progress says the move waits for the lobby's answer | HYPER | T147 | todo |
 
 ## work

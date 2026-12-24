@@ -73,6 +73,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let ends = null
   // The open turn the owner started, as the journal id of their message. `owned`: that message is on its way.
   let turn = null, owned = false
+  // Messages that wait for the engine to open.
+  let arriving = 0
   // The conversation the lobby is on. Without one the engine takes the newest of the root folder.
   const choiceFile = path.join(lobbyDirectory(env), 'conversation.json')
   let conversation = storedChoice()
@@ -196,10 +198,12 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (!CLIENT_FRAMES.includes(frame?.type)) refuse(400, 'The lobby does not take this frame.')
       // The root folder is not a project: it has no settings file of its own.
       if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
+      const message = frame.type === 'send' ? 1 : 0
       let chat
+      arriving += message
       // A new conversation can drop the engine while this waits for it.
-      do chat = await ready()
-      while (chat !== engine && !disposed)
+      try { do chat = await ready(); while (chat !== engine && !disposed) }
+      finally { arriving -= message }
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
       if (['send', 'attach'].includes(frame.type)) attached = frame.type === 'attach'
       // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
@@ -210,6 +214,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // {id} while a turn the owner started is open, else null.
     turn: () => turn,
+    // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
+    answering: () => Boolean(working || owned || began || arriving),
     // Work the server hands to the administrator. It is not the owner's message.
     // Resolves to whether the lobby took it: false while it answers another message or stops.
     // `ended` then hears once whether that turn went through.

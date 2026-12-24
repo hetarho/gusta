@@ -199,6 +199,46 @@ test('a turn is open for memory only from the owner\'s own message to its answer
   assert.equal(service.turn(), null)
 })
 
+test('the lobby is answering from the arrival of a message to its answer', async t => {
+  let emit, open, takes = true
+  const opened = new Promise(resolve => { open = resolve })
+  const { start } = await lobby(t, { editorChat: async options => {
+    ({ emit } = options)
+    await opened
+    return { dispose() {}, async receive(frame) {
+      if (frame.type !== 'send' || !takes) return
+      await delay(10)
+      emit({ type: 'start', text: frame.text })
+    } }
+  } })
+  const { service, post } = start()
+  const answer = () => emit({ type: 'answer', text: 'done' })
+  assert.equal(service.answering(), false)
+  const models = post({ type: 'models' })
+  await delay(0)
+  assert.equal(service.answering(), false)
+  const sent = post({ type: 'send', text: 'hello' })
+  await delay(0)
+  assert.equal(service.answering(), true, 'the engine opens')
+  open()
+  await Promise.all([models, sent])
+  assert.equal(service.answering(), true, 'the engine has the message')
+  await delay(30)
+  assert.equal(service.answering(), true, 'the turn runs')
+  answer()
+  assert.equal(service.answering(), false)
+  // A message the engine drops starts no turn.
+  takes = false
+  await post({ type: 'send', text: 'dropped' })
+  await delay(0)
+  assert.equal(service.answering(), false)
+  takes = true
+  assert.equal(await service.administer('Approved rights request'), true)
+  assert.equal(service.answering(), true)
+  answer()
+  assert.equal(service.answering(), false)
+})
+
 test('a turn that starts with waiting messages is the owner\'s own', async t => {
   let emit
   const { frames, start } = await lobby(t, { editorChat: async options => {
