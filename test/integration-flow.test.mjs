@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git, machines, execute } from './helpers/vibe-fixture.mjs'
 import { finalizeIntegration, vibeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
@@ -910,4 +910,31 @@ test('a held local result already in remote history does not block an unrelated 
   assert.ok(result.ok, result.reason)
   assert.equal(await git(remote, 'merge-base', '--is-ancestor', other, 'delivery'), '')
   assert.equal(await git(remote, 'show', 'delivery:independent.txt'), 'independent.txt')
+})
+
+for (const solo of [false, true]) test(`finish${solo ? ' --solo' : ''} does not wait for a session that began after the work was ready, though both change one file`, async (t) => {
+  const { root } = await project(t, { count: 1 })
+  const change = async (session, text) => {
+    await mkdir(path.join(session.root, 'src'), { recursive: true })
+    await writeFile(path.join(session.root, 'src/app.js'), `// ${text}\n`)
+    await git(session.root, 'add', '.'); await git(session.root, 'commit', '-qm', text)
+    return git(session.root, 'rev-parse', 'HEAD')
+  }
+  const first = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'early001' })
+  await change(first, 'first')
+  assert.equal((await vibeIntegration({ targetRoot: first.root, step: 'ready', tag: 'early001' })).ok, true)
+  const next = await openSessionWorkspace({ targetRoot: root, kind: 'start', tag: 'later001' })
+  await vibeTask({ targetRoot: next.root, tag: 'later001', task: 'T001', step: 'start' }, { env: { GUSTA_VIBE_UNIT: '1' } })
+  const head = await change(next, 'next')
+  await vibeBeat({ targetRoot: next.root, tag: 'later001' })
+  const store = await openIntegration(await vibeSession({ targetRoot: root }))
+  const seen = async () => ({ record: Object.values((await store.read()).state.participants).find((entry) => entry.tag === 'later001'),
+    row: (await git(root, 'show', 'session-ledger:SESSIONS.md')).split('\n').filter((line) => line.includes('later001')), head: await git(next.root, 'rev-parse', 'HEAD') })
+  const before = await seen()
+  assert.deepEqual([before.record.status, before.record.head, before.row.some((line) => line.includes('T001'))], ['working', head, true])
+  const landed = await finalizeIntegration({ targetRoot: first.root, tag: 'early001', ...(solo ? { solo } : {}) })
+  assert.equal(landed.ok, true, JSON.stringify(landed))
+  assert.deepEqual(landed.gate.cohort.map((entry) => entry.tag), ['early001'])
+  assert.deepEqual(landed.gate.deferred.map((entry) => [entry.tag, entry.reason]), [['later001', 'began-later']])
+  assert.deepEqual(await seen(), before)
 })

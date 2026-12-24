@@ -23,7 +23,7 @@ const validRef = (name) => typeof name === 'string' && /^[A-Za-z0-9][\w./-]*$/.t
 const validHead = (head) => /^[0-9a-f]{40,64}$/.test(head ?? '')
 const wait = (reason, extra = {}) => ({ ok: false, waiting: true, reason, ...extra })
 // What a waiting session (or its owner) does about the sessions it waits for.
-const WAIT_NEXT = `Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for ${STALE_MINUTES} minutes are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting for live sessions whose work does not overlap this session's changes: vibe integration finish --tag <tag> --solo verifies and lands this session alone.`
+const WAIT_NEXT = `Each listed live session submits from its own worktree with vibe integration ready --tag <tag> (a session doing a task finishes or releases it first). Sessions that ended with work or sent no signal for ${STALE_MINUTES} minutes, and sessions that began after the submitted work was ready, are already deferred to a later integration (deferred), not waited for. Whose work reached land outside the gate (landed: true) or will never submit is closed by its owner with vibe integration withdraw --participant <id>: its branch stays, and ready rejoins it. To land without waiting for live sessions whose work does not overlap this session's changes: vibe integration finish --tag <tag> --solo verifies and lands this session alone.`
 const participantKey = ({ owner, tag, branch }) => createHash('sha256').update(`${owner}\n${tag}\n${branch}`).digest('hex').slice(0, 24)
 // The machine a participant registers from (device; host is its display label, which --host may set).
 export const hostName = () => os.hostname().replace(/\.local$/, '').replace(/[|\s]/g, '-')
@@ -224,6 +224,15 @@ export async function openIntegration(context, injected = {}) {
     for (const tip of [base, upstream]) if (tip && await sha(tip) && await ancestor(commit, tip)) return tip
     return null
   }
+  // Whether next adds commits of the session itself (not merges, not land's, not spec/ only) to old.
+  const newWork = async (old, next, land) => {
+    if (!await sha(old) || !await sha(next)) return true
+    let held = {}
+    try { held = land ? await landBase(land) : {} } catch {}
+    const known = [old]
+    for (const tip of [held.base, held.upstream]) if (tip && await sha(tip)) known.push(tip)
+    return Boolean((await git(root, ['rev-list', '--no-merges', '--full-history', '--max-count=1', next, '--not', ...known, '--', ':(top,exclude)spec/'])).trim())
+  }
   const own = (state, token) => {
     if (!state.gate || state.gate.token !== token) return wait('integration-owner-changed', { automaticRecheck: false })
     return state.gate
@@ -236,7 +245,7 @@ export async function openIntegration(context, injected = {}) {
     if (verificationCommands !== undefined && (!Array.isArray(verificationCommands) || verificationCommands.some((command) => typeof command !== 'string' || !command.trim()))) return wait('invalid-verification-commands')
     const owner = await ownerId(), id = participantKey({ owner, tag, branch: sessionBranch })
     if (kind === undefined && context.workspace?.git.gitDir) kind = await readFile(path.join(context.workspace.git.gitDir, 'gusta-session.json'), 'utf8').then((text) => JSON.parse(text).kind).catch(() => null)
-    const result = await transaction((state, at) => {
+    const result = await transaction(async (state, at) => {
       // A gate past its deadline (or whose checker on this machine is gone) no longer freezes its cohort.
       if (!expire(state, at.now) && executorGone(state.gate, injected.alive)) retire(state, 'abandoned', 'executor-exited', at.now)
       let previous = state.participants[id]
@@ -250,8 +259,14 @@ export async function openIntegration(context, injected = {}) {
       if (previous && previous.owner !== owner) return wait('participant-owner-changed')
       const held = previous?.hold && !rejoin ? previous.hold : null
       if (previous?.hold && rejoin) { previous = { ...previous }; delete previous.hold; if (previous.reason === 'agent-checks-not-run') delete previous.reason }
-      state.participants[id] = { ...previous, id, owner, tag, kind: kind ?? previous?.kind ?? 'implementation', publication: previous?.publication === 'pr' || kind === 'self-improve-remote' || context.branches.via === 'pr' ? 'pr' : 'merge', host: host ?? previous?.host ?? hostName(), device: hostName(), branch: sessionBranch, head, land: context.branches.land ?? context.branches.landTarget ?? null,
-        status: held ? 'paused' : previous?.status === 'ready' && previous.head === head ? 'ready' : 'working', at: at.now, agentChecks: agentChecks === undefined ? previous?.agentChecks ?? [] : mergeAgentAcceptance(previous?.agentChecks ?? [], agentChecks),
+      const land = context.branches.land ?? context.branches.landTarget ?? null
+      const status = held ? 'paused' : previous?.status === 'ready' && previous.head === head ? 'ready' : 'working'
+      // since: when this session began, or came back after landing or stopping. readyAt (set in ready)
+      // lasts until it comes back or adds work of its own. at moves with every signal, so it is neither.
+      const began = !previous || status !== 'paused' && (terminal.has(previous.status) || previous.status === 'paused')
+      const times = { since: began ? at.now : previous.since, readyAt: began || previous.readyAt && previous.head !== head && await newWork(previous.head, head, land) ? undefined : previous.readyAt }
+      state.participants[id] = { ...previous, ...times, id, owner, tag, kind: kind ?? previous?.kind ?? 'implementation', publication: previous?.publication === 'pr' || kind === 'self-improve-remote' || context.branches.via === 'pr' ? 'pr' : 'merge', host: host ?? previous?.host ?? hostName(), device: hostName(), branch: sessionBranch, head, land,
+        status, at: at.now, agentChecks: agentChecks === undefined ? previous?.agentChecks ?? [] : mergeAgentAcceptance(previous?.agentChecks ?? [], agentChecks),
         verificationCommands: [...new Set([...(previous?.verificationCommands ?? []), ...(verificationCommands ?? [])])] }
       return { id }
     })
@@ -276,7 +291,7 @@ export async function openIntegration(context, injected = {}) {
     const result = await transaction((state, at) => {
       const entry = state.participants[id]
       if (!entry || entry.head !== recorded.state.participants[id].head) return wait('session-head-moved')
-      entry.status = 'ready'; entry.at = at.now
+      entry.status = 'ready'; entry.at = at.now; entry.readyAt ??= at.now
       return { id }
     })
     return { ...result, sessionBranch }
@@ -391,6 +406,18 @@ export async function openIntegration(context, injected = {}) {
         if (reason) deferred.push({ id: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, status: entry.status, at: rowFor(entry)?.at && recent(rowFor(entry).at) ? rowFor(entry).at : entry.at, reason, ...(entry.hold ? { checks: entry.hold.checks } : {}) })
         else cohort.push(entry)
       }
+      // Nor is a session that began after the submitted work was ready: the line is the earliest ready
+      // time of this candidate's sessions (solo: this session's own). An unknown start counts as earlier.
+      const lines = cohort.filter((entry) => entry.status === 'ready' && (!solo || entry.id === self)).map((entry) => Date.parse(entry.readyAt)).filter(Number.isFinite)
+      const line = lines.length ? Math.min(...lines) : Infinity
+      const later = (entry) => entry.id !== self && Date.parse(entry.since) > line
+      const leaveOut = (entry) => {
+        const index = cohort.indexOf(entry)
+        if (index >= 0) cohort.splice(index, 1)
+        deferred.push({ id: entry.id, tag: entry.tag, host: entry.host, branch: entry.branch, status: entry.status, at: entry.at, reason: 'began-later' })
+      }
+      // A later session that is ready joins a shared candidate; a solo one never takes it.
+      for (const entry of cohort.filter((item) => later(item) && (solo || item.status !== 'ready'))) leaveOut(entry)
       const unregistered = [], unregisteredRows = []
       for (const row of active) {
         // A row that went quiet is a session away, not one to wait for; a deferred participant's row goes with it.
@@ -405,6 +432,13 @@ export async function openIntegration(context, injected = {}) {
         // than that record, has nothing to integrate now; its next beat registers new work.
         const settled = Object.values(state.participants).find((entry) => terminal.has(entry.status) && same(entry))
         if (!matches.length && settled && !doing && commit && await ancestor(commit, settled.head)) continue
+        // Still working: judged by its participant record, or by the row (start to the minute) without one.
+        const record = state.participants[row.session]
+        if (record ? later(record) : row.session !== self && Date.parse(row.since) > line) {
+          if (record && cohort.includes(record)) leaveOut(record)
+          else deferred.push({ tag: row.tag, host: row.host, branch: row.branch, ...(row.session ? { id: row.session } : {}), at: row.at, reason: 'began-later' })
+          continue
+        }
         unregistered.push({ tag: row.tag, branch: row.branch, ...(row.session ? { participant: row.session } : {}),
           cause: doing ? `doing ${row.doing}` : !commit ? 'commit unavailable here' : matches.length === 1 || settled ? 'commits not submitted ready' : 'no matching participant' })
         unregisteredRows.push({ row, commit, cause: unregistered.at(-1).cause })

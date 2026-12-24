@@ -201,3 +201,95 @@ test('only a failed or conflicted gate is released; one still preparing or check
   assert.equal(gateExpired({ ...gate, phase: 'failed', deadline: null }), false)
   assert.equal((await store.abandon({ token: 'f'.repeat(36) })).reason, 'integration-owner-changed')
 })
+
+const minute = (value) => `2026-12-01T10:${String(value).padStart(2, '0')}:30.000Z`
+// Several sessions of one clone on one settable clock; each has its own branch and one own commit.
+async function clocked(t, tags) {
+  const { contexts: [context] } = await setup(t), clock = { at: minute(0) }, sessions = {}
+  for (const tag of tags) {
+    await git(context.root, 'switch', '-qc', `own-${tag}`, 'work-0')
+    await writeFile(path.join(context.root, `${tag}.js`), `export const name = '${tag}'\n`)
+    await git(context.root, 'add', '-A'); await git(context.root, 'commit', '-qm', tag)
+    const head = await git(context.root, 'rev-parse', 'HEAD'), store = await openIntegration({ ...context, branch: `own-${tag}` }, { now: () => clock.at })
+    const step = (name) => async (time, options = {}) => { clock.at = minute(time); return store[name]({ tag, head, ...options }) }
+    sessions[tag] = { store, head, register: step('register'), ready: step('ready'), claim: step('claim'),
+      record: async () => Object.values((await store.read()).state.participants).find((entry) => entry.tag === tag) }
+  }
+  return { context, clock, sessions }
+}
+const reasons = (list = []) => list.map((entry) => [entry.tag, entry.reason])
+
+for (const claimer of ['aaaa', 'cccc']) test(`a session begun between two ready times is left out whoever claims (${claimer}); a later ready one joins`, async (t) => {
+  const { sessions } = await clocked(t, ['aaaa', 'bbbb', 'cccc']), { aaaa, bbbb, cccc } = sessions
+  await aaaa.register(1); await aaaa.ready(2)
+  await bbbb.register(3); await cccc.register(4); await cccc.ready(5)
+  await bbbb.register(6)
+  const before = await bbbb.record()
+  assert.deepEqual([before.since, before.at], [minute(3), minute(6)])
+  const claimed = await sessions[claimer].claim(7)
+  assert.equal(claimed.ok, true, JSON.stringify(claimed))
+  assert.deepEqual(claimed.value.gate.cohort.map((entry) => entry.tag).sort(), ['aaaa', 'cccc'])
+  assert.deepEqual(reasons(claimed.value.gate.deferred), [['bbbb', 'began-later']])
+  assert.deepEqual(await bbbb.record(), before)
+})
+
+test('a session that began before the earliest ready time, or has no start time, is waited for', async (t) => {
+  const { sessions: { aaaa, bbbb } } = await clocked(t, ['aaaa', 'bbbb'])
+  await bbbb.register(1); await aaaa.ready(2)
+  assert.equal((await aaaa.claim(3)).reason, 'sessions-working')
+  const id = (await bbbb.record()).id
+  await aaaa.store.transaction((state) => { state.participants[id].since = minute(3) })
+  assert.equal((await aaaa.claim(4)).ok, true)
+  await aaaa.store.transaction((state) => { state.gate = null; delete state.participants[id].since })
+  assert.equal((await aaaa.claim(5)).reason, 'sessions-working')
+  await bbbb.register(6)
+  assert.equal((await bbbb.record()).since, undefined)
+})
+
+test('the ready time survives renewed signals, land merges and spec changes; own work and a new start set another', async (t) => {
+  const { context, sessions: { aaaa } } = await clocked(t, ['aaaa']), { root } = context
+  const commit = async (file, message) => {
+    await mkdir(path.dirname(path.join(root, file)), { recursive: true })
+    await writeFile(path.join(root, file), `${message}\n`)
+    await git(root, 'add', '-A'); await git(root, 'commit', '-qm', message)
+    return git(root, 'rev-parse', 'HEAD')
+  }
+  const readyAt = async (time, head) => { const result = await aaaa.ready(time, { head }); assert.equal(result.ok, true, JSON.stringify(result)); return (await aaaa.record()).readyAt }
+  assert.equal(await readyAt(1, aaaa.head), minute(1))
+  assert.equal(await readyAt(2, aaaa.head), minute(1))
+  await git(root, 'switch', '-q', 'delivery'); await commit('landed.js', 'land work'); await git(root, 'push', '-q', 'origin', 'delivery')
+  await git(root, 'switch', '-q', 'own-aaaa'); await git(root, 'merge', '-q', '--no-edit', 'delivery')
+  assert.equal(await readyAt(3, await git(root, 'rev-parse', 'HEAD')), minute(1))
+  assert.equal(await readyAt(4, await commit('spec/note.md', 'spec only')), minute(1))
+  // The beat that announces the new commit comes before ready: the new time is still the ready one.
+  const worked = await commit('own.js', 'own work')
+  await aaaa.register(5, { head: worked })
+  assert.deepEqual([(await aaaa.record()).status, (await aaaa.record()).readyAt], ['working', undefined])
+  assert.equal(await readyAt(6, worked), minute(6))
+  const id = (await aaaa.record()).id
+  await aaaa.store.transaction((state) => { state.participants[id].head = 'a'.repeat(40) })
+  assert.equal(await readyAt(7, worked), minute(7))
+  assert.equal((await aaaa.record()).since, minute(1))
+  for (const [index, status] of ['landed', 'withdrawn', 'paused'].entries()) {
+    await aaaa.store.transaction((state) => { Object.assign(state.participants[id], { status, head: aaaa.head }) })
+    assert.equal(await readyAt(10 + index, worked), minute(10 + index))
+    assert.equal((await aaaa.record()).since, minute(10 + index))
+  }
+})
+
+test('a session row without a participant record is judged by its start minute, one with a record by the record', async (t) => {
+  const { sessions: { aaaa, bbbb } } = await clocked(t, ['aaaa', 'bbbb'])
+  await aaaa.ready(2)
+  const row = { tag: 'rowonly', host: 'elsewhere', branch: 'row-work', commit: '-', doing: 'T001', at: '2026-12-01T10:04Z' }
+  for (const since of [undefined, '2026-12-01T10:01Z', '2026-12-01T10:02Z']) assert.equal((await aaaa.claim(4, { active: [{ ...row, since }] })).reason, 'unregistered-sessions', since)
+  const left = await aaaa.claim(4, { active: [{ ...row, since: '2026-12-01T10:03Z' }] })
+  assert.deepEqual(reasons(left.value.gate.deferred), [['rowonly', 'began-later']])
+  await aaaa.store.transaction((state) => { state.gate = null })
+  // Ready but still doing a task: a later one is left out, and its own old record decides over its row.
+  await bbbb.ready(5)
+  const record = await bbbb.record(), busy = { ...row, tag: 'bbbb', host: record.host, branch: record.branch, session: record.id, commit: bbbb.head, since: '2026-12-01T10:05Z' }
+  const claimed = await aaaa.claim(6, { active: [busy] })
+  assert.deepEqual([claimed.value.gate.cohort.map((entry) => entry.tag), reasons(claimed.value.gate.deferred)], [['aaaa'], [['bbbb', 'began-later']]])
+  await aaaa.store.transaction((state) => { state.gate = null; delete state.participants[record.id].since })
+  assert.equal((await aaaa.claim(7, { active: [busy] })).reason, 'unregistered-sessions')
+})
