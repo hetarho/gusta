@@ -409,7 +409,10 @@ test('a group that conflicts stays unmerged; once resolved it finishes although 
   assert.deepEqual([next.integration.conflicts, next.integration.nextAction], [['same.txt'], refused.integration.nextAction])
   assert.match(next.instruction, /합쳐지지 않았다/)
   // A runner that finishes it does not call the run completed either.
-  const run = await runWork({ ...setup, work: group.id, verify: [always], groupVerify: project.groupVerify })
+  // Nothing is dispatched, so the adapter never runs: without one the runner looks for an installed agent tool.
+  const adapter = path.join(project.temporary, 'adapter.json')
+  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: ['-e', 'process.exit(1)'] }))
+  const run = await runWork({ ...setup, work: group.id, adapter, verify: [always], groupVerify: project.groupVerify })
   assert.deepEqual([run.outcome, run.dispatched, run.finish.unmerged], ['needs-attention', 0, 'conflict'], JSON.stringify(run))
   assert.match(run.finishError, /conflict.*Nothing was merged/)
   await git(group.path, 'fetch', '-q', 'origin')
