@@ -985,8 +985,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // Until the new conversation shows, no frame is about a message sent into it.
     const settled = reconcile(fresh === undefined ? entries : entries.filter(({ id }) => id < fresh), frame);
     const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: conversation } };
-    const late = previous && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame));
-    if (late) {
+    // The same text can have been sent again since it was returned. The frame then settles both.
+    if (settled) patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
+    if (previous && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame))) {
       returned.delete(stream);
       const { text, photos } = draftOf(stream);
       if (text === previous.restored.text && photos === previous.restored.photos) {
@@ -994,8 +995,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       // The run was taken after all.
       if (previous.entry.origin === 'yammy' && state.yammy[stream]?.choices) patch.yammy = without(state.yammy, stream);
-    } else if (settled) {
-      patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
     }
     // The empty history ends the wait, unless the request has not left the queue yet.
     if (fresh !== undefined && frame.type === 'history' && !frame.updated && !frame.messages.length
@@ -1003,7 +1002,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       patch.fresh = without(state.fresh, stream);
     }
     set(patch);
-    if (!late && settled?.state === 'unsure') {
+    if (settled?.state === 'unsure') {
       staged.delete(stream);
       acceptMessage(stream, settled.id);
     }

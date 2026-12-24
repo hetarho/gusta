@@ -51,7 +51,7 @@ gusta-registered: true
 | T228 | Fix review findings of T193 | ARCH | - | todo |
 | T229 | Fix phase 1 gate failure | ARCH | - | todo |
 | T230 | Fix review findings of T194 | ARCH | - | todo |
-| T231 | Fix review findings of T195 | ARCH | - | todo |
+| T231 | Fix review findings of T195 | ARCH | - | doing@261224.hyuiend |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
 
 ## work

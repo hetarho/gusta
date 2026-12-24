@@ -1187,6 +1187,49 @@ it.each([false, true])('times out an unanswered request after reconnecting and r
   }
 });
 
+it.each(['before the answer', 'after the answer', 'after another cut'])(
+  'settles a returned message that is sent again when its frame arrives %s', async (when) => {
+    vi.useFakeTimers();
+    try {
+      const { store, first, send, frame, connection, holdPost, post } = await outboxStore();
+      frame({ type: 'ready', waiting: true });
+      const cut = (request: ReturnType<typeof holdPost>) => {
+        connection('lost');
+        request.reject(new TypeError('Connection lost'));
+        connection('online');
+      };
+      const lost = holdPost();
+      const returned = send('continue');
+      cut(lost);
+      await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+      expect(await returned).toBe(false);
+      expect(store.getState().drafts[first.stream]).toBe('continue');
+
+      const request = holdPost();
+      const again = store.send(first);
+      if (when === 'after the answer') request.resolve({});
+      if (when === 'after another cut') cut(request);
+      await vi.advanceTimersByTimeAsync(0);
+      const state = { 'before the answer': 'posting', 'after the answer': 'taken', 'after another cut': 'unsure' }[when];
+      expect(store.getState().outbox[first.stream]).toMatchObject([{ text: 'continue', state }]);
+      frame({ type: 'start', text: 'continue' });
+      expect(store.getState().outbox[first.stream]).toBeUndefined();
+      request.resolve({});
+      expect(await again).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+      expect(store.getState()).toMatchObject({
+        outbox: {}, drafts: { [first.stream]: '' }, messageErrors: { [first.stream]: false },
+      });
+      expect(store.getState().conversations[first.stream].messages.map(({ text }) => text)).toEqual(['continue']);
+      expect(post).toHaveBeenCalledTimes(2);
+      // Nothing holds back the next message.
+      expect(await send('Next')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
 it('keeps an oversized draft without posting it', async () => {
   const { store, first, send, post } = await outboxStore();
   const text = 'x'.repeat(24_001);
