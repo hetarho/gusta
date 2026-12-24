@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | upgfix | srv2298706 | autopilot | 2026-12-23T23:47Z | 2026-12-24T00:15Z | - | gusta-session-start-upgfix-d4d41d0a | 0a2736386650 | 7e0aae8f41b806da8ed30aa4 |
-| extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-24T00:35Z | T154 | gusta-session-start-extweb-8c42f022 | e3fa5a9b327e | f4a147ff285aed1706f38f89 |
+| extweb | hq-dev1-pve2-vm2 | autopilot | 2026-12-23T23:57Z | 2026-12-24T00:41Z | - | gusta-session-start-extweb-8c42f022 | e3fa5a9b327e | f4a147ff285aed1706f38f89 |
 | sitetabs | hq-dev1-pve2-vm2 | autopilot | 2026-12-24T00:36Z | 2026-12-24T00:40Z | T163 | gusta-session-start-sitetabs-76989176 | 6742a36121cf | 99553a94fea1b9d7271f94b6 |
 
 ## inbox
@@ -214,8 +214,10 @@ gusta-kind: sessions
 | T152 | extweb | gusta-session-start-extweb-8c42f022 | be5f6c8c59fc | 2026-12-24T00:35Z |
 | T161 | sitetabs | gusta-session-start-sitetabs-76989176 | 9af8cb290a0e | 2026-12-24T00:38Z |
 | T162 | sitetabs | gusta-session-start-sitetabs-76989176 | ac3f9ed896be | 2026-12-24T00:40Z |
+| T154 | extweb | gusta-session-start-extweb-8c42f022 | e3fa5a9b327e | 2026-12-24T00:41Z |
 
 ## log
+- 261224 T154 done
 - 261224 T162 done
 - 261224 T161 done
 - 261224 T152 done
@@ -235,4 +237,3 @@ gusta-kind: sessions
 - 261224 warning: todo T146-T148 (base HYPER@13 ARCH@19) cite HYPER-17, whose r14 change only adds the external host name to the fixed commands; their behaviour is unchanged
 - 261224 gusta-update-ssot HYPER r14 (HYPER-5✎ HYPER-17✎ HYPER-18✎ HYPER-30+ HYPER-31+ HYPER-32+ HYPER-33+) ARCH r20 (ARCH-1✎ ARCH-21✎ ARCH-22+) external access
 - 261224 sketch site-start-places start
-- 261224 T147 done
