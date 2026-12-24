@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.6
+
+- In Hyper and VS Code 0.3.21, you can answer a coordinator's question with a button or type your own answer.
+- During a response, Claude can receive a follow-up immediately. The chat shows when the message is passed on and when Claude reads it. Messages waiting for the next turn can still be withdrawn.
+- The branch preview instructions explain how to serve the project on the assigned port and reach its API over HTTPS.
+- The [Hyper setup guide](https://github.com/hetarho/gusta/blob/main/docs/hyper-setup.md) covers installing Node.js and npm on a fresh Ubuntu 26.04 or 24.04 VPS.
+
 ## 0.25.5
 
 Released: 2026-12-24.
