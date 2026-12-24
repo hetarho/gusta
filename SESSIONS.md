@@ -283,6 +283,7 @@ gusta-kind: sessions
 - 261224 parked T250: T250: review findings remain after 2 fix rounds (P1 src/conversations.mjs:100); decide how to proceed
 - 261224 decided HYPER-25 T251 T253: 실패·중단된 턴을 모든 Chat에 저장하나 → whole로 연 대화(하이퍼 서버)에만 저장한다. 목록의 제목과 시각이 저장된 모든 턴에서 나와 VS Code에도 저장하면 그 프레임이 달라진다. 서버가 멈추며 dispose()로 끝난 턴은 엔진이 저장하지 않으니 T253이 cut으로 저장한다 (alt: 모든 Chat에 저장하고 VS Code 목록의 제목·시각 변화를 받아들이기)
 - 261224 suggest T255: T255: 작업 공간의 대화에서 /gusta-yammy는 설정을 조정자 폴더에서 읽는다(src/tui-coordinator.mjs yammyPlan). HYPER-41은 설정을 프로젝트 폴더의 것으로 정하므로 T255가 그 파일을 고칠 때 project를 넘겨 읽게 한다.
+- 261224 parked T220: T220: review findings remain after 2 fix rounds (P2 T274 · src/git-merge.mjs:96–97, 156–167 / src/work-groups.mjs:402); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
