@@ -645,10 +645,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-gateflow-79bae76b",
-      "head": "9721421b0e22048e82738f9f35131b564daf684a",
+      "head": "edb14adc0f749a6bfd9241c4142267de421450f6",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T17:23:58.970Z",
+      "at": "2026-12-24T17:50:47.313Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
