@@ -19,6 +19,7 @@ import { git, inspectWorkspace } from './workspace.mjs'
 import { designOf } from './interactive-state.mjs'
 import { readTimings, recordTiming, timingKey, measured, workingTree, taskCheckRows, taskCheckSummary } from './check-cache.mjs'
 import { inspectWork } from './work-status.mjs'
+import { reserveTaskIds } from './vibe-plan.mjs'
 import { approvedTasks, overlaps, isTestPath } from './work-policy.mjs'
 import { taskRow, closeTasks, updateTaskNext } from './state-doc.mjs'
 import { SESSION_TAG, TASK_ID, EFFORTS } from './spec-format.mjs'
@@ -366,7 +367,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, claim: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, phasePrepare: prepareWorkspace, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: interruptibleSleep, finishUsageRun, readLimits,
-    tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard,
+    tips: integrationTips, publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds,
     pauseIntegration: async (context, tag) => (await openIntegration(context)).close({ tag, reason: 'external-wait' }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ...injected }
   // What each installed tool can run, read once per run (no model call). A run that names its tool
@@ -916,8 +917,12 @@ export async function vibeLoop(options = {}, injected = {}) {
   const queueRepair = async (slug, title, goal, notes, { gate = true, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
     const file = path.join(root, 'spec/STATE.md')
     let text = await readFile(file, 'utf8')
-    const names = [...await readdir(path.join(root, 'spec/tasks')).catch(() => []), ...await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])]
-    const id = `T${String(Math.max(0, ...names.map((name) => Number(name.match(/^T(\d+)\./)?.[1] ?? 0))) + 1).padStart(3, '0')}`
+    // Reserved, so no other session gets this number. Without the remote it is unique in this clone.
+    const reserve = (extra) => deps.reserve({ targetRoot: root, tag: options.tag, count: 1, ...extra })
+    const [id] = (await reserve().catch(async (caught) => {
+      await event('task-number-local', { error: caught.message })
+      return reserve({ offline: true })
+    })).ids
     const rev = tableRows(sections(text).get('ssot')).find(([id]) => id === 'ARCH')?.[1] ?? '1'
     const taskPath = `spec/tasks/${id}.${slug}.md`
     await writeFile(path.join(root, taskPath), `---\ngusta-kind: task\n---\n# ${id} ${title}\n> st:todo | ssot:- | base:ARCH@${rev} | dep:-\n\n## goal\n${goal}\n\n## acceptance\n- [ ] ${acceptance}\n\n## impl notes\n${notes.map((note) => `- ${note}`).join('\n')}\n\n## result\n`)
@@ -929,6 +934,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     priorityTask = id
     if (gate) repairTask = id
     scope?.add(id)
+    goals.set(id, goal.trim())
     return id
   }
   const fixChecks = 'Use logs for E2E failures. Run only the named failing non-E2E tests on HEAD. The host verifies the repair.'
@@ -959,6 +965,36 @@ export async function vibeLoop(options = {}, injected = {}) {
   // first) before the next unit. P1/P2 findings become a fix task that runs next; a review that could
   // not run is reported as not run, never as approved.
   const reviewOrigin = new Map(), reviewRounds = new Map()
+  // A merge may give a task of this run a new number and leave its old one to another session's task.
+  // The goal says which file is the task: scope, repairs and their records move to its new number.
+  const goals = new Map()
+  const followTasks = async () => {
+    const read = async (directory) => Promise.all((await readdir(path.join(root, directory)).catch(() => [])).filter((name) => /^T\d+\..*\.md$/.test(name))
+      .map(async (name) => ({ id: name.split('.')[0], goal: (sections(await readFile(path.join(root, directory, name), 'utf8')).get('goal') ?? []).join('\n').trim() })))
+    const open = await read('spec/tasks')
+    let archived = null
+    const moves = new Map()
+    for (const id of new Set([...(scope ?? []), priorityTask, repairTask].filter(Boolean))) {
+      const here = open.filter((task) => task.id === id), goal = goals.get(id)
+      if (!goal) { if (here[0]?.goal) goals.set(id, here[0].goal); continue }
+      if (here.some((task) => task.goal === goal)) continue
+      archived ??= await read('spec/tasks/done')
+      const files = [...open, ...archived]
+      if (files.some((task) => task.id === id && task.goal === goal)) continue
+      const moved = files.filter((task) => task.goal === goal)
+      if (moved.length === 1 && !goals.has(moved[0].id)) moves.set(id, moved[0].id)
+    }
+    if (!moves.size) return
+    const to = (id) => moves.get(id) ?? id
+    const rekey = (map) => { const entries = [...map].map(([id, value]) => [to(id), value]); map.clear(); for (const [id, value] of entries) map.set(id, value) }
+    if (scope) { const ids = [...scope].map(to); scope.clear(); for (const id of ids) scope.add(id) }
+    for (const map of [goals, reviewOrigin, reviewRounds, ladder, stalled, specRepairs, specRejected]) rekey(map)
+    for (const [id, origin] of reviewOrigin) reviewOrigin.set(id, to(origin))
+    priorityTask = to(priorityTask); repairTask = to(repairTask)
+    if (recovery?.taskId) recovery = { ...recovery, taskId: to(recovery.taskId) }
+    if (gateRepair?.task) gateRepair = { ...gateRepair, task: to(gateRepair.task) }
+    await event('tasks-renumbered', { tasks: Object.fromEntries(moves) })
+  }
   const reviewUnit = async ({ taskId, baseCommit, commit, workerRoute, status, brief, touches, decided }) => {
     const origin = reviewOrigin.get(taskId) ?? taskId
     const rows = (await git(root, ['-c', 'core.quotePath=false', 'diff', '--numstat', baseCommit, commit, '--', '.', ':(exclude)spec/'])).split('\n').filter(Boolean)
@@ -1565,6 +1601,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (reason) break
       // What landed while this session was away (a device that slept, another session's gate) comes
       // in before the next unit. One merge unit takes precedence over any pending task recovery.
+      await followTasks()
       const prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
       const landed = await deps.syncLand({ ...options, targetRoot: root }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
       if (landed.ok && landed.action !== 'none') {
@@ -1576,6 +1613,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         await event('land-conflict', landConflict)
         if (mergeAttempted) { reason = 'land-conflict'; break }
       } else if (!landed.ok) await event('land-sync-error', { reason: landed.reason, error: landed.error ?? null })
+      await followTasks()
       // A phase gate that finished meanwhile: its repair joins the status read next.
       await harvestPhase()
       await recheckWaits().catch((caught) => event('wait-check-error', { error: caught.message }))
