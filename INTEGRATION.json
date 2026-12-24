@@ -306,11 +306,12 @@
       "branch": "gusta-session-start-extweb-8c42f022",
       "head": "cc83871e86118a55f7647e07720ec16ad4720dab",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T01:54:21.012Z",
+      "status": "paused",
+      "at": "2026-12-24T01:54:23.781Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "landed": "49e45416d5ef762ac230e6215e9443fff70b3af0"
+      "landed": "49e45416d5ef762ac230e6215e9443fff70b3af0",
+      "reason": "session-ended"
     },
     "99553a94fea1b9d7271f94b6": {
       "id": "99553a94fea1b9d7271f94b6",
