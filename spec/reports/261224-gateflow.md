@@ -24,6 +24,7 @@ gusta-kind: report
 - task T237: completed · codex/gpt-6.1-terra@medium (a9c02be26f86)
 - task T239: completed · claude[default]/opus@high (7188bb2e9a35)
 - task T287: completed · claude[default]/opus@high (387c2dd0ec01)
+- task T288: completed · claude[default]/opus@high (2b999101ad60)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -263,6 +264,7 @@ gusta-kind: report
 - 261224 parked T278: T278: review findings remain after 2 fix rounds (P2 T282 — 커밋 b1e6b638c217eec0e27b018cb8787c9c631c0a9b 및 작업자 테스트 증거); decide how to proceed
 - 261224 parked T236: T236: review findings remain after 2 fix rounds (P2 T284 — review evidence); decide how to proceed
 - 261224 parked T275: T275: review findings remain after 2 fix rounds (P2 T286 — 검토 근거); decide how to proceed
+- 261224 parked T239: T239: review findings remain after 2 fix rounds (P2 T288 검토 근거); decide how to proceed
 
 ## checks
 - review T205 (unit 1): approved by codex/gpt-6.1-terra@max
@@ -289,6 +291,7 @@ gusta-kind: report
 - phase gate 1 ee20c527: pass (-)
 - review T239 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T287
 - review T287 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T288
+- review T288 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 
 ## next
 - loop stopped: stop-file
