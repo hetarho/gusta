@@ -7,6 +7,7 @@ import test from 'node:test'
 import { projectId } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import * as progressModule from '../src/hyper-progress.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import * as workspacesModule from '../src/hyper-workspaces.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
@@ -229,6 +230,38 @@ test('a report comes from the workspace of its conversation first, then from the
   assert.equal(await read('both.md', '../../x'), 'project')
   for (const name of ['out.md', 'set.md', '../PRIVATE.md']) await assert.rejects(read(name, b), { statusCode: 400 }, name)
   await assert.rejects(read('none.md', b), { statusCode: 404 })
+})
+
+test('every listed report opens, also from a workspace that was not used last, as the copy its row was read from', async t => {
+  const room = await setup(t)
+  const { id, rooms, write, send, another } = room
+  await send()
+  const b = await another(), first = await send(b), c = await another(), second = await send(c)
+  await write('spec/reports/first.md', '# First\nfirst', first)
+  await write('spec/reports/both.md', '# Both\nfirst', first)
+  await write('spec/reports/both.md', '# Both\nsecond', second)
+  await write('spec/reports/both.md', '# Both\nproject')
+  await write('spec/reports/linked.md', '# Linked\nproject')
+  await write('spec/PRIVATE.md', 'secret', second)
+  await symlink('../PRIVATE.md', path.join(second, 'spec/reports/linked.md'))
+  const progress = progressModule.create(room.context)
+  t.after(() => progress.dispose())
+  const opened = async () => {
+    const { reports } = await progress.reports(id)
+    for (const { name, title, summary } of reports) assert.equal((await rooms.report(id, name)).text, `# ${title}\n${summary}`, name)
+    return Object.fromEntries(reports.map(({ name, summary }) => [name, summary]))
+  }
+  assert.deepEqual(await opened(), { 'first.md': 'first', 'both.md': 'second', 'linked.md': 'project' })
+  await send(b, 'again')
+  assert.deepEqual(await opened(), { 'first.md': 'first', 'both.md': 'first', 'linked.md': 'project' })
+  await assert.rejects(rooms.report(id, 'first.md', c), { statusCode: 404 }, 'a named conversation is searched alone')
+  await assert.rejects(rooms.report(id, 'none.md'), { statusCode: 404 })
+
+  // With the two users the project user reads the workspaces, in one call.
+  const invoked = []
+  room.context.deps.projectAccess = async () => ({ invoke: async (module, name, ...args) => { invoked.push([module, name, ...args]); return 'as the project user' } })
+  assert.equal((await rooms.report(id, 'first.md')).text, 'as the project user')
+  assert.deepEqual(invoked, [['./hyper-rooms.mjs', 'readFirstReport', [first, second], 'first.md', [400, 404]]])
 })
 
 test('the prepare commands run in a new workspace once, and a failure is told without their output', async t => {

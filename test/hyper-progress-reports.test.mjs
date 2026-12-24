@@ -68,6 +68,25 @@ test('conversation worktrees are discovered and their reports read before the pr
   assert.deepEqual(new Map(found.map(({ name, title }) => [name, title])), new Map([['only.md', 'Only'], ['same.md', 'Workspace']]))
 })
 
+test('a new worktree does not make the reports it checks out newer than later ones of the project', async t => {
+  const { root } = await fixture(t, 0)
+  const dated = async (folder, name, text, at) => { await put(folder, name, text); await utimes(path.join(reports(folder), name), new Date(at), new Date(at)) }
+  await dated(root, 'old.md', '# Old\none', '2026-01-01T00:00:00Z')
+  await dated(root, 'older.md', '# Older\none', '2025-01-01T00:00:00Z')
+  await dated(root, 'edited.md', '# Edited\none', '2024-01-01T00:00:00Z')
+  await git(root, 'add', '.')
+  await git(root, 'commit', '-qm', 'reports')
+  await dated(root, 'new.md', '# New\nnot committed', '2026-02-01T00:00:00Z')
+  const folder = path.join(worktreeHome(await inspectWorkspace({ targetRoot: root })), 'chat-abcdefgh')
+  await git(root, 'worktree', 'add', '-q', '-b', 'gusta-chat-abcdefgh', folder, 'HEAD')
+  // The same length, so that only the content tells the copies apart.
+  await dated(folder, 'edited.md', '# Edited\ntwo', '2026-03-01T00:00:00Z')
+  const { reports: rows } = await service(root).get('one')
+  assert.deepEqual(rows.map(({ name, summary, at }) => [name, summary, at.slice(0, 10)]), [
+    ['edited.md', 'two', '2026-03-01'], ['new.md', 'not committed', '2026-02-01'], ['old.md', 'one', '2026-01-01'], ['older.md', 'one', '2025-01-01'],
+  ])
+})
+
 test('the route pages newest first with stable ties, and returns an empty page or 404', async t => {
   const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-pages-')))
   t.after(() => rm(temp, { recursive: true, force: true }))

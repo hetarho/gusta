@@ -38,7 +38,8 @@ import { fileURLToPath } from 'node:url'
  *   owner outside the engine
  * @property {(id: string, text: string, conversation?: string) => void} tell a notice from the server itself
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
- * @property {(id: string, name: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md` of the project
+ * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
+ *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
  * @property {() => Promise<void>} resume opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close

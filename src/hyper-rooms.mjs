@@ -79,6 +79,21 @@ export async function readReport(root, name, fs = nodeFs.promises) {
   } finally { await handle.close() }
 }
 
+// The text of the first of these folders that has the report, or null. `skipped`: the refusals that pass on to the next one.
+export async function readFirstReport(folders, name, skipped, fs = nodeFs.promises) {
+  for (const folder of folders) {
+    try { return await readReport(folder, name, fs) } catch (error) { if (!skipped.includes(error.statusCode)) throw error }
+  }
+  return null
+}
+
+// The conversations of a room in the order their workspaces are searched for reports: the one used last, then the newest.
+// The list of reports and a report opened without a conversation share it, so that a row opens the copy it was read from.
+export async function reportConversations(conversations, place) {
+  const { conversations: all, last } = await conversations.list(place, { limit: Infinity })
+  return [...new Set([last, ...all.map(({ id }) => id)])].filter(Boolean)
+}
+
 export function create(context) {
   const { env, journal, deps, clock = Date.now } = context
   const { conversations } = context.services
@@ -732,17 +747,19 @@ export function create(context) {
     tell(id, text, conversation) {
       journal.append(placeOf(id), 'frame', { type: 'notice', text }, conversation ?? conversations.last(placeOf(id)) ?? undefined)
     },
-    // Looked up in the workspace of the conversation first, by default of the one used last (HYPER-41).
+    // Looked up in the workspace of the named conversation first (HYPER-41), or without a name in every workspace of the
+    // room as its list of reports does (HYPER-42). The project's folder comes last.
     async report(id, name, conversation) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
       const { root } = await projectOf(id)
-      const missing = error => { if (error.statusCode !== 404) throw error; return null }
-      const asked = await conversations.resolve(placeOf(id), conversation).catch(missing)
-      const folder = asked && (await workspaces.findWorkspace(root, asked))?.folder
-      if (folder) {
-        // Git of the project named this folder, so the server's own rights do not open it.
-        const users = await access()
-        const text = await (users ? users.invoke('./hyper-rooms.mjs', 'readReport', folder, name) : readReport(folder, name, fs.promises)).catch(missing)
+      const place = placeOf(id), named = conversation !== undefined
+      const missing = error => { if (error.statusCode !== 404) throw error; return [] }
+      const ids = named ? await conversations.resolve(place, conversation).then(found => [found], missing) : await reportConversations(conversations, place)
+      const folders = (await Promise.all(ids.map(entry => workspaces.findWorkspace(root, entry)))).map(found => found?.folder).filter(Boolean)
+      if (folders.length) {
+        // Git of the project named these folders, so the server's own rights do not open them.
+        const users = await access(), skipped = named ? [404] : [400, 404]
+        const text = await (users ? users.invoke('./hyper-rooms.mjs', 'readFirstReport', folders, name, skipped) : readFirstReport(folders, name, skipped, fs.promises))
         if (text !== null) return { name, text }
       }
       const text = await readReport(root, name, fs.promises).catch(async error => {

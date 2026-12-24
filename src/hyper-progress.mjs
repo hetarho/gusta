@@ -1,11 +1,12 @@
 // What waits, what runs, the tasks and the landing of a room's project (HYPER-42). It only reads: no model, no session,
 // no remote and no write.
+import { createHash } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { openReport, REPORT } from './hyper-rooms.mjs'
+import { openReport, REPORT, reportConversations } from './hyper-rooms.mjs'
 import { findWorkspace } from './hyper-workspaces.mjs'
 
 // `readMs`: how long a read may take. `keepMs`: how long its result is answered again.
@@ -32,7 +33,8 @@ function reportText(name, content) {
   return { title, summary: plain(lines.slice(heading + 1).join('\n')).slice(0, PROGRESS.summaryChars) }
 }
 
-// The caller gives folders in precedence order: workspaces before the project.
+// The caller gives folders in precedence order: workspaces before the project. The first copy of a name is the row. Git
+// writes the reports it tracks anew into each worktree, so the earliest change time of the copies with the same content counts.
 export async function readReportRows(folders) {
   const rows = new Map()
   for (const root of new Set(folders)) {
@@ -46,19 +48,24 @@ export async function readReportRows(folders) {
       throw error
     }
     for (const name of names) {
-      if (rows.has(name) || !/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) continue
+      if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) continue
+      const known = rows.get(name)
       let opened
       try {
         opened = await openReport(root, name)
-        const buffer = Buffer.alloc(Math.min(opened.stat.size, REPORT.maxBytes))
+        const { size, mtime } = opened.stat, at = mtime.toISOString()
+        if (known && (known.size !== size || known.row.at <= at)) continue
+        const buffer = Buffer.alloc(Math.min(size, REPORT.maxBytes))
         const { bytesRead } = await opened.handle.read(buffer, 0, buffer.length, 0)
-        rows.set(name, { name, ...reportText(name, buffer.subarray(0, bytesRead).toString('utf8')), at: opened.stat.mtime.toISOString() })
+        const content = buffer.subarray(0, bytesRead), hash = createHash('sha256').update(content).digest('hex')
+        if (!known) rows.set(name, { size, hash, row: { name, ...reportText(name, content.toString('utf8')), at } })
+        else if (known.hash === hash) known.row.at = at
       } catch (error) {
         if (![400, 404].includes(error.statusCode)) throw error
       } finally { await opened?.handle.close() }
     }
   }
-  return [...rows.values()]
+  return [...rows.values()].map(({ row }) => row)
 }
 
 // Git knows the folders; it and all report reads run as the project user.
@@ -312,8 +319,7 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
     async reports(id, before) {
       const entry = await services.projects.find(id)
       if (!entry) throw refuse(404, 'There is no such room.')
-      const { conversations } = services.conversations ? await services.conversations.list(placeOf(id), { limit: Infinity }) : { conversations: [] }
-      const ids = conversations.map(({ id }) => id)
+      const ids = services.conversations ? await reportConversations(services.conversations, placeOf(id)) : []
       const users = await access()
       const rows = await (users ? users.invoke('./hyper-progress.mjs', 'readReports', entry.root, ids) : (deps.readReports ?? readReports)(entry.root, ids))
       const rest = rows.sort((a, b) => reportCursor(a) < reportCursor(b) ? 1 : reportCursor(a) > reportCursor(b) ? -1 : 0)
