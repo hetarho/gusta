@@ -203,6 +203,7 @@ gusta-kind: sessions
 - 261224 decided HYPER-28: T158: 외부 세션의 Yammy 시트는 서버가 setup 프레임을 거절해 프로젝트 설정을 읽지 않는다 → 다섯 범위를 모두 보이고 가장 좁은 performance·1시간을 선택해 둔다 (대안: 서버가 외부에 yammy 설정만 답하게 넓힌다). 이유: HYPER-32는 외부에 설정을 주지 않는다
 - 261224 suggest T160: README.ko.md의 hyper 절은 아직 두 평면만 적고 외부 접속을 언급하지 않는다. T160 touches 밖이라 고치지 않았다. README.md의 Three planes 불릿과 같은 문장으로 맞추기를 추천
 - 261224 decided ARCH-23: 선택지를 조정자가 어떻게 넘기나 → 답 끝의 표시된 텍스트 블록(모든 도구·읽기 전용·로비에서 동작) (alt: 턴 진행 폴더의 파일 | 도구의 질문 기능)
+- 261224 decided ARCH-23: 선택 버튼의 범위 → 하나만 고르기, 선택지 2~6개·각 80자, 마지막 메시지일 때만 누름, 답한 뒤 고른 값 표시, /로 시작하는 선택지는 버튼으로 만들지 않음 (alt: 여러 개 고르기 | 상한 없음)
 
 ## log
 - 261224 gusta-update-ssot ARCH HYPER start
