@@ -20,14 +20,13 @@ gusta-registered: true
 | id | st |
 |---|---|
 | hyper-own-cloud-later | open@261223 |
-| hyper-ui-polish | open@261224 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 22 | 22 | - | 0 |
-| HYPER | 16 | 16 | - | 1 |
+| HYPER | 17 | 17 | - | 1 |
 | SITE | 3 | 3 | - | 0 |
 
 ## review
@@ -46,6 +45,17 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
+| T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |
+| T190 | Give sheets and pressed controls one finish | HYPER | - | todo |
+| T191 | Put the Yammy button on its own line above the input box | HYPER | - | todo |
+| T192 | Remember on the device which notices were read | HYPER | - | todo |
+| T193 | Open the room notices in a panel from the top with an unread and an all tab | HYPER | T190 T192 | todo |
+| T194 | Move unread notices away from a stack of cards | HYPER | T193 | todo |
+| T195 | Show a sent message at once and take it back when it fails | ARCH HYPER | - | todo |
+| T196 | Show Stop and taking a message back at once | ARCH HYPER | T189 T195 | todo |
+| T197 | Start a new conversation and a Yammy run at once | HYPER | T191 T195 | todo |
+| T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
+| T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,4 +69,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- no runnable task: plan next with gusta-sketch
+- gusta-implement-task T189

@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r16 | One always-on server commands every project and administers itself from the owner's phone.
+> r17 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -191,26 +191,34 @@ gusta-first: [1, 2, 5]
   - Open questions and an approval of the earlier conversation leave the room with it, and the room no longer needs an answer for them. A waiting rights request and what is always allowed →~HYPER-18 stay.
   - The project's files, branches, tasks, reports and previews do not change. A hand-over →~HYPER-2 and a notice →~HYPER-4 reach the room as before.
   - Every paired device →=HYPER-5 may start one, as in the lobby. No other right is added.
-- HYPER-28 [o] The owner starts a Yammy run in a room from a button in the room's header.
-  - The button stands beside the new-conversation button →~HYPER-27, in each of the room's three views →~HYPER-10. It is a text button that reads "Yammy", with the pressing sizes of the header's other buttons.
+- HYPER-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
+  - The button has a line of its own in the room's Chat view →~HYPER-10. It is filled in the accent colour and carries a mark and the name "Yammy" with a verb. One line of small text beside it says what a run does. ← a button in the header was hard to find on a phone
+  - While a run works the run band stands in the line's place. While the phone's keyboard is open the line folds away →~HYPER-23. ← the conversation needs that height
   - Pressing it opens a sheet of the web client with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four. The run's deadline is that many hours after its start →=ARCH-13.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
   - The chosen hours and scope hold for that run only. The project's settings change only through the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
   - The text tells the run what to look at. An empty text starts the run with no focus stated.
   - Confirming sends one `/gusta-yammy` message with the hours, the scope and the text into the room as the owner's message →=ARCH-12. The conversation shows it, and the run then works, shows its band and stops as one started by typing that message →=ARCH-13.
-  - While the room's turn or run works the button is dimmed and gives the reason, and nothing is sent. ← one conversation follows one run →=ARCH-13
+  - While the room's turn works the button is dimmed, the text beside it gives the reason, and nothing is sent. ← one conversation follows one run →=ARCH-13
   - Every paired device →=HYPER-5 may start one, as it may send the message. No other right is added.
   - Typing `/gusta-yammy` in the room works as before. The lobby has no Yammy button. ← the hyper orchestrator never works inside a project →=HYPER-2
-- HYPER-29 [o] The lobby shows the room notices →=HYPER-4 in a sheet of the web client that rises from the bottom of the screen.
-  - While there is a notice, one line above the lobby's conversation names the notices and their count. Pressing it opens the sheet. Without a notice the line is not shown.
-  - The sheet lists every notice, newest first, each with its project, its status, its whole summary and its links →=HYPER-4. No part of a notice is cut off or covered.
-  - A list longer than the sheet scrolls inside the sheet. The sheet stays inside the screen and clear of the safe areas at every screen size and text size →~HYPER-15.
-  - The sheet is the one the web client uses elsewhere →~HYPER-24. It closes with its close button, a press outside it or Escape.
-  - A link to a room, a report or the accounts view opens that view and closes the sheet. A preview link opens the preview and leaves the sheet open.
-  - The sheet never opens by itself. ← it would cover the conversation and the input box
-  - Opening and closing it calls no model →~HYPER-4 and changes no notice.
-  - The upgrade notice →~HYPER-21 keeps its place in the lobby and is not in the sheet.
+- HYPER-29 [o] The lobby shows the room notices →=HYPER-4 in a panel of the web client that comes down from the top of the screen.
+  - One line above the lobby's conversation opens the panel. While a notice is unread the line names the notices and the number unread. While every notice is read it stays, quieter and without a number. Without a notice it is not shown.
+  - The panel has two tabs, unread and all. It opens on unread, or on all when nothing is unread.
+  - Unread: the notices are a stack, newest on top. The top one is shown whole with its project, its status, its time, its summary and its links →=HYPER-4, and the panel says how many follow.
+  - The owner moves the top notice away with a sideways swipe or a button. It leaves the stack and the next one comes up. After the last one the panel says that everything is read.
+  - All: every notice in a list by day, newest first. A row shows the project, the status, the time and the start of the summary, and an unread one has the accent dot of the room list. Pressing a row opens the whole notice in place.
+  - A notice becomes read when the owner moves it away, opens one of its links, opens its row, or closes the panel while it is on top of the stack. A notice that was not on top stays unread. ← a notice that was never shown must not vanish
+  - The read marks are kept on the device, as the unread results of the room list →~HYPER-10. An external session keeps them only while its page is open →=HYPER-31.
+  - On a device's first visit the notices that are already there count as read. ← a stack of the whole history would hide the new ones
+  - A notice that arrives while the panel is open goes under the top one. ← the one being read must not change under the owner's finger
+  - No part of a notice is cut off or covered. A long one scrolls inside its card, and the list scrolls inside the panel. The panel stays inside the screen and clear of the safe areas at every screen size and text size →~HYPER-15.
+  - It closes with its close button, a press outside it, a push upwards or Escape.
+  - A link to a room, a report or the accounts view opens that view and closes the panel. A preview link opens the preview and leaves the panel open.
+  - The panel never opens by itself. ← it would cover the conversation and the input box
+  - Using it calls no model →~HYPER-4 and changes nothing on the server.
+  - The upgrade notice →~HYPER-21 keeps its place in the lobby and is not in the panel.
 - HYPER-30 [o] From outside the private network the owner reaches the web client through an external host name of their own, with a temporary external session. External access is off until the owner connects a host name.
   - The private network stays the way in for the owner's trusted devices. A trusted device is a paired device →~HYPER-5. External access serves a place where the private network cannot be used.
   - The owner connects the external host name on a trusted device or in the terminal by entering the host name and a DNS API token limited to its zone →=ARCH-22. The server then serves the external page under that host name over HTTPS. The web client never shows the token again.
@@ -283,13 +291,34 @@ gusta-first: [1, 2, 5]
   - Settings gives the reason when notifications cannot be turned on: no HTTPS, a browser without them, or permission blocked in the browser and where to allow it.
   - Revoking a device →=HYPER-5 ends its notifications. An external session never gets one and cannot turn them on →=HYPER-32.
   - Sending calls no model. A notification that cannot be delivered is not shown later than 24 hours after it was sent. The notice in the lobby →=HYPER-4 stays the record.
+- HYPER-35 [o] A press in the web client shows its effect before the server answers. ← the server answers a message only after the room's engine has opened and taken it, and an unchanged screen looks broken
+  - Shown at once as done or on its way: a message, an answer by an option button →=ARCH-23, Stop, taking back a waiting message →=ARCH-13, a new conversation →~HYPER-24 →~HYPER-27 and the start of a Yammy run →~HYPER-28.
+  - A sent message stands in the conversation at once with a quiet mark that it is on its way, and the input box is empty and ready for the next one. The mark leaves when the server has taken the message.
+  - Messages reach the server in the order they were sent. When one fails, the ones behind it are not sent either.
+  - A press that fails or is refused is taken back where it was shown, with the reason →~HYPER-13. A message returns to the input box with its photos, ahead of what was typed since. Nothing is sent a second time by itself.
+  - When the connection is lost before the answer, the message keeps its mark. After reconnecting, the conversation from the server decides: it was taken, or it returns to the input box. ← sending again could start the same work twice
+  - Shown at once as in progress, and as done only after the server confirms: an answer to a rights request →=HYPER-18 or to a proposal, and changes of an account, the preview domain, external access, memory or the GUSTA version. The control cannot be pressed again meanwhile. ← an answer about rights or access must not look given and then be taken back
+- HYPER-36 [o] The conversation shows a turn's progress and times so that they are read at a glance.
+  - The plan →=ARCH-8 has the number of finished steps and of all steps beside its title, and under it a thin rounded bar: the line colour for the track and the accent for the finished part. The finished part grows smoothly to its new length.
+  - Finished steps have a check mark, the current one is emphasised in the accent and the later ones are quieter. The browser's own progress bar is not used.
+  - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
+- HYPER-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
+  - A sheet rises from the bottom and the notice panel →=HYPER-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. It takes 0.2 to 0.35 seconds and slows down towards its end.
+  - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
+  - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
+  - A pressed control answers visibly while it is pressed.
+  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Only the theme's colour roles are used, without gradients or texture →=HYPER-15.
+  - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, and a name, a status, a time and a text differ in weight and tone, not only in place.
+  - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
+  - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) → device(client in the foreground ⇒ none) → owner presses → room
-- notices: lobby(notice line) → sheet(list) → owner(room | report | accounts | preview | close)
+- notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | room | report | accounts | preview | close)
+- press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
 - preview: comparison served | branch preview asked → public address → open until closed(limit ⇒ longest-idle stopped)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
@@ -303,7 +332,7 @@ gusta-first: [1, 2, 5]
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | length → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(length | 15 minutes idle | log-out | ended from a trusted device | host name disconnected | restart)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device starts a new conversation ⇒ mark ends
-- yammy: owner(room header button) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
+- yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
 ## constraints
 - The control listener is never reachable through the preview listener, the external listener or a public channel.
@@ -316,6 +345,7 @@ gusta-first: [1, 2, 5]
 - No model is called while waiting.
 
 ## chg
+- r17 261224 HYPER-28✎ HYPER-29✎ HYPER-35+ HYPER-36+ HYPER-37+ Yammy button in the room's header in all three views → on its own line above the input box in the Chat view. Notices listed in a sheet from the bottom, unchanged by reading → a panel from the top with an unread stack and an all list, read marks kept on the device. A press shown after the server's answer → shown at once and taken back on failure, sensitive ones as in progress. Times in seconds → hours, minutes and seconds. Unstyled plan bar and abrupt sheets → one finish for surfaces and movement.
 - r16 261224 HYPER-14✎ HYPER-34+ No push notifications → a paired device can turn on notifications for a question, a rights request, the end of a run and a failed turn. They show the project and the kind only.
 - r15 261224 HYPER-3✎ HYPER-6✎ Questions with options → with option buttons. What a branch preview's serve command must do unstated → told to the coordinator: its own environment and API, same origin or HTTPS, no `/api/` or `/local/` path, 127.0.0.1 only.
 - r14 261224 HYPER-5✎ HYPER-17✎ HYPER-18✎ HYPER-30+ HYPER-31+ HYPER-32+ HYPER-33+ Two planes → three, with an external listener behind the owner's external host name, off by default. Always allow applied to every later request → not while the room is marked external. External sessions start with a one-time code and a trusted device's approval, read the lobby and command the rooms in scope.
