@@ -26,7 +26,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 27 | 27 | - | 0 |
+| ARCH | 28 | 28 | - | 0 |
 | HYPER | 21 | 21 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -49,9 +49,6 @@ gusta-registered: true
 | T205 | Do not wait for sessions that began after the work was ready | ARCH | - | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | todo |
-| T253 | Run the conversations of the lobby side by side | ARCH HYPER | T251 T252 | todo |
-| T254 | Run the conversations of a room side by side | ARCH HYPER | T253 | todo |
-| T255 | Give every further conversation of a room a workspace of its own | ARCH HYPER | T254 | todo |
 | T256 | Send the question of a work run to the conversation that started it | ARCH HYPER | T255 | todo |
 | T269 | Send an account event to the conversation it came from | ARCH HYPER | T256 | todo |
 | T257 | Show a rights request in its conversation and keep the external mark strict | ARCH HYPER | T256 | todo |
@@ -81,6 +78,8 @@ gusta-registered: true
 | T276 | Keep project documents readable by the server when taste writes them | ARCH | - | todo |
 | T277 | End a rights request cut by a server restart as interrupted | HYPER | - | todo |
 | T278 | Show a finished rights card where the conversation tells its end | HYPER | T277 | todo |
+| T294 | Take messages while a Claude session stays open after its answer | ARCH | - | todo |
+| T295 | Hold no message while a turn starts, closes or another waits | ARCH | T294 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -94,5 +93,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T253
+- gusta-implement-task T256
 - gusta-implement-task T201 T205
+- gusta-implement-task T294

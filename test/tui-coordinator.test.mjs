@@ -59,6 +59,19 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` .*Report the old and new values\./)
 })
 
+// HYPER-41
+test('a coordinator in a workspace of its own is told so with its first message, and one in the project folder is not', async t => {
+  const project = await mkdtemp(path.join(os.tmpdir(), 'gusta-project-'))
+  t.after(() => rm(project, { recursive: true, force: true }))
+  const own = /^You work in a workspace of your own: the Git worktree \S+, on a branch of its own\. Other conversations of this project work at the same time in other folders\. Change files in no folder but this one\. Finished work reaches the project through its land branch, as from any GUSTA session\.$/m
+  for (const access of ['bypass', 'acceptEdits', 'plan']) {
+    const [first, second] = await conversation(t, { access, project })
+    assert.match(first.prompt, own, access)
+    assert.equal(second.prompt, 'User: two')
+    assert.doesNotMatch((await conversation(t, { access }))[0].prompt, /workspace of your own/)
+  }
+})
+
 test('role text replaces the project rules, and edit access still runs gusta hyper without a prompt', async t => {
   const allowed = ({ args }) => args[args.indexOf('--allowedTools') + 1]
   const [first] = await conversation(t, { access: 'acceptEdits', instructions: 'Only assign.' })

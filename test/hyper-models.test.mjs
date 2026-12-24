@@ -101,6 +101,22 @@ test('a tool that changes while the models are read is read again', async t => {
   assert.deepEqual(await state, { tool: 'codex', model: null, models: ['terra'] })
 })
 
+test('a conversation keeps its own choice, and one without starts with the choice made last in its place', async t => {
+  const { choices, tools, file, events, open } = setup(t)
+  const model = async (key, from = choices) => (await from.state(key, tools)).model
+  await choices.choose('a', tools, { tool: 'claude', model: 'opus' })
+  assert.equal(await model('a/1'), 'opus', 'the choice of the earlier version')
+  await choices.choose('a/2', tools, { tool: 'claude', model: 'sonnet' }, ['a/1', 'a/2'])
+  assert.deepEqual([await model('a/1'), await model('a/2'), await model('a/3'), await model('b/1')], ['opus', 'sonnet', 'sonnet', null])
+  await choices.choose('a/1', tools, { tool: 'claude', model: null }, ['a/1', 'a/2', 'a/3'])
+  assert.deepEqual([await model('a/1'), await model('a/2'), await model('a/3'), await model('a/4')], [null, 'sonnet', 'sonnet', null])
+  assert.deepEqual([await open().turn('a/1'), await open().turn('a/2')], [{}, { claude: 'sonnet' }])
+  assert.deepEqual(events.map(([key]) => key), ['a', 'a/2', 'a/1'])
+  await choices.choose('ab/1', tools, { tool: 'claude', model: 'opus' })
+  choices.forget('a')
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { 'ab/1': { claude: 'opus' }, ab: { claude: 'opus' } })
+})
+
 test('a removed place loses its choice, and a damaged file loses the choices only', async t => {
   const { choices, tools, file, open } = setup(t)
   for (const key of ['a', 'b']) await choices.choose(key, tools, { tool: 'claude', model: 'opus' })

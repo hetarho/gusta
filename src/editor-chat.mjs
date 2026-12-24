@@ -61,10 +61,11 @@ export async function checkChatFolder(requested, cwd) {
 // `modelChoice()`: see src/embedded-chat.mjs.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
+// `keepId`: see openConversation in src/conversations.mjs.
 // `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns
 // whole, and with earlier ones `more: true` and `before`, the cursor for `read()` of the store. A turn that failed or
 // was stopped is saved too: its message has `ended`. A turn that `dispose()` ends is left to the caller: it was cut.
-export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -111,7 +112,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     shown = activity
     send({ type: 'progress', text: hideChoices(plain(text)).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
-  const conversation = await openConversation(home, requested)
+  const conversation = await openConversation(home, requested, { keepId })
   // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).
   const yammy = { runState, stopRun, runSummary, pollMs: RUN_POLL_MS, ...deps }
   let run = null, reported = null, interrupted = false, timer, runQueue = Promise.resolve()

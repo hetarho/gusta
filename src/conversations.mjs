@@ -148,7 +148,8 @@ export function recentHistory(turns) {
   return history
 }
 
-export async function openConversation(root, requested, { limits: chosen } = {}) {
+// `keepId`: the caller made the id `requested`, so a conversation the store does not hold begins under it.
+export async function openConversation(root, requested, { limits: chosen, keepId = false } = {}) {
   const limits = { ...CONVERSATION_LIMITS, ...chosen }
   const key = await projectKey(root)
   const base = process.env.XDG_STATE_HOME
@@ -271,10 +272,10 @@ export async function openConversation(root, requested, { limits: chosen } = {})
     const found = waiting.find(item => item.chat === chatId)
     return found ? { tag: found.tag, works: found.works } : null
   }
-  // An expired or foreign id always opens a blank session, never another chat. A chat with no saved
+  // Without `keepId` an expired or foreign id opens a blank session under a new one, never another chat. A chat with no saved
   // turn is not in the store, but keeps its id while its run is remembered.
   const id = (requested === undefined ? entries.find(entry => entry.replies && entry.provider !== RETIRED) : entries.find(entry => entry.id === requested))?.id ??
-    (typeof requested === 'string' && await runs(requested) ? requested : randomUUID())
+    (typeof requested === 'string' && (keepId && uuid.test(requested) || await runs(requested)) ? requested : randomUUID())
   await refresh()
   // `change` gets the turns of this conversation and answers the turn to add, null to clear them or
   // undefined for nothing. What cannot be saved continues in memory.

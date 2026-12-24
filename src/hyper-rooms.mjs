@@ -1,5 +1,6 @@
-// One room per project: the Chat engine of the project, its frames in the journal and the state they imply.
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+// One room per project: its conversations, each with a Chat engine of its own (HYPER-39), their frames in the journal and
+// the state they imply.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
@@ -11,8 +12,9 @@ import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
 import { modelChoices } from './hyper-models.mjs'
-import { closeCutTurns, openFrames } from './hyper-turns.mjs'
+import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
+import { findWorkspace, openWorkspace } from './hyper-workspaces.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { registeredProjects } from './project-registry.mjs'
@@ -21,11 +23,16 @@ import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
+// The parts of a message. Its conversation needs its own place to work before the engine takes one (HYPER-41).
+const MESSAGE_FRAMES = ['attach', 'send']
+// The most urgent first (HYPER-10). `locked`: a run works.
+const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
 // How long a stop waits for the coordinators of open turns to end. Each is a systemd unit that is told to stop.
 const STOP_MS = 10_000
 export const REPORT = { maxBytes: 1024 * 1024 }
 
+const placeOf = id => `room:${id}`
 const digest = value => createHash('sha256').update(value).digest()
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 
@@ -63,64 +70,71 @@ export async function readReport(root, name, fs = nodeFs.promises) {
 
 export function create(context) {
   const { env, journal, deps, clock = Date.now } = context
+  const { conversations } = context.services
   const openChat = deps.editorChat ?? editorChat
   const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
+  const workspaces = { findWorkspace, openWorkspace, ...deps.workspaces }
   // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
-  // Ids of the projects with something waiting outside the engine. It outlasts the engine and the open room.
-  const flags = { rights: new Set() }
+  // Project id → the conversations with something waiting outside their engine. It outlasts the engines and the room.
+  // The key is the conversation the caller named, or null. The value is the one it stands in, null while the room has none.
+  const flags = { rights: new Map() }
   let disposed = false
   const frames = openFrames()
   const swept = closeCut()
-  // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
-  // choice after a restart, the newest one, can be another client's.
-  const file = path.join(hyperStateDir(env), 'rooms.json')
-  const conversations = new Map(Object.entries(load(file)))
   // Project id → digests of its tokens. Only the session holds a token, so a restarted server mints another,
   // and a run that outlived an earlier one keeps its own (HYPER-9). All stay until the project is removed:
   // the server cannot tell which session still holds one.
   const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
-  let digests = new Map(Object.entries(load(tokenFile)))
+  let digests = new Map(Object.entries(loadTokens()))
   const ownerModels = modelChoices({
     file: path.join(hyperStateDir(env), 'models.json'), clock, fs,
     // Outside every project, as the launcher's `outside`: a tool that ran in one would read the project's settings.
     catalog: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: hyperStateDir(env), env }, { limits: () => null }),
-    announce: (id, now) => { if (!disposed) journal.append(`room:${id}`, 'model', now) },
+    announce: (key, now) => {
+      const [id, conversation] = key.split('/')
+      if (!disposed) journal.append(placeOf(id), 'model', now, conversation)
+    },
   })
   const tokens = new Map() // project id → the token this server minted
 
   function closeCut() {
-    const cut = closeCutTurns(journal, stream => stream.startsWith('room:')).map(stream => stream.slice(5))
+    const cut = endCutTurns(journal, stream => stream.startsWith('room:')).map(turn => ({ ...turn, id: turn.stream.slice(5) }))
     if (!cut.length) return
     const shown = new Map(journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => [data.id, data]))
-    for (const id of cut) {
+    for (const id of new Set(cut.map(({ id }) => id))) {
       const last = shown.get(id)
       if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '' })
     }
-    // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
-    // The names are those src/hyper-launch.mjs gives.
-    return access().then(users => users?.admin(['systemctl', 'stop', 'gusta-room-*.service'])).catch(() => { /* Opening a room says what is wrong. */ })
+    return Promise.all([
+      // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
+      // The names are those src/hyper-launch.mjs gives.
+      access().then(users => users?.admin(['systemctl', 'stop', 'gusta-room-*.service'])).catch(() => { /* Opening a room says what is wrong. */ }),
+      ...cut.map(turn => saveCut(turn).catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))),
+    ])
   }
 
-  // A missing or damaged file only loses the choice of conversation, or the channel of a run that outlived the server.
-  function load(file) {
-    try { return JSON.parse(fs.readFileSync(file, 'utf8')) ?? {} } catch (error) {
+  async function saveCut({ id, ...turn }) {
+    const project = (await projects()).find(entry => entry.id === id)
+    // An earlier version named no conversation in its events. It had the one in the project folder.
+    if (project) await saveCutTurn(project.root, env, { ...turn, conversation: turn.conversation ?? conversations.folder(placeOf(id)) })
+  }
+
+  // A missing or damaged file only loses the channel of a run that outlived the server.
+  function loadTokens() {
+    try { return JSON.parse(fs.readFileSync(tokenFile, 'utf8')) ?? {} } catch (error) {
       if (error.code === 'ENOENT' || error instanceof SyntaxError) return {}
       throw error
     }
   }
 
-  function save(file, entries) {
-    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-    fs.writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(entries)) + '\n', { mode: 0o600 })
-    fs.renameSync(`${file}.tmp`, file)
-  }
-
   // A change counts only once it is stored.
   function saveDigests(next) {
-    save(tokenFile, next)
+    fs.mkdirSync(path.dirname(tokenFile), { recursive: true, mode: 0o700 })
+    fs.writeFileSync(`${tokenFile}.tmp`, JSON.stringify(Object.fromEntries(next)) + '\n', { mode: 0o600 })
+    fs.renameSync(`${tokenFile}.tmp`, tokenFile)
     digests = next
   }
 
@@ -136,12 +150,6 @@ export function create(context) {
   function endTokens(id) {
     if (digests.has(id)) saveDigests(new Map([...digests].filter(([project]) => project !== id)))
     tokens.delete(id)
-  }
-
-  function remember(id, conversation) {
-    if (!conversation || conversations.get(id) === conversation) return
-    conversations.set(id, conversation)
-    try { save(file, conversations) } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${file}: ${error.code}`) }
   }
 
   async function projects() {
@@ -165,56 +173,96 @@ export function create(context) {
     const project = await projectOf(id)
     // Another request can have made the room during the lookup.
     if (rooms.has(id)) return rooms.get(id)
-    const room = { project, state: 'idle', status: '', turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, session: null, ready: { type: 'ready' } }
+    // `talks`: conversation id → its state here. An engine stays until the server stops, also with its tab closed: its
+    // native session is the context of the conversation.
+    // `ready`: what an engine said it can do, for the frames of a new conversation.
+    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), installing: Promise.resolve() }
     rooms.set(id, room)
     settle(room)
     return room
   }
 
-  function stateOf(room) {
-    // The owner's answer is needed even while a turn or a run works: its session waits for it (HYPER-18).
-    if (flags.rights.has(room.project.id)) return 'question'
-    if (room.stopped) return 'stopped'
-    if (room.locked) return 'locked'
-    if ((room.approval || room.questions) && !room.seen) return 'question'
-    return room.turn ? 'working' : 'idle'
+  // False once the project was removed or the server stops.
+  const alive = room => !disposed && rooms.get(room.project.id) === room
+  const gone = () => refuse(409, 'The room was closed.', { state: 'idle', status: '' })
+
+  function talkOf(room, id) {
+    if (!room.talks.has(id)) room.talks.set(id, {
+      id, key: `${room.project.id}/${id}`, status: '', session: null,
+      turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, interrupted: false,
+    })
+    return room.talks.get(id)
   }
 
-  function settle(room) {
-    const state = stateOf(room)
+  // In the order asked, so that a message sent before a new conversation stays in the earlier one.
+  function inOrder(room, find) {
+    const found = room.finding.then(find).then(value => {
+      if (!alive(room)) throw gone()
+      return value
+    })
+    room.finding = found.catch(() => {})
+    return found
+  }
+
+  // The conversation an id from outside names, or the one used last. A room without one gets one.
+  const target = (room, asked) => inOrder(room, async () => room.talks.get(asked) ??
+    talkOf(room, await conversations.resolve(room.place, asked) ?? (await conversations.create(room.place)).id))
+
+  const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
+
+  function stateOf(room, talk) {
+    // The owner's answer is needed even while a turn or a run works: its session waits for it (HYPER-18).
+    for (const waiting of Object.values(flags)) {
+      if ([...waiting.get(room.project.id)?.values() ?? []].some(id => (id ?? conversations.last(room.place)) === talk.id)) return 'question'
+    }
+    if (talk.stopped) return 'stopped'
+    if (talk.locked) return 'locked'
+    if ((talk.approval || talk.questions) && !talk.seen) return 'question'
+    return talk.turn ? 'working' : 'idle'
+  }
+
+  const view = (room, talk) => ({ state: stateOf(room, talk), status: talk.status })
+
+  // The most urgent state of all conversations, closed ones included, with the status of one that has it (HYPER-10).
+  // Among equals the one used last speaks for the room. A room that is not open has only what waits outside its engines.
+  function roomView(id) {
+    const room = rooms.get(id), last = conversations.last(placeOf(id))
+    const views = [...room?.talks.values() ?? []].sort((a, b) => Number(b.id === last) - Number(a.id === last)).map(talk => view(room, talk))
+    const state = flagged(id) ? 'question' : URGENCY.find(state => views.some(view => view.state === state)) ?? 'idle'
+    return { state, status: views.find(view => view.state === state)?.status ?? '' }
+  }
+
+  function settle(room, talk) {
+    if (talk) conversations.setState(room.place, talk.id, view(room, talk))
+    const { id, name } = room.project, { state, status } = roomView(id)
     if (state === room.state) return
     room.state = state
-    const { id, name } = room.project
-    journal.append('lobby', 'rooms', { id, name, state, status: room.status })
+    journal.append('lobby', 'rooms', { id, name, state, status })
   }
 
-  function drop(room) {
-    const { session } = room
-    room.session = null
-    Object.assign(room, { turn: false, locked: false, approval: false, questions: false, seen: false })
+  function drop(talk) {
+    const { session } = talk
+    talk.session = null
+    Object.assign(talk, { turn: false, locked: false, approval: false, questions: false, seen: false })
     session?.engine?.dispose()
   }
 
-  function onFrame(room, session, frame) {
-    if (room.session !== session) return
+  function onFrame(room, talk, session, frame) {
+    if (talk.session !== session) return
     const { id, name } = room.project
     // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
-    journal.append(`room:${id}`, 'frame', frame.type === 'answer' && frame.error && room.interrupted ? { ...frame, stopped: true } : frame)
+    journal.append(room.place, 'frame', frame.type === 'answer' && frame.error && talk.interrupted ? { ...frame, stopped: true } : frame, talk.id)
     switch (frame.type) {
-      case 'ready': {
-        // What the engine said it can do, for the frames of a new conversation.
-        const { conversation, ...rest } = frame
-        room.ready = rest
-        remember(id, conversation)
+      case 'ready':
+        room.ready = frame
         break
-      }
       case 'start':
-        room.turn = true
-        room.interrupted = false
-        room.status = ''
-        room.approval = false
+        talk.turn = true
+        talk.interrupted = false
+        talk.status = ''
+        talk.approval = false
         // Open questions wait behind the new turn and count again after it.
-        room.seen = true
+        talk.seen = true
         // Only the coordinator speaks for an account. A local command has no speaker.
         session.asked = frame.speaker ? clock() : null
         session.taken?.()
@@ -225,11 +273,11 @@ export function create(context) {
         if (frame.text !== undefined) session.taken?.()
         break
       case 'answer':
-        room.turn = false
-        room.approval = Boolean(frame.approval)
-        room.seen = false
+        talk.turn = false
+        talk.approval = Boolean(frame.approval)
+        talk.seen = false
         // The list shows why the turn failed, with the reset time of a limit.
-        if (frame.error) room.status = progressLine(frame.text)
+        if (frame.error) talk.status = progressLine(frame.text)
         if (!frame.error && session.asked) {
           // Unknown while the tool has several accounts and the engine has named none yet.
           const account = session.account ?? (accounts(session.provider).length ? null : DEFAULT_ACCOUNT)
@@ -242,28 +290,28 @@ export function create(context) {
         break
       case 'questions':
         // null: the questions that were open are answered.
-        room.questions = Boolean(frame.questions)
-        room.seen = false
+        talk.questions = Boolean(frame.questions)
+        talk.seen = false
         break
       case 'run':
-        room.locked = frame.state === 'working'
-        room.status = runLine(frame)
+        talk.locked = frame.state === 'working'
+        talk.status = runLine(frame)
         break
       case 'progress':
-        room.status = progressLine(frame.text)
+        talk.status = progressLine(frame.text)
         break
       case 'notice':
         session.notice = frame.text
         break
       case 'fatal':
-        drop(room)
-        room.stopped = true
+        drop(talk)
+        talk.stopped = true
         break
     }
-    settle(room)
+    settle(room, talk)
   }
 
-  const failed = (room, session, error) => onFrame(room, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
+  const failed = (room, talk, session, error) => onFrame(room, talk, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
 
   // The tool the project's coordinator opens with, and what was read to know it. It throws when none can run.
   async function toolOf(root) {
@@ -276,31 +324,72 @@ export function create(context) {
     return { provider, users, values }
   }
 
-  // For `ownerModels`: the tool of the open engine, else the one the next opening takes. It opens no engine.
-  async function toolNow(id) {
-    const { root } = await projectOf(id)
-    return {
-      known: () => rooms.get(id)?.session?.provider,
-      // The room says what is wrong when it opens.
-      find: () => toolOf(root).then(({ provider }) => provider, () => null),
+  // For `ownerModels`: the tool of the conversation's open engine, else the one the next opening takes. It opens no engine.
+  const toolNow = (room, talk) => ({
+    known: () => talk.session?.provider,
+    // The room says what is wrong when it opens.
+    find: () => toolOf(room.project.root).then(({ provider }) => provider, () => null),
+  })
+
+  // Whether the conversation may work in the project folder: the one that was first there (HYPER-41).
+  const first = (room, talk) => conversations.folder(room.place) === talk.id
+
+  // Sets `session.folder`, where the engine opens. `works`: a message is there, so a further conversation gets its
+  // workspace. Without one the engine only looks into the project folder.
+  async function place(room, talk, session, users, works) {
+    const { root } = room.project
+    // One that worked in a workspace stays there, also when it is the first now.
+    const found = await workspaces.findWorkspace(root, talk.id)
+    session.folder = found?.folder ?? root
+    if (found ? found.folder : first(room, talk)) return
+    session.looks = !works
+    if (session.looks) return
+    const t = translator(await readUiLanguage())
+    try {
+      const { folder, problem } = await (users ? users.invoke('./hyper-workspaces.mjs', 'openWorkspace', root, talk.id) : workspaces.openWorkspace(root, talk.id))
+      session.folder = folder
+      if (problem && talk.session === session) journal.append(room.place, 'frame', { type: 'notice', text: t(`The workspace of this conversation is ready, but its preparation did not finish. ${problem}`,
+        `이 대화의 작업 공간은 만들었지만 준비 명령이 끝나지 않았습니다. ${problem}`) }, talk.id)
+    } catch (error) {
+      if (error.code !== 'NO_COMMIT') throw error
+      // The conversation stays as it was: the message returns to its writer with the reason (HYPER-35).
+      session.refused = true
+      throw new Error(t('This project has no commit yet, so a further conversation cannot have a workspace of its own. Make the first commit in the first conversation, then send the message again.',
+        '이 프로젝트에는 아직 커밋이 없어 새 대화에 따로 쓸 작업 공간을 만들 수 없습니다. 첫 대화에서 첫 커밋을 만든 뒤 다시 보내세요.'))
     }
   }
 
-  async function start(room, session) {
-    const { id, root } = room.project
-    // It would stop this room's first turn too.
-    await swept
-    const { provider, users, values } = await toolOf(root)
-    session.provider = provider
-    if (room.session === session) ownerModels.ran(id, provider)
-    if (!(await coordinatorSkill(root, provider)).skill) {
+  // Whether an open engine stands where its conversation must not work: in the project folder of another one, or in a
+  // workspace that is gone.
+  async function misplaced(room, talk, { folder, looks }) {
+    if (folder === room.project.root) return looks || !first(room, talk)
+    return fs.promises.stat(folder).then(() => false, error => error.code === 'ENOENT')
+  }
+
+  // One at a time: conversations that open together share the project folder.
+  function ensureSkills(room, root, provider, users) {
+    const done = room.installing.then(async () => {
+      if ((await coordinatorSkill(root, provider)).skill) return
       const options = { targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] }
       await (users ? users.invoke('./installer.mjs', 'installSkills', options) : install(options))
-    }
+    })
+    room.installing = done.catch(() => {})
+    return done
+  }
+
+  async function start(room, talk, session, works) {
+    const { id, root } = room.project
+    // It would stop this conversation's first turn too.
+    await swept
+    const { provider, users, values } = await toolOf(root)
+    await place(room, talk, session, users, works)
+    session.provider = provider
+    if (talk.session === session) ownerModels.ran(talk.key, provider)
+    await ensureSkills(room, session.folder, provider, users)
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
-    if (room.session !== session) throw new Error('The room was closed.')
+    if (talk.session !== session) throw new Error('The room was closed.')
     const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl }
     const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
     const launcher = projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns })
@@ -308,9 +397,10 @@ export function create(context) {
     // The records and processes of a run are the project user's. Its environment holds the token and stays here.
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
     session.engine = await openChat({
-      targetRoot: root, env: roomEnv, provider, access: values['permission-mode'],
+      targetRoot: session.folder, project: root, env: roomEnv, provider, access: values['permission-mode'],
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      language, conversation: conversations.get(id), accepts: ['choices', 'passed', 'model'], modelChoice: () => ownerModels.turn(id), emit: frame => onFrame(room, session, frame),
+      language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model'],
+      modelChoice: () => ownerModels.turn(talk.key), emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
@@ -319,131 +409,164 @@ export function create(context) {
       }),
     })
     // The room was closed meanwhile.
-    if (room.session !== session) session.engine.dispose()
-    else settle(room)
+    if (talk.session !== session) session.engine.dispose()
+    else settle(room, talk)
   }
 
-  // Resolves to the room's live session. Callers that arrive during the start share it.
-  // A new conversation can replace it before the caller goes on: `replaced` says to open again.
-  async function open(room) {
-    if (!room.session) {
-      const session = room.session = {}
-      room.stopped = false
-      session.ready = start(room, session)
-      session.ready.catch(error => failed(room, session, error))
+  // Resolves to the conversation's live session. Callers that arrive during the start share it.
+  // `works`: a message is there. An engine that stands in the wrong place for it is opened again in the right one.
+  async function open(room, talk, works = false) {
+    for (;;) {
+      const opened = !talk.session
+      if (opened) {
+        if (!alive(room)) throw gone()
+        const session = talk.session = {}
+        talk.stopped = false
+        session.ready = start(room, talk, session, works)
+        session.ready.catch(error => {
+          if (!session.refused) return failed(room, talk, session, error)
+          if (talk.session !== session) return
+          drop(talk)
+          settle(room, talk)
+        })
+      }
+      const { session } = talk
+      try { await session.ready } catch (error) { throw refuse(409, error.message, view(room, talk)) }
+      if (works && !opened && !talk.turn && await misplaced(room, talk, session)) {
+        // Another message can have opened it again meanwhile.
+        if (talk.session === session) drop(talk)
+        continue
+      }
+      if (talk.session !== session) throw refuse(409, 'The room was closed.', view(room, talk))
+      return session
     }
-    const { session } = room
-    try { await session.ready } catch (error) { throw refuse(409, error.message, view(room)) }
-    if (room.session !== session && !session.replaced) throw refuse(409, 'The room was closed.', view(room))
-    return session
   }
 
-  // A room that is not open has only what waits outside the engine.
-  const closed = id => ({ state: flags.rights.has(id) ? 'question' : 'idle', status: '' })
-  const view = ({ state, status }) => ({ state, status })
-
-  function forward(room, session, frame) {
+  function forward(room, talk, session, frame) {
     const done = Promise.resolve(session.engine.receive(frame))
-    done.catch(error => failed(room, session, error))
+    done.catch(error => failed(room, talk, session, error))
     frames.add(done)
     return done
   }
 
   // A turn or a run works, or a message is on its way to start one.
-  const works = (room, session) => room.turn || room.locked || Boolean(session.taken)
+  const busy = talk => talk.turn || talk.locked || Boolean(talk.session?.taken)
 
   // Whether the engine took the message: it opens a turn with `start`, keeps it with `waiting` or hands it
   // to the working session with `passed`, or returns without any of them.
-  async function deliver(room, session, frame) {
+  async function deliver(room, talk, session, frame) {
     session.notice = null
     const taken = await new Promise(resolve => {
       session.taken = () => resolve(true)
-      forward(room, session, frame).then(() => resolve(false), () => resolve(false))
+      forward(room, talk, session, frame).then(() => resolve(false), () => resolve(false))
     })
     session.taken = null
-    return taken ? { ok: true, ...view(room) } : { ok: false, state: room.state, status: session.notice ?? room.status }
+    const now = view(room, talk)
+    return taken ? { ok: true, ...now } : { ok: false, state: now.state, status: session.notice ?? now.status }
   }
 
   return {
     async list() {
-      return (await projects()).map(({ id, name }) => ({ id, name, ...view(rooms.get(id) ?? closed(id)) }))
+      return (await projects()).map(({ id, name }) => ({ id, name, ...roomView(id) }))
     },
-    state: id => (rooms.get(id) ?? closed(id)).state,
-    async send(id, text) {
-      const room = await roomOf(id)
-      if (room.state !== 'idle') return { ok: false, ...view(room) }
-      let session
-      do session = await open(room)
-      while (session.replaced)
-      // Opening can stop the room or show a question. A run that still works shows when the engine refuses.
-      if (room.state !== 'idle' || works(room, session)) return { ok: false, ...view(room) }
-      return deliver(room, session, { type: 'send', text })
+    state: id => roomView(id).state,
+    // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
+    async send(id, text, conversation) {
+      const room = await roomOf(id), talk = await target(room, conversation)
+      const free = () => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
+      if (!free()) return { ok: false, ...view(room, talk) }
+      conversations.used(room.place, talk.id)
+      const session = await open(room, talk, true)
+      // Opening can show a question. A run that still works shows when the engine refuses.
+      if (!free()) return { ok: false, ...view(room, talk) }
+      return deliver(room, talk, session, { type: 'send', text })
     },
-    async receive(id, frame) {
-      if (!CLIENT_FRAMES.has(frame?.type)) throw refuse(400, 'The room does not take this frame.')
-      const room = await roomOf(id)
-      let session
-      do session = await open(room)
-      while (session.replaced)
-      // A working room answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
-      if (frame.type === 'send' && !works(room, session)) {
-        const { ok, ...now } = await deliver(room, session, frame)
+    async receive(id, body) {
+      const { conversation, ...frame } = body ?? {}
+      if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
+      const room = await roomOf(id), talk = await target(room, conversation)
+      // A closed conversation is a tab again before its engine opens.
+      const works = MESSAGE_FRAMES.includes(frame.type)
+      if (works) conversations.used(room.place, talk.id)
+      const session = await open(room, talk, works)
+      // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
+      if (frame.type === 'send' && !busy(talk)) {
+        const { ok, ...now } = await deliver(room, talk, session, frame)
         if (!ok) throw refuse(409, 'The room did not take the message.', now)
         return now
       }
-      if (room.turn && ['interrupt', 'stopRun'].includes(frame.type)) room.interrupted = true
+      if (talk.turn && ['interrupt', 'stopRun'].includes(frame.type)) talk.interrupted = true
       // A decision runs a whole turn. Its frames report the result.
-      forward(room, session, frame)
-      return view(room)
+      forward(room, talk, session, frame)
+      return view(room, talk)
     },
-    // Puts the room on a new, empty conversation. The earlier one stays in the store (HYPER-27).
-    // One that a trusted device starts ends the room's external mark. One from an external session sets it (HYPER-33).
+    // A new, empty conversation beside the others, or the open empty one (HYPER-27). Its first message opens an engine.
+    // One from an external session marks the room (HYPER-33). None ends the mark here: the marked conversation goes on.
     async newConversation(id, { external = false } = {}) {
       const room = await roomOf(id)
-      let session
-      do {
-        // A room that cannot open does not work: a new conversation is the way out of it.
-        session = await open(room).catch(() => null)
-        // The first state of a run follows the opening, or the turn that started the run. This frame is answered after it.
-        if (session && !works(room, session)) await forward(room, session, { type: 'runStatus' }).catch(() => {})
-        if (rooms.get(id) !== room) throw refuse(404, 'There is no such room.')
-      } while (room.session && room.session !== session)
-      if (room.session && works(room, session)) {
-        const now = view(room), t = translator(await readUiLanguage())
-        throw refuse(409, t('The room is working. Start a new conversation when it is done.', '작업방이 작업 중입니다. 작업이 끝난 뒤 새 대화를 시작하세요.'), now)
-      }
-      // Marked before the change and cleared after it, so a failure in between leaves the mark on.
+      // Marked before the change, so a failure in between leaves the mark on.
       if (external) context.services.rights?.markExternal(id)
-      if (session) session.replaced = true
-      drop(room)
-      Object.assign(room, { stopped: false, status: '' })
-      remember(id, randomUUID())
-      // The frames an opening engine sends first. The next message opens it.
-      for (const frame of [room.ready, { type: 'history', messages: [] }]) journal.append(`room:${id}`, 'frame', frame)
-      settle(room)
-      if (!external) context.services.rights?.clearExternal(id)
+      const record = await inOrder(room, () => conversations.create(room.place))
+      const talk = room.talks.get(record.id)
+      // An engine that opened without a message keeps the tool of that time. The message opens one with the settings of now.
+      if (talk?.session?.engine && !busy(talk) && stateOf(room, talk) === 'idle') drop(talk)
+      // An open page of an earlier client shows one conversation. These frames empty it. Beside an open engine, another
+      // `ready` would hide its questions.
+      if (!talk?.session) journal.append(room.place, 'frame', { ...room.ready, conversation: record.id }, record.id)
+      journal.append(room.place, 'frame', { type: 'history', messages: [] }, record.id)
+      return record
     },
-    // The model the owner chose for the room's coordinator (HYPER-38): { tool, model, models }.
-    model: async id => ownerModels.state(id, await toolNow(id)),
-    chooseModel: async (id, body) => ownerModels.choose(id, await toolNow(id), body),
-    // The room's engine went on with another account of its tool.
-    routed(id, account) {
-      const session = rooms.get(id)?.session
+    // The model the owner chose for the coordinator of a conversation (HYPER-38): { tool, model, models }.
+    async model(id, conversation) {
+      const room = await roomOf(id), talk = await target(room, conversation)
+      return ownerModels.state(talk.key, toolNow(room, talk))
+    },
+    async chooseModel(id, body) {
+      const { conversation, ...choice } = body ?? {}
+      const room = await roomOf(id), talk = await target(room, conversation)
+      const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
+      return ownerModels.choose(talk.key, toolNow(room, talk), choice, all.map(entry => `${id}/${entry.id}`))
+    },
+    // The engine of a conversation went on with another account of its tool.
+    routed(id, account, conversation) {
+      const session = rooms.get(id)?.talks.get(conversation ?? conversations.last(placeOf(id)))?.session
       if (session) session.account = account
     },
-    // Whether something of this name waits for the owner in the room. It opens no engine.
-    async flag(id, name, on) {
-      flags[name][on ? 'add' : 'delete'](id)
-      try { settle(await roomOf(id)) } catch (error) {
+    // Whether something of this name waits for the owner in a conversation. It opens no engine.
+    // Without a conversation it stands in the one used last at that time, until it is taken away the same way.
+    async flag(id, name, on, conversation = null) {
+      const waiting = flags[name], before = waiting.get(id) ?? new Map()
+      const stands = before.get(conversation) ?? conversation ?? conversations.last(placeOf(id))
+      const now = new Map(before)
+      if (on) now.set(conversation, stands)
+      else now.delete(conversation)
+      if (now.size) waiting.set(id, now)
+      else waiting.delete(id)
+      try {
+        const room = await roomOf(id)
+        settle(room, stands ? talkOf(room, stands) : undefined)
+      } catch (error) {
         // The project is not registered now. The flag counts when it is again.
         if (error.statusCode !== 404) throw error
       }
     },
-    // A line in the room from the server itself. It opens no engine.
-    tell(id, text) { journal.append(`room:${id}`, 'frame', { type: 'notice', text }) },
-    async report(id, name) {
+    // A line in a conversation from the server itself. It opens no engine.
+    tell(id, text, conversation) {
+      journal.append(placeOf(id), 'frame', { type: 'notice', text }, conversation ?? conversations.last(placeOf(id)) ?? undefined)
+    },
+    // Looked up in the workspace of the conversation first, by default of the one used last (HYPER-41).
+    async report(id, name, conversation) {
       if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) throw refuse(400, 'The report name is not valid.')
       const { root } = await projectOf(id)
+      const missing = error => { if (error.statusCode !== 404) throw error; return null }
+      const asked = await conversations.resolve(placeOf(id), conversation).catch(missing)
+      const folder = asked && (await workspaces.findWorkspace(root, asked))?.folder
+      if (folder) {
+        // Git of the project named this folder, so the server's own rights do not open it.
+        const users = await access()
+        const text = await (users ? users.invoke('./hyper-rooms.mjs', 'readReport', folder, name) : readReport(folder, name, fs.promises)).catch(missing)
+        if (text !== null) return { name, text }
+      }
       const text = await readReport(root, name, fs.promises).catch(async error => {
         const users = error.code === 'EACCES' ? await access() : null
         if (!users) throw error
@@ -451,37 +574,41 @@ export function create(context) {
       })
       return { name, text }
     },
-    // The engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
+    // An engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
     // It stores the run while the turn still works. The frames show a run only after the turn.
     async resume() {
       await Promise.all((await projects()).map(async ({ id, root }) => {
-        const conversation = conversations.get(id)
-        if (!conversation) return
-        const chat = await openConversation(root, conversation)
-        if (!await chat.runs(chat.id)) return
+        const { conversations: all } = await conversations.list(placeOf(id), { limit: Infinity })
+        if (!all.length) return
+        const store = await openConversation(root), running = []
+        for (const entry of all) if (await store.runs(entry.id)) running.push(entry.id)
+        if (!running.length) return
         const room = await roomOf(id)
-        if (!disposed) await open(room)
-      }).map(done => done.catch(() => { /* A room that fails to open says so on its own stream. */ })))
+        await Promise.allSettled(running.map(conversation => open(room, talkOf(room, conversation))))
+      }).map(done => done.catch(() => { /* A conversation that fails to open says so in its own frames. */ })))
     },
     // The id of the project whose session holds this token, or undefined.
     projectOfToken(token) {
       const given = digest(token)
       return [...digests].find(([, known]) => known.some(hex => timingSafeEqual(Buffer.from(hex, 'hex'), given)))?.[0]
     },
-    // The project is removed, so its tokens, model choice, grants and open requests end too.
+    // The project is removed, so its sessions, tokens, tabs, model choices, grants and open requests end too. Its history stays.
     async close(id) {
       const room = rooms.get(id)
       rooms.delete(id)
-      if (room) drop(room)
+      for (const talk of room?.talks.values() ?? []) drop(talk)
+      // A request that is on its way makes no tab after this.
+      await room?.finding
       endTokens(id)
       ownerModels.forget(id)
       await context.services.rights?.forget(id)
       // Ending a waiting request looks the still listed project up again.
       rooms.delete(id)
+      conversations.forget(placeOf(id))
     },
     async dispose() {
       disposed = true
-      for (const room of rooms.values()) drop(room)
+      for (const { talks } of rooms.values()) for (const talk of talks.values()) drop(talk)
       rooms.clear()
       await frames.ended(STOP_MS)
     },
@@ -494,8 +621,8 @@ export function routes(context, service) {
     { ...rooms, handler: () => service.list() },
     { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
     { ...newRoomConversation, handler: ({ params }) => service.newConversation(params.id) },
-    { ...roomModel, handler: ({ params }) => service.model(params.id) },
+    { ...roomModel, handler: ({ params, query }) => service.model(params.id, query.get('conversation') ?? undefined) },
     { ...chooseRoomModel, handler: ({ params, body }) => service.chooseModel(params.id, body) },
-    { ...report, handler: ({ params }) => service.report(params.id, params.name) },
+    { ...report, handler: ({ params, query }) => service.report(params.id, params.name, query?.get('conversation') ?? undefined) },
   ]
 }

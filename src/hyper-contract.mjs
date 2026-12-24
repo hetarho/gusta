@@ -24,13 +24,21 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string) => Promise<void>} remove
  *
  * @typedef {'idle' | 'working' | 'question' | 'locked' | 'stopped'} RoomState
- * @typedef {object} Rooms
+ * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
+ *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
  * @property {() => Promise<{id: string, name: string, state: RoomState, status: string}[]>} list
- * @property {(id: string) => RoomState} state
- * @property {(id: string, text: string) => Promise<{ok: boolean, state: RoomState, status: string}>} send refuses unless `idle`
- * @property {(id: string, frame: object) => Promise<any>} receive takes a client frame
+ * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
+ * @property {(id: string, text: string, conversation?: string) => Promise<{ok: boolean, state: RoomState, status: string}>} send
+ *   a hand-over. Refuses while that conversation works or needs an answer, and answers its state.
+ * @property {(id: string, frame: object) => Promise<{state: RoomState, status: string}>} receive takes a client frame with
+ *   its `conversation` and answers the state of that conversation
+ * @property {(id: string, options?: {external?: boolean}) => Promise<ConversationRecord>} newConversation
+ * @property {(id: string, name: string, on: boolean, conversation?: string) => Promise<void>} flag something waits for the
+ *   owner outside the engine
+ * @property {(id: string, text: string, conversation?: string) => void} tell a notice from the server itself
+ * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
  * @property {(id: string, name: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md` of the project
- * @property {() => Promise<void>} resume opens the rooms whose conversation has a stored run.
+ * @property {() => Promise<void>} resume opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close
  *

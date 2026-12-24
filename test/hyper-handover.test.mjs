@@ -46,10 +46,10 @@ test('handover puts the request into an idle room as it was written', async t =>
 })
 
 // bin/gusta.mjs prints a SkillPackageError and exits 1.
-test('a refused hand-over is one complete line with the room state and what to do', async t => {
+test('a refused hand-over is one complete line with the state of the conversation and what to do', async t => {
   const { file, sent, services, run } = await setup(t)
   const handover = project => run('handover', '--project', project, '--request-file', file)
-  await assert.rejects(handover('blog'), { name: 'SkillPackageError', message: 'Not handed over. blog is locked: Yammy step 2 — tell the owner; do not retry.' })
+  await assert.rejects(handover('blog'), { name: 'SkillPackageError', message: 'Not handed over. The conversation used last in blog is locked: Yammy step 2 — tell the owner; do not retry.' })
   await assert.rejects(handover('shp'), { message: 'Unknown project: shp. Known projects: shop, blog.' })
   await writeFile(file, 'a'.repeat(24001))
   await assert.rejects(handover('shop'), /longer than 24000/)

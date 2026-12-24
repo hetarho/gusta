@@ -146,6 +146,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   const cli = launcher?.cli ?? ownCli
   // The CLI reads and saves these keys there by itself (src/settings.mjs).
   const settingsPlace = project === root ? '' : `\nThe settings of agents and Yammy are read and saved in the project folder ${project}, not in this worktree. Leave that file uncommitted and change nothing else there.`
+  // HYPER-41
+  const ownPlace = project === root ? '' : `\nYou work in a workspace of your own: the Git worktree ${root}, on a branch of its own. Other conversations of this project work at the same time in other folders. Change files in no folder but this one. Finished work reaches the project through its land branch, as from any GUSTA session.`
   const claude = provider === 'claude'
   const agy = provider === 'agy'
   const writes = access === 'bypass' || access === 'acceptEdits'
@@ -167,14 +169,14 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     const { entry, values, policy } = await yammyPlan(root, project, provider, t)
     const command = provider === 'codex' ? '$' + request.slice(1) : request
     const preferences = await preferencePrompt(root, { planning: true })
-    return run(preferences + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing(cli)}${settingsPlace}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
+    return run(preferences + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing(cli)}${ownPlace}${settingsPlace}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
       signal, { agents: policyStamp(policy), access: bypass ? values['permission-mode'] : 'acceptEdits' })
   }
   async function firstTurn() {
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n' + choiceInstruction + '\n'
     const preferences = await preferencePrompt(root, { interactive: true })
     const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
-    return preferences + rules + (writes ? settingsPlace : '') + '\n' + guide + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' : '')
+    return preferences + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     // Set before anything is awaited: a message can come before the process runs.

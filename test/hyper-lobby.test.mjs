@@ -15,12 +15,19 @@ import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
-import { create, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
+import * as conversationsModule from '../src/hyper-conversations.mjs'
+import { create as createLobby, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
 const role = skillBody(await readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8')).trimEnd()
 const ready = (...names) => names.map(tool => ({ tool, available: true, usage: null }))
 const setup = { policy: { tools: ['claude', 'codex', 'agy'], switchAt: 90 }, tools: ready('claude', 'codex', 'agy') }
+
+// The lobby with the conversations service of the same server.
+function create({ services, ...rest }) {
+  const context = { env: process.env, clock: Date.now, deps: {}, ...rest, journal: { subscribe: () => () => {}, ...rest.journal } }
+  return createLobby({ ...context, services: { conversations: conversationsModule.create({ ...context, services: {} }), ...services } })
+}
 
 async function lobby(t, deps = {}) {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-lobby-')))
@@ -28,25 +35,30 @@ async function lobby(t, deps = {}) {
   for (const [key] of saved) process.env[key] = path.join(temporary, key)
   const root = path.join(temporary, 'projects')
   await mkdir(root)
-  const frames = []
-  const context = { root, env: process.env, services: {}, deps: { readSetup: async () => setup, accountSignIn: async () => true, ...deps },
-    journal: { append: (stream, kind, data) => frames.push({ stream, kind, data }), since: () => frames } }
+  const frames = [], records = []
+  const journal = createJournal({ dir: path.join(temporary, 'events') })
+  journal.subscribe(({ stream, kind, data, conversation }) => kind === 'conversations' ? records.push(data) : frames.push({ stream, kind, data, conversation }))
+  const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn: async () => true, ...deps } }
   t.after(async () => {
     for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
     await rm(temporary, { recursive: true, force: true })
   })
   function start(env = process.env) {
-    const service = create({ ...context, env })
+    const conversations = conversationsModule.create({ ...context, env, services: {} })
+    const service = createLobby({ ...context, env, services: { conversations } })
     t.after(() => service.dispose())
     const mounted = name => {
       const { method, path } = CONTRACT.routes[name]
       const route = routes(context, service).find(entry => entry.path === path)
       assert.equal(route.method, method)
-      return body => route.handler({ body })
+      return (body, query = '') => route.handler({ body, query: new URLSearchParams(query) })
     }
-    return { service, post: mounted('lobbyFrame'), startOver: mounted('newLobbyConversation') }
+    // `turn`: of the conversation used last.
+    return { service, conversations, turn: () => service.turn(conversations.last('lobby')),
+      post: mounted('lobbyFrame'), startOver: mounted('newLobbyConversation'), model: mounted('lobbyModel') }
   }
-  return { root, frames, start }
+  const started = () => journal.since(0, ['lobby']).findLast(({ data }) => data.type === 'start').id
+  return { root, journal, frames, records, started, start }
 }
 
 // Sends a message to the real engine and waits for its answer.
@@ -61,20 +73,26 @@ async function ask(frames, post, text) {
   assert.equal(answers().at(-1).error, false, answers().at(-1).text)
 }
 
-// An engine that reports the conversation it is on, as the real one does: an id the store lacks gets another one.
-function fakeEngine(saved = []) {
+// Engines whose turns the test ends, one per conversation.
+function fakeEngine() {
   const opened = [], received = []
-  let disposals = 0, emit
-  return { opened, received, disposals: () => disposals, answer: () => emit({ type: 'answer', text: 'done' }),
+  let disposals = 0
+  const last = conversation => opened.findLast(options => !conversation || options.conversation === conversation)
+  return { opened, received, disposals: () => disposals,
+    answer: (conversation, fields) => last(conversation).emit({ type: 'answer', text: 'done', ...fields }),
     async editorChat(options) {
-      ({ emit } = options)
-      const conversation = saved.includes(options.conversation) ? options.conversation : `blank-${opened.length}`
-      opened.push(options.conversation)
+      const { conversation, emit } = options
+      opened.push(options)
       emit({ type: 'ready', provider: 'claude', images: { count: 2 }, conversation })
       emit({ type: 'history', conversation, messages: [] })
+      let working = false
+      const end = options.emit
+      options.emit = frame => { if (frame.type === 'answer') working = false; end(frame) }
       return { dispose() { disposals++ }, async receive(frame) {
-        received.push(frame)
-        if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
+        received.push([conversation, frame])
+        if (frame.type === 'send' && working) emit({ type: 'waiting', id: `w-${frame.text}`, text: frame.text })
+        else if (frame.type === 'send') { working = true; emit({ type: 'start', text: frame.text, speaker: 'claude' }) }
+        if (frame.type === 'interrupt') options.emit({ type: 'answer', text: 'stopped', error: true })
       } }
     } }
 }
@@ -92,7 +110,7 @@ test('a posted frame reaches one engine with the hyper role on the root folder, 
     } }
   }
   const { root, frames, start } = await lobby(t, { editorChat: engine })
-  const { post } = start({ PATH: 'x', GUSTA_ORCHESTRATOR: 'claude', GUSTA_ROLE: 'worker', GUSTA_VIBE_UNIT: '1', GUSTA_HYPER: '1' })
+  const { post, conversations } = start({ PATH: 'x', GUSTA_ORCHESTRATOR: 'claude', GUSTA_ROLE: 'worker', GUSTA_VIBE_UNIT: '1', GUSTA_HYPER: '1' })
   const send = { type: 'send', text: 'hello' }
   // Two messages at once: the engine starts a turn with one and keeps the other waiting.
   await Promise.all([post(send), post(send)])
@@ -102,7 +120,8 @@ test('a posted frame reaches one engine with the hyper role on the root folder, 
   assert.equal(opened.length, 1)
   const { targetRoot, env, provider, access, accepts, instructions } = opened[0]
   assert.deepEqual(accepts, ['choices', 'passed', 'model'])
-  assert.deepEqual({ targetRoot, env, provider, access }, { targetRoot: root, env: { PATH: 'x' }, provider: 'claude', access: 'bypass' })
+  assert.deepEqual({ targetRoot, env, provider, access }, { targetRoot: root, env: { PATH: 'x', GUSTA_HYPER_CONVERSATION: conversations.last('lobby') }, provider: 'claude', access: 'bypass' })
+  assert.deepEqual([opened[0].conversation, opened[0].keepId, opened[0].whole], [conversations.last('lobby'), true, true])
   assert.equal(instructions.trimEnd(), role)
   assert.deepEqual(received.map(({ type }) => type), ['send', 'send', 'withdraw', 'interrupt', 'send'])
   assert.deepEqual(frames.map(({ stream, kind, data }) => [stream, kind, data.type]),
@@ -129,14 +148,14 @@ test('the administrator gets a message only while the lobby is free', async t =>
     ({ emit } = options)
     return { dispose() {}, async receive(frame) { received.push(frame); if (starts && frame.type === 'send') emit({ type: 'start', text: frame.text }) } }
   } })
-  const { service, post } = start()
+  const { service, post, turn } = start()
   const answer = () => emit({ type: 'answer', text: 'done' })
   assert.equal(await service.administer('one'), true)
   assert.deepEqual(received, [{ type: 'send', text: 'one' }])
   assert.equal(await service.administer('two'), false)
   // The owner's message is forwarded to wait. The open turn stays the server's.
   await post({ type: 'send', text: 'meanwhile' })
-  assert.equal(service.turn(), null)
+  assert.equal(turn(), null)
   answer()
   // Images that wait for the owner's message are not taken by another one.
   await post({ type: 'attach', index: 0 })
@@ -173,31 +192,31 @@ test('the caller of administer hears once how that turn ended', async t => {
 
 test('a turn is open for memory only from the owner\'s own message to its answer', async t => {
   let emit, takes = true
-  const { frames, start } = await lobby(t, { editorChat: async options => {
+  const { frames, started, start } = await lobby(t, { editorChat: async options => {
     ({ emit } = options)
     return { dispose() {}, async receive(frame) {
       if (takes && ['send', 'decision'].includes(frame.type)) emit({ type: 'start', text: frame.text })
     } }
   } })
-  const { service, post } = start()
+  const { service, post, turn } = start()
   const answer = () => emit({ type: 'answer', text: 'done' })
-  assert.equal(service.turn(), null)
+  assert.equal(turn(), null)
   await post({ type: 'send', text: 'hello' })
-  assert.deepEqual(service.turn(), { id: frames.length })
+  assert.deepEqual(turn(), { id: started() })
   assert.equal(frames.at(-1).data.text, 'hello')
   answer()
-  assert.equal(service.turn(), null)
+  assert.equal(turn(), null)
   // A rights request the server carries out is not the owner's turn, even after a message the engine dropped.
   takes = false
   await post({ type: 'send', text: 'dropped' })
   await delay(0)
   takes = true
   assert.equal(await service.administer('Approved rights request'), true)
-  assert.equal(service.turn(), null)
+  assert.equal(turn(), null)
   answer()
   await post({ type: 'decision', id: 'a', approve: true })
   await delay(0)
-  assert.equal(service.turn(), null)
+  assert.equal(turn(), null)
 })
 
 test('the lobby is answering from the arrival of a message to its answer', async t => {
@@ -242,30 +261,30 @@ test('the lobby is answering from the arrival of a message to its answer', async
 
 test('a turn that starts with waiting messages is the owner\'s own', async t => {
   let emit
-  const { frames, start } = await lobby(t, { editorChat: async options => {
+  const { started, start } = await lobby(t, { editorChat: async options => {
     ({ emit } = options)
     return { dispose() {}, async receive() {} }
   } })
-  const { service } = start()
+  const { service, turn } = start()
   assert.equal(await service.administer('work'), false)
   emit({ type: 'start', text: 'server work' })
-  assert.equal(service.turn(), null)
+  assert.equal(turn(), null)
   emit({ type: 'waiting', id: 'w1', text: 'hello' })
   emit({ type: 'answer', text: 'done' })
   emit({ type: 'waiting', id: 'w1', delivered: true })
   emit({ type: 'start', text: 'hello' })
-  assert.deepEqual(service.turn(), { id: frames.length })
+  assert.deepEqual(turn(), { id: started() })
   emit({ type: 'answer', text: 'done' })
   // A message passed into a turn of the server comes back unread and waits.
   emit({ type: 'start', text: 'more server work' })
   emit({ type: 'passed', id: 'p1', text: 'also this' })
-  assert.equal(service.turn(), null)
+  assert.equal(turn(), null)
   emit({ type: 'passed', id: 'p1', returned: true })
   emit({ type: 'waiting', id: 'p1', text: 'also this' })
   emit({ type: 'answer', text: 'stopped', error: true })
   emit({ type: 'waiting', id: 'p1', delivered: true })
   emit({ type: 'start', text: 'also this' })
-  assert.deepEqual(service.turn(), { id: frames.length })
+  assert.deepEqual(turn(), { id: started() })
 })
 
 test('a failed opening is reported on the stream and tried again', async t => {
@@ -321,121 +340,181 @@ test('the real engine opens on a folder that is not a Git repository, gives the 
   assert.ok(second.args.includes('--resume'))
 })
 
-test('a new conversation empties the lobby without opening an engine, and the next message opens another one', async t => {
+const until = async (holds, what) => { for (let n = 0; !holds(); n++) { assert.ok(n < 400, what); await delay(10) } }
+
+test('while one conversation answers a new one starts, and each keeps its frames, waiting messages, proposal and Stop', async t => {
   const engine = fakeEngine()
-  const { frames, start } = await lobby(t, { editorChat: engine.editorChat, agentCatalog: () => assert.fail('an account was selected') })
-  const { service, post, startOver } = start()
-  await startOver()
-  assert.deepEqual(frames.splice(0).map(({ stream, kind, data }) => [stream, kind, data]),
-    [['lobby', 'frame', { type: 'ready' }], ['lobby', 'frame', { type: 'history', messages: [] }]])
-  assert.equal(engine.opened.length, 0)
+  const { frames, records, start } = await lobby(t, { editorChat: engine.editorChat })
+  const { service, conversations, post, startOver } = start()
   await post({ type: 'send', text: 'one' })
-  engine.answer()
-  const count = frames.length
-  assert.equal(await startOver(), undefined)
-  assert.deepEqual(frames.slice(count).map(({ data }) => data),
-    [{ type: 'ready', provider: 'claude', images: { count: 2 } }, { type: 'history', messages: [] }])
-  assert.deepEqual([engine.opened.length, engine.disposals(), engine.received.length], [1, 1, 1])
+  const first = conversations.last('lobby')
+  const second = (await startOver()).id
+  assert.notEqual(second, first)
+  assert.deepEqual([(await startOver()).id, engine.opened.length], [second, 1], 'the empty one is used again and opens no engine')
   await post({ type: 'send', text: 'two' })
-  assert.equal(engine.opened.length, 2)
-  assert.ok(engine.opened[1])
-  assert.notEqual(engine.opened[1], 'blank-0')
-  engine.answer()
-  await startOver()
-  assert.equal(await service.administer('work'), true)
-  assert.equal(engine.opened.length, 3)
-  assert.equal(service.turn(), null)
-  assert.deepEqual(engine.received.map(({ text }) => text), ['one', 'two', 'work'])
+  assert.deepEqual(engine.opened.map(({ conversation }) => conversation), [first, second])
+  await post({ type: 'send', text: 'later', conversation: first })
+  assert.deepEqual(engine.received.map(([id, { conversation, text }]) => [id, conversation, text]),
+    [[first, undefined, 'one'], [second, undefined, 'two'], [first, undefined, 'later']])
+  const turns = [first, second].map(id => service.turn(id))
+  assert.ok(turns[0].id < turns[1].id)
+
+  engine.answer(second, { approval: { id: 'p1', action: 'work' } })
+  assert.deepEqual([service.turn(first), service.turn(second), service.answering()], [turns[0], null, true])
+  await post({ type: 'interrupt', conversation: first })
+  assert.deepEqual([service.answering(), engine.disposals()], [false, 0])
+  const seen = id => frames.filter(({ kind, conversation, data }) => kind === 'frame' && conversation === id && !['ready', 'history'].includes(data.type))
+    .map(({ data: { type, text, approval } }) => [type, text, approval?.id])
+  assert.deepEqual(seen(first), [['start', 'one', undefined], ['waiting', 'later', undefined], ['answer', 'stopped', undefined]])
+  assert.deepEqual(seen(second), [['start', 'two', undefined], ['answer', 'done', 'p1']])
+  assert.equal(frames.some(({ kind, conversation }) => kind === 'frame' && !conversation), false)
+  await conversations.dispose()
+  const states = id => records.filter(record => record.id === id).map(({ state }) => state).filter((state, n, all) => state !== all[n - 1])
+  assert.deepEqual([states(first).slice(-2), states(second).slice(-2)], [['working', 'idle'], ['working', 'question']])
 })
 
-test('no new conversation starts while a turn runs or images wait for their message', async t => {
+test('closing a tab ends no session and no turn, and a message opens the tab again', async t => {
   const engine = fakeEngine()
-  const { frames, start } = await lobby(t, { editorChat: engine.editorChat })
-  const { service, post, startOver } = start()
-  const file = path.join(hyperStateDir(process.env), 'lobby', 'conversation.json')
-  async function refused(reason) {
-    const count = frames.length, stored = await readFile(file, 'utf8')
-    await assert.rejects(startOver(), error => {
-      assert.deepEqual([error.statusCode, error.data], [409, { state: 'working' }])
-      assert.match(error.message, reason)
-      return true
-    })
-    assert.deepEqual([frames.length, engine.disposals(), await readFile(file, 'utf8')], [count, 0, stored])
-  }
-  await setUiLanguage('en')
-  await post({ type: 'send', text: 'owner' })
-  await refused(/^The lobby is answering/)
-  engine.answer()
-  await setUiLanguage('ko')
-  assert.equal(await service.administer('work'), true)
-  await refused(/^로비가 메시지에 답하고/)
-  engine.answer()
-  await post({ type: 'attach', index: 0 })
-  await refused(/./)
-  await post({ type: 'send', text: 'owner', images: 1 })
-  engine.answer()
-  await startOver()
-  assert.equal(engine.disposals(), 1)
-})
-
-test('a message sent together with a new conversation is never lost', async t => {
-  for (const order of ['message first', 'new conversation first']) {
-    const engine = fakeEngine()
-    const { start } = await lobby(t, { editorChat: engine.editorChat })
-    const { post, startOver } = start()
-    await post({ type: 'models' })
-    const calls = [() => post({ type: 'send', text: 'hello' }), startOver]
-    if (order !== 'message first') calls.reverse()
-    const results = await Promise.allSettled(calls.map(call => call()))
-    const [message, fresh] = order === 'message first' ? results : results.reverse()
-    assert.equal(message.status, 'fulfilled', order)
-    // Either the message took the earlier engine and the new conversation was refused, or it opened the next one.
-    assert.equal(engine.received.filter(({ type }) => type === 'send').length, 1, order)
-    assert.deepEqual([engine.opened.length, engine.disposals()], fresh.status === 'fulfilled' ? [2, 1] : [1, 0], order)
-  }
-})
-
-test('a restarted server stays on the new conversation, before and after its first message', async t => {
-  const engine = fakeEngine(['blank-1'])
   const { start } = await lobby(t, { editorChat: engine.editorChat })
-  const first = start()
-  await first.post({ type: 'send', text: 'one' })
-  engine.answer()
-  await first.startOver()
-  first.service.dispose()
-  const second = start()
-  await second.post({ type: 'send', text: 'two' })
-  engine.answer()
-  second.service.dispose()
-  await start().post({ type: 'send', text: 'three' })
-  const [before, unsaved, saved] = engine.opened
-  assert.equal(before, undefined)
-  assert.match(unsaved, /^[0-9a-f-]{36}$/)
-  assert.equal(saved, 'blank-1')
+  const { service, conversations, post, startOver } = start()
+  const tabs = async () => (await conversations.list('lobby', { open: true })).conversations.map(({ id }) => id)
+  await post({ type: 'send', text: 'one' })
+  const first = conversations.last('lobby')
+  const second = (await startOver()).id
+  await conversations.setOpen('lobby', first, false)
+  assert.deepEqual(await tabs(), [second])
+  assert.ok(service.turn(first))
+  assert.deepEqual([service.answering(), engine.disposals()], [true, 0])
+  await post({ type: 'send', text: 'more', conversation: first })
+  assert.deepEqual([await tabs(), conversations.last('lobby')], [[second, first], first])
+  assert.equal(engine.opened.length, 1, 'the same session')
+  for (const id of ['00000000-0000-4000-8000-000000000000', '../x', 7]) {
+    await assert.rejects(post({ type: 'send', text: 'x', conversation: id }), { statusCode: 404 })
+  }
+  assert.equal(engine.received.length, 2)
 })
 
-test('the real engine carries nothing into a new conversation and keeps the earlier one in the store', async t => {
+test('messages sent together on a lobby without a conversation go into one, in order', async t => {
+  const engine = fakeEngine()
+  const { start } = await lobby(t, { editorChat: engine.editorChat })
+  const { post } = start()
+  await Promise.all([post({ type: 'attach', index: 0 }), post({ type: 'send', text: 'one', images: 1 }), post({ type: 'send', text: 'two' })])
+  assert.equal(engine.opened.length, 1)
+  assert.deepEqual(engine.received.map(([, { type, text }]) => text ?? type), ['attach', 'one', 'two'])
+})
+
+test('work for the administrator goes to the conversation used last and waits until that one is free', async t => {
+  const engine = fakeEngine()
+  const { start } = await lobby(t, { editorChat: engine.editorChat })
+  const { service, conversations, post, startOver } = start()
+  await post({ type: 'send', text: 'one' })
+  const first = conversations.last('lobby')
+  await startOver()
+  await post({ type: 'send', text: 'two' })
+  const second = conversations.last('lobby')
+  engine.answer(first)
+  assert.equal(await service.administer('work'), false, 'another conversation is free')
+  engine.answer(second)
+  const heard = []
+  assert.equal(await service.administer('work', ok => heard.push(ok)), true)
+  assert.equal(engine.received.at(-1)[0], second)
+  // A turn that ends elsewhere is not the caller's.
+  await post({ type: 'send', text: 'three', conversation: first })
+  engine.answer(first, { error: true })
+  assert.deepEqual([heard, service.turn(second)], [[], null])
+  engine.answer(second)
+  assert.deepEqual(heard, [true])
+})
+
+test('the real engine runs two new conversations at once under the ids of their tabs, and each goes on after a restart', async t => {
   const { root, frames, start } = await lobby(t)
   const { env, calls } = await fakeCoordinator(root, 'claude')
   const first = start(env)
-  const conversations = () => frames.filter(({ data }) => data.type === 'ready' && data.conversation).map(({ data }) => data.conversation)
-  await ask(frames, first.post, 'add login to shop')
+  const answers = id => frames.filter(({ data, conversation }) => data.type === 'answer' && conversation === id).length
+  const one = (await first.startOver()).id
+  await first.post({ type: 'send', text: 'add login to shop' })
+  const two = (await first.startOver()).id
+  await first.post({ type: 'send', text: 'what is running' })
+  await until(() => answers(one) && answers(two), 'no answers')
+  assert.equal((await calls()).length, 2)
+  for (const { prompt, args } of await calls()) {
+    assert.ok(prompt.startsWith(role))
+    assert.ok(!args.includes('--resume'))
+    assert.ok(!/add login to shop/.test(prompt) || !/what is running/.test(prompt))
+  }
+  const texts = async id => (await (await openConversation(root, id)).read(id)).turns.map(({ request }) => request)
+  assert.deepEqual([await texts(one), await texts(two)], [['add login to shop'], ['what is running']])
+  await first.post({ type: 'send', text: 'go on', conversation: one })
+  await until(() => answers(one) === 2, 'no answer')
+  assert.ok((await calls()).at(-1).args.includes('--resume'))
+  await first.conversations.setOpen('lobby', two, false)
+  await first.service.dispose()
+  await first.conversations.dispose()
+
+  const again = start(env)
+  await again.post({ type: 'send', text: 'and now', conversation: two })
+  await until(() => answers(two) === 2, 'no answer')
+  assert.match((await calls()).at(-1).prompt, /what is running/)
+  assert.deepEqual([await texts(one), await texts(two)], [['add login to shop', 'go on'], ['what is running', 'and now']])
+})
+
+test('a restart shows every open turn as cut in its own conversation and saves it so', async t => {
+  const engine = fakeEngine()
+  const { root, frames, journal, start } = await lobby(t, { editorChat: engine.editorChat })
+  const first = start()
+  await first.post({ type: 'send', text: 'one' })
+  const one = first.conversations.last('lobby')
+  engine.opened[0].emit({ type: 'passed', id: 'm1', text: 'and this' })
+  engine.opened[0].emit({ type: 'passed', id: 'm1', read: true })
+  engine.opened[0].emit({ type: 'passed', id: 'm2', text: 'unread' })
   await first.startOver()
-  assert.equal((await calls()).length, 1)
-  await ask(frames, first.post, 'what is running')
-  const [earlier, current] = conversations()
-  assert.notEqual(current, earlier)
-  const [, fresh] = await calls()
-  assert.ok(fresh.prompt.startsWith(role))
-  assert.ok(!fresh.args.includes('--resume'))
-  assert.doesNotMatch(fresh.prompt, /add login to shop|Prior conversation/)
-  const texts = async id => (await (await openConversation(root, id)).snapshot()).messages.filter(({ who }) => who === 'user').map(({ text }) => text)
-  assert.deepEqual(await texts(earlier), ['add login to shop'])
-  assert.deepEqual(await texts(current), ['what is running'])
-  first.service.dispose()
-  await ask(frames, start(env).post, 'and now')
-  assert.equal(conversations().at(-1), current)
-  assert.deepEqual(await texts(current), ['what is running', 'and now'])
+  await first.post({ type: 'send', text: '-----BEGIN OPENSSH PRIVATE KEY-----' })
+  const two = first.conversations.last('lobby')
+  await first.startOver()
+  await first.post({ type: 'send', text: 'three' })
+  const three = first.conversations.last('lobby')
+  engine.answer(three)
+  await first.service.dispose()
+  await first.conversations.dispose()
+  assert.deepEqual(frames.filter(({ data }) => data.cut), [])
+
+  const second = start()
+  assert.deepEqual(frames.filter(({ data }) => data.cut).map(({ conversation }) => conversation), [one, two])
+  assert.equal(second.service.answering(), false)
+  await second.service.dispose()
+  const { turns, frames: later } = await second.conversations.read('lobby', one)
+  const at = journal.since(0, ['lobby']).find(({ conversation, data }) => conversation === one && data.type === 'start').at
+  assert.deepEqual(turns.map(({ id, ...turn }) => turn), [{ at, request: 'one\n\nand this', ended: 'cut' }])
+  assert.deepEqual(later, [], 'the saved turn is not shown twice')
+  assert.equal(await (await openConversation(root, two)).read(two), null, 'a message with a secret is not kept')
+  await start().service.dispose()
+  assert.equal(frames.filter(({ data }) => data.cut).length, 2, 'once')
+})
+
+test('each conversation has its own model, and a new one starts with the choice made last', async t => {
+  const engine = fakeEngine()
+  const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: true, models: ['opus', 'sonnet'].map(model => ({ model, efforts: ['high'], context: null })) } })
+  const { frames, start } = await lobby(t, { agentCatalog: catalog, editorChat: engine.editorChat })
+  // What the earlier version stored for the whole lobby.
+  const file = path.join(hyperStateDir(process.env), 'lobby', 'models.json')
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFile(file, '{"lobby":{"claude":"opus"}}\n')
+  const { service, conversations, post, startOver, model } = start()
+  await post({ type: 'send', text: 'one' })
+  const one = conversations.last('lobby')
+  const two = (await startOver()).id
+  const chosen = async id => (await model(undefined, `conversation=${id}`)).model
+  assert.deepEqual([await chosen(one), await chosen(two)], ['opus', 'opus'])
+  await service.chooseModel({ tool: 'claude', model: 'sonnet', conversation: two })
+  assert.deepEqual(frames.filter(({ kind }) => kind === 'model'), [{ stream: 'lobby', kind: 'model', data: { tool: 'claude', model: 'sonnet' }, conversation: two }])
+  assert.deepEqual([await chosen(one), await chosen(two), await engine.opened[0].modelChoice()], ['opus', 'sonnet', { claude: 'opus' }])
+  await post({ type: 'send', text: 'two' })
+  assert.deepEqual(await engine.opened[1].modelChoice(), { claude: 'sonnet' })
+  const three = (await startOver()).id
+  assert.equal(await chosen(three), 'sonnet')
+  await service.chooseModel({ tool: 'claude', model: null, conversation: one })
+  assert.deepEqual([await chosen(one), await chosen(two), await chosen(three)], [null, 'sonnet', 'sonnet'])
+  await assert.rejects(model(undefined, 'conversation=x'), { statusCode: 404 })
 })
 
 test('lobby uses the newest project observation and an unobserved tool stays eligible', async t => {
@@ -730,7 +809,7 @@ async function restarted(t, left, editorChat) {
     t.after(() => service.dispose())
     return service
   }
-  return { start, frames: () => journal.since(0, ['lobby']).map(({ data }) => data) }
+  return { start, frames: () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'frame').map(({ data }) => data) }
 }
 
 test('a lobby turn a stop cut ends once at the next start, says why, and the next message is a new turn', async t => {
@@ -744,8 +823,7 @@ test('a lobby turn a stop cut ends once at the next start, says why, and the nex
   assert.deepEqual(frames(), [...left, cut])
   assert.equal(engine.opened.length, 0, 'no engine opens for it')
   await service.receive({ type: 'send', text: 'three' })
-  assert.deepEqual(frames().at(-1), { type: 'start', text: 'three' })
-  assert.ok(service.turn())
+  assert.equal(frames().at(-1).text, 'three')
   await setUiLanguage('ko')
   start()
   assert.match(frames().at(-1).text, /서버가 재시작되어/)
@@ -802,7 +880,7 @@ test('the lobby\'s model choice opens no engine, reaches every device and holds 
   const models = (await service.model()).models
   assert.deepEqual([...models].sort(), ['opus', 'sonnet'])
   assert.deepEqual(await service.chooseModel({ tool: 'claude', model: 'opus' }), { tool: 'claude', model: 'opus', models })
-  assert.deepEqual(frames, [{ stream: 'lobby', kind: 'model', data: { tool: 'claude', model: 'opus' } }])
+  assert.deepEqual(frames.map(({ kind, data }) => [kind, data]), [['model', { tool: 'claude', model: 'opus' }]])
   assert.equal(opened.length, 0)
   await assert.rejects(service.chooseModel({ tool: 'claude', model: 'terra' }), { statusCode: 409, data: { tool: 'claude', model: 'opus', models } })
 

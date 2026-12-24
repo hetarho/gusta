@@ -8,6 +8,7 @@ import { CONTRACT, SERVICES } from '../src/hyper-contract.mjs'
 import * as notices from '../src/hyper-notices.mjs'
 import * as rightsModule from '../src/hyper-rights.mjs'
 import { REQUEST } from '../src/hyper-request-cli.mjs'
+import { createConversations } from '../src/hyper-conversations.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 
@@ -57,6 +58,8 @@ async function setup(t, fs = memoryFs()) {
     services: { projects: { list: async () => projects, find: async id => projects.find(project => project.id === id) } },
     deps: { fs, spawn: run, exec: run, git: run, editorChat: run, installSkills: run },
   }
+  const store = async () => ({ list: async () => ({ conversations: [], next: null }), read: async () => null })
+  context.services.conversations = createConversations({ dir: STATE, journal: context.journal, store, fs })
   const rooms = context.services.rooms = roomsModule.create(context)
   const posted = context.services.notices = notices.create(context)
   t.after(async () => { rooms.dispose(); await posted.dispose() })

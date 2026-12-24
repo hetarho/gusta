@@ -26,8 +26,9 @@ export function routes({ services }) {
         refuse(404, `Unknown project: ${line(wanted)}. ${names.length ? 'Known projects: ' + names.join(', ') : 'No project is added yet'}.`)
       }
       const { ok, state, status } = await rooms.send(project.id, text)
-      // The lobby's model reads only this line, so it says what to do next.
-      if (!ok) refuse(409, `Not handed over. ${project.name} is ${state}${line(status) && `: ${line(status)}`} — tell the owner; do not retry.`, { state, status })
+      // The lobby's model reads only this line, so it says what to do next. Another conversation of the room can have
+      // another state.
+      if (!ok) refuse(409, `Not handed over. The conversation used last in ${project.name} is ${state}${line(status) && `: ${line(status)}`} — tell the owner; do not retry.`, { state, status })
       return { id: project.id, name: project.name }
     } },
   ]
