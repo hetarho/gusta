@@ -532,8 +532,8 @@
       "branch": "gusta-session-start-taskid-b0793821",
       "head": "2eed5636ad03be7c003a7ac5837e1eee53aebbbb",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-24T07:27:54.593Z",
+      "status": "ready",
+      "at": "2026-12-24T07:27:59.941Z",
       "agentChecks": [],
       "verificationCommands": []
     }
