@@ -42,7 +42,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T206 | State the new landing process in the guides | ARCH | T266 | todo |
 | T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
 | T252 | Add the conversations of the lobby and the rooms to the server contract | ARCH HYPER | T250 | todo |
@@ -82,7 +81,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T206
 - gusta-implement-task T314
 - gusta-implement-task T250
 - gusta-implement-task T321
