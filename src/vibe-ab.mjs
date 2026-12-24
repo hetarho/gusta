@@ -12,6 +12,10 @@ import { atomicJSON, processAlive, controlTransaction } from './loop-control.mjs
 import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.mjs'
+import { agentCatalog, modelFamily } from './agent-catalog.mjs'
+import { routeAgent, runLabel, startOf } from './agent-route.mjs'
+import { policyFromSettings } from './agent-policy.mjs'
+import { readLimits, activeLimits, limitBlocks, limitTimes, routingUsage } from './provider-limits.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { assertVariantBranch, commonContext, planShares, receiveFiles, fileInstructions } from './ab-reuse.mjs'
 import { vibeLog } from './vibe-inbox.mjs'
@@ -259,12 +263,74 @@ function depsReport(prepared) {
   return { ok: setup.every(([, entry]) => entry.ok), report: { ...(setup.length ? { setup: Object.fromEntries(setup) } : {}), ...(reuse.length ? { reuse: Object.fromEntries(reuse) } : {}) } }
 }
 
-async function sessionOptions(ctx, options, deps) {
+const difficultyTaken = (record) => `비교 ${record.slug}는 첫 세션의 조합 ${comboLabel(record.route)}이 정해져 있어 --difficulty를 받지 않습니다. 모델을 견주려면 --provider·--model을 지정하세요.`
+const comboLabel = ({ provider, model, effort }) => runLabel({ tool: provider, model, effort })
+const STOPPED = { 'not-in-policy': 'SETTINGS agents 정책에서 제외된 도구입니다', 'not-installed': '도구가 설치되어 있지 않습니다', 'not-logged-in': '도구에 로그인되어 있지 않습니다' }
+
+// The saved combination on a later run: the same tool, model and effort on whichever account of that tool
+// may take it. A tool the person names runs past its usage limit; a saved one stops there.
+async function savedRoute(ctx, record, options, deps, catalog) {
+  const { provider: tool, model, effort, listed } = record.route
+  const stop = (reason) => fail(`비교 ${record.slug}의 조합 ${comboLabel(record.route)}을 지금 실행할 수 없습니다: ${reason}. 다른 조합은 --provider·--model로 지정하면 그 실행에만 씁니다.`)
+  const inspection = await deps.inspect(options)
+  if (!inspection.providers.some((entry) => entry.provider === tool && entry.compatible)) stop(`${tool} CLI가 없거나 호환되지 않습니다(gusta work doctor)`)
+  const policy = policyFromSettings((await readSettings({ root: ctx.root })).settings)
+  const { tools } = await catalog()
+  // A model the tool listed at the first session and lists no longer. An unreadable or empty list says nothing.
+  const models = tools.find((entry) => entry.tool === tool)?.models ?? []
+  if (listed && models.length) {
+    const current = models.find((entry) => entry.model === model)
+    if (!current) stop('도구가 이 모델을 더는 제공하지 않습니다')
+    if (effort && !current.efforts.includes(effort)) stop('모델이 이 에포트를 지원하지 않습니다')
+  }
+  const limits = await readLimits(ctx.runtime), now = Date.now(), held = activeLimits(limits, now)
+  const combination = { tool, model, effort }
+  // The saved combination is the only option, so routing picks an account and nothing else.
+  const routed = routeAgent({ role: 'variant', policy, usage: routingUsage(limits, policy.tools, now), catalog: { tools, options: [combination] }, explicit: combination, blocked: limitBlocks(held) })
+  if (!routed.chosen) {
+    const own = held.filter((entry) => entry.tool === tool && (!entry.family || !model || entry.family === modelFamily(tool, model)))
+    stop(STOPPED[routed.skipped[0]?.reason] ?? (own.length ? `사용량 한도 — ${limitTimes(own, now)}까지` : '쓸 수 있는 로그인 계정이 없습니다'))
+  }
+  return { ...routed.chosen, model, effort }
+}
+
+// One comparison, one combination: the first session saves its tool, model and effort in the record, and
+// only --provider or --model on a later run leaves them, for that run alone.
+// stored false: start has not written the record yet and saves the combination with it.
+async function comparisonRoute(ctx, record, options, deps, stored) {
+  let reading
+  const catalog = () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
+  const route = (asked) => sessionRoute(asked, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, catalog })
+  const named = (options.provider ?? 'auto') !== 'auto', pinned = named || Boolean(options.model)
+  if (record.route) {
+    if (options.difficulty !== undefined) fail(difficultyTaken(record))
+    if (!pinned) return savedRoute(ctx, record, options, deps, catalog)
+    if (named) return route(options)
+    // A model named alone stays on the comparison's tool, unless only another tool lists it.
+    const { tools } = await catalog(), lists = (entry) => entry.models?.some((item) => item.model === options.model)
+    const stays = !tools.some(lists) || tools.some((entry) => entry.tool === record.route.provider && lists(entry))
+    return route(stays ? { ...options, provider: record.route.provider } : options)
+  }
+  const made = await route({ ...options, difficulty: options.difficulty ?? record.difficulty })
+  const combination = { provider: made.tool, model: made.model ?? null, effort: made.effort ?? null }
+  if (combination.model && (await catalog()).tools.find((entry) => entry.tool === made.tool)?.models?.some((entry) => entry.model === combination.model)) combination.listed = true
+  if (!stored) {
+    record.route = combination
+    return made
+  }
+  record.route = (await update(ctx, record.slug, (live) => { live.route ??= combination })).route
+  if (comboLabel(record.route) === comboLabel(combination)) return made
+  // Another first run saved its combination while this one was routing.
+  if (options.difficulty !== undefined) fail(difficultyTaken(record))
+  return pinned ? made : savedRoute(ctx, record, options, deps, catalog)
+}
+
+async function sessionOptions(ctx, record, options, deps, { stored = true } = {}) {
   const timeoutMs = Number(options.timeoutMs ?? 3600000)
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) fail('timeout-ms는 양의 정수입니다.')
   // The CLI assigns the tool·model·effort (SETTINGS agents; --provider only when the person names one):
-  // one route for the scaffold and every variant, so the variants compare.
-  const route = await sessionRoute(options, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, ...(deps.catalog ? { catalog: deps.catalog } : {}) })
+  // one combination for the scaffold, every variant, follow-up and bench, so the variants compare.
+  const route = await comparisonRoute(ctx, record, options, deps, stored)
   const provider = route.tool
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
   const settings = (await readSettings({ root: ctx.root })).values
@@ -363,15 +429,18 @@ export async function abStart(options = {}, injected = {}) {
   const origin = (await git(ctx.root, ['rev-parse', '--verify', `${options.base ?? 'HEAD'}^{commit}`])).trim()
   let scaffold = options.scaffold ? (await git(ctx.root, ['rev-parse', '--verify', `${options.scaffold}^{commit}`])).trim() : null
   if (scaffold && (scaffold === origin || (await git(ctx.root, ['merge-base', '--is-ancestor', origin, scaffold], [1])) === null)) fail(`scaffold ${options.scaffold}는 기준(${options.base ?? 'HEAD'}) 위의 커밋이어야 합니다. --base로 그 기준을 주세요.`)
+  if (options.difficulty !== undefined) startOf('variant', options.difficulty)
   const port = basePort(options.basePort)
   if (await remoteRecord(ctx, slug)) fail(`원격 ${ctx.remote}에 비교 ${slug}가 이미 있습니다. vibe ab resume ${slug}로 받아 이어 가세요(새로 하려면 받은 뒤 stop --remove).`)
   // Read now: the coordinator's temporary files may be gone before the variants run.
   const shared = options.sharedFile ? await readFile(path.resolve(options.sharedFile), 'utf8') : ''
   const brief = options.scaffoldPrompt ? await readFile(path.resolve(options.scaffoldPrompt), 'utf8') : null
-  const session = brief ? await sessionOptions(ctx, options, deps) : null
   // prep: what resume needs to set the variants up again on another device.
   const record = { schemaVersion: 1, slug, base: origin, mode, ...(options.context?.length ? { context: [...new Set(options.context)] } : {}), createdAt: new Date().toISOString(), variants: {}, ...(shared.trim() ? { shared } : {}),
     prep: { ...(options.setup ? { setup: options.setup } : {}), ...(reuse.length ? { reuse } : {}), ...(copies.length ? { copy: copies } : {}), basePort: port } }
+  // With no scaffold session the difficulty waits in the record for the first variant.
+  const session = brief ? await sessionOptions(ctx, record, options, deps, { stored: false }) : null
+  if (!brief && options.difficulty !== undefined) record.difficulty = options.difficulty
   const prep = { setup: options.setup, timeoutMs: options.timeoutMs, copy: deps.copy }
   await commonContext(ctx.root, record)
   // start owns the record until it returns; its writes still take the lock so none interleaves with another command's.
@@ -471,7 +540,7 @@ export async function abRun(options = {}, injected = {}) {
   if (options.followUpFile && !variant.runs.length) fail(`변형 ${name}은 아직 실행되지 않았습니다. 먼저 --prompt-file로 실행하세요.`)
   const approach = options.promptFile ? await readFile(path.resolve(options.promptFile), 'utf8') : undefined
   const followUp = options.followUpFile ? await readFile(path.resolve(options.followUpFile), 'utf8') : undefined
-  const session = await sessionOptions(ctx, options, deps)
+  const session = await sessionOptions(ctx, record, options, deps)
   const excerpt = variant.runs.length ? '' : await commonContext(ctx.root, record)
   const result = await runVariant(ctx, record, name, session, deps, { approach, followUp, context: excerpt }).catch(async (error) => { throw await unsent(ctx, slug, error) })
   return sent(ctx, slug, { schemaVersion: 1, slug, ...priority(record), ...result })
@@ -489,7 +558,7 @@ async function runAll(ctx, record, options, deps) {
   const prompts = new Map(approaches)
   const shares = await planShares(ctx.root, record, prompts, options.share)
   const context = approaches.some(([name]) => !record.variants[name].runs.length) ? await commonContext(ctx.root, record) : ''
-  const session = await sessionOptions(ctx, options, deps)
+  const session = await sessionOptions(ctx, record, options, deps)
   // The residue marks once, before the parallel runs that all check against them.
   if (record.scaffold) await scaffoldMarks(ctx, record, await scaffoldFiles(ctx.root, record))
   const jobs = new Map()
@@ -698,7 +767,7 @@ export async function abBench(options = {}, injected = {}) {
   if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) fail('repeat는 1~20입니다.')
   // The host resets each worktree between runs: uncommitted work there would be lost.
   for (const name of names) if ((await git(record.variants[name].path, ['status', '--porcelain'])).trim()) fail(`변형 ${name}에 커밋되지 않은 변경이 있습니다. 커밋하거나 치운 뒤 다시 실행하세요: ${record.variants[name].path}`)
-  const session = await sessionOptions(ctx, options, deps)
+  const session = await sessionOptions(ctx, record, options, deps)
   const samples = Object.fromEntries(names.map((name) => [name, []]))
   const commits = Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await git(record.variants[name].path, ['rev-parse', 'HEAD'])).trim()])))
   await busy(ctx, slug, names, async () => {
@@ -832,6 +901,9 @@ export async function abResume(options = {}, injected = {}) {
     resumed.push(entry.name)
   }
   if (mine) mergeRecord(record, theirs.record)
+  // The combination the remote has was saved first, so it is the comparison's.
+  record.route = theirs.record.route ?? record.route
+  record.difficulty ??= theirs.record.difficulty
   const feedback = mine ? mergeFeedback(await readFeedback(fileOf(ctx, slug, 'feedback.json')), theirs.feedback) : theirs.feedback
   record.published = { remote: ctx.remote, state: theirs.state, tree: theirs.tree, at: new Date().toISOString() }
   await locked(ctx, slug, () => save(ctx, record))

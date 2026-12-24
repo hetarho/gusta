@@ -152,3 +152,20 @@ test('the hub publishes once, a moment after the last note or choice', async (t)
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(calls, [['/checkout', 'hero']])
 })
+
+test('a comparison resumed on another device keeps its combination', async (t) => {
+  const { a, b, temporary } = await devices(t, 'kept')
+  const { buildCatalog } = await import('../src/agent-catalog.mjs')
+  const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map((model) => ({ model, efforts: ['high'], context: null })) } }, ['claude'])
+  const seen = []
+  const go = async (root, variant, extra = {}) => abRun({ targetRoot: root, slug: 'kept', variant, promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`), ...extra },
+    { inspect: providers, catalog, flags: noFlags, execute: async (input) => { seen.push([input.model, input.effort]); return session(variant)(input) } })
+  await abStart({ targetRoot: a, slug: 'kept', variants: 2, basePort: 4891, difficulty: 'hard' })
+  // Before any session the difficulty travels; after the first one the combination does.
+  await abResume({ targetRoot: b, slug: 'kept', basePort: 4895 })
+  await go(b, 'a')
+  await abResume({ targetRoot: a, slug: 'kept' })
+  await go(a, 'b')
+  assert.deepEqual(seen, [['opus', 'high'], ['opus', 'high']])
+  await assert.rejects(go(a, 'b', { difficulty: 'simple' }), /claude\/opus@high.*--difficulty를 받지 않습니다/)
+})

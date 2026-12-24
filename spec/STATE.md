@@ -45,7 +45,7 @@ gusta-registered: true
 | T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
 | T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
 | T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
-| T186 | Keep one model for a whole comparison | ARCH | T184 | todo |
+| T186 | Keep one model for a whole comparison | ARCH | T184 | doing@261224.orchmdl |
 | T187 | Change the coordinator's model between turns | HYPER ARCH | T184 | todo |
 | T188 | Keep the orchestrator's model choice on the server | HYPER ARCH | T187 | todo |
 | T189 | Draw the plan bar in the theme and write times in hours, minutes and seconds | HYPER | - | todo |

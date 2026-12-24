@@ -323,14 +323,14 @@ test('변형과 탐색 세션의 도구는 CLI가 SETTINGS agents 안에서 배�
   const execute = async (input) => { seen.push([input.provider, input.model ?? null, input.effort]); return session(`r${input.job.workspace.slice(-1)}`)(input) }
   await abRun({ targetRoot: root, slug: 'routed', all: true, promptDir }, { inspect: both, flags: noFlags, catalog, execute })
   assert.deepEqual(seen, [['codex', 'terra', 'high'], ['codex', 'terra', 'high']])
-  // Codex at its usage limit (the clone's limits.json): the next allowed tool, for scouts too.
+  // Codex at its usage limit (the clone's limits.json): the comparison stops, a scout takes the next allowed tool.
   await recordLimit(runtimeRoot(await inspectWorkspace({ targetRoot: root })), { kind: 'usage-limit', tool: 'codex', resetAt: new Date(Date.now() + 3600000).toISOString() })
   seen.length = 0
-  await abRun({ targetRoot: root, slug: 'routed', variant: 'a', followUpFile: path.join(promptDir, 'a.md') }, { inspect: both, flags: noFlags, catalog, execute })
+  await assert.rejects(abRun({ targetRoot: root, slug: 'routed', variant: 'a', followUpFile: path.join(promptDir, 'a.md') }, { inspect: both, flags: noFlags, catalog, execute }), /codex\/terra@high.*사용량 한도 — codex /)
   const promptFile = path.join(temporary, 'scout.md'); await writeFile(promptFile, 'Assigned area: src/')
   const scouted = await workScout({ targetRoot: root, promptFile }, { inspect: both, flags: noFlags, catalog, execute: async (input) => { seen.push([input.provider, input.model ?? null, input.effort]); return { summary: 'none', proposals: [] } } })
-  assert.deepEqual([seen, scouted.provider], [[['claude', 'sonnet', 'high'], ['claude', 'sonnet', 'low']], 'claude'])
-  // A tool the person names runs at the same start.
+  assert.deepEqual([seen, scouted.provider], [[['claude', 'sonnet', 'low']], 'claude'])
+  // A tool the person names runs at the same start, past its limit.
   seen.length = 0
   await abRun({ targetRoot: root, slug: 'routed', variant: 'b', followUpFile: path.join(promptDir, 'b.md'), provider: 'codex' }, { inspect: both, flags: noFlags, catalog, execute })
   assert.deepEqual(seen, [['codex', 'terra', 'high']])
@@ -959,4 +959,126 @@ test('explicit account exclusions reach A/B scaffold, variant and scout jobs', a
     { ...deps, execute: record(session('sample')) })
   await workScout({ targetRoot: root, promptFile, provider: 'claude' }, { ...deps, execute: record(async () => ({ summary: 'none', proposals: [] })) })
   assert.deepEqual(seen, [['scaffold', 'backup'], ['variant', 'backup'], ['scout', 'backup']])
+})
+
+// Two tools with a model at each tier; claude may hold a second account.
+async function compared(t, slug, { agents = 'claude,codex', accounts = ['default'] } = {}) {
+  const { buildCatalog } = await import('../src/agent-catalog.mjs')
+  const { recordLimit } = await import('../src/provider-limits.mjs')
+  const { inspectWorkspace } = await import('../src/workspace.mjs')
+  const { runtimeRoot } = await import('../src/work-runtime.mjs')
+  const made = await project(t, slug)
+  const settings = async (tools) => { await writeFile(path.join(made.root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${tools}\n`); await git(made.root, 'add', '-A'); await git(made.root, 'commit', '-q', '-m', `agents ${tools}`) }
+  await settings(agents)
+  const models = (...names) => names.map((model) => ({ model, efforts: ['medium', 'high'], context: null }))
+  const probes = {
+    claude: { installed: true, loggedIn: true, models: models('haiku', 'sonnet', 'opus'), accounts: accounts.map((label) => ({ label, loggedIn: true })) },
+    codex: { installed: true, loggedIn: true, models: models('gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol') },
+  }
+  const catalog = async () => buildCatalog(probes, ['claude', 'codex'])
+  const inspect = async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }, { provider: 'codex', compatible: true }] })
+  const seen = []
+  const execute = async (input) => { seen.push([input.job.role, input.provider, input.model ?? null, input.effort, input.job.account ?? null]); return session(`r${seen.length}`)(input) }
+  const limit = async (tool, extra = {}) => recordLimit(runtimeRoot(await inspectWorkspace({ targetRoot: made.root })), { kind: 'usage-limit', tool, resetAt: new Date(Date.now() + 3600000).toISOString(), ...extra })
+  const prompt = async (name, text = `Make it ${name}.`) => { const file = path.join(made.temporary, `${name}.md`); await writeFile(file, text); return file }
+  const record = async () => JSON.parse(await readFile(path.join(made.root, '.git/gusta/v1/ab', `${slug}.json`), 'utf8'))
+  return { ...made, probes, settings, limit, prompt, record, seen, deps: { inspect, catalog, flags: noFlags, execute } }
+}
+
+test('the first session fixes one tool, model and effort for every later run, follow-up and bench', async (t) => {
+  const { root, probes, settings, limit, prompt, record, seen, deps } = await compared(t, 'one')
+  await abStart({ targetRoot: root, slug: 'one', variants: 2, basePort: 5101 })
+  const run = (variant, extra) => abRun({ targetRoot: root, slug: 'one', variant, ...extra }, deps)
+  const saved = { provider: 'claude', model: 'sonnet', effort: 'high', listed: true }
+  await run('a', { promptFile: await prompt('a') })
+  assert.deepEqual((await record()).route, saved)
+  // Neither the policy nor the usage moves it, and no other model of the same tool does.
+  await settings('codex,claude')
+  await run('b', { promptFile: await prompt('b') })
+  await run('a', { followUpFile: await prompt('more', 'More.') })
+  const { abBench } = await import('../src/vibe-ab.mjs')
+  await abBench({ targetRoot: root, slug: 'one', variant: 'a', repeat: 1, promptFile: await prompt('task') }, deps)
+  assert.deepEqual(seen.map((entry) => entry.slice(0, 4)), [['variant', 'claude', 'sonnet', 'high'], ['variant', 'claude', 'sonnet', 'high'], ['variant', 'claude', 'sonnet', 'high'], ['bench', 'claude', 'sonnet', 'high']])
+  // A pin applies to its own run and leaves the saved combination.
+  seen.length = 0
+  await run('a', { followUpFile: await prompt('more', 'More.'), provider: 'codex' })
+  await run('a', { followUpFile: await prompt('more', 'More.'), model: 'opus' })
+  await run('a', { followUpFile: await prompt('more', 'More.') })
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 3)), [['codex', 'gpt-5.6-terra'], ['claude', 'opus'], ['claude', 'sonnet']])
+  assert.deepEqual((await record()).route, saved)
+  // A model another tool alone lists goes to that tool; a model list that cannot be read stops nothing.
+  seen.length = 0
+  await run('a', { followUpFile: await prompt('more', 'More.'), model: 'gpt-5.6-sol' })
+  probes.claude.error = 'models-unreadable'
+  await run('a', { followUpFile: await prompt('more', 'More.') })
+  delete probes.claude.error
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['codex', 'gpt-5.6-sol', 'high'], ['claude', 'sonnet', 'high']])
+  await assert.rejects(run('b', { followUpFile: await prompt('more', 'More.'), difficulty: 'hard' }), /claude\/sonnet@high.*--difficulty를 받지 않습니다/)
+  // Cannot run: nothing starts, and the reason names the combination and the way out.
+  seen.length = 0
+  const followUpFile = await prompt('more', 'More.')
+  const stopped = (reason) => assert.rejects(run('a', { followUpFile }), (error) => {
+    assert.match(error.message, /비교 one의 조합 claude\/sonnet@high/); assert.match(error.message, reason); assert.match(error.message, /--provider·--model/)
+    return true
+  })
+  await settings('codex'); await stopped(/정책에서 제외/); await settings('codex,claude')
+  const { models } = probes.claude
+  probes.claude.models = models.filter((entry) => entry.model !== 'sonnet'); await stopped(/모델을 더는 제공하지/); probes.claude.models = models
+  probes.claude.loggedIn = false; probes.claude.accounts = [{ label: 'default', loggedIn: false }]; await stopped(/로그인/); probes.claude.loggedIn = true; probes.claude.accounts = [{ label: 'default', loggedIn: true }]
+  await limit('claude')
+  await stopped(/사용량 한도 — claude .+까지/)
+  await assert.rejects(abBench({ targetRoot: root, slug: 'one', repeat: 1, promptFile: await prompt('task') }, deps), /사용량 한도/)
+  await assert.rejects(abRun({ targetRoot: root, slug: 'one', all: true, promptDir: path.dirname(followUpFile) }, deps), /사용량 한도/)
+  assert.deepEqual(seen, [])
+})
+
+test('another account of the saved tool continues a comparison, and a model left unread stays unnamed', async (t) => {
+  const { root, probes, limit, prompt, record, seen, deps } = await compared(t, 'two', { accounts: ['default', 'backup'] })
+  await abStart({ targetRoot: root, slug: 'two', variants: 2, basePort: 5111 })
+  const run = async (variant) => abRun({ targetRoot: root, slug: 'two', variant, promptFile: await prompt(variant) }, deps)
+  await run('a')
+  await limit('claude', { account: 'default' })
+  await run('b')
+  assert.deepEqual(seen.map((entry) => entry.slice(1)), [['claude', 'sonnet', 'high', 'default'], ['claude', 'sonnet', 'high', 'backup']])
+  // A combination saved while the tool's models could not be read is kept as it is, also once they can.
+  const file = path.join(root, '.git/gusta/v1/ab/two.json')
+  await writeFile(file, JSON.stringify({ ...(await record()), route: { provider: 'codex', model: null, effort: null } }))
+  seen.length = 0
+  await run('a')
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['codex', null, null]])
+  // A record from before combinations takes the one of its next session.
+  const { route, ...old } = await record()
+  await writeFile(file, JSON.stringify(old))
+  probes.claude.accounts = [{ label: 'default', loggedIn: true }]
+  await run('b')
+  assert.deepEqual((await record()).route, { provider: 'codex', model: 'gpt-5.6-terra', effort: 'high', listed: true })
+})
+
+test('--difficulty counts for the first session only, also when start runs none', async (t) => {
+  const { root, temporary, prompt, record, seen, deps } = await compared(t, 'hard')
+  await assert.rejects(abStart({ targetRoot: root, slug: 'hard', difficulty: 'extreme' }, deps), /알 수 없는 난이도/)
+  await abStart({ targetRoot: root, slug: 'hard', variants: 2, basePort: 5121, difficulty: 'hard' }, deps)
+  const promptDir = path.join(temporary, 'hard'); await mkdir(promptDir)
+  for (const name of ['a', 'b']) await writeFile(path.join(promptDir, `${name}.md`), `Make it ${name}.`)
+  await abRun({ targetRoot: root, slug: 'hard', all: true, promptDir }, deps)
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['claude', 'opus', 'high'], ['claude', 'opus', 'high']])
+  await assert.rejects(abRun({ targetRoot: root, slug: 'hard', variant: 'a', followUpFile: await prompt('more'), difficulty: 'simple' }, deps), /--difficulty를 받지 않습니다/)
+  assert.equal((await record()).route.model, 'opus')
+})
+
+test('two first runs at once take the same combination', async (t) => {
+  const { root, settings, prompt, record, seen, deps } = await compared(t, 'race2')
+  await abStart({ targetRoot: root, slug: 'race2', variants: 2, basePort: 5131 })
+  // Both route before either saves: the second one inspects only after the policy changed under it.
+  let waiting = null, release
+  const gate = new Promise((resolve) => { release = resolve })
+  const held = { ...deps, inspect: async (options) => { waiting = true; await gate; return deps.inspect(options) } }
+  const second = abRun({ targetRoot: root, slug: 'race2', variant: 'b', promptFile: await prompt('b') }, held)
+  while (!waiting) await settle()
+  await abRun({ targetRoot: root, slug: 'race2', variant: 'a', promptFile: await prompt('a') }, deps)
+  await settings('codex,claude')
+  release()
+  await second
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 3)), [['claude', 'sonnet'], ['claude', 'sonnet']])
+  assert.equal((await record()).route.provider, 'claude')
 })

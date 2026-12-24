@@ -371,6 +371,17 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 
 `vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 순서는 명시 지정(`--provider`·`--model`·`--effort`, `work run`의 `--providers`·`--reviewer-provider`) > 태스크 `run:` > 기본값입니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 정책의 첫 도구를 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다(`source:'default'`). 회복·관문 수정 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 워커 능력 이상에서 정책의 도구가 둘 이상이면 다른 도구를 먼저, probe는 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 도구는 `run:`이나 리뷰어의 다른 도구 선호보다 뒤로 갑니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
 
+#### 비교는 한 조합으로
+
+한 비교의 모든 세션(scaffold·변형·follow-up·`vibe ab bench`)은 첫 세션의 도구·모델·에포트로 돕니다. 모델이 다른 변형끼리는 비교가 되지 않기 때문입니다.
+
+- 첫 세션이 조합을 비교 기록에 저장합니다. 이후 정책·사용량·`agents-models`가 바뀌어도 그대로 쓰고, 다른 기기에서 `resume`해도 유지됩니다.
+- 첫 계정이 한도에 걸리면 같은 도구의 다른 계정이 이어 갑니다.
+- 조합을 쓸 수 없으면 세션을 띄우기 전에 멈추고 조합·이유(한도면 리셋 시각)를 알립니다. 다른 도구로 넘기지 않습니다.
+- `--provider`·`--model`은 그 실행에만 적용하고 저장한 조합은 그대로 둡니다. `--model`만 주면 비교의 도구에서 돌립니다(그 모델이 다른 도구에만 있으면 그 도구).
+- `--difficulty`는 첫 세션에만 받습니다. `start`에 scaffold 세션이 없으면 첫 `run`에 적용합니다. 조합이 정해진 비교에서는 거절합니다.
+- 조합 없이 만든 이전 버전의 비교는 다음 세션의 조합을 저장합니다.
+
 #### 맡김 세션의 난이도
 
 `run:`이 없는 맡김 세션의 모델과 에포트는 하는 일의 난이도로 정합니다. 도구의 기본 설정은 쓰지 않습니다.
@@ -381,7 +392,7 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | 비교 변형·scaffold(`vibe ab run`) | 균형 | high |
 | loop 단위, 맞출 워커 능력이 없는 리뷰어 | 균형보다 한 계열 위(순위 3) | high |
 
-- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 다른 값은 거절합니다.
+- 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 비교는 `vibe ab start`·`run`의 `--difficulty <이름>`으로 넘기며 첫 세션에만 적용합니다. 다른 값은 거절합니다.
 - 그 도구에 정확한 조합이 없으면 score가 가장 가까운 조합입니다. 같으면 같은 계열, 그다음 싼 쪽입니다.
 - 그 도구를 쓸 수 없으면 다른 도구의 같은 난이도 조합, 그다음 score가 가까운 조합 순서입니다.
 - `--provider`만 주면 그 도구에서 난이도에 맞는 모델을 고릅니다. `--model`만 주면 그 모델에 난이도의 에포트를 맞춥니다.
