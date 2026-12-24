@@ -9,7 +9,7 @@
 - **구현** — 충돌하면 이 순서로 지키되, 앞의 것을 이유로 뒤의 것을 버리지 않는다:
   1. 문서 먼저: spec이 1급 문서다. 코드보다 SSOT·STATE·태스크가 먼저 바뀐다.
   2. 적은 토큰: 필요한 블록만 읽고(brief·발췌·요약 출력), 단위마다 새 세션을 쓰고, 대기 중에는 모델을 부르지 않는다. 조정자는 탐색·구현·리뷰를 새 세션에 맡기고 결론만 받는다. 스킬 문장도 토큰이다(원칙 14).
-  3. 빠른 구현: 태스크는 변경 영향의 작은 결정론적 검사만 한다. 전체 검수는 살아 있는 참여 세션이 모두 준비된 고정 통합 후보에서 한 번 하고(변경이 겹치지 않는 세션은 `--solo`로 기다리지 않는다), 실패 뒤에는 실패·영향 범위만 다시 본다. 긴 loop는 태스크 몇 개마다 고정 커밋의 전체 검사를 백그라운드로 돌려(단계 검사) 실패를 다음 단계에서 고친다 — 조기 경보일 뿐 최종 관문·시간 예약은 그대로다.
+  3. 빠른 구현: 태스크는 변경 영향의 작은 결정론적 검사만 따로 한다. 전체 검사는 마지막 세션의 마감에서 고정 커밋에 한 번 하고, 실패 뒤에는 실패·영향 검사만 다시 돌린다.
 - **코드**: 낮은 결합·높은 응집. 바깥 세계는 경계에서 주입하고(`deps`·`injected`), 테스트가 무거워지면 테스트가 아니라 구조를 고친다.
 - **지원 범위**: 제품 단계와 지원 환경·버전·제외·재검토 시점을 ARCH의 승인된 결정 하나에 둔다. 정본은 `skills/gusta-create-architecture/references/product-support.md`다.
 - **검증**: 정본은 `skills/gusta-start/references/verification.md`다. 구현은 항상 하위 브랜치에서, gusta-start·두 self-improve는 전용 worktree에서 한다. 자동 E2E는 제품 단계 production에만 있고 CI에서만 돈다. 실제 수행한 acceptance·증거·미실행만 보고한다.
@@ -29,7 +29,8 @@
 - spec 문서: `spec-format`(참조 문법)·`spec-lint`·`spec-context`(brief 조립기)·`state-doc`·`task-doc`.
 - 설정: `src/settings.mjs` 레지스트리가 SETTINGS 키·기본값·뜻의 정본이다. 브랜치 전략은 `branchPlan`이 해석한다 — 스킬·CLI에 브랜치 이름(`main` 등)을 고정하지 않는다.
 - 세션 조정: `coord-doc`·`coord-branch`·`vibe-coord` — 조정 전용 orphan 브랜치의 SESSIONS.md를 CLI만 쓴다.
-- 실행: `vibe-loop`·`loop-*`(단계 검사 등)·`external-wait`·`secret-guard`·`provider-limits`, `work-*`(작업 묶음), `agent-catalog`·`agent-route`(도구·모델 선택).
+- 통합: `integration-branch`(세션의 병합)·`integration-closing`(마지막 세션의 마감)·`task-choice`(겹치지 않는 태스크 선택).
+- 실행: `vibe-loop`·`loop-*`·`external-wait`·`secret-guard`·`provider-limits`, `work-*`(작업 묶음), `agent-catalog`·`agent-route`(도구·모델 선택).
 - 하이퍼 서버(`gusta hyper`): `hyper-*`(계약은 `hyper-contract`), 계정은 `accounts`·`accounts-cli`. 웹 클라이언트는 `hyper/`(별도 패키지).
 - 그 밖: `agent-block`(대상 CLAUDE.md·AGENTS.md 관리 블록), `migrate`(spec/ 구조 이관 — 구조를 바꾸면 이관 하나를 추가), `prune`, `version-bump`, `verification-plan`·`e2e-policy`, `workspace-prepare`, `toolkit*`, `vibe-ab*`·`vibe-sketch`·`vibe-design`.
 - `site/`: 웹사이트. README와 맞춘다.
@@ -54,7 +55,7 @@
 9. **작업 묶음**: 배정·리뷰·통합 단위는 lane이다. 단위는 바깥 dep이 모두 통합된 뒤 시작하고, 단위 사이 순환은 기획 단계에서 막는다. 통합·묶음 검증 같은 기계적 관문은 CLI가 백그라운드로 한다.
 10. **언어**: spec 산출 문서(템플릿 포함)는 영어, SKILL.md 본문은 한국어다. 스킬이 인용하는 문서 리터럴은 FORMAT의 영어 값과 같아야 한다. 예외는 NARRATIVE.md·reports/(cfg.lang).
 11. **맡김에는 사람 입력을 기다리는 경로가 없다**: 질문은 시작 preflight 실패 1회뿐이고, 그 뒤는 추천안+`vibe inbox add`+보고서다. 과금·데이터 삭제·개인정보·보안 정책과 되돌리기 어려운 일은 주차한다. 권한 창도 질문이다. 헤드리스 세션의 권한·도구·모델·MCP는 CLI가 SETTINGS(`permission-mode`·`agents`·`headless-mcp`)와 태스크 `run:`으로 정한다. 디자인 모드는 맡김에 없다.
-12. **반영**: 태스크마다 커밋하고, 원격 작업 사본은 session-push(기본 켬), 반영은 land·land-via·push(기본 끔)를 따른다. 세션이 끝나거나 멈추면 이어 갈 것은 모두 원격에 있어야 한다. land는 공동 고정 후보로만 전진한다. 조정 브랜치는 `coord-push`로 사건마다 올린다. 기획 문서는 SETTINGS plan 브랜치가 정본이다(`vibe plan-sync`·`vibe plan-push`, 같은 T###는 먼저 올린 쪽이 이긴다).
+12. **반영**: 태스크마다 커밋해 통합 브랜치에 합치고, 원격 작업 사본은 session-push(기본 켬), 반영은 land·land-via·push(기본 끔)를 따른다. 세션이 끝나거나 멈추면 이어 갈 것은 모두 원격에 있어야 한다. 기획 커밋은 언제든 land에 올리고, 코드는 마감에서만 land로 전진한다. 조정 브랜치는 `coord-push`로 사건마다 올린다. 기획 문서는 SETTINGS plan 브랜치가 정본이다(`vibe plan-sync`·`vibe plan-push`, 같은 T###는 먼저 올린 쪽이 이긴다).
 13. **프로젝트 독립성**: 대상 프로젝트의 이름·도메인·업무 규칙·실제 태스크/결정 ID를 코드·스킬·템플릿·예시·테스트에 넣지 않는다. 사례는 일반 규칙으로만 반영하고, 외부 측정 자료는 익명화한다.
 14. **컨텍스트 예산**: 스킬 문장은 실릴 때마다 드는 비용이다.
    - 스킬에는 모델이 할 일(명령·순서·판단·출력)만 쓴다. CLI 내부 동작과 CLI가 거절 메시지로 강제하는 규칙은 쓰지 않는다 — 거절 메시지가 그때의 지시다. CLI 메시지로 옮긴 규칙은 그 메시지가 실제로 말하는지 확인한다.

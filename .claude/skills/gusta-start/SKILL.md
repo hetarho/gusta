@@ -37,7 +37,7 @@ CLI는 `gusta` 뒤에 붙인다.
 6. loop 실행만 `vibe loop --tag <tag> --dry-run --compact --json`으로 한 번 예고한다:
    - 맨 위에 `vibe status`의 `attention`(붙여 넣을 명령까지)과 결정함 미확인 수.
    - 대상 태스크(`remaining` 표의 ID·제목), dep 순서·병렬(lane), 마감, 단위별 배정(`routing`의 `tasks`별).
-   - 검증 단계(`phaseGates` 포함), 반영 설정(land·land-via·push·sessionPush), 완료 알림 연결 여부.
+   - 검증 단계, 반영 설정(land·land-via·push·sessionPush), 완료 알림 연결 여부.
    - 다른 세션·기기의 진행(`others` — `pushed:false`는 "아직 push 안 됨")과 건너뛸 태스크(`held`·`unlanded`).
    - ARCH의 제품 단계(`verify.stage`).
 7. 제품 단계가 미정이면 실행 정보 맨 위에 "제품 단계 미정 — /gusta sketch로 정하세요"를 올린다. 단계를 추측하거나 여기서 정하지 않는다.
@@ -75,8 +75,8 @@ CLI는 `gusta` 뒤에 붙인다.
   - 그래도 필요한 일은 parked로 남긴다.
 
 ## 4. 커밋·검증·반영
-- loop가 한 일의 커밋·ready 제출·최종 관문·반영은 호스트가 SETTINGS `land`·`land-via`·`push`대로 한다. 시작 대화가 따로 검사·push하지 않는다.
-- 시작 대화가 직접 커밋한 일(경량 경로·조정자 기획)이 있으면 [세션 절차](references/session.md)의 마감과 [검증 절차](references/verification.md)의 공동 마감을 읽고 ready로 제출한다.
+- loop가 한 일의 커밋·병합·마감·반영은 호스트가 SETTINGS `land`·`land-via`·`push`대로 한다. 시작 대화가 따로 검사·push하지 않는다.
+- 시작 대화가 직접 커밋한 일(경량 경로·조정자 기획)이 있으면 [세션 절차](references/session.md)의 마감과 [검증 절차](references/verification.md)의 공동 마감을 읽고 `finish`한다.
 - "배포해줘"는 [세션 절차](references/session.md)를 읽고 `vibe deploy`로 한다.
 - 프로젝트 지침이 패키지 기본과 실제로 충돌하면 그 차이를 parked로 남긴다. 무엇이 충돌인지 가려야 할 때만 [규칙 대조](../gusta-update/references/project-rules.md)를 읽는다.
 
