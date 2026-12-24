@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
+import { conversationServer } from '../../api/conversations.fake';
 import { HttpError, type Connection, type HyperEvent, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
 import type { ChatFrame } from '../../chat/reduce';
@@ -23,7 +24,8 @@ const externalSession = {
   plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 30,
 };
 
-async function open({ failing = false, session = { paired: true, language: 'en' } as object } = {}) {
+async function open({ failing = false, session = { paired: true, language: 'en' } as object,
+  talks = undefined as ReturnType<typeof conversationServer> | undefined } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
@@ -36,6 +38,8 @@ async function open({ failing = false, session = { paired: true, language: 'en' 
       throw new HttpError(500, null);
     }
     if (path === list) return server;
+    const found = talks?.get(path);
+    if (found !== undefined) return found;
     throw new HttpError(404, null);
   });
   const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
@@ -53,7 +57,7 @@ async function open({ failing = false, session = { paired: true, language: 'en' 
     .find((element) => element.getAttribute('aria-label') === name || element.querySelector('.pending-button-label')?.textContent === name || element.textContent === name)!;
   let id = 0;
   return {
-    host, post, del, button,
+    host, store, post, del, button,
     click: (name: string) => act(async () => button(name).click()),
     connect: (state: Connection) => act(async () => connection(state)),
     emit: (data: object) => act(async () => deliver({ id: ++id, stream: `room:${project}`, kind: 'rights', data })),
@@ -293,7 +297,7 @@ it('says when the requests cannot be read and reads them again on request', asyn
   expect(app.host.textContent).not.toContain('Could not load the rights requests.');
 });
 
-const markLine = 'Always allow is paused because an external session commanded this room. Starting “New conversation” here ends that.';
+const markLine = 'Always allow is paused because an external session commanded this room. To end that, close the marked conversations (those the external session used) and start a new one with “New conversation” here.';
 const mark = () => app.host.querySelector('.external-mark')?.textContent;
 
 it('says only that a request waits for a trusted device in an external session', async () => {
@@ -339,4 +343,23 @@ it('follows the rights events of the mark without a reload', async () => {
   server = { ...server, external: false };
   await app.emit({ project, external: false });
   expect(mark()).toBeUndefined();
+});
+
+it('keeps a card in the conversation it names and the allowed list in the room', async () => {
+  const stream = `room:${project}`;
+  const talks = conversationServer(['lobby', stream]);
+  const first = talks.add(stream, [['First', 'Done']]);
+  const second = talks.add(stream, [['Second', 'Done']]);
+  server = { always: ['containers'], requests: [
+    { ...request, conversation: first },
+    { ...request, id: 'r2', reason: 'Second', conversation: second, state: 'done', answer: 'once' },
+  ] };
+  app = await open({ talks });
+  const reasons = () => app.cards().map((card) => card.querySelector('.approval-preview')!.textContent);
+  const show = (id: string) => act(async () => app.store.showConversation(stream, id));
+  for (const [id, expected] of [[first, [request.reason]], [second, []], [first, [request.reason]]] as const) {
+    await show(id);
+    expect(reasons()).toEqual(expected);
+    expect(app.host.querySelector('.always-allowed summary')!.textContent).toContain('1');
+  }
 });

@@ -47,41 +47,47 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const toChat = turned && turned.view === view ? turned.times : 0;
   // A button of an owner's screen waits like the lobby's own send button.
   const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
-  // The room a pressed notification asked for, until the rooms are there to open it.
-  const askedRoom = useRef<string | null>(null);
+  // What a pressed notification asked for, until the rooms are there to open it.
+  const asked = useRef<{ room: string; conversation?: string } | null>(null);
 
   useEffect(() => {
     void store.start();
     return () => store.stop();
   }, [store]);
 
-  // The worker opens a new client at `?room=<id>`: read it once and take it out of the address.
+  // The worker opens a new client at `?room=<id>&conversation=<id>`: read both once and take them out of the address.
   useEffect(() => {
     const url = new URL(window.location.href);
-    const id = url.searchParams.get('room');
-    if (id === null) return;
+    const room = url.searchParams.get('room');
+    const conversation = url.searchParams.get('conversation') ?? undefined;
+    if (room === null && conversation === undefined) return;
     url.searchParams.delete('room');
+    url.searchParams.delete('conversation');
     window.history.replaceState(window.history.state, '', url);
-    askedRoom.current = id;
+    if (room !== null) asked.current = { room, conversation };
   }, []);
 
   // A room that is no longer there opens home.
-  function openAskedRoom() {
+  function openAsked() {
     const { phase, rooms } = store.getState();
-    const id = askedRoom.current;
-    if (phase !== 'home' || id === null) return;
-    askedRoom.current = null;
-    const found = rooms.find((entry) => entry.id === id);
-    if (found) openView({ stream: roomStream(found.id), id: found.id, title: found.name });
+    const wanted = asked.current;
+    if (phase !== 'home' || wanted === null) return;
+    asked.current = null;
+    const found = rooms.find((entry) => entry.id === wanted.room);
+    if (found) openView({ stream: roomStream(found.id), id: found.id, title: found.name, conversation: wanted.conversation });
     else store.navigate(null);
   }
 
-  useEffect(openAskedRoom, [state.phase]);
+  useEffect(openAsked, [state.phase]);
 
-  useEffect(() => store.push?.onOpenRoom((id) => {
-    askedRoom.current = id;
-    openAskedRoom();
+  useEffect(() => store.push?.onOpenRoom((room, conversation) => {
+    asked.current = { room, conversation };
+    openAsked();
   }), [store]);
+
+  // The model line is of the shown conversation: it is read when that one comes to the screen (HYPER-38).
+  const modelKey = chatView?.stream;
+  useEffect(() => { if (modelKey) store.loadModel(modelKey); }, [modelKey]);
 
   useEffect(() => {
     const onPop = () => {
@@ -91,10 +97,16 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     return () => window.removeEventListener('popstate', onPop);
   }, [store]);
 
-  function openView(next: View) {
-    if (store.getState().view?.stream === next.stream) return;
-    window.history.pushState({ hyperView: next }, '');
-    store.navigate(next);
+  function openView({ conversation, ...next }: View) {
+    const current = store.getState().view;
+    if (current?.stream !== next.stream) {
+      window.history.pushState({ hyperView: next }, '');
+      store.navigate(next);
+    } else if (conversation && !next.report && !hasPanel(next.stream)) {
+      // The room is in front at another of its views: the conversation is in its chat.
+      turn((before) => ({ view: current, times: (before?.view === current ? before.times : 0) + 1 }));
+    }
+    if (conversation) void store.openLinked(next.stream, conversation);
   }
 
   function back() {
@@ -142,13 +154,15 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
     // An external session sees no model (HYPER-32).
     if (external) return status ? <p>{status}</p> : null;
+    const key = shownKey(state, stream);
     const conversation = shownConversation(state, stream);
+    // A new one for each conversation: an open sheet must not turn to another one's choice.
     return (
-      <ModelLine lang={lang} status={status} choice={state.modelChoices[stream]} conversation={conversation}
+      <ModelLine key={key} lang={lang} status={status} choice={state.modelChoices[key]} conversation={conversation}
         working={room ? isWorking(conversation, chatRoom) : Boolean(conversation?.active)}
-        connection={state.connection} dev={state.dev} load={() => store.loadModel(stream)}
-        choose={(tool, model) => store.chooseModel(stream, tool, model)}
-        dismiss={() => store.dismissModelError(stream)} />
+        connection={state.connection} dev={state.dev} load={() => store.loadModel(key)}
+        choose={(tool, model) => store.chooseModel(key, tool, model)}
+        dismiss={() => store.dismissModelError(key)} />
     );
   }
 

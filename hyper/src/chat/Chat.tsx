@@ -6,7 +6,8 @@ import type { Room } from '../api/transport';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
 import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
-import { finishedRequests, RightsCard, RightsCards } from '../features/rights/RightsCards';
+import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../features/rights/RightsCards';
+import { splitKey } from '../api/conversations';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
@@ -104,6 +105,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     ? conversation.suggestion : undefined;
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
   const rights = view.id ? state.rights[view.id] : undefined;
+  // What is always allowed is the room's. A card is of its conversation only.
+  const requests = requestsOf(rights?.requests ?? [], splitKey(view.stream).id);
   const voice = useVoice(secure ? speech : undefined, {
     lang,
     // Keep dictation separate from a message that is still being posted in this conversation.
@@ -147,7 +150,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
           held={held} outgoing={outbox} choose={(text) => void store.choose(view, text)}
-          rights={rights && { finished: finishedRequests(rights.requests), card: (request) =>
+          rights={rights && { finished: finishedRequests(requests), card: (request) =>
             <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
@@ -170,7 +173,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
             </div>
           </section>
         )}
-        {rights && <RightsCards lang={lang} requests={rights.requests} online={state.connection === 'online'}
+        {rights && <RightsCards lang={lang} requests={requests} online={state.connection === 'online'}
           answer={external ? undefined : store.answerRights} />}
       </div>
       </>)}

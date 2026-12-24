@@ -153,17 +153,59 @@ it('leaves the last model with the old conversation before the server answers a 
   const id = server.add(roomView.stream);
   server.say(roomView.stream, id, { type: 'start', text: 'Go', speaker: 'claude' });
   server.say(roomView.stream, id, { type: 'answer', text: 'Done.', model: 'model-large' });
-  const { app } = await open({ several: Object.fromEntries(['/api/lobby/conversations?open=1',
-    '/api/rooms/sample/conversations?open=1', `/api/rooms/sample/conversations/${id}`].map((path) => [path, server.get(path)])) });
+  const { app } = await open({ several: { ...Object.fromEntries(['/api/lobby/conversations?open=1',
+    '/api/rooms/sample/conversations?open=1', `/api/rooms/sample/conversations/${id}`].map((path) => [path, server.get(path)])),
+  [`${ROOM}?conversation=${id}`]: saved() } });
   await app.open(roomView);
   expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
   let refuse!: (error: unknown) => void;
   app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
   await press(app.host.querySelector<HTMLElement>('[aria-label="New conversation"]')!);
-  expect(line()!.textContent).toBe('Idle · Automatic');
+  // The server does not have the new one yet, so the line says nothing of a model.
+  expect(line()!.textContent).toBe('Idle');
   // A refused one brings the conversation back, and its model with it.
   await act(async () => refuse(new HttpError(409, null)));
   expect(line()!.textContent).toBe('Idle · Automatic (model-large)');
+});
+
+it('shows and changes the choice of the shown conversation only', async () => {
+  const server = conversationServer([lobbyStream, roomView.stream]);
+  const first = server.add(roomView.stream, [['First', 'Done']]);
+  const second = server.add(roomView.stream, [['Second', 'Done']]);
+  const of = (id: string) => `${ROOM}?conversation=${id}`;
+  const { app, answers } = await open({ several: {
+    ...Object.fromEntries(['/api/lobby/conversations?open=1', '/api/rooms/sample/conversations?open=1',
+      `/api/rooms/sample/conversations/${first}`, `/api/rooms/sample/conversations/${second}`]
+      .map((path) => [path, server.get(path)])),
+    [of(first)]: saved('model-large'), [of(second)]: saved('model-small'),
+  } });
+  const show = (id: string) => act(async () => app.store.showConversation(roomView.stream, id));
+  await app.open(roomView);
+  await show(first);
+  expect(line()!.textContent).toBe('Idle · model-large');
+  await show(second);
+  expect(line()!.textContent).toBe('Idle · model-small');
+
+  // A choice on its way keeps its own conversation as its target.
+  await openSheet();
+  let done!: (value: unknown) => void;
+  app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
+  await pick('Automatic');
+  expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: null, conversation: second });
+  await show(first);
+  expect(line()!.textContent).toBe('Idle · model-large');
+  answers[of(second)] = saved();
+  await act(async () => done(saved()));
+  expect(line()!.textContent).toBe('Idle · model-large');
+  await show(second);
+  expect(line()!.textContent).toBe('Idle · Automatic');
+
+  // A change of another device is of the conversation its event names.
+  answers[of(first)] = saved('model-small');
+  await app.emit({ stream: roomView.stream, kind: 'model' as 'rooms', data: {}, conversation: first } as never);
+  expect(line()!.textContent).toBe('Idle · Automatic');
+  await show(first);
+  expect(line()!.textContent).toBe('Idle · model-small');
 });
 
 it('reads the choice again after a reconnection', async () => {

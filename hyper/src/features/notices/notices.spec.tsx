@@ -5,6 +5,8 @@ import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Notice } from '../../api/transport';
 import { NOTICE_READ_KEY } from '../../app/notice-read';
+import { conversationId, conversationServer } from '../../api/conversations.fake';
+import { shownKey } from '../../app/places';
 import { mount, project } from '../../test/harness';
 import { NoticePanel } from './NoticePanel';
 
@@ -566,4 +568,58 @@ it('fades a card without sliding or tilting with reduced motion', async () => {
   expect(unread()).toEqual([1]);
   for (const place of leaving()) expect([shift(place), turn(place)]).toEqual([0, 0]);
   await vi.waitFor(() => expect(leaving()).toEqual([]));
+});
+
+/** The lobby of a server with a tab and a closed conversation in the room, and these notices. */
+async function linked(notices: (server: { tab: string; closed: string }) => unknown[]) {
+  const stream = `room:${project.id}`;
+  const server = conversationServer(['lobby', stream]);
+  const tab = server.add(stream, [['Tab', 'Done']]);
+  const closed = server.add(stream, [['Closed', 'Done']], false);
+  const lobbyTabs = '/api/lobby/conversations?open=1';
+  await lobby(notices({ tab, closed }), 0, { answers: { [lobbyTabs]: server.get(lobbyTabs) } });
+  const base = app!.get.getMockImplementation()!;
+  app!.get.mockImplementation(async (path) => server.get(path) ?? base(path));
+  app!.post.mockImplementation(async (path, body) => server.post(path, body as Record<string, unknown>) ?? {});
+  const shown = () => shownKey(app!.store.getState(), stream);
+  const tabs = () => [...app!.host.querySelectorAll('.tab-title')].map((title) => title.textContent);
+  return { tab, closed, stream, shown, tabs };
+}
+
+it('names the conversation on the card and opens it from its link, a closed one as a tab', async () => {
+  const room = await linked(({ closed }) => [notice(1, { conversation: { id: closed, title: 'Sort the list' } } as never)]);
+  await press(line());
+  expect(card()!.querySelector('.notice-conversation')!.textContent).toBe('Sort the list');
+  await press(inPanel('All'));
+  await press(panel()!.querySelector('.notice-row'));
+  expect(panel()!.querySelector('.notice-whole .notice-conversation')!.textContent).toBe('Sort the list');
+  await press(inPanel('Open room'));
+  expect(panel()).toBeNull();
+  expect(app!.store.getState().view?.stream).toBe(room.stream);
+  expect(room.shown()).toBe(`${room.stream}/${room.closed}`);
+  expect(app!.post).toHaveBeenCalledWith(`/api/rooms/sample/conversations/${room.closed}`, { open: true });
+  expect(room.tabs()).toEqual(['Tab', 'Closed']);
+});
+
+it('opens the conversation from the report link too', async () => {
+  const room = await linked(({ closed }) => [notice(1, { conversation: { id: closed, title: '' } } as never)]);
+  await press(line());
+  expect(card()!.querySelector('.notice-conversation')).toBeNull();
+  await press(inPanel('Report'));
+  expect(app!.store.getState().view?.report).toBe('result.md');
+  expect(room.shown()).toBe(`${room.stream}/${room.closed}`);
+});
+
+it.each([
+  ['a notice without a conversation', {}],
+  ['a conversation that is not there', { conversation: { id: conversationId(99), title: 'Gone' } }],
+])('opens the room as it was for %s', async (_name, data) => {
+  const room = await linked(() => [notice(1, data as never)]);
+  await press(line());
+  await press(inPanel('Open room'));
+  expect(panel()).toBeNull();
+  expect(app!.store.getState().view?.stream).toBe(room.stream);
+  expect(room.shown()).toBe(`${room.stream}/${room.tab}`);
+  expect(room.tabs()).toEqual(['Tab']);
+  expect(app!.store.getState().tabErrors).toEqual({});
 });

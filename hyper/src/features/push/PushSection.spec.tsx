@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { HttpError, type Transport } from '../../api/transport';
+import { conversationId, conversationServer } from '../../api/conversations.fake';
+import { HttpError, lobbyStream, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
 import { browserPush, type PushPermission, type PushPort, type PushScope } from './push';
 
@@ -21,20 +22,20 @@ afterEach(async () => {
 });
 
 function fakeBrowser(permission: PushPermission = 'default', answer: PushPermission = 'granted') {
-  const state = { permission, subscribed: false, open: undefined as ((room: string) => void) | undefined };
+  const state = { permission, subscribed: false, open: undefined as Parameters<PushPort['onOpenRoom']>[0] | undefined };
   const port = {
     permission: () => state.permission,
     requestPermission: vi.fn(async () => (state.permission = answer)),
     current: vi.fn(async () => state.subscribed ? subscription : null),
     subscribe: vi.fn(async (_key: string) => { state.subscribed = true; return subscription; }),
     unsubscribe: vi.fn(async () => { state.subscribed = false; }),
-    onOpenRoom: (open: (room: string) => void) => { state.open = open; return () => { state.open = undefined; }; },
+    onOpenRoom: (open: Parameters<PushPort['onOpenRoom']>[0]) => { state.open = open; return () => { state.open = undefined; }; },
   } satisfies PushPort;
   return { port, state };
 }
 
-async function mount({ push, session = { paired: true, language: 'en' }, on = false }: {
-  push?: PushPort; session?: Record<string, unknown>; on?: boolean;
+async function mount({ push, session = { paired: true, language: 'en' }, on = false, talks }: {
+  push?: PushPort; session?: Record<string, unknown>; on?: boolean; talks?: ReturnType<typeof conversationServer>;
 } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
@@ -44,10 +45,12 @@ async function mount({ push, session = { paired: true, language: 'en' }, on = fa
     if (path === '/api/rooms') return rooms;
     if (path === '/api/notices') return [];
     if (path === '/api/push') return { publicKey: 'server-key', on: server.on };
+    const found = talks?.get(path);
+    if (found !== undefined) return found;
     throw new HttpError(404, null);
   });
   const post = vi.fn(async (path: string, _body: unknown): Promise<unknown> => {
-    if (path !== '/api/push') return {};
+    if (path !== '/api/push') return talks?.post(path, _body as Record<string, unknown>) ?? {};
     if (server.refuses) throw server.refuses;
     server.on = true;
     return undefined;
@@ -230,6 +233,32 @@ it('opens the room a pressed notification names in an open client, or home', asy
   expect(app.store.getState().view?.stream).toBe('room:other');
   await act(async () => state.open!('gone'));
   expect(app.store.getState().view).toBeNull();
+});
+
+it('opens the conversation a pressed notification names, in a new client and in an open one', async () => {
+  const stream = 'room:sample';
+  const talks = conversationServer([lobbyStream, stream]);
+  const tab = talks.add(stream, [['Tab', 'Done']]);
+  const [closed, other] = ['Closed', 'Other'].map((name) => talks.add(stream, [[name, 'Done']], false));
+  window.history.replaceState(null, '', `/?room=sample&conversation=${closed}`);
+  const { port, state } = fakeBrowser('granted');
+  const app = await mount({ push: port, talks });
+  const shown = () => app.store.getState().places[stream]?.shown;
+  expect(window.location.search).toBe('');
+  expect(app.store.getState().view?.stream).toBe(stream);
+  expect(shown()).toBe(closed);
+  // The room is in front already, at another view: it turns to the chat of the conversation.
+  const view = (name: string) => [...app.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
+    .find((button) => button.textContent === name)!;
+  await act(async () => view('Previews').click());
+  await act(async () => state.open!('sample', other));
+  expect(shown()).toBe(other);
+  expect(view('Chat').getAttribute('aria-pressed')).toBe('true');
+  await act(async () => state.open!('sample', tab));
+  expect(shown()).toBe(tab);
+  await act(async () => state.open!('sample', conversationId(99)));
+  expect(shown()).toBe(tab);
+  expect(app.store.getState().tabErrors).toEqual({});
 });
 
 it('registers the worker and subscribes only when asked to', async () => {

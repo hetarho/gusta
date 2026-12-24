@@ -46,6 +46,8 @@ import { NOTICE_READ_KEY, markNoticeRead, noticeIsRead, parseNoticeMarks, type N
 
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
+  /** The conversation a link leads to. It is opened and not kept with the view. */
+  conversation?: string;
   screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
   /** Of an owner's screen. `id` is a room's. */
   screenId?: string;
@@ -116,7 +118,7 @@ export type State = {
   sheet: Sheet | null;
   /** By key. Only the shown conversation's is on the screen; a refused run's waits for its room. */
   yammy: Record<string, YammySheet>;
-  /** The orchestrator's model by stream, of the lobby and the rooms this page opened. */
+  /** The orchestrator's model by key, of the conversations this page showed. */
   modelChoices: Record<string, ModelChoice>;
   previews: Record<string, Preview[]>;
   previewErrors: Record<string, boolean>;
@@ -410,13 +412,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   });
 
   // An external session has no model control and asks for none of its routes (HYPER-32).
-  function loadModel(stream: string) {
-    if (state.phase === 'home' && !state.external) void models.load(stream);
+  function loadModel(key: string) {
+    if (state.phase === 'home' && !state.external) void models.load(key);
   }
 
-  function chooseModel(stream: string, tool: string, model: string | null) {
+  function chooseModel(key: string, tool: string, model: string | null) {
     if (state.phase !== 'home' || state.external || state.dev || state.connection !== 'online') return;
-    void models.choose(stream, tool, model);
+    void models.choose(key, tool, model);
   }
 
   // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
@@ -555,7 +557,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
     if (event.kind === 'owner') void loadOwner();
     // Nor this one.
-    if ((event.kind as string) === 'model') models.changed(event.stream);
+    if ((event.kind as string) === 'model') {
+      const { stream, conversation } = event;
+      models.changed(conversation ? conversationKey(stream, conversation) : stream);
+    }
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
     if (event.kind === 'conversations') onConversation(event.stream, event.data);
@@ -768,7 +773,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void loadVersion();
           void loadUpgrade();
           if (state.view?.id) void loadRights(state.view.id);
-          if (state.view && !state.view.screen) loadModel(state.view.stream);
+          if (state.view && !state.view.screen) loadModel(shownKey(state, state.view.stream));
         }
       }
     });
@@ -1337,7 +1342,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (single || !canPost()) return false;
     const current = generation;
     enter(stream);
-    if (!state.places[stream]?.records[id]) keepRecord(stream, { ...emptyRecord(id, ''), open: false });
+    const known = Boolean(state.places[stream]?.records[id]);
+    const before = state.places[stream]!.shown;
+    if (!known) keepRecord(stream, { ...emptyRecord(id, ''), open: false });
     const isTab = placeTabs(state.places[stream]).some((record) => record.id === id);
     if (!isTab) changePlace(stream, ({ opening }) => ({ opening: [...opening, id] }));
     set({ tabErrors: without(state.tabErrors, stream) });
@@ -1354,10 +1361,48 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (error instanceof HttpError && error.status === 401) unpair();
       else {
         changePlace(stream, ({ opening }) => ({ opening: opening.filter((entry) => entry !== id) }));
-        takenBack(stream, id, error);
+        // Only a link names a conversation this page does not know. One that is not there leaves the room as it was.
+        if (!known && error instanceof HttpError && error.status === 404) forgetUnknown(stream, id, before);
+        else takenBack(stream, id, error);
       }
       return false;
     }
+  }
+
+  function forgetUnknown(stream: string, id: string, before: string) {
+    const place = state.places[stream]!;
+    if (place.shown === id) {
+      // The one shown before can have been a temporary one that the server's list has replaced since.
+      showConversation(stream, place.records[before] ? before : tabToShow(place, savedTab(stream)) ?? addTemporary(stream));
+    }
+    changePlace(stream, ({ records }) => ({ records: without(records, id) }));
+  }
+
+  // The latest link. An earlier one that still waits for the connection no longer counts.
+  let linked: symbol | undefined;
+
+  /** The conversation a notice or a notification names. It opens as a tab unless it is one. */
+  async function openLinked(stream: string, id: string) {
+    const link = linked = Symbol();
+    // The id can come from the address of the page.
+    if (single || isTemporary(id) || splitKey(conversationKey(stream, id)).id !== id) return;
+    enter(stream);
+    // An external session opens no tab (HYPER-32): it is shown only what it knows already.
+    if (state.external || placeTabs(state.places[stream]).some((record) => record.id === id)) return showConversation(stream, id);
+    const current = generation;
+    // A client that a notification opened is not connected yet.
+    if (state.connection !== 'online') {
+      await new Promise<void>((resolve) => {
+        const stop = subscribe(() => {
+          if (current === generation && state.connection !== 'online') return;
+          stop();
+          resolve();
+        });
+      });
+    }
+    // The owner can have gone elsewhere meanwhile.
+    if (current !== generation || link !== linked || state.view?.stream !== stream) return;
+    await openConversation(stream, id);
   }
 
   function isEmpty(stream: string, { id, title, state: work, result }: ConversationRecord) {
@@ -2375,7 +2420,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openYammy: (view: View) => openYammy(inConversation(view)),
     startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
-    showConversation, openConversation, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
+    showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
@@ -2410,7 +2455,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         markRead(view.stream);
         if (single) opened.add(view.stream);
         if (view.id) void loadRights(view.id);
-        loadModel(view.stream);
       }
       set({ view, sendError: false });
       updateUnread();
