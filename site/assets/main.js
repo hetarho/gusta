@@ -496,11 +496,22 @@ if (curate) {
     }
     return walls.get(name)
   }
+  // Only the old look is photographed; it opens like a curtain over the live page. A page that is itself part of the effect takes no clicks until it ends.
+  let curtain
   const repaint = (change, from) => {
     if (calm || !document.startViewTransition) return change()
     root.style.setProperty('--from-x', `${from.x}px`)
     root.style.setProperty('--from-y', `${from.y}px`)
-    document.startViewTransition(change).ready.catch(() => {})
+    root.style.viewTransitionName = 'root'
+    curtain = document.startViewTransition(() => {
+      change()
+      root.style.viewTransitionName = 'none'
+    })
+    curtain.ready.catch(() => {})
+  }
+  // Whoever goes on before it is fully open sees the live page at once, never an answer hidden behind the old look.
+  for (const move of ['pointerdown', 'wheel', 'keydown']) {
+    addEventListener(move, () => curtain?.skipTransition(), { capture: true, passive: true })
   }
   const origin = (event) => {
     if (touched && event.timeStamp - touched.at < 1200) return touched
@@ -813,11 +824,38 @@ const places = new Map([
   ['#hyper', 'place-hyper'],
 ])
 const showPlace = () => {
-  const radio = document.getElementById(places.get(location.hash))
-  if (!radio) return
-  radio.checked = true
+  if (!places.has(location.hash)) return
+  openPlace(location.hash)
   document.getElementById('start').scrollIntoView()
 }
+
+// Once the tabs have scrolled away, their numbers float under the bar, so another place opens from the middle of the text.
+// They are buttons, not labels: a label hands the focus to its radio, and the browser would scroll back up to it.
+const quick = document.querySelector('.places-quick')
+const radioOf = (place) => document.getElementById(places.get(place))
+const mark = () => {
+  for (const button of quick.children) button.setAttribute('aria-pressed', radioOf(button.dataset.place).checked)
+}
+const openPlace = (place) => {
+  radioOf(place).checked = true
+  mark()
+}
+quick.hidden = false
+quick.addEventListener('click', (event) => {
+  const { place } = event.target.dataset
+  if (!place) return
+  openPlace(place)
+  // Every picture is equally tall, so the page stays where it is. Only from further down a text does the next one begin at its title.
+  const title = document.querySelector(`${place} h3`)
+  if (title.getBoundingClientRect().top < quick.getBoundingClientRect().bottom) title.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })
+})
+document.querySelector('.places').addEventListener('change', mark)
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([tabs]) => quick.classList.toggle('shown', !tabs.isIntersecting && tabs.boundingClientRect.top < 0), { rootMargin: '-60px 0px 0px' }).observe(document.querySelector('.places-tabs'))
+}
+
 addEventListener('hashchange', showPlace)
 addEventListener('load', showPlace, { once: true })
+addEventListener('pageshow', mark) // a reload can restore another choice
 showPlace()
+mark()
