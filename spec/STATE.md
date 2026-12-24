@@ -53,7 +53,6 @@ gusta-registered: true
 | T198 | Show that an answer about rights or a proposal is in progress | HYPER | - | todo |
 | T199 | Show that a change of accounts, access or memory is in progress | HYPER | T190 T198 | todo |
 | T206 | State the new landing process in the guides | ARCH | T266 | todo |
-| T220 | Name what stopped a unit or handover merge | ARCH | T202 T204 | doing@261224.gateflow |
 | T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
 | T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
 | T252 | Add the conversations of the lobby and the rooms to the server contract | ARCH HYPER | T250 | todo |
