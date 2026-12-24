@@ -617,6 +617,22 @@
       "at": "2026-12-24T09:27:36.616Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "d5ca18bbe0a18080290b14ce": {
+      "id": "d5ca18bbe0a18080290b14ce",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "roomfix",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-roomfix-fb9da3eb",
+      "head": "273eee0a6803208098de48b8c893d70690473b59",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-24T11:54:43.069Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
