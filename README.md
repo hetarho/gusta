@@ -9,7 +9,7 @@ GUSTA is a **kit for product engineers**, the people who build products. AI make
 
 ## Get started
 
-[**Install in VS Code**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**Start in the terminal UI**](#coordinate-multiple-tools-from-the-terminal)
+Use GUSTA in any of these places: [**Skills in other CLIs**](docs/cli.md#직접-설치하기) · [**VS Code extension**](https://marketplace.visualstudio.com/items?itemName=hetarho.gusta) · [**Terminal UI**](#coordinate-multiple-tools-from-the-terminal) · [**Hyper**](#command-every-project-from-your-phone)
 
 Install Git and Node.js 20+ on the project machine. In a trusted VS Code window, run **GUSTA: Install or Update Global CLI** and follow the setup questions. Choose **Actions → New Project** to fill in VISION before selecting a technology stack. GUSTA initializes Git and makes the first commit in the new folder.
 

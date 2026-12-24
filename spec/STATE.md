@@ -56,7 +56,6 @@ gusta-registered: true
 | T158 | Web client: what the screens show in an external session | HYPER ARCH | T157 | todo |
 | T159 | Web client: rights cards and the external mark | HYPER | T151 T158 | todo |
 | T160 | Docs: how to use external access and where it stops | HYPER ARCH SITE | T154 T155 T156 T158 T159 | todo |
-| T165 | README: the same four places in the start sections | SITE ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
