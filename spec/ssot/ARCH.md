@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r23 | Development and verification rules for the GUSTA kit.
+> r24 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -101,7 +101,7 @@ gusta-first: [1, 3, 5]
     - A session routed to that tool runs the chosen model in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
     - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
     - The choice does not change the coordinator's own model, probes or Yammy.
-  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-35.
+  - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38.
   - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
@@ -214,8 +214,29 @@ gusta-first: [1, 3, 5]
   - GUSTA never guesses the author from an account, an earlier commit or the owner's address.
   - The command that first uses it says so once and names the setting that replaces it.
   - The `Co-Authored-By` line of an agent tool is separate and stays as the tool writes it.
+- ARCH-26 [o] Code reaches land only as the shared candidate a final check verified. A planning commit, one that changes `spec/` alone, reaches land at any time.
+  - `vibe plan-push` publishes while a final check prepares, runs, waits for acceptance or has failed. It neither stops that check nor changes its candidate. ← a check of code takes minutes, and planning in other sessions must not stand still for it
+  - When land gained only changes in `spec/` since the candidate was fixed, the verified candidate is merged with land and the merge lands. Only the spec checks (lint and close) run on the merge. No other check runs again and observed acceptance stays valid.
+  - The merge has exactly the candidate's files outside `spec/`. A merge that differs there never lands.
+  - When land gained any change outside `spec/`, the candidate is released and a new one is checked from the current land.
+  - A conflict in `spec/` or a failed spec check on the merge lands nothing. The candidate is released the same way, and the reason names the files or the lint errors.
+  - The same rule holds for a landing on the local land branch and for one held on a device and published later.
+  - A verification command that a planning commit changes applies from the next candidate.
+  - Under `land-via: pr` the Git host merges, so this rule adds nothing there.
+- ARCH-27 [o] A final check never waits for a session that began after the submitted work was ready.
+  - The line is the earliest time at which one of the ready sessions of that candidate became ready. A live session that registered later and still works is left out with its record, branch and claims untouched. ← it can merge the changed land, while waiting would hold finished work for as long as new sessions keep starting
+  - A later session that is ready itself joins the candidate.
+  - It holds also when both sessions change the same files.
+  - A session keeps its ready time through renewed signals and through merging land. New work of its own sets a new one.
+  - Live sessions that began earlier are waited for as before. A record without a start time counts as earlier.
+- ARCH-28 [o] A task that is done stays done through every merge GUSTA makes.
+  - When one side archived a task and the other still has it open, the result keeps the archived file alone and drops the open file and its STATE row. ← planning published after the work was done carries the open task again
+  - The same task means the same ID and the same file name. The same ID under another name is two tasks with one number, and the merge is refused as a number collision.
+  - The archived file is kept as it is. What the open copy says differently is not taken over.
+  - It covers taking land or planning into a session branch, publishing planning, building a candidate, landing it and the merges of a work group.
 
 ## chg
+- r24 261224 ARCH-26+ ARCH-27+ ARCH-28+ Planning commits refused while a final check holds land → published at any time, and the verified candidate lands merged with them after the spec checks alone. Every live session waited for → only those that began before the submitted work was ready. A merge could bring a done task back as open → the archived task stays.
 - r23 261224 ARCH-15✎ A delegated session without `run:` at the tool's own model and effort → at a model and an effort by the difficulty of its work, without a model call. One route per comparison command → one for the whole comparison. A scout that ended with nothing: reported → repeated once on a stronger route.
 - r22 261224 ARCH-24+ ARCH-25+ Notifications to a paired device through Web Push, signed and encrypted with Node.js built-ins. A commit without a Git author refused → made as GUSTA.
 - r21 261224 ARCH-13✎ ARCH-23+ A message sent during a turn waits for its end with every tool → passed at once to the working session of a tool that takes input during a turn (Claude), waiting only where it cannot be passed. Questions with a few options are answered with a button.
