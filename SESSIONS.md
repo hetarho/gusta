@@ -256,6 +256,7 @@ gusta-kind: sessions
 - 261224 parked T188: T188: review findings remain after 2 fix rounds (P2 T217 · src/hyper-lobby.mjs:217–220); decide how to proceed
 - 261224 parked HYPER-38: T200 반영 뒤 소유자 확인: Android 휴대폰에서 제목 아래 줄이 엄지로 눌리는지, 머리줄이 버튼들 옆에 잘 들어가는지, 모델을 바꾼 다음 메시지에 그 모델이 대화를 알고 답하는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261224 suggest T198: Proposal pending state needs hyper/src/chat/Chat.tsx in T198 touches: its decide callback discards the postFrame result needed to restore buttons on refusal. Expand the task scope before implementing this acceptance.
+- 261224 decided T198: Expand T198 touches to Chat.tsx so proposal decisions retain postFrame failure results; alternative leaving recovery for later would leave the assigned acceptance incomplete.
 
 ## unlanded
 | id | tag | branch | commit | at |
