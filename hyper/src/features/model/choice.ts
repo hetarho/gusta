@@ -1,9 +1,21 @@
-// The orchestrator's model of the lobby and of each room (HYPER-38): the requests and what the page knows of them.
+// The orchestrator's tool and model of each conversation of the lobby and of a room (HYPER-38): the requests and what
+// the page knows of them. A key names one conversation, or the stream alone with a server that has one per place.
+import { isTemporary, splitKey } from '../../api/conversations';
 import { HttpError, lobbyStream, roomStream, routes, type Transport } from '../../api/transport';
 
+export type ToolState = {
+  tool: string;
+  available: boolean;
+  /** Why it cannot run here, one of the contract's toolReasons. */
+  reason: string | null;
+};
 export type SavedModel = {
-  /** null when no tool can run now. */
+  /** The tool of the conversation, the chosen one at once. null when no tool can run now. */
   tool: string | null;
+  /** The tool the owner chose. null is automatic. */
+  choice: string | null;
+  /** Missing with a server that offers no choice of tool. */
+  tools?: ToolState[];
   /** null is automatic: the tool's own setting. */
   model: string | null;
   models: string[];
@@ -11,18 +23,31 @@ export type SavedModel = {
 export type ModelChoice = {
   /** The server's last word. Missing until it was read. */
   saved?: SavedModel;
-  /** The choice on its way to the server, already shown (HYPER-35). */
-  pending?: { model: string | null };
+  /** The choice on its way to the server, already shown (HYPER-35). Without a model it is one of the tool. */
+  pending?: { tool: string | null; model?: string | null };
   /** Why the last choice was taken back. '' when the server gave no reason. */
   error?: string;
 };
 
+function readTools(tools: unknown[]): ToolState[] {
+  return tools.flatMap((entry) => {
+    const { tool, available, reason } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof tool !== 'string') return [];
+    return [{ tool, available: available === true, reason: typeof reason === 'string' ? reason : null }];
+  });
+}
+
 function readSaved(data: unknown): SavedModel | undefined {
-  const { tool, model, models } = (data ?? {}) as Record<string, unknown>;
+  const { tool, model, models, choice, tools } = (data ?? {}) as Record<string, unknown>;
   if ((tool !== null && typeof tool !== 'string') || (model !== null && typeof model !== 'string') || !Array.isArray(models)) {
     return undefined;
   }
-  return { tool, model, models: models.filter((entry): entry is string => typeof entry === 'string') };
+  const chosen = (choice as { tool?: unknown } | null | undefined)?.tool;
+  return {
+    tool, model, models: models.filter((entry): entry is string => typeof entry === 'string'),
+    choice: typeof chosen === 'string' ? chosen : null,
+    ...(Array.isArray(tools) ? { tools: readTools(tools) } : {}),
+  };
 }
 
 function pathOf(stream: string, choosing = false) {
@@ -38,26 +63,30 @@ export function createModelChoices(transport: Transport, page: {
   held: () => () => boolean;
   unpair: () => void;
 }) {
-  // The latest request of a stream. An earlier answer no longer counts.
+  // The latest request of a key. An earlier answer no longer counts.
   const reads = new Map<string, symbol>();
   const writes = new Map<string, symbol>();
 
-  function patch(stream: string, change: Partial<ModelChoice>) {
-    page.set({ ...page.get(), [stream]: { ...page.get()[stream], ...change } });
+  function patch(key: string, change: Partial<ModelChoice>) {
+    page.set({ ...page.get(), [key]: { ...page.get()[key], ...change } });
   }
 
-  function begin(requests: Map<string, symbol>, stream: string) {
+  function begin(requests: Map<string, symbol>, key: string) {
     const held = page.held();
     const request = Symbol();
-    requests.set(stream, request);
-    return () => held() && requests.get(stream) === request;
+    requests.set(key, request);
+    return () => held() && requests.get(key) === request;
   }
 
-  async function load(stream: string) {
-    const latest = begin(reads, stream);
+  async function load(key: string) {
+    const { stream, id } = splitKey(key);
+    // The server does not have it yet, and it would answer for another conversation.
+    if (isTemporary(id)) return;
+    const latest = begin(reads, key);
     try {
-      const saved = readSaved(await transport.get(pathOf(stream)));
-      if (latest() && saved) patch(stream, { saved });
+      const query = id === undefined ? '' : `?conversation=${encodeURIComponent(id)}`;
+      const saved = readSaved(await transport.get(pathOf(stream) + query));
+      if (latest() && saved) patch(key, { saved });
     } catch (error) {
       // What was read before stays. The sheet says when nothing was.
       if (latest() && error instanceof HttpError && error.status === 401) page.unpair();
@@ -66,20 +95,23 @@ export function createModelChoices(transport: Transport, page: {
 
   return {
     load,
-    // An event of a stream that was never opened says nothing yet. The history replays old ones, so the server is asked.
-    changed(stream: string) {
-      if (reads.has(stream)) void load(stream);
+    // An event of a conversation that was never shown says nothing yet. The history replays old ones, so the server is asked.
+    changed(key: string) {
+      if (reads.has(key)) void load(key);
     },
-    async choose(stream: string, tool: string, model: string | null) {
-      const latest = begin(writes, stream);
-      patch(stream, { pending: { model }, error: undefined });
+    /** Without a model the choice is of the tool, and null is automatic. A model is chosen for the tool that runs. */
+    async choose(key: string, tool: string | null, model?: string | null) {
+      const { stream, id } = splitKey(key);
+      const latest = begin(writes, key);
+      patch(key, { pending: { tool, model }, error: undefined });
+      const change = model === undefined ? { choice: { tool } } : { tool, model };
       try {
-        const saved = readSaved(await transport.post(pathOf(stream, true), { tool, model }));
+        const saved = readSaved(await transport.post(pathOf(stream, true), { ...change, conversation: id }));
         if (!latest()) return;
         // A read sent before the change must not bring the earlier choice back.
-        reads.set(stream, Symbol());
-        patch(stream, { pending: undefined, ...(saved ? { saved } : {}) });
-        if (!saved) void load(stream);
+        reads.set(key, Symbol());
+        patch(key, { pending: undefined, ...(saved ? { saved } : {}) });
+        if (!saved) void load(key);
       } catch (error) {
         if (!latest()) return;
         const refused = error instanceof HttpError ? error : undefined;
@@ -87,13 +119,13 @@ export function createModelChoices(transport: Transport, page: {
         const reason = (refused?.data as { error?: unknown } | null | undefined)?.error;
         // A refusal for another tool or a gone model comes with the present state.
         const saved = readSaved(refused?.data);
-        patch(stream, { pending: undefined, error: typeof reason === 'string' ? reason : '', ...(saved ? { saved } : {}) });
+        patch(key, { pending: undefined, error: typeof reason === 'string' ? reason : '', ...(saved ? { saved } : {}) });
         // A lost request may still have been saved.
-        void load(stream);
+        void load(key);
       }
     },
-    dismiss(stream: string) {
-      if (page.get()[stream]?.error !== undefined) patch(stream, { error: undefined });
+    dismiss(key: string) {
+      if (page.get()[key]?.error !== undefined) patch(key, { error: undefined });
     },
     clear() {
       reads.clear();

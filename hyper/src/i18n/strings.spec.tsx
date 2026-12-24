@@ -92,7 +92,7 @@ it('switches every visible string and keeps the choice on this device', async ()
   await app.open(null);
   expect(english(app.host)).toEqual([]);
   await app.open(view);
-  for (const tab of ['대화', '미리보기', '보고서']) {
+  for (const tab of ['대화', '미리보기', '진행']) {
     await app.click(tab);
     expect(english(app.host), tab).toEqual([]);
   }

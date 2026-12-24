@@ -1,4 +1,4 @@
-// The line under the title of the lobby or a room, and its sheet for the orchestrator's model (HYPER-38).
+// The line under the title of the lobby or a room, and its sheet for the orchestrator's tool and model (HYPER-38).
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Connection } from '../../api/transport';
@@ -7,15 +7,27 @@ import { fill, t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 import type { ModelChoice } from './choice';
 
-/** The chosen model, or automatic with the model of the last turn of the same tool. '' while nothing was read. */
-function modelLabel(lang: Language, choice?: ModelChoice, conversation?: Conversation) {
+const TOOL_REASONS = {
+  'not-installed': 'toolNotInstalled',
+  'signed-out': 'toolSignedOut',
+  'not-allowed': 'toolNotAllowed',
+  'not-in-rooms': 'toolNotInRooms',
+} as const;
+
+/**
+ * The tool, then the chosen model, or automatic with the model of the last turn of the same tool. Empty while nothing
+ * was read.
+ */
+function choiceLabels(lang: Language, choice?: ModelChoice, conversation?: Conversation) {
   const { saved, pending } = choice ?? {};
-  if (!saved) return '';
-  const model = pending ? pending.model : saved.model;
-  if (model) return model;
+  if (!saved) return [];
+  const toolPending = pending && pending.model === undefined;
+  // The model chosen for another tool is known only with the server's answer.
+  if (toolPending && pending.tool !== saved.tool) return [pending.tool ?? t(lang, 'modelAuto')];
+  const model = pending && !toolPending ? pending.model : saved.model;
   const { ran } = conversation ?? {};
   const known = saved.tool && ran && (!ran.tool || ran.tool === saved.tool);
-  return known ? fill(t(lang, 'modelAutoLast'), { model: ran.model }) : t(lang, 'modelAuto');
+  return [saved.tool, model || (known ? fill(t(lang, 'modelAutoLast'), { model: ran.model }) : t(lang, 'modelAuto'))];
 }
 
 export function ModelLine({ lang, status, choice, conversation, working, connection, dev, load, choose, dismiss }: {
@@ -23,17 +35,23 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
   /** The room's status or the lobby's version. */
   status: string;
   choice?: ModelChoice; conversation?: Conversation; working: boolean; connection: Connection; dev: boolean;
-  load: () => void; choose: (tool: string, model: string | null) => void; dismiss: () => void;
+  load: () => void; choose: (tool: string | null, model?: string | null) => void; dismiss: () => void;
 }) {
   const [pressed, setPressed] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
-  const text = [status, modelLabel(lang, choice, conversation)].filter(Boolean).join(' · ');
+  const text = [status, ...choiceLabels(lang, choice, conversation)].filter(Boolean).join(' · ');
   const { saved, pending, error } = choice ?? {};
   // A choice that was taken back shows its reason where the choice was made.
   const open = pressed || error !== undefined;
+  const tools = saved?.tools;
+  const noTool = Boolean(saved && !saved.tool && !tools?.some(({ available }) => available));
   const reason = dev ? t(lang, 'devBanner') : connection !== 'online' ? t(lang, connection)
-    : !saved ? t(lang, 'modelUnread') : !saved.tool ? t(lang, 'modelNoTool') : null;
-  const present = pending ? pending.model : saved?.model ?? null;
+    : !saved ? t(lang, 'modelUnread') : noTool && !tools ? t(lang, 'modelNoTool') : null;
+  const toolPending = pending && pending.model === undefined;
+  const chosenTool = toolPending ? pending.tool : saved?.choice ?? null;
+  // The models listed are those of the tool that was read. Another one's come with the server's answer.
+  const listsModels = Boolean(saved?.tool) && !(toolPending && pending.tool !== saved?.tool);
+  const present = pending && !toolPending ? pending.model ?? null : saved?.model ?? null;
   // A choice stays marked while the tool's list cannot be read.
   const models = present && !saved?.models.includes(present) ? [present, ...saved?.models ?? []] : saved?.models ?? [];
 
@@ -43,9 +61,34 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
     line.current?.focus();
   }
 
-  function press(model: string | null) {
-    if (model !== present) choose(saved!.tool!, model);
+  function pressTool(tool: string | null) {
+    if (tool !== chosenTool) choose(tool);
     close();
+  }
+
+  function pressModel(model: string | null) {
+    if (model !== present) choose(saved!.tool, model);
+    close();
+  }
+
+  function option(label: string, chosen: boolean, press: () => void, unavailable?: string) {
+    return (
+      <button key={label} type="button" aria-pressed={chosen} disabled={unavailable !== undefined}
+        className={chosen ? 'chosen' : undefined} onClick={press}>
+        {chosen && <span aria-hidden="true">✓</span>}
+        {label}
+        {unavailable !== undefined && <> <span className="font-normal text-muted">— {unavailable}</span></>}
+      </button>
+    );
+  }
+
+  function modelOptions() {
+    return (
+      <div className="chat-actions choices">
+        {[null, ...models].map((model) =>
+          option(model ?? t(lang, 'modelAuto'), model === present, () => pressModel(model)))}
+      </div>
+    );
   }
 
   if (!text) return null;
@@ -64,20 +107,32 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
       </p>
       {/* Outside the header, whose rules for its buttons and lines would restyle the sheet. */}
       {open && createPortal(
-        <Sheet title={t(lang, 'model')} close={close} dismissable>
+        <Sheet title={t(lang, tools && !reason ? 'toolAndModel' : 'model')} close={close} dismissable>
           {error !== undefined && <p className="error" role="alert">{error || t(lang, 'modelError')}</p>}
           {reason ? <p>{reason}</p> : (
             <>
               {working && <p role="status">{t(lang, 'modelNextTurn')}</p>}
-              <div className="chat-actions choices">
-                {[null, ...models].map((model) => (
-                  <button key={model ?? ''} type="button" aria-pressed={model === present}
-                    className={model === present ? 'chosen' : undefined} onClick={() => press(model)}>
-                    {model === present && <span aria-hidden="true">✓</span>}
-                    {model ?? t(lang, 'modelAuto')}
-                  </button>
-                ))}
-              </div>
+              {!tools ? modelOptions() : (
+                <>
+                  <fieldset className="space-y-1">
+                    <legend className="text-muted">{t(lang, 'tool')}</legend>
+                    <p>{t(lang, 'toolNewSession')}</p>
+                    <div className="chat-actions choices">
+                      {option(t(lang, 'modelAuto'), chosenTool === null, () => pressTool(null))}
+                      {tools.map((entry) => option(entry.tool, entry.tool === chosenTool, () => pressTool(entry.tool),
+                        entry.available ? undefined
+                          : t(lang, TOOL_REASONS[entry.reason as keyof typeof TOOL_REASONS] ?? 'toolCannotRun')))}
+                    </div>
+                  </fieldset>
+                  {noTool && <p>{t(lang, 'modelNoTool')}</p>}
+                  {listsModels && (
+                    <fieldset className="space-y-1">
+                      <legend className="text-muted">{t(lang, 'model')}</legend>
+                      {modelOptions()}
+                    </fieldset>
+                  )}
+                </>
+              )}
             </>
           )}
           <div className="chat-actions">

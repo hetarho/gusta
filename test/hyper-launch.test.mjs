@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
-import { projectLauncher } from '../src/hyper-launch.mjs'
+import { closedToProjects, projectLauncher, projectTools } from '../src/hyper-launch.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 
 const linux = { skip: process.platform === 'win32' }
@@ -177,4 +177,9 @@ test('where Git has no author the launch environment carries the one the project
   execFileSync('git', ['-C', project, 'config', 'user.name', 'Owner'])
   execFileSync('git', ['-C', project, 'config', 'user.email', 'owner@example.invalid'])
   assert.deepEqual(await identity(), [], 'the owner\'s later setting takes over')
+})
+
+test('the reason why a project session cannot use a tool is told without an error', () => {
+  assert.deepEqual(['claude', 'codex', 'agy'].map(closedToProjects), [null, null, 'not-in-rooms'])
+  assert.deepEqual(projectTools, ['claude', 'codex'])
 })

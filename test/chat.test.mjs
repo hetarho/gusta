@@ -5,10 +5,12 @@ import test from 'node:test'
 import { createChat } from '../src/chat.mjs'
 import { terminalSession } from '../src/orchestrator.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { renderIntake } from '../src/toolkit-doc.mjs'
+import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { workStatus, startWork } from '../src/work-groups.mjs'
-import { fixture, commit, checkFile } from './helpers/work-fixture.mjs'
+import { fixture, commit, checkFile, execute } from './helpers/work-fixture.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 
 // A coordinator session that answers from a script and records what it was sent.
@@ -24,6 +26,28 @@ async function settings(root, provider) {
   await vibeSettings({ root, set: ['orchestrator=' + provider, 'session-push=false', 'coord-push=false'] })
   await commit(root)
 }
+
+test('a kit secret of the project or of the worktree never reaches the coordinator or the saved chat', async t => {
+  const { root: project, temporary } = await fixture(t)
+  const root = path.join(temporary, 'conversation')
+  await execute('git', ['-C', project, 'worktree', 'add', '-q', '-b', 'conversation', root])
+  const env = { ...process.env, GUSTA_SECRETS_HOME: path.join(temporary, 'secrets') }
+  const values = { 'project-kit': 'project-value-0123456789', 'branch-kit': 'branch-value-0123456789' }
+  for (const [folder, name, variable] of [[project, 'project-kit', 'PROJECT_KEY'], [root, 'branch-kit', 'BRANCH_KEY']]) {
+    await mkdir(path.join(folder, 'spec/kits', name), { recursive: true })
+    await writeFile(path.join(folder, 'spec/kits', name, 'INTAKE.md'), renderIntake({ name, version: '1.0.0', answers: [],
+      secrets: [{ id: 'api', env: variable, state: 'provided', spendCap: null }] }))
+    await writeKitSecrets(folder, name, { [variable]: values[name] }, { env })
+  }
+  for (const value of Object.values(values)) {
+    const coordinator = scripted(['the value is ' + value])
+    const chat = createChat({ root, project, env, provider: 'claude', coordinator, conversation: { context: async () => ({ history: [] }) } })
+    await assert.rejects(chat.turn('use ' + value), /비밀 값/)
+    assert.deepEqual([coordinator.requests, chat.unanswered], [[], undefined])
+    await assert.rejects(chat.turn('question'), /비밀 값/)
+    assert.deepEqual([coordinator.requests.length, chat.history], [1, undefined])
+  }
+})
 
 test('/config reads settings locally without asking the coordinator or applying a change', async t => {
   const { root } = await fixture(t)
@@ -121,4 +145,44 @@ test('/status and /stop preview and stop a running plan only after approval', as
   } finally {
     if ((await workRunStatus(group)).running) await stopWorkRun(group)
   }
+})
+
+test('an answer is kept whole for every client, and shown whole only on request', async t => {
+  const { root } = await fixture(t)
+  const long = 'if (a) {\n\tb()\n}\n' + 'x'.repeat(13000) + ' the end'
+  for (const whole of [undefined, true]) {
+    const chat = createChat({ root, whole, env: process.env, provider: 'claude', coordinator: scripted([long]), conversation: { context: async () => ({ history: [] }) } })
+    const shown = await chat.turn('question')
+    assert.equal(chat.history.answer, long)
+    if (whole) assert.equal(shown, long)
+    else assert.equal(shown, long.slice(0, 12000) + '\n… (truncated)')
+    assert.equal(chat.unanswered, undefined)
+  }
+})
+
+test('a turn without an answer names its message, but never a refused, private or local one', async t => {
+  const { root } = await fixture(t)
+  const env = { ...process.env, GEMINI_API_KEY: 'gemini-test-secret-0123456789abcdef' }
+  const signal = AbortSignal.abort()
+  const coordinator = { ask: async () => { throw new Error('broken') }, clear() {} }
+  const chat = createChat({ root, env, provider: 'claude', coordinator })
+  await assert.rejects(chat.turn('  first\n\tsecond'), /broken/)
+  assert.equal(chat.unanswered, '  first\n\tsecond')
+  await assert.rejects(chat.turn('key ' + env.GEMINI_API_KEY), /비밀/)
+  assert.equal(chat.unanswered, undefined)
+  await chat.turn('/config orchestrator')
+  await assert.rejects(chat.turn('stopped early', signal), { name: 'AbortError' })
+  assert.equal(chat.unanswered, 'stopped early')
+  assert.equal(chat.canShare, true)
+  await assert.rejects(chat.turn('/share look'), /broken/)
+  assert.equal(chat.unanswered, undefined)
+  // No account can take the message: it was accepted all the same. Without any coordinator it was refused.
+  const limited = createChat({ root, env, provider: 'claude', coordinatorForTurn: async () => { throw new Error('No account') } })
+  await assert.rejects(limited.turn('later'), /No account/)
+  assert.equal(limited.unanswered, 'later')
+  await assert.rejects(limited.turn(env.GEMINI_API_KEY), /비밀/)
+  assert.equal(limited.unanswered, undefined)
+  const none = createChat({ root, env })
+  await assert.rejects(none.turn('hello'), /Choose a coordinator/)
+  assert.equal(none.unanswered, undefined)
 })

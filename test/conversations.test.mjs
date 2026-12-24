@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, readdir, stat, symlink, writeFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { appendFile, mkdir, readFile, readdir, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { openConversation } from '../src/conversations.mjs'
+import { CONVERSATION_LIMITS, openConversation } from '../src/conversations.mjs'
+import { controlTransaction } from '../src/loop-control.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
@@ -17,8 +19,30 @@ async function project(t) {
     else process.env.XDG_STATE_HOME = previous
   })
   const directory = path.join(process.env.XDG_STATE_HOME, 'gusta', 'conversations')
-  const file = async () => path.join(directory, (await readdir(directory))[0])
-  return { ...setup, directory, file }
+  // The folder of the store. An earlier version kept one file beside it.
+  const folder = async () => path.join(directory, (await readdir(directory, { withFileTypes: true })).find(entry => entry.isDirectory()).name)
+  const file = async id => path.join(await folder(), id + '.jsonl')
+  const everything = async () => {
+    const all = []
+    for (const name of await readdir(await folder())) all.push(await readFile(path.join(await folder(), name), 'utf8'))
+    return all.join('')
+  }
+  return { ...setup, directory, folder, file, everything }
+}
+const say = (conversation, request, answer = 'yes', previous) => conversation.append({
+  user: request, answer, provider: 'codex', history: { id: randomUUID(), provider: 'codex', request, answer, ...(previous ? { previous } : {}) } })
+const oldTurn = (request, provider = 'codex') => ({ id: randomUUID(), provider, request, answer: 'answer to ' + request })
+const oldChat = (title, turns, at = '2026-12-01T00:00:00.000Z') => ({ id: randomUUID(), title, at, turns })
+// The file of an earlier version for this project. The store is opened once to learn its name.
+async function earlier(t, version, chats) {
+  const setup = await project(t)
+  const seed = await openConversation(setup.root)
+  await say(seed, 'seed')
+  await seed.clear()
+  const legacy = await setup.folder() + '.json'
+  const save = (chats, seconds) => writeFile(legacy, JSON.stringify({ version, chats }), { mode: 0o600 }).then(() => utimes(legacy, seconds, seconds))
+  await save(chats, 1000)
+  return { ...setup, legacy, save }
 }
 function connect(root, conversation, provider, env) {
   const chat = embeddedChat({ root, conversation, env, orchestrator: provider })
@@ -31,7 +55,7 @@ function connect(root, conversation, provider, env) {
 }
 
 test('Codex, agy and Claude share only ordinary exchanges on send, without replaying a live session', async t => {
-  const { root, file } = await project(t)
+  const { root, everything } = await project(t)
   const codex = await fakeCoordinator(root, 'codex')
   const agy = await fakeCoordinator(root, 'agy')
   const claude = await fakeCoordinator(root, 'claude')
@@ -70,25 +94,291 @@ test('Codex, agy and Claude share only ordinary exchanges on send, without repla
   assert.ok(!fresh.args.includes('resume'))
   assert.match(fresh.prompt, /another option.*확인해 볼게요/)
   assert.doesNotMatch(fresh.prompt, /T001|temporary-question|\/cancel/)
-  const saved = await readFile(await file(), 'utf8')
+  const saved = await everything()
   assert.doesNotMatch(saved, /T001|temporary-question|private event|example-thread|example-conversation/)
 })
 
-test('a version 1 store reads agy chats saved as google and drops OpenRouter turns', async t => {
+test('a long answer and tab-indented code are saved whole through a real chat, while the client shows its limit', async t => {
+  const { root } = await project(t)
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  const conversation = await openConversation(root)
+  const request = 'why?\n\tif (x)\n\t\ty()\nlong answer'
+  const send = connect(root, conversation, 'claude', env)
+  const shown = await send(request)
+  assert.ok(shown.length < 12100)
+  assert.match(shown, /truncated|생략/)
+  const [turn] = (await (await openConversation(root)).read(conversation.id)).turns
+  assert.equal(turn.request, request)
+  assert.equal(turn.answer, 'if (a) {\n\tb()\n}\n' + '가'.repeat(13000) + ' the end')
+  assert.equal((await conversation.snapshot()).messages[1].text.length, 12000)
+  // The saved turn is still the one the native session knows.
+  await send('and then?')
+  assert.ok((await calls()).at(-1).args.includes('--resume'))
+})
+
+test('the indent of the first line is saved in a message and in an answer, and a command has none', async t => {
+  const { root } = await project(t)
+  for (const name of ['claude', 'codex', 'agy']) {
+    const { env, calls } = await fakeCoordinator(root, name)
+    const conversation = await openConversation(root, 'new')
+    const send = connect(root, conversation, name, env)
+    const request = '\tif (x)\n\t\ty()\ncode first'
+    await send('\n \n' + request + ' \n')
+    assert.ok((await calls()).at(-1).prompt.endsWith(request))
+    const store = await openConversation(root)
+    assert.equal(store.id, conversation.id)
+    const [turn] = (await store.read(store.id)).turns
+    assert.equal(turn.request, request)
+    if (name !== 'codex') assert.equal(turn.answer, '\tif (a) {\n\t\tb()\n\t}')
+    const { conversations, messages } = await store.snapshot()
+    assert.equal(conversations[0].title, 'if (x) y() code first')
+    assert.equal(messages[0].text, request)
+    // The saved turn is still the one the native session knows.
+    await send(' and then?')
+    assert.equal((await calls()).at(-1).prompt, 'User: and then?')
+    assert.match(await send('\t/usage'), /2/)
+    assert.equal((await store.read(store.id)).turns.length, 2)
+  }
+  const ended = await openConversation(root, 'new')
+  await ended.appendEnded({ request: '\tif (x)', ended: 'failed' })
+  await ended.appendEnded({ request: '\t/board', ended: 'failed' })
+  assert.deepEqual((await ended.read(ended.id)).turns.map(turn => turn.request), ['\tif (x)'])
+})
+
+test('a version 1 store is taken over whole: agy chats saved as google, and OpenRouter turns to read', async t => {
+  const mixed = oldChat('mixed', [oldTurn('from agy', 'google'), oldTurn('from router', 'openrouter')])
+  const router = oldChat('router', [oldTurn('router only', 'openrouter')], '2026-11-01T00:00:00.000Z')
+  const { root } = await earlier(t, 1, [mixed, router])
+  const store = await openConversation(root)
+  assert.deepEqual((await store.list()).conversations.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 2], ['router', 'openrouter', 1]])
+  assert.deepEqual((await store.read(mixed.id)).turns.map(turn => [turn.provider, turn.answer]),
+    [['agy', 'answer to from agy'], ['openrouter', 'answer to from router']])
+  assert.deepEqual((await store.read(router.id)).turns.map(turn => [turn.provider, turn.request]), [['openrouter', 'router only']])
+  // The clients show them. A new Chat goes on where a coordinator can, and no provider gets them.
+  assert.equal(store.id, mixed.id)
+  const { conversations, messages } = await store.snapshot()
+  assert.deepEqual(conversations.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 2], ['router', 'openrouter', 1]])
+  assert.deepEqual(messages.map(message => message.who), ['user', 'agy', 'user', 'openrouter'])
+  const old = await openConversation(root, router.id)
+  assert.equal(old.id, router.id)
+  assert.deepEqual((await old.snapshot()).messages, [{ who: 'user', text: 'router only' }, { who: 'openrouter', text: 'answer to router only' }])
+  assert.deepEqual(await old.context(root), { last: undefined, history: [] })
+  const { last, history } = await store.context(root)
+  assert.deepEqual([last, history.length], [mixed.turns[0].id, 1])
+  await say(store, 'goes on', 'yes', last)
+  assert.equal((await store.read(mixed.id)).turns.at(-1).request, 'goes on')
+})
+
+test('a version 2 store is taken over once with ids, titles, times and turns, and its file keeps its bytes', async t => {
+  const chats = Array.from({ length: 40 }, (_, index) => oldChat('title ' + index, [oldTurn('first ' + index), oldTurn('second ' + index)], new Date(Date.UTC(2026, 0, 40 - index)).toISOString()))
+  chats[0].turns[1] = { ...oldTurn('gusta-yammy 1h'), command: true }
+  const { root, legacy, folder } = await earlier(t, 2, chats)
+  const before = await readFile(legacy)
+  for (let opening = 0; opening < 2; opening++) {
+    const store = await openConversation(root)
+    assert.equal(store.id, chats[0].id)
+    assert.deepEqual((await store.list()).conversations, chats.map(({ id, title, at }) => ({ id, title, at, provider: 'codex', count: 2 })))
+    for (const { id, at, turns } of chats) {
+      assert.deepEqual((await store.read(id)).turns, turns.map(({ command, request, ...turn }, index) =>
+        ({ ...turn, request: command ? '/' + request : request, ...(index ? { at } : {}) })))
+    }
+    assert.deepEqual(await readFile(legacy), before)
+    // Without its index the store is read from the conversation files, and nothing is added twice.
+    await writeFile(path.join(await folder(), 'index.json'), '{incomplete')
+  }
+})
+
+test('turns an earlier version writes after the take-over are added, and a cleared conversation stays away', async t => {
+  const kept = oldChat('kept', [oldTurn('one')]), cleared = oldChat('cleared', [oldTurn('private words')])
+  const { root, save, everything } = await earlier(t, 2, [kept, cleared])
+  await (await openConversation(root, cleared.id)).clear()
+  await say(await openConversation(root, kept.id), 'new version', 'yes', kept.turns[0].id)
+  assert.doesNotMatch(await everything(), /private words/)
+  kept.turns.push(oldTurn('old version'))
+  // The earlier version was still answering when the conversation was cleared here.
+  cleared.turns.push(oldTurn('late answer'))
+  const added = oldChat('added', [oldTurn('another')])
+  await save([kept, cleared, added], 2000)
+  for (let opening = 0; opening < 2; opening++) {
+    const store = await openConversation(root, kept.id)
+    assert.deepEqual((await store.read(kept.id)).turns.map(turn => turn.request), ['one', 'new version', 'old version'])
+    assert.deepEqual((await store.list()).conversations.map(item => item.title).sort(), ['added', 'kept'])
+    assert.equal(await store.read(cleared.id), null)
+  }
+})
+
+test('a released version that read the store before a conversation is cleared here cannot bring it back', async t => {
+  const kept = oldChat('kept', [oldTurn('one')]), cleared = oldChat('cleared', [oldTurn('private words')])
+  const { root, legacy, save } = await earlier(t, 2, [kept, cleared])
+  const here = await openConversation(root, cleared.id)
+  // Releases up to 0.25.7 read, change and replace their one file under a lock on it.
+  await controlTransaction(legacy, async () => {
+    const { chats } = JSON.parse(await readFile(legacy, 'utf8'))
+    await here.clear()
+    assert.equal((await here.snapshot()).historyUnavailable, undefined)
+    chats[1].turns.push(oldTurn('late answer'))
+    await save(chats, 2000)
+  })
+  for (const store of [here, await openConversation(root), await openConversation(root, cleared.id)]) {
+    assert.equal(await store.read(cleared.id), null)
+    assert.deepEqual((await store.snapshot()).conversations.map(item => item.title), ['kept'])
+  }
+})
+
+test('nothing is dropped or shortened, and the clients still get no more than their limits', async t => {
+  const { root } = await project(t)
+  assert.deepEqual(CONVERSATION_LIMITS, { conversations: 40, turns: 80, bytes: 192 * 1024, text: 12000, listPage: 40, readPage: 40 })
+  const long = await openConversation(root, 'new')
+  const request = 'q'.repeat(13000), answer = '가'.repeat(20000)
+  await say(long, request, answer)
+  for (let index = 0; index < 84; index++) await say(long, 'turn ' + index, 'a'.repeat(3000))
+  const whole = await long.read(long.id, { limit: 1000 })
+  assert.equal(whole.turns.length, 85)
+  assert.equal(whole.next, null)
+  assert.deepEqual([whole.turns[0].request, whole.turns[0].answer], [request, answer])
+  assert.ok(Buffer.byteLength(JSON.stringify(whole.turns)) > 192 * 1024)
+  const shown = await long.snapshot()
+  assert.ok(shown.messages.length < 160)
+  assert.ok(Buffer.byteLength(JSON.stringify(shown.messages)) < 192 * 1024)
+  assert.equal(shown.messages.at(-2).text, 'turn 83')
+  assert.equal(shown.conversations[0].count, shown.messages.length / 2)
+  const wide = await openConversation(root, 'new')
+  await say(wide, request, answer)
+  assert.deepEqual((await wide.snapshot()).messages.map(message => message.text.length), [12000, 12000])
+  assert.ok(Buffer.byteLength(JSON.stringify((await wide.context(root)).history)) < 48000)
+
+  for (let index = 0; index < 41; index++) await say(await openConversation(root, 'new'), 'chat ' + index)
+  assert.equal((await wide.list({ limit: 1000 })).conversations.length, 43)
+  assert.equal((await wide.snapshot()).conversations.length, 40)
+  assert.equal((await openConversation(root, long.id)).id, long.id)
+  const small = await openConversation(root, long.id, { limits: { turns: 2, conversations: 1, listPage: 3, readPage: 4 } })
+  assert.equal((await small.snapshot()).messages.length, 4)
+  assert.equal((await small.snapshot()).conversations.length, 1)
+  assert.equal((await small.list()).conversations.length, 3)
+  assert.equal((await small.read(long.id)).turns.length, 4)
+})
+
+test('conversations and turns are read by page, newest first, without touching a file', async t => {
+  const { root, folder, directory } = await project(t)
+  const blank = await openConversation(root)
+  assert.deepEqual(await blank.list(), { conversations: [], next: null })
+  assert.equal(await blank.read(blank.id), null)
+  await assert.rejects(readdir(directory), { code: 'ENOENT' })
+  const ids = []
+  for (let chat = 0; chat < 5; chat++) {
+    const conversation = await openConversation(root, 'new')
+    ids.unshift(conversation.id)
+    for (let turn = 0; turn < 5; turn++) await say(conversation, `chat ${chat} turn ${turn}`)
+    await new Promise(resolve => setTimeout(resolve, 2))
+  }
+  const state = async () => Promise.all((await readdir(await folder())).sort().map(async name => {
+    const { size, mtimeMs, ino } = await stat(path.join(await folder(), name))
+    return [name, size, mtimeMs, ino]
+  }))
+  const before = await state()
+  const pages = async (next, field) => {
+    const found = []
+    let page, cursor
+    do {
+      page = await next(cursor)
+      found.push(page[field])
+      cursor = page.next
+    } while (cursor)
+    return found
+  }
+  const listed = await pages(before => blank.list({ limit: 2, before }), 'conversations')
+  assert.deepEqual(listed.map(page => page.length), [2, 2, 1])
+  assert.deepEqual(listed.flat().map(item => item.id), ids)
+  assert.deepEqual(listed[0][0].title, 'chat 4 turn 0')
+  const read = await pages(before => blank.read(ids[0], { limit: 2, before }), 'turns')
+  assert.deepEqual(read.map(page => page.map(turn => turn.request.at(-1)).join('')), ['34', '12', '0'])
+  for (const id of ['../index', randomUUID(), undefined]) assert.equal(await blank.read(id), null)
+  assert.deepEqual(await state(), before)
+})
+
+test('a turn without a whole answer is kept with how it ended and reaches no provider and no snapshot', async t => {
+  const { root } = await project(t)
+  const conversation = await openConversation(root)
+  const at = '2026-12-24T01:00:00.000Z'
+  await conversation.appendEnded({ request: 'hello', at, ended: 'failed' })
+  await conversation.appendEnded({ request: 'hello', at, ended: 'failed' })
+  for (const wrong of [{ request: 'x', ended: 'done' }, { request: '/board', ended: 'failed' }, { request: ' ', ended: 'cut' }, { ended: 'cut' }]) await conversation.appendEnded(wrong)
+  const [turn, ...others] = (await conversation.read(conversation.id)).turns
+  assert.deepEqual([turn, others], [{ id: turn.id, at, request: 'hello', ended: 'failed' }, []])
+  assert.deepEqual((await conversation.list()).conversations, [{ id: conversation.id, title: 'hello', at, provider: null, count: 1 }])
+  assert.deepEqual(await conversation.context(root), { last: undefined, history: [] })
+  const { messages, conversations } = await conversation.snapshot()
+  assert.deepEqual([messages, conversations], [[], []])
+  assert.equal((await openConversation(root, conversation.id)).id, conversation.id)
+  assert.notEqual((await openConversation(root)).id, conversation.id)
+
+  // The native session goes on over an ended turn: the last answered turn is still the last one.
+  await say(conversation, 'again')
+  const { last } = await conversation.context(root)
+  await conversation.appendEnded({ request: '/gusta-yammy 1h', ended: 'stopped' })
+  await conversation.appendEnded({ request: 'cut off', ended: 'cut' })
+  assert.equal((await conversation.context(root)).last, last)
+  assert.deepEqual((await conversation.context(root)).history.map(item => item.request), ['again'])
+  assert.deepEqual((await conversation.read(conversation.id)).turns.map(item => [item.request, item.ended]),
+    [['hello', 'failed'], ['again', undefined], ['/gusta-yammy 1h', 'stopped'], ['cut off', 'cut']])
+  assert.equal((await conversation.snapshot()).conversations[0].count, 1)
+})
+
+test('two processes lose no turn, and a line that broke off is dropped', async t => {
   const { root, file } = await project(t)
-  const { env } = await fakeCoordinator(root, 'codex')
-  await connect(root, await openConversation(root), 'codex', env)('seed')
-  const turn = (provider, request) => ({ id: randomUUID(), provider, request, answer: 'answer' })
-  const chat = (title, turns) => ({ id: randomUUID(), title, at: new Date().toISOString(), turns })
-  await writeFile(await file(), JSON.stringify({ version: 1, chats: [
-    chat('mixed', [turn('google', 'from agy'), turn('openrouter', 'from router')]), chat('router', [turn('openrouter', 'router only')]),
-  ] }), { mode: 0o600 })
-  const upgraded = (await (await openConversation(root)).snapshot()).conversations
-  assert.deepEqual(upgraded.map(item => [item.title, item.provider, item.count]), [['mixed', 'agy', 1]])
+  const conversation = await openConversation(root)
+  await say(conversation, 'start')
+  await appendFile(await file(conversation.id), '{"id":"broken 가')
+  const script = `
+    import { randomUUID } from 'node:crypto'
+    const [url, root, id, name] = process.argv.slice(1)
+    const chat = await (await import(url)).openConversation(root, id)
+    for (let index = 0; index < 15; index++) {
+      const history = { id: randomUUID(), provider: 'codex', request: name + index, answer: 'yes' }
+      await chat.append({ user: history.request, answer: 'yes', provider: 'codex', history })
+    }`
+  await Promise.all(['a', 'b'].map(name => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script,
+      new URL('../src/conversations.mjs', import.meta.url).href, root, conversation.id, name], { stdio: ['ignore', 'ignore', 'inherit'] })
+    child.once('error', reject)
+    child.once('close', code => code ? reject(new Error('exit ' + code)) : resolve())
+  })))
+  const requests = (await conversation.read(conversation.id)).turns.map(turn => turn.request)
+  assert.deepEqual(requests.sort(), ['start', ...['a', 'b'].flatMap(name => Array.from({ length: 15 }, (_, index) => name + index))].sort())
+})
+
+test('a turn is saved while another process holds the store for longer than two seconds', async t => {
+  const { root, file, folder } = await project(t)
+  const conversation = await openConversation(root)
+  await say(conversation, 'start')
+  let held
+  const holding = new Promise(resolve => { held = resolve })
+  const hold = () => new Promise(resolve => { held(); setTimeout(resolve, 2600) })
+  const index = path.join(await folder(), 'index.json')
+  const holder = controlTransaction(await file(conversation.id), () => controlTransaction(index, hold))
+  await holding
+  await say(conversation, 'waited for its turn')
+  assert.equal((await conversation.snapshot()).historyUnavailable, undefined)
+  assert.deepEqual((await (await openConversation(root)).read(conversation.id)).turns.map(turn => turn.request), ['start', 'waited for its turn'])
+  await holder
+  // Another conversation, or whoever makes the index again, holds up nobody.
+  const other = await openConversation(root, 'new')
+  await controlTransaction(index, () => controlTransaction(path.join(path.dirname(index), conversation.id + '.jsonl'), async () => {
+    await say(other, 'at once')
+    assert.deepEqual((await other.read(other.id)).turns.map(turn => turn.request), ['at once'])
+  }))
+})
+
+test('an id its caller made is kept for a conversation the store does not hold', async t => {
+  const { root } = await project(t)
+  const id = randomUUID()
+  assert.equal((await openConversation(root, id, { keepId: true })).id, id)
+  assert.notEqual((await openConversation(root, id)).id, id)
+  assert.notEqual((await openConversation(root, '../x', { keepId: true })).id, '../x')
 })
 
 test('history remains private, isolated by folder and chat, and clear removes only the active conversation', async t => {
-  const { root, temporary, file, directory } = await project(t)
+  const { root, temporary, file, everything, directory } = await project(t)
   const { env, calls } = await fakeCoordinator(root, 'codex')
   const first = await openConversation(root)
   const send = connect(root, first, 'codex', env)
@@ -110,7 +400,7 @@ test('history remains private, isolated by folder and chat, and clear removes on
   assert.equal((await calls()).length, 2)
   if (process.getuid) {
     assert.equal((await stat(directory)).mode & 0o777, 0o700)
-    assert.equal((await stat(await file())).mode & 0o777, 0o600)
+    assert.equal((await stat(await file(first.id))).mode & 0o777, 0o600)
   }
   await (await openConversation(root, first.id)).clear()
   assert.deepEqual((await first.snapshot()).messages, [])
@@ -120,7 +410,7 @@ test('history remains private, isolated by folder and chat, and clear removes on
   assert.ok(!last.args.includes('resume'))
   assert.doesNotMatch(last.prompt, /first chat|second chat/)
   await send('/clear')
-  assert.doesNotMatch(await readFile(await file(), 'utf8'), /first chat|after clearing/)
+  assert.doesNotMatch(await everything(), /first chat|after clearing/)
 })
 
 test('local commands, failed, forged and secret-bearing turns cannot enter a chat by display text', async t => {
@@ -166,13 +456,28 @@ test('concurrent writes preserve both turns, context is bounded and corrupt hist
   const context = await first.context(root)
   assert.ok(Buffer.byteLength(JSON.stringify(context.history)) < 48000)
   assert.equal(context.history.length, 1)
-  const store = await file()
-  await writeFile(store, '{incomplete')
-  const transient = await openConversation(root)
-  assert.equal((await transient.snapshot()).historyUnavailable, true)
-  await connect(root, transient, 'codex', env)('still works')
-  assert.equal((await transient.snapshot()).messages.length, 2)
-  assert.equal(await readFile(store, 'utf8'), '{incomplete')
+
+  // A damaged file hides its own conversation only and is never written to.
+  const other = await openConversation(root, 'new')
+  await say(other, 'unharmed')
+  const store = await file(first.id)
+  await writeFile(store, '{incomplete\n')
+  await connect(root, first, 'codex', env)('still works')
+  const transient = await first.snapshot()
+  assert.equal(transient.historyUnavailable, true)
+  assert.equal(transient.messages.at(-2).text, 'still works')
+  assert.equal(await readFile(store, 'utf8'), '{incomplete\n')
+  const reopened = await openConversation(root)
+  assert.equal(reopened.id, other.id)
+  assert.equal((await reopened.snapshot()).historyUnavailable, undefined)
+  assert.deepEqual((await reopened.list()).conversations.map(item => item.title), ['unharmed'])
+  assert.notEqual((await openConversation(root, first.id)).id, first.id)
+  // Once the file can be written again, a turn that waited in memory is saved with the next one. One that
+  // continued the lost turns is not: it looks like an answer to a cleared conversation.
+  await say(first, 'waited')
+  await writeFile(store, '')
+  await say(first, 'saved again')
+  assert.deepEqual((await first.read(first.id)).turns.map(turn => turn.request), ['waited', 'saved again'])
 })
 
 test('a state path routed into the checkout cannot create files there', async t => {
@@ -187,29 +492,29 @@ test('a state path routed into the checkout cannot create files there', async t 
   await assert.rejects(stat(directory), { code: 'ENOENT' })
 })
 
-test('a waited run lives in its own private file and leaves the store readable by older clients', async t => {
-  const { root, file, directory } = await project(t)
-  const { env } = await fakeCoordinator(root, 'codex')
+test('a waited run lives in its own private file beside the store', async t => {
+  const { root, folder, everything, directory } = await project(t)
   const conversation = await openConversation(root)
-  await connect(root, conversation, 'codex', env)('seed')
-  const store = await file()
-  const before = await readFile(store, 'utf8')
+  await say(conversation, 'seed')
+  const before = await everything()
   assert.equal(await conversation.runs(conversation.id), null)
   const run = { tag: 'run01', works: ['fast'] }
   await conversation.runs(conversation.id, { ...run, status: { deadline: 'now' }, summary: 'not kept' })
   assert.deepEqual(await conversation.runs(conversation.id), run)
   assert.deepEqual(await (await openConversation(root)).runs(conversation.id), run)
 
-  const runsFile = store.replace(/\.json$/, '.runs.json')
-  assert.deepEqual((await readdir(directory)).sort(), [path.basename(store), path.basename(runsFile)].sort())
+  const runsFile = await folder() + '.runs.json'
+  assert.deepEqual((await readdir(directory)).sort(), [path.basename(await folder()), path.basename(runsFile)].sort())
   assert.deepEqual(JSON.parse(await readFile(runsFile, 'utf8')), { version: 1, runs: [{ chat: conversation.id, ...run }] })
   if (process.getuid) assert.equal((await stat(runsFile)).mode & 0o777, 0o600)
-  // The previous validator accepts exactly version 2 and these fields: a run adds none of them.
-  assert.equal(await readFile(store, 'utf8'), before)
-  await connect(root, conversation, 'codex', env)('after the run was kept')
-  const saved = JSON.parse(await readFile(store, 'utf8'))
-  assert.deepEqual([saved.version, Object.keys(saved), saved.chats.map(chat => Object.keys(chat))], [2, ['version', 'chats'], [['id', 'title', 'at', 'turns']]])
-  assert.deepEqual(saved.chats[0].turns.map(turn => Object.keys(turn)), Array(2).fill(['id', 'provider', 'request', 'answer']))
+  assert.equal(await everything(), before)
+  await say(conversation, 'after the run was kept')
+
+  // Every run is remembered, however many conversations wait.
+  const many = Array.from({ length: 45 }, () => randomUUID())
+  for (const id of many) await conversation.runs(id, run)
+  assert.deepEqual(await (await openConversation(root)).runs(conversation.id), run)
+  for (const id of many) await conversation.runs(id, null)
 
   // A chat whose first answer never arrived is not in the store but keeps its id while its run is kept.
   const unsaved = await openConversation(root, 'new')

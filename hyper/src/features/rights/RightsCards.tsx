@@ -28,6 +28,10 @@ export function toldEnds(messages: Message[], finished: RightsRequest[]) {
   return ends;
 }
 
+/** The requests whose card stands in this conversation. Without an id a room has one conversation. */
+export const requestsOf = (requests: RightsRequest[], conversation: string | undefined) =>
+  requests.filter((request) => !conversation || !request.conversation || request.conversation === conversation);
+
 /** The finished requests the owner was asked about. Their cards stand in the conversation. */
 export const finishedRequests = (requests: RightsRequest[]) =>
   requests.filter((request) => !automatic(request) && !unfinished(request));

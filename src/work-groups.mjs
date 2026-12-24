@@ -17,6 +17,7 @@ import { planUnits, mainSessionTasks } from './task-graph.mjs'
 import { checkKey, commitTree, cachedPass, recordPass, withHeavyLock, recordTiming, timingKey } from './check-cache.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { yammyBranch, yammyDeadline } from './yammy-policy.mjs'
+import { conversationOfEnv } from './hyper-contract.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordWrite, coordView, recordLanded, assertCoordinator } from './vibe-coord.mjs'
 import { readSessions, applyEvent, GROUP_TAG } from './coord-doc.mjs'
@@ -597,7 +598,9 @@ export async function startWork(options, injected = {}) {
   const { baseCommit, integrationBranch } = adopted || ownerSession || options.base || yammyBranch(context.workspace.git.branch) ? { baseCommit: from } : await groupStart(context, from)
   if (baseCommit !== from && await blob(context.cwd, baseCommit, `spec/work/${options.name}.json`) !== null) fail(savedBefore)
   await e2eGate(context.cwd, { task: verify.task, unit: verify.unit }, injected, { readSource: commitSource(context.cwd, baseCommit).read })
-  const group = { id: options.name, branch, baseRef, baseCommit, ...(integrationBranch ? { integrationBranch } : {}), path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify,
+  // Under a hyper server the questions of this run stand in the conversation that started it (HYPER-39).
+  const conversation = conversationOfEnv(options.env ?? process.env)
+  const group = { id: options.name, ...(conversation && { conversation }), branch, baseRef, baseCommit, ...(integrationBranch ? { integrationBranch } : {}), path: target, managed: !adopted, status: 'preparing', creator: creator(), createdAt: now(), limits: workLimits(options), verify,
     review: 'risky', ownerSession, integrationTag: digest(`${options.name}\n${branch}`).slice(0, 8), ...storedPolicy(options) }
   if (yammyBranch(context.workspace.git.branch) || yammyBranch(branch)) {
     if (!adopted || !ownerSession || !group.taskScope || group.push || group.review !== 'all') fail('Yammy는 후보 안에서 --workspace current --tasks <IDs> --review all --push -로만 실행합니다.')

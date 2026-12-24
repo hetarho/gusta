@@ -91,7 +91,7 @@ test('reconnect keeps the unsent draft and image until the user explicitly sends
   await flush()
   assert.deepEqual(frames, [
     { type: 'attach', index: 0, mediaType: 'image/png', data: 'YQ==' },
-    { type: 'send', text: draft.trim(), images: 1 },
+    { type: 'send', text: draft.trimEnd(), images: 1 },
   ])
   assert.equal(input.value, '')
   assert.equal($('#attachments').hidden, true)
@@ -121,8 +121,8 @@ for (const [change, limits, language, instruction] of [
     await flush()
     assert.deepEqual(frames, limits ? [
       { type: 'attach', index: 0, mediaType: 'image/png', data: 'YQ==' },
-      { type: 'send', text: draft.trim(), images: 1 },
-    ] : [{ type: 'send', text: draft.trim() }])
+      { type: 'send', text: draft.trimEnd(), images: 1 },
+    ] : [{ type: 'send', text: draft.trimEnd() }])
   })
 }
 

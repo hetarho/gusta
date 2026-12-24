@@ -34,10 +34,14 @@ async function renderApp(test: (app: {
     },
   } as const;
   const store = createStore({
-    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true }
-      : path === '/api/notices' ? [storedNotice]
-        : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
-          : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T,
+    get: async <T,>(path: string) => {
+      // A server with no progress route: the room shows its latest report.
+      if (path === '/api/rooms/sample/progress' || path === '/api/rooms/sample/reports') throw new HttpError(404, null);
+      return (path === '/api/session' ? { paired: true }
+        : path === '/api/notices' ? [storedNotice]
+          : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
+            : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T;
+    },
     post: post as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
     events: (_streams, _id, onEvent, onState) => { deliver = onEvent; onState('online'); return () => {}; },
@@ -282,7 +286,7 @@ it('shows unavailable candidates and identifies the plan with pending questions'
     expect(host.textContent).toContain('Needs an answer · 2 · sample-plan');
     await frame({ type: 'run', state: 'ended', summary: { saved: [], unavailable: true } });
     expect(host.querySelector('.run-summary')?.textContent).toContain('Could not list the saved candidates.');
-    const report = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((button) => button.textContent === 'Report')!;
+    const report = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((button) => button.textContent === 'Progress')!;
     await act(async () => report.click());
     expect(host.textContent).toContain('Could not list the saved candidates.');
     expect(host.textContent).not.toContain('Saved 0');
@@ -327,7 +331,7 @@ it('opens a notice report inside its room and formats the response as read-only 
     await openNotices();
     await act(async () => panelButton('Report').click());
     expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
-    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Report');
+    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Progress');
     expect(host.querySelector('article h3')?.textContent).toBe('Findings');
     expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
     expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
@@ -336,7 +340,7 @@ it('opens a notice report inside its room and formats the response as read-only 
   });
 });
 
-it('shows the server error in the Report view when the latest report cannot be read', async () => {
+it('shows the server error in the Progress view when the latest report cannot be read', async () => {
   await renderApp(async ({ host, store, requestReport }) => {
     requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
     await act(async () => store.navigate({ stream: 'lobby' }));
@@ -344,7 +348,7 @@ it('shows the server error in the Report view when the latest report cannot be r
     await act(async () => panelButton('Open room').click());
     expect(requestReport).not.toHaveBeenCalled();
     const tab = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
-      .find((button) => button.textContent === 'Report')!;
+      .find((button) => button.textContent === 'Progress')!;
     await act(async () => tab.click());
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
   });

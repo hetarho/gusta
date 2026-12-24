@@ -21,6 +21,7 @@ description: >-
 ## 서버 일
 - 주인이 로비에서 요청한 설치·업데이트·설정·수리는 `sudo`로 직접 한다.
 - 서버에서 바꾼 것은 로비에 보고한다.
+- 로비의 다른 대화도 동시에 일할 수 있다. 서버를 바꾸기 전에 상태를 다시 읽고, 다른 대화가 dev에 둔 변경은 그대로 둔다.
 - 데이터를 지우거나, 돈이 들거나, 주인의 접속(사설망·페어링·제어 주소)을 끊을 수 있는 단계는 먼저 말하고 로비에서 주인의 승낙을 기다린다.
 - `Approved rights request`로 시작하는 메시지를 받으면 [rights.md](references/rights.md)를 읽고 따른다. 실행 중인 `gusta.mjs` 패키지의 `skills/gusta-hyper/` 아래에 있다.
 - 도메인 연결은 `gusta hyper domain connect`, 외부 접속의 호스트 이름 연결은 `gusta hyper external connect`다. DNS 토큰은 주인이 웹 클라이언트에 넣고, 로비로는 받지 않는다.

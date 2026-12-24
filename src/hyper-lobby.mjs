@@ -2,9 +2,8 @@ import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { routeAgent } from './agent-route.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
-// The lobby: the owner's current conversation with the hyper orchestrator (HYPER-2, HYPER-3).
-import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+// The lobby: the owner's conversations with the hyper orchestrator (HYPER-2, HYPER-3), each with an engine of its own
+// (HYPER-39).
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
@@ -12,8 +11,8 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
-import { modelChoices } from './hyper-models.mjs'
-import { closeCutTurns, openFrames } from './hyper-turns.mjs'
+import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
+import { CONVERSATION_ENV, endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -66,86 +65,104 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
 
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
   const { editorChat: openChat = editorChat, readSetup: setup = readSetup, accountSignIn: signIn = accountSignIn } = deps
-  let opening = null, engine = null, working = false, disposed = false
-  // When the turn began and the route it took. A local command takes none.
-  let startedAt, used
-  // The route of the last turn, null when no tool could run, and a route that is being worked out before a turn.
-  let current = null, routing = null
-  // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
-  let began = null, attached = false
-  // Tells the caller of `administer` how the turn it started ended.
-  let ends = null
-  // The open turn the owner started, as the journal id of their message. `owned`: that message is on its way.
-  let turn = null, owned = false
-  // Messages that wait for the engine to open.
+  const { conversations } = services
+  const cleaned = { ...env }
+  for (const key of NOT_INHERITED) delete cleaned[key]
+  // Conversation id → its state here. An engine stays until the server stops, also with its tab closed: its native
+  // session is the context of the conversation.
+  const talks = new Map()
+  let disposed = false
+  // Messages that wait for their conversation or its engine.
   let arriving = 0
-  // The conversation the lobby is on. Without one the engine takes the newest of the root folder.
-  const choiceFile = path.join(lobbyDirectory(env), 'conversation.json')
-  let conversation = storedChoice()
-  // What the engine said it can do, for the frames of a new conversation.
+  // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
-  closeCutTurns(journal, stream => stream === STREAM)
+  const saved = Promise.all(endCutTurns(journal, stream => stream === STREAM)
+    // An earlier version named no conversation in its events. It had the one in the project folder.
+    .map(turn => saveCutTurn(root, cleaned, { ...turn, conversation: turn.conversation ?? conversations.folder(STREAM) })
+    .catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))))
 
-  // A missing or damaged file only loses the choice.
-  function storedChoice() {
-    try {
-      const id = JSON.parse(readFileSync(choiceFile, 'utf8'))?.conversation
-      return typeof id === 'string' ? id : undefined
-    } catch (error) {
-      if (error.code === 'ENOENT' || error instanceof SyntaxError) return undefined
-      throw error
-    }
+  function talkOf(id) {
+    if (!talks.has(id)) talks.set(id, {
+      id, key: `${STREAM}/${id}`, opening: null, engine: null,
+      working: false, failed: false, approval: false,
+      // When the turn began and the route it took. A local command takes none.
+      startedAt: undefined, used: null,
+      // The route of the last turn, null when no tool could run, and a route that is being worked out before a turn.
+      current: null, routing: null,
+      // The tool the owner had chosen as the turn started, null for automatic, and the one that `current` was found for.
+      picked: null, currentFor: null,
+      // `began`: tells `administer` that its turn started. `attached`: images wait for the owner's message.
+      began: null, attached: false,
+      // Tells the caller of `administer` how the turn it started ended.
+      ends: null,
+      // The open turn the owner started, as the journal id of their message. `owned`: that message is on its way.
+      turn: null, owned: false,
+    })
+    return talks.get(id)
   }
 
-  function remember(id) {
-    if (!id || id === conversation) return
-    conversation = id
-    try {
-      mkdirSync(path.dirname(choiceFile), { recursive: true, mode: 0o700 })
-      writeFileSync(`${choiceFile}.tmp`, JSON.stringify({ conversation }) + '\n', { mode: 0o600 })
-      renameSync(`${choiceFile}.tmp`, choiceFile)
-    } catch (error) { process.emitWarning(`The hyper orchestrator cannot write ${choiceFile}: ${error.code}`) }
+  // The conversation an id from outside names, or the one used last. In the order asked, so that the frames of one
+  // conversation keep theirs.
+  let finding = Promise.resolve()
+  function target(asked) {
+    const found = finding.then(async () => talks.get(asked) ??
+      talkOf(await conversations.resolve(STREAM, asked) ?? (await conversations.create(STREAM)).id))
+    finding = found.catch(() => {})
+    return found
   }
 
-  function emit(frame) {
+  function settle(talk) {
+    const state = talk.failed ? 'stopped' : talk.working ? 'working' : talk.approval ? 'question' : 'idle'
+    conversations.setState(STREAM, talk.id, { state })
+  }
+
+  function emit(talk, frame) {
     if (frame.type === 'ready') {
-      const { conversation: id, ...rest } = frame
-      // The engine opens a blank conversation under an id of its own when the store does not hold the one asked for.
-      remember(id)
-      lastReady = rest
+      lastReady = frame
+      talk.failed = false
     }
     // Waiting messages are the owner's, also one that was passed on and came back unread: the next turn is theirs.
-    if (frame.type === 'waiting' && frame.delivered) owned = true
-    if (frame.type === 'start') { working = true; startedAt = clock(); used = null; began?.() }
-    if (frame.type === 'answer' && !frame.error && used) services?.notices?.worked?.({ tool: used.tool, account: used.account, startedAt })
-    if (['answer', 'fatal'].includes(frame.type)) {
-      working = false
-      const done = ends
-      ends = null
-      done?.(frame.type === 'answer' && !frame.error)
-      turn = null
+    if (frame.type === 'waiting' && frame.delivered) talk.owned = true
+    if (frame.type === 'start') {
+      Object.assign(talk, { working: true, failed: false, approval: false, startedAt: clock(), used: null })
+      talk.began?.()
     }
-    const id = journal.append(STREAM, 'frame', frame)
+    if (frame.type === 'answer' && !frame.error && talk.used) services.notices?.worked?.({ tool: talk.used.tool, account: talk.used.account, startedAt: talk.startedAt })
+    if (['answer', 'fatal'].includes(frame.type)) {
+      const done = talk.ends
+      Object.assign(talk, { working: false, failed: frame.type === 'fatal', approval: Boolean(frame.approval), ends: null, turn: null })
+      done?.(frame.type === 'answer' && !frame.error)
+    }
+    const id = journal.append(STREAM, 'frame', frame, talk.id)
     // A turn the server starts for itself is not the owner's, whatever their message is doing (HYPER-22).
     if (frame.type === 'start') {
-      turn = owned && !began ? { id } : null
-      owned = false
+      talk.turn = talk.owned && !talk.began ? { id } : null
+      talk.owned = false
     }
+    if (['ready', 'start', 'answer', 'fatal'].includes(frame.type)) settle(talk)
+    if (frame.failure?.kind === 'auth') toolbox.outdate()
     // The lobby belongs to no project.
     if (frame.failure?.kind === 'auth') journal.append('system', 'accounts', { signIn: { tool: frame.failure.tool, account: frame.failure.account, project: null } })
   }
   let setupRead, checkSignIn = false
   const chooseAccount = chatAccountCache(() => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }))
-  const cleaned = { ...env }
-  for (const key of NOT_INHERITED) delete cleaned[key]
+  const toolbox = toolCatalog({ clock, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null }),
+    signIn: (tool, label) => signIn(tool, label, { env: cleaned, cwd: root }) })
+  const toolStates = async () => toolbox.states(policyFromSettings((await readSettings({ root })).settings))
+  // The owner's tool is never left for another one, so its turn ends here with the reason.
+  async function refuseChosen(tool) {
+    toolbox.outdate()
+    const { reason } = (await toolStates()).find(entry => entry.tool === tool)
+    refuse(409, chosenRefusal(translator(await readUiLanguage()), tool, reason))
+  }
   const ownerModels = modelChoices({
-    file: path.join(lobbyDirectory(env), 'models.json'), clock,
-    catalog: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: root, env: cleaned }, { limits: () => null }),
-    announce: (_, now) => { if (!disposed) journal.append(STREAM, 'model', now) },
+    file: path.join(lobbyDirectory(env), 'models.json'), clock, catalog: toolbox.list, tools: toolStates,
+    announce: (key, now) => { if (!disposed) journal.append(STREAM, 'model', now, key.slice(STREAM.length + 1)) },
   })
   // `models`: the owner's choices as the turn started. A limit of one's family counts against its tool.
-  async function select(failed, models) {
+  // `chosen`: the tool the owner chose, null for automatic. No other tool then runs.
+  async function select(failed, models, chosen) {
     const env = cleaned
     const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps })])
     const now = clock()
@@ -153,28 +170,46 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const entries = accounts()
     const held = activeLimits(limits, now)
     if (failed) checkSignIn = true
+    if (chosen && !policy.tools.includes(chosen)) await refuseChosen(chosen)
     if (entries.length || policy.excludedAccounts?.length || held.length || checkSignIn) {
-      const tools = [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
+      const tools = chosen ? [chosen] : [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
       const scopedPolicy = { ...policy, tools }
       const usage = routingUsage(limits, tools, now), blocked = limitBlocks(held)
       let limited = null
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
         const pick = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, models, blocked: [...blocks, ...signedOut] }).chosen
-        const chosen = pick(blocked)
+        const picked = pick(blocked)
         // First a tool that a limit holds for some models only: the owner can go on with another of them.
-        limited = chosen ? null : pick(blocked.filter(({ family }) => !family)) ?? pick([])
-        return chosen
+        limited = picked ? null : pick(blocked.filter(({ family }) => !family)) ?? pick([])
+        return picked
       })
       if (!route && limited) {
         const allowed = held.filter(({ tool, account }) => tools.includes(tool) && !policy.excludedAccounts?.includes(accountKey(tool, account)))
         const until = limitTimes(allowed, now), t = translator(await readUiLanguage())
-        refuse(409, t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
+        refuse(409, chosen
+          ? chosenRefusal(t, chosen, 'limit', until)
+          : t(`Every allowed account is at its usage limit until ${until}.`, `허용된 모든 계정이 사용량 한도입니다. ${until}까지 쓸 수 없습니다.`),
           { resetAt: new Date(earliestReset(allowed)).toISOString() }, limited)
       }
-      if (!route) refuse(409, 'No signed-in account is available under the agents policy.')
+      if (!route && chosen) await refuseChosen(chosen)
+      if (!route) {
+        toolbox.outdate()
+        refuse(409, 'No signed-in account is available under the agents policy.')
+      }
       return { route }
     }
-    const choices = await (setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error }))
+    const kept = setupRead
+    const readTools = () => setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error })
+    if (chosen) {
+      const canRun = async () => (await readTools()).tools.some(entry => entry.tool === chosen && entry.available)
+      if (!await canRun()) {
+        // The owner can have signed in since the kept answer.
+        setupRead = null
+        if (!kept || !await canRun()) await refuseChosen(chosen)
+      }
+      return { route: { tool: chosen } }
+    }
+    const choices = await readTools()
     const tools = choices.tools.map(entry => {
       const percent = usageShare(limits, entry.tool, now)
       return { ...entry, usage: percent === null ? null : { percent } }
@@ -186,130 +221,153 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     return { route: { tool: lobbyProvider(values.orchestrator, { tools, policy: allowed }) }, unready }
   }
   // The route a turn would take now. `unready`: no tool can run, and a turn on this route lets the tool say why.
-  const nextRoute = () => routing ??= ownerModels.turn(STREAM).then(models => select(undefined, models))
-    .finally(() => { routing = null })
+  function nextRoute(talk, chosen = ownerModels.chosen(talk.key)) {
+    if (talk.routing?.chosen !== chosen) {
+      const routing = talk.routing = { chosen, route: ownerModels.turn(talk.key).then(models => select(undefined, models, chosen))
+        .finally(() => { if (talk.routing === routing) talk.routing = null }) }
+    }
+    return talk.routing.route
+  }
   // A usage limit leaves the tool in place: it can hold for one model only, and the owner then chooses another (HYPER-38).
-  const usableRoute = () => nextRoute().then(({ route, unready }) => unready ? null : route, error => {
+  const usableRoute = (talk, chosen) => nextRoute(talk, chosen).then(({ route, unready }) => unready ? null : route, error => {
     if (error.statusCode) return error.route ?? null
     throw error
   })
-  const toolNow = { known: () => current?.tool, find: async () => (await usableRoute())?.tool ?? null }
-  function runsOn(route) {
-    current = route
-    ownerModels.ran(STREAM, route?.tool ?? null)
+  // The route of the last turn says nothing about the next one once the owner chose another tool or automatic.
+  const currentRoute = talk => talk.currentFor === ownerModels.chosen(talk.key) ? talk.current : null
+  // Both are asked for automatic only: a chosen tool comes before them.
+  const toolNow = talk => ({ known: () => talk.currentFor === null ? talk.current?.tool : undefined,
+    find: async () => (await usableRoute(talk, null))?.tool ?? null })
+  function runsOn(talk, route) {
+    Object.assign(talk, { current: route, currentFor: talk.picked })
+    // With another choice since the turn started, the devices already know the tool of the next turn.
+    if (talk.picked === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, route?.tool ?? null)
   }
   // The owner can sign out of the tool outside a turn. What was read while it was signed in then no longer counts.
   // Only this tool is asked: reading every tool again takes seconds.
-  async function checkSignedIn() {
-    if (working) return
-    const before = current, route = before ?? await usableRoute()
+  async function checkSignedIn(talk) {
+    if (talk.working) return
+    const before = currentRoute(talk), route = before ?? await usableRoute(talk)
     if (!route) return
     const signedIn = await signIn(route.tool, route.account ?? DEFAULT_ACCOUNT, { env: cleaned, cwd: root }).catch(() => null)
     if (signedIn !== false) return
-    setupRead = routing = null
+    setupRead = talk.routing = null
+    toolbox.outdate()
     chooseAccount.outdate()
     // A turn can have taken another route meanwhile.
-    if (current === before) current = null
+    if (currentRoute(talk) === before) talk.current = null
   }
-  async function open() {
-    const [{ route }, skill, language] = await Promise.all([nextRoute(),
-      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage()])
-    const opened = await openChat({ targetRoot: root, env: cleaned, emit, language, instructions: skillBody(skill),
-      provider: route.tool, account: route.account, modelChoice: () => ownerModels.turn(STREAM),
+  async function open(talk) {
+    const [{ route }, skill, language] = await Promise.all([nextRoute(talk),
+      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), saved])
+    const opened = await openChat({ targetRoot: root, env: { ...cleaned, [CONVERSATION_ENV]: talk.id }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
+      provider: route.tool, account: route.account,
+      // Called as a turn starts, before its route: a later choice is for the next turn (HYPER-38).
+      modelChoice() {
+        talk.picked = ownerModels.chosen(talk.key)
+        return ownerModels.turn(talk.key)
+      },
       async selectRoute(failed, models) {
-        const { route, unready } = await select(failed, models).catch(error => {
-          if (error.statusCode) runsOn(error.route ?? null)
+        const { route, unready } = await select(failed, models, talk.picked).catch(error => {
+          if (error.statusCode) runsOn(talk, error.route ?? null)
           throw error
         })
-        used = route
-        runsOn(unready ? null : route)
-        return used
+        talk.used = route
+        runsOn(talk, unready ? null : route)
+        return route
       },
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      conversation, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
+      conversation: talk.id, keepId: true, whole: true, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
     if (disposed) opened.dispose()
-    return engine = opened
+    return talk.engine = opened
   }
   // A failed opening is tried again with the next message.
-  const ready = () => opening ??= open().catch(error => {
-    opening = null
-    emit({ type: 'fatal', text: error.message.slice(0, 1000) })
+  const ready = talk => talk.opening ??= open(talk).catch(error => {
+    talk.opening = null
+    emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) })
     throw error
   })
-  function forward(chat, frame) {
-    const done = chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
+  function forward(talk, frame) {
+    const done = talk.engine.receive(frame).catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
     frames.add(done)
     return done
   }
 
   return {
     // Resolves when the engine has taken the frame. The turn it starts reports through the journal.
-    async receive(frame) {
-      if (!CLIENT_FRAMES.includes(frame?.type)) refuse(400, 'The lobby does not take this frame.')
+    async receive(body) {
+      const { conversation, ...frame } = body ?? {}
+      if (!CLIENT_FRAMES.includes(frame.type)) refuse(400, 'The lobby does not take this frame.')
       // The root folder is not a project: it has no settings file of its own.
       if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
       const message = frame.type === 'send' ? 1 : 0
-      let chat
+      let talk
       arriving += message
-      // A new conversation can drop the engine while this waits for it.
-      try { do chat = await ready(); while (chat !== engine && !disposed) }
-      finally { arriving -= message }
+      try {
+        talk = await target(conversation)
+        // A closed conversation is a tab again before its engine opens.
+        if (message) conversations.used(STREAM, talk.id)
+        await ready(talk)
+      } finally { arriving -= message }
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
-      if (['send', 'attach'].includes(frame.type)) attached = frame.type === 'attach'
+      if (['send', 'attach'].includes(frame.type)) talk.attached = frame.type === 'attach'
       // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
       // A message sent mid-turn waits in the engine and starts its turn later (ARCH-13).
-      if (frame.type !== 'send' || working) return void forward(chat, frame)
-      owned = true
-      forward(chat, frame).then(() => { owned = false })
+      if (frame.type !== 'send' || talk.working) return void forward(talk, frame)
+      talk.owned = true
+      forward(talk, frame).then(() => { talk.owned = false })
     },
-    // The model the owner chose for the administrator (HYPER-38): { tool, model, models }.
-    model: () => checkSignedIn().then(() => ownerModels.state(STREAM, toolNow)),
-    chooseModel: body => checkSignedIn().then(() => ownerModels.choose(STREAM, toolNow, body)),
-    // {id} while a turn the owner started is open, else null.
-    turn: () => turn,
+    // The tool and the model the owner chose for the administrator in a conversation (HYPER-38): a ModelState.
+    async model(conversation) {
+      const talk = await target(conversation)
+      await checkSignedIn(talk)
+      return ownerModels.state(talk.key, toolNow(talk))
+    },
+    async chooseModel(body) {
+      const { conversation, ...choice } = body ?? {}
+      const talk = await target(conversation)
+      await checkSignedIn(talk)
+      const { conversations: all } = await conversations.list(STREAM, { limit: Infinity })
+      return ownerModels.choose(talk.key, toolNow(talk), choice, all.map(({ id }) => `${STREAM}/${id}`))
+    },
+    // {id} while a turn the owner started is open in this conversation, else null.
+    turn: conversation => talks.get(conversation)?.turn ?? null,
     // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
-    answering: () => Boolean(working || owned || began || arriving),
-    // Work the server hands to the administrator. It is not the owner's message.
-    // Resolves to whether the lobby took it: false while it answers another message or stops.
+    answering: () => arriving > 0 || [...talks.values()].some(({ working, owned, began }) => working || owned || began),
+    // Work the server hands to the administrator, in the conversation used last. It is not the owner's message.
+    // Resolves to whether the lobby took it: false while that conversation answers another message, or the lobby stops.
     // `ended` then hears once whether that turn went through.
     async administer(text, ended) {
-      const free = () => !disposed && !working && !attached
+      if (disposed) return false
+      const talk = await target()
+      const free = () => !disposed && !talk.working && !talk.attached
       if (!free()) return false
-      let chat
-      do chat = await ready()
-      while (chat !== engine && !disposed)
+      await ready(talk)
       if (!free()) return false
       try {
         return await new Promise(resolve => {
-          began = () => {
-            ends = ended
+          talk.began = () => {
+            talk.ends = ended
             resolve(true)
           }
-          forward(chat, { type: 'send', text }).then(() => resolve(false))
+          forward(talk, { type: 'send', text }).then(() => resolve(false))
         })
-      } finally { began = null }
+      } finally { talk.began = null }
     },
-    // Puts the lobby on a new, empty conversation. The earlier one stays in the store (HYPER-24).
-    // No engine opens here: the next message opens it.
+    // A new, empty conversation beside the others, or the open empty one (HYPER-24). Its first message opens an engine.
     async newConversation() {
-      const busy = () => working || owned || began || attached
-      while (!busy() && opening && !engine) await opening.catch(() => {})
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
-      if (busy()) {
-        const t = translator(await readUiLanguage())
-        refuse(409, t('The lobby is answering a message. Start a new conversation when it is done.', '로비가 메시지에 답하고 있습니다. 답변이 끝난 뒤 새 대화를 시작하세요.'), { state: 'working' })
-      }
-      engine?.dispose()
-      engine = opening = null
-      remember(randomUUID())
-      emit(lastReady)
-      emit({ type: 'history', messages: [] })
+      const record = await conversations.create(STREAM)
+      // An open page of an earlier client shows one conversation. These frames empty it.
+      journal.append(STREAM, 'frame', { ...lastReady, conversation: record.id }, record.id)
+      journal.append(STREAM, 'frame', { type: 'history', messages: [] }, record.id)
+      return record
     },
     async dispose() {
       disposed = true
-      engine?.dispose()
-      await frames.ended(STOP_MS)
+      for (const { engine } of talks.values()) engine?.dispose()
+      await Promise.all([frames.ended(STOP_MS), saved])
     },
   }
 }
@@ -318,7 +376,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
 export const routes = (context, lobby) => [
   { ...CONTRACT.routes.lobbyFrame, handler: ({ body }) => lobby.receive(body) },
   { ...CONTRACT.routes.newLobbyConversation, handler: () => lobby.newConversation() },
-  { ...CONTRACT.routes.lobbyModel, handler: () => lobby.model() },
+  { ...CONTRACT.routes.lobbyModel, handler: ({ query }) => lobby.model(query.get('conversation') ?? undefined) },
   { ...CONTRACT.routes.chooseLobbyModel, handler: ({ body }) => lobby.chooseModel(body) },
   ...handoverRoutes(context),
 ]

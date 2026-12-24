@@ -1,19 +1,23 @@
 import { useState, type ReactNode } from 'react';
 import type { Preview } from '../api/previews';
-import { Report, type ReportLoader } from '../chat/Report';
+import type { ReportLoader } from '../chat/Report';
 import type { RunSummary } from '../chat/reduce';
 import { Previews } from '../features/previews/Previews';
+import { Progress } from '../features/progress/Progress';
+import type { ProgressReads } from '../features/progress/reads';
 import { t, type Language } from '../i18n/strings';
 
-const views = ['chat', 'previews', 'report'] as const;
+const views = ['chat', 'previews', 'progress'] as const;
 
-export function Room({ lang, chat, summary, roomId, requestedReport, latestReport, loadReport,
-  previews, previewsFailed, online, loadPreviews }: {
-  lang: Language; chat: ReactNode; summary?: RunSummary; roomId: string;
+export function Room({ lang, chat, summary, roomId, roomState, requestedReport, latestReport, loadReport,
+  previews, previewsFailed, online, loadPreviews, progress, openConversation }: {
+  lang: Language; chat: ReactNode; summary?: RunSummary; roomId: string; roomState?: string;
   requestedReport?: string; latestReport?: string; loadReport: ReportLoader;
+  progress: ProgressReads; openConversation: (id: string) => void;
   previews?: Preview[]; previewsFailed: boolean; online: boolean; loadPreviews: (roomId: string) => void;
 }) {
-  const [selected, select] = useState<(typeof views)[number]>(requestedReport ? 'report' : 'chat');
+  const [selected, select] = useState<(typeof views)[number]>(requestedReport ? 'progress' : 'chat');
+  const [report, openReport] = useState(requestedReport);
   return (
     <>
       <nav className="room-tabs" aria-label={t(lang, 'roomViews')}>
@@ -24,8 +28,12 @@ export function Room({ lang, chat, summary, roomId, requestedReport, latestRepor
       {selected === 'chat' && chat}
       {selected === 'previews' && <Previews lang={lang} roomId={roomId} rows={previews} failed={previewsFailed}
         online={online} load={loadPreviews} />}
-      {selected === 'report' && <div className="chat-scroll"><Report lang={lang} summary={summary} roomId={roomId}
-        name={requestedReport ?? latestReport} load={loadReport} /></div>}
+      {selected === 'progress' && <Progress lang={lang} roomId={roomId} roomState={roomState} online={online}
+        reads={progress} report={report} openReport={openReport} loadReport={loadReport} latestReport={latestReport}
+        summary={summary} openConversation={(id) => {
+          select('chat');
+          openConversation(id);
+        }} />}
     </>
   );
 }

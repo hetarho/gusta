@@ -22,25 +22,31 @@ const pending = entry => entry.status === 'blocked' && entry.decision && !entry.
 
 // Watch the registry on the project machine, even when the editor view is
 // hidden. A heartbeat must not trigger a task scan, a model call or a frame.
-export function watchQuestions(workspace, notify, { watch = watchFile, unwatch = unwatchFile } = {}) {
+// `byRun`: `notify` also gets { work, conversation, count } per run that asks, the run of the oldest question first.
+export function watchQuestions(workspace, notify, { byRun = false, watch = watchFile, unwatch = unwatchFile } = {}) {
   if (!workspace.git) return () => {}
   const root = runtimeRoot(workspace)
   const file = path.join(root, 'state.json')
-  let current = null, revision = 0, disposed = false, initialized = false
+  let current, revision = 0, disposed = false
   async function read() {
     const version = ++revision
     let next = null
+    const runs = new Map()
     try {
       const state = await readRuntime(root)
       const waiting = Object.values(state.attempts)
         .filter(entry => state.groups[entry.group]?.status === 'active' && pending(entry) && !entry.directive)
         .sort((a, b) => String(a.decision.at).localeCompare(String(b.decision.at)))
       if (waiting.length) next = { count: waiting.length, work: waiting[0].group }
+      for (const { group } of byRun ? waiting : []) {
+        const run = runs.get(group) ?? { work: group, conversation: state.groups[group].conversation ?? null, count: 0 }
+        runs.set(group, { ...run, count: run.count + 1 })
+      }
     } catch { /* The full board reports corrupt state. Clear stale counts. */ }
-    if (disposed || revision !== version || (initialized && next?.count === current?.count && next?.work === current?.work)) return
-    current = next
-    initialized = true
-    notify(next)
+    const seen = JSON.stringify([next, ...runs.values()])
+    if (disposed || revision !== version || seen === current) return
+    current = seen
+    notify(next, [...runs.values()])
   }
   watch(file, { interval: 5000, persistent: false }, read)
   read()

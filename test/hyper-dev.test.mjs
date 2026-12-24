@@ -66,6 +66,8 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
       { ...CONTRACT.routes.rooms, handler: () => data.rooms },
       { ...CONTRACT.routes.report, handler: () => data.report },
       ...['lobbyModel', 'roomModel'].map(name => ({ ...CONTRACT.routes[name], handler: () => data.model })),
+      ...['lobbyConversations', 'lobbyConversation', 'roomConversations', 'roomConversation'].map(name => ({ ...CONTRACT.routes[name], handler: ({ query }) => ({ name, before: query.get('before') }) })),
+      ...['openLobbyConversation', 'openRoomConversation'].map(name => ({ ...CONTRACT.routes[name], handler: () => assert.fail('dev opens and closes no tab') })),
       ...['chooseLobbyModel', 'chooseRoomModel'].map(name => ({ ...CONTRACT.routes[name], handler: () => assert.fail('dev changes no choice') })),
     ],
   } : null } })
@@ -113,6 +115,11 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   for (const url of ['/api/lobby/model', '/api/rooms/one/model']) {
     assert.deepEqual((await call('GET', url, { headers: { cookie } })).json(), data.model)
     assert.equal((await call('POST', url, { headers: { cookie }, body: { tool: 'claude', model: null } })).statusCode, 409)
+  }
+  for (const [url, name] of [['/api/lobby/conversations', 'lobbyConversation'], ['/api/rooms/one/conversations', 'roomConversation']]) {
+    assert.deepEqual((await call('GET', `${url}?before=x`, { headers: { cookie } })).json(), { name: `${name}s`, before: 'x' })
+    assert.deepEqual((await call('GET', `${url}/two?before=y`, { headers: { cookie } })).json(), { name, before: 'y' })
+    assert.equal((await call('POST', `${url}/two`, { headers: { cookie }, body: { open: false } })).statusCode, 409)
   }
   assert.ok(forwarded.every(request => request.method === 'GET' && request.headers.cookie === cookie))
   const unsupported = Math.max(...SUPPORTED_PROTOCOLS) + 1

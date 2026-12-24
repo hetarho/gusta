@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { readdir, writeFile } from 'node:fs/promises'
 import test from 'node:test'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { fixture as workFixture, commit } from './helpers/work-fixture.mjs'
@@ -11,6 +12,7 @@ import { createMenu as terminalMenu } from '../src/tui-model.mjs'
 import { handleKey, renderMenu } from '../src/tui.mjs'
 import { watchForUpdate } from '../src/tui-update.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
+import { openConversation } from '../src/conversations.mjs'
 import { terminalSession } from '../src/orchestrator.mjs'
 
 // Keep background Git discovery out of unrelated interaction and cleanup tests.
@@ -98,6 +100,24 @@ test('Chat history follows the project across coordinators, new chats and a rest
   assert.match(view(reopened), /First message/)
   assert.doesNotMatch(view(reopened), /Different discussion/)
   assert.equal((await calls()).length, 3)
+})
+
+test('Chat history opens a chat with a provider that is gone, without running anything', async t => {
+  const { root, temporary } = await project(t)
+  const { env, calls } = await fakeCoordinator(temporary, 'codex')
+  const store = await openConversation(root)
+  await store.appendEnded({ request: 'seed', ended: 'failed' })
+  await store.clear()
+  const directory = path.join(process.env.XDG_STATE_HOME, 'gusta', 'conversations')
+  const [folder] = await readdir(directory)
+  await writeFile(path.join(directory, folder + '.json'), JSON.stringify({ version: 1, chats: [{ id: randomUUID(), title: 'Old plan', at: '2026-11-01T00:00:00.000Z',
+    turns: [{ id: randomUUID(), provider: 'openrouter', request: 'Old plan', answer: 'Kept answer' }] }] }), { mode: 0o600 })
+  const ui = await createMenu({ targetRoot: root, env })
+  await press(ui, 'r', true)
+  assert.match(view(ui), /Old plan.*openrouter/)
+  await choose(ui, /Old plan/)
+  assert.match(view(ui), /Kept answer/)
+  await assert.rejects(calls(), { code: 'ENOENT' })
 })
 
 test('Changing a coordinator discards approvals and keeps the ordinary conversation', async t => {

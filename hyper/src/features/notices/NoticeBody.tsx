@@ -45,7 +45,12 @@ export function NoticeHead({ notice: { project, kind }, time, lang, children }: 
 
 export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Language; follow: FollowLink }) {
   const { project, summary, links } = notice;
-  const view = project && { id: project.id, stream: roomStream(project.id), title: project.name };
+  // The transport's type does not name the notice's conversation.
+  const { conversation } = notice as { conversation?: { id?: unknown; title?: unknown } };
+  const view = project && {
+    id: project.id, stream: roomStream(project.id), title: project.name,
+    ...(typeof conversation?.id === 'string' ? { conversation: conversation.id } : {}),
+  };
   const report = reportName(links?.report);
   const previews = (links?.previews ?? []).flatMap((preview) => {
     const { url, name } = typeof preview === 'string' ? { url: preview, name: undefined } : preview;
@@ -56,6 +61,9 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
   const accounts = (links as { accounts?: unknown } | undefined)?.accounts === true;
   return (
     <>
+      {typeof conversation?.title === 'string' && conversation.title && (
+        <p className="notice-conversation truncate text-small text-muted">{conversation.title}</p>
+      )}
       <p className="notice-summary">{summary}</p>
       {(view || accounts || previews.length > 0) && (
         <div className="notice-links">

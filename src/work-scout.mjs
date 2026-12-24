@@ -1,8 +1,11 @@
-import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { readdir, readFile, rm } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { executeAgentAdapter, compactUsage } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { atomicJSON, processAlive, readJSON } from './loop-control.mjs'
 import { readSettings } from './settings.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { workingTree } from './check-cache.mjs'
@@ -11,6 +14,23 @@ import { runtimeRoot } from './work-runtime.mjs'
 import { recordLimit, BLOCKING } from './provider-limits.mjs'
 import { above, runLabel } from './agent-route.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
+
+const QUESTION_CHARS = 200
+const scoutFolder = runtime => path.join(runtime, 'scouts')
+
+// One file per running scout, so that others can show it. It never decides whether the scout runs.
+async function announceScout(runtime, scout) {
+  const file = path.join(scoutFolder(runtime), `${randomUUID()}.json`)
+  await atomicJSON(file, { schemaVersion: 1, pid: process.pid, host: os.hostname(), ...scout }).catch(() => {})
+  return () => rm(file, { force: true }).catch(() => {})
+}
+
+// The scouts that run on this machine now. A killed one leaves its file: its process or its time is over.
+export async function runningScouts(runtime, { now = Date.now, alive = processAlive } = {}) {
+  const names = await readdir(scoutFolder(runtime)).catch(error => { if (error.code === 'ENOENT') return []; throw error })
+  const scouts = await Promise.all(names.filter(name => name.endsWith('.json')).map(name => readJSON(path.join(scoutFolder(runtime), name)).catch(() => null)))
+  return scouts.filter(scout => scout?.host === os.hostname() && alive(scout.pid) && Date.parse(scout.until) > now())
+}
 
 // Resolve every slot before starting any billable work. Keep a single scout's
 // public contract, and collect independent successes when a sibling fails.
@@ -176,6 +196,11 @@ async function runScout({ provider, model, effort, account, flags, workspace, pr
   const measuredWorkspace = settings['usage-measurement'] ? inspected : null
   const measurementRun = measuredWorkspace ? usageRun(true, measuredWorkspace.git ? runtimeRoot(measuredWorkspace) : path.join(workspace, '.tmp/gusta/v1')) : null
   const job = { schemaVersion: 1, role: 'scout', workspace, ...(account ? { account } : {}), prompt, timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const ended = inspected.git ? await announceScout(runtimeRoot(inspected), {
+    question: prompt.split('\n').map(line => line.replace(/^#+\s*/, '').trim()).find(Boolean)?.slice(0, QUESTION_CHARS) ?? null,
+    tool: provider, model: model ?? null, account: account ?? null,
+    startedAt: new Date(started).toISOString(), until: new Date(started + budget).toISOString(),
+  }) : null
   let result, failure
   let measurement
   // Provider progress stays out of the returned JSON; only a short failure tail is kept.
@@ -187,6 +212,7 @@ async function runScout({ provider, model, effort, account, flags, workspace, pr
     // The adapter's classification (a usage limit, a sign-in failure), for the limits record.
     failure.failure = error.failure
   } finally {
+    await ended?.()
     if (measurementRun) {
       try { measurement = await finishUsageRun(measurementRun, 1) }
       catch (error) { measurement = { status: 'unavailable', error: error.message }; process.stderr.write(`Usage measurement unavailable: ${error.message}\n`) }

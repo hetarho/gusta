@@ -6,7 +6,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { sessionRoute } from '../src/work-providers.mjs'
-import { workScout } from '../src/work-scout.mjs'
+import { runtimeRoot } from '../src/work-runtime.mjs'
+import { runningScouts, workScout } from '../src/work-scout.mjs'
 import { fixture, git } from './helpers/work-fixture.mjs'
 
 const TOOL = { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['low', 'high'], context: null })) }
@@ -250,6 +251,23 @@ test('a scout names what changed in the checkout while it ran and reverts nothin
   const { slots: [failed] } = await workScout({ ...options, providers: 'claude' }, { ...deps, execute: fail('failed-slot') })
   assert.deepEqual([failed.ok, failed.checkoutChanged.paths], [false, ['failed-slot']])
   await assert.rejects(workScout({ ...options, provider: 'claude' }, { ...deps, execute: fail('failed-one') }), error => error.details.some(line => line.includes('failed-one')))
+})
+
+test('a scout is on record while it runs, whether it answers or fails', async t => {
+  const { options, deps } = await repeats(t, [])
+  const runtime = runtimeRoot({ git: { commonDir: path.join(options.targetRoot, '.git') } })
+  for (const answers of [true, false]) {
+    let seen
+    const run = workScout({ ...options, prompt: '\n# Where is it?\nLook around.', provider: 'claude', model: 'sonnet' }, { ...deps, execute: async () => {
+      seen = await runningScouts(runtime)
+      if (!answers) throw new Error('boom')
+      return { summary: 'found', proposals: [] }
+    } })
+    await (answers ? run : assert.rejects(run))
+    assert.deepEqual(seen.map(({ question, tool, model, pid }) => [question, tool, model, pid]), [['Where is it?', 'claude', 'sonnet', process.pid]])
+    assert.ok(Date.parse(seen[0].startedAt) < Date.parse(seen[0].until))
+    assert.deepEqual(await runningScouts(runtime), [])
+  }
 })
 
 test('a scout in a folder without Git answers as before', async t => {

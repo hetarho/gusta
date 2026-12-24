@@ -11,8 +11,8 @@ export type PushPort = {
   /** Registers the worker and subscribes anew with the server's key. */
   subscribe: (publicKey: string) => Promise<PushSubscriptionJSON>;
   unsubscribe: () => Promise<void>;
-  /** The rooms of the notifications pressed while this page is open. */
-  onOpenRoom: (open: (room: string) => void) => () => void;
+  /** The rooms and conversations of the notifications pressed while this page is open. */
+  onOpenRoom: (open: (room: string, conversation?: string) => void) => () => void;
 };
 
 export type PushScope = {
@@ -43,7 +43,11 @@ export function browserPush(scope = window as unknown as PushScope): PushPort | 
       await (await subscription())?.unsubscribe();
     },
     onOpenRoom(open) {
-      const receive = ({ data }: MessageEvent) => { if (typeof data?.room === 'string') open(data.room); };
+      const receive = ({ data }: MessageEvent) => {
+        if (typeof data?.room !== 'string') return;
+        if (typeof data.conversation === 'string') open(data.room, data.conversation);
+        else open(data.room);
+      };
       workers.addEventListener('message', receive);
       workers.startMessages?.();
       return () => workers.removeEventListener('message', receive);

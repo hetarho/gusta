@@ -26,7 +26,7 @@ function openHistory(conversations = chats) {
     return nodes.get(selector)
   }
   runInNewContext(source + '\nchatMenus()', {
-    $, element, t: (en, ko) => ko, place() {}, icon() {}, names: {},
+    $, element, t: (en, ko) => ko, place() {}, icon() {}, names: { codex: 'Codex' }, retired: { openrouter: 'OpenRouter' },
     state: { history: true, conversation: 'current', conversations },
     send: (type, data) => sent.push({ type, ...data }),
   })

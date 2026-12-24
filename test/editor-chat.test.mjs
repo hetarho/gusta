@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import path from 'node:path'
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
@@ -19,7 +20,7 @@ import { stopWorkRun, workRun, workRunStatus } from '../src/work-runner.mjs'
 import { editorChat, checkChatFolder, IMAGE_LIMIT, readImage } from '../src/editor-chat.mjs'
 import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { conversation as terminalChat } from '../src/tui-chat.mjs'
-import { openConversation } from '../src/conversations.mjs'
+import { CONVERSATION_LIMITS, openConversation } from '../src/conversations.mjs'
 import { chatDecoder, chatFrame, hideChoices, showChoices, splitChoices, withNote } from '../src/chat-frames.mjs'
 
 async function project(t) {
@@ -327,7 +328,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
   assert.match(notices[0].text, /model-a/)
   const grant = { id: 's', projects: new Set(['a']), lobby: true }
   for (const stream of ['lobby', 'room:a']) {
-    const shown = setup.events.map(data => filterEvent({ id: 1, at: 'T', stream, kind: 'frame', data }, grant)).filter(Boolean)
+    const shown = setup.events.map(data => filterEvent({ id: 1, at: 'T', stream, kind: 'frame', data, conversation: 'c' }, grant, new Set(['c']))).filter(Boolean)
     assert.equal(shown.filter(({ data }) => data.type === 'answer').length, 3)
     assert.doesNotMatch(JSON.stringify(shown), /model-a/)
   }
@@ -546,10 +547,10 @@ test('a session Yammy started gets the ordinary rules once, and a stale or clear
     assert.doesNotMatch((await last()).prompt, PRIOR)
     session.dispose()
   }
-  // Clients before this one reject a stored request that starts with `/`, and with it the whole store.
+  // The store keeps the command apart from the text of its message.
   const folder = path.join(temporary, 'state/gusta/conversations')
-  const stores = await Promise.all((await readdir(folder)).filter(name => name.endsWith('.json')).map(name => readFile(path.join(folder, name), 'utf8')))
-  const turns = stores.flatMap(store => JSON.parse(store).chats.flatMap(chat => chat.turns))
+  const files = (await readdir(folder, { recursive: true })).filter(name => name.endsWith('.jsonl'))
+  const turns = (await Promise.all(files.map(name => readFile(path.join(folder, name), 'utf8')))).flatMap(text => text.trim().split('\n').map(line => JSON.parse(line)))
   assert.ok(turns.some(turn => turn.command && turn.request === 'gusta-yammy first'))
   assert.ok(turns.every(turn => !turn.request.startsWith('/')))
 })
@@ -620,6 +621,40 @@ test('Yammy uses project routing for scouts, workers and reviewers and limits wr
   await assert.rejects(scout(), error => /agents/.test(error.stdout))
   child.GUSTA_YAMMY_AGENTS = await stampOf(cwd)
   assert.equal(JSON.parse((await scout()).stdout).slots[0].provider, 'codex')
+})
+
+test('a conversation in a worktree starts Yammy and its sessions by the project settings, and saves a policy there', async t => {
+  const setup = await project(t)
+  const { targetRoot: home, temporary, events } = setup
+  const { env, calls } = await fakeCoordinator(home, 'claude')
+  await fakeCoordinator(home, 'codex')
+  await installSkills({ targetRoot: home })
+  await writeFile(path.join(home, 'question'), 'check startup')
+  await vibeSettings({ root: home, set: ['agents=codex'] })
+  await commit(home)
+  const targetRoot = path.join(temporary, 'conversation')
+  await execute('git', ['-C', home, 'worktree', 'add', '-q', '-b', 'conversation', targetRoot])
+  // The branch keeps the older policy.
+  await vibeSettings({ root: home, set: ['agents=claude', 'yammy-level=design'] })
+  const before = await readFile(path.join(targetRoot, 'spec/SETTINGS.md'), 'utf8')
+  const session = await editorChat({ ...setup, targetRoot, project: home, env, provider: 'claude', access: 'bypass' })
+  t.after(() => session.dispose())
+  await session.receive({ type: 'send', text: '/gusta-yammy' })
+  assert.equal(events.at(-1).error, false, events.at(-1).text)
+  const [turn] = await calls()
+  assert.deepEqual([turn.agents, turn.project], [await stampOf(home), home])
+  assert.ok(turn.prompt.includes('in the project folder ' + home))
+
+  // What the coordinator runs in its own folder, with the variables of its turn.
+  const child = { ...env, GUSTA_YAMMY_AGENTS: turn.agents, GUSTA_YAMMY_ACCESS: turn.access, GUSTA_SETTINGS_PROJECT: turn.project }
+  const run = async (...args) => JSON.parse((await execute(process.execPath, [cli, ...args, '--json'], { cwd: targetRoot, env: child })).stdout)
+  assert.equal((await run('work', 'scout', '--prompt-file', 'question', '--dry-run')).slots[0].provider, 'claude')
+  assert.equal((await run('config', 'get', 'yammy-level')).value, 'design')
+  await run('agents', 'policy', '--set', 'Use codex, then claude.', '--tools', 'codex,claude', '--switch', '70')
+  await session.receive({ type: 'setup', request: 1 })
+  const { policy } = events.at(-1).result
+  assert.deepEqual([policy.text, policy.tools, policy.switchAt, policy.source], ['Use codex, then claude.', ['codex', 'claude'], 70, 'route'])
+  assert.equal(await readFile(path.join(targetRoot, 'spec/SETTINGS.md'), 'utf8'), before)
 })
 
 test('Yammy requires explicit write access, an installed skill and no pending approval', async t => {
@@ -760,6 +795,18 @@ test('editor shares a selected chat across providers and starts an independent n
   assert.match(events.at(-1).error, /새로 고침/)
   assert.equal((await calls()).length, 2)
   third.dispose()
+})
+
+test('the editor keeps the indent of the first line of a message, also of one that waited', async t => {
+  const { events, open, until, prompts, release } = await reportingChat(t)
+  const session = await open()
+  const turn = session.send('\tif (x)\nwork until released ')
+  await until(async () => (await prompts()).length === 1)
+  await session.send('\n\ty() ')
+  await release()
+  await turn
+  assert.deepEqual(saved(events), ['\tif (x)\nwork until released', '\ty()'])
+  session.dispose()
 })
 
 test('a pasted image reaches each coordinator for that turn only and never with a command', async t => {
@@ -1486,6 +1533,185 @@ test('a message waits as before when the turn takes none, even for a client that
   await turn
   assert.equal((await prompts()).length, 2)
   assert.ok(moved(events).every(event => event.type === 'waiting'))
+})
+
+const LONG = 'if (a) {\n\tb()\n}\n' + '가'.repeat(13000) + ' the end'
+const turnsOf = async (root, id) => (await (await openConversation(root, id)).read(id, { limit: 1000 })).turns
+
+test('a long answer is saved whole for every client, and only a whole client is sent all of it', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  for (const whole of [undefined, true]) {
+    const session = await editorChat({ ...setup, env, provider: 'claude', conversation: 'new', whole })
+    t.after(() => session.dispose())
+    await session.receive({ type: 'send', text: 'long answer' })
+    const { conversation, messages, ...rest } = events.findLast(event => event.type === 'history')
+    assert.equal((await turnsOf(root, conversation))[0].answer, LONG)
+    assert.equal(events.at(-1).text, whole ? LONG : LONG.slice(0, 12000) + '\n… (truncated)')
+    assert.equal(messages[1].text, whole ? LONG : LONG.slice(0, 11999) + '…')
+    assert.deepEqual(Object.keys(rest).sort(), ['conversations', 'type', 'updated'])
+  }
+})
+
+test('a whole client gets the newest page of whole turns and where the earlier ones begin', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  const store = await openConversation(root, 'new')
+  let previous
+  const say = async answer => {
+    const history = { id: randomUUID(), previous, provider: 'claude', request: 'question', answer }
+    await store.append({ user: 'question', answer, provider: 'claude', history })
+    previous = history.id
+  }
+  const open = async whole => {
+    const session = await editorChat({ ...setup, env, provider: 'claude', conversation: store.id, whole })
+    t.after(() => session.dispose())
+    return [session, events.at(-1)]
+  }
+  const { readPage, bytes } = CONVERSATION_LIMITS, half = Math.ceil(bytes * 0.6)
+  for (let index = 0; index < readPage; index++) await say('answer ' + index)
+  const [, all] = await open(true)
+  assert.equal(all.messages.length, readPage * 2)
+  assert.deepEqual([all.more, all.before], [undefined, undefined])
+  const [session] = await open(true)
+  await session.receive({ type: 'send', text: 'one more' })
+  const page = events.findLast(event => event.type === 'history')
+  const turns = await turnsOf(root, store.id)
+  assert.equal(page.messages.length, readPage * 2)
+  assert.deepEqual([page.more, page.before], [true, turns[1].id])
+  assert.deepEqual((await (await openConversation(root, store.id)).read(store.id, { before: page.before })).turns.map(turn => turn.id), [turns[0].id])
+  const [, today] = await open()
+  assert.equal(today.messages.length, (readPage + 1) * 2)
+  assert.ok(!('more' in today) && !('before' in today))
+  // Long turns make a shorter page, but a turn is never cut and the newest one is always there.
+  previous = turns.at(-1).id
+  await say('y'.repeat(half))
+  await say('z'.repeat(half))
+  assert.deepEqual((await open(true))[1].messages.map(message => message.text.length), ['question'.length, half])
+  await say('w'.repeat(bytes * 2))
+  const [, last] = await open(true)
+  assert.deepEqual(last.messages.map(message => message.text.length), ['question'.length, bytes * 2])
+  assert.equal(last.more, true)
+})
+
+test('a message sent while a proposal is open waits for the decision, then is delivered and saved', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env, calls } = await fakeCoordinator(setup.temporary, 'claude')
+  const group = await runningPlan(t, setup, 'sample')
+  const session = await editorChat({ ...setup, env, provider: 'claude', conversation: 'new', whole: true })
+  t.after(() => session.dispose())
+  const { conversation } = events.find(event => event.type === 'ready')
+  const send = (text, fields) => session.receive({ type: 'send', text, ...fields })
+  await send('/stop sample')
+  const { approval } = events.at(-1), from = events.length
+  await send('first')
+  await send('second')
+  await send('look', { images: 1 })
+  assert.deepEqual(events.slice(from).map(event => event.type), ['waiting', 'waiting', 'notice'])
+  assert.match(events.at(-1).text, /Decide on the proposal first/)
+  await assert.rejects(calls(), { code: 'ENOENT' })
+  await session.receive({ type: 'decision', id: approval.id, approve: true })
+  assert.deepEqual(events.findLast(event => event.completed).completed, { action: 'stop', work: 'sample' })
+  assert.equal(events.filter(event => event.delivered).length, 2)
+  assert.equal((await calls()).length, 1)
+  assert.deepEqual((await turnsOf(root, conversation)).map(turn => turn.request), ['first\n\nsecond'])
+  await stopped(group)
+})
+
+test('a failed or stopped turn is saved for a whole client with its message and how it ended', async t => {
+  const { root, events, run, open, until, prompts } = await reportingChat(t)
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const session = await open('new', { ...PASSING, whole: true, env: { ...process.env, PATH: path.join(root, 'none'), GEMINI_API_KEY: secret, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' } })
+  const { conversation } = events.find(event => event.type === 'ready')
+  // The tool cannot start, and a message with a secret is refused.
+  await session.send('no tool')
+  assert.equal(events.at(-1).error, true)
+  await session.send('key ' + secret)
+  assert.equal(events.at(-1).error, true)
+  await session.send('/share nothing')
+  session.dispose()
+  const ended = async () => (await turnsOf(root, conversation)).map(turn => [turn.request, turn.ended])
+  assert.deepEqual(await ended(), [['no tool', 'failed']])
+
+  const next = await open(conversation, { ...PASSING, whole: true })
+  assert.deepEqual(events.findLast(event => event.type === 'history').messages, [{ who: 'user', text: 'no tool', ended: 'failed' }])
+  const stopping = next.send('read on')
+  await until(async () => (await prompts()).length === 1)
+  await next.send('seen')
+  await until(() => events.some(event => event.read))
+  await next.receive({ type: 'interrupt' })
+  await stopping
+  assert.deepEqual((await ended()).at(-1), ['read on\n\nseen', 'stopped'])
+  await next.send('works')
+  assert.deepEqual(events.findLast(event => event.type === 'history').messages.map(message => message.ended ?? message.text),
+    ['failed', 'stopped', 'works', '답변입니다.'])
+  // Stopped while the status of a run is read, before the tool begins.
+  await next.send('open a run')
+  let reading
+  run.reading = () => { reading = true; return delay(200) }
+  await until(() => reading)
+  const early = next.send('too early')
+  await next.receive({ type: 'interrupt' })
+  await early
+  assert.deepEqual((await ended()).at(-1), ['too early', 'stopped'])
+  assert.ok(!(await prompts()).some(prompt => prompt.includes('too early')))
+  // A closed session leaves its open turn to the caller.
+  run.reading = undefined
+  const count = (await ended()).length
+  const cut = next.send('and wait, then wait')
+  await until(async () => (await prompts()).at(-1).includes('and wait'))
+  next.dispose()
+  await cut
+  assert.equal((await ended()).length, count)
+
+  const plain = await open('new')
+  const other = events.findLast(event => event.type === 'ready').conversation
+  await plain.send('then fail')
+  assert.equal(events.at(-1).error, true)
+  assert.equal(await (await openConversation(root, conversation)).read(other), null)
+})
+
+test('a conversation of a project runs its coordinator in another folder', async t => {
+  const { root, events, run, open, until, prompts } = await reportingChat(t)
+  await vibeSettings({ root, set: ['yammy-level=quality'] })
+  await execute('git', ['worktree', 'add', '-q', '-b', 'side', path.join(root, '../side')], { cwd: root })
+  const side = path.join(root, '../side')
+  const cwd = path.join(root, '../cwd')
+  const cli = path.join(root, '../reporting-bin/claude')
+  const script = await readFile(cli, 'utf8')
+  await writeFile(cli, script.replace('const prompt =', `fs.writeFileSync(${JSON.stringify(cwd)}, process.cwd())\nconst prompt =`), { mode: 0o755 })
+  const first = await open('new')
+  await first.send('in the project')
+  const { conversation, name } = events.find(event => event.type === 'ready')
+  first.dispose()
+
+  const session = await open(conversation, { targetRoot: side, project: root })
+  const ready = events.findLast(event => event.type === 'ready')
+  assert.deepEqual([ready.conversation, ready.name], [conversation, name])
+  assert.deepEqual(saved(events), ['in the project'])
+  await session.send('open a run')
+  assert.equal(await readFile(cwd, 'utf8'), side)
+  assert.match((await prompts()).at(-1), /Prior conversation.*in the project/)
+  await until(() => events.some(event => event.type === 'run'))
+  assert.deepEqual((await turnsOf(root, conversation)).map(turn => turn.request), ['in the project', 'open a run'])
+  assert.equal((await (await openConversation(root, conversation)).runs(conversation)).tag, 'run01')
+  assert.equal((await (await openConversation(side)).list()).conversations.length, 0)
+  await session.receive({ type: 'setup', request: 1 })
+  assert.equal(events.findLast(event => event.type === 'setup').result.yammyLevel, 'quality')
+  const untouched = await readFile(path.join(side, 'spec/SETTINGS.md'), 'utf8')
+  await session.receive({ type: 'saveSetup', request: 2, yammyLevel: 'design' })
+  assert.equal(events.findLast(event => event.type === 'setup').error, undefined)
+  assert.equal((await readSettings({ root })).values['yammy-level'], 'design')
+  assert.equal(await readFile(path.join(side, 'spec/SETTINGS.md'), 'utf8'), untouched)
+  session.dispose()
+  run.queries.length = 0
+  // The stored run is found again from the project's store.
+  await open(conversation, { targetRoot: side, project: root })
+  await until(() => run.queries.length)
+  assert.equal(run.queries[0].tag, 'run01')
 })
 
 const step = ({ type, text, ...rest }) => [type, text ?? Object.keys(rest).find(key => rest[key] === true)]

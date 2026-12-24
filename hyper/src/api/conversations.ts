@@ -1,0 +1,159 @@
+// The conversations of the lobby and of each room (HYPER-39, HYPER-40): the server's records and pages, checked, and
+// the names this page keeps them under. A place is named by its stream.
+import { emptyConversation, reduceConversation, type ChatFrame, type Conversation, type Message } from '../chat/reduce';
+import { lobbyStream, roomStates, roomStream, routes, type RoomState } from './transport';
+
+export type ConversationRecord = {
+  id: string;
+  /** The start of the first message. '' for an empty conversation. */
+  title: string;
+  state: RoomState;
+  status: string;
+  /** Whether it is a tab. */
+  open: boolean;
+  at: string;
+  /** The event id of its last ended turn or run. */
+  result: number | null;
+};
+export type ConversationList = { conversations: ConversationRecord[]; next: string | null; last: string | null };
+export type Turn = { id: string; request: string; provider?: string; answer?: string; ended?: Message['ended'] };
+export type FrameEvent = { id: number; at?: string; data: ChatFrame };
+export type ConversationPage = {
+  conversation: ConversationRecord;
+  turns: Turn[];
+  next: string | null;
+  /** The event id of this answer: only later events are new. */
+  at: number;
+  /** The frames that still hold, then those since the last turn in `turns`. */
+  standing: FrameEvent[];
+  frames: FrameEvent[];
+};
+
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const TEMPORARY = /^new-\d+$/;
+const roomPrefix = roomStream('');
+
+export const temporaryId = (count: number) => `new-${count}`;
+export const isTemporary = (id: string | undefined) => id !== undefined && TEMPORARY.test(id);
+export const conversationKey = (stream: string, id: string) => `${stream}/${id}`;
+
+/** A stream without a conversation is a key too: of a server that has one conversation per place. */
+export function splitKey(key: string): { stream: string; id?: string } {
+  const at = key.lastIndexOf('/');
+  const id = key.slice(at + 1);
+  return at > 0 && (UUID.test(id) || TEMPORARY.test(id)) ? { stream: key.slice(0, at), id } : { stream: key };
+}
+
+type LobbyRoute = 'newLobbyConversation' | 'lobbyConversations' | 'lobbyConversation' | 'openLobbyConversation';
+type RoomRoute = 'newRoomConversation' | 'roomConversations' | 'roomConversation' | 'openRoomConversation';
+const pathOf = (stream: string, lobby: LobbyRoute, room: RoomRoute) => stream === lobbyStream ? routes[lobby].path
+  : routes[room].path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
+
+export const newConversationPath = (stream: string) => pathOf(stream, 'newLobbyConversation', 'newRoomConversation');
+export const openTabsPath = (stream: string) => `${pathOf(stream, 'lobbyConversations', 'roomConversations')}?open=1`;
+export function pastPath(stream: string, before?: string | null) {
+  const path = pathOf(stream, 'lobbyConversations', 'roomConversations');
+  return before ? `${path}?before=${encodeURIComponent(before)}` : path;
+}
+export function pagePath(stream: string, id: string, before?: string) {
+  const path = pathOf(stream, 'lobbyConversation', 'roomConversation').replace(':conversation', encodeURIComponent(id));
+  return before ? `${path}?before=${encodeURIComponent(before)}` : path;
+}
+export const setOpenPath = (stream: string, id: string) =>
+  pathOf(stream, 'openLobbyConversation', 'openRoomConversation').replace(':conversation', encodeURIComponent(id));
+
+const fields = (data: unknown) => (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+const textOf = (value: unknown) => typeof value === 'string' ? value : '';
+const cursorOf = (value: unknown) => typeof value === 'string' && value ? value : null;
+const eventId = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) ? value : null;
+
+export function readConversationRecord(data: unknown): ConversationRecord | undefined {
+  const { id, title, state, status, open, at, result } = fields(data);
+  if (typeof id !== 'string' || !UUID.test(id)) return undefined;
+  return {
+    id, title: textOf(title), state: roomStates.find((entry) => entry === state) ?? 'idle', status: textOf(status),
+    open: open === true, at: textOf(at), result: eventId(result),
+  };
+}
+
+export function readConversationList(data: unknown): ConversationList | undefined {
+  const { conversations, next, last } = fields(data);
+  if (!Array.isArray(conversations)) return undefined;
+  return {
+    conversations: conversations.flatMap((entry) => readConversationRecord(entry) ?? []),
+    next: cursorOf(next), last: cursorOf(last),
+  };
+}
+
+const endings = ['failed', 'stopped', 'cut'] as const;
+function readTurn(data: unknown): Turn[] {
+  const { id, request, provider, answer, ended } = fields(data);
+  if (typeof id !== 'string' || typeof request !== 'string') return [];
+  return [{
+    id, request,
+    ...(typeof provider === 'string' ? { provider } : {}),
+    ...(typeof answer === 'string' ? { answer } : {}),
+    ...(endings.some((entry) => entry === ended) ? { ended: ended as Turn['ended'] } : {}),
+  }];
+}
+
+function readFrames(data: unknown): FrameEvent[] {
+  return !Array.isArray(data) ? [] : data.flatMap((entry) => {
+    const { id, at, data: frame } = fields(entry);
+    const known = eventId(id);
+    return known === null || typeof fields(frame).type !== 'string' ? []
+      : [{ id: known, at: textOf(at), data: frame as ChatFrame }];
+  });
+}
+
+export function readConversationPage(data: unknown): ConversationPage | undefined {
+  const { conversation, turns, next, at, standing, frames } = fields(data);
+  const record = readConversationRecord(conversation), head = eventId(at);
+  if (!record || head === null || !Array.isArray(turns)) return undefined;
+  return {
+    conversation: record, turns: turns.flatMap(readTurn), next: cursorOf(next), at: head,
+    standing: readFrames(standing), frames: readFrames(frames),
+  };
+}
+
+export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({ request, provider, answer, ended }) => [
+  { who: 'user', text: request, ...(ended ? { ended } : {}) },
+  ...(answer ? [{ who: provider ?? 'assistant', text: answer }] : []),
+]);
+
+/**
+ * The conversation a page shows. `previous` is what was shown of it up to the event `seen`: only a turn that ended after
+ * it counts as one that ended while this page was open.
+ */
+export function conversationOfPage(turns: Turn[], { standing, frames }: Pick<ConversationPage, 'standing' | 'frames'>,
+  previous?: Conversation, seen = Infinity): Conversation {
+  const last = turns.at(-1);
+  let shown: Conversation = {
+    ...emptyConversation, messages: turnMessages(turns), speaker: turns.findLast(({ provider }) => provider)?.provider,
+    asked: last?.request, images: previous?.images, finished: previous?.finished, reply: previous?.reply,
+  };
+  let answered = false;
+  function take({ id, at, data }: FrameEvent) {
+    const { finished, reply } = shown;
+    shown = reduceConversation(shown, data, Date.parse(at ?? '') || 0);
+    if (id <= seen) shown = { ...shown, finished, reply };
+    else if (data.type === 'answer') answered = true;
+  }
+  for (const event of standing) {
+    const { asked } = shown;
+    if (event.data.type === 'answer') {
+      // It is the answer of the last turn once more, with its buttons and its proposal.
+      const { text, choices, error } = event.data;
+      if (last?.answer && !error && (text.trim() || choices?.length)) shown = { ...shown, messages: shown.messages.slice(0, -1) };
+      take(event);
+      // The summary of a run that ended before that turn left with it.
+      shown = { ...shown, showRunSummary: false };
+    } else {
+      take(event);
+      shown = { ...shown, asked };
+    }
+  }
+  frames.forEach(take);
+  // The owner may have put the setting card away.
+  return previous && !answered && shown.suggestion ? { ...shown, suggestion: previous.suggestion } : shown;
+}

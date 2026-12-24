@@ -25,8 +25,8 @@ function worker(clients: Client[] = []) {
   return {
     scope, listeners,
     push: (payload: unknown) => dispatch('push', { data: { json: () => payload } }),
-    async press(room: string) {
-      const notification = { data: { room }, close: vi.fn() };
+    async press(room: string, conversation?: string) {
+      const notification = { data: { room, conversation }, close: vi.fn() };
       await dispatch('notificationclick', { notification });
       return notification;
     },
@@ -69,4 +69,27 @@ it('opens a new client at the room when none is open', async () => {
   const { scope, press } = worker();
   await press('a room');
   expect(scope.clients.openWindow).toHaveBeenCalledWith('/?room=a%20room');
+});
+
+it('keeps two notifications for two conversations of one room', async () => {
+  const { scope, push } = worker();
+  await push({ ...payload, conversation: 'first' });
+  await push({ ...payload, conversation: 'second' });
+  expect(scope.registration.showNotification.mock.calls.map((call) => (call as unknown[])[1])).toMatchObject([
+    { tag: 'first', data: { room: 'sample', conversation: 'first' } },
+    { tag: 'second', data: { room: 'sample', conversation: 'second' } },
+  ]);
+});
+
+it('tells an open client the conversation of a pressed notification', async () => {
+  const open = client('hidden');
+  await worker([open]).press('sample', 'first');
+  expect(open.postMessage).toHaveBeenCalledWith({ room: 'sample', conversation: 'first' });
+  expect(open.focus).toHaveBeenCalled();
+});
+
+it('opens a new client at the conversation when none is open', async () => {
+  const { scope, press } = worker();
+  await press('sample', 'a talk');
+  expect(scope.clients.openWindow).toHaveBeenCalledWith('/?room=sample&conversation=a%20talk');
 });

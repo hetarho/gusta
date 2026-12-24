@@ -42,7 +42,7 @@ function publicationLine(settings, t) {
 
 // Only construct options here. A model never supplies a shell command,
 // environment, adapter, filesystem root, launch flag, or permission mode.
-export async function prepareAction(intent, { root, env, language }) {
+export async function prepareAction(intent, { root, project = root, env, language }) {
   const { action, work } = intent
   const t = translator(language)
   const rows = items => items.length ? items.join('\n') : t('No items to show.', '표시할 항목이 없습니다.')
@@ -99,7 +99,7 @@ export async function prepareAction(intent, { root, env, language }) {
   const expectedDecision = decisionKey(attempt)
   if (intent.expectedDecision && intent.expectedDecision !== expectedDecision) fail(t('The question changed. Review it again.', '질문이 변경됐습니다. 다시 확인해 주세요.'))
   const { question, options, recommendation, at } = attempt.decision
-  const guard = await agentGuard(root, env)
+  const guard = await agentGuard([project, root], env)
   guard(intent.note)
   guard(JSON.stringify(attempt.decision))
   return preview([t(`Respond to a worker  ${work} · ${intent.task} · ${at}`, `결정 답변  ${work} · ${intent.task} · ${at}`), t(`Question  ${JSON.stringify(question)}`, `질문  ${JSON.stringify(question)}`),

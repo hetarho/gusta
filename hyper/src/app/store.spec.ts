@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { createStore, EXTERNAL_PAGE, orderRooms, ownerView, shownConversation } from './store';
+import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView, pastConversations, shownConversation } from './store';
+import { conversationRoom, openTabs } from './places';
+import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame } from '../chat/reduce';
 import { HttpError, type Room, type Transport } from '../api/transport';
 import { OUTBOX } from './outbox';
@@ -40,6 +42,27 @@ it('keeps a draft and sends nothing while disconnected, then allows an explicit 
   await store.send(view);
   expect(post).toHaveBeenCalledWith('/api/lobby/frame', { type: 'send', text: 'Keep this text' });
   expect(store.getState().drafts.lobby).toBe('');
+});
+
+it('keeps the indent of the first line of a message, and none before a command', async () => {
+  const post = vi.fn(async () => ({}));
+  let connection!: Parameters<Transport['events']>[3];
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : { rooms: [] }) as T,
+    post: post as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, _event, onState) => { connection = onState; return () => {}; },
+  });
+  const view = { stream: 'lobby' };
+  await store.start();
+  store.navigate(view);
+  connection('online');
+  // The command goes first: one after a message waits for the frame of that message.
+  for (const [draft, text] of [['\t/usage ', '/usage'], ['\tif (x)\n\t\ty() ', '\tif (x)\n\t\ty()']]) {
+    store.editDraft(view.stream, draft);
+    await store.send(view);
+    expect(post).toHaveBeenLastCalledWith('/api/lobby/frame', { type: 'send', text });
+  }
 });
 
 it('marks the latest room result seen when opening its room and returns to pairing on 401', async () => {
@@ -550,8 +573,7 @@ it('empties one room from its stream’s ready and empty history and leaves anot
 
   expect(await store.newRoomConversation('one')).toBe(true);
   expect(post.mock.calls).toEqual([['/api/rooms/one/conversation', {}]]);
-  // Until the stream empties it, the empty conversation lies over the real one.
-  expect(shownConversation(store.getState(), 'room:one')!.messages).toEqual([]);
+  // A server with one conversation per place empties it by the stream alone.
   expect(conversation('room:one').messages).not.toEqual([]);
   await frame('room:one', { type: 'ready' });
   await frame('room:one', { type: 'history', messages: [] });
@@ -601,152 +623,468 @@ async function startingAnew() {
   };
 }
 
-it('shows a new conversation before the server answers and sends into it only after the confirmation', async () => {
-  const { store, frame, answers, posted, shown, send, view } = await startingAnew();
-  const started = store.newRoomConversation('one');
-  expect(shown()).toEqual([]);
-  expect(await store.newRoomConversation('one')).toBe(false);
-  const sent = send('First');
-  await settled();
-  expect(posted()).toEqual(['conversation']);
-  // What arrives meanwhile goes into the earlier conversation, and nothing of it settles the waiting message.
-  frame({ type: 'notice', text: 'Arrived meanwhile' });
-  expect(shown()).toEqual([]);
-  expect(store.getState().outbox[view.stream]).toHaveLength(2);
-
-  answers[0]!.resolve();
-  expect(await started).toBe(true);
-  await settled();
-  expect(posted()).toEqual(['conversation', 'First']);
-  answers[1]!.resolve();
-  expect(await sent).toBe(true);
-  // The ready of the new conversation can come after the message was taken: the message stays until its echo.
-  frame({ type: 'ready' });
-  expect(store.getState().outbox[view.stream]).toHaveLength(1);
-  frame({ type: 'history', messages: [] });
-  expect(store.getState().fresh).toEqual({});
-  expect(store.getState().outbox[view.stream]).toHaveLength(1);
-  frame({ type: 'start', text: 'First' });
-  expect(shown()).toEqual(['First']);
-  expect(store.getState().outbox).toEqual({});
-});
-
-it.each([
-  ['the server refuses', new HttpError(409, { error: 'The room is working.' }), 'The room is working.'],
-  ['nothing says in time that the server started it', new Error('offline'), true],
-])('brings the earlier conversation back and returns the message when %s', async (_name, error, reason) => {
-  vi.useFakeTimers();
-  onTestFinished(() => { vi.useRealTimers(); });
-  const { store, frame, answers, posted, shown, send, view, advance } = await startingAnew();
-  const started = store.newRoomConversation('one');
-  const sent = send('Into the new one');
-  store.editDraft(view.stream, 'typed since');
-  frame({ type: 'notice', text: 'Arrived meanwhile' });
-  answers[0]!.reject(error);
-  if (!(error instanceof HttpError)) {
-    await vi.advanceTimersByTimeAsync(0);
-    expect(store.getState()).toMatchObject({ conversationErrors: {}, outbox: { [view.stream]: [{ state: 'unsure' }, { state: 'queued' }] } });
-    advance(OUTBOX.settleMs);
-    await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+// A page on a server with several conversations per place. A request can be held or refused by its path.
+async function conversing({ external, storage, streams = ['lobby', 'room:one'], prepare }: {
+  external?: boolean; storage?: Pick<Storage, 'getItem' | 'setItem'>; streams?: string[];
+  prepare?: () => Promise<{ image: { mediaType: string; data: string } }>;
+} = {}, fill?: (server: ReturnType<typeof conversationServer>) => void) {
+  const server = conversationServer(streams);
+  fill?.(server);
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  const gets: string[] = [];
+  const held: { path: string; settle: (error?: Error) => void }[] = [];
+  let hold = (_method: string, _path: string) => false;
+  // The answer is of the moment the server took the request, however late it arrives.
+  function answer(method: string, path: string, run: () => unknown) {
+    if (!hold(method, path)) return Promise.resolve().then(run);
+    return new Promise((resolve, reject) => {
+      const early = method === 'GET' ? run() : undefined;
+      held.push({ path, settle: (error) => error ? reject(error) : resolve(early ?? run()) });
+    });
   }
-  expect(await started).toBe(false);
-  expect(await sent).toBe(false);
-  expect(shown()).toEqual(['Earlier', 'Arrived meanwhile']);
-  expect(posted()).toEqual(['conversation']);
-  expect(store.getState()).toMatchObject({
-    fresh: {}, outbox: {}, conversationErrors: { [view.stream]: reason }, messageErrors: { [view.stream]: false },
-    drafts: { [view.stream]: 'Into the new one\ntyped since' },
+  const store = createStore({
+    get: ((path: string) => {
+      gets.push(path);
+      if (path === '/api/session') {
+        return Promise.resolve(external ? { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30 } : { paired: true });
+      }
+      if (path === '/api/rooms') {
+        // The room's state is the most urgent of its conversations.
+        return Promise.resolve([{ id: 'one', name: 'One', state: 'working', status: 'busy' }]);
+      }
+      return answer('GET', path, () => {
+        const data = server.get(path);
+        if (data === undefined) throw new HttpError(404, null);
+        return data;
+      });
+    }) as Transport['get'],
+    post: ((path: string, body: Record<string, unknown>) => {
+      posts.push({ path, body });
+      return answer('POST', path, () => server.post(path, body) ?? {});
+    }) as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { server.listen(onEvent, onState); return () => {}; },
+  }, storage, { prepare });
+  await store.start();
+  const state = store.getState;
+  return {
+    server, store, posts, gets, held, state,
+    hold: (test: (method: string, path: string) => boolean) => { hold = test; },
+    release: () => { hold = () => false; },
+    async open(stream = 'lobby') {
+      store.navigate(stream === 'lobby' ? { stream } : { stream, id: stream.slice('room:'.length) });
+      await settled();
+    },
+    texts: (stream = 'lobby') => shownConversation(state(), stream)?.messages.map(({ text }) => text) ?? [],
+    tabs: (stream = 'lobby') => openTabs(state(), stream).map(({ id }) => id),
+    shown: (stream = 'lobby') => state().places[stream]!.shown,
+    sends: () => posts.filter(({ body }) => body.type === 'send').map(({ body }) => [body.conversation, body.text]),
+    type(text: string, stream = 'lobby') {
+      store.editDraft(stream, text);
+      return store.send(stream === 'lobby' ? { stream } : { stream, id: stream.slice('room:'.length) });
+    },
+  };
+}
+const isFrame = (_method: string, path: string) => path.endsWith('/frame');
+const isCreation = (method: string, path: string) => method === 'POST' && path.endsWith('/conversation');
+const isPage = (method: string, path: string) => method === 'GET' && /\/conversations\/[^?]+$/.test(path);
+const photo = { mediaType: 'image/png', data: 'AAAA' };
+
+it('puts each frame into the conversation it names and keeps the draft, photos, plan and run of one out of another', async () => {
+  let a = '', b = '';
+  const page = await conversing({ prepare: async () => ({ image: photo }) }, (server) => {
+    a = server.add('room:one', [['Ask A', 'Answer A']]);
+    b = server.add('room:one', [['Ask B', 'Answer B']]);
   });
-  store.dismissConversationError(view.stream);
-  expect(store.getState().conversationErrors).toEqual({});
+  const { store, server, state } = page;
+  await page.open('room:one');
+  // The one used last.
+  expect(page.shown('room:one')).toBe(b);
+  store.editDraft('room:one', 'Draft of B');
+  await store.addImages('room:one', [new Blob()]);
+  server.say('room:one', b, { type: 'start', text: 'More B', speaker: 'claude' });
+  server.say('room:one', b, { type: 'plan', snapshot: { plan: { steps: ['x'], completed: 0 } } });
+  server.say('room:one', b, { type: 'run', state: 'working', status: { step: 'Build' } });
+  expect(page.texts('room:one')).toEqual(['Ask B', 'Answer B', 'More B']);
+
+  store.showConversation('room:one', a);
+  await settled();
+  expect(page.texts('room:one')).toEqual(['Ask A', 'Answer A']);
+  const key = `room:one/${a}`;
+  expect(state().conversations[key]).toMatchObject({ active: false });
+  expect(state().conversations[key]!.plan).toBeUndefined();
+  expect(state().conversations[key]!.run).toBeUndefined();
+  expect(state().drafts[key]).toBeUndefined();
+  expect(state().attachments[key]).toBeUndefined();
+  // The room works, and this conversation does not.
+  expect(conversationRoom(state(), state().rooms[0], key)).toMatchObject({ state: 'idle' });
+  server.say('room:one', b, { type: 'progress', text: 'Half of B' });
+  expect(page.texts('room:one')).toEqual(['Ask A', 'Answer A']);
+
+  store.showConversation('room:one', b);
+  expect(state().conversations[`room:one/${b}`]).toMatchObject({ active: true, partial: 'Half of B', run: { status: { step: 'Build' } } });
+  expect(state().drafts[`room:one/${b}`]).toBe('Draft of B');
+  expect(state().attachments[`room:one/${b}`]).toEqual([photo]);
 });
 
-it('takes the empty history as the confirmation when the answer is lost', async () => {
-  const { store, frame, answers, posted, send } = await startingAnew();
-  const started = store.newRoomConversation('one');
-  void send('First');
-  frame({ type: 'ready' });
-  frame({ type: 'history', messages: [] });
-  answers[0]!.reject(new Error('cut off'));
-  expect(await started).toBe(true);
+it('keeps the order of one conversation, does not wait for another, and returns a failed message to its own input box', async () => {
+  let a = '', b = '';
+  const page = await conversing({}, (server) => { a = server.add('lobby', [['A', 'a']]); b = server.add('lobby', [['B', 'b']]); });
+  await page.open();
+  page.hold(isFrame);
+  const first = page.type('B1');
+  const second = page.type('B2');
   await settled();
-  expect(posted()).toEqual(['conversation', 'First']);
-  expect(store.getState().conversationErrors).toEqual({});
+  page.store.showConversation('lobby', a);
+  await settled();
+  const other = page.type('A1');
+  await settled();
+  expect(page.sends()).toEqual([[b, 'B1'], [a, 'A1']]);
+  page.held[1]!.settle();
+  expect(await other).toBe(true);
+  page.store.editDraft('lobby', 'Typing in A');
+  page.held[0]!.settle(new HttpError(409, { error: 'Not now.' }));
+  expect([await first, await second]).toEqual([false, false]);
+  expect(page.sends()).toHaveLength(2);
+  expect(page.state().drafts).toMatchObject({ [`lobby/${b}`]: 'B1\nB2', [`lobby/${a}`]: 'Typing in A' });
+  expect(page.state().messageErrors).toMatchObject({ [`lobby/${b}`]: 'Not now.', [`lobby/${a}`]: false });
 });
 
-it.each(['fails', 'never ends'])('lets the empty history decide after a reconnection when the request of a new conversation %s', async (request) => {
-  const { store, frame, answers, posted, shown, send, connection } = await startingAnew();
-  const started = store.newRoomConversation('one');
-  const sent = send('First');
-  connection('lost');
-  if (request === 'fails') answers[0]!.reject(new TypeError('Load failed'));
+it('loads the newest page once shown, takes only newer events and reads earlier pages to the first message', async () => {
+  let id = '';
+  const page = await conversing({}, (server) => {
+    id = server.add('lobby', [1, 2, 3, 4, 5].map((n) => [`Q${n}`, `A${n}`]));
+    server.say('lobby', id, { type: 'start', text: 'Open', speaker: 'claude' });
+  });
+  const { server, store, state } = page;
+  expect(page.gets.filter((path) => isPage('GET', path))).toEqual([]);
+  page.hold(isPage);
+  await page.open();
+  // It arrives after the page was made and before it is here.
+  server.say('lobby', id, { type: 'progress', text: 'Half' });
+  page.held[0]!.settle();
   await settled();
-  expect(store.getState().conversationErrors).toEqual({});
-  connection('online');
+  expect(page.texts()).toEqual(['Q4', 'A4', 'Q5', 'A5', 'Open']);
+  expect(shownConversation(state(), 'lobby')).toMatchObject({ active: true, partial: 'Half' });
+  page.release();
+  server.say('lobby', id, { type: 'answer', text: 'Done', choices: ['Yes', 'No'] });
+  expect(page.texts()).toEqual(['Q4', 'A4', 'Q5', 'A5', 'Open', 'Done']);
+
+  await store.loadEarlier('lobby');
+  await store.loadEarlier('lobby');
+  await store.loadEarlier('lobby');
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q3', 'A3', 'Q4', 'A4', 'Q5', 'A5', 'Open', 'Done']);
+  expect(state().histories[`lobby/${id}`]).toEqual({ page: 'ready', earlier: 'none' });
+  expect(shownConversation(state(), 'lobby')!.messages.at(-1)!.choices).toEqual(['Yes', 'No']);
+});
+
+it('shows the buttons of the last saved answer once', async () => {
+  const page = await conversing({}, (server) => {
+    const id = server.add('lobby', [['Q', 'A']]);
+    server.say('lobby', id, { type: 'start', text: 'Which', speaker: 'claude' });
+    server.say('lobby', id, { type: 'answer', text: 'This one?', choices: ['Yes', 'No'] });
+  });
+  await page.open();
+  expect(page.texts()).toEqual(['Q', 'A', 'Which', 'This one?']);
+  expect(shownConversation(page.state(), 'lobby')!.messages.at(-1)!.choices).toEqual(['Yes', 'No']);
+});
+
+it.each([false, true])('shows nothing twice and misses nothing when the stream reconnects, also while a page loads: %s', async (loading) => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [['Q1', 'A1']]); });
+  const { server, state } = page;
+  if (loading) page.hold(isPage);
+  await page.open();
+  server.connect('lost');
+  server.say('lobby', id, { type: 'start', text: 'Q2', speaker: 'claude' });
+  server.say('lobby', id, { type: 'answer', text: 'A2' });
+  server.say('lobby', id, { type: 'start', text: 'Q3', speaker: 'claude' });
+  server.connect('online');
   await settled();
-  expect(posted()).toEqual(['conversation']);
-  frame({ type: 'ready' });
-  frame({ type: 'history', messages: [] });
-  expect(await started).toBe(true);
+  // The page asked for before the cut comes last, or never.
+  page.held[1]?.settle();
   await settled();
-  expect(posted()).toEqual(['conversation', 'First']);
-  answers[1]!.resolve();
+  page.held[0]?.settle();
+  await settled();
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q3']);
+  server.say('lobby', id, { type: 'answer', text: 'A3' });
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q3', 'A3']);
+  expect(shownConversation(state(), 'lobby')!.active).toBe(false);
+});
+
+it.each([false, true])('settles a message of a lost answer and keeps the earlier pages, with its frames gone from the journal: %s', async (dropped) => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [1, 2, 3].map((n) => [`Q${n}`, `A${n}`])); });
+  await page.open();
+  await page.store.loadEarlier('lobby');
+  page.hold(isFrame);
+  const sent = page.type('Q4');
+  await settled();
+  page.server.connect('lost');
+  page.server.say('lobby', id, { type: 'start', text: 'Q4', speaker: 'claude' });
+  page.server.connect('online', dropped);
+  await settled();
   expect(await sent).toBe(true);
-  frame({ type: 'start', text: 'First' });
-  expect(shown()).toEqual(['First']);
-  expect(store.getState()).toMatchObject({ outbox: {}, fresh: {}, conversationErrors: {} });
-  // Neither the late answer nor an earlier start stands in the way of another one.
-  answers[0]!.resolve();
-  void store.newRoomConversation('one');
-  await settled();
-  expect(posted()).toEqual(['conversation', 'First', 'conversation']);
+  expect(page.state()).toMatchObject({ outbox: {}, drafts: { [`lobby/${id}`]: '' } });
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q3', 'A3', 'Q4']);
+  expect(page.sends()).toHaveLength(1);
 });
 
-it('counts a new conversation as started when its empty history came before the connection was lost', async () => {
-  const { store, frame, posted, send, connection } = await startingAnew();
-  const started = store.newRoomConversation('one');
-  void send('First');
-  frame({ type: 'history', messages: [] });
-  connection('lost');
+it('shows a new conversation at once, holds its messages until it has its id, and lets the others go on', async () => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [['Q', 'A']]); });
+  const { server, store } = page;
+  await page.open();
+  server.say('lobby', id, { type: 'start', text: 'Long work', speaker: 'claude' });
+  page.hold(isCreation);
+  const started = store.newLobbyConversation();
+  expect(page.texts()).toEqual([]);
+  expect(page.tabs()).toEqual([id, page.shown()]);
+  const sent = page.type('First');
+  store.editDraft('lobby', 'typed since');
+  // A second press goes to the same one.
+  void store.newLobbyConversation();
+  await settled();
+  expect(page.posts.map(({ path }) => path)).toEqual(['/api/lobby/conversation']);
+  server.say('lobby', id, { type: 'progress', text: 'Half' });
+  page.held[0]!.settle();
   expect(await started).toBe(true);
-  expect(posted()).toEqual(['conversation']);
-  connection('online');
+  expect(await sent).toBe(true);
   await settled();
-  expect(posted()).toEqual(['conversation', 'First']);
+  const fresh = conversationId(2);
+  expect(page.shown()).toBe(fresh);
+  expect(page.tabs()).toEqual([id, fresh]);
+  expect(page.sends()).toEqual([[fresh, 'First']]);
+  expect(page.state().drafts[`lobby/${fresh}`]).toBe('typed since');
+  expect(page.state().conversations[`lobby/${id}`]).toMatchObject({ active: true, partial: 'Half' });
 });
 
-it('takes the reason back when an unconfirmed new conversation turns out to have started', async () => {
-  vi.useFakeTimers();
-  onTestFinished(() => { vi.useRealTimers(); });
-  const { store, frame, shown, view, connection, advance } = await startingAnew();
-  void store.newRoomConversation('one');
-  connection('lost');
-  connection('online');
-  advance(OUTBOX.settleMs);
-  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
-  expect(shown()).toEqual(['Earlier']);
-  expect(store.getState().conversationErrors).toEqual({ [view.stream]: true });
-  frame({ type: 'history', messages: [] });
-  expect(shown()).toEqual([]);
-  expect(store.getState().conversationErrors).toEqual({});
-});
-
-it('keeps a new conversation behind the messages sent before it, and takes it back with one that fails', async () => {
-  const { store, frame, answers, posted, shown, send, view } = await startingAnew();
-  const first = send('Earlier one');
+it('takes a refused new conversation back with the reason, and what was typed with it', async () => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [['Q', 'A']]); });
+  await page.open();
+  page.hold(isCreation);
+  const started = page.store.newLobbyConversation();
+  const sent = page.type('Into the new one');
   await settled();
-  const started = store.newRoomConversation('one');
-  // An empty history while the request still waits is not the answer to it.
-  frame({ type: 'history', messages: [] });
-  expect(store.getState().fresh[view.stream]).toBeDefined();
-  expect(posted()).toEqual(['Earlier one']);
-  answers[0]!.reject(new HttpError(409, { error: 'Not now.' }));
-  expect([await first, await started]).toEqual([false, false]);
-  expect(posted()).toEqual(['Earlier one']);
-  expect(shown()).toEqual([]);
-  expect(store.getState()).toMatchObject({
-    fresh: {}, conversationErrors: { [view.stream]: 'Not now.' }, drafts: { [view.stream]: 'Earlier one' },
+  page.held[0]!.settle(new HttpError(409, { error: 'The server is stopping.' }));
+  expect([await started, await sent]).toEqual([false, false]);
+  expect(page.shown()).toBe(id);
+  expect(page.tabs()).toEqual([id]);
+  expect(page.state()).toMatchObject({
+    outbox: {}, conversationErrors: { lobby: 'The server is stopping.' }, drafts: { [`lobby/${id}`]: 'Into the new one' },
   });
+});
+
+it('asks again for a new conversation after a lost connection and sends its message once', async () => {
+  const page = await conversing({}, (server) => { server.add('lobby', [['Q', 'A']]); });
+  await page.open();
+  page.hold(isCreation);
+  const started = page.store.newLobbyConversation();
+  const sent = page.type('First');
+  await settled();
+  page.server.connect('lost');
+  page.held[0]!.settle(new TypeError('Load failed'));
+  await settled();
+  expect(page.state().conversationErrors).toEqual({});
+  page.release();
+  page.server.connect('online');
+  expect([await started, await sent]).toEqual([true, true]);
+  expect(page.sends()).toEqual([[conversationId(2), 'First']]);
+  expect(page.tabs()).toHaveLength(2);
+});
+
+it('goes to the open empty conversation without a request', async () => {
+  let empty = '', used = '';
+  const page = await conversing({}, (server) => { empty = server.add('lobby'); used = server.add('lobby', [['Q', 'A']]); });
+  await page.open();
+  expect(page.shown()).toBe(used);
+  expect(await page.store.newLobbyConversation()).toBe(true);
+  expect(page.shown()).toBe(empty);
+  expect(page.posts).toEqual([]);
+});
+
+it('takes what is typed before the tabs are known into the shown conversation, and makes the first one of a new place', async () => {
+  let id = '';
+  const page = await conversing({ streams: ['lobby', 'room:one'] }, (server) => { id = server.add('room:one', [['Q', 'A']]); });
+  page.hold((_method, path) => path.endsWith('?open=1'));
+  await page.open('room:one');
+  const early = page.type('Early', 'room:one');
+  page.store.editDraft('room:one', 'More');
+  await settled();
+  expect(page.posts).toEqual([]);
+  page.held[0]!.settle();
+  expect(await early).toBe(true);
+  expect(page.sends()).toEqual([[id, 'Early']]);
+  expect(page.state().drafts[`room:one/${id}`]).toBe('More');
+
+  page.release();
+  await page.open('lobby');
+  expect(page.posts).toHaveLength(1);
+  expect(await page.type('Hello')).toBe(true);
+  expect(page.sends()).toEqual([[id, 'Early'], [conversationId(2), 'Hello']]);
+});
+
+it('opens the Yammy sheet before the tabs are known in the open conversation, and in a new one only where none is open', async () => {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('room:one', [['Q', 'A']]); });
+  const setups = () => page.posts.filter(({ body }) => body.type === 'setup').map(({ path, body }) => [path, body.conversation]);
+  const creations = () => page.posts.filter(({ path }) => isCreation('POST', path)).map(({ path }) => path);
+  page.hold((_method, path) => path.endsWith('?open=1'));
+  await page.open('room:one');
+  void page.store.openYammy({ stream: 'room:one', id: 'one' });
+  await settled();
+  expect(page.posts).toEqual([]);
+  page.release();
+  page.held[0]!.settle();
+  await settled();
+  expect(creations()).toEqual([]);
+  expect(setups()).toEqual([['/api/rooms/one/frame', id]]);
+  expect(page.tabs('room:one')).toEqual([id]);
+  expect(page.shown('room:one')).toBe(id);
+  expect(page.state().yammy[`room:one/${id}`]?.pending).toBeDefined();
+
+  const bare = await conversing();
+  bare.hold((_method, path) => path.endsWith('?open=1'));
+  await bare.open('room:one');
+  void bare.store.openYammy({ stream: 'room:one', id: 'one' });
+  bare.release();
+  bare.held[0]!.settle();
+  await settled();
+  expect(bare.posts.map(({ path, body }) => [path, body.conversation])).toEqual([
+    ['/api/rooms/one/conversation', undefined], ['/api/rooms/one/frame', conversationId(1)],
+  ]);
+});
+
+it('closes and opens a tab at once, stops nothing, and takes both back with the reason when refused', async () => {
+  let a = '', b = '', past = '';
+  const page = await conversing({}, (server) => {
+    a = server.add('lobby', [['A', 'a']]);
+    b = server.add('lobby', [['B', 'b']]);
+    past = server.add('lobby', [['P', 'p']], false);
+  });
+  const { store, state } = page;
+  await page.open();
+  store.editDraft('lobby', 'Draft of B');
+  page.hold((method) => method === 'POST');
+  const refused = store.closeConversation('lobby', b);
+  expect([page.tabs(), page.shown()]).toEqual([[a], a]);
+  page.held[0]!.settle(new HttpError(409, { error: 'Not now.' }));
+  expect(await refused).toBe(false);
+  expect([page.tabs(), page.shown()]).toEqual([[a, b], b]);
+  expect(state().tabErrors.lobby).toEqual({ id: b, reason: 'Not now.' });
+  expect(state().drafts[`lobby/${b}`]).toBe('Draft of B');
+
+  const opening = store.openConversation('lobby', past);
+  expect([page.tabs(), page.shown()]).toEqual([[a, b, past], past]);
+  page.held[1]!.settle(new Error('offline'));
+  expect(await opening).toBe(false);
+  expect(page.tabs()).toEqual([a, b]);
+  expect(state().tabErrors.lobby).toEqual({ id: past, reason: true });
+
+  // What was shown can still be read.
+  expect(page.shown()).toBe(past);
+  store.showConversation('lobby', a);
+  page.release();
+  expect(await store.closeConversation('lobby', b)).toBe(true);
+  expect(await store.closeConversation('lobby', a)).toBe(true);
+  await settled();
+  // The last one leaves an empty conversation of the server.
+  expect(page.tabs()).toEqual([conversationId(4)]);
+  expect(page.shown()).toBe(conversationId(4));
+  expect(page.posts.every(({ body }) => typeof body.open === 'boolean')).toBe(true);
+});
+
+it('follows the tabs another device opens and closes', async () => {
+  let a = '', b = '';
+  const page = await conversing({}, (server) => { a = server.add('lobby', [['A', 'a']]); b = server.add('lobby', [['B', 'b']]); });
+  await page.open();
+  page.server.post('/api/lobby/conversation', {});
+  await settled();
+  expect(page.tabs()).toEqual([a, b, conversationId(3)]);
+  expect(page.shown()).toBe(b);
+  page.server.post(`/api/lobby/conversations/${a}`, { open: false });
+  await settled();
+  expect(page.tabs()).toEqual([b, conversationId(3)]);
+});
+
+it('lists past conversations, reads one without a request that opens it, and makes it a tab with a message', async () => {
+  let past = '', tab = '';
+  const page = await conversing({}, (server) => {
+    past = server.add('lobby', [['Old', 'old']], false);
+    server.add('lobby', [['Older tab', 'x']]);
+    tab = server.add('lobby', [['Tab', 'y']]);
+  });
+  const { store, state } = page;
+  await page.open();
+  await store.loadPast('lobby');
+  await store.loadPast('lobby', true);
+  expect(pastConversations(state(), 'lobby').map(({ title }) => title)).toEqual(['Tab', 'Older tab', 'Old']);
+  expect(state().past.lobby).toMatchObject({ next: null, state: 'ready' });
+  store.showConversation('lobby', past);
+  await settled();
+  expect(page.texts()).toEqual(['Old', 'old']);
+  expect(page.posts).toEqual([]);
+  expect(page.tabs()).not.toContain(past);
+
+  page.hold(isFrame);
+  const refused = page.type('Continue');
+  await settled();
+  expect(page.tabs()).toContain(past);
+  page.held[0]!.settle(new HttpError(409, { error: 'Not now.' }));
+  expect(await refused).toBe(false);
+  expect(page.tabs()).not.toContain(past);
+  expect(state().drafts[`lobby/${past}`]).toBe('Continue');
+  // Entering again shows a tab.
+  store.navigate(null);
+  await page.open();
+  expect(page.shown()).toBe(tab);
+});
+
+it('keeps the read results per conversation on the device, and counts what is there at first as read', async () => {
+  const values: Record<string, string> = {};
+  const storage = { getItem: (key: string) => values[key] ?? null, setItem: (key: string, value: string) => { values[key] = value; } };
+  let a = '', b = '';
+  const page = await conversing({ storage }, (server) => { a = server.add('lobby', [['A', 'a']]); b = server.add('lobby', [['B', 'b']]); });
+  const unread = (from = page) => openTabs(from.state(), 'lobby').filter((record) => isUnreadConversation(from.state(), record)).map(({ id }) => id);
+  await page.open();
+  expect(unread()).toEqual([]);
+  for (const id of [a, b]) {
+    page.server.say('lobby', id, { type: 'start', text: 'More', speaker: 'claude' });
+    page.server.say('lobby', id, { type: 'answer', text: 'Done' });
+  }
+  await settled();
+  expect(unread()).toEqual([a]);
+  page.store.showConversation('lobby', a);
+  expect(unread()).toEqual([]);
+  page.store.navigate(null);
+  page.server.say('lobby', b, { type: 'start', text: 'Again', speaker: 'claude' });
+  page.server.say('lobby', b, { type: 'answer', text: 'Done again' });
+  await settled();
+  expect(unread()).toEqual([b]);
+  // A page that starts anew has the marks of the device, and the tab it showed last.
+  const again = await conversing({ storage }, (server) => {
+    server.add('lobby', [['A', 'a'], ['More', 'Done']]);
+    server.add('lobby', [['B', 'b'], ['More', 'Done'], ['Again', 'Done again']]);
+  });
+  await again.open();
+  expect(again.shown()).toBe(a);
+});
+
+it('writes nothing about conversations on the device of an external session', async () => {
+  const setItem = vi.fn();
+  let a = '';
+  const page = await conversing({ external: true, storage: { getItem: () => null, setItem } }, (server) => {
+    a = server.add('room:one', [['A', 'a']]);
+    server.add('room:one', [['B', 'b']]);
+  });
+  await page.open('room:one');
+  page.store.showConversation('room:one', a);
+  await page.store.newRoomConversation('one');
+  await page.type('Hello', 'room:one');
+  await settled();
+  expect(page.sends()).toEqual([[conversationId(3), 'Hello']]);
+  expect(setItem).not.toHaveBeenCalled();
 });
 
 it('keeps a Yammy message marked after a lost answer, then lets it leave the input box alone and reopens its sheet', async () => {
@@ -909,7 +1247,8 @@ it('opens home in external mode with the grant and the event stream', async () =
   });
   expect(plane.events).toHaveBeenCalledOnce();
   // No version, upgrade or owner's screen: an external session has none of them.
-  expect(new Set(plane.calls)).toEqual(new Set(['GET /api/session', 'GET /api/rooms', 'GET /api/notices']));
+  expect(new Set(plane.calls)).toEqual(new Set(['GET /api/session', 'GET /api/rooms', 'GET /api/notices',
+    'GET /api/lobby/conversations?open=1']));
 });
 
 async function filled() {

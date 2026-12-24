@@ -1,30 +1,41 @@
 import { randomUUID, createHash } from 'node:crypto'
-import { lstat, mkdir, realpath, stat } from 'node:fs/promises'
+import { appendFile, lstat, mkdir, readFile, readdir, realpath, rm, stat, truncate } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
-import { yammyCommand } from './chat.mjs'
+import { framed, typedText, yammyCommand } from './chat.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 
-const STORE = 2
+// The store keeps everything. `snapshot()` and `context()` show the coordinator clients this much of it,
+// and `list()` and `read()` answer pages of these sizes unless their caller asks for another.
+export const CONVERSATION_LIMITS = Object.freeze({
+  conversations: 40, turns: 80, bytes: 192 * 1024, text: 12000, listPage: 40, readPage: 40,
+})
+const ENDED = ['failed', 'stopped', 'cut']
+// How long a turn waits for another writer of its conversation before it stays in memory.
+const WRITE_WAIT_MS = 20000
+// A provider without a coordinator today. Its saved turns stay readable; `context()` leaves them out.
+const RETIRED = 'openrouter'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
-const clean = text => stripVTControlCharacters(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
+// A tab stays: it indents code.
+const clean = text => framed(stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ''))
 const bytes = value => Buffer.byteLength(JSON.stringify(value))
 const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
 const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
-const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && AGENT_TOOLS.includes(turn.provider) &&
-  [turn.request, turn.answer].every(text => typeof text === 'string' && text && clean(text) === text) &&
-  !turn.request.startsWith('/')
-// A saved request never starts with `/`, so older clients keep reading the store. `command` restores it.
+const validText = text => typeof text === 'string' && text && clean(text) === text
+const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
+const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
+const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
+  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended))
+const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title))
+// A saved request never starts with `/`: only `/gusta-yammy` is a message, every other command is local. `command` restores it.
 const stored = turn => turn && yammyCommand.test(turn.request) ? { ...turn, request: turn.request.slice(1), command: true } : turn
 const shown = turn => turn.command === true ? '/' + turn.request : turn.request
-const validChat = chat => chat && typeof chat.id === 'string' && uuid.test(chat.id) && typeof chat.title === 'string' &&
-  chat.title.length <= 80 && clean(chat.title) === chat.title && typeof chat.at === 'string' && Number.isFinite(Date.parse(chat.at)) &&
-  Array.isArray(chat.turns) && chat.turns.length && chat.turns.length <= 80 && bytes(chat.turns) <= 192 * 1024 &&
-  chat.turns.every(validTurn)
+const replied = turns => turns.filter(turn => !turn.ended)
+const answered = turns => replied(turns).filter(turn => turn.provider !== RETIRED)
 
 // Scope storage to this account and this checkout, including when a different
 // project replaces a directory at the same path. Never serialize its path.
@@ -43,41 +54,87 @@ async function destination(directory) {
   }
 }
 
-async function read(file) {
-  const data = await readPrivate(file, 9 * 1024 * 1024)
-  if (data === undefined) return []
-  if (![1, STORE].includes(data?.version) || !Array.isArray(data.chats) || data.chats.length > 40) throw new Error('Invalid conversation store')
-  const chats = data.version === 1 ? upgrade(data.chats) : data.chats
-  if (!chats.every(validChat)) throw new Error('Invalid conversation store')
-  return chats
+// What an earlier version kept in its one file, version 1 or 2: at most 40 conversations.
+async function readLegacy(file) {
+  const data = await readPrivate(file)
+  if (![1, 2].includes(data?.version) || !Array.isArray(data.chats)) throw new Error('Invalid conversation store')
+  return (data.version === 1 ? upgrade(data.chats) : data.chats)
+    .filter(chat => typeof chat?.id === 'string' && uuid.test(chat.id) && validTitle(chat.title) && validDate(chat.at) && Array.isArray(chat.turns))
+    .map(chat => ({ ...chat, turns: chat.turns.filter(validTurn) }))
 }
+
+// One conversation: one turn per line, oldest first. `end` is where its last whole line ends: a write
+// that broke off leaves a rest behind it. Throws for a damaged file.
+async function readTurns(file) {
+  const info = await lstat(file).catch(error => { if (error.code !== 'ENOENT') throw error })
+  if (!info) return { turns: [], end: 0, size: 0 }
+  if (!info.isFile() || !privateToUser(info)) throw new Error('Unsafe conversation file')
+  const data = await readFile(file), end = data.lastIndexOf(10) + 1
+  const turns = data.toString('utf8', 0, end).split('\n').slice(0, -1).map(line => JSON.parse(line))
+  if (!turns.every(validLine)) throw new Error('Invalid conversation file')
+  return { turns, end, size: data.length }
+}
+
+async function writeTurns(file, prior, turns) {
+  if (prior.end < prior.size) await truncate(file, prior.end)
+  await appendFile(file, turns.map(turn => JSON.stringify(turn) + '\n').join(''), { mode: 0o600 })
+}
+
+// The newest of these answered turns, within the limits and without what only the store needs.
+function recent(turns, limits) {
+  const found = []
+  let total = 2
+  for (const { id, provider, request, answer, command } of turns.slice(-limits.turns).reverse()) {
+    const turn = { id, provider, request: clipped(request, limits.text), answer: clipped(answer, limits.text), ...(command ? { command } : {}) }
+    total += bytes(turn) + (found.length ? 1 : 0)
+    if (total > limits.bytes) break
+    found.unshift(turn)
+  }
+  return found
+}
+
+// The entry of a conversation in the index. `count` is every turn, `replies` what `snapshot()` counts.
+const summary = (id, turns, limits) => ({
+  id, title: turns[0].title ?? clipped(shown(turns[0]).trim().replace(/\s+/gu, ' '), 80),
+  at: new Date(turns.reduce((last, turn) => turn.at ? Math.max(last, Date.parse(turn.at)) : last, 0)).toISOString(),
+  provider: (answered(turns).at(-1) ?? replied(turns).at(-1))?.provider ?? null, count: turns.length, replies: recent(replied(turns), limits).length,
+})
+const validEntry = entry => entry && typeof entry.id === 'string' && validTitle(entry.title) && validDate(entry.at) &&
+  (entry.provider === null || [...AGENT_TOOLS, RETIRED].includes(entry.provider)) && Number.isSafeInteger(entry.count) && Number.isSafeInteger(entry.replies)
+const cursor = entry => entry.at + '~' + entry.id
+const newestFirst = (a, b) => cursor(a) < cursor(b) ? 1 : -1
 
 // The Yammy run a chat waits on. It has its own file, so the store's shape never changes for it.
 const validRun = run => run && typeof run.tag === 'string' && SESSION_TAG.test(run.tag) && Array.isArray(run.works) &&
   run.works.length <= 20 && run.works.every(name => typeof name === 'string' && name.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))
 
 async function readRuns(file) {
-  const data = await readPrivate(file, 64 * 1024)
+  const data = await readPrivate(file)
   if (data === undefined) return []
-  if (data?.version !== 1 || !Array.isArray(data.runs) || data.runs.length > 40 ||
+  if (data?.version !== 1 || !Array.isArray(data.runs) ||
       !data.runs.every(run => validRun(run) && typeof run.chat === 'string' && uuid.test(run.chat))) throw new Error('Invalid run store')
   return data.runs
 }
 
-async function readPrivate(file, limit) {
-  const directory = await lstat(path.dirname(file)).catch(error => { if (error.code !== 'ENOENT') throw error })
-  if (!directory) return
-  if (!directory.isDirectory() || !privateToUser(directory)) throw new Error('Unsafe conversation directory')
+// False without the directory. Throws for one that others can open.
+async function privateDirectory(directory) {
+  const info = await lstat(directory).catch(error => { if (error.code !== 'ENOENT') throw error })
+  if (info && (!info.isDirectory() || !privateToUser(info))) throw new Error('Unsafe conversation directory')
+  return Boolean(info)
+}
+
+async function readPrivate(file) {
+  if (!await privateDirectory(path.dirname(file))) return
   const info = await lstat(file).catch(error => { if (error.code !== 'ENOENT') throw error })
   if (!info) return
-  if (!info.isFile() || info.size > limit || !privateToUser(info)) throw new Error('Unsafe conversation store')
+  if (!info.isFile() || !privateToUser(info)) throw new Error('Unsafe conversation store')
   return readJSON(file)
 }
 
-// Version 1 stored agy chats as google and kept OpenRouter chats, which no longer have a coordinator.
+// Version 1 stored agy chats as google.
 const upgrade = chats => chats.map(chat => !Array.isArray(chat?.turns) ? chat : {
-  ...chat, turns: chat.turns.filter(turn => turn?.provider !== 'openrouter').map(turn => turn?.provider === 'google' ? { ...turn, provider: 'agy' } : turn),
-}).filter(chat => !Array.isArray(chat?.turns) || chat.turns.length)
+  ...chat, turns: chat.turns.map(turn => turn?.provider === 'google' ? { ...turn, provider: 'agy' } : turn),
+})
 
 // Bound the prior context independently of the local transcript. A provider
 // receives only ordinary user/model text, never stored tools or native sessions.
@@ -91,29 +148,112 @@ export function recentHistory(turns) {
   return history
 }
 
-export async function openConversation(root, requested) {
+// `keepId`: the caller made the id `requested`, so a conversation the store does not hold begins under it.
+export async function openConversation(root, requested, { limits: chosen, keepId = false } = {}) {
+  const limits = { ...CONVERSATION_LIMITS, ...chosen }
   const key = await projectKey(root)
   const base = process.env.XDG_STATE_HOME
   const directory = path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), '.local/state'), 'gusta', 'conversations')
-  const file = path.join(directory, key + '.json')
+  // `<key>/` holds one file per conversation and an index. The index only saves reading them all: an entry
+  // counts while the size and time of its file match. `<key>.json` belongs to earlier versions and is only read.
+  const legacy = path.join(directory, key + '.json'), folder = path.join(directory, key), indexFile = path.join(folder, 'index.json')
+  const fileOf = id => path.join(folder, id + '.jsonl'), clearedOf = id => path.join(folder, id + '.cleared.json')
   // An XDG override can point into a checkout. Do not create trackable files.
-  let chats = [], unavailable = false
+  let blocked = false
   try {
     const relative = path.relative(await realpath(root), await destination(directory))
-    unavailable = !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep)
-  } catch { unavailable = true }
-  async function refresh() {
-    if (!unavailable) {
-      try { chats = await read(file) } catch { unavailable = true }
+    blocked = !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep)
+  } catch { blocked = true }
+
+  async function readIndex() {
+    if (!await privateDirectory(directory) || !await privateDirectory(folder)) return { conversations: [] }
+    // A damaged index is made again from the files.
+    const index = await readPrivate(indexFile).catch(() => {})
+    const known = new Map((index?.version === 1 && Array.isArray(index.conversations) ? index.conversations : []).filter(validEntry).map(entry => [entry.id, entry]))
+    const conversations = []
+    for (const name of await readdir(folder)) {
+      const id = name.slice(0, -6)
+      if (!name.endsWith('.jsonl') || !uuid.test(id)) continue
+      // A damaged file hides its own conversation only.
+      try {
+        const info = await lstat(fileOf(id)), entry = known.get(id)
+        if (entry?.size === info.size && entry.mtimeMs === info.mtimeMs) conversations.push(entry)
+        else {
+          const { turns } = await readTurns(fileOf(id))
+          if (turns.length) conversations.push({ ...summary(id, turns, CONVERSATION_LIMITS), size: info.size, mtimeMs: info.mtimeMs })
+        }
+      } catch { /* Hidden. */ }
     }
-    return chats
+    return { taken: index?.taken, conversations: conversations.sort(newestFirst) }
   }
-  await refresh()
+  // One short lock for the writers of one conversation, in any process. Nothing under it reads another one.
+  async function write(chatId, change, options) {
+    await mkdir(folder, { recursive: true, mode: 0o700 })
+    if (!await privateDirectory(directory) || !await privateDirectory(folder)) throw new Error('No conversation directory')
+    await controlTransaction(fileOf(chatId), change, options)
+  }
+  // The index has no lock, so that making it again never holds up a turn. Where two writers meet, the entry
+  // or the `taken` that one of them loses is only read again: the turns are in their files.
+  async function saveIndex(taken) {
+    try {
+      const index = await readIndex()
+      await atomicJSON(indexFile, { version: 1, taken: taken ?? index.taken, conversations: index.conversations })
+    } catch { /* The files hold everything. */ }
+  }
+  // Adds what the file of an earlier version holds and this store does not, by turn id. Its size and
+  // time tell whether that version wrote since. What cannot be read or written is tried at the next opening.
+  // A conversation cleared here stays away whole: a turn may have been on its way into that file at the time.
+  async function takeOver() {
+    const info = await lstat(legacy).catch(() => {})
+    if (!info) return
+    const { taken } = await readIndex()
+    if (taken?.size === info.size && taken.mtimeMs === info.mtimeMs) return
+    const chats = await readLegacy(legacy)
+    for (const chat of chats) {
+      await write(chat.id, async () => {
+        let prior
+        try {
+          if (await readPrivate(clearedOf(chat.id)) !== undefined) return
+          prior = await readTurns(fileOf(chat.id))
+        } catch { return }
+        const known = new Set(prior.turns.map(turn => turn.id))
+        const turns = chat.turns.filter(turn => !known.has(turn.id))
+          .map(({ id, provider, request, answer, command }) => ({ id, provider, request, answer, ...(command ? { command: true } : {}) }))
+        if (!turns.length) return
+        if (!prior.turns.length) turns[0].title = chat.title
+        turns.at(-1).at = new Date(chat.at).toISOString()
+        await writeTurns(fileOf(chat.id), prior, turns)
+      })
+    }
+    await saveIndex({ size: info.size, mtimeMs: info.mtimeMs })
+  }
+
+  // What was read last, for a store that cannot be read or written: the entries and the turns of this conversation.
+  let entries = [], own = [], unreadable = false
+  // Changes of this conversation that could not be saved yet, oldest first. The next change tries them again.
+  const unsaved = []
+  if (!blocked) {
+    await takeOver().catch(() => {})
+    try { entries = (await readIndex()).conversations } catch { unreadable = true }
+  }
+  async function refresh() {
+    if (blocked || unsaved.length) return
+    try {
+      const index = await readIndex(), { turns } = await readTurns(fileOf(id))
+      if (unsaved.length) return
+      entries = index.conversations
+      own = turns
+      unreadable = false
+    } catch { unreadable = true }
+  }
+  const unavailable = () => blocked || unreadable || unsaved.length > 0
+  const listed = () => !unavailable() ? entries
+    : [...(own.length ? [summary(id, own, CONVERSATION_LIMITS)] : []), ...entries.filter(entry => entry.id !== id)].sort(newestFirst)
   const runsFile = path.join(directory, key + '.runs.json')
   let waiting = []
   // Read a chat's run, or keep it: a run replaces it and null forgets it.
   async function runs(chatId, run) {
-    if (!unavailable) {
+    if (!blocked) {
       try {
         if (run === undefined) waiting = await readRuns(runsFile)
         else {
@@ -121,7 +261,7 @@ export async function openConversation(root, requested) {
           await controlTransaction(runsFile, async () => {
             // A damaged run file only forgets locks. Replace it.
             const others = (await readRuns(runsFile).catch(() => [])).filter(item => item.chat !== chatId)
-            waiting = [...(run ? [{ chat: chatId, tag: run.tag, works: run.works }] : []), ...others].slice(0, 40)
+            waiting = [...(run ? [{ chat: chatId, tag: run.tag, works: run.works }] : []), ...others]
             await atomicJSON(runsFile, { version: 1, runs: waiting })
           })
           return
@@ -132,65 +272,107 @@ export async function openConversation(root, requested) {
     const found = waiting.find(item => item.chat === chatId)
     return found ? { tag: found.tag, works: found.works } : null
   }
-  // An expired or foreign id always opens a blank session, never another chat. A chat whose first
-  // answer never arrived is not saved, but keeps its id while its run is remembered.
-  const id = (requested === undefined ? chats[0] : chats.find(item => item.id === requested))?.id ??
-    (typeof requested === 'string' && await runs(requested) ? requested : randomUUID())
-  const current = () => chats.find(item => item.id === id)
+  // Without `keepId` an expired or foreign id opens a blank session under a new one, never another chat. A chat with no saved
+  // turn is not in the store, but keeps its id while its run is remembered.
+  const id = (requested === undefined ? entries.find(entry => entry.replies && entry.provider !== RETIRED) : entries.find(entry => entry.id === requested))?.id ??
+    (typeof requested === 'string' && (keepId && uuid.test(requested) || await runs(requested)) ? requested : randomUUID())
+  await refresh()
+  // `change` gets the turns of this conversation and answers the turn to add, null to clear them or
+  // undefined for nothing. What cannot be saved continues in memory.
   async function update(change) {
-    // Read and replace under one short lock so the TUI and editor cannot
-    // overwrite one another. Preserve unreadable files and continue in memory.
-    if (!unavailable) {
-      let changed
+    if (!blocked) {
+      unsaved.push(change)
       try {
-        await mkdir(directory, { recursive: true, mode: 0o700 })
-        await controlTransaction(file, async () => {
-          changed = change(await read(file))
-          await atomicJSON(file, { version: STORE, chats: changed })
-        })
-        chats = changed
-        return
-      } catch { unavailable = true }
+        await write(id, async () => {
+          while (unsaved.length) {
+            const prior = await readTurns(fileOf(id))
+            const turn = unsaved[0](prior.turns)
+            if (turn) await writeTurns(fileOf(id), prior, [turn])
+            else if (turn === null) await erase()
+            unsaved.shift()
+          }
+        }, { wait: WRITE_WAIT_MS })
+        await saveIndex()
+      } catch { /* Judged by what is still unsaved. */ }
+      if (!unsaved.includes(change)) return refresh()
     }
-    chats = change(chats)
+    const turn = change(own)
+    if (turn !== undefined) own = turn ? [...own, turn] : []
+  }
+  // The file of an earlier version stays as it is, so remember that this conversation must not come back from it.
+  async function erase() {
+    if (await lstat(legacy).catch(error => error.code !== 'ENOENT')) await atomicJSON(clearedOf(id), { at: new Date().toISOString() })
+    await rm(fileOf(id), { force: true })
   }
   async function append({ user, answer, provider, error, history }) {
     // history comes only from a successful model response. Never reconstruct
     // it from the rendered answer, which can also contain a local preview.
     const saved = stored(history)
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
-        clean(user) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.answer)) return
-    const turn = { id: history.id, provider, request: clipped(saved.request, 12000), answer: clipped(history.answer, 12000), ...(saved.command ? { command: true } : {}) }
-    await update(items => {
-      const prior = items.find(item => item.id === id)
-      if (prior?.turns.some(entry => entry.id === turn.id)) return items
+        typedText(clean(user)) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
+    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}) }
+    await update(turns => {
+      const last = answered(turns).at(-1)?.id
+      if (turns.some(entry => entry.id === turn.id)) return
       // Never resurrect a cleared chat. If two clients replied concurrently,
       // invalidate the second writer's native cache on the following request.
-      if (history.previous && !prior) return items
-      if (history.previous !== prior?.turns.at(-1).id) turn.id = randomUUID()
-      const turns = [...(prior?.turns ?? []), turn].slice(-80)
-      while (bytes(turns) > 192 * 1024) turns.shift()
-      const title = prior?.title ?? clipped(shown(turn).replace(/\s+/gu, ' '), 80)
-      const chat = { id, title, at: new Date().toISOString(), turns }
-      return [chat, ...items.filter(item => item.id !== id)].slice(0, 40)
+      if (history.previous && !last) return
+      return history.previous !== last ? { ...turn, id: randomUUID() } : turn
     })
+  }
+  // Keeps the owner's message of a turn without a whole answer. `at` is when the turn began: the same
+  // turn reported twice is kept once. The caller passes only a message that was accepted for sending.
+  async function appendEnded({ request, at = new Date().toISOString(), ended }) {
+    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended })
+    if (!ENDED.includes(ended) || !validLine(turn)) return
+    await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
   async function snapshot() {
     await refresh()
     return {
       conversation: id,
-      conversations: chats.map(({ id, title, at, turns }) => ({ id, title, at, provider: turns.at(-1).provider, count: turns.length })),
-      messages: (current()?.turns ?? []).flatMap(turn => [
+      conversations: listed().filter(entry => entry.replies).slice(0, limits.conversations)
+        .map(({ id, title, at, provider, replies }) => ({ id, title, at, provider, count: replies })),
+      messages: recent(replied(own), limits).flatMap(turn => [
         { who: 'user', text: shown(turn) }, { who: turn.provider, text: turn.answer },
       ]),
-      ...(unavailable ? { historyUnavailable: true } : {}),
+      ...(unavailable() ? { historyUnavailable: true } : {}),
+    }
+  }
+  // Every conversation of the folder, newest first. `next` is the `before` of the following page, or null.
+  async function list({ limit = limits.listPage, before } = {}) {
+    await refresh()
+    const rest = before === undefined ? listed() : listed().filter(entry => cursor(entry) < before)
+    const page = rest.slice(0, limit)
+    return {
+      conversations: page.map(({ id, title, at, provider, count }) => ({ id, title, at, provider, count })),
+      next: rest.length > page.length && page.length ? cursor(page.at(-1)) : null,
+    }
+  }
+  // One page of whole turns, the newest page first and oldest first within it. Null for a conversation
+  // the store does not have. A turn has `provider` and `answer`, or `ended`.
+  async function read(wanted, { limit = limits.readPage, before } = {}) {
+    if (typeof wanted !== 'string' || !uuid.test(wanted)) return null
+    let turns
+    if (wanted === id) {
+      await refresh()
+      turns = own
+    } else turns = blocked ? [] : (await readTurns(fileOf(wanted)).catch(() => ({ turns: [] }))).turns
+    if (!turns.length) return null
+    const end = before === undefined ? turns.length : Math.max(0, turns.findIndex(turn => turn.id === before))
+    const start = Math.max(0, end - limit)
+    return {
+      turns: turns.slice(start, end).map(turn => ({
+        id: turn.id, ...(turn.at ? { at: turn.at } : {}), request: shown(turn),
+        ...(turn.ended ? { ended: turn.ended } : { provider: turn.provider, answer: turn.answer }),
+      })),
+      next: start > 0 ? turns[start].id : null,
     }
   }
   async function context(workspace) {
     if (await projectKey(workspace) !== key) throw new SkillPackageError('The project changed. Reopen chat in this project.')
     await refresh()
-    const turns = current()?.turns ?? []
-    return { last: turns.at(-1)?.id, history: recentHistory(turns) }
+    return { last: answered(own).at(-1)?.id, history: recentHistory(recent(answered(own), limits)) }
   }
-  return { id, append, snapshot, context, runs, clear: () => update(items => items.filter(item => item.id !== id)) }
+  return { id, append, appendEnded, snapshot, list, read, context, runs, clear: () => update(() => null) }
 }

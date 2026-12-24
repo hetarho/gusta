@@ -13,9 +13,15 @@ import {
   applyHostStep, readExternal, readExternalCode, readExternalHost, readHostEvent,
   type External, type ExternalActions, type ExternalHost,
 } from '../api/external';
+import {
+  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, pastPath,
+  readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
+  type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
+} from '../api/conversations';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
+import { createProgressReads } from '../features/progress/reads';
 import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
@@ -33,10 +39,16 @@ import {
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 import { OUTBOX, frameText, matches, reconcile, returnDraft, type Outgoing } from './outbox';
+import {
+  CONVERSATION_READ_KEY, isUnread, markConversationRead, parseConversationMarks, type ConversationMarks,
+} from './conversation-read';
+import { conversationRoom, emptyRecord, placeTabs, recordOf, shownKey, tabToShow, withList, type Place } from './places';
 import { NOTICE_READ_KEY, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
+  /** The conversation a link leads to. It is opened and not kept with the view. */
+  conversation?: string;
   screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
   /** Of an owner's screen. `id` is a room's. */
   screenId?: string;
@@ -52,7 +64,17 @@ export type OwnerScreen = { id: string; title: string; definition: unknown };
 export type PressKey = string;
 export type Addition = { name: string; purpose: string; off: boolean };
 
+/** How much of a conversation this page has read from the server. */
+export type HistoryState = {
+  page: 'loading' | 'ready' | 'failed';
+  earlier: 'none' | 'more' | 'loading' | 'failed';
+};
+/** The list of every conversation of a place, as far as it was read. */
+export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' };
+
 export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
+// A key names one conversation: `<stream>/<conversation id>`, or the stream alone with a server that has one
+// conversation per place. `shownKey` gives the one that is shown.
 export type State = {
   /** 'external': the code and waiting screens of the external page. */
   phase: 'loading' | 'unavailable' | 'pair' | 'external' | 'home';
@@ -63,6 +85,16 @@ export type State = {
   rooms: Room[];
   view: View | null;
   latestNotice: string;
+  /** By stream, once the lobby or a room was entered. Empty with a server that has one conversation per place. */
+  places: Record<string, Place>;
+  /** By key, from the first showing on. */
+  histories: Record<string, HistoryState>;
+  /** By stream, once the list of past conversations was asked for. */
+  past: Record<string, PastList>;
+  conversationMarks: ConversationMarks | null;
+  /** By stream, the tab that was not opened or closed, and why. `true` when the server gave no reason. */
+  tabErrors: Record<string, { id: string; reason: true | string }>;
+  /** By key, as every record below but the lists of rooms, projects and streams. */
   drafts: Record<string, string>;
   unread: Record<string, boolean>;
   pairError: PairResult | null;
@@ -71,25 +103,23 @@ export type State = {
   sendError: boolean | string;
   messageErrors: Record<string, boolean | string>;
   outbox: Record<string, Outgoing[]>;
-  /** By stream, the presses that wait for their frame. They show their effect at once (HYPER-35). */
+  /** By key, the presses that wait for their frame. They show their effect at once (HYPER-35). */
   pressed: Record<string, PressKey[]>;
-  /** By stream, why a press was taken back. `true` when the server gave no reason. */
+  /** By key, why a press was taken back. `true` when the server gave no reason. */
   pressErrors: Record<string, Record<PressKey, true | string>>;
   conversations: Record<string, Conversation>;
-  /** By stream, the queue id of a new conversation that shows as empty before the server's frames empty it. */
-  fresh: Record<string, number>;
   /** By stream, why a new conversation was taken back. `true` when the server gave no reason. */
   conversationErrors: Record<string, true | string>;
   notices: Notice[];
   unreadNotices: Notice[];
   attachments: Record<string, Attachment[]>;
-  /** Images of a stream that are still being fitted. */
+  /** Images of a conversation that are still being fitted. */
   preparing: Record<string, number>;
   imageIssues: Record<string, ImageIssue | undefined>;
   sheet: Sheet | null;
-  /** By stream. Only the shown room's is on the screen; a refused run's waits for its room. */
+  /** By key. Only the shown conversation's is on the screen; a refused run's waits for its room. */
   yammy: Record<string, YammySheet>;
-  /** The orchestrator's model by stream, of the lobby and the rooms this page opened. */
+  /** The orchestrator's model by key, of the conversations this page showed. */
   modelChoices: Record<string, ModelChoice>;
   previews: Record<string, Preview[]>;
   previewErrors: Record<string, boolean>;
@@ -200,14 +230,23 @@ export function isWorking(conversation?: Conversation, room?: Room) {
   return Boolean(conversation?.active || conversation?.run || room?.state === 'working' || room?.state === 'locked');
 }
 
-/** A new conversation on its way shows as an empty one, while the frames go on into the real one (HYPER-35). */
-export function shownConversation({ conversations, fresh }: Pick<State, 'conversations' | 'fresh'>, stream: string) {
-  const real = conversations[stream];
-  if (fresh[stream] === undefined) return real;
-  // Voice mode reads the answer of a turn it has not seen: the count stays.
-  const { images, canWait, finished, reply } = real ?? {};
-  return { ...emptyConversation, images, canWait, finished, reply };
-}
+/** The conversation that is shown in a place, or the one a key names. */
+export const shownConversation = (state: Pick<State, 'conversations' | 'places'>, stream: string): Conversation | undefined =>
+  state.conversations[shownKey(state, stream)];
+
+/** Whether a conversation has a result that was not shown on this device. */
+export const isUnreadConversation = ({ conversationMarks }: Pick<State, 'conversationMarks'>, record: ConversationRecord) =>
+  isUnread(conversationMarks, record);
+
+/** The past list, the one used last first. */
+export const pastConversations = ({ places, past }: Pick<State, 'places' | 'past'>, stream: string) =>
+  (past[stream]?.ids ?? []).flatMap((id) => places[stream]?.records[id] ?? [])
+    .sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
+
+/** Whether a closed conversation of the place needs an answer or has an unread result. */
+export const pastNeedsOwner = (state: Pick<State, 'places' | 'conversationMarks'>, stream: string) =>
+  Object.values(state.places[stream]?.records ?? {})
+    .some((record) => !record.open && (record.state === 'question' || isUnreadConversation(state, record)));
 
 const without = <T,>(record: Record<string, T>, key: string) =>
   Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
@@ -270,6 +309,7 @@ function answersPress(frame: ChatFrame, key: PressKey) {
 
 const framePath = (stream: string) => stream === lobbyStream ? routes.lobbyFrame.path
   : routes.roomFrame.path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
+const shownStorageKey = (stream: string) => `hyper:shown:${stream}`;
 
 export function orderRooms(rooms: Room[], unread: State['unread']) {
   const rank = ({ id, state }: Room) => {
@@ -293,8 +333,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let cliLanguage: Language = 'en';
   let state: State = {
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
-    latestNotice: '', drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
-    pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
+    latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
+    pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
     modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -312,17 +352,31 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const statusRequests = new Map<string, symbol>();
   let roomRefresh: { generation: number; pending: boolean; reconnected: boolean } | undefined;
   let ownerRefresh: { generation: number; pending: boolean } | undefined;
-  // Streams this page opened, and the language each engine was last told (undefined = not sure).
+  // The server has one conversation per place and names none: a stream is the key of its conversation.
+  let single = true;
+  let temporaries = 0;
+  // By stream, the read of its tabs that is on its way.
+  const tabLoads = new Map<string, { pending: boolean }>();
+  /** What was read of a conversation. `last`: the event it is shown up to. `buffer`: the events since a page was asked for. */
+  type Loaded = { turns: Turn[]; next: string | null; last: number; ready: boolean; stale: boolean; buffer?: FrameEvent[] };
+  const pages = new Map<string, Loaded>();
+  /** The request of a new conversation. `back` is the one shown before it. */
+  type Creation = { back?: string; request?: symbol; retry?: ReturnType<typeof setTimeout>; done: Promise<boolean>; resolve: (started: boolean) => void };
+  const creations = new Map<string, Creation>();
+  // The key of a temporary conversation → the one its draft and messages went to.
+  const moved = new Map<string, string>();
+  const retries = new Set<ReturnType<typeof setTimeout>>();
+  // Keys this page opened, and the language each engine was last told (undefined = not sure).
   const opened = new Set<string>();
   const told = new Map<string, Language | undefined>();
-  // Streams whose engine may still hold the images of an unfinished send.
+  // Keys whose engine may still hold the images of an unfinished send.
   const staged = new Set<string>();
   let nextMessage = 0;
   type Delivery = { resolve: (posted: boolean) => void; view: View };
   const deliveries = new Map<number, Delivery>();
   const posting = new Map<string, number>();
   const settlement = new Map<string, ReturnType<typeof setTimeout>>();
-  // By stream, the last message the server took before a frame told what became of it.
+  // By key, the last message the server took before a frame told what became of it.
   const unheard = new Map<string, Outgoing>();
   // Commands a notice came for while they were on their way.
   const noticed = new Set<number>();
@@ -359,13 +413,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   });
 
   // An external session has no model control and asks for none of its routes (HYPER-32).
-  function loadModel(stream: string) {
-    if (state.phase === 'home' && !state.external) void models.load(stream);
+  function loadModel(key: string) {
+    if (state.phase === 'home' && !state.external) void models.load(key);
   }
 
-  function chooseModel(stream: string, tool: string, model: string | null) {
+  function chooseModel(key: string, tool: string | null, model?: string | null) {
     if (state.phase !== 'home' || state.external || state.dev || state.connection !== 'online') return;
-    void models.choose(stream, tool, model);
+    void models.choose(key, tool, model);
   }
 
   // An external session writes nothing on the device (HYPER-31). Before the session answer nothing writes.
@@ -388,6 +442,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function set(patch: Partial<State>) {
     state = { ...state, ...patch };
     for (const listener of listeners) listener();
+  }
+
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
   }
 
   function seenId(stream: string) {
@@ -473,11 +532,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     resetOutbox();
     results.clear();
     noticeMarks = null;
+    single = true;
+    forgetConversations();
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
-      drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, fresh: {}, conversationErrors: {}, notices: [], unreadNotices: [],
+      places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -497,18 +558,17 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
     if (event.kind === 'owner') void loadOwner();
     // Nor this one.
-    if ((event.kind as string) === 'model') models.changed(event.stream);
+    if ((event.kind as string) === 'model') {
+      const { stream, conversation } = event;
+      models.changed(conversation ? conversationKey(stream, conversation) : stream);
+    }
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
+    if (event.kind === 'conversations') onConversation(event.stream, event.data);
     if (event.kind === 'frame' && event.data) {
-      const { stream, data } = event;
-      const conversation = reduceConversation(state.conversations[stream] ?? emptyConversation, data, Date.parse(event.at ?? '') || Date.now());
-      receiveMessage(stream, data, conversation);
-      forgetPresses(stream, (key) => answersPress(data, key));
-      // A new engine speaks the CLI's language again.
-      if (data.type === 'ready') told.delete(stream);
-      if (state.sheet?.stream === stream) onSheetFrame(data, conversation);
-      onYammyFrame(stream, data);
+      if (single) takeFrame(event.stream, event, true);
+      // One of an earlier version names none. It is older than every page.
+      else if (event.conversation) onConversationFrame(conversationKey(event.stream, event.conversation), event);
     }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
       addNotices([event]);
@@ -517,6 +577,39 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       results.set(stream, event.id);
       if (state.view?.stream === stream) markRead(stream);
       updateUnread();
+    }
+  }
+
+  // `shown`: it changes what is shown of the conversation. A page that was read holds the earlier ones.
+  function takeFrame(key: string, { data, at }: Pick<FrameEvent, 'data' | 'at'>, shown: boolean) {
+    const before = state.conversations[key] ?? emptyConversation;
+    const conversation = shown ? reduceConversation(before, data, Date.parse(at ?? '') || Date.now()) : before;
+    receiveMessage(key, data, conversation);
+    forgetPresses(key, (press) => answersPress(data, press));
+    // A new engine speaks the CLI's language again.
+    if (data.type === 'ready') told.delete(key);
+    if (state.sheet?.stream === key) onSheetFrame(data, conversation);
+    onYammyFrame(key, data);
+  }
+
+  function onConversationFrame(key: string, event: FrameEvent) {
+    const page = pages.get(key);
+    if (page?.buffer) page.buffer.push(event);
+    else if (page) showFrame(key, page, event);
+  }
+
+  function showFrame(key: string, page: Loaded, event: FrameEvent) {
+    const { id, data } = event;
+    const newer = id > page.last;
+    page.last = Math.max(page.last, id);
+    // An engine that opens tells the saved history. The page has it, and more.
+    const known = data.type === 'history' && data.messages.length > 0;
+    takeFrame(key, event, newer && !known);
+    if (!newer) return;
+    if (data.type === 'ready') opened.add(key);
+    if (data.type === 'history' && !data.messages.length && !state.conversations[key]?.messages.length) {
+      Object.assign(page, { turns: [], next: null });
+      set({ histories: { ...state.histories, [key]: { page: 'ready', earlier: 'none' } } });
     }
   }
 
@@ -571,6 +664,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     return {};
   }
+
+  const progress = createProgressReads(transport, () => {
+    const current = generation;
+    return () => { if (current === generation) unpair(); };
+  });
 
   // Journal events may predate the current room snapshot after a restart.
   async function refreshRooms(reconnected = false) {
@@ -654,12 +752,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           statusRequests.clear();
           // No press stays in progress: the conversation the server sends after reconnecting decides.
           set({ pressed: {} });
+          for (const creation of creations.values()) creation.request = undefined;
           for (const [stream, id] of posting) {
             cancelSettlement(stream);
             const entry = state.outbox[stream]?.find((message) => message.id === id);
             // Its frame came before the answer, which may never come now.
             if (!entry) confirmMessage(stream, id);
-            else if (entry.origin === 'conversation' && state.fresh[stream] !== id) confirmConversation(stream, id);
             // Also one whose photos were still on their way: that request may never end either.
             else changeMessage(stream, id, 'unsure');
           }
@@ -675,12 +773,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
             }
           }
           void refreshRooms(true);
+          refreshConversations();
           void loadOwner();
           // The server can have restarted as another version, and an upgrade can have ended meanwhile.
           void loadVersion();
           void loadUpgrade();
           if (state.view?.id) void loadRights(state.view.id);
-          if (state.view && !state.view.screen) loadModel(state.view.stream);
+          if (state.view && !state.view.screen) loadModel(shownKey(state, state.view.stream));
         }
       }
     });
@@ -689,9 +788,18 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function loadHome(current: number) {
     try {
-      const response = await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path);
+      const rooms = roomList(await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path));
       if (current !== generation) return;
-      set({ phase: 'home', rooms: roomList(response), connection: 'connecting' });
+      const list = await findConversations(rooms);
+      if (current !== generation) return;
+      single = list === 'single';
+      forgetConversations();
+      set({ phase: 'home', rooms, connection: 'connecting', places: {}, histories: {}, past: {} });
+      if (!single) {
+        readConversationMarks();
+        // An external session without the lobby has no list of it.
+        if (list !== 'single' && list) enter(lobbyStream, list);
+      }
       void loadNotices();
       subscribeEvents();
       if (state.external) {
@@ -810,21 +918,23 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function refreshRunStatus() {
     const view = state.view;
-    if (state.dev || !view?.id || state.connection !== 'online' || statusRequests.has(view.stream)) return;
-    const room = state.rooms.find(({ id }) => id === view.id);
-    const conversation = state.conversations[view.stream];
+    if (state.dev || !view?.id || state.connection !== 'online') return;
+    const key = shownKey(state, view.stream);
+    if (statusRequests.has(key)) return;
+    const room = roomOf(key);
+    const conversation = state.conversations[key];
     if (!room || (!conversation?.run && !(conversation?.active && room.state === 'idle'))) return;
     const current = generation;
     const request = Symbol();
-    statusRequests.set(view.stream, request);
+    statusRequests.set(key, request);
     try {
-      await transport.post(framePath(view.stream), { type: 'runStatus' });
+      await postTo(key, { type: 'runStatus' });
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
-      else if (statusRequests.get(view.stream) === request && state.view === view) set({ sendError: true });
+      else if (statusRequests.get(key) === request && state.view === view) set({ sendError: true });
     } finally {
-      if (statusRequests.get(view.stream) === request) statusRequests.delete(view.stream);
+      if (statusRequests.get(key) === request) statusRequests.delete(key);
     }
   }
 
@@ -833,7 +943,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (state.phase !== 'home' || state.dev) return false;
     const current = generation;
     try {
-      await transport.post(framePath(stream), frame);
+      const temporary = creationOf(stream);
+      if (temporary && !await temporary) return false;
+      if (current !== generation) return false;
+      await postTo(realKey(stream), frame);
       return current === generation;
     } catch (error) {
       if (current === generation && error instanceof HttpError && error.status === 401) unpair();
@@ -849,6 +962,623 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   const canPost = () => state.phase === 'home' && !state.dev && state.connection === 'online';
+
+  // The conversations of the lobby and of each room (HYPER-39).
+
+  const isRead = (key: string) => single || Boolean(pages.get(key)?.ready);
+  const isViewed = (key: string) => {
+    const { view } = state;
+    return Boolean(view && !view.screen && shownKey(state, view.stream) === key);
+  };
+  const roomOf = (key: string) => {
+    const { stream } = splitKey(key);
+    return conversationRoom(state, state.rooms.find(({ id }) => roomStream(id) === stream), key);
+  };
+  const realKey = (key: string) => moved.get(key) ?? key;
+
+  function keyOf(stream: string) {
+    const key = realKey(stream);
+    if (single || state.phase !== 'home' || splitKey(key).id !== undefined) return key;
+    enter(key);
+    return shownKey(state, key);
+  }
+  const inConversation = (view: View): View => ({ ...view, stream: keyOf(view.stream) });
+
+  function postTo(key: string, frame: InputFrame) {
+    const { stream, id } = splitKey(key);
+    return transport.post(framePath(stream), id === undefined ? frame : { ...frame, conversation: id });
+  }
+
+  // Asked again later, while the page waits for it.
+  function later(run: () => void) {
+    const timer = setTimeout(() => {
+      retries.delete(timer);
+      run();
+    }, OUTBOX.settleMs);
+    retries.add(timer);
+  }
+
+  function forgetConversations() {
+    for (const timer of retries) clearTimeout(timer);
+    for (const { retry, resolve } of creations.values()) {
+      clearTimeout(retry);
+      resolve(false);
+    }
+    for (const collection of [retries, creations, tabLoads, pages, moved]) collection.clear();
+  }
+
+  function readConversationMarks() {
+    if (state.external) return;
+    try {
+      set({ conversationMarks: parseConversationMarks(storage?.getItem(CONVERSATION_READ_KEY)) });
+    } catch { /* Storage may be unavailable. */ }
+  }
+
+  function setMarks(conversationMarks: ConversationMarks) {
+    set({ conversationMarks });
+    keep(CONVERSATION_READ_KEY, JSON.stringify(conversationMarks));
+  }
+
+  // What is on the screen is read.
+  function markShown(stream: string) {
+    const key = shownKey(state, stream);
+    const record = recordOf(state, key);
+    if (!record || !state.conversationMarks || !isViewed(key)) return;
+    const marks = markConversationRead(state.conversationMarks, record);
+    if (marks !== state.conversationMarks) setMarks(marks);
+  }
+
+  function changePlace(stream: string, change: (place: Place) => Partial<Place>) {
+    const place = state.places[stream];
+    if (place) set({ places: { ...state.places, [stream]: { ...place, ...change(place) } } });
+  }
+
+  function keepRecord(stream: string, record: ConversationRecord) {
+    changePlace(stream, ({ records }) => ({ records: { ...records, [record.id]: record } }));
+    markShown(stream);
+  }
+
+  // The lobby's list says which kind of server this is. Without the lobby in reach a room's list does.
+  // Undefined: it has the routes, and there is no list yet.
+  async function findConversations(rooms: Room[]): Promise<ConversationList | 'single' | undefined> {
+    const lobby = !state.external || state.external.lobby;
+    const place = lobby ? lobbyStream : rooms[0] && roomStream(rooms[0].id);
+    if (!place) return undefined;
+    try {
+      const list = readConversationList(await transport.get(openTabsPath(place)));
+      return list ? lobby ? list : undefined : 'single';
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) throw error;
+      return error instanceof HttpError && error.status === 404 ? 'single' : undefined;
+    }
+  }
+
+  // A temporary conversation takes the draft and the messages until the server's tabs are known.
+  function enter(stream: string, list?: ConversationList) {
+    if (state.places[stream]) return;
+    const id = temporaryId(++temporaries);
+    set({ places: { ...state.places, [stream]: {
+      listed: false, records: { [id]: emptyRecord(id, new Date(clock()).toISOString()) }, order: [], last: null,
+      opening: [], closing: [], temporary: id, shown: id,
+    } } });
+    if (list) takeList(stream, list);
+    else void loadTabs(stream);
+  }
+
+  // After a past conversation was read here, entering the place shows a tab again.
+  function backToTab(stream: string) {
+    const place = state.places[stream];
+    if (!place?.listed || placeTabs(place).some(({ id }) => id === place.shown)) return;
+    const id = tabToShow(place, savedTab(stream));
+    if (id) changePlace(stream, () => ({ shown: id }));
+  }
+
+  function savedTab(stream: string) {
+    if (state.external) return null;
+    try { return storage?.getItem(shownStorageKey(stream)) ?? null; } catch { return null; }
+  }
+
+  // Events that arrive during a read share one more read: the last word is the server's.
+  async function loadTabs(stream: string) {
+    const running = tabLoads.get(stream);
+    if (running) {
+      running.pending = true;
+      return;
+    }
+    const current = generation;
+    const load = { pending: false };
+    tabLoads.set(stream, load);
+    try {
+      do {
+        load.pending = false;
+        const list = readConversationList(await transport.get(openTabsPath(stream)));
+        if (current !== generation || tabLoads.get(stream) !== load) return;
+        if (!load.pending && list) takeList(stream, list);
+      } while (load.pending);
+    } catch (error) {
+      if (current !== generation || tabLoads.get(stream) !== load) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else if (!state.places[stream]?.listed) later(() => { if (!state.places[stream]?.listed) void loadTabs(stream); });
+    } finally {
+      if (tabLoads.get(stream) === load) tabLoads.delete(stream);
+    }
+  }
+
+  function takeList(stream: string, list: ConversationList) {
+    changePlace(stream, (place) => withList(place, list));
+    settleTemporary(stream);
+    present(stream);
+  }
+
+  // A temporary conversation that was not asked of the server gives way to a tab.
+  function settleTemporary(stream: string) {
+    const place = state.places[stream];
+    if (!place?.temporary || creations.has(stream)) return;
+    const { temporary } = place;
+    const id = tabToShow({ ...place, temporary: undefined }, savedTab(stream));
+    if (id) replaceTemporary(stream, id);
+    else if (state.outbox[conversationKey(stream, temporary)]?.length) void create(stream);
+  }
+
+  function replaceTemporary(stream: string, id: string) {
+    const { temporary } = state.places[stream] ?? {};
+    if (!temporary) return;
+    moveLocal(conversationKey(stream, temporary), conversationKey(stream, id));
+    changePlace(stream, ({ shown, records }) => ({
+      temporary: undefined, records: without(records, temporary), shown: shown === temporary ? id : shown,
+    }));
+  }
+
+  // The draft, its photos and the messages on their way go along. What the other one holds comes first.
+  function moveLocal(from: string, to: string) {
+    const one = <T,>(record: Record<string, T>, join: (kept: T | undefined, added: T) => T) =>
+      record[from] === undefined ? record : { ...without(record, from), [to]: join(record[to], record[from]) };
+    moved.set(from, to);
+    const queue = imageQueues.get(from), other = imageQueues.get(to);
+    imageQueues.delete(from);
+    if (queue) imageQueues.set(to, Promise.all([other, queue]).then(() => {}));
+    set({
+      drafts: one(state.drafts, (kept, added) => [kept, added].filter(Boolean).join('\n')),
+      attachments: one(state.attachments, (kept, added) => [...kept ?? [], ...added]),
+      preparing: one(state.preparing, (kept, added) => (kept ?? 0) + added),
+      imageIssues: one(state.imageIssues, (kept, added) => added ?? kept),
+      messageErrors: one(state.messageErrors, (kept, added) => added || kept || false),
+      outbox: one(state.outbox, (kept, added) => [...kept ?? [], ...added]),
+      yammy: one(state.yammy, (kept, added) => added ?? kept),
+      conversations: one(state.conversations, (kept, added) => kept ?? added),
+      ...(state.sheet?.stream === from ? { sheet: { ...state.sheet, stream: to } } : {}),
+    });
+  }
+
+  // Shows the shown conversation: its page is read, and its result counts as read.
+  function present(stream: string) {
+    const key = shownKey(state, stream);
+    const { id } = splitKey(key);
+    if (id === undefined || isTemporary(id)) return;
+    markShown(stream);
+    const page = pages.get(key);
+    if ((isViewed(key) || state.outbox[key]?.length) && (!page?.ready || page.stale)) void loadPage(key);
+  }
+
+  /** The key of a tab or of a past conversation. Showing one opens no session and no tab. */
+  function showConversation(stream: string, id: string) {
+    const place = state.places[stream];
+    if (!place?.records[id] || place.shown === id) return;
+    if (state.sheet) closeSheet();
+    changePlace(stream, () => ({ shown: id }));
+    if (!isTemporary(id) && placeTabs(place).some((record) => record.id === id)) keep(shownStorageKey(stream), id);
+    set({ sendError: false });
+    present(stream);
+    void refreshRunStatus();
+  }
+
+  function setHistory(key: string, change: Partial<HistoryState>) {
+    const { page = 'loading', earlier = 'none' } = state.histories[key] ?? {};
+    set({ histories: { ...state.histories, [key]: { page, earlier, ...change } } });
+  }
+
+  function flushPage(key: string, page: Loaded) {
+    const { buffer = [] } = page;
+    page.buffer = undefined;
+    for (const event of buffer) showFrame(key, page, event);
+  }
+
+  // The page shows messages that were taken while the connection was lost. The journal may no longer hold their frames.
+  function settleByPage(key: string, { turns, standing, frames }: ConversationPage, seen: number) {
+    const told = (data: ChatFrame) => receiveMessage(key, data, state.conversations[key] ?? emptyConversation);
+    for (const { id, data } of [...standing, ...frames]) {
+      if (id <= seen) continue;
+      const request = data.type === 'answer' && standing.some((event) => event.id === id) ? turns.at(-1)?.request : undefined;
+      if (request) told({ type: 'start', text: request });
+      told(data);
+    }
+  }
+
+  // The newest page. The events that arrive meanwhile wait, and those the page does not hold follow it.
+  async function loadPage(key: string) {
+    const { stream, id } = splitKey(key);
+    const before = pages.get(key);
+    if (single || !id || isTemporary(id) || before?.buffer) return;
+    const current = generation;
+    const buffer: FrameEvent[] = [];
+    const page: Loaded = { turns: [], next: null, last: 0, ready: false, ...before, stale: false, buffer };
+    pages.set(key, page);
+    if (!page.ready) setHistory(key, { page: 'loading' });
+    const latest = () => current === generation && page.buffer === buffer;
+    try {
+      const answer = readConversationPage(await transport.get(pagePath(stream, id)));
+      if (!latest()) return;
+      if (!answer) throw new Error('unreadable');
+      // Earlier pages that were read stay, when this one joins them.
+      const joint = Math.max(0, page.turns.findIndex((turn) => turn.id === answer.turns[0]?.id));
+      const turns = [...page.turns.slice(0, joint), ...answer.turns];
+      const seen = page.ready ? page.last : undefined;
+      const conversation = conversationOfPage(turns, answer, state.conversations[key], seen);
+      Object.assign(page, { turns, next: joint ? page.next : answer.next, last: Math.max(page.last, answer.at), ready: true });
+      set({ conversations: { ...state.conversations, [key]: conversation } });
+      setHistory(key, { page: 'ready', earlier: page.next ? 'more' : 'none' });
+      // A device without marks counts what is there as read.
+      if (!state.conversationMarks) setMarks({ before: answer.at, seen: {} });
+      keepRecord(stream, { ...answer.conversation, open: state.places[stream]?.records[id]?.open ?? answer.conversation.open });
+      if (seen !== undefined) settleByPage(key, answer, seen);
+      flushPage(key, page);
+      void postNextMessage(key);
+      if (isViewed(key)) void refreshRunStatus();
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) return unpair();
+      page.stale = true;
+      if (page.ready) return flushPage(key, page);
+      pages.delete(key);
+      setHistory(key, { page: 'failed' });
+      const [first] = state.outbox[key] ?? [];
+      if (error instanceof HttpError && first) failMessages(key, first, refusalText(error) || true);
+      later(() => { if (!pages.has(key) && (isViewed(key) || state.outbox[key]?.length)) void loadPage(key); });
+    }
+  }
+
+  /** One more page of the shown conversation, back to its first message. */
+  async function loadEarlier(stream: string) {
+    const key = keyOf(stream);
+    const { stream: place, id } = splitKey(key);
+    const page = pages.get(key);
+    if (!id || !page?.ready || !page.next || state.histories[key]?.earlier === 'loading') return;
+    const current = generation;
+    const { next } = page;
+    setHistory(key, { earlier: 'loading' });
+    try {
+      const answer = readConversationPage(await transport.get(pagePath(place, id, next)));
+      if (current !== generation) return;
+      if (!answer) throw new Error('unreadable');
+      const now = pages.get(key);
+      const conversation = state.conversations[key];
+      // The conversation was cleared, or its newest page no longer joins this one.
+      if (!now || now.next !== next || !conversation) return setHistory(key, { earlier: now?.next ? 'more' : 'none' });
+      Object.assign(now, { turns: [...answer.turns, ...now.turns], next: answer.next });
+      set({ conversations: { ...state.conversations,
+        [key]: { ...conversation, messages: [...turnMessages(answer.turns), ...conversation.messages] } } });
+      setHistory(key, { earlier: answer.next ? 'more' : 'none' });
+    } catch (error) {
+      if (current !== generation) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else setHistory(key, { earlier: 'failed' });
+    }
+  }
+
+  /** The list of every conversation of a place from its start, or with `more` its next page. */
+  async function loadPast(stream: string, more = false) {
+    if (single || state.phase !== 'home') return;
+    enter(stream);
+    const before = state.past[stream];
+    if (before?.state === 'loading' || (more && !before?.next)) return;
+    const current = generation;
+    const kept = more ? before!.ids : [];
+    const setPast = (past: PastList) => set({ past: { ...state.past, [stream]: past } });
+    setPast({ ids: before?.ids ?? [], next: before?.next ?? null, state: 'loading' });
+    try {
+      const list = readConversationList(await transport.get(pastPath(stream, more ? before!.next : null)));
+      if (current !== generation) return;
+      if (!list) throw new Error('unreadable');
+      changePlace(stream, ({ records }) => ({
+        records: { ...records, ...Object.fromEntries(list.conversations.map((record) => [record.id, record])) },
+      }));
+      setPast({ ids: [...new Set([...kept, ...list.conversations.map(({ id }) => id)])], next: list.next, state: 'ready' });
+    } catch (error) {
+      if (current !== generation) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else setPast({ ...state.past[stream]!, state: 'failed' });
+    }
+  }
+
+  // The journal replays earlier states, so the server's list has the last word on its tabs.
+  function onConversation(stream: string, data: unknown) {
+    const place = state.places[stream];
+    const record = readConversationRecord(data);
+    if (!place || !record || (data as { removed?: unknown }).removed) return;
+    const tab = place.order.includes(record.id) || place.opening.includes(record.id);
+    if (!tab) keepRecord(stream, record);
+    const past = state.past[stream];
+    if (past && !past.ids.includes(record.id)) set({ past: { ...state.past, [stream]: { ...past, ids: [record.id, ...past.ids] } } });
+    if (tab || record.open) void loadTabs(stream);
+  }
+
+  // After a lost connection the server can have restarted, and its journal can have dropped events.
+  function refreshConversations() {
+    if (single) return;
+    // A request from before may never end.
+    tabLoads.clear();
+    for (const [key, page] of pages) {
+      page.stale = true;
+      if (page.ready) flushPage(key, page);
+      else {
+        page.buffer = undefined;
+        pages.delete(key);
+      }
+    }
+    set({
+      histories: Object.fromEntries(Object.entries(state.histories)
+        .map(([key, history]) => [key, history.earlier === 'loading' ? { ...history, earlier: 'failed' } : history])),
+      past: Object.fromEntries(Object.entries(state.past)
+        .map(([stream, past]) => [stream, past.state === 'loading' ? { ...past, state: 'failed' } : past])),
+    });
+    for (const stream of Object.keys(state.places)) {
+      void loadTabs(stream);
+      if (creations.has(stream)) void postCreation(stream);
+      const key = shownKey(state, stream);
+      if (isViewed(key) && !isTemporary(splitKey(key).id)) void loadPage(key);
+    }
+  }
+
+  function takenBack(stream: string, id: string, error: unknown) {
+    set({ tabErrors: { ...state.tabErrors, [stream]: { id, reason: error instanceof HttpError && refusalText(error) || true } } });
+    void loadTabs(stream);
+  }
+
+  // A message into a past conversation makes it a tab (HYPER-40).
+  function openByMessage(key: string) {
+    const { stream, id } = splitKey(key);
+    const place = state.places[stream];
+    if (!id || !place || placeTabs(place).some((record) => record.id === id)) return;
+    changePlace(stream, ({ opening }) => ({ opening: [...opening, id] }));
+    keep(shownStorageKey(stream), id);
+  }
+
+  /** Shows a conversation as a tab. Resolves to whether the server took it. */
+  async function openConversation(stream: string, id: string) {
+    if (single || !canPost()) return false;
+    const current = generation;
+    enter(stream);
+    const known = Boolean(state.places[stream]?.records[id]);
+    const before = state.places[stream]!.shown;
+    if (!known) keepRecord(stream, { ...emptyRecord(id, ''), open: false });
+    const isTab = placeTabs(state.places[stream]).some((record) => record.id === id);
+    if (!isTab) changePlace(stream, ({ opening }) => ({ opening: [...opening, id] }));
+    set({ tabErrors: without(state.tabErrors, stream) });
+    showConversation(stream, id);
+    if (isTab) return true;
+    try {
+      const record = readConversationRecord(await transport.post(setOpenPath(stream, id), { open: true }));
+      if (current !== generation) return false;
+      if (record) keepRecord(stream, record);
+      void loadTabs(stream);
+      return true;
+    } catch (error) {
+      if (current !== generation) return false;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else {
+        changePlace(stream, ({ opening }) => ({ opening: opening.filter((entry) => entry !== id) }));
+        // Only a link names a conversation this page does not know. One that is not there leaves the room as it was.
+        if (!known && error instanceof HttpError && error.status === 404) forgetUnknown(stream, id, before);
+        else takenBack(stream, id, error);
+      }
+      return false;
+    }
+  }
+
+  function forgetUnknown(stream: string, id: string, before: string) {
+    const place = state.places[stream]!;
+    if (place.shown === id) {
+      // The one shown before can have been a temporary one that the server's list has replaced since.
+      showConversation(stream, place.records[before] ? before : tabToShow(place, savedTab(stream)) ?? addTemporary(stream));
+    }
+    changePlace(stream, ({ records }) => ({ records: without(records, id) }));
+  }
+
+  // The latest link. An earlier one that still waits for the connection no longer counts.
+  let linked: symbol | undefined;
+
+  /** The conversation a notice or a notification names. It opens as a tab unless it is one. */
+  async function openLinked(stream: string, id: string) {
+    const link = linked = Symbol();
+    // The id can come from the address of the page.
+    if (single || isTemporary(id) || splitKey(conversationKey(stream, id)).id !== id) return;
+    enter(stream);
+    // An external session opens no tab (HYPER-32): it is shown only what it knows already, or what the past list names.
+    if (state.external && !state.places[stream]?.records[id]) {
+      await loadPast(stream);
+      if (linked !== link) return;
+    }
+    if (state.external || placeTabs(state.places[stream]).some((record) => record.id === id)) return showConversation(stream, id);
+    const current = generation;
+    // A client that a notification opened is not connected yet.
+    if (state.connection !== 'online') {
+      await new Promise<void>((resolve) => {
+        const stop = subscribe(() => {
+          if (current === generation && state.connection !== 'online') return;
+          stop();
+          resolve();
+        });
+      });
+    }
+    // The owner can have gone elsewhere meanwhile.
+    if (current !== generation || link !== linked || state.view?.stream !== stream) return;
+    await openConversation(stream, id);
+  }
+
+  function isEmpty(stream: string, { id, title, state: work, result }: ConversationRecord) {
+    const key = conversationKey(stream, id);
+    return !title && work === 'idle' && result === null && !state.outbox[key]?.length && !state.conversations[key]?.messages.length;
+  }
+
+  /** Takes a tab out of the line. It stops nothing (HYPER-39). */
+  async function closeConversation(stream: string, id: string) {
+    const place = state.places[stream];
+    const tabs = placeTabs(place);
+    const tab = tabs.find((record) => record.id === id);
+    if (!place || !tab || isTemporary(id) || !canPost()) return false;
+    // It is already the empty conversation that closing the last tab leaves.
+    if (tabs.length === 1 && isEmpty(stream, tab)) return true;
+    const current = generation;
+    const wasShown = place.shown === id;
+    changePlace(stream, ({ closing }) => ({ closing: [...closing, id] }));
+    set({ tabErrors: without(state.tabErrors, stream) });
+    if (wasShown) {
+      const next = placeTabs(state.places[stream]).at(-1)?.id ?? addTemporary(stream);
+      showConversation(stream, next);
+    }
+    const instead = state.places[stream]!.shown;
+    const ended = ({ closing }: Place) => closing.filter((entry) => entry !== id);
+    try {
+      const record = readConversationRecord(await transport.post(setOpenPath(stream, id), { open: false }));
+      if (current !== generation) return false;
+      changePlace(stream, (now) => ({ closing: ended(now), order: now.order.filter((entry) => entry !== id),
+        records: { ...now.records, [id]: record ?? { ...tab, open: false } } }));
+      void loadTabs(stream);
+      return true;
+    } catch (error) {
+      if (current !== generation) return false;
+      if (error instanceof HttpError && error.status === 401) {
+        unpair();
+        return false;
+      }
+      changePlace(stream, (now) => ({ closing: ended(now) }));
+      if (wasShown && state.places[stream]?.shown === instead) showConversation(stream, id);
+      settleTemporary(stream);
+      takenBack(stream, id, error);
+      return false;
+    }
+  }
+
+  function dismissTabError(stream: string) {
+    set({ tabErrors: without(state.tabErrors, stream) });
+  }
+
+  function addTemporary(stream: string) {
+    const existing = state.places[stream]?.temporary;
+    if (existing) return existing;
+    const id = temporaryId(++temporaries);
+    const { images, canWait } = shownConversation(state, stream) ?? {};
+    changePlace(stream, ({ records }) => ({
+      temporary: id, records: { ...records, [id]: emptyRecord(id, new Date(clock()).toISOString()) },
+    }));
+    set({ conversations: { ...state.conversations, [conversationKey(stream, id)]: { ...emptyConversation, images, canWait } } });
+    return id;
+  }
+
+  /** Shows an empty conversation at once. Resolves to whether the server has it. The others go on. */
+  async function newConversation(stream: string) {
+    if (!canPost()) return false;
+    set({ conversationErrors: without(state.conversationErrors, stream) });
+    if (single) return newSingleConversation(stream);
+    enter(stream);
+    const place = state.places[stream]!;
+    const empty = placeTabs(place).find((record) => isEmpty(stream, record))?.id;
+    const back = place.shown;
+    showConversation(stream, empty ?? addTemporary(stream));
+    if (empty && !isTemporary(empty)) return true;
+    return create(stream, back);
+  }
+
+  // The frames of the server empty the one conversation.
+  async function newSingleConversation(stream: string) {
+    const current = generation;
+    try {
+      await transport.post(newConversationPath(stream), {});
+      return current === generation;
+    } catch (error) {
+      if (current !== generation) return false;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else set({ conversationErrors: { ...state.conversationErrors, [stream]: error instanceof HttpError && refusalText(error) || true } });
+      return false;
+    }
+  }
+
+  // Undefined for a conversation the server has. Else it is asked for, and the promise tells whether it was made.
+  function creationOf(key: string): Promise<boolean> | undefined {
+    const { stream, id } = splitKey(realKey(key));
+    if (!isTemporary(id)) return undefined;
+    if (!state.places[stream]) return Promise.resolve(false);
+    if (creations.has(stream) || state.places[stream]?.listed) return create(stream);
+    return new Promise((resolve) => {
+      const stop = subscribe(() => {
+        if (state.phase === 'home' && state.places[stream] && !state.places[stream].listed) return;
+        stop();
+        // This is told while the list is being taken. Only after that is it known whether a tab stands in.
+        queueMicrotask(() => resolve(creationOf(key) ?? state.phase === 'home'));
+      });
+    });
+  }
+
+  function create(stream: string, back?: string) {
+    const running = creations.get(stream);
+    if (running) return running.done;
+    let resolve!: Creation['resolve'];
+    const done = new Promise<boolean>((settle) => { resolve = settle; });
+    creations.set(stream, { back, done, resolve });
+    void postCreation(stream);
+    return done;
+  }
+
+  // Asking twice is safe: the server answers the empty conversation that is open.
+  async function postCreation(stream: string) {
+    const creation = creations.get(stream);
+    if (!creation || creation.request || !canPost()) return;
+    const current = generation;
+    const request = creation.request = Symbol();
+    clearTimeout(creation.retry);
+    const waits = () => current === generation && creations.get(stream) === creation;
+    try {
+      const record = readConversationRecord(await transport.post(newConversationPath(stream), {}));
+      if (!waits()) return;
+      if (!record) return refuseCreation(stream, creation, true);
+      creations.delete(stream);
+      changePlace(stream, ({ order, records }) => ({
+        records: { ...records, [record.id]: record }, last: record.id,
+        order: order.includes(record.id) ? order : [...order, record.id],
+      }));
+      replaceTemporary(stream, record.id);
+      if (state.places[stream]?.shown === record.id) keep(shownStorageKey(stream), record.id);
+      creation.resolve(true);
+      void loadTabs(stream);
+      present(stream);
+      void postNextMessage(conversationKey(stream, record.id));
+    } catch (error) {
+      if (!waits()) return;
+      if (error instanceof HttpError && error.status === 401) return unpair();
+      if (error instanceof HttpError) return refuseCreation(stream, creation, refusalText(error) || true);
+      if (creation.request !== request) return;
+      creation.request = undefined;
+      creation.retry = setTimeout(() => void postCreation(stream), OUTBOX.settleMs);
+    }
+  }
+
+  // The conversation shown before comes back. What was typed or sent into the new one returns to its input box.
+  function refuseCreation(stream: string, creation: Creation, reason: true | string) {
+    creations.delete(stream);
+    const { temporary } = state.places[stream] ?? {};
+    if (temporary) {
+      const key = conversationKey(stream, temporary);
+      const [first] = state.outbox[key] ?? [];
+      // A message alone asked for the conversation: then the reason stands at the input box.
+      if (first) failMessages(key, first, creation.back ? false : reason);
+      const tabs = placeTabs(state.places[stream]).filter(({ id }) => id !== temporary);
+      const back = tabs.find(({ id }) => id === creation.back) ?? tabs.at(-1);
+      if (back) replaceTemporary(stream, back.id);
+    }
+    if (creation.back) set({ conversationErrors: { ...state.conversationErrors, [stream]: reason } });
+    creation.resolve(false);
+    present(stream);
+  }
 
   function forgetPresses(stream: string, ended: (key: PressKey) => boolean) {
     const keys = state.pressed[stream] ?? [];
@@ -868,7 +1598,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     forgetPresses(stream, (other) => other === key);
     set({ pressed: { ...state.pressed, [stream]: [...state.pressed[stream] ?? [], key] }, sendError: false });
     try {
-      await transport.post(framePath(stream), frame);
+      await postTo(stream, frame);
       return current === generation;
     } catch (error) {
       if (current !== generation) return false;
@@ -890,7 +1620,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const current = generation;
     set({ sending: true, sendError: false });
     try {
-      await transport.post(framePath(view.stream), frame);
+      await postTo(view.stream, frame);
       return current === generation;
     } catch (error) {
       if (current !== generation) return false;
@@ -905,19 +1635,22 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function postRefusal(view: View, error: HttpError) {
     const conflict = error.status === 409 ? error.data as { state?: Room['state']; status?: string } | null : null;
     const currentRoom = state.rooms.find(({ id }) => id === view.id);
-    if (currentRoom && conflict?.state) {
+    const record = recordOf(state, view.stream);
+    if (record && conflict?.state) {
+      keepRecord(splitKey(view.stream).stream, { ...record, state: conflict.state, status: conflict.status ?? '' });
+    } else if (currentRoom && conflict?.state) {
       set({ rooms: state.rooms.map((room) => room === currentRoom
         ? { ...room, state: conflict.state!, status: conflict.status ?? '' } : room) });
     }
     return conflict?.status || refusalText(error) || true;
   }
 
-  function messageRefusal(view: View, entry: Pick<Outgoing, 'text' | 'photos' | 'origin'> & { id?: number }) {
-    // A message sent before a new conversation goes into the earlier one.
-    const earlier = entry.id !== undefined && entry.id < (state.fresh[view.stream] ?? 0);
-    const conversation = earlier ? state.conversations[view.stream] : shownConversation(state, view.stream);
-    const room = view.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
-    if (!canPost() || (view.id && !room) || isSendBlocked(conversation, room)) return true;
+  function messageRefusal(view: View, entry: Pick<Outgoing, 'text' | 'photos' | 'origin'>) {
+    const conversation = state.conversations[view.stream];
+    const room = roomOf(view.stream);
+    if (!canPost() || (view.id && !room)) return true;
+    // A message waits for the page of its conversation, which says whether it can be taken.
+    if (isRead(view.stream) && isSendBlocked(conversation, room)) return true;
     if (entry.origin === 'yammy' && isWorking(conversation, room)) return t(state.lang, 'yammyBusy');
     if (entry.photos.length > imageLimit(view.stream).count) return t(state.lang, 'sendImageCount');
     if (entry.text.length > MESSAGE_LENGTH) return t(state.lang, 'messageTooLong');
@@ -965,13 +1698,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     acceptMessage(stream, id);
   }
 
-  // The server started the new conversation.
-  function confirmConversation(stream: string, id: number) {
-    unheard.delete(stream);
-    set({ outbox: box(stream, state.outbox[stream].filter((entry) => entry.id !== id)) });
-    acceptMessage(stream, id);
-  }
-
   const draftOf = (stream: string): Draft => ({
     text: state.drafts[stream] ?? '', photos: state.attachments[stream] ?? [],
   });
@@ -985,19 +1711,21 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const failed = entries.filter(({ id }) => id >= first.id);
     const { text, photos } = draftOf(stream);
     const restored = returnDraft(failed, text, photos);
-    if (late && first.origin !== 'conversation') returned.set(stream, { entry: first, restored, remaining: returnDraft(failed.slice(1), text, photos) });
+    if (late) returned.set(stream, { entry: first, restored, remaining: returnDraft(failed.slice(1), text, photos) });
     for (const { id } of failed) {
       deliveries.get(id)?.resolve(false);
       deliveries.delete(id);
     }
     cancelSettlement(stream);
     posting.delete(stream);
-    // A new conversation that is not sent is taken back too. Its sheet covers the input box and gives the reason.
-    const request = failed.find(({ origin }) => origin === 'conversation');
     set({ outbox: box(stream, entries.filter(({ id }) => id < first.id)),
-      messageErrors: { ...state.messageErrors, [stream]: request === first ? false : reason }, ...draftPatch(stream, restored),
-      ...(request ? { fresh: without(state.fresh, stream),
-        conversationErrors: { ...state.conversationErrors, [stream]: reason || true } } : {}) });
+      messageErrors: { ...state.messageErrors, [stream]: reason }, ...draftPatch(stream, restored) });
+    // The conversation is a tab only when the server says so.
+    const { stream: place, id } = splitKey(stream);
+    if (id !== undefined && state.places[place]?.opening.includes(id)) {
+      changePlace(place, ({ opening }) => ({ opening: opening.filter((entry) => entry !== id) }));
+      void loadTabs(place);
+    }
   }
 
   function receiveMessage(stream: string, frame: ChatFrame, conversation: Conversation) {
@@ -1007,9 +1735,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     const entries = state.outbox[stream] ?? [];
     const previous = returned.get(stream);
-    const fresh = state.fresh[stream];
-    // Until the new conversation shows, no frame is about a message sent into it.
-    const settled = reconcile(fresh === undefined ? entries : entries.filter(({ id }) => id < fresh), frame);
+    const settled = reconcile(entries, frame);
     const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: conversation } };
     // The same text can have been sent again since it was returned. The frame then settles both.
     if (settled) patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
@@ -1022,18 +1748,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // The run was taken after all.
       if (previous.entry.origin === 'yammy' && state.yammy[stream]?.choices) patch.yammy = without(state.yammy, stream);
     }
-    const emptied = frame.type === 'history' && !frame.updated && !frame.messages.length;
-    // The empty history ends the wait, unless the request has not left the queue yet.
-    if (fresh !== undefined && emptied && (posting.get(stream) === fresh || !entries.some(({ id }) => id === fresh))) {
-      patch.fresh = without(state.fresh, stream);
-    }
-    // One that was taken back unconfirmed started after all.
-    if (emptied && state.conversationErrors[stream]) patch.conversationErrors = without(state.conversationErrors, stream);
     const command = frame.type === 'notice' && entries.find((entry) => entry.state === 'posting' && entry.text.startsWith('/'));
     if (command) noticed.add(command.id);
     set(patch);
-    const started = emptied && entries.find((entry) => entry.origin === 'conversation' && entry.state === 'unsure');
-    if (started) confirmConversation(stream, started.id);
     if (settled?.state === 'unsure') confirmMessage(stream, settled.id);
     const before = unheard.get(stream);
     if (before && (matches(before, frameText(frame)) || frame.type === 'notice' || frame.type === 'fatal')) {
@@ -1066,7 +1783,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       const entry = state.outbox[stream]?.find((message) => message.id === id);
       if (entry?.state !== 'unsure') return;
-      failMessages(stream, entry, entry.origin === 'conversation' || t(state.lang, 'sendUnconfirmed'), true);
+      failMessages(stream, entry, t(state.lang, 'sendUnconfirmed'), true);
     };
     settlement.set(stream, setTimeout(expire, OUTBOX.settleMs));
   }
@@ -1075,30 +1792,36 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (posting.has(stream) || !canPost()) return;
     const entry = state.outbox[stream]?.find(({ state }) => state === 'queued');
     if (!entry) return;
+    const { stream: place, id: conversation } = splitKey(stream);
+    if (isTemporary(conversation)) {
+      // Before the server's tabs are known, one of them may take what was typed.
+      if (state.places[place]?.listed) void create(place);
+      return;
+    }
+    if (!isRead(stream)) return void loadPage(stream);
     cancelSettlement(stream);
     if (holdBack(stream, entry)) return;
     const { id, text, photos } = entry;
-    const { view } = deliveries.get(id)!;
+    const view = { ...deliveries.get(id)!.view, stream };
     const current = generation;
     const active = () => generation === current && posting.get(stream) === id;
     posting.set(stream, id);
-    if (entry.origin === 'conversation') return postNewConversation(view, entry, active);
     try {
       if (told.has(stream) ? told.get(stream) !== state.lang : state.lang !== cliLanguage) await tell(stream);
       if (!active()) return;
       const refusal = messageRefusal(view, entry);
       if (refusal) return failMessages(stream, entry, refusal);
-      if (staged.has(stream)) await transport.post(framePath(stream), DROP_STAGED);
+      if (staged.has(stream)) await postTo(stream, DROP_STAGED);
       if (!active()) return;
       if (photos.length) staged.add(stream);
       for (const [index, { mediaType, data }] of photos.entries()) {
-        await transport.post(framePath(stream), { type: 'attach', index, mediaType, data });
+        await postTo(stream, { type: 'attach', index, mediaType, data });
         if (!active()) return;
       }
       const changed = messageRefusal(view, entry);
       if (changed) return failMessages(stream, entry, changed);
       changeMessage(stream, id, 'posting');
-      await transport.post(framePath(stream), { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
+      await postTo(stream, { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
       if (!active()) return;
       staged.delete(stream);
       // The notice was the engine's whole reply to a command, so no frame follows for it.
@@ -1119,25 +1842,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  async function postNewConversation(view: View, entry: Outgoing, active: () => boolean) {
-    const { stream } = view;
-    const path = view.id ? routes.newRoomConversation.path.replace(':id', encodeURIComponent(view.id))
-      : routes.newLobbyConversation.path;
-    try {
-      await transport.post(path, {});
-    } catch (error) {
-      if (!active()) return;
-      if (error instanceof HttpError && error.status === 401) return unpair();
-      if (error instanceof HttpError) return failMessages(stream, entry, refusalText(error) || true);
-      // Without an answer, the empty history says that the server started it. It can still come.
-      if (state.fresh[stream] === entry.id) {
-        changeMessage(stream, entry.id, 'unsure');
-        return settleAfterReconnect(stream, entry.id);
-      }
-    }
-    if (active()) confirmConversation(stream, entry.id);
-  }
-
   function addToOutbox(view: View, message: Omit<Outgoing, 'id' | 'state'>, patch: Partial<State>) {
     const { stream } = view;
     const entry: Outgoing = { ...message, id: ++nextMessage, state: 'queued' };
@@ -1146,16 +1850,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       messageErrors: { ...state.messageErrors, [stream]: false }, sendError: false, ...patch });
     void postNextMessage(stream);
     return result;
-  }
-
-  /** Resolves to whether the server started it. The stream empties the conversation, so a second device follows. */
-  function newConversation(view: View) {
-    const { stream } = view;
-    if (!canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'conversation')) return Promise.resolve(false);
-    // The entry's id is the next one.
-    return addToOutbox(view, { text: '', photos: [], origin: 'conversation' }, {
-      fresh: { ...state.fresh, [stream]: nextMessage + 1 }, conversationErrors: without(state.conversationErrors, stream),
-    });
   }
 
   function dismissConversationError(stream: string) {
@@ -1169,6 +1863,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (canPost()) set({ messageErrors: { ...state.messageErrors, [stream]: reason } });
       return Promise.resolve(false);
     }
+    openByMessage(stream);
     return addToOutbox(view, message, message.origin === 'draft' ? {
       ...draftPatch(stream, { text: '', photos: [] }),
       imageIssues: { ...state.imageIssues, [stream]: undefined },
@@ -1179,7 +1874,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function send(view: View) {
     const { stream } = view;
     const { text: draft, photos } = draftOf(stream);
-    const text = draft.trim();
+    const trimmed = draft.trim();
+    // The first line of a message keeps its indent: it can be code.
+    const text = trimmed.startsWith('/') ? trimmed : draft.trimEnd();
     if ((!text && !photos.length) || state.preparing[stream] || !canPost()) return false;
     if (photos.length && text.startsWith('/')) {
       setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
@@ -1189,19 +1886,19 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   async function choose(view: View, text: string) {
-    const conversation = shownConversation(state, view.stream);
+    const conversation = state.conversations[view.stream];
     if (!conversation?.messages.at(-1)?.choices?.includes(text) || conversation.waiting?.length
-      || state.outbox[view.stream]?.length || isWorking(conversation, state.rooms.find(({ id }) => id === view.id))) return false;
+      || state.outbox[view.stream]?.length || isWorking(conversation, roomOf(view.stream))) return false;
     return enqueue(view, { text, photos: [], origin: 'option' });
   }
 
   // The request of a button on an owner's screen travels in the lobby.
   async function sendRequest(text: string) {
-    if (state.dev || isSendBlocked(shownConversation(state, lobbyStream))) return false;
-    const view = { stream: lobbyStream };
+    const view = { stream: keyOf(lobbyStream) };
+    if (state.dev || isSendBlocked(state.conversations[view.stream])) return false;
     const entry = { text, photos: [], origin: 'screen' as const };
     if (!messageRefusal(view, entry)) return enqueue(view, entry);
-    if (state.phase === 'home') restoreDraft(lobbyStream, text);
+    if (state.phase === 'home') restoreDraft(view.stream, text);
     return false;
   }
 
@@ -1220,25 +1917,26 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ imageIssues: { ...state.imageIssues, [stream]: issue } });
   }
 
-  function addImages(stream: string, files: readonly Blob[]) {
+  function addImages(key: string, files: readonly Blob[]) {
     if (!files.length || state.phase !== 'home') return Promise.resolve();
     const current = generation;
-    set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 0) + files.length } });
-    setImageIssue(stream);
+    set({ preparing: { ...state.preparing, [key]: (state.preparing[key] ?? 0) + files.length } });
+    setImageIssue(key);
     // One file at a time, so successive picks cannot pass the count limit together.
-    const run = (imageQueues.get(stream) ?? Promise.resolve()).then(async () => {
+    const run = (imageQueues.get(key) ?? Promise.resolve()).then(async () => {
       for (const file of files) {
-        const limit = imageLimit(stream);
-        const full = () => (state.attachments[stream]?.length ?? 0) >= limit.count;
+        const limit = imageLimit(realKey(key));
+        const full = () => (state.attachments[realKey(key)]?.length ?? 0) >= limit.count;
         const result = full() ? undefined : await prepare(file, limit).catch(() => ({ refused: 'type' as const }));
         if (current !== generation) return;
+        const stream = realKey(key);
         if (result && 'refused' in result) setImageIssue(stream, { kind: result.refused, limit });
         else if (!result || full()) setImageIssue(stream, { kind: 'count', limit });
         else set({ attachments: { ...state.attachments, [stream]: [...state.attachments[stream] ?? [], result.image] } });
         set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 1) - 1 } });
       }
     });
-    imageQueues.set(stream, run);
+    imageQueues.set(key, run);
     return run;
   }
 
@@ -1273,7 +1971,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function openSetup(view: View, suggestion: SettingSuggestion) {
     if (state.sheet || state.connection !== 'online') return;
     const request = nextRequest();
-    set({ sheet: openSheet(view.stream, view.stream === lobbyStream, suggestion, request) });
+    set({ sheet: openSheet(view.stream, splitKey(view.stream).stream === lobbyStream, suggestion, request) });
     if (!await deliver(view.stream, { type: 'setup', request })) failSheet(request);
   }
 
@@ -1291,7 +1989,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function runAgain(stream: string, message: string) {
     dismissSuggestion(stream);
-    const view = { stream, ...(stream === lobbyStream ? {} : { id: stream.slice(roomPrefix.length) }) };
+    const { stream: place } = splitKey(stream);
+    const view = { stream, ...(place === lobbyStream ? {} : { id: place.slice(roomPrefix.length) }) };
     const entry = { text: message, photos: [], origin: 'screen' as const };
     if (!messageRefusal(view, entry)) {
       if (await enqueue(view, entry)) return;
@@ -1335,7 +2034,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ yammy: { ...state.yammy, [stream]: sheet } });
   }
 
-  function failYammy(stream: string, request: number) {
+  function failYammy(key: string, request: number) {
+    const stream = realKey(key);
     if (state.yammy[stream]?.pending === request) setYammy(stream, { error: 'setupError' });
   }
 
@@ -1361,17 +2061,18 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // The sheet closes at once and opens again when the run is refused (HYPER-35).
   async function startYammy({ stream, id }: View, choices: YammyChoices) {
     const info = state.yammy[stream]?.info;
-    const room = state.rooms.find((entry) => entry.id === id);
+    const room = roomOf(stream);
     if (!info || !room || !canPost() || state.outbox[stream]?.some(({ origin }) => origin === 'yammy')
-      || isWorking(shownConversation(state, stream), room)) return;
+      || isWorking(state.conversations[stream], room)) return;
     const current = generation;
     closeYammy(stream);
     const sent = await enqueue({ stream, id }, { text: yammyMessage(choices), photos: [], origin: 'yammy' });
     if (sent || current !== generation) return;
-    const reason = state.messageErrors[stream];
+    const key = realKey(stream);
+    const reason = state.messageErrors[key];
     // The sheet covers the input box, so the reason shows in the sheet only.
-    set({ messageErrors: { ...state.messageErrors, [stream]: false }, yammy: { ...state.yammy,
-      [stream]: { info, choices, error: typeof reason === 'string' ? { text: reason } : 'sendError' } } });
+    set({ messageErrors: { ...state.messageErrors, [key]: false }, yammy: { ...state.yammy,
+      [key]: { info, choices, error: typeof reason === 'string' ? { text: reason } : 'sendError' } } });
   }
 
   function closeYammy(stream: string) {
@@ -1716,15 +2417,34 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, send, choose, editDraft, postFrame, loadReport, addImages, removeImage, setLanguage,
-    openSetup, editSheet, saveSheet, closeSheet, openYammy, startYammy, closeYammy, dismissSuggestion, loadPreviews, loadAccounts, accountActions,
+    start, pair, enterExternal, logout, loadReport, progress, setLanguage, editSheet, saveSheet, closeSheet,
+    // A screen names a place or a conversation. A place means the conversation it shows.
+    send: (view: View) => send(inConversation(view)),
+    choose: (view: View, text: string) => choose(inConversation(view), text),
+    postFrame: (view: View, frame: InputFrame) => postFrame(inConversation(view), frame),
+    editDraft: (stream: string, text: string) => editDraft(keyOf(stream), text),
+    addImages: (stream: string, files: readonly Blob[]) => addImages(keyOf(stream), files),
+    removeImage: (stream: string, index: number) => removeImage(keyOf(stream), index),
+    openSetup: (view: View, suggestion: SettingSuggestion) => openSetup(inConversation(view), suggestion),
+    dismissSuggestion: (stream: string) => dismissSuggestion(keyOf(stream)),
+    openYammy: (view: View) => openYammy(inConversation(view)),
+    startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),
+    closeYammy: (stream: string) => closeYammy(keyOf(stream)),
+    showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
-    newLobbyConversation: () => newConversation({ stream: lobbyStream }),
-    newRoomConversation: (id: string) => newConversation({ stream: roomStream(id), id }),
-    stop() { generation++; release(); disconnect(); resetOutbox(); set({ outbox: {}, fresh: {}, pressed: {} }); },
+    newLobbyConversation: () => newConversation(lobbyStream),
+    newRoomConversation: (id: string) => newConversation(roomStream(id)),
+    stop() {
+      generation++;
+      release();
+      disconnect();
+      resetOutbox();
+      forgetConversations();
+      set({ outbox: {}, pressed: {}, places: {}, histories: {}, past: {} });
+    },
     readNotice(notice: Notice) {
       if (!noticeMarks) return;
       noticeMarks = markNoticeRead(noticeMarks, notice, state.notices);
@@ -1732,26 +2452,27 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       set({ unreadNotices: state.notices.filter((item) => !noticeIsRead(noticeMarks!, item)) });
     },
     getState: () => state,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
-    },
+    subscribe,
     navigate(next: View | null) {
       // A history entry can name a screen that is gone.
       const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
-      if (state.sheet && state.sheet.stream !== view?.stream) closeSheet();
+      if (state.sheet && splitKey(state.sheet.stream).stream !== view?.stream) closeSheet();
       // A sheet that a refusal opened waits for its room.
       for (const [stream, { choices }] of Object.entries(state.yammy)) {
-        if (stream !== view?.stream && !choices) closeYammy(stream);
+        if (splitKey(stream).stream !== view?.stream && !choices) closeYammy(stream);
       }
       if (view && !view.screen) {
         markRead(view.stream);
-        opened.add(view.stream);
+        if (single) opened.add(view.stream);
         if (view.id) void loadRights(view.id);
-        loadModel(view.stream);
       }
       set({ view, sendError: false });
       updateUnread();
+      if (view && !view.screen && !single) {
+        enter(view.stream);
+        backToTab(view.stream);
+        present(view.stream);
+      }
       if (view?.stream === lobbyStream) {
         void loadVersion();
       } else void refreshRunStatus();

@@ -9,11 +9,11 @@ const ARGS = ['--kind', 'containers', '--reason', 'Tests need $(a) `b` Postgres.
 const route = CONTRACT.projectRoutes.rights
 
 // `answers` are the states the server reports: the first to the POST, then one per poll. The last one stays.
-function run(answers, args = ARGS) {
+function run(answers, args = ARGS, env = {}) {
   const calls = [], out = [], codes = []
   let time = 0
   const deps = {
-    env: { [PROJECT_ENV.token]: 'secret-token' },
+    env: { [PROJECT_ENV.token]: 'secret-token', ...env },
     clock: () => time,
     sleep: async ms => { time += ms },
     write: text => out.push(text),
@@ -42,6 +42,16 @@ test('the request is filed, polled until it ends and printed with its exit code'
     assert.deepEqual(command.calls, [[route, { kind: 'containers', reason: ARGS[3] }], [`${route}?id=r1`, undefined], [`${route}?id=r1`, undefined], [route, { received: 'r1' }]])
     assert.deepEqual([command.codes, command.text(), command.time()], [[code], line, 2 * REQUEST.pollMs])
   }
+})
+
+test('the request names the conversation of its session, and nothing that is not an id', async () => {
+  const conversation = '11111111-1111-4111-8111-111111111111'
+  const named = run([{ state: 'done' }], ARGS, { [PROJECT_ENV.conversation]: conversation })
+  await named.done
+  assert.deepEqual(named.calls[0], [route, { kind: 'containers', reason: ARGS[3], conversation }])
+  const wrong = run([{ state: 'done' }], ARGS, { [PROJECT_ENV.conversation]: '../other' })
+  await wrong.done
+  assert.deepEqual(wrong.calls[0], [route, { kind: 'containers', reason: ARGS[3] }])
 })
 
 test('with no final answer in time the command exits 75 and points to the room', async () => {

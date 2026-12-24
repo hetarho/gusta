@@ -206,13 +206,33 @@ export function globalSettingsFile() {
 
 export const readGlobalSettings = () => readOptional(globalSettingsFile())
 
+// Set in the turns of a conversation that works in a worktree of its project (HYPER-41): the project's folder.
+export const SETTINGS_PROJECT = 'GUSTA_SETTINGS_PROJECT'
+// How agents run is the project's choice of now. A worktree has it as old as its branch, so in every worktree of the
+// repository these keys are read and saved in the project's folder. The other keys stay with the branch.
+const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'agents', 'agents-route', 'agents-models']
+
+async function agentSettingsFolder(root) {
+  const project = process.env[SETTINGS_PROJECT]
+  if (!project || !path.isAbsolute(project) || path.resolve(root) === path.resolve(project)) return null
+  // A command can name another repository, which keeps its own settings.
+  const [own, theirs] = await Promise.all([root, project].map(async folder =>
+    (await git(folder, ['rev-parse', '--path-format=absolute', '--git-common-dir'], [128]))?.trim()))
+  return own && own === theirs ? project : null
+}
+
 async function resolveSettings(root, stateText) {
   const [local, state, global] = await Promise.all([
     readOptional(path.join(root, SETTINGS_FILE)),
     stateText === undefined ? readOptional(path.join(root, 'spec/STATE.md')) : stateText,
     readGlobalSettings(),
   ])
-  return effectiveSettings(local, state, global)
+  const result = effectiveSettings(local, state, global)
+  const project = await agentSettingsFolder(root)
+  if (!project) return result
+  const theirs = effectiveSettings(await readOptional(path.join(project, SETTINGS_FILE)), null, global)
+  return { ...result, errors: [...new Set([...result.errors, ...theirs.errors])],
+    settings: result.settings.map((entry, index) => AGENT_KEYS.includes(entry.key) ? theirs.settings[index] : entry) }
 }
 
 export async function settingsRoot(options) {
@@ -351,7 +371,12 @@ export async function vibeSettings(options = {}) {
     return { schemaVersion: 1, ok: !result.errors.length, file, ...result, changed }
   }
   const root = await settingsRoot(options)
-  const changed = await editSettings(path.join(root, SETTINGS_FILE), changes, options.unset)
+  const project = await agentSettingsFolder(root)
+  const edit = (folder, mine) => editSettings(path.join(folder, SETTINGS_FILE),
+    Object.fromEntries(Object.entries(changes).filter(([key]) => mine(key))), options.unset?.filter(mine))
+  const changed = project
+    ? [...await edit(root, key => !AGENT_KEYS.includes(key)), ...await edit(project, key => AGENT_KEYS.includes(key))]
+    : await edit(root, () => true)
   const result = await resolveSettings(root)
   return { schemaVersion: 1, ok: !result.errors.length, file: SETTINGS_FILE, ...result, changed }
 }

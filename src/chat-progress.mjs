@@ -35,8 +35,8 @@ const worksOf = value => Array.isArray(value?.works) && value.works.length <= wo
 // A turn has its own private directory on the project machine. The coordinator writes plan.json
 // and setting.json, its CLI commands yammy.json and runs.json. Simultaneous checks each own one other file.
 // `launcher` starts the coordinator as another user, who gets the directory for the turn.
-export async function watchTurn({ root, env, signal, notify, launcher, interval = 1000 }) {
-  const guard = await agentGuard(root, env)
+export async function watchTurn({ root, project = root, env, signal, notify, launcher, interval = 1000 }) {
+  const guard = await agentGuard([project, root], env)
   const directory = await mkdtemp(path.join(tmpdir(), 'gusta-turn-'))
   const discard = async () => {
     await launcher?.take(directory)

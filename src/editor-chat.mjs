@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { ACTIVITIES } from './chat-activity.mjs'
 import { hideChoices, showChoices } from './chat-frames.mjs'
-import { yammyCommand } from './chat.mjs'
+import { typedText, yammyCommand } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
@@ -15,7 +15,7 @@ import { readSetup, saveSetup } from './chat-setup.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
-import { openConversation } from './conversations.mjs'
+import { CONVERSATION_LIMITS, openConversation } from './conversations.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { runState, stopRun, runSummary, failureReason, RUN_POLL_MS } from './chat-yammy.mjs'
@@ -58,13 +58,23 @@ export async function checkChatFolder(requested, cwd) {
 // `accepts`: what the client can show beyond text. `choices`: buttons for the options of a question (ARCH-23).
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (HYPER-38).
+// `runs`: the client places the questions of work runs itself (HYPER-39): the `questions` frame has `runs`.
 // `modelChoice()`: see src/embedded-chat.mjs.
-export async function editorChat({ targetRoot, env = process.env, emit, provider: choice, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, accepts = [], deps = {} }) {
+// `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
+// history, stored run and settings are used (HYPER-41).
+// `keepId`: see openConversation in src/conversations.mjs.
+// `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns
+// whole, and with earlier ones `more: true` and `before`, the cursor for `read()` of the store. A turn that failed or
+// was stopped is saved too: its message has `ended`. A turn that `dispose()` ends is left to the caller: it was cut.
+export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
-  const workspace = instructions ? { targetRoot: await realpath(targetRoot), git: null } : await inspectWorkspace({ targetRoot })
-  const root = workspace.git?.root ?? workspace.targetRoot
-  const { values } = await readSettings({ root })
+  const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
+  const rootOf = ({ git, targetRoot }) => git?.root ?? targetRoot
+  const workspace = await inspect(targetRoot)
+  const root = rootOf(workspace)
+  const home = project === undefined ? root : rootOf(await inspect(project))
+  const { values } = await readSettings({ root: home })
   const configured = values.orchestrator
   const provider = choice || (editorProviders.includes(configured) ? configured : null)
   if (provider && !editorProviders.includes(provider)) fail('지원하는 대화 도구를 선택하세요.')
@@ -81,6 +91,21 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   // The store keeps the raw answer, so the next native session reads the options.
   const viewed = snapshot => ({ ...snapshot, messages: snapshot.messages.map(message =>
     message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons) }) })
+  // The newest page goes into every `history` frame, so it is bounded: whole turns, at least one.
+  async function history() {
+    const snapshot = await conversation.snapshot()
+    if (!whole) return viewed(snapshot)
+    const { turns, next } = await conversation.read(conversation.id) ?? { turns: [], next: null }
+    let first = turns.length, size = 0
+    while (first > 0) {
+      size += Buffer.byteLength(JSON.stringify(turns[first - 1]))
+      if (size > CONVERSATION_LIMITS.bytes && first < turns.length) break
+      first--
+    }
+    const messages = turns.slice(first).flatMap(({ request, provider, answer, ended }) =>
+      ended ? [{ who: 'user', text: request, ended }] : [{ who: 'user', text: request }, { who: provider, text: answer }])
+    return viewed({ ...snapshot, messages, ...(first > 0 || next ? { more: true, before: turns[first].id } : {}) })
+  }
   // A new activity is sent at once. Text alone waits out the throttle.
   function progress(text, activity) {
     if (!active || active.signal.aborted || activity === shown && Date.now() - painted < 75) return
@@ -88,7 +113,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     shown = activity
     send({ type: 'progress', text: hideChoices(plain(text)).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
-  const conversation = await openConversation(root, requested)
+  const conversation = await openConversation(home, requested, { keepId })
   // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).
   const yammy = { runState, stopRun, runSummary, pollMs: RUN_POLL_MS, ...deps }
   let run = null, reported = null, interrupted = false, timer, runQueue = Promise.resolve()
@@ -105,14 +130,14 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     suggestion = snapshot.setting ?? null
     send({ type: 'plan', snapshot })
   }
-  const chat = embeddedChat({ root, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
+  const chat = embeddedChat({ root, project: home, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
     onModel: name => { ranModel = name }, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
-  const initial = await conversation.snapshot()
+  const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
   send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, waiting: true, projectRootInstall: true, images: IMAGE_LIMIT,
-    conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(root) })
-  send({ type: 'history', ...viewed(initial) })
+    conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(home) })
+  send({ type: 'history', ...initial })
   // Frames: `run` { state: 'working', status } or, when it cannot be read, { state: 'working', unreadable: { reason } },
   // both with `stopFailed: true` and, when known, `stopReason` after a failed Stop.
   // Then { state: 'ended', summary } or, closed by the owner, { state: 'dismissed' }.
@@ -137,9 +162,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
         current.unreadable = undefined
         return run === current && shown() !== before
       }
-      summary = await yammy.runSummary({ root, tag, works, env })
+      summary = await yammy.runSummary({ root, project: home, tag, works, env })
     } catch (error) {
-      current.unreadable = { reason: await failureReason(error, { root, env }) || t('Unknown error', '알 수 없는 오류') }
+      current.unreadable = { reason: await failureReason(error, { root, project: home, env }) || t('Unknown error', '알 수 없는 오류') }
       return run === current && shown() !== before
     }
     if (run !== current) return false
@@ -160,7 +185,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       await yammy.stopRun({ root, tag, works })
       current.stopFailed = false
     } catch (error) {
-      const reason = await failureReason(error, { root, env })
+      const reason = await failureReason(error, { root, project: home, env })
       current.stopFailed = true
       current.stopReason = reason
       send({ type: 'notice', text: reason ? t(`Could not stop the Yammy run: ${reason}`, `Yammy 실행을 중단하지 못했습니다: ${reason}`)
@@ -221,11 +246,11 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   }
   // Under a launcher this process has rights a project must not reach, so no tool runs in the project's folder.
   async function outsideCatalog() {
-    const { values } = await readSettings({ root })
+    const { values } = await readSettings({ root: home })
     return agentCatalog({ targetRoot: launcher.outside, env }, { agents: values.agents, route: values['agents-route'], limits: () => readLimits(limitsDirectory) })
   }
-  const toolCatalog = launcher ? outsideCatalog : () => agentCatalog({ targetRoot: root, env })
-  const currentSetup = () => readSetup({ root, env }, launcher && { inspect: () => inspectProviders({ targetRoot: launcher.outside, env }), catalog: outsideCatalog })
+  const toolCatalog = launcher ? outsideCatalog : () => agentCatalog({ targetRoot: home, env })
+  const currentSetup = () => readSetup({ root: home, env }, launcher && { inspect: () => inspectProviders({ targetRoot: launcher.outside, env }), catalog: outsideCatalog })
   let catalog
   async function models(tool) {
     if (tool !== undefined) return
@@ -234,7 +259,8 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       [tool, models.filter(m => !m.superseded && validChatModel(tool, m.model)).slice(0, 64).map(m => m.model)]))).catch(() => ({}))
     send({ type: 'models', models: await catalog })
   }
-  const unwatch = watchQuestions(workspace, questions => send({ type: 'questions', questions }))
+  const byRun = shows('runs')
+  const unwatch = watchQuestions(workspace, (questions, runs) => send({ type: 'questions', questions, ...(byRun && { runs }) }), { byRun })
   const readTasks = monitorTaskReader()
   let reading = false, queued
   // Keep status reads separate from the turn queue, model history and /share.
@@ -267,7 +293,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       if (saving) {
         if (active) fail(t('Stop the current response first.', '진행 중인 응답을 먼저 중단하세요.'))
         // The sheet's own catalog: under a launcher no tool runs in the project's folder.
-        await saveSetup({ ...fields, root }, { catalog: toolCatalog })
+        await saveSetup({ ...fields, root: home }, { catalog: toolCatalog })
       }
       send({ type: 'setup', request, result: await currentSetup(), ...(saving ? { saved: true } : {}) })
     } catch (error) { send({ type: 'setup', request, error: setupError(error) }) }
@@ -275,7 +301,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   // Compare with the value at answer time: the turn or another client may have changed it.
   async function suggested() {
     if (!suggestion) return
-    const settings = await readSettings({ root }).catch(() => null)
+    const settings = await readSettings({ root: home }).catch(() => null)
     if (!settings) return
     const current = String(settings.values[suggestion.key])
     const comparable = agentList(current)?.join(',') ?? current
@@ -292,8 +318,9 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
   const unread = () => sent.filter(entry => !entry.read)
   function take(message) {
     const refuse = text => send({ type: 'notice', text })
+    if (message.images && !active && chat.pending) return refuse(t('Images cannot wait. Decide on the proposal first.', '이미지는 대기할 수 없습니다. 제안을 먼저 결정하세요.'))
     if (message.images) return refuse(t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
-    const text = message.text.trim()
+    const text = typedText(message.text)
     if (!text) return
     // Joined with other messages, a command would no longer be one.
     if (text.startsWith('/')) return refuse(t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
@@ -374,9 +401,10 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     const images = message.type === 'send' ? staged : []
     staged = []
     if (disposed) return
-    // Between turns a message waits only for the decision on an open proposal, behind those that already do.
+    // Between turns a message waits only for the decision on an open proposal, behind those that already do (ARCH-13).
+    // Images cannot wait and are refused. A command runs or is refused at once.
     if (message.type === 'send' && typeof message.text === 'string' &&
-      (active || (waiting.length || chat.pending && !message.images) && !message.text.trim().startsWith('/'))) return take(message)
+      (active || (chat.pending || waiting.length) && !message.text.trim().startsWith('/'))) return take(message)
     if (active) return
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
@@ -392,7 +420,7 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
       }
       line = message.approve ? '/approve' : '/cancel'
     } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim() && !images.length) return
-    const typed = line.trim()
+    const typed = typedText(line)
     // The transcript and the saved chat name each image as the CLIs do.
     line = [typed, images.map((image, index) => `[Image ${index + 1}]`).join(' ')].filter(Boolean).join('\n')
     if (message.type === 'send' && line === '/approve') {
@@ -415,34 +443,35 @@ export async function editorChat({ targetRoot, env = process.env, emit, provider
     reported = null
     interrupted = false
     sent = [{ text: line, read: true }]
-    const { signal } = active
+    const { signal } = active, at = new Date().toISOString()
     // The turn keeps the choices it starts with, whatever it waits for before its tool runs (HYPER-38).
     turnModels = fromCoordinator ? modelChoice?.() : undefined
     turnModels?.catch(() => {}) // A failure is reported when the turn takes them.
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     send({ type: 'start', text: line, speaker })
-    let text, setting, failure, started, followed, error = false
+    let text, setting, failure, started, followed, ended, error = false
     try {
       if (fromCoordinator && locked()) {
         // The status as of this message. Stop does not wait for a slow read.
         await Promise.race([inOrder(() => check()), new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))])
-        signal.throwIfAborted()
       }
       followed = locked() ? run.tag : null
       text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined, passWaiting)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
         else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history })
-        send({ type: 'history', updated: true, ...viewed(await conversation.snapshot()) })
+        send({ type: 'history', updated: true, ...await history() })
       }
       setting = await suggested()
     } catch (reason) {
       error = true
+      ended = disposed ? null : signal.aborted ? 'stopped' : 'failed'
       failure = signal.aborted ? null : reason.failure
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
       started = await startedRun(followed)
       takeBack()
+      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended })
       active = null
     }
     // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one

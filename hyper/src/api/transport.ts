@@ -7,7 +7,7 @@ export const lobbyStream = lobby;
 export const systemStream = system;
 export const roomStream = (id: string) => room.replace('<projectId>', id);
 
-const roomStates = ['idle', 'working', 'question', 'locked', 'stopped'] as const;
+export const roomStates = ['idle', 'working', 'question', 'locked', 'stopped'] as const;
 export type RoomState = typeof roomStates[number];
 export type Room = { id: string; name: string; state: RoomState; status: string };
 export type Notice = {
@@ -35,9 +35,11 @@ export type Session = {
 export type PairResult = { paired?: boolean; error?: string; triesLeft?: number; remaining?: number };
 type Payloads = { rooms: Room | Room[] | { rooms: Room[] } | null; notice: Notice; frame: ChatFrame };
 export type HyperEvent = {
-  [Kind in keyof Payloads]: { id: number; at?: string; stream: string; kind: Kind; data: Payloads[Kind] }
+  /** `conversation` is the id of the one it belongs to. A server with one conversation per stream names none. */
+  [Kind in keyof Payloads]: { id: number; at?: string; stream: string; kind: Kind; data: Payloads[Kind]; conversation?: string }
 }[keyof Payloads] | {
-  id: number; stream: string; kind: 'previews' | 'accounts' | 'connection' | 'rights' | 'domain' | 'owner'; data: unknown;
+  id: number; stream: string; data: unknown; conversation?: string;
+  kind: 'previews' | 'accounts' | 'connection' | 'rights' | 'domain' | 'owner' | 'conversations';
 };
 
 export interface Transport {

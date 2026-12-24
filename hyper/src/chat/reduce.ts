@@ -5,6 +5,8 @@ export type Message = {
   who: string; text: string; choices?: string[];
   /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
   passed?: { id: string; read?: boolean };
+  /** How the turn of this message of the owner ended, when it has no answer (HYPER-25). */
+  ended?: 'failed' | 'stopped' | 'cut';
 };
 export type Plan = {
   plan?: { steps: string[]; completed: number };

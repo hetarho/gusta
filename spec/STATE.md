@@ -42,32 +42,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T250 | Keep every conversation whole in the store | ARCH HYPER | - | todo |
-| T251 | Let the Chat engine save and send whole texts for the hyper server | ARCH HYPER | T250 | todo |
-| T252 | Add the conversations of the lobby and the rooms to the server contract | ARCH HYPER | T250 | todo |
-| T253 | Run the conversations of the lobby side by side | ARCH HYPER | T251 T252 | todo |
-| T254 | Run the conversations of a room side by side | ARCH HYPER | T253 | todo |
-| T255 | Give every further conversation of a room a workspace of its own | ARCH HYPER | T254 | todo |
-| T256 | Send the question of a work run to the conversation that started it | ARCH HYPER | T255 | todo |
-| T269 | Send an account event to the conversation it came from | ARCH HYPER | T256 | todo |
-| T257 | Show a rights request in its conversation and keep the external mark strict | ARCH HYPER | T256 | todo |
-| T258 | Name the conversation in notices and notifications | HYPER | T257 | todo |
-| T259 | Let an external session read and command the conversations in its scope | ARCH HYPER | T258 | todo |
-| T260 | Check the first start on the files of the earlier version and describe the conversations | HYPER | T259 T269 | todo |
-| T261 | Keep the state of each conversation in the web client | HYPER | T254 T194 T196 T197 T199 | todo |
-| T262 | Show the open conversations as tabs in the lobby and in rooms | HYPER | T261 | todo |
-| T263 | List and read past conversations in the web client | HYPER | T262 T252 | todo |
-| T264 | Lead notices, notifications, cards and the model line to their conversation | HYPER | T263 T258 T257 | todo |
-| T265 | Show the conversations in an external session | HYPER | T264 T259 T260 | todo |
 | T314 | Fix review findings of T249 | ARCH | - | todo |
-| T321 | Keep a tool choice per conversation beside its model | ARCH HYPER | T254 | todo |
-| T322 | Run a lobby conversation on the tool the owner chose | ARCH HYPER | T321 | todo |
-| T323 | Run a room conversation on the tool the owner chose | ARCH HYPER | T321 T255 | todo |
-| T324 | Choose the orchestrator's tool in the web client's sheet | HYPER | T321 T264 | todo |
-| T325 | Read a room's progress on the server | ARCH HYPER | T321 T255 | todo |
-| T326 | List a room's reports as short rows | ARCH HYPER | T325 | todo |
-| T327 | Let an external session read the progress of a room in its scope | ARCH HYPER | T326 T259 | todo |
-| T328 | Show Progress in a room instead of Report | HYPER | T326 T327 T324 T265 | todo |
+| T315 | Fix review findings of T256 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -82,5 +58,5 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T314
-- gusta-implement-task T250
-- gusta-implement-task T321
+- gusta-implement-task T201 T205
+- gusta-implement-task T315

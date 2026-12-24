@@ -34,8 +34,17 @@ function help(t, inline) {
 }
 const fail = message => { throw new SkillPackageError(message) }
 const clean = value => stripVTControlCharacters(value).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
+// What is shown and saved keeps its tabs: they indent code. Each screen draws them its own way.
+const spoken = value => stripVTControlCharacters(value).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
+// Drops the blank lines around a text. The indent of its first line stays: it can be code. One space is no indent.
+export const framed = text => text.replace(/^(?:[^\S\n]*\n)+/u, '').replace(/^[^\S\t](?=\S)/u, '').trimEnd()
+// A message as the owner typed it. A command has no indent.
+export const typedText = text => {
+  const line = text.trim()
+  return line.startsWith('/') ? line : framed(text)
+}
 const visible = (value, t) => {
-  const text = clean(value)
+  const text = spoken(value)
   return text.length <= 12000 ? text : text.slice(0, 12000) + t('\n… (truncated)', '\n… (이후 생략)')
 }
 
@@ -47,10 +56,14 @@ function runningNote({ tag, works, status, unreadable }, guard) {
   try { guard(evidence); return note + evidence } catch { return note /* Never forward a held secret. */ }
 }
 
-export function createChat({ root, provider, env, coordinator, coordinatorForTurn, currentRoute, inlinePreview = true, language = 'en', conversation }) {
+// `project`: the folder whose settings and saved history these are, when the coordinator works in another one.
+// `whole`: an answer is shown at its full length too.
+export function createChat({ root, project = root, whole = false, provider, env, coordinator, coordinatorForTurn, currentRoute, inlinePreview = true, language = 'en', conversation }) {
   let pending, last, exchange, cachedTurn, evidence
   // The ordinary turn that works, if any: `guard` once its session takes messages, and those the session has read.
   let taking
+  // The accepted message of a turn that has no answer yet, with the passed ones its session read.
+  let unanswered
   const t = translator(language)
   let calls = 0
   function local(text) {
@@ -58,14 +71,20 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     return last
   }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady) {
-    coordinator = coordinatorForTurn ? await coordinatorForTurn() : coordinator
-    if (!coordinator) fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
-    const prior = await conversation?.context(root)
-    const history = prior?.history ?? []
-    const guard = await agentGuard(root, env)
+    // First of all: a message that holds a secret is never kept, also when no tool can take it.
+    const guard = await agentGuard([project, root], env)
     guard(request)
     guard(clean(request))
     if (shared) guard(shared)
+    else unanswered = { request, read: taking?.read ?? [] }
+    signal?.throwIfAborted()
+    coordinator = coordinatorForTurn ? await coordinatorForTurn() : coordinator
+    if (!coordinator) {
+      unanswered = undefined
+      fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
+    }
+    const prior = await conversation?.context(project)
+    const history = prior?.history ?? []
     for (const item of history) {
       guard(item.request)
       guard(item.answer)
@@ -100,6 +119,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
       throw error
     }
     calls++
+    unanswered = undefined
     if (evidence === carried) evidence = undefined
     return { action: 'answer', message: text }
   }
@@ -116,16 +136,17 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     return prefix + t('Review before running', '실행 전 확인') + '\n' + plan.preview + '\n\n' + t('/approve Approve  ·  /cancel Cancel', '/approve 승인  ·  /cancel 취소')
   }
 
+  const savedRequest = (input, read = []) => [typedText(spoken(input)), ...read].join('\n\n')
   // Hands a message to the session that is answering (ARCH-13). Returns true when the turn takes it, and
   // `onRead` is called when the session has read it. false: the caller keeps the message, for `onReady` of
   // this turn or for the next turn. Throws, as a turn does, when the message holds a secret.
   function pass(text, onRead) {
-    const turn = taking, message = text.trim()
+    const turn = taking, message = typedText(text)
     if (!turn?.guard || !message || message.startsWith('/')) return false
     turn.guard(message)
     turn.guard(clean(message))
     return coordinator.pass?.(message, () => {
-      turn.read.push(clean(message).trim())
+      turn.read.push(typedText(spoken(message)))
       onRead?.()
     }) ?? false
   }
@@ -133,8 +154,8 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
   // Images go only with a message to the coordinator, never with a command.
   // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.
   async function turn(line, signal, expectedDecision, images = [], running, onReady) {
-    exchange = undefined
-    const input = line.trim()
+    exchange = unanswered = undefined
+    const input = typedText(line)
     if (!input) return ''
     if (images.length && input.startsWith('/')) fail(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
     if (input === '/help') return help(t, inlinePreview)
@@ -150,7 +171,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
       pending = undefined
       return message
     }
-    const options = { root, env, signal, language: t('en', 'ko') }
+    const options = { root, project, env, signal, language: t('en', 'ko') }
     if (input === '/approve') {
       if (!pending) fail(t('No proposal to approve.', '승인할 제안이 없습니다.'))
       const { intent, preview, binding, language: reviewed } = pending
@@ -172,7 +193,7 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     }
     if (/^\/config(?:\s|$)/.test(input)) {
       const key = input.slice('/config'.length).trim()
-      const { settings } = await readSettings({ root })
+      const { settings } = await readSettings({ root: project })
       const entries = settings.filter(entry => !key || entry.key === key)
       if (!entries.length) fail(t('Unknown key. Use /config to list settings.', '설정 키를 확인하세요. /config로 목록을 볼 수 있습니다.'))
       return local(entries.map(entry => `${entry.key}  ${entry.value}  ·  ${entry.source}`).join('\n'))
@@ -183,7 +204,8 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
       'Claude, Codex 또는 Antigravity (agy)를 편집이나 바이패스 권한으로 선택하세요.'))
     if (share && !last) fail(t('No local result to share.', '공유할 로컬 결과가 없습니다.'))
     const shared = share ? last : undefined
-    last = undefined
+    // A turn stopped before it began leaves the local result shareable.
+    if (!signal?.aborted) last = undefined
     const request = share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input
     // A command takes no message. /share is one of them: its turn is not saved, so a passed message would be lost.
     const working = taking = input.startsWith('/') ? undefined : { read: [] }
@@ -194,11 +216,12 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
       taking = undefined
     }
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
-    const answer = intent.message ? visible(intent.message, t) : ''
+    const answer = intent.message ? whole ? spoken(intent.message) : visible(intent.message, t) : ''
     const result = intent.action === 'answer' ? answer : await stage(intent, options, answer ? answer + '\n\n' : '')
     // Every coordinator message is part of the one conversation; local commands and /share are not saved.
     if (conversation && (!input.startsWith('/') || yammy) && answer.trim()) {
-      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: [clean(input).trim(), ...working?.read ?? []].join('\n\n'), answer: answer.trim() }
+      // The answer is saved whole. `shown` is what the client displays of it.
+      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: savedRequest(input, working?.read), answer: framed(spoken(intent.message)), shown: framed(answer) }
       cachedTurn = exchange.id
     }
     return result
@@ -211,6 +234,8 @@ export function createChat({ root, provider, env, coordinator, coordinatorForTur
     get carrying() { return evidence !== undefined },
     get provider() { return currentRoute?.().tool ?? provider },
     get history() { return exchange },
+    // What to keep of a turn that failed or was stopped. Nothing for a refused message or a local command.
+    get unanswered() { return unanswered && savedRequest(unanswered.request, unanswered.read) },
     get pending() { return Boolean(pending) },
     get proposal() {
       return pending && { action: pending.action, work: pending.work, preview: pending.preview }

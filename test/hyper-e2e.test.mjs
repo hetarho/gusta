@@ -57,8 +57,8 @@ function machine(t) {
 // It keeps the run where the real engine does.
 function fakeEngine() {
   const world = { opened: [], received: [], working: false, end: null }
-  world.editorChat = async ({ targetRoot, emit, conversation, lobby }) => {
-    const chat = await openConversation(targetRoot, conversation)
+  world.editorChat = async ({ targetRoot, emit, conversation, keepId, lobby }) => {
+    const chat = await openConversation(targetRoot, conversation, { keepId })
     let live = true
     const send = frame => { if (live) emit(frame) }
     world.opened.push({ lobby, conversation })
@@ -148,7 +148,10 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   await until(frame(stream, 'answer', 'Finished: hello'))
   const { data } = await until(notice('done', 'Finished: hello'))
   assert.deepEqual([data.project, data.links], [{ id, name: 'app' }, { room: `/rooms/${id}` }])
-  assert.deepEqual(seen.filter(event => event.stream === stream).map(event => event.data.type), ['ready', 'start', 'progress', 'answer'])
+  const inRoom = kind => seen.filter(event => event.stream === stream && event.kind === kind).map(event => event.data)
+  assert.deepEqual(inRoom('frame').map(data => data.type), ['ready', 'start', 'progress', 'answer'])
+  // The room's stream also carries the record of its conversation, here with the result of the turn.
+  await until(event => event.stream === stream && event.kind === 'conversations' && event.data.id === engine.conversation && event.data.state === 'idle' && event.data.result)
 
   const file = path.join(base, 'request.md')
   let output = ''
@@ -168,6 +171,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   const before = (await first.call('GET', '/api/notices')).body
   assert.equal(before.length, 2)
   const last = first.server.context.journal.since(0).at(-1).id
+  const { conversation } = engine // The next open replaces it.
   await first.server.close()
 
   const second = await serve(t, { root, deps, cookie })
@@ -178,7 +182,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   await resumed.until(frame(stream, 'run'))
   assert.equal(resumed.seen[0].id, last + 1)
   assert.deepEqual((await second.call('GET', '/api/rooms')).body, [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
-  assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation: engine.conversation })
+  assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
   assert.deepEqual(engine.received, ['hello', 'run'])

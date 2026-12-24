@@ -74,10 +74,12 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
     keep(({ device }) => paired.has(device))
   }
 
-  async function deliver(entry, alert, project) {
+  async function deliver(entry, { alert, project, conversation }) {
     const result = await sendPush({
-      subscription: entry.subscription, keys: state.keys, topic: project.id, urgency: 'high',
-      payload: { title: project.name, body: TEXTS[entry.language][alert], room: project.id },
+      // A topic takes 32 characters, which a conversation id is without its hyphens.
+      subscription: entry.subscription, keys: state.keys, topic: conversation?.id.replaceAll('-', '') ?? project.id, urgency: 'high',
+      // `room` stays: an installed worker of an earlier client opens it. The title of the conversation is never sent.
+      payload: { title: project.name, body: TEXTS[entry.language][alert], room: project.id, ...(conversation && { conversation: conversation.id }) },
     }, { request: (url, options) => request(url, { ...options, signal: AbortSignal.any([options.signal, closing.signal]) }) })
     // The device can have subscribed again meanwhile.
     if (result === 'gone') keep(other => other !== entry)
@@ -89,7 +91,7 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
     if (stream !== 'lobby' || kind !== 'notice' || !data?.alert || !data.project) return
     dropRevoked()
     for (const entry of state.subscriptions) {
-      const sending = deliver(entry, data.alert, data.project).finally(() => open.delete(sending))
+      const sending = deliver(entry, data).finally(() => open.delete(sending))
       open.add(sending)
     }
   })

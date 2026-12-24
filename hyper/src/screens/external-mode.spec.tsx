@@ -1,6 +1,8 @@
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { externalRoutes, routes } from '../api/transport';
+import { conversationServer } from '../api/conversations.fake';
+import { openTabsPath, setOpenPath } from '../api/conversations';
+import { externalRoutes, lobbyStream, routes } from '../api/transport';
 import { mount, project, roomView } from '../test/harness';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
@@ -14,11 +16,15 @@ afterEach(async () => {
 const rights = `/api/rooms/${project.id}/rights`;
 const report = `/api/rooms/${project.id}/reports/261223-a.md`;
 const previews = `/api/previews?project=${project.id}`;
+const progress = `/api/rooms/${project.id}/progress`;
+const reports = `/api/rooms/${project.id}/reports`;
 
 type Stored = Pick<Storage, 'getItem' | 'setItem'>;
 
-async function openPage({ lobby = false, language = 'en', storage }: {
+async function openPage({ lobby = false, language = 'en', storage, server }: {
   lobby?: boolean; language?: string; storage?: Stored;
+  /** A server with several conversations per place. */
+  server?: ReturnType<typeof conversationServer>;
 } = {}) {
   const session = { plane: 'external', state: 'active', language, lobby, minutes: 240,
     projects: [{ id: project.id, name: project.name }] };
@@ -31,9 +37,23 @@ async function openPage({ lobby = false, language = 'en', storage }: {
       at: '2026-01-05T00:00:00.000Z', state: 'waiting' }] },
     [report]: { name: '261223-a.md', text: 'All checks passed.' },
     [previews]: [{ id: 'p1', project: project.id, kind: 'branch', name: 'topic', url: 'https://topic.example.test/' }],
+    // The page asks which kind of server this is as it opens: of the lobby, or of a room without it.
+    ...(server && Object.fromEntries([lobbyStream, roomView.stream].map((stream) =>
+      [openTabsPath(stream), server.get(openTabsPath(stream))]))),
   } });
+  if (server) {
+    const other = app.get.getMockImplementation()!;
+    app.get.mockImplementation(async (path) => server.get(path) ?? other(path));
+    app.post.mockImplementation(async (path, body) => server.post(path, body as Record<string, unknown>) ?? {});
+  }
   return app;
 }
+
+const conversations = () => conversationServer([lobbyStream, roomView.stream], { pageSize: 9 });
+const tabs = () => [...document.querySelectorAll('[role="tab"] .tab-title')].map((title) => title.textContent);
+const tab = (name: string) => [...document.querySelectorAll('[role="tab"]')]
+  .find((element) => element.querySelector('.tab-title')!.textContent === name);
+const messages = () => document.querySelector('.message-list')!.textContent;
 
 const buttons = () => [...document.querySelectorAll('button')]
   .map((element) => element.getAttribute('aria-label') || element.textContent);
@@ -103,7 +123,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
   for (const name of ['Start Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
-    'Chat', 'Previews', 'Report']) expect(buttons(), name).toContain(name);
+    'Chat', 'Previews', 'Progress']) expect(buttons(), name).toContain(name);
   expect(app.host.querySelector('textarea')).not.toBeNull();
   expect(app.host.querySelector('input[type="file"]')).not.toBeNull();
   expect(text()).not.toContain('Suggested setting');
@@ -124,8 +144,109 @@ it('keeps a room in scope with its commands and no setting', async () => {
   const link = app.host.querySelector<HTMLAnchorElement>('.preview-row a')!;
   expect(link.href).toBe('https://topic.example.test/');
   expect(app.host.querySelector('.preview-row button')).toBeNull();
-  await app.click('Report');
+  await app.click('Progress');
   expect(text()).toContain('All checks passed.');
+});
+
+it('shows the progress of a room in scope, and a question leads to its closed conversation', async () => {
+  const server = conversations();
+  server.add(roomView.stream, [['First', 'One']]);
+  const asking = server.add(roomView.stream, [['Old', 'Long ago']], false);
+  const app = await openPage({ server });
+  const other = app.get.getMockImplementation()!;
+  app.get.mockImplementation(async (path) => path === progress ? {
+    at: new Date().toISOString(), running: { sessions: [] }, tasks: {}, landing: {},
+    waiting: { questions: [{ conversation: asking, title: 'Which one?', at: new Date().toISOString(), count: 1 }] },
+  } : path === reports ? { reports: [], next: null } : other(path));
+  await app.open(roomView);
+  await app.click('Progress');
+  expect(app.host.querySelectorAll('.progress-part')).toHaveLength(5);
+  await press(app.host.querySelector('.progress-part button'));
+  expect(messages()).toContain('Long ago');
+  // The session opens no tab (HYPER-32).
+  expect(app.post).not.toHaveBeenCalled();
+});
+
+it('shows the tabs and the past conversations of a room in scope and starts a new one', async () => {
+  const server = conversations();
+  server.add(roomView.stream, [['First', 'One']]);
+  server.add(roomView.stream, [['Second', 'Two']]);
+  const old = server.add(roomView.stream, [['Old', 'Long ago']], false);
+  const storage = { getItem: () => null, setItem: vi.fn() };
+  const written = vi.spyOn(Storage.prototype, 'setItem');
+  const app = await openPage({ server, storage });
+  await app.open(roomView);
+  expect(tabs()).toEqual(['First', 'Second']);
+  await press(tab('First'));
+  expect(messages()).toContain('One');
+  expect(app.host.querySelector('textarea')).not.toBeNull();
+
+  // No tab is closed, by button or key, and no model is chosen.
+  expect(app.host.querySelector('.tab-close, [aria-keyshortcuts]')).toBeNull();
+  await act(async () => { tab('First')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })); });
+  expect(tabs()).toEqual(['First', 'Second']);
+  expect(app.host.querySelector('.conversation-heading p button')).toBeNull();
+
+  await app.click('Past conversations');
+  const sheet = document.querySelector('[role="dialog"]')!;
+  expect([...sheet.querySelectorAll('.past-title')].map((title) => title.textContent)).toEqual(['Old', 'Second', 'First']);
+  await press(sheet.querySelector('.past-list button'));
+  expect(messages()).toContain('Long ago');
+  expect(tabs()).toEqual(['First', 'Second']);
+  // A message makes it a tab again.
+  await app.type('textarea', 'Go on');
+  await pressIn('Send');
+  expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/frame', { type: 'send', text: 'Go on', conversation: old });
+  expect(tabs()).toEqual(['First', 'Second', 'Old']);
+
+  await app.click('New conversation');
+  expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/conversation', {});
+  expect(tabs()).toEqual(['First', 'Second', 'Old', 'New conversation']);
+  expect(tab('New conversation')!.getAttribute('aria-selected')).toBe('true');
+  await app.type('textarea', 'A draft');
+  await press(tab('Second'));
+
+  // No tab shown last, no draft and no read mark.
+  expect(storage.setItem).not.toHaveBeenCalled();
+  expect(written).not.toHaveBeenCalled();
+});
+
+it('shows the open conversations of a readable lobby as tabs to read', async () => {
+  const server = conversations();
+  server.add(lobbyStream, [['First', 'One']]);
+  const second = server.add(lobbyStream, [['Second', 'Two']]);
+  server.add(lobbyStream, [['Old', 'Long ago']], false);
+  const storage = { getItem: () => null, setItem: vi.fn() };
+  const app = await openPage({ lobby: true, server, storage });
+  await app.open({ stream: lobbyStream });
+  expect(tabs()).toEqual(['First', 'Second']);
+  expect(messages()).toContain('Two');
+  await press(tab('First'));
+  expect(messages()).toContain('One');
+  expect(messages()).not.toContain('Two');
+  // No input box, no list of past ones, no new one and no closing.
+  expect(app.host.querySelector('textarea, input, .composer, .tab-close, .message-list button')).toBeNull();
+  expect(buttons()).not.toContain('Past conversations');
+  expect(buttons()).not.toContain('New conversation');
+  expect(app.post).not.toHaveBeenCalled();
+  expect(app.get.mock.calls.map(([path]) => path)).not.toContain('/api/lobby/conversations');
+  expect(storage.setItem).not.toHaveBeenCalled();
+
+  // A trusted device closes the shown one. The next event about another tab brings the list.
+  await press(tab('Second'));
+  server.post(setOpenPath(lobbyStream, second), { open: false });
+  const left = server.get(openTabsPath(lobbyStream)) as { conversations: unknown[] };
+  await app.emit({ stream: lobbyStream, kind: 'conversations', data: left.conversations[0] });
+  expect(tabs()).toEqual(['First']);
+  expect(messages()).toContain('One');
+  expect(messages()).not.toContain('Two');
+});
+
+it('shows no tab of its own for a readable lobby without an open conversation', async () => {
+  const app = await openPage({ lobby: true, server: conversations() });
+  await app.open({ stream: lobbyStream });
+  expect(app.host.querySelector('[role="tablist"]')).not.toBeNull();
+  expect(tabs()).toEqual([]);
 });
 
 it('requests nothing outside the external routes and writes nothing on the device', async () => {
@@ -148,16 +269,15 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.type('textarea', 'Check the build');
   await pressIn('Send');
   await app.click('Previews');
-  await app.click('Report');
+  await app.click('Progress');
   await app.click('Chat');
   await app.click('New conversation');
-  await pressIn('Start');
   await app.open(null);
   await app.click('Log out');
 
   const allowed = [
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights],
-    ['get', report], ['get', previews], ['post', `/api/rooms/${project.id}/frame`],
+    ['get', report], ['get', previews], ['get', progress], ['get', reports], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
   ].map((entry) => entry.join(' '));
   const sent = [

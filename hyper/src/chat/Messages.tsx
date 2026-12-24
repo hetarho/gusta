@@ -6,6 +6,9 @@ import { transcriptText, type Outgoing } from '../app/outbox';
 import type { Conversation, Message } from './reduce';
 import { t, type Language } from '../i18n/strings';
 
+// How a turn without an answer ended (HYPER-25).
+const endedTexts = { failed: 'turnFailed', stopped: 'turnStopped', cut: 'turnCut' } as const;
+
 export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
   /** Why taking back this waiting message failed. */
@@ -23,9 +26,9 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text }) => ({ who: 'user', text }));
   return (
     <div className="message-list">
-      {messages.map(({ who, text, choices, passed }, index) => {
-        const ended = ends?.get(index);
-        if (ended) return <Fragment key={`rights-${ended.id}`}>{rights!.card(ended)}</Fragment>;
+      {messages.map(({ who, text, choices, passed, ended }, index) => {
+        const request = ends?.get(index);
+        if (request) return <Fragment key={`rights-${request.id}`}>{rights!.card(request)}</Fragment>;
         return (
           <article className={who === 'user' ? 'message owner-message' : 'message'}
             aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
@@ -33,6 +36,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
             {choices && <Choices lang={lang} options={choices} later={[...messages.slice(index + 1), ...afterTranscript]}
               choose={choose} held={held} />}
             {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
+            {ended && <div className="passed-mark ended-mark">{t(lang, endedTexts[ended])}</div>}
           </article>
         );
       })}
