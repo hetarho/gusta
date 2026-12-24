@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-hyuifix
-> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:25:33.335Z | to:- | push:-
+> mode:autopilot | host:hq-dev1-pve2-vm2 | from:2026-12-24T08:25:33.335Z | to:2026-12-24T08:31:45.457Z | push:-
 
 ## done
 - task T233: completed · claude (614fbaed1b65)
@@ -220,6 +220,10 @@ gusta-kind: report
 
 ## checks
 - review T233 (unit 1): approved by codex
+- time: 6m — implementation 4m/2 (model 4m, task checks 0m), failed 0m/2, gate 0m, CI 0m, host 2m; slowest T233 2m; input 1.8M tokens, cache read 90%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: session-failures
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-hyuifix-5c64b583 at 353d0216e954a801133b4d2ab4cb7a13b9d8b2f5
