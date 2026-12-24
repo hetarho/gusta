@@ -350,6 +350,7 @@ gusta-kind: sessions
 - 261224 suggest T246: Correction to the preceding T246 finding: test/vibe-plan-fence.test.mjs has seven textual claim calls across six test definitions, one parameterized over five phases; the earlier scenario count was incorrect.
 - 261224 decided T246: Split remaining legacy-claim removal: first preserve planning-fence coverage on the closing API, then remove the finish cohort path, then remove the unused claim and its remaining tests; downstream work waits for the last task (alternative: one large removal unit, which has exceeded two unit cuts).
 - 261224 suggest T320: spec/ideation/room-progress-and-tool-choice.md의 domains 네 줄이 여러 줄로 적히거나 ID 형식이 달라 spec lint가 오류로 끝난다(main에도 있음). 그 스케치를 이어갈 때 "- [?] ID: 요약" 한 줄 형식으로 고친다
+- 261224 suggest HYPER-4: T258: 계정 전환 알림은 대화를 싣지 않는다. hyper-accounts-view의 switch 이벤트에 conversation이 없어서다 → 그 이벤트에 방의 대화 ID를 싣는 작은 태스크 (touches 밖)
 
 ## unlanded
 | id | tag | branch | commit | at |
