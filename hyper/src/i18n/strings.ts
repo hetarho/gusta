@@ -24,7 +24,15 @@ const en = {
   noPreviews: 'No previews yet.',
   roomViews: 'Room views',
   notices: 'Room notices',
-  noticesCount: 'Room notices ({n})',
+  noticesPast: 'Past notices',
+  noticesUnread: 'Unread',
+  noticesAll: 'All',
+  noticesFollowing: '{n} more',
+  noticesLast: 'This is the last one',
+  noticesAllRead: 'Everything is read.',
+  noticeNext: 'Next',
+  today: 'Today',
+  yesterday: 'Yesterday',
   openRoom: 'Open room',
   done: 'Done',
   accountSwitch: 'Account switched',
@@ -32,6 +40,11 @@ const en = {
   previewFailed: 'Preview failed',
   deadline: 'Until',
   stop: 'Stop',
+  stopping: 'Stopping',
+  stopError: 'Could not stop. Try again.',
+  stopErrorReason: 'Could not stop: {reason}',
+  closeError: 'Could not close. Try again.',
+  withdrawError: 'Could not take the message back. Try again.',
   saved: 'Saved',
   held: 'Held',
   limitUntil: 'Usage limit until',
@@ -58,6 +71,10 @@ const en = {
   draft: 'Message',
   send: 'Send',
   sendError: 'Could not send the message. Try again.',
+  sendingMessage: 'Sending',
+  sendUnconfirmed: 'The server did not confirm this message after reconnecting.',
+  messageTooLong: 'Messages can contain up to 24,000 characters.',
+  sendImageCount: 'Remove some photos before sending.',
   waitingToSend: 'Waiting',
   passedOn: 'Passed on',
   passedRead: 'Read',
@@ -183,6 +200,7 @@ const en = {
   signInDone: 'Sign-in finished.',
   signInFailed: 'Sign-in failed. Start it again.',
   signInCancelled: 'Sign-in was cancelled. Start it again.',
+  inProgress: 'In progress',
   actionFailed: 'Could not do that. Try again.',
   rightsRequest: 'Rights request',
   kindContainers: 'Containers',
@@ -345,6 +363,8 @@ const en = {
   upgradeFailed: 'The update to {version} failed.',
   upgradeRefused: 'Could not start the update.',
   yammy: 'Yammy',
+  yammyAction: 'Start Yammy',
+  yammyDescription: 'Improves the project for the hours you set',
   yammyHours: 'Hours',
   yammyHoursChoice: '{hours} h',
   yammyFocus: 'What to look at (optional)',
@@ -379,7 +399,15 @@ const ko: Record<Key, string> = {
   noPreviews: '아직 미리보기가 없습니다.',
   roomViews: '작업방 보기',
   notices: '작업방 알림',
-  noticesCount: '작업방 알림 ({n})',
+  noticesPast: '지난 알림 보기',
+  noticesUnread: '안 읽음',
+  noticesAll: '전체',
+  noticesFollowing: '{n}개 더 있음',
+  noticesLast: '마지막 알림',
+  noticesAllRead: '모두 읽었습니다.',
+  noticeNext: '넘기기',
+  today: '오늘',
+  yesterday: '어제',
   openRoom: '작업방 열기',
   done: '완료',
   accountSwitch: '계정 전환됨',
@@ -387,6 +415,11 @@ const ko: Record<Key, string> = {
   previewFailed: '미리보기 실패',
   deadline: '기한',
   stop: '중지',
+  stopping: '중지하는 중',
+  stopError: '중지하지 못했습니다. 다시 시도하세요.',
+  stopErrorReason: '중지하지 못했습니다: {reason}',
+  closeError: '닫지 못했습니다. 다시 시도하세요.',
+  withdrawError: '메시지를 철회하지 못했습니다. 다시 시도하세요.',
   saved: '저장',
   held: '보류',
   limitUntil: '사용 한도 해제',
@@ -413,6 +446,10 @@ const ko: Record<Key, string> = {
   draft: '메시지',
   send: '보내기',
   sendError: '메시지를 보내지 못했습니다. 다시 시도하세요.',
+  sendingMessage: '보내는 중',
+  sendUnconfirmed: '다시 연결한 뒤에도 서버가 메시지 수신을 확인하지 않았습니다.',
+  messageTooLong: '메시지는 24,000자까지 보낼 수 있습니다.',
+  sendImageCount: '사진을 몇 장 빼고 보내세요.',
   waitingToSend: '대기 중',
   passedOn: '전달함',
   passedRead: '읽음',
@@ -538,6 +575,7 @@ const ko: Record<Key, string> = {
   signInDone: '로그인을 마쳤습니다.',
   signInFailed: '로그인에 실패했습니다. 다시 시작하세요.',
   signInCancelled: '로그인이 취소되었습니다. 다시 시작하세요.',
+  inProgress: '처리 중',
   actionFailed: '처리하지 못했습니다. 다시 시도하세요.',
   rightsRequest: '권한 요청',
   kindContainers: '컨테이너',
@@ -700,6 +738,8 @@ const ko: Record<Key, string> = {
   upgradeFailed: '{version} 업데이트에 실패했습니다.',
   upgradeRefused: '업데이트를 시작하지 못했습니다.',
   yammy: 'Yammy',
+  yammyAction: 'Yammy 맡기기',
+  yammyDescription: '정한 시간 동안 스스로 개선',
   yammyHours: '시간',
   yammyHoursChoice: '{hours}시간',
   yammyFocus: '살펴볼 것(선택)',
@@ -733,6 +773,15 @@ export function clockLabel(lang: Language, date: Date, options: Intl.DateTimeFor
   const period = dayPeriods[lang]?.[date.getHours() < 12 ? 0 : 1];
   const named = new Intl.DateTimeFormat(lang, shown).formatToParts(date).find((part) => part.type === 'dayPeriod')?.value;
   return period && named ? text.replace(named, period) : text;
+}
+
+const durationUnits: Record<Language, readonly [string, string, string]> = { ko: ['시간', '분', '초'], en: ['h', 'm', 's'] };
+/** A length of time in hours, minutes and seconds, without the units before the first one that counts. */
+export function durationLabel(lang: Language, ms: number) {
+  const seconds = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  const first = parts[0] ? 0 : parts[1] ? 1 : 2;
+  return parts.slice(first).map((part, index) => `${part}${durationUnits[lang][first + index]}`).join(' ');
 }
 
 const ageUnits = [['day', 86_400_000], ['hour', 3_600_000], ['minute', 60_000]] as const;

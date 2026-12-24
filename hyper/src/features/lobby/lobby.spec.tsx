@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../../App';
 import { HttpError, lobbyStream, type Connection, type HyperEvent, type Transport } from '../../api/transport';
+import { OUTBOX } from '../../app/outbox';
 import { createStore, type View } from '../../app/store';
 import type { ChatFrame } from '../../chat/reduce';
 
@@ -16,14 +17,16 @@ const ROOM_BUSY = 'The room is working. Start a new conversation when it is done
 const ROOM_QUESTION = 'The new conversation starts empty. The earlier conversation is not deleted.';
 const ROOM = { stream: 'room:sample', id: 'sample' };
 
-async function mount({ language = 'en', instance }: { language?: string; instance?: string } = {}) {
+async function mount({ language = 'en', instance, external }: { language?: string; instance?: string; external?: boolean } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   let connection!: (state: Connection) => void;
   let deliver!: (event: HyperEvent) => void;
   const room = { id: 'sample', name: 'Sample project', state: 'idle', status: '' };
   const get = vi.fn(async (path: string): Promise<unknown> => {
-    if (path === '/api/session') return { paired: true, language, instance };
+    if (path === '/api/session') return external
+      ? { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language }
+      : { paired: true, language, instance };
     if (path === '/api/rooms') return [{ ...room }];
     if (path === '/api/notices') return [];
     if (path === '/api/owner/screens') return { screens: [{ id: 'own', title: 'Own screen', definition: {} }] };
@@ -136,13 +139,52 @@ it('posts once on start and closes the sheet', async () => {
   expect(app!.dialog()).toBeNull();
 });
 
-it('keeps the sheet open with the server’s reason when it refuses', async () => {
-  await open();
-  app!.post.mockRejectedValueOnce(new HttpError(409, { error: 'The hyper orchestrator is stopping.' }));
+const shown = () => [...app!.host.querySelectorAll('.message-list article')].map((message) => message.textContent);
+
+it.each([
+  ['the lobby', { stream: lobbyStream } as View, ROUTE],
+  ['a room', ROOM as View, ROOM_ROUTE],
+  ['a room in an external session', ROOM as View, ROOM_ROUTE],
+])('closes the sheet and shows the empty conversation of %s before the server answers', async (name, view, route) => {
+  await open({ external: name.endsWith('session') });
+  await app!.open(view);
+  await app!.frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier' }] }, view.stream);
+  app!.post.mockImplementation((path) => path === route ? new Promise(() => {}) : Promise.resolve(null));
+  expect(shown()).toEqual(['Earlier']);
   await app!.press(app!.button()!);
   await app!.press(app!.answer('Start'));
-  expect(app!.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('The hyper orchestrator is stopping.');
-  expect(app!.posted()).toHaveLength(1);
+  expect(app!.dialog()).toBeNull();
+  expect(shown()).toEqual([]);
+  expect(app!.posted(route)).toHaveLength(1);
+});
+
+it.each([
+  ['the server refuses', new HttpError(409, { error: 'The hyper orchestrator is stopping.' }), 'The hyper orchestrator is stopping.'],
+  ['nothing says in time that the server started it', new Error('offline'), 'Could not do that. Try again.'],
+])('brings the earlier conversation back and opens the sheet with the reason when %s', async (_name, error, reason) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  await open();
+  await app!.frame({ type: 'history', messages: [{ who: 'user', text: 'Earlier' }] });
+  let refuse!: () => void;
+  app!.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = () => reject(error); }));
+  await app!.press(app!.button()!);
+  await app!.press(app!.answer('Start'));
+  await app!.frame({ type: 'notice', text: 'Arrived meanwhile' });
+  expect(shown()).toEqual([]);
+  await act(async () => refuse());
+  if (!(error instanceof HttpError)) await act(async () => { await vi.advanceTimersByTimeAsync(OUTBOX.settleMs); });
+  expect(shown()).toEqual(['Earlier', 'Arrived meanwhile']);
+  expect(app!.dialog()!.querySelector('[role="alert"]')!.textContent).toBe(reason);
+  expect(app!.buttons()).toEqual(['Cancel', 'Start']);
+  await app!.press(app!.answer('Cancel'));
+  expect(app!.dialog()).toBeNull();
+  // The next opening is a plain question again.
+  await app!.press(app!.button()!);
+  expect(app!.dialog()!.querySelector('[role="alert"]')).toBeNull();
+  await app!.press(app!.answer('Start'));
+  expect(app!.posted()).toHaveLength(2);
+  expect(app!.dialog()).toBeNull();
 });
 
 it('is dimmed while a lobby turn runs and gives the reason on a press', async () => {
@@ -245,7 +287,7 @@ it('asks about a room in the sheet, posts nothing on cancel or dismissal and onc
   expect(confirm).not.toHaveBeenCalled();
 });
 
-it('keeps a room’s sheet open with the server’s reason when it refuses', async () => {
+it('opens a room’s sheet again with the server’s reason when it refuses', async () => {
   await open();
   await app!.open(ROOM);
   app!.post.mockImplementation(async (path) => {

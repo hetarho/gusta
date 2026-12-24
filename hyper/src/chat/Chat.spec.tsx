@@ -59,15 +59,18 @@ async function renderApp(test: (app: {
   }
 }
 
-// The notice sheet is rendered outside the app's own element.
+// The notice panel is rendered outside the app's own element.
 const noticeLine = () => [...document.querySelectorAll('button')]
-  .find(({ textContent }) => /^Room notices \(\d+\)$/.test(textContent ?? ''));
-const noticeSheet = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Room notices"]');
-const sheetButton = (name: string) => [...noticeSheet()!.querySelectorAll('button')]
-  .find(({ textContent }) => textContent === name)!;
+  .find(({ textContent }) => textContent === 'Past notices' || /^\d+ Room notices$/.test(textContent ?? ''));
+const noticePanel = () => document.querySelector<HTMLElement>('.notice-backdrop:not([inert]) [role="dialog"][aria-label="Room notices"]');
+const panelButton = (name: string) => [...noticePanel()!.querySelectorAll('button')]
+  .find(({ textContent, ariaLabel }) => textContent === name || ariaLabel === name)!;
+/** Opens the panel's list of every notice, each of them whole. */
 async function openNotices() {
   await act(async () => noticeLine()!.click());
-  return noticeSheet()!;
+  await act(async () => noticePanel()!.querySelector<HTMLElement>('[role="tab"]:last-child')!.click());
+  await act(async () => noticePanel()!.querySelectorAll<HTMLElement>('.notice-row').forEach((row) => row.click()));
+  return noticePanel()!;
 }
 
 it('renders history, streamed text, a plan, approval choices and a fatal error', async () => {
@@ -89,6 +92,60 @@ it('renders history, streamed text, a plan, approval choices and a fatal error',
     await frame({ type: 'fatal', text: 'Could not continue' });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('Could not continue');
   });
+});
+
+it.each([['Approve', true], ['Decline', false]] as const)('keeps %s pending until confirmation and restores it on refusal', async (label, choice) => {
+  await renderApp(async ({ host, store, frame, post }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Review' } });
+    let reject!: (reason: Error) => void;
+    post.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const selected = [...host.querySelectorAll<HTMLButtonElement>('.chat-card .chat-actions button')].find((button) => button.textContent === label)!;
+    const buttons = [...selected.closest('.chat-actions')!.querySelectorAll('button')];
+    await act(async () => selected.click());
+    expect(post).toHaveBeenCalledWith('/api/rooms/sample/frame', { type: 'decision', id: 'proposal', approve: choice });
+    expect(selected.getAttribute('aria-busy')).toBe('true');
+    expect(selected.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(selected.querySelector('[role="status"]')?.textContent).toContain('In progress');
+    expect(buttons.every((button) => button.disabled)).toBe(true);
+    await act(async () => reject(new HttpError(409, { error: 'Please try again.' })));
+    expect(selected.getAttribute('aria-busy')).toBeNull();
+    expect(buttons.every((button) => !button.disabled)).toBe(true);
+    expect(host.textContent).toContain('Please try again.');
+  });
+});
+
+it.each(['after', 'before'])('takes an answer again when a notice refuses the approval %s the server took it', async (order) => {
+  const app = await mount({ rooms: [{ ...project, state: 'locked', status: '' }] });
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', status: { step: 'Compare options' } });
+    await app.frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Review' } });
+    let taken!: (value: unknown) => void;
+    app.post.mockImplementationOnce(() => new Promise((resolve) => { taken = resolve; }));
+    const buttons = [...app.host.querySelectorAll<HTMLButtonElement>('.chat-card .chat-actions button')]
+      .filter(({ textContent }) => textContent === 'Approve' || textContent === 'Decline');
+    const [approve, decline] = buttons;
+    await act(async () => approve.click());
+    const notice = () => app.frame({ type: 'notice', text: 'Approve after the run ends, or cancel the proposal.' });
+    if (order === 'before') await notice();
+    await act(async () => taken({}));
+    if (order === 'after') {
+      expect(approve.getAttribute('aria-busy')).toBe('true');
+      expect(decline.disabled).toBe(true);
+      await notice();
+    }
+    expect(approve.getAttribute('aria-busy')).toBeNull();
+    expect(buttons.map(({ disabled }) => disabled)).toEqual([false, false]);
+    expect(app.host.textContent).toContain('or cancel the proposal.');
+    await act(async () => decline.click());
+    expect(app.frames()).toEqual([
+      { type: 'decision', id: 'proposal', approve: true }, { type: 'decision', id: 'proposal', approve: false },
+    ]);
+  } finally {
+    await app.unmount();
+  }
 });
 
 it('replaces the composer with the allowed run status fields and posts Stop', async () => {
@@ -117,11 +174,13 @@ it('displays lobby notice links and opens the notice room', async () => {
   await renderApp(async ({ host, store, emit }) => {
     await act(async () => store.navigate({ stream: 'lobby' }));
     const notices = await openNotices();
-    expect(notices.textContent).toContain('Sample projectDoneFinished a check');
+    const entries = () => [...notices.querySelectorAll('li')];
+    expect(entries()[0].textContent).toContain('Sample projectDone');
+    expect(entries()[0].textContent).toContain('Finished a check');
     expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Preview']);
     expect(notices.querySelector('a')?.target).toBe('_blank');
     expect(notices.querySelector('a')?.rel).toBe('noopener noreferrer');
-    expect([...notices.querySelectorAll('article button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
+    expect([...notices.querySelectorAll('.notice-links button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
     expect(store.getState().notices[0].id).toBe(12);
     await act(async () => {
       emit({ id: 12, stream: 'lobby', kind: 'notice',
@@ -129,10 +188,9 @@ it('displays lobby notice links and opens the notice room', async () => {
       emit({ id: 20, stream: 'lobby', kind: 'notice',
         data: { project: null, kind: 'sign-in', summary: 'Sign in on the server', at: '2026-12-22T14:01:00Z' } });
     });
-    expect([...notices.querySelectorAll('article')].map((card) => card.querySelector('strong')?.textContent))
-      .toEqual([undefined, 'Sample project']);
-    expect(notices.querySelector('article')?.textContent).toBe('Sign-in requiredSign in on the server');
-    expect(noticeLine()?.textContent).toBe('Room notices (2)');
+    expect(entries().map((entry) => entry.querySelector('strong')?.textContent)).toEqual([undefined, 'Sample project']);
+    expect(entries()[0].textContent).toMatch(/Sign-in required.*Sign in on the server$/);
+    expect(noticeLine()?.textContent).toBe('1 Room notices');
     const transcript = host.querySelector('.chat-scroll')!;
     expect(transcript.contains(notices)).toBe(false);
     await act(async () => {
@@ -141,7 +199,7 @@ it('displays lobby notice links and opens the notice room', async () => {
     });
     expect(transcript.textContent).toContain('Open a project');
     expect(transcript.querySelector('[role="alert"]')?.textContent).toBe('Which project?');
-    await act(async () => sheetButton('Open room').click());
+    await act(async () => panelButton('Open room').click());
     expect(store.getState().view?.id).toBe('sample');
     expect(window.history.state.hyperView.id).toBe('sample');
     await act(async () => {
@@ -267,7 +325,7 @@ it('opens a notice report inside its room and formats the response as read-only 
   await renderApp(async ({ host, store, requestReport }) => {
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
-    await act(async () => sheetButton('Report').click());
+    await act(async () => panelButton('Report').click());
     expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
     expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Report');
     expect(host.querySelector('article h3')?.textContent).toBe('Findings');
@@ -283,12 +341,42 @@ it('shows the server error in the Report view when the latest report cannot be r
     requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
-    await act(async () => sheetButton('Open room').click());
+    await act(async () => panelButton('Open room').click());
     expect(requestReport).not.toHaveBeenCalled();
     const tab = [...host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
       .find((button) => button.textContent === 'Report')!;
     await act(async () => tab.click());
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
+  });
+});
+
+it('shows the plan count over a named bar and marks finished, current and later steps', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'start', text: 'Proceed' });
+    const steps = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+    await frame({ type: 'plan', snapshot: { plan: { steps, completed: 3 } } });
+    const card = () => host.querySelector('.chat-scroll [aria-label="Plan"]')!;
+    const bar = () => card().querySelector('[role="progressbar"]');
+    const values = () => ['aria-label', 'aria-valuenow', 'aria-valuemax'].map((name) => bar()?.getAttribute(name));
+    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan3/7');
+    expect(values()).toEqual(['Plan', '3', '7']);
+    expect([...card().querySelectorAll('li')].map((li) => li.textContent).slice(2, 5)).toEqual(['✓Three', '●Four', '○Five']);
+    expect(card().querySelector('[aria-current="step"]')!.textContent).toBe('●Four');
+    const drawn = bar();
+    await frame({ type: 'plan', snapshot: { plan: { steps, completed: 4 } } });
+    // The same element grows from its old length.
+    expect(bar()).toBe(drawn);
+    expect(values()).toEqual(['Plan', '4', '7']);
+
+    await frame({ type: 'plan', snapshot: { work: { completed: 2, total: 5 } } });
+    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan2/5');
+    expect(values()).toEqual(['Plan', '2', '5']);
+
+    await frame({ type: 'plan', snapshot: { check: { index: 1, total: 2, elapsed: 252_000, quiet: 8000 } } });
+    expect(bar()).toBeNull();
+    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan');
+    expect(card().textContent).toContain('Verification · 1/2 · 4m 12s · Time since last output 8s');
   });
 });
 
@@ -308,7 +396,7 @@ it('shows turn activity and timing during a quiet tool call', async () => {
     }
     const activity = host.querySelector('.chat-scroll [role="status"]');
     expect(activity?.textContent).toBe('Reading files');
-    expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12 sec.*Time since last output 4 sec/);
+    expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12s.*Time since last output 4s/);
     await frame({ type: 'answer', text: 'Finished' });
     expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
   });
@@ -325,14 +413,14 @@ it('shows the version and labels the new lobby notices with where each leads', a
       emit(notice(33, 'screen-skipped'));
       emit(notice(34, 'owner-returned'));
     });
-    const cards = [...(await openNotices()).querySelectorAll('article')].slice(0, 4);
-    expect(cards.map((card) => [...card.querySelectorAll('p')][0]!.textContent))
+    const cards = [...(await openNotices()).querySelectorAll('li')].slice(0, 4);
+    expect(cards.map((card) => card.querySelector('.notice-status')!.textContent))
       .toEqual(['Returned to the previous state', 'Screen left out', 'Sign-in required', 'Rights request']);
-    await act(async () => cards[3]!.querySelector('button')!.click());
+    await act(async () => cards[3]!.querySelector<HTMLElement>('.notice-links button')!.click());
     expect(store.getState().view?.id).toBe('sample');
     await act(async () => store.navigate({ stream: 'lobby' }));
     await openNotices();
-    await act(async () => sheetButton('Accounts').click());
+    await act(async () => panelButton('Accounts').click());
     expect(store.getState().view?.screen).toBe('accounts');
   });
 });
@@ -349,46 +437,46 @@ it('keeps the room notices behind one line that only the owner opens', async () 
     await app.emit({ stream: 'lobby', kind: 'notice', data: notice(2, 'Second result') });
     await app.open(null);
     await app.open({ stream: 'lobby' });
-    expect(noticeLine()?.textContent).toBe('Room notices (2)');
-    expect(noticeSheet()).toBeNull();
-    expect(document.body.querySelector('article.chat-card')).toBeNull();
+    expect(noticeLine()?.textContent).toBe('2 Room notices');
+    expect(noticePanel()).toBeNull();
+    expect(document.body.querySelector('.notice-summary')).toBeNull();
 
     const requests = () => [app.get.mock.calls.length, app.post.mock.calls.length];
     const before = requests();
-    const sheet = await openNotices();
-    expect([...sheet.querySelectorAll('article p:last-of-type')].map(({ textContent }) => textContent))
+    const panel = await openNotices();
+    expect([...panel.querySelectorAll('.notice-summary')].map(({ textContent }) => textContent))
       .toEqual(['Second result', 'First result']);
     expect(requests()).toEqual(before);
 
     const closers = [
-      () => sheetButton('Close').click(),
-      () => noticeSheet()!.parentElement!.click(),
-      () => noticeSheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      () => panelButton('Close').click(),
+      () => document.querySelector<HTMLElement>('.notice-backdrop:not([inert]) .notice-scrim')!.click(),
+      () => noticePanel()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
     ];
     for (const close of closers) {
-      if (!noticeSheet()) await openNotices();
-      await act(async () => noticeSheet()!.querySelector('article')!.click());
-      expect(noticeSheet()).not.toBeNull();
+      if (!noticePanel()) await openNotices();
+      await act(async () => noticePanel()!.querySelector<HTMLElement>('.notice-summary')!.click());
+      expect(noticePanel()).not.toBeNull();
       await act(async () => { close(); });
-      expect(noticeSheet()).toBeNull();
+      expect(noticePanel()).toBeNull();
       expect(noticeLine()).toBeDefined();
     }
 
     await openNotices();
-    const preview = noticeSheet()!.querySelector('a')!;
+    const preview = noticePanel()!.querySelector('a')!;
     expect([preview.target, preview.rel]).toEqual(['_blank', 'noopener noreferrer']);
     preview.addEventListener('click', (event) => event.preventDefault());
     await act(async () => preview.click());
-    expect(noticeSheet()).not.toBeNull();
-    await act(async () => sheetButton('Close').click());
+    expect(noticePanel()).not.toBeNull();
+    await act(async () => panelButton('Close').click());
 
     for (const name of ['Open room', 'Report', 'Accounts']) {
       await openNotices();
-      await act(async () => sheetButton(name).click());
-      expect(noticeSheet()).toBeNull();
+      await act(async () => panelButton(name).click());
+      expect(noticePanel()).toBeNull();
       expect(app.store.getState().view?.stream).toBe(name === 'Accounts' ? 'accounts' : 'room:sample');
       await app.open({ stream: 'lobby' });
-      expect(noticeSheet()).toBeNull();
+      expect(noticePanel()).toBeNull();
     }
   } finally {
     await app.unmount();
@@ -426,8 +514,8 @@ it('says that a dev page is view only and disables every control that reaches a 
     expect(lobby.querySelector('.composer [aria-label="Stop"]')!.matches(':disabled')).toBe(true);
     expect(noticeLine()!.matches(':disabled')).toBe(false);
     await openNotices();
-    expect(sheetButton('Open room').matches(':disabled')).toBe(false);
-    await act(async () => sheetButton('Close').click());
+    expect(panelButton('Open room').matches(':disabled')).toBe(false);
+    await act(async () => panelButton('Close').click());
 
     await view.open({ stream: 'screen:status', screen: 'owner', screenId: 'status' });
     expect(view.button('Check')!.disabled).toBe(true);
@@ -702,6 +790,187 @@ it.each([
   }
 });
 
+const stopButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.composer [aria-label="Stop"]')!;
+const workingLine = (host: HTMLElement) => host.querySelector('.chat-scroll .chat-card [role="status"]')?.textContent;
+
+it.each([['en', 'Stop', 'Working', 'Stopping'], ['ko', '중지', '작업 중', '중지하는 중']])(
+  'shows a pressed Stop in the working line until the turn ends (%s)', async (language, stop, working, stopping) => {
+    const app = await mount({ language });
+    const button = () => app.host.querySelector<HTMLButtonElement>(`.composer [aria-label="${stop}"]`)!;
+    try {
+      await app.open();
+      await app.frame({ type: 'ready', waiting: true });
+      await app.frame({ type: 'start', text: 'Request' });
+      expect(workingLine(app.host)).toBe(working);
+      // The server has not answered yet.
+      app.post.mockImplementationOnce(() => new Promise(() => {}));
+      await act(async () => button().click());
+      expect([workingLine(app.host), button().disabled]).toEqual([stopping, true]);
+      await app.frame({ type: 'progress', text: 'Still going' });
+      expect(workingLine(app.host)).toBe(stopping);
+      await app.frame({ type: 'answer', text: 'Stopped', error: true });
+      await app.frame({ type: 'start', text: 'Next request' });
+      expect([workingLine(app.host), button().disabled]).toEqual([working, false]);
+    } finally {
+      await app.unmount();
+    }
+  });
+
+it.each([
+  ['refused', new HttpError(409, { error: 'The room was closed.' }), 'The room was closed.'],
+  ['not sent', new Error('offline'), 'Could not stop. Try again.'],
+])('takes a %s Stop back and says why beside the button', async (_name, error, reason) => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'start', text: 'Request' });
+    app.post.mockRejectedValueOnce(error);
+    await app.click('Stop');
+    expect([workingLine(app.host), stopButton(app.host).disabled]).toEqual(['Working', false]);
+    expect(app.host.querySelector('.composer [role="alert"]')!.textContent).toBe(reason);
+    await app.click('Stop');
+    expect(app.host.querySelector('.composer [role="alert"]')).toBeNull();
+    expect(workingLine(app.host)).toBe('Stopping');
+  } finally {
+    await app.unmount();
+  }
+});
+
+const band = (host: HTMLElement) => {
+  const element = host.querySelector('.run-band');
+  return element && {
+    title: element.querySelector('strong')!.textContent,
+    disabled: element.querySelector<HTMLButtonElement>('button.primary')!.disabled,
+    reason: element.querySelector('[role="alert"]')?.textContent,
+  };
+};
+
+it('shows a pressed Stop in the run band until the run ends or could not be stopped', async () => {
+  const app = await mount();
+  const status = { step: 'Compare options' };
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', status });
+    await app.click('Stop');
+    const stopping = { title: 'Stopping', disabled: true, reason: undefined };
+    expect(band(app.host)).toEqual(stopping);
+    // Neither a status of the run nor the answer of a turn beside it ends the Stop.
+    await app.frame({ type: 'run', state: 'working', status: { step: 'Still comparing' } });
+    await app.frame({ type: 'answer', text: 'It still works.' });
+    expect(band(app.host)).toEqual(stopping);
+    await app.frame({ type: 'run', state: 'working', status, stopFailed: true });
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: 'Could not stop. Try again.' });
+    await app.click('Stop');
+    expect(band(app.host)).toEqual(stopping);
+    await app.frame({ type: 'run', state: 'working', status, stopFailed: true, stopReason: 'fatal: cannot lock ref' });
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: 'Could not stop: fatal: cannot lock ref' });
+    await app.click('Stop');
+    expect(band(app.host)).toEqual(stopping);
+    await app.frame({ type: 'run', state: 'ended' });
+    expect(band(app.host)).toBeNull();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('takes a refused Stop of a run back and gives the reason in the band', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'run', state: 'working', status: {} });
+    app.post.mockRejectedValueOnce(new HttpError(409, { error: 'The room was closed.' }));
+    await app.click('Stop');
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: 'The room was closed.' });
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('hides the band of an unreadable run when it is closed, and brings it back when that fails', async () => {
+  const app = await mount();
+  const run: ChatFrame = { type: 'run', state: 'working', unreadable: { reason: 'No record' } };
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame(run);
+    app.post.mockRejectedValueOnce(new Error('offline'));
+    await app.click('Close');
+    expect(band(app.host)!.reason).toBe('Could not close. Try again.');
+    await app.click('Close');
+    expect(band(app.host)).toBeNull();
+    // The run reads again: the server does not close it.
+    await app.frame({ type: 'run', state: 'working', status: {} });
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: undefined });
+  } finally {
+    await app.unmount();
+  }
+});
+
+async function waitingMessages(app: Awaited<ReturnType<typeof mount>>) {
+  await app.open();
+  await app.frame({ type: 'ready', waiting: true });
+  await app.frame({ type: 'start', text: 'First request' });
+  await app.frame({ type: 'waiting', id: 'w1', text: 'Second request' });
+  await app.frame({ type: 'waiting', id: 'w2', text: 'Third request' });
+}
+const withdrawButtons = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('.waiting-mark button')];
+
+it('hides a message taken back at once, and shows it as a normal one when it was delivered meanwhile', async () => {
+  const app = await mount();
+  try {
+    await waitingMessages(app);
+    app.post.mockImplementationOnce(() => new Promise(() => {}));
+    await act(async () => withdrawButtons(app.host)[0].click());
+    expect(shownMessages(app.host)).toEqual(['First request', 'Third requestWaitingWithdraw']);
+    // A second one does not wait for the first.
+    await act(async () => withdrawButtons(app.host)[0].click());
+    expect(shownMessages(app.host)).toEqual(['First request']);
+    expect(app.frames()).toEqual([{ type: 'withdraw', id: 'w1' }, { type: 'withdraw', id: 'w2' }]);
+    await app.frame({ type: 'waiting', id: 'w2', withdrawn: true });
+    await app.frame({ type: 'answer', text: 'Done' });
+    await app.frame({ type: 'waiting', id: 'w1', delivered: true });
+    await app.frame({ type: 'start', text: 'Second request' });
+    expect(shownMessages(app.host)).toEqual(['First request', 'Done', 'Second request']);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('brings a message back with the reason when taking it back fails', async () => {
+  const app = await mount();
+  try {
+    await waitingMessages(app);
+    app.post.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => withdrawButtons(app.host)[1].click());
+    const [first, second] = app.host.querySelectorAll('.waiting-message');
+    expect(first.querySelector('[role="alert"]')).toBeNull();
+    expect(second.querySelector('[role="alert"]')!.textContent).toBe('Could not take the message back. Try again.');
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('leaves no press in progress after a lost connection', async () => {
+  const app = await mount();
+  try {
+    await waitingMessages(app);
+    await app.frame({ type: 'run', state: 'working', status: {} });
+    await app.click('Stop');
+    await act(async () => app.host.querySelector<HTMLButtonElement>('.run-band button.primary')!.click());
+    await act(async () => withdrawButtons(app.host)[0].click());
+    await app.connect('lost');
+    await app.connect('online');
+    expect([workingLine(app.host), stopButton(app.host).disabled]).toEqual(['Working', false]);
+    expect(band(app.host)).toEqual({ title: 'Run in progress', disabled: false, reason: undefined });
+    expect(withdrawButtons(app.host)).toHaveLength(2);
+  } finally {
+    await app.unmount();
+  }
+});
+
 const options = ['Keep the draft', 'Start over'];
 const question: ChatFrame = { type: 'answer', text: 'Which one?', choices: options };
 const optionButtons = (host: HTMLElement) => [...host.querySelectorAll<HTMLButtonElement>('.choices button')];
@@ -766,7 +1035,7 @@ it('disables the options during a turn, offline and during a send, and leaves th
     expect(pressable().at(-1)).toBe(false);
     expect(usable()).toBe(true);
     await act(async () => answer({}));
-    expect(pressable().at(-1)).toBe(true);
+    expect(pressable().at(-1)).toBe(false);
     // The turn of this page: the question is the last message no more, and the one before stays off.
     await app.frame({ type: 'start', text: 'On its way' });
     expect([pressable().includes(true), usable()]).toEqual([false, true]);
@@ -821,4 +1090,62 @@ it('reads the options aloud after the text of the question', () => {
   const { reply, messages } = reduceConversation(emptyConversation, question);
   expect(spokenParts(reply!.text, 'en')).toEqual(['Which one?', ...options]);
   expect(messages).toEqual([{ who: 'assistant', text: 'Which one?', choices: options }]);
+});
+
+it.each([
+  ['en', 'Send', 'Sending', 'Waiting'],
+  ['ko', '보내기', '보내는 중', '대기 중'],
+])('shows a sent draft and photo and reconciles them with the server in %s', async (language, send, sending, waiting) => {
+  const app = await mount({ language, prepare: async () => ({ image: { mediaType: 'image/png', data: 'AAAA' } }) });
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    let resolveSend!: (value: unknown) => void;
+    app.post.mockResolvedValueOnce({}).mockImplementationOnce(() => new Promise((resolve) => { resolveSend = resolve; }));
+    await app.type('#draft', 'First message');
+    await act(async () => app.store.addImages(roomView.stream, [new Blob(['image'])]));
+    await app.click(send);
+    const transcript = app.host.querySelector('.message-list')!;
+    expect(transcript.querySelector('.owner-message')?.textContent).toBe(`First message${sending}`);
+    expect(transcript.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(app.host.querySelector('textarea')?.value).toBe('');
+    expect(app.host.querySelector('.composer .attachments')).toBeNull();
+    await app.type('#draft', 'Next message');
+    await app.click(send);
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    expect(app.frames()).toHaveLength(2);
+
+    await app.frame({ type: 'start', text: 'First message\n[Image 1]' });
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    expect(transcript.querySelector('.owner-message')?.textContent).not.toContain(sending);
+    await act(async () => resolveSend({}));
+    expect(app.frames().at(-1)).toEqual({ type: 'send', text: 'Next message' });
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    await app.frame({ type: 'waiting', id: 'next', text: 'Next message' });
+    expect(transcript.querySelectorAll('.owner-message')).toHaveLength(2);
+    expect(transcript.querySelector('.waiting-message')?.textContent).toContain(`Next message${waiting}`);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('marks an option immediately and makes the same options available after a refusal', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame(question);
+    await app.type('#draft', 'Unsent draft');
+    let reject!: (error: unknown) => void;
+    app.post.mockImplementationOnce(() => new Promise((_resolve, refuse) => { reject = refuse; }));
+    await app.click('Start over');
+    expect(shownOptions(app.host)).toEqual([['off', 'Keep the draft'], ['off', 'Start over(chosen)']]);
+    await app.click('Keep the draft');
+    expect(app.post).toHaveBeenCalledOnce();
+    await act(async () => reject(new HttpError(409, { status: 'Try another answer' })));
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+    expect(app.host.querySelector('textarea')?.value).toBe('Unsent draft');
+    expect(app.host.querySelector('[role="alert"]')?.textContent).toBe('Try another answer');
+  } finally {
+    await app.unmount();
+  }
 });

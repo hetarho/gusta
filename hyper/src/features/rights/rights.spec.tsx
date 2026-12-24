@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
@@ -48,7 +49,7 @@ async function open({ failing = false, session = { paired: true, language: 'en' 
   await act(async () => root.render(<App store={store} />));
   await act(async () => store.navigate({ id: project, stream: `room:${project}` }));
   const button = (name: string) => [...host.querySelectorAll('button')]
-    .find((element) => element.getAttribute('aria-label') === name || element.textContent === name)!;
+    .find((element) => element.getAttribute('aria-label') === name || element.querySelector('.pending-button-label')?.textContent === name || element.textContent === name)!;
   let id = 0;
   return {
     host, post, del, button,
@@ -101,6 +102,8 @@ it.each([
   app.post.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   await app.click(name);
   expect(actions.map((label) => app.button(label).disabled)).toEqual([true, true, true]);
+  expect(app.button(name).getAttribute('aria-busy')).toBe('true');
+  expect(app.button(name).querySelector('[role=status]')?.textContent).toContain('In progress');
   await app.click(name);
   expect(app.post).toHaveBeenCalledExactlyOnceWith(`${list}/r1`, body);
 
@@ -111,6 +114,19 @@ it.each([
   await app.emit(server.requests[0]);
   expect(app.cards()[0].querySelector('button, textarea')).toBeNull();
   expect(app.cards()[0].querySelector('[role="status"]')!.textContent).toBe('Allowed. The administrator is working on it.');
+});
+
+it.each(actions)('draws the other answers faint and %s in full while it is on its way', async (name) => {
+  const selector = (tone: string) => readFileSync('src/theme.css', 'utf8')
+    .match(new RegExp(`^ *(\\.chat-actions button\\S.*) \\{ @apply ${tone}; \\}$`, 'm'))![1];
+  app = await open();
+  const drawn = (tone: string) => actions.filter((label) => app.button(label).matches(selector(tone)));
+  expect(drawn('opacity-45')).toEqual([]);
+  app.post.mockImplementationOnce(() => new Promise(() => {}));
+  await app.click(name);
+  expect(drawn('opacity-45')).toEqual(actions.filter((label) => label !== name));
+  // Without it the disabled style of a primary button would make the pressed one faint too.
+  expect(drawn('opacity-100')).toEqual([name]);
 });
 
 it('shows the refusal of the server and lets the owner answer again', async () => {
@@ -165,6 +181,7 @@ it('withdraws an always-allowed kind once the server confirms', async () => {
   await app.click('Withdraw Containers');
   expect(app.del).toHaveBeenLastCalledWith(`${list}/always/containers`);
   expect(line.querySelectorAll('li')).toHaveLength(2);
+  expect(app.button('Withdraw Containers').getAttribute('aria-busy')).toBe('true');
   server = { requests: [], always: ['network-port'] };
   await act(async () => finish({}));
   expect([...line.querySelectorAll('li p')].map((kind) => kind.textContent)).toEqual(['Network port']);

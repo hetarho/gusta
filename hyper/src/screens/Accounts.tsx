@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toolName, type Account, type AccountActions, type AccountRef } from '../api/accounts';
+import { ProgressBar } from '../app/ProgressBar';
 import { AddAccount } from '../features/accounts/AddAccount';
 import type { SignInEnd } from '../features/accounts/relay';
 import { RemoveAccount } from '../features/accounts/RemoveAccount';
 import { SignInPanel } from '../features/accounts/SignInPanel';
 import { SignInState } from '../features/accounts/SignInState';
+import { PendingButton } from '../ui/PendingButton';
 import { t, usageLabel, type Language } from '../i18n/strings';
 
 const keyOf = ({ tool, label }: AccountRef) => `${tool}/${label}`;
@@ -15,7 +17,8 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
 }) {
   const [removing, setRemoving] = useState<Account | null>(null);
   const [relay, setRelay] = useState<{ id: string; account: AccountRef } | null>(null);
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState<string | null>(null);
+  const [removingKey, setRemovingKey] = useState<string | null>(null);
   // What the last sign-in of a row came to.
   const [result, setResult] = useState<{ key: string; text: string; error: boolean } | null>(null);
   const shown = useRef(false);
@@ -34,14 +37,14 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
   }, [actions]);
 
   async function signIn(account: AccountRef) {
-    setStarting(true);
+    setStarting(keyOf(account));
     setResult(null);
     const answer = await actions.startSignIn(account);
     if (!shown.current) {
       if (answer.ok) void actions.cancelSignIn(answer.data);
       return;
     }
-    setStarting(false);
+    setStarting(null);
     if (!answer.ok) return setResult({ key: keyOf(account), text: answer.refusal || t(lang, 'actionFailed'), error: true });
     running.current = answer.data;
     setRelay({ id: answer.data, account });
@@ -79,18 +82,18 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
             const name = `${toolName(tool)} ${label}`;
             const figure = usageLabel(lang, { percent: usage, at: account.usageAt, reason: account.usageReason });
             return (
-              <li className="chat-card" key={key}>
+              <li className={`chat-card${removingKey === key ? ' opacity-50' : ''}`} key={key}>
                 <p><strong>{toolName(tool)}</strong> {label}</p>
                 {identifier && <p>{identifier}</p>}
                 <p><SignInState lang={lang} state={loggedIn === null ? 'unknown' : loggedIn ? 'in' : 'out'} />{figure && ` · ${figure}`}</p>
-                {usage !== null && <progress aria-label={`${t(lang, 'usage')} ${name}`} value={usage} max={100} />}
+                {usage !== null && <ProgressBar label={`${t(lang, 'usage')} ${name}`} value={usage} />}
                 {result?.key === key && (
                   <p className={result.error ? 'error' : undefined} role={result.error ? 'alert' : 'status'}>{result.text}</p>
                 )}
                 <div className="chat-actions">
-                  <button type="button" className={loggedIn === false ? 'primary' : undefined}
-                    aria-label={`${t(lang, 'signInStart')} ${name}`} disabled={!online || starting}
-                    onClick={() => void signIn(account)}>{t(lang, 'signInStart')}</button>
+                  <PendingButton lang={lang} pending={starting === key} type="button" className={loggedIn === false ? 'primary' : undefined}
+                    aria-label={`${t(lang, 'signInStart')} ${name}`} disabled={!online || !!starting}
+                    onClick={() => void signIn(account)}>{t(lang, 'signInStart')}</PendingButton>
                   <button type="button" aria-label={`${t(lang, 'remove')} ${name}`} disabled={!online}
                     onClick={() => setRemoving(account)}>{t(lang, 'remove')}</button>
                 </div>
@@ -103,7 +106,10 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
         )}
       </div>
       {removing && (
-        <RemoveAccount lang={lang} account={removing} online={online} remove={actions.remove}
+        <RemoveAccount lang={lang} account={removing} online={online} remove={async (account) => {
+          setRemovingKey(keyOf(account));
+          try { return await actions.remove(account); } finally { setRemovingKey(null); }
+        }}
           close={() => setRemoving(null)} />
       )}
       {relay && (

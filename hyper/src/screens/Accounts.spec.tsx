@@ -25,7 +25,7 @@ it('lists each account with its identifier, sign-in state and usage, and follows
     ['Claude work', 'Signed out · No session has reported usage since sign-in.'],
     ['Antigravity default', 'Sign-in unknown · This tool does not report usage.'],
   ]);
-  expect(app.host.querySelectorAll('.chat-scroll progress')).toHaveLength(1);
+  expect(app.host.querySelectorAll('.chat-scroll [role="progressbar"]')).toHaveLength(1);
   expect(app.host.textContent).not.toContain('Usage unknown');
 
   answers['/api/accounts'] = [{ tool: 'codex', label: 'second', identifier: null, loggedIn: true, usage: 5 }];

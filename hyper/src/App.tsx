@@ -1,8 +1,9 @@
+import { PendingButton } from './ui/PendingButton';
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
-import { isSendBlocked, isWorking, ownerView, type createStore, type View } from './app/store';
+import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
 import { Screen } from './owner/Screen';
 import { Accounts } from './screens/Accounts';
@@ -35,7 +36,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const room = view?.id ? state.rooms.find(({ id }) => id === view.id) : undefined;
   const screen = view?.screenId ? state.ownerScreens.find(({ id }) => id === view.screenId) : undefined;
   // A button of an owner's screen waits like the lobby's own send button.
-  const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(state.conversations[lobbyStream]);
+  const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
   // The room a pressed notification asked for, until the rooms are there to open it.
   const askedRoom = useRef<string | null>(null);
 
@@ -131,7 +132,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
     // An external session sees no model (HYPER-32).
     if (external) return status ? <p>{status}</p> : null;
-    const conversation = state.conversations[stream];
+    const conversation = shownConversation(state, stream);
     return (
       <ModelLine lang={lang} status={status} choice={state.modelChoices[stream]} conversation={conversation}
         working={room ? isWorking(conversation, room) : Boolean(conversation?.active)}
@@ -185,29 +186,26 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
-                      <button type="button" className="w-auto px-2 text-small" onClick={() => void store.startUpgrade()}
+                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 text-small" onClick={() => void store.startUpgrade()}
                         disabled={state.upgradeStarting || state.connection !== 'online'}>
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
-                      </button>
+                      </PendingButton>
                     )}
                     {view.stream === lobbyStream && !external && (
                       <NewConversation lang={lang} question={t(lang, 'newConversationQuestion')}
-                        busy={t(lang, 'newConversationBusy')} working={Boolean(state.conversations[lobbyStream]?.active)}
-                        online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation} />
-                    )}
-                    {room && (
-                      <YammyStart lang={lang} sheet={state.yammy?.stream === view.stream ? state.yammy : null}
-                        working={isWorking(state.conversations[view.stream], room)}
-                        online={state.connection === 'online'} dev={state.dev} sending={state.sending}
-                        open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(choices)}
-                        close={store.closeYammy} />
+                        busy={t(lang, 'newConversationBusy')} working={Boolean(shownConversation(state, lobbyStream)?.active)}
+                        online={state.connection === 'online'} dev={state.dev} start={store.newLobbyConversation}
+                        refused={state.conversationErrors[lobbyStream]}
+                        dismiss={() => store.dismissConversationError(lobbyStream)} />
                     )}
                     {room && (
                       <NewConversation lang={lang} question={t(lang, 'newRoomConversationQuestion')}
                         busy={t(lang, 'newRoomConversationBusy')}
-                        working={isWorking(state.conversations[view.stream], room)}
+                        working={isWorking(shownConversation(state, view.stream), room)}
                         online={state.connection === 'online'} dev={state.dev}
-                        start={() => store.newRoomConversation(room.id)} />
+                        start={() => store.newRoomConversation(room.id)}
+                        refused={state.conversationErrors[view.stream]}
+                        dismiss={() => store.dismissConversationError(view.stream)} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (
@@ -243,14 +241,22 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Room key={view.stream} lang={lang} roomId={view.id} requestedReport={view.report} loadReport={store.loadReport}
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
-                      chat={viewOnly(<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
-                        reduceMotion={Boolean(reduceMotion)} />)}
+                      chat={<Chat store={store} state={state} view={view} room={room} speech={speech} secure={secure}
+                        reduceMotion={Boolean(reduceMotion)} yammy={room && (
+                          <YammyStart lang={lang} sheet={state.yammy[view.stream] ?? null}
+                            // A run on its way counts: a second one is not started beside it.
+                            working={isWorking(shownConversation(state, view.stream), room)
+                              || Boolean(state.outbox[view.stream]?.some(({ origin }) => origin === 'yammy'))}
+                            online={state.connection === 'online'} dev={state.dev} sending={state.sending}
+                            open={() => void store.openYammy(view)} start={(choices) => void store.startYammy(view, choices)}
+                            close={() => store.closeYammy(view.stream)} />)} />}
                       summary={state.conversations[view.stream]?.report}
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
                     <>
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
-                      <Lobby lang={lang} notices={state.notices} open={openView} upgrade={external ? undefined : {
+                      <Lobby lang={lang} notices={state.notices} unread={state.unreadNotices} read={store.readNotice}
+                        open={openView} upgrade={external ? undefined : {
                         upgrade, version, dev: state.dev, closed: state.upgradeClosed, refusal: state.upgradeRefusal,
                         starting: state.upgradeStarting, online: state.connection === 'online',
                         start: store.startUpgrade, close: store.closeUpgrade }} />

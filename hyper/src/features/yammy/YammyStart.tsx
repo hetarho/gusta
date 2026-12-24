@@ -1,8 +1,9 @@
-// The room header's Yammy button and the sheet that takes hours, scope and an optional text (HYPER-28).
-import { useEffect, useId, useState } from 'react';
+// The room's Yammy line and the sheet that takes hours, scope and an optional text.
+import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { YammySheet } from '../../app/store';
 import { fill, t, type Language } from '../../i18n/strings';
+import { SparkIcon } from '../../chat/icons';
 import { Sheet } from '../accounts/Sheet';
 import { levelName } from '../setup/SettingCard';
 import { hourChoices, textLimit, type YammyChoices, type YammySetup } from './message';
@@ -30,14 +31,14 @@ function Choices<T extends string | number>({ legend, options, value, name, pick
   );
 }
 
-// Mounted while the sheet is open, so each opening starts from the project's saved choices.
-function Form({ lang, info, error, reason, disabled, start, close }: {
-  lang: Language; info: YammySetup; error: string | null; reason: string | null; disabled: boolean;
+// Mounted while the sheet is open, so each opening starts from the project's saved choices, or from those of a refused run.
+function Form({ lang, info, choices, error, reason, disabled, start, close }: {
+  lang: Language; info: YammySetup; choices?: YammyChoices; error: string | null; reason: string | null; disabled: boolean;
   start: (choices: YammyChoices) => void; close: () => void;
 }) {
-  const [hours, setHours] = useState(info.hours);
-  const [level, setLevel] = useState(info.level);
-  const [text, setText] = useState('');
+  const [hours, setHours] = useState(choices?.hours ?? info.hours);
+  const [level, setLevel] = useState(choices?.level ?? info.level);
+  const [text, setText] = useState(choices?.text ?? '');
   const limit = textLimit(info);
   return (
     <form onSubmit={(event) => { event.preventDefault(); if (!disabled) start({ hours, level, text }); }}>
@@ -64,12 +65,9 @@ export function YammyStart({ lang, sheet, working, online, dev, sending, open, s
   lang: Language; sheet: YammySheet | null; working: boolean; online: boolean; dev: boolean; sending: boolean;
   open: () => void; start: (choices: YammyChoices) => void; close: () => void;
 }) {
-  // A press on the dimmed button asks for its reason, not for the sheet.
-  const [asked, setAsked] = useState(false);
   const reasonId = useId();
   const reason = dev ? t(lang, 'devBanner') : working ? t(lang, 'yammyBusy') : null;
   const title = t(lang, 'yammy');
-  useEffect(() => { if (!reason) setAsked(false); }, [reason]);
   const error = sheet?.error ? typeof sheet.error === 'string' ? t(lang, sheet.error) : sheet.error.text : null;
   const closeButton = (action: () => void) => (
     <div className="chat-actions">
@@ -79,19 +77,17 @@ export function YammyStart({ lang, sheet, working, online, dev, sending, open, s
 
   return (
     <>
-      {/* aria-disabled, not disabled: a phone has no hover, so a press has to give the reason. */}
-      {/* The heading's own buttons are square: this one is as wide as its word. */}
-      <button type="button" className="w-auto shrink-0 px-2 text-small aria-disabled:opacity-45"
-        aria-disabled={reason ? true : undefined} aria-describedby={reason ? reasonId : undefined}
-        onClick={() => reason ? setAsked(true) : open()}>
-        {title}
-      </button>
-      {reason && <span id={reasonId} hidden>{reason}</span>}
-      {/* Outside the header, whose rules for its buttons and lines would restyle the sheet. */}
+      <div className="yammy-fold"><div className="yammy-line">
+        <button type="button" className="yammy-button" aria-disabled={reason ? true : undefined}
+          aria-describedby={reasonId} onClick={() => { if (!reason) open(); }}>
+          <SparkIcon />{t(lang, 'yammyAction')}
+        </button>
+        <span id={reasonId}>{reason ?? t(lang, 'yammyDescription')}</span>
+      </div></div>
       {sheet ? createPortal(
         <Sheet title={title} close={close} dismissable>
           {sheet.info ? (
-            <Form lang={lang} info={sheet.info} error={error} reason={reason}
+            <Form lang={lang} info={sheet.info} choices={sheet.choices} error={error} reason={reason}
               disabled={Boolean(reason) || !online || sending} start={start} close={close} />
           ) : (
             <>
@@ -99,11 +95,7 @@ export function YammyStart({ lang, sheet, working, online, dev, sending, open, s
               {closeButton(close)}
             </>
           )}
-        </Sheet>, document.body) : asked && reason && createPortal(
-        <Sheet title={title} close={() => setAsked(false)} dismissable>
-          <p>{reason}</p>
-          {closeButton(() => setAsked(false))}
-        </Sheet>, document.body)}
+        </Sheet>, document.body) : null}
     </>
   );
 }
