@@ -377,6 +377,7 @@ gusta-kind: sessions
 - 261224 suggest HYPER-32: T328로 진행 화면이 생겼다. docs/hyper-setup.md 외부 접속의 영문·국문 문장에 진행(Progress)을 더하는 작업이 남았다 (T265 결정, T328 touches 밖)
 
 ## log
+- 261224 sketch hyper-look-menu-and-kit-gate start
 - 261224 T315 done
 - 261224 T314 done
 - 261224 T337 done
@@ -396,4 +397,3 @@ gusta-kind: sessions
 - 261224 T248 done
 - 261224 T321 done
 - 261224 T265 done
-- 261224 T264 done
