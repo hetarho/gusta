@@ -281,6 +281,7 @@ gusta-kind: sessions
 - 261224 suggest T220: test/vibe-loop-remote.test.mjs의 두 테스트(다른 기기에서 이어 가기, prune의 landed 세션 정리)가 T220 이전 커밋 d31cb190에서도 실패한다. 첫째는 delivery에 half.txt가 없고, 둘째는 세션이 공동 통합 참여자(ready)로 남아 지워지지 않는다. 최종 관문 전에 원인을 정하고 테스트나 구현을 고칠 태스크가 필요하다.
 - 261224 suggest T251: T271 already saves whole answers for every client (chat.mjs exchange, store check on the shown text). The first acceptance of T251 only needs its editor-chat test; the rest of T251 is open.
 - 261224 decided T273: T271 리뷰의 index.json 잠금 경합: 추천안대로 버전 간 잠금을 더하지 않고 근거로 답함. 그 잠금은 미배포 커밋 76e7ef58에만 있음. 대안: 지우기 때 index.json도 잠그기
+- 261224 decided T272: 보관된 태스크의 단위를 푸는 절차를 무엇으로 줄까: work sync에 --merge-remote를 더해 발행된 묶음 브랜치를 보관 규칙대로 합치고, 해제는 work release로 명시하게 했다. 대안은 일반 sync가 늘 원격을 합치기(기존 동작이 바뀜), 통합 거절 때 자동 병합·자동 해제(T220이 받아들인 동작과 다름). 되돌리기 쉽다.
 
 ## unlanded
 | id | tag | branch | commit | at |
