@@ -304,10 +304,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-extweb-8c42f022",
-      "head": "9fd1573dc6540b76c6ffdc882c4ebcdc7994ca85",
+      "head": "1512bdeba8933500160c0e6348f870b4fbb6d71a",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T00:54:36.477Z",
+      "at": "2026-12-24T00:55:20.467Z",
       "agentChecks": [],
       "verificationCommands": []
     },
