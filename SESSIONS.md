@@ -265,6 +265,7 @@ gusta-kind: sessions
 | T191 | hyui | gusta-session-start-hyui-997f0843 | 89ff2888f548 | 2026-12-24T07:19Z |
 
 ## log
+- 261224 gusta-update-ssot ARCH r26: ARCH-28✎ land shows a task done only once its code landed; T201 updated
 - 261224 T191 done
 - 261224 T210 done
 - 261224 T213 done
@@ -284,4 +285,3 @@ gusta-kind: sessions
 - 261224 T207 T208 T209 published: HYPER r19, ARCH r25 (r24 was taken by another session)
 - 261224 sketch gate-plan-flow: ARCH-26..28 → T201-T206, published on main 1d380992
 - 261224 gusta-create-task HYPER r18..r19 ARCH r23..r24 → T207 T208 T209
-- 261224 gusta-update-ssot HYPER ARCH start
