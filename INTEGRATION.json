@@ -577,10 +577,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-hyuifix-5c64b583",
-      "head": "541f401879b48c79df9eb9850fd0307684f9f12c",
+      "head": "b303026ef8b7d9a97a048098b853a741b1538d3e",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T08:31:20.088Z",
+      "at": "2026-12-24T08:31:34.247Z",
       "agentChecks": [],
       "verificationCommands": []
     }
