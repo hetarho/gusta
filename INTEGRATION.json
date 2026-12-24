@@ -662,10 +662,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-hypsess-731b15a1",
-      "head": "0a18f19fb99b56578e5f33c454271a9c4213d03d",
+      "head": "86b6f26e1680bf39c77c59aca1296a79e21dca84",
       "land": "main",
       "status": "working",
-      "at": "2026-12-24T15:25:39.994Z",
+      "at": "2026-12-24T15:27:24.387Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "resumes with a Claude reviewer after nowait and codexrev land"
