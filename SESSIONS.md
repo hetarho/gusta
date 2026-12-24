@@ -360,6 +360,7 @@ gusta-kind: sessions
 - 261224 decided T261: 답을 받지 못한 새 대화 요청을 되돌리나 → 10초 뒤나 다시 연결된 뒤에 같은 요청을 다시 보낸다. 서버가 열린 빈 대화를 돌려주므로 두 번 보내도 안전하고, 메시지는 ID가 생긴 뒤 한 번만 간다 (alt: 되돌리고 적은 글을 입력칸에 남기기)
 - 261224 suggest T318: T318: cohort claim에만 있던 두 동작이 마감 경로에는 없다 — land에 이미 들어간 ready 세션의 정리(명령이 다시 돈다)와 coordination-unknown의 원인 안내. 비closing PR gate 처리 분기도 integration-run에 남았다. T319 뒤 정리 태스크 여부를 정한다.
 - 261224 decided T319: T319: does removing the old claim also drop the handling of gates it left in the shared record? Kept: an old-style gate is still built from its members heads, frozen and finishable (alternative: drop it, which strands a record an older GUSTA version wrote).
+- 261224 suggest T267: gusta choices finish looks for the pick head in the landed cohort. When the pick session merged other integration work first, the head differs and cleanup is refused (src/choice-finish.mjs, from code reading). Recommendation: a task that matches the cohort entry by tag and branch and requires it to hold the pick head. docs/branching.md also still says a pick is checked alone.
 
 ## unlanded
 | id | tag | branch | commit | at |
