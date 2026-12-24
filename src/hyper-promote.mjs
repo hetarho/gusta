@@ -17,7 +17,8 @@ import { handToServiceUser, projectAccess, run, servicePath } from './hyper-user
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 
-export const PROMOTE = { startCheckMs: 60_000, pollMs: 1000, restoreAttempts: 3 }
+// `turnWaitMs`: how long a move that restarts prod waits for the lobby's answer (HYPER-20).
+export const PROMOTE = { startCheckMs: 60_000, turnWaitMs: 10 * 60_000, pollMs: 1000, askMs: 5000, restoreAttempts: 3 }
 const WATCHER = 'gusta-hyper-promote.service'
 const PROD_UNIT = 'gusta-hyper.service'
 export const transactionFile = env => path.join(hyperStateDir(env), 'owner-transaction.json')
@@ -36,6 +37,20 @@ async function systemctl(call, args) {
   if (result.code !== 0) throw new Error(`systemctl ${args.join(' ')} failed: ${result.stderr}`)
 }
 
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+// Whether prod says that its lobby answers a message. A prod that does not say so holds no move back.
+async function lobbyAnswering({ call, env }) {
+  try { return (await call(CONTRACT.localRoutes.owner, { answering: true }, { env, signal: AbortSignal.timeout(PROMOTE.askMs) }))?.answering === true }
+  catch { return false }
+}
+
+// Does not wait for the watcher: the turn that runs this command would wait for a watcher that waits for the turn.
+const startAside = callSystem => systemctl(callSystem, ['start', '--no-block', WATCHER])
+
+const heldMove = tx => ({ state: 'held', commit: tx.toCommit, version: tx.toVersion,
+  message: `Not yet: the lobby is answering a message. Prod moves to version ${tx.toVersion} when the lobby's answer ends, after ${PROMOTE.turnWaitMs / 60_000} minutes at most. Nothing more needs to run for it.` })
+
 async function replaceLink(files, file, target) {
   if (target === null) { await files.rm(file, { force: true }); return }
   await files.mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
@@ -45,7 +60,7 @@ async function replaceLink(files, file, target) {
 }
 
 // The transaction is durable before the independent user unit is started; replay is safe after a restart.
-export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, projectAccess: access, now, sleep, stop = stopDev, setPrevious = setPreviousRef }) {
+export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, projectAccess: access, now = Date.now, sleep = pause, stop = stopDev, setPrevious = setPreviousRef }) {
   let tx
   try { tx = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) }
   catch (error) { if (error.code === 'ENOENT') return { state: 'idle' }; throw error }
@@ -68,6 +83,18 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
   const notify = async reason => {
     try { await call(CONTRACT.localRoutes.owner, { returned: reason }, { env }) }
     catch { process.emitWarning('The lobby notice of the return could not be posted.') }
+  }
+  // Until `switching` nothing has changed yet. A rerun keeps the end of the wait it finds.
+  if (['prepared', 'waiting'].includes(tx.phase)) {
+    while (await lobbyAnswering({ call, env })) {
+      if (tx.phase !== 'waiting') {
+        tx.waitUntil = now() + PROMOTE.turnWaitMs
+        await persist('waiting')
+      }
+      const left = tx.waitUntil - now()
+      if (left <= 0) break
+      await sleep(Math.min(PROMOTE.pollMs, left))
+    }
   }
   let success = tx.phase === 'kept'
   if (!success && tx.phase !== 'restoring') {
@@ -146,18 +173,23 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
   await systemctl(callSystem, ['enable', WATCHER])
   const tx = { phase: 'prepared', undo, unitFile, stable, fromUnit, toUnit, fromLink, toLink, fromCommit: state.prod, toCommit,
     fromPrevious: state.previous, fromVersion: served?.version ?? (undo ? previous.toVersion : candidate.from), toVersion, fromSkipped, toSkipped, previousPid }
+  const held = await lobbyAnswering({ call, env })
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)
   try {
-    if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    if (held) await startAside(callSystem)
+    else if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
     else await systemctl(callSystem, ['start', WATCHER])
   } catch (error) {
     // A watcher that never began changed nothing. Its transaction must not run at the next boot or before a drop.
     let left = null
     try { left = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) } catch (problem) { if (problem.code !== 'ENOENT') throw problem }
     if (left?.phase === 'prepared') await files.rm(transactionFile(env), { force: true })
+    // The lobby began to answer after the question above, and this command stopped waiting. The move still comes.
+    if (left?.phase === 'waiting') return heldMove(tx)
     throw error
   }
+  if (held) return heldMove(tx)
   return JSON.parse(await files.readFile(resultFile(env), 'utf8'))
 }
 
@@ -179,7 +211,7 @@ const boundedAccess = options => projectAccess({ ...options, call: (command, arg
 // The local control plane must actually answer and serve the expected owner commit, and skip nothing that was not
 // skipped before the move (`known`). A move to another version also gives `executable`, what starts it: the project
 // user must be able to load it (ARCH-19). `refused` hears why that user could not.
-export async function checkPromotion({ commit, version, executable, previousPid, known = [], readFile = fs.readFile, call, env, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), projectAccess: access = boundedAccess, refused }) {
+export async function checkPromotion({ commit, version, executable, previousPid, known = [], readFile = fs.readFile, call, env, now = Date.now, sleep = pause, projectAccess: access = boundedAccess, refused }) {
   const deadline = now() + PROMOTE.startCheckMs
   let why
   do {
@@ -301,6 +333,10 @@ export async function ownerCLI(_command, args = [], deps = {}) {
     try { await files.access(transactionFile(env)); pending = true } catch (error) { if (error.code !== 'ENOENT') throw error }
     if (pending) {
       const callSystem = deps.callSystem ?? ((command, argv) => run(command, argv, { env, timeout: PROMOTE.startCheckMs * 3 + 30_000 }))
+      if (await lobbyAnswering({ call, env })) {
+        await startAside(callSystem)
+        throw new UpgradeRefusal('An earlier owner move has not ended. Try again after the lobby\'s answer ends.')
+      }
       if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
       else await systemctl(callSystem, ['start', WATCHER])
     }

@@ -31,7 +31,7 @@ export function UpgradeNotice({ lang, upgrade, version, dev, online, starting, c
   const ended = (state === 'done' || state === 'failed') && (!newer || newer === to) && closed !== to ? upgrade : null;
   const offered = !busy && !waiting && !ended && newer !== closed ? newer : null;
   if (!busy && !waiting && !ended && !offered && refusal === null) return null;
-  const step = state === 'moving' ? t(lang, 'upgradeMoving')
+  const step = state === 'moving' ? t(lang, upgrade?.waits === 'answer' ? 'upgradeAwaitingAnswer' : 'upgradeMoving')
     : t(lang, steps[upgrade?.step as keyof typeof steps] ?? 'upgradeInstall');
   const address = safeLink(waiting?.address);
 

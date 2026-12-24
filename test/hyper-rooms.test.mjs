@@ -490,6 +490,8 @@ test('with the two users a room starts its coordinator as the project user and w
   await assert.rejects(cliCoordinator({ root, provider: 'claude', instructions: 'Role.', env, launcher, spawn, progress() {}, user: 'gusta' }).ask('hi', undefined, new AbortController().signal), /no process/)
   assert.deepEqual(spawned[0].slice(0, 3), ['sudo', '-n', 'systemd-run'])
   assert.ok(spawned[0].includes('--uid=gusta-work') && spawned[0].includes(`--working-directory=${root}`))
+  // The names a start stops after a cut turn.
+  assert.match(spawned[0].join(' '), /--unit=gusta-room-\w+\.service /)
   assert.ok(!spawned[0].join(' ').includes(env[PROJECT_ENV.token]))
 
   assert.deepEqual(await deps.runState({ root, tag: 'run01', works: [] }), { working: false })
@@ -750,4 +752,102 @@ test('after a restart a room whose stored run still works refuses a new conversa
   await assert.rejects(startOver(context, again, id), { statusCode: 409, data: { state: 'locked', status: '#1 · saved 0 · held 0' } })
   assert.equal(chosen(context, id), conversation)
   assert.ok(!frames().some(({ type }) => type === 'start'))
+})
+
+const CUT = { type: 'answer', error: true, cut: true, text: 'This turn was cut because the server restarted. Send a message to go on.' }
+
+test('a room turn a stop cut ends once at the next start, and the room takes the next message as a new turn', async t => {
+  const { id, rooms, context, engines, frames, states } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  assert.equal((await rooms.list())[0].state, 'working')
+  await rooms.dispose()
+  assert.ok(engines[0].disposed)
+  const left = frames()
+  assert.equal(left.at(-1).type, 'start')
+  const restart = () => { const again = create(context); t.after(() => again.dispose()); return again }
+  restart()
+  const again = restart()
+  assert.deepEqual(frames(), [...left, CUT])
+  assert.deepEqual(states(), ['working', 'idle'], 'an open list reads the room again')
+  assert.deepEqual(await again.list(), [{ id, name: 'app', state: 'idle', status: '' }])
+  await again.resume()
+  assert.equal(engines.length, 1, 'no engine opens for it')
+  assert.deepEqual(await again.receive(id, { type: 'send', text: 'two' }), { state: 'working', status: '' })
+  assert.deepEqual(frames().at(-1), { type: 'start', text: 'two' })
+})
+
+test('a room without an open turn gets no frame at a start, and another room\'s cut turn does not touch it', async t => {
+  const { id, rooms, context, frames, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  emit({ type: 'answer', text: 'done' })
+  await rooms.dispose()
+  const { journal } = context, left = frames(), lobby = () => journal.since(0, ['lobby']).length, before = lobby()
+  journal.append('room:other', 'frame', { type: 'start', text: 'x' })
+  const again = create(context)
+  t.after(() => again.dispose())
+  assert.deepEqual(frames(), left)
+  assert.equal(lobby(), before)
+  assert.deepEqual(journal.since(0, ['room:other']).map(({ data }) => data).at(-1), CUT)
+})
+
+test('a cut room whose run still works shows the run again', { skip: process.platform !== 'linux' }, async t => {
+  const working = projectUser(t, { runState: { working: true, step: '#1', saved: 0, held: 0 } })
+  const { id, root, context, rooms, frames } = setup(t, { ...working.options, engine: editorChat })
+  execFileSync('git', ['init', '-q', root])
+  refusedGit(t)
+  const before = process.env.XDG_STATE_HOME
+  process.env.XDG_STATE_HOME = context.env.XDG_STATE_HOME
+  t.after(() => { before === undefined ? delete process.env.XDG_STATE_HOME : process.env.XDG_STATE_HOME = before })
+  context.env.PATH = process.env.PATH
+  await rooms.receive(id, { type: 'models' })
+  const conversation = chosen(context, id)
+  await (await openConversation(root, conversation)).runs(conversation, { tag: 'run01', works: [] })
+  await rooms.dispose()
+  context.journal.append(`room:${id}`, 'frame', { type: 'start', text: 'how far' })
+  const again = create(context)
+  t.after(() => again.dispose())
+  assert.equal(frames().at(-1).cut, true)
+  await again.resume()
+  for (let n = 0; again.state(id) !== 'locked'; n++) {
+    assert.ok(n < 400, JSON.stringify(frames()))
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  assert.equal((await again.list())[0].status, '#1 · saved 0 · held 0')
+})
+
+test('after a cut turn a start stops the coordinators left in their units before a room opens', { skip: process.platform === 'win32' }, async t => {
+  const { options } = projectUser(t)
+  const steps = [], users = await options.projectAccess()
+  let release
+  const { id, rooms, context, log } = setup(t, { ...options, onOpen: () => { steps.push('open') },
+    projectAccess: async () => ({ ...users, admin: async argv => { steps.push(argv.join(' ')); await new Promise(resolve => { release = resolve }); return { code: 0 } } }) })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.dispose()
+  assert.deepEqual(steps, ['open'])
+  const again = create(context)
+  t.after(() => again.dispose())
+  const sent = again.receive(id, { type: 'send', text: 'two' })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.deepEqual(steps, ['open', 'systemctl stop gusta-room-*.service'])
+  assert.equal(log.length, 1)
+  release()
+  await sent
+  assert.deepEqual(steps.slice(2), ['open'])
+})
+
+test('stopping the rooms waits until the coordinator of each turn has ended', async t => {
+  const steps = []
+  let end
+  const { id, rooms } = setup(t, { onReceive: async (frame, emit) => {
+    emit({ type: 'start', text: frame.text })
+    await new Promise(resolve => { end = resolve })
+    steps.push('ended')
+  } })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const stopped = rooms.dispose().then(() => steps.push('stopped'))
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.deepEqual(steps, [])
+  end()
+  await stopped
+  assert.deepEqual(steps, ['ended', 'stopped'])
 })

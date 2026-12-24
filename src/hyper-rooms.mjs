@@ -9,6 +9,7 @@ import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
+import { closeCutTurns, openFrames } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { installSkills } from './installer.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
@@ -19,6 +20,8 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
 const STATUS_CHARS = 200
+// How long a stop waits for the coordinators of open turns to end. Each is a systemd unit that is told to stop.
+const STOP_MS = 10_000
 export const REPORT = { maxBytes: 1024 * 1024 }
 
 const digest = value => createHash('sha256').update(value).digest()
@@ -67,6 +70,8 @@ export function create(context) {
   // Ids of the projects with something waiting outside the engine. It outlasts the engine and the open room.
   const flags = { rights: new Set() }
   let disposed = false
+  const frames = openFrames()
+  const swept = closeCut()
   // Project id → the room's conversation. A run's lock belongs to its conversation, and the engine's own
   // choice after a restart, the newest one, can be another client's.
   const file = path.join(hyperStateDir(env), 'rooms.json')
@@ -77,6 +82,19 @@ export function create(context) {
   const tokenFile = path.join(hyperStateDir(env), 'project-tokens.json')
   let digests = new Map(Object.entries(load(tokenFile)))
   const tokens = new Map() // project id → the token this server minted
+
+  function closeCut() {
+    const cut = closeCutTurns(journal, stream => stream.startsWith('room:')).map(stream => stream.slice(5))
+    if (!cut.length) return
+    const shown = new Map(journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').map(({ data }) => [data.id, data]))
+    for (const id of cut) {
+      const last = shown.get(id)
+      if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '' })
+    }
+    // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
+    // The names are those src/hyper-launch.mjs gives.
+    return access().then(users => users?.admin(['systemctl', 'stop', 'gusta-room-*.service'])).catch(() => { /* Opening a room says what is wrong. */ })
+  }
 
   // A missing or damaged file only loses the choice of conversation, or the channel of a run that outlived the server.
   function load(file) {
@@ -240,6 +258,8 @@ export function create(context) {
 
   async function start(room, session) {
     const { id, root } = room.project
+    // It would stop this room's first turn too.
+    await swept
     const users = await access()
     const { settings, values } = await readSettings({ root })
     const { tools } = policyFromSettings(settings)
@@ -298,6 +318,7 @@ export function create(context) {
   function forward(room, session, frame) {
     const done = Promise.resolve(session.engine.receive(frame))
     done.catch(error => failed(room, session, error))
+    frames.add(done)
     return done
   }
 
@@ -422,10 +443,11 @@ export function create(context) {
       // Ending a waiting request looks the still listed project up again.
       rooms.delete(id)
     },
-    dispose() {
+    async dispose() {
       disposed = true
       for (const room of rooms.values()) drop(room)
       rooms.clear()
+      await frames.ended(STOP_MS)
     },
   }
 }

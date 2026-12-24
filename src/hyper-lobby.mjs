@@ -12,11 +12,14 @@ import { readSetup } from './chat-setup.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
+import { closeCutTurns, openFrames } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const STREAM = 'lobby'
+// How long a stop waits for the agent of an open turn to end. The engine kills it after 1.5 seconds.
+const STOP_MS = 5000
 // A nested session refuses to open. GUSTA_HYPER marks a project's room, which the lobby is not.
 const NOT_INHERITED = ['GUSTA_ORCHESTRATOR', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', 'GUSTA_HYPER']
 const CLIENT_FRAMES = ['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'withdraw', 'language', 'setup', 'saveSetup', 'models']
@@ -70,11 +73,15 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   let ends = null
   // The open turn the owner started, as the journal id of their message. `owned`: that message is on its way.
   let turn = null, owned = false
+  // Messages that wait for the engine to open.
+  let arriving = 0
   // The conversation the lobby is on. Without one the engine takes the newest of the root folder.
   const choiceFile = path.join(lobbyDirectory(env), 'conversation.json')
   let conversation = storedChoice()
   // What the engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
+  const frames = openFrames()
+  closeCutTurns(journal, stream => stream === STREAM)
 
   // A missing or damaged file only loses the choice.
   function storedChoice() {
@@ -179,7 +186,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     emit({ type: 'fatal', text: error.message.slice(0, 1000) })
     throw error
   })
-  const forward = (chat, frame) => chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
+  function forward(chat, frame) {
+    const done = chat.receive(frame).catch(error => emit({ type: 'fatal', text: error.message.slice(0, 1000) }))
+    frames.add(done)
+    return done
+  }
 
   return {
     // Resolves when the engine has taken the frame. The turn it starts reports through the journal.
@@ -187,10 +198,12 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (!CLIENT_FRAMES.includes(frame?.type)) refuse(400, 'The lobby does not take this frame.')
       // The root folder is not a project: it has no settings file of its own.
       if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
+      const message = frame.type === 'send' ? 1 : 0
       let chat
+      arriving += message
       // A new conversation can drop the engine while this waits for it.
-      do chat = await ready()
-      while (chat !== engine && !disposed)
+      try { do chat = await ready(); while (chat !== engine && !disposed) }
+      finally { arriving -= message }
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
       if (['send', 'attach'].includes(frame.type)) attached = frame.type === 'attach'
       // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
@@ -201,6 +214,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // {id} while a turn the owner started is open, else null.
     turn: () => turn,
+    // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
+    answering: () => Boolean(working || owned || began || arriving),
     // Work the server hands to the administrator. It is not the owner's message.
     // Resolves to whether the lobby took it: false while it answers another message or stops.
     // `ended` then hears once whether that turn went through.
@@ -237,9 +252,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       emit(lastReady)
       emit({ type: 'history', messages: [] })
     },
-    dispose() {
+    async dispose() {
       disposed = true
       engine?.dispose()
+      await frames.ended(STOP_MS)
     },
   }
 }

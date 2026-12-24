@@ -50,7 +50,8 @@ const STATES = ['idle', 'running', 'waiting', 'moving', 'done', 'failed']
 function publicState(record) {
   if (!STATES.includes(record?.state)) return { state: 'idle', from: null, to: null, step: null }
   const { state, from = null, to = null, step = null } = record
-  const extra = ['reason', 'report', 'address'].filter(key => record[key] !== undefined).map(key => [key, record[key]])
+  // `waits: 'answer'`: the move starts when the lobby's answer ends (HYPER-20). It means nothing in another state.
+  const extra = ['reason', 'report', 'address', ...(state === 'moving' ? ['waits'] : [])].filter(key => record[key] !== undefined).map(key => [key, record[key]])
   return { state, from, to, step, ...Object.fromEntries(extra) }
 }
 
@@ -98,7 +99,8 @@ export async function reportMove({ tell, env, files = fs, from, to, report, addr
     if (await readIfPresent(files, transactionFile(env)) === null) await tell({ state: 'waiting', from, to, report, address, reason: 'The move to prod could not start.' })
     throw error
   }
-  await tell(result.state === 'kept' ? { state: 'done', from, to, report } : { state: 'failed', from, to, report, reason: returnedReason({ from, to }) })
+  if (result.state === 'held') await tell({ state: 'moving', from, to, report, waits: 'answer' })
+  else await tell(result.state === 'kept' ? { state: 'done', from, to, report } : { state: 'failed', from, to, report, reason: returnedReason({ from, to }) })
   return result
 }
 
@@ -480,7 +482,7 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
       const result = await reportMove({ tell, env, files, from: current, to: version, report, address: dev.address },
         () => (deps.keepVersion ?? keepVersion)({ candidate, owner, env, files, deps }))
       const moved = result.state === 'kept'
-      output(`${result.message}\n${moved ? '' : `${waits}\n`}`)
+      output(`${result.message}\n${moved || result.state === 'held' ? '' : `${waits}\n`}`)
       return { ...done, moved }
     } catch (error) {
       output(`The move to prod failed: ${error.message}\n${waits} Check ${dev.address}\n`)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hyperCLI } from '../src/hyper-cli.mjs'
-import { serviceCLI, SERVICE } from '../src/hyper-service.mjs'
+import { serviceCLI, SERVICE, writeHyperUnit } from '../src/hyper-service.mjs'
 import { devAddress, startDev, stopDev } from '../src/hyper-dev.mjs'
 import { inspect } from '../src/hyper-doctor.mjs'
 import * as users from '../src/hyper-users.mjs'
@@ -35,6 +35,8 @@ test('dev uses its own temporary unit and refuses collisions before starting', a
   assert.match(writes[0][0], /gusta-hyper-dev\.service$/)
   assert.match(writes[0][1], /ExecStart="\/candidate\/bin\/gusta.mjs" hyper serve --instance dev/)
   assert.match(writes[0][1], /Environment="XDG_DATA_HOME=\/data"/)
+  await writeHyperUnit({ name: 'gusta-hyper-promote.service', root: '/work', home: '/home/test', env: {}, PATH: '/bin', executable: '/gusta', instance: 'watcher', fs: deps.fs })
+  for (const [, unit] of writes) assert.match(unit, /Restart=on-failure\nKillMode=process\n\n\[Install\]/)
   assert.deepEqual(calls, [['systemctl', '--user', 'daemon-reload'], ['systemctl', '--user', 'start', 'gusta-hyper-dev.service']])
   await stopDev(deps)
   assert.deepEqual(calls.at(-1), ['systemctl', '--user', 'stop', 'gusta-hyper-dev.service'])
@@ -59,7 +61,8 @@ test('start installs a persistent unit, reports address and does not reinstall o
   assert.match(f.file(), /Environment="XDG_STATE_HOME=\/state path"/)
   assert.match(f.file(), /Environment="XDG_CONFIG_HOME=\/config%%path"/)
   assert.match(f.file(), /ExecStart="\/opt\/gusta-hyper\/bin\/gusta" hyper serve\n/)
-  assert.match(f.file(), /Restart=on-failure\nKillMode=process/)
+  // Nothing of a lobby turn outlives the server. Project sessions are not in this unit.
+  assert.match(f.file(), /Restart=on-failure\nKillMode=mixed\nTimeoutStopSec=30\n\n\[Install\]/)
   assert.match(f.file(), /WantedBy=default.target/)
   assert.doesNotMatch(f.file(), /my bin/)
   assert.match(f.output(), /127\.0\.0\.1:4600[\s\S]*gusta hyper pair/)

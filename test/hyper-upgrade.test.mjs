@@ -540,6 +540,45 @@ test('a move is recorded before prod restarts, and the next server tells its res
   assert.deepEqual((await serve(f, { version: '2.0.0' })).events, [])
 })
 
+test('an upgrade started during a lobby turn returns before the move, and the next server tells its result', async t => {
+  const outcomes = [[async () => true, '2.0.0', { state: 'done' }],
+    [async ({ version }) => version === '1.0.0', '1.0.0', { state: 'failed', reason: 'prod did not start on 2.0.0 and returned to 1.0.0' }]]
+  for (const by of ['command', 'button']) for (const [checkPromotion, version, outcome] of outcomes) {
+    const f = await promotionFixture(t)
+    let answering = true, text = ''
+    const callLocal = async (route, body, options) => body?.answering ? { answering } : f.deps.callLocal(route, body, options)
+    const deps = { ...f.deps, callLocal, checkPromotion, loadMigration: migrated('kept'), startWatcher: () => assert.fail('the upgrade waited for the watcher') }
+    const restarts = () => f.actions.filter(action => Array.isArray(action) && action.includes('restart')).length
+    const server = await serve(f, { ...deps, alive: () => false })
+    if (by === 'command') {
+      const result = await start({ ...deps, output: line => { text += line } })
+      assert.equal(result.moved, false)
+      assert.match(text, /Prod moves to version 2\.0\.0 when the lobby's answer ends/)
+      assert.doesNotMatch(text, /The candidate waits/)
+      await assert.rejects(start(deps), /An earlier owner move awaits recovery\./)
+    } else {
+      await server.post()
+      for (let attempt = 0; server.events.at(-1)[2].waits === undefined; attempt++) {
+        assert.ok(attempt < 400, 'the wait was not published')
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+      assert.deepEqual(states(server.events), ['install', 'dev', 'migrate', 'moving', 'moving'])
+      await assert.rejects(server.post(), { statusCode: 409, message: /already running/ })
+    }
+    assert.ok(f.actions.some(action => Array.isArray(action) && action.includes('--no-block')))
+    const { report, ...waiting } = await server.get()
+    assert.deepEqual(waiting, { state: 'moving', from: '1.0.0', to: '2.0.0', step: null, waits: 'answer' })
+    assert.deepEqual(server.events.at(-1)[2], { ...waiting, report })
+    assert.equal(restarts(), 0)
+    answering = false
+    await runVersionWatcher({ env: f.env, owner: f.owner, callSystem: deps.callSystem, callLocal, check: checkPromotion, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    assert.equal(restarts(), version === '2.0.0' ? 1 : 2)
+    const { report: told, ...settled } = await (await serve(f, { version, alive: () => false })).get()
+    assert.deepEqual(settled, { from: '1.0.0', to: '2.0.0', step: null, ...outcome })
+    assert.deepEqual(told, report)
+  }
+})
+
 test('a server of the previous version tells the failed move, also after the new one had started', async t => {
   const reason = 'prod did not start on 2.0.0 and returned to 1.0.0'
   for (const state of ['moving', 'done']) for (const evidence of ['transaction', 'result']) {
