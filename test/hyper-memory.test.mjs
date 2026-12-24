@@ -18,8 +18,9 @@ async function start(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-memory-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const env = { XDG_DATA_HOME: path.join(root, 'data'), XDG_STATE_HOME: path.join(root, 'state'), XDG_CONFIG_HOME: path.join(root, 'config') }
-  const open = { turn: null }
-  const modules = { [SERVICES.lobby]: { create: () => ({ turn: () => open.turn }) }, [SERVICES.memory]: memoryModule }
+  // `turns`: the open turn of each conversation. `turn` is the one of the session that runs the commands.
+  const open = { turns: {}, set turn(turn) { this.turns.own = turn } }
+  const modules = { [SERVICES.lobby]: { create: () => ({ turn: conversation => open.turns[conversation] ?? null }) }, [SERVICES.memory]: memoryModule }
   const server = await createHyperServer({
     env, root,
     settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '4601' },
@@ -27,16 +28,17 @@ async function start(t) {
   })
   t.after(() => server.close())
   const dir = ownerDir(env)
+  const session = { ...env, GUSTA_HYPER_CONVERSATION: 'own' }
   const run = async (...args) => {
     let out = ''
-    await memoryModule.memoryCLI('memory', args, { env, stdout: { write: text => { out += text } } })
+    await memoryModule.memoryCLI('memory', args, { env: session, stdout: { write: text => { out += text } } })
     return out
   }
   const file = async (name, text) => { await writeFile(path.join(root, name), text); return path.join(root, name) }
   const add = async (kind, title, text) => run('add', '--kind', kind, '--title', title, '--file', await file('entry.txt', text))
   const git = async (...args) => (await execute('git', ['-C', dir, ...args])).stdout.trim()
   const names = async folder => (await readdir(path.join(dir, folder))).sort()
-  return { server, env, dir, open, run, add, git, names }
+  return { server, env, session, dir, open, run, add, git, names }
 }
 
 test('an entry is saved only in a turn the owner started, with its time and source', async t => {
@@ -62,6 +64,23 @@ test('an entry is saved only in a turn the owner started, with its time and sour
   await assert.rejects(add('memory', 'x'.repeat(memoryModule.MEMORY.titleChars + 1), 'y'), /one line/)
   await assert.rejects(add('memory', 'x', 'y'.repeat(memoryModule.MEMORY.textBytes + 1)), /at most/)
   await assert.rejects(run('add', '--kind', 'memory'), /gusta hyper memory add/)
+})
+
+test('an entry names the message of the conversation that saved it, and a session without an open turn saves nothing', async t => {
+  const { session, open, run, add, names } = await start(t)
+  open.turns = { own: { id: 7 }, other: { id: 9 } }
+  const from = async title => {
+    const [id] = (await add('memory', title, 'text')).trim().split(' ').slice(-1)
+    return /\nfrom: (\d+)\n/.exec(await run('show', id))[1]
+  }
+  assert.equal(await from('one'), '7')
+  session.GUSTA_HYPER_CONVERSATION = 'other'
+  assert.equal(await from('two'), '9')
+  for (const conversation of ['unknown', undefined]) {
+    session.GUSTA_HYPER_CONVERSATION = conversation
+    await assert.rejects(add('memory', 'three', 'text'), /outside a turn/)
+  }
+  assert.equal((await names('memory')).length, 2)
 })
 
 test('an entry that looks like it holds a credential writes nothing', async t => {

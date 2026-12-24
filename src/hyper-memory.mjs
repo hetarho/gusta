@@ -10,6 +10,7 @@ import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { printable } from './hyper-screens.mjs'
+import { CONVERSATION_ENV } from './hyper-turns.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { SECRET_LITERALS } from './toolkit-manifest.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -65,9 +66,10 @@ export async function create(context) {
     return entries.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
   }
 
-  async function add({ kind, title, text }) {
-    // Saved in a turn the owner started, and nowhere else (HYPER-22).
-    const turn = context.services.lobby?.turn?.()
+  async function add({ kind, title, text, conversation }) {
+    // Saved in a turn the owner started, and nowhere else (HYPER-22). The session names its conversation. That gives
+    // no right: the turn of that conversation decides.
+    const turn = context.services.lobby?.turn?.(conversation)
     if (!turn) refuse(409, 'Nothing is saved outside a turn the owner started.')
     if (!Object.hasOwn(FOLDERS, kind ?? '')) refuse(400, 'The kind is memory or procedure.')
     if (typeof title !== 'string' || !title.trim() || title.length > MEMORY.titleChars || /[\p{Cc}\u2028\u2029]/u.test(title)) {
@@ -136,7 +138,7 @@ export async function memoryCLI(_command, [step, ...args], { stdout = process.st
     let text
     try { text = await fs.readFile(values.file, 'utf8') }
     catch (error) { throw new SkillPackageError(printable(error.message)) }
-    const saved = await call({ action: 'add', kind: values.kind, title: values.title, text })
+    const saved = await call({ action: 'add', kind: values.kind, title: values.title, text, conversation: env[CONVERSATION_ENV] })
     stdout.write(`saved ${values.kind} ${saved.id}\n`)
     return
   }

@@ -29,8 +29,9 @@ export function modelLists(catalog, clock = Date.now) {
 }
 
 /**
- * A key is one conversation place: the lobby or a room's project id. Each keeps one model per tool, so a return to a
- * tool finds its choice.
+ * A key is a place, the lobby or a room's project id, or `<place>/<conversation>`. A place has the choice made last in
+ * it, which counts for a conversation without a choice of its own. Each keeps one model per tool, so a return to a tool
+ * finds its choice.
  * @param {(key: string, now: {tool: string | null, model: string | null}) => void} announce tells every device
  */
 export function modelChoices({ file, catalog, announce, clock, fs = nodeFs }) {
@@ -48,6 +49,9 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs }) {
       [key, Object.fromEntries(Object.entries(models ?? {}).filter(([tool, model]) => validChatModel(tool, model)))]))
   }
 
+  const placeOf = key => key.split('/', 1)[0]
+  const modelsOf = key => stored.get(key) ?? stored.get(placeOf(key)) ?? {}
+
   // A change counts only once it is stored.
   function save(next) {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
@@ -58,7 +62,7 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs }) {
 
   // A list that could not be read takes the choice as it is.
   function choiceOf(key, tool, models) {
-    const model = stored.get(key)?.[tool]
+    const model = modelsOf(key)[tool]
     return model && (!models || models.includes(model)) ? model : null
   }
 
@@ -81,7 +85,7 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs }) {
   }
 
   async function moved(key, tool) {
-    const models = stored.get(key)?.[tool] ? await list(tool) : null
+    const models = modelsOf(key)[tool] ? await list(tool) : null
     // Meanwhile the tool can have changed again, or the project can be gone.
     if (shown.get(key) === tool) announce(key, { tool, model: choiceOf(key, tool, models) })
   }
@@ -92,26 +96,34 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs }) {
     ran,
     // The models of a turn that starts now, { [tool]: model }. A later change is for the next turn.
     async turn(key) {
-      const models = { ...stored.get(key) }
+      const models = { ...modelsOf(key) }
       await Promise.all(Object.keys(models).map(async tool => {
         if (await list(tool).then(listed => listed && !listed.includes(models[tool]))) delete models[tool]
       }))
       return models
     },
-    async choose(key, tools, body) {
+    // `others`: the other conversations of the place. Those without a choice of their own keep the one that counts now.
+    async choose(key, tools, body, others = []) {
       const { tool, model } = body ?? {}
       if (typeof tool !== 'string' || (model !== null && typeof model !== 'string')) throw refuse(400, 'Name a tool and a model, or null for automatic.')
       const [now, t] = [await state(key, tools), translator(await readUiLanguage())]
       if (tool !== now.tool) throw refuse(409, t('The conversation runs another tool now. Choose again.', '지금은 다른 도구로 대화합니다. 다시 고르세요.'), now)
       if (model !== null && !now.models.includes(model)) throw refuse(409, t('The tool does not offer this model now. Choose again.', '도구가 지금 이 모델을 제공하지 않습니다. 다시 고르세요.'), now)
-      const { [tool]: _, ...others } = stored.get(key) ?? {}
-      save(new Map(stored).set(key, model === null ? others : { ...others, [tool]: model }))
+      const next = new Map(stored)
+      for (const other of others) next.set(other, modelsOf(other))
+      for (const changed of new Set([key, placeOf(key)])) {
+        const { [tool]: _, ...rest } = modelsOf(changed)
+        next.set(changed, model === null ? rest : { ...rest, [tool]: model })
+      }
+      save(next)
       announce(key, { tool, model })
       return { ...now, model }
     },
-    forget(key) {
-      shown.delete(key)
-      if (stored.has(key)) save(new Map([...stored].filter(([other]) => other !== key)))
+    // The place is gone, with the choices of all its conversations.
+    forget(place) {
+      for (const key of shown.keys()) if (placeOf(key) === place) shown.delete(key)
+      const kept = [...stored].filter(([key]) => placeOf(key) !== place)
+      if (kept.length < stored.size) save(new Map(kept))
     },
   }
 }

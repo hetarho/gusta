@@ -369,6 +369,14 @@ test('a turn is saved while another process holds the store for longer than two 
   }))
 })
 
+test('an id its caller made is kept for a conversation the store does not hold', async t => {
+  const { root } = await project(t)
+  const id = randomUUID()
+  assert.equal((await openConversation(root, id, { keepId: true })).id, id)
+  assert.notEqual((await openConversation(root, id)).id, id)
+  assert.notEqual((await openConversation(root, '../x', { keepId: true })).id, '../x')
+})
+
 test('history remains private, isolated by folder and chat, and clear removes only the active conversation', async t => {
   const { root, temporary, file, everything, directory } = await project(t)
   const { env, calls } = await fakeCoordinator(root, 'codex')

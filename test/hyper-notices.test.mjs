@@ -7,6 +7,7 @@ import path from 'node:path'
 import { claudePrompt } from './helpers/fake-coordinator.mjs'
 import { runState, runSummary } from '../src/chat-yammy.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import * as conversationsModule from '../src/hyper-conversations.mjs'
 import * as lobbyModule from '../src/hyper-lobby.mjs'
 import { create, routes } from '../src/hyper-notices.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
@@ -237,6 +238,7 @@ process.exitCode = 1
     services: { projects: { list: async () => [project], find: async id => id === 'a' ? project : undefined } },
     deps: { projectAccess: async () => null, ...(editorChat && { editorChat }), readSetup: async () => ({ policy: { tools: ['claude'], switchAt: null }, tools: [{ tool: 'claude', available: true, usage: null }] }) },
   }
+  context.services.conversations = conversationsModule.create(context)
   const rooms = context.services.rooms = roomsModule.create(context)
   const notices = create(context), lobby = lobbyModule.create(context)
   t.after(async () => {
