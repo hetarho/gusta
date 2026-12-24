@@ -11,6 +11,7 @@ import { SETTINGS } from './settings.mjs'
 
 const OWN_BODY_BYTES = 4096 // the listener's own routes take a code at most, and one is open to anyone
 const PORT_KEY = 'hyper-external-port'
+const LOBBY = 'lobby'
 const ROOM = 'room:'
 // The owner's look and the home-screen install are not offered outside (HYPER-31, HYPER-32).
 const HIDDEN = new Set(['/manifest.webmanifest', ...Object.values(CONTRACT.assets)])
@@ -32,13 +33,22 @@ export function createExternalListener(context, { external, routes, clientDist, 
   const { settings, services, journal, instance } = context
   const own = externalRoutes(context, external)
   const streams = new Set() // {session, stop} of each open event stream
-  // Project id → the proposal its room asks about, for `allowFrame`. An engine's proposal does not outlive the server.
+  // `<project id>/<conversation id>` → the proposal the conversation asks about, for `allowFrame`. An engine's proposal
+  // does not outlive the server.
   const proposals = new Map()
+  // The ids of the lobby's tabs, for `filterEvent`. Read when a stream opens and kept by the events after it.
+  let openLobby = new Set()
   let server = null
 
   external.onEnd(id => { for (const { session, stop } of streams) if (session === id) stop() })
-  journal.subscribe(({ stream, kind, data }) => {
-    if (kind === 'frame' && data?.type === 'answer' && stream.startsWith(ROOM)) proposals.set(stream.slice(ROOM.length), data.approval ?? null)
+  // Before every stream, so its filter already knows of a tab that this event closes.
+  journal.subscribe(({ stream, kind, data, conversation }) => {
+    if (kind === 'frame' && data?.type === 'answer' && stream.startsWith(ROOM)) {
+      const key = `${stream.slice(ROOM.length)}/${conversation}`
+      if (data.approval) proposals.set(key, data.approval)
+      else proposals.delete(key)
+    }
+    if (kind === 'conversations' && stream === LOBBY) openLobby[data.open ? 'add' : 'delete'](data.id)
   })
 
   async function answer(req, res) {
@@ -73,32 +83,46 @@ export function createExternalListener(context, { external, routes, clientDist, 
     const entry = allowRoute(method, pathname, grant)
     if (!entry) throw noRoute()
     const { name, params, frame } = entry
-    if (name === 'events') return openStream(req, res, query, grant)
+    if (name === 'events') return openStream(req, res, query, caller)
     const { path: pattern } = CONTRACT.routes[name]
     const route = routes.find(route => route.method === method && route.pattern === pattern)
     if (!route) throw noRoute()
 
-    const body = method === 'GET' ? undefined : await readBody(req)
+    let body = method === 'GET' ? undefined : await readBody(req)
+    // Any id but one of a conversation of this room is refused. Without one the conversation used last is meant.
+    const conversation = frame ? await runHandler(async () => services.conversations?.resolve(ROOM + params.id, body?.conversation), `external ${method} ${pattern}`, log) : null
     // The session can end while a body arrives.
     grant = requireSession(external, caller)
-    const { action, marks } = (frame ? allowFrame(body, proposals.get(params.id)) : entry) ?? {}
+    const { action, marks } = (frame ? allowFrame(body, proposals.get(`${params.id}/${conversation}`)) : entry) ?? {}
     if (action === undefined) throw refuse(403, 'An external session cannot do this.')
+    // The room gets the conversation that was checked, also when another one is used meanwhile.
+    if (conversation) body = { ...body, conversation }
     if (action) external.touch(grant.id)
     const value = await runHandler(async () => {
       // The room knows the conversation a command goes into, so it sets the marks (HYPER-33).
       if (name === 'newRoomConversation') return services.rooms.newConversation(params.id, { external: true })
       if (marks) return services.rooms.receive(params.id, body, { external: true })
-      return route.handler({ params, query, body })
+      return route.handler({ params, query: name === 'lobbyConversations' ? new URLSearchParams({ open: '1' }) : query, body })
     }, `external ${method} ${pattern}`, log).catch(error => {
       // A room's refusal carries the room's state. Nothing else of it is for an external session.
       throw refuse(error.statusCode, error.message, filterAnswer('roomFrame', error.data, grant))
     })
-    return filterAnswer(name, value, grant)
+    const shown = filterAnswer(name, value, grant)
+    // The words for an id that does not exist: a closed conversation of the lobby is not told apart from it.
+    if (shown === null) throw refuse(404, 'There is no such conversation.')
+    return shown
   }
 
-  function openStream(req, res, query, grant) {
+  async function openStream(req, res, query, caller) {
+    if (requireSession(external, caller).lobby) {
+      const tabs = await runHandler(async () => services.conversations?.list(LOBBY, { open: true }), 'external lobby tabs', log)
+      openLobby = new Set(tabs?.conversations.map(({ id }) => id))
+    }
+    // The session or the connection can end while the tabs are read.
+    const grant = requireSession(external, caller)
+    if (res.destroyed) return
     const stop = startStream(req, res, query, context, {
-      streams: streamsFor(grant, query.get('streams')), filter: event => filterEvent(event, grant),
+      streams: streamsFor(grant, query.get('streams')), filter: event => filterEvent(event, grant, openLobby),
     })
     const stream = { session: grant.id, stop }
     streams.add(stream)

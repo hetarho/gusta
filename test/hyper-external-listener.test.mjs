@@ -6,6 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT, SERVICES } from '../src/hyper-contract.mjs'
+import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { PROTOCOL } from '../src/hyper-dev.mjs'
 import * as externalModule from '../src/hyper-external.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
@@ -18,10 +19,12 @@ const MINUTE = 60_000
 const PHONE = { 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36' }
 const PROJECTS = [{ id: 'a', name: 'One' }, { id: 'b', name: 'Two' }]
 const SECRET = 'hidden-value'
+const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const refusal = (statusCode, data) => Object.assign(new Error('refused'), { statusCode, data })
 
 // prod with the real external service and stub modules for the rest. `made` lists every listener that was asked for.
-async function start(t, { settings, instance, rooms = {} } = {}) {
+// `saved`: place → the ids of its stored conversations, for the real conversations service. Without it there is none.
+async function start(t, { settings, instance, rooms = {}, saved } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-external-listener-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   mkdirSync(path.join(dir, 'dist/assets'), { recursive: true })
@@ -29,15 +32,25 @@ async function start(t, { settings, instance, rooms = {} } = {}) {
   const env = { XDG_STATE_HOME: dir }
   const time = { now: Date.now() }, calls = [], logs = [], made = []
   const note = (name, answer) => (...args) => { calls.push([name, ...args]); return answer?.(...args) }
-  const { rooms: list, roomFrame, newRoomConversation, report, notices, previews, rights } = CONTRACT.routes
+  const { rooms: list, roomFrame, newRoomConversation, report, notices, previews, rights, lobbyConversations, lobbyConversation, roomConversations, roomConversation } = CONTRACT.routes
   // Every route of the contract that no stub names answers a secret, so one that is mounted by mistake shows.
-  const named = new Set([list, roomFrame, newRoomConversation, report, notices, previews, rights])
+  const named = new Set([list, roomFrame, newRoomConversation, report, notices, previews, rights,
+    ...(saved ? [lobbyConversations, lobbyConversation, roomConversations, roomConversation] : [])])
+  const store = async place => saved[place] && {
+    list: async () => ({ conversations: saved[place].map(id => ({ id, title: `title ${id}`, at: '2026-01-01T00:00:00.000Z', provider: SECRET })), next: null }),
+    read: async id => saved[place].includes(id) ? { turns: [{ id: 'turn', request: 'q', provider: SECRET, answer: `answer ${id}` }], next: null } : null,
+  }
+  const reads = new Set([lobbyConversations, lobbyConversation, roomConversations, roomConversation].map(({ path }) => path))
   const own = new Set([CONTRACT.routes.events, CONTRACT.routes.session, CONTRACT.routes.pair, CONTRACT.routes.pairCode])
   const rest = Object.entries(CONTRACT.routes).filter(([name, route]) => !named.has(route) && !own.has(route) && !/external/i.test(name)).map(([, route]) => route)
   const stubs = {
+    conversations: saved && {
+      create: ({ journal, clock }) => conversationsModule.createConversations({ dir: path.join(dir, 'conversations'), journal, clock, store }),
+      routes: (context, service) => conversationsModule.routes(context, service).filter(route => route.method === 'GET' && reads.has(route.path)),
+    },
     projects: { create: () => ({ list: async () => PROJECTS }), routes: () => rest.map(route => ({ ...route, handler: note('closed', () => ({ secret: SECRET })) })) },
     rooms: {
-      create: () => ({ newConversation: note('newConversation'), receive: note('receive', rooms.receive ?? (() => ({ state: 'working', status: 'now', account: SECRET }))) }),
+      create: () => ({ newConversation: note('newConversation', () => ({ id: 'new', title: '', open: true, root: SECRET })), receive: note('receive', rooms.receive ?? (() => ({ state: 'working', status: 'now', account: SECRET }))) }),
       routes: (context, service) => [
         { ...list, handler: () => PROJECTS.map(project => ({ ...project, state: 'idle', status: '', root: SECRET })) },
         { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
@@ -235,7 +248,7 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
   assert.deepEqual((await get('/api/rooms/a/reports/x%20y.md')).json(), { name: 'x y.md', text: 'report' })
 
-  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'report', 'notices', 'previews', 'rights'])
+  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'report', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation'])
   for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
     const inside = target.replace(/:\w+/g, 'a')
     if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)
@@ -265,7 +278,7 @@ test('a frame is checked before the room receives it, and a command reaches the 
   assert.ok(!(failed.text + logs.join('')).includes(SECRET))
   calls.length = 0
 
-  assert.equal((await call('POST', '/api/rooms/a/conversation', { headers })).status, 204)
+  assert.deepEqual((await call('POST', '/api/rooms/a/conversation', { headers })).json(), { id: 'new', title: '', open: true })
   assert.deepEqual(calls.splice(0), [['newConversation', 'a', { external: true }]])
 
   // Only the proposal that the room asks about now can be decided, and a Stop marks nothing.
@@ -284,12 +297,13 @@ test('a frame is checked before the room receives it, and a command reaches the 
 })
 
 test('the stream replays and sends only what the session may read', { timeout: 10_000 }, async t => {
-  const { context: { journal }, open, session } = await start(t)
+  const { context: { journal, services }, open, session } = await start(t, { saved: { lobby: [], 'room:a': [], 'room:b': [] } })
   const { headers } = await session()
+  const { id: tab } = await services.conversations.create('lobby')
   const write = mark => {
     const text = `${mark}`
     for (const stream of ['lobby', 'room:a']) journal.append(stream, 'frame', { type: 'notice', text: SECRET, private: true })
-    for (const stream of ['room:b', 'lobby', 'room:a']) journal.append(stream, 'frame', { type: 'notice', text, account: SECRET })
+    for (const stream of ['room:b', 'lobby', 'room:a']) journal.append(stream, 'frame', { type: 'notice', text, account: SECRET }, stream === 'lobby' ? tab : undefined)
     journal.append('system', 'accounts', { signIn: SECRET })
     for (const stream of ['lobby', 'room:a']) journal.append(stream, 'model', { tool: 'claude', model: SECRET })
     journal.append('lobby', 'rooms', { id: 'b', name: 'Two', state: 'idle' })
@@ -330,6 +344,92 @@ test('the stream replays and sends only what the session may read', { timeout: 1
   assert.deepEqual(summary(read), [...seen, ...seen])
   assert.ok(!JSON.stringify(read).includes(SECRET))
   assert.equal((await open('GET', '/api/events?after=x', { headers })).statusCode, 400)
+})
+
+test('a session lists, reads and commands every conversation of its rooms', async t => {
+  const [first, past, foreign] = [1, 2, 3].map(uuid)
+  const { call, calls, context, session } = await start(t, { saved: { lobby: [], 'room:a': [first, past], 'room:b': [foreign] } })
+  const { conversations } = context.services
+  await conversations.setOpen('room:a', first, true)
+  const { headers } = await session()
+  const get = target => call('GET', target, { headers })
+  const list = await get('/api/rooms/a/conversations')
+  assert.deepEqual(list.json().conversations.map(({ id, open }) => [id, open]).sort(), [[first, true], [past, false]])
+  assert.deepEqual((await get('/api/rooms/a/conversations?open=1')).json().conversations.map(({ id }) => id), [first])
+  const paged = (await get('/api/rooms/a/conversations?limit=1')).json()
+  assert.equal(paged.conversations.length, 1)
+  assert.ok(paged.next)
+  const page = await get(`/api/rooms/a/conversations/${past}`)
+  assert.deepEqual(page.json().turns, [{ id: 'turn', request: 'q', answer: `answer ${past}` }])
+  assert.ok(!(list.text + page.text).includes(SECRET))
+  const unknown = await get('/api/none')
+  for (const target of ['/api/rooms/b/conversations', `/api/rooms/b/conversations/${foreign}`, '/api/lobby/conversations', `/api/lobby/conversations/${first}`]) {
+    const answer = await get(target)
+    assert.deepEqual([answer.status, answer.text], [unknown.status, unknown.text], target)
+  }
+  assert.equal((await get(`/api/rooms/a/conversations/${foreign}`)).status, 404)
+
+  const send = body => call('POST', '/api/rooms/a/frame', { headers, body })
+  for (const conversation of [first, past]) assert.equal((await send({ type: 'send', text: 'hi', conversation })).status, 200)
+  // Without an id the one used last is meant, and the room gets it by name.
+  assert.equal((await send({ type: 'send', text: 'hi' })).status, 200)
+  assert.deepEqual(calls.splice(0), [first, past, first].map(conversation => ['receive', 'a', { type: 'send', text: 'hi', conversation }, { external: true }]))
+  for (const conversation of [foreign, uuid(9), 'x', '', 5]) assert.equal((await send({ type: 'send', text: 'hi', conversation })).status, 404, String(conversation))
+  assert.equal((await send({ type: 'send', text: 'hi', conversation: null })).status, 403)
+  assert.equal((await call('POST', '/api/rooms/b/frame', { headers, body: { type: 'send', text: 'hi', conversation: foreign } })).status, 404)
+
+  // Written by hand: closing a tab, choosing a model and /clear.
+  for (const open of [false, true]) assert.equal((await call('POST', `/api/rooms/a/conversations/${first}`, { headers, body: { open } })).status, 404)
+  assert.equal((await call('POST', '/api/rooms/a/model', { headers, body: { model: 'm', conversation: first } })).status, 404)
+  assert.equal((await send({ type: 'send', text: '/clear', conversation: past })).status, 403)
+  assert.deepEqual(calls, [])
+
+  // A proposal belongs to its conversation.
+  context.journal.append('room:a', 'frame', { type: 'answer', text: '', approval: { id: 'p', action: 'reply' } }, first)
+  context.journal.append('room:a', 'frame', { type: 'answer', text: '', approval: null }, past)
+  const decide = conversation => send({ type: 'decision', id: 'p', approve: true, conversation })
+  assert.equal((await decide(past)).status, 403)
+  assert.equal((await decide(first)).status, 200)
+})
+
+test('a reader of the lobby gets its open conversations and nothing of a closed one', { timeout: 10_000 }, async t => {
+  const [kept, closing, past] = [1, 2, 3].map(uuid)
+  const { call, context, open, session } = await start(t, { saved: { lobby: [kept, closing, past], 'room:a': [], 'room:b': [] } })
+  const { journal, services: { conversations } } = context
+  for (const id of [kept, closing]) await conversations.setOpen('lobby', id, true)
+  const say = (id, text) => journal.append('lobby', 'frame', { type: 'notice', text }, id)
+  const { headers } = await session({ lobby: true })
+  const get = target => call('GET', target, { headers })
+  const listed = async query => (await get(`/api/lobby/conversations${query}`)).json().conversations.map(({ id }) => id)
+  // The query cannot ask for the closed ones.
+  for (const query of ['', '?open=0', '?limit=100&open=']) assert.deepEqual(await listed(query), [kept, closing])
+  const unknown = await get(`/api/lobby/conversations/${uuid(9)}`), closed = await get(`/api/lobby/conversations/${past}`)
+  assert.equal(closed.status, 404)
+  assert.equal(closed.text, unknown.text)
+  assert.equal((await get(`/api/lobby/conversations/${closing}`)).status, 200)
+
+  const texts = list => list.filter(({ kind }) => kind === 'frame').map(({ data }) => data.text)
+  const from = journal.append('lobby', 'rooms', null)
+  say(past, 'never')
+  say(closing, 'before')
+  const response = await open('GET', `/api/events?after=${from}&streams=lobby`, { headers })
+  const live = events(response, 2)
+  const gone = new Promise(resolve => journal.subscribe(({ kind, data }) => { if (kind === 'conversations' && data.id === closing && !data.open) resolve() }))
+  await conversations.setOpen('lobby', closing, false)
+  await gone
+  say(closing, 'after')
+  say(kept, 'kept')
+  const got = await live
+  assert.deepEqual(texts(got), ['before', 'kept'])
+  assert.equal(got.length, 2)
+  // Nor in a replay, by id or in the list.
+  assert.deepEqual(texts(await events(await open('GET', `/api/events?after=${from}&streams=lobby`, { headers }), 1)), ['kept'])
+  assert.equal((await get(`/api/lobby/conversations/${closing}`)).status, 404)
+  assert.deepEqual(await listed(''), [kept])
+  // The lobby takes nothing.
+  for (const target of ['/api/lobby/frame', '/api/lobby/conversation', `/api/lobby/conversations/${kept}`]) {
+    assert.equal((await call('POST', target, { headers, body: { type: 'send', text: 'hi', open: false } })).status, 404, target)
+  }
 })
 
 test('every end of a session cuts its stream and clears its cookie, and stops no work', { timeout: 10_000 }, async t => {
