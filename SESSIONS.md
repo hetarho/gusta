@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T03:05Z | T170 | gusta-session-start-chatux-648df014 | afd2c70a95ec | 906e3629db95376deb55d8a0 |
+| chatux | srv2298706 | autopilot | 2026-12-24T01:55Z | 2026-12-24T03:16Z | T171 | gusta-session-start-chatux-648df014 | 6dfffa96efec | 906e3629db95376deb55d8a0 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -213,6 +213,7 @@ gusta-kind: sessions
 - 261224 suggest ARCH-13: Codex와 agy가 설치된 기기에서 실행 중 입력이 되는지 재고, 되면 바로 전달에 포함하기
 - 261224 suggest T168: hyper 프로젝트 세션 안에서는 tui-coordinator(agy 계정 1건)·hyper-lobby(계정 선택 8건, 파일 제한시간까지 대기) 테스트가 변경 전 base에서도 실패함 → 테스트가 세션의 GUSTA_* 환경과 프로젝트 역할을 격리하도록 고치는 태스크 추천
 - 261224 decided ARCH-13: /share 턴 중 보낸 메시지 → 선택: 바로 전달하지 않고 대기(T169). 대안: 바로 전달. 이유: /share 턴은 대화 기록에 저장되지 않아 전달한 메시지와 답이 기록에서 사라진다.
+- 261224 decided ARCH-13: 턴의 메시지 합이 24,000자를 넘게 되는 턴 중 메시지 → 선택: 넘기지 않고 지금처럼 대기, 대기 합계 한도와 알림은 그대로. 비밀 값이 든 메시지는 알림으로 거절(T170). 대안: 넘는 메시지를 바로 거절. 이유: 지금도 긴 턴 중의 메시지는 대기하므로 거절하면 보낼 수 있던 메시지를 잃는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -220,6 +221,7 @@ gusta-kind: sessions
 | T167 | chatux | gusta-session-start-chatux-648df014 | 9e127e8649e6 | 2026-12-24T02:09Z |
 | T168 | chatux | gusta-session-start-chatux-648df014 | 16a3c2a05640 | 2026-12-24T02:28Z |
 | T169 | chatux | gusta-session-start-chatux-648df014 | c9ca31674 | 2026-12-24T02:49Z |
+| T170 | chatux | gusta-session-start-chatux-648df014 | a22245a2fb80 | 2026-12-24T03:10Z |
 
 ## log
 - 261224 site: the photographic museum is landed and live (main 877cdcef), CI green
