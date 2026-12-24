@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r24 | Development and verification rules for the GUSTA kit.
+> r25 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -181,6 +181,8 @@ gusta-first: [1, 3, 5]
   - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
   - External codes, waiting approvals and sessions live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
   - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
+    - The external page reports a press or a key of the owner at once, then at most every 10 seconds. The last one reaches the server within those 10 seconds, or at once when the page is hidden. ← an unreported action would end the session early
+    - Such a report writes no event to the journal.
   - The automatic channel is the preview channel's proxy →=ARCH-21 with a second site: the external host name with a certificate of its own, issued through the DNS provider's API, forwarded to the external listener. It listens on the addresses that proxy listens on.
   - The external host name has a DNS record and a DNS API token of its own. The token is checked and kept by the rules of the preview token →=ARCH-21, in a file of its own.
   - Whichever of the two connections comes first installs the proxy, and the proxy is removed when neither remains. Connecting or disconnecting one rewrites the proxy's configuration and leaves the other's site, DNS record, token and certificate as they are.
@@ -236,6 +238,7 @@ gusta-first: [1, 3, 5]
   - It covers taking land or planning into a session branch, publishing planning, building a candidate, landing it and the merges of a work group.
 
 ## chg
+- r25 261224 ARCH-22✎ When the external page reports the owner's actions unstated → at once, then at most every 10 seconds, the last one always.
 - r24 261224 ARCH-26+ ARCH-27+ ARCH-28+ Planning commits refused while a final check holds land → published at any time, and the verified candidate lands merged with them after the spec checks alone. Every live session waited for → only those that began before the submitted work was ready. A merge could bring a done task back as open → the archived task stays.
 - r23 261224 ARCH-15✎ A delegated session without `run:` at the tool's own model and effort → at a model and an effort by the difficulty of its work, without a model call. One route per comparison command → one for the whole comparison. A scout that ended with nothing: reported → repeated once on a stronger route.
 - r22 261224 ARCH-24+ ARCH-25+ Notifications to a paired device through Web Push, signed and encrypted with Node.js built-ins. A commit without a Git author refused → made as GUSTA.
