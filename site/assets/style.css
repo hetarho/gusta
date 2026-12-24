@@ -1740,8 +1740,13 @@ code {
   position: absolute;
   top: var(--name);
   left: var(--at);
+  font-size: clamp(1.15rem, calc(var(--w) * 0.018), 1.6rem);
   white-space: nowrap;
   translate: -50% -50%;
+}
+
+:lang(ko) .three b {
+  font-size: clamp(0.95rem, calc(var(--w) * 0.0135), 1.2rem);
 }
 
 /* The dark over one third. Its edges run out in the gap between two works, so the lights do not meet in a line. */
@@ -1856,11 +1861,22 @@ code {
   }
 
   .swipe {
-    display: inline;
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.9rem;
   }
 
   .three {
     width: 56.8rem;
+  }
+
+  .three b {
+    font-size: 1.5rem;
+  }
+
+  :lang(ko) .three b {
+    font-size: 1.15rem;
   }
 
   .three label {
