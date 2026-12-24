@@ -263,6 +263,7 @@ gusta-kind: sessions
 - 261224 decided T204: T204 runs on codex/gpt-6.1-terra@max instead of claude/opus@medium: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261224 suggest ARCH-4: Cleanup removed the worktree of a landed session (taskid) while the loop of another session still ran its CLI from there, and that loop could not start a unit. Recommendation: skip a worktree that a live loop runs its CLI from and name that loop. Alternative: the loop runs from its own copy of the CLI.
 - 261224 decided T204: The acceptance names regression files omitted from touches: update only those named test files and record the scope mismatch (alt: leave obsolete freeze expectations for a separate task).
+- 261224 decided T204: Who runs the real Git and batch regressions? The shared final gate runs them with all original scenarios retained (alt: run integration or the batch in this unit, contrary to the unit contract).
 
 ## unlanded
 | id | tag | branch | commit | at |
