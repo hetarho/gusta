@@ -26,8 +26,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 21 | 21 | - | 0 |
-| HYPER | 15 | 15 | - | 1 |
+| ARCH | 22 | 22 | - | 0 |
+| HYPER | 16 | 16 | - | 1 |
 | SITE | 3 | 3 | - | 0 |
 
 ## review
@@ -42,6 +42,10 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T179 | Sign, encrypt and send a Web Push message | ARCH | - | todo |
+| T180 | Send notifications from the hyper server | ARCH HYPER | T171 T179 | todo |
+| T181 | Turn notifications on in the web client | ARCH HYPER | T173 T180 | todo |
+| T182 | Commit as GUSTA where Git has no author | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

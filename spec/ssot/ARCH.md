@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r21 | Development and verification rules for the GUSTA kit.
+> r22 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -187,8 +187,25 @@ gusta-first: [1, 3, 5]
   - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
   - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
   - No choice of several options at once. A question that needs one is asked in text.
+- ARCH-24 [o] Notifications to a device use the Web Push standard, sent by prod itself.
+  - The server signs (VAPID, RFC 8292) and encrypts (RFC 8291) each message with Node.js built-ins →=ARCH-17. No push library and no account with a push provider.
+  - The browser's push service carries the message, so prod needs outbound HTTPS to it. That service sees the device's address there, the time and the size, never the content. The control plane stays closed to the internet →=HYPER-5.
+  - prod sends only to an HTTPS endpoint of the push service of a supported browser →=ARCH-1: `fcm.googleapis.com`. Any other endpoint is refused when a device subscribes. It follows no redirect. ← a device must not make the server call an address of its choice
+  - The signing key and the subscriptions are in one file of the server's state folder with mode 0600. A subscription belongs to one paired device. Neither is ever written to the journal, a log or a notice.
+  - A subscription that the push service reports as gone is deleted. A failed send never holds back a notice, a room or a run.
+  - Only live events send. A restart sends nothing for events replayed from the journal.
+  - The client's service worker handles notifications only. It caches nothing and answers no request of the page. ← the client has no offline mode →~HYPER-11
+  - dev sends nothing and registers no device →=ARCH-19. The external page registers no service worker.
+- ARCH-25 [o] Where Git has no author to commit with, GUSTA commits as `GUSTA <noreply@gusta.haeram.me>`.
+  - It applies only when Git itself refuses to name an author or a committer in that folder. A name or an address the owner configured is always used, and only the missing part is filled in.
+  - It covers every commit the CLI makes and every commit an agent makes in a session that GUSTA started. ← an unattended session has nobody to set an author
+  - The identity is handed on in the environment of the process. GUSTA never writes it to a Git configuration. ← the owner's later setting takes effect by itself
+  - GUSTA never guesses the author from an account, an earlier commit or the owner's address.
+  - The command that first uses it says so once and names the setting that replaces it.
+  - The `Co-Authored-By` line of an agent tool is separate and stays as the tool writes it.
 
 ## chg
+- r22 261224 ARCH-24+ ARCH-25+ Notifications to a paired device through Web Push, signed and encrypted with Node.js built-ins. A commit without a Git author refused → made as GUSTA.
 - r21 261224 ARCH-13✎ ARCH-23+ A message sent during a turn waits for its end with every tool → passed at once to the working session of a tool that takes input during a turn (Claude), waiting only where it cannot be passed. Questions with a few options are answered with a button.
 - r20 261224 ARCH-1✎ ARCH-21✎ ARCH-22+ Web client → its external page included. Cloudflare for the preview domain → also for the external host name. Proxy serves the preview base only → also the external host name as a second site. External access: a loopback listener with an allow-list, sessions in memory and a strict cookie.
 - r19 261223 ARCH-9✎ ARCH-13✎ ARCH-15✎ ARCH-16✎ ARCH-18✎ ARCH-19✎ Chat locked while a run works → takes messages while a turn or a run works; an unreadable run gives its reason. Sheet gains one model per tool for delegated sessions. Usage unknown → a figure wherever the tool reports one, else a reason. The second user loads GUSTA from the running version's root-owned copy, checked at start.
