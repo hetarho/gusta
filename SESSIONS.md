@@ -416,6 +416,7 @@ gusta-kind: sessions
 - 261225 suggest T377: Hyper web client: a message with the same text as a turn that is running, sent while the page is up to date, is taken as delivered when the connection is lost before its answer and the running turn ends meanwhile: takeMeanwhile makes a start from the answer of the running turn. A message that never reached the server is then lost. Reproduced on the store with a scratch test, with and without a dropped journal. Recommended: a small task that makes no start for the answer of a turn whose start was shown here already.
 - 261225 parked T372: T372: review findings remain after 2 fix rounds (P1 T377 hyper/src/app/store.ts:2005); decide how to proceed
 - 261225 decided T373 HYPER-47: 이벤트 스트림의 시작 자리를 어디서 받을까, 그리고 재생에만 있던 상태를 어떻게 줄까 → 탭 목록 답에 저널 id(at)를 싣고 클라이언트가 그 목록을 가장 먼저 읽는다. 재생에만 있던 것은 각각 읽기로 옮긴다(방의 새 알림 표시·닫은 대화의 표시·진행 중인 GUSTA 설치·도메인 연결 단계). 이를 위해 touches에 외부 허용 목록·도메인·계약·클라이언트 api 파일을 더했다 (alt: 스트림이 짧은 꼬리를 보낸다 | 스트림을 먼저 열고 읽는다). 이유: 자리보다 앞선 이벤트를 하나도 보내지 않고, 읽기와 스트림 사이에 빠지는 것이 없다
+- 261225 decided T378: 대화 탭 목록을 하나도 읽지 못하면 이벤트를 처음부터 받을지 정함: 스트림을 열지 않고 연결 안 됨 화면에서 10초마다 스스로 재시도(대안: 저널 전체 받기). 이유: HYPER-47은 오래된 이벤트 요청을 금지. 로비만 실패하면 방 목록에서 시작 위치를 얻음
 
 ## unlanded
 | id | tag | branch | commit | at |
