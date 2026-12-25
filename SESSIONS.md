@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T07:20Z | T385 | gusta-session-start-chatread-0ff4a635 | d1f2b2002dde | bfcc9483a52a968705cc203a |
+| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T07:30Z | - | gusta-session-start-chatread-0ff4a635 | bc40522f61ad | bfcc9483a52a968705cc203a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -444,8 +444,10 @@ gusta-kind: sessions
 | T379 | chatread | gusta-session-start-chatread-0ff4a635 | a657cf97cc1d | 2026-12-25T06:57Z |
 | T380 | chatread | gusta-session-start-chatread-0ff4a635 | 79285d0849b3 | 2026-12-25T07:00Z |
 | T381 | chatread | gusta-session-start-chatread-0ff4a635 | 731dce26e8ce | 2026-12-25T07:18Z |
+| T385 | chatread | gusta-session-start-chatread-0ff4a635 | bc40522f61ad | 2026-12-25T07:30Z |
 
 ## log
+- 261225 T385 done
 - 261225 T381 done
 - 261225 sketch chat-tables-photo-wait: stage 3, three texture prototypes for the hyper web client
 - 261225 sketch chat-tables-photo-wait: ARCH r32 ARCH-13, HYPER r30 HYPER-25 -> T381-T384; texture and version move still open
@@ -465,4 +467,3 @@ gusta-kind: sessions
 - 261225 T368 done
 - 261225 sketch chat-tables-photo-wait: ARCH r31 HYPER r28 → T368-T373, texture and version-move wait left open
 - 261225 sketch chat-tables-photo-wait start
-- 261225 T346 finding fixed by T365 T367, independent review approved; owner chose fix then land
