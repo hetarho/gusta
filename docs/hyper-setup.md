@@ -276,7 +276,7 @@ With another private network or DNS provider. dev needs Tailscale to serve its H
 - Private network: serve an HTTPS name that forwards to `127.0.0.1:4600`, and set `hyper-hosts` to it. `gusta hyper doctor` shows the command that sets it for the server's user.
 - Previews: forward a wildcard HTTPS name such as `*.preview.example.com` to `127.0.0.1:4601` with your own certificate and proxy or tunnel, then set `hyper-preview-base` to `preview.example.com` the same way, or ask the lobby to.
 
-The hyper settings are global settings of `gusta`: `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base`, `hyper-preview-limit`, `hyper-external-host` and `hyper-external-port`. After changing one by hand, run `gusta hyper stop` and then `gusta hyper start` in `/srv/gusta`.
+The hyper settings are global settings of `gusta`: `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base`, `hyper-external-host` and `hyper-external-port`. After changing one by hand, run `gusta hyper stop` and then `gusta hyper start` in `/srv/gusta`.
 
 ## 한국어
 
@@ -556,4 +556,4 @@ GUSTA는 alpha 단계입니다.
 - 사설망: `127.0.0.1:4600`으로 넘기는 HTTPS 이름을 만들고 `hyper-hosts`에 넣습니다. 서버 사용자에게 설정하는 명령은 `gusta hyper doctor`가 보여 줍니다.
 - 미리보기: 직접 준비한 인증서와 프록시(또는 터널)로 `*.preview.example.com` 같은 와일드카드 HTTPS 이름을 `127.0.0.1:4601`에 넘긴 뒤, 같은 방식으로 `hyper-preview-base`를 `preview.example.com`으로 설정하거나 로비에 요청합니다.
 
-hyper 설정은 `gusta`의 전역 설정인 `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base`, `hyper-preview-limit`, `hyper-external-host`, `hyper-external-port`입니다. 직접 바꾼 뒤에는 `gusta hyper stop`을 실행하고 `/srv/gusta`에서 `gusta hyper start`를 실행하세요.
+hyper 설정은 `gusta`의 전역 설정인 `hyper-bind`, `hyper-port`, `hyper-hosts`, `hyper-preview-port`, `hyper-dev-port`, `hyper-preview-base`, `hyper-external-host`, `hyper-external-port`입니다. 직접 바꾼 뒤에는 `gusta hyper stop`을 실행하고 `/srv/gusta`에서 `gusta hyper start`를 실행하세요.

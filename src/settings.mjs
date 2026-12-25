@@ -102,7 +102,6 @@ export const SETTINGS = {
   'hyper-dev-port': { group: 'server', default: '4602', ...integer(1024, 65535), note: 'port of the hyper dev control listener, which serves a change being checked (gusta config --global)' },
   'hyper-preview-base': { group: 'server', default: '-', values: '-|<host name>', accepts: value => value === '-' || isHostName(value),
     note: 'public base host of preview addresses, such as preview.example.com; - = previews on the private network only (gusta config --global)' },
-  'hyper-preview-limit': { group: 'server', default: '6', ...integer(1, 50), note: 'previews open at once across the server; past it the longest-idle one stops first (gusta config --global)' },
 }
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
