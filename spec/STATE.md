@@ -56,7 +56,6 @@ gusta-registered: true
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
 | T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
-| T431 | Fix review findings of T414 | ARCH | - | doing@261225.live |
 | T432 | The server keeps any number of previews open and the limit setting is gone | HYPER | - | todo |
 | T433 | The web client no longer names a preview limit | HYPER | T432 | todo |
 
@@ -72,7 +71,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T431
 - gusta-implement-task T418
 - gusta-implement-task T415
 - gusta-implement-task T408
