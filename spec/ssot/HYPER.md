@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r37 | One always-on server commands every project and administers itself from the owner's phone.
+> r38 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -502,8 +502,12 @@ gusta-first: [1, 2, 5]
   - The product is one process without administrator rights →=ARCH-18. The project's coordinator supplies the command that builds it and the command that serves it, when the owner first asks to host, and they are kept for the project. A project without both has no hosted product and the view says how to ask for one.
     - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
     - Every path is answered, `/api/` and `/local/` included, and the product sees the host name and the address of the visitor. ← a product serves its own API, which a preview does not →~HYPER-6
-  - Putting a commit on the address is called publishing. A commit is published only when the owner presses the button in Live on a trusted device. Landing alone publishes nothing. ← the owner chooses what goes public
-    - [?] Whether the coordinator publishes by itself when the owner asks in the room, or its request shows a card the owner presses.
+  - Putting a commit on the address is called publishing. A commit is published only by a press of the owner's on a trusted device: the button in Live, or a publish card in the room. Landing alone publishes nothing. ← the owner chooses what goes public
+    - The project's coordinator never publishes by itself. It asks, and the room shows a publish card in the conversation whose session asked, placed as an approval card is →=HYPER-18. The lobby gets a notice →=HYPER-4. ← the server cannot tell a request the owner made in the room from one a session made by itself
+    - The card names the commit with its subject, the count of commits ahead of what is published, and the build and serve commands when the request changes the kept ones. It has two answers: publish and not now. It has no answer that covers later requests.
+    - A press on publish publishes the commit the card names, whatever the release branch has become since. Changed commands are kept only by that press.
+    - A newer request of the project replaces a waiting card, and a publishing from Live ends one as overtaken. One publishing runs at a time for a project, and a press during one is refused with the reason.
+    - The card shows the progress and the end as Live does, and the coordinator is told the end.
     - The button says how many commits the release branch is ahead of what is published. With a remote, the remote's branch is what counts.
   - A new version is built and started beside the running one. It takes over the address only after it answers, and the old one stops then.
     - A version that fails to build or does not answer never takes over. The running one keeps the address, the view says why with the build record in reach, and a notice is posted →=HYPER-4.
@@ -514,7 +518,7 @@ gusta-first: [1, 2, 5]
   - Anyone with an address opens the product without signing in.
   - It has one address under the preview base →~HYPER-6 while a preview domain is connected, and any number of host names of the owner's.
     - The owner adds a host name in Live on a trusted device. The name must lie inside the zone of the DNS API token saved for the preview domain →=ARCH-21, and the server makes its DNS record and certificate →=ARCH-32.
-    - Refused, with the reason: a name outside that zone, with the zone named. A name that is or lies under the preview base, the external host name →~HYPER-30 or the control address. A name another project holds.
+    - Refused, with the reason: a name outside that zone, with the zone named. A name that is or lies under the preview base, the external host name →~HYPER-30 or the control address. A name another project holds. A preview base or an external host name that is, or lies above, a saved product name is refused the same way.
     - Without a connected preview domain no name is added, and the sheet says to connect the domain first.
     - A name that fails to connect is not kept, and the names and previews already open keep answering.
     - Removing a name removes its DNS record and its certificate, and the name no longer answers.
@@ -530,7 +534,7 @@ gusta-first: [1, 2, 5]
     - rows that open sheets →~HYPER-24: host names, environment values, earlier versions and build records
     - open and stop
   - A press is shown at once as in progress and as done only after the server confirms →=HYPER-37.
-  - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=HYPER-32.
+  - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=HYPER-32. It sees a publish card without its buttons and without the commands.
   - Removing the project →~HYPER-7 stops its product and removes its host names' DNS records and certificates, its kept versions and its saved values.
   - The first version has one product per project. It has no second environment, no publishing on landing, no host name in another zone, and no database or other service started beside the process.
 
@@ -548,6 +552,7 @@ gusta-first: [1, 2, 5]
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
 - move: move that restarts prod → a conversation of the lobby or a room answers(⇒ waits, shown in the lobby | owner presses move now ⇒ cut) | none answers → restart → waiting messages delivered → result in the lobby
 - live: owner(room → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
+- live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
@@ -584,6 +589,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r38 261225 HYPER-48✎ A publish asked in the room: undecided → a publish card the owner presses on a trusted device. The coordinator never publishes by itself. A preview base or external host name over a saved product name is refused.
 - r37 261225 HYPER-48+ HYPER-10✎ HYPER-7✎ A room hosts the project's product in a fourth view, Live: published by the owner, under host names of the owner's, with environment values kept on the server. Three room views → four. Removing a project closes its product too.
 - r36 261225 HYPER-6✎ A preview open until its branch or comparison is closed or the owner closes it → closed by itself when the comparison's choice is recorded or dropped or the branch landed or is gone, with the room told, the unchosen variants removed and the same check at every start.
 - r35 261225 HYPER-42✎ Five parts down one page in the order of their sources, nothing picked from Progress → four counts that switch one part at a time with chips for kinds, tasks split into can start and blocked, and a pick that opens a conversation with the request prepared.
