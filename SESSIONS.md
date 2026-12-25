@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T18:46Z | T429 | gusta-session-start-live-b7fb8955 | 00135f2c4046 | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T18:47Z | - | gusta-session-start-live-b7fb8955 | 1aa0b93dec3b | a41820ed606a6d44b5cd8511 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -484,8 +484,10 @@ gusta-kind: sessions
 | T412 | live | gusta-session-start-live-b7fb8955 | 28691cbfa9aa | 2026-12-25T18:26Z |
 | T428 | live | gusta-session-start-live-b7fb8955 | 7c1f14bacd46 | 2026-12-25T18:34Z |
 | T413 | live | gusta-session-start-live-b7fb8955 | bade17f7949f | 2026-12-25T18:39Z |
+| T429 | live | gusta-session-start-live-b7fb8955 | 1aa0b93dec3b | 2026-12-25T18:47Z |
 
 ## log
+- 261225 T429 done
 - 261225 T413 done
 - 261225 T428 done
 - 261225 T412 done
@@ -505,4 +507,3 @@ gusta-kind: sessions
 - 261225 gusta-update-ssot HYPER r37 (HYPER-48+ HYPER-10 HYPER-7), ARCH r34 (ARCH-32+); one [?] waits for the owner: who publishes on a room request
 - 261225 T405 done
 - 261225 gusta-sketch previews-only-open: HYPER-6 r36, T408; room-live-hosting stage 1 done; past-choices-gallery deferred
-- 261225 ideation previews-only-open converted
