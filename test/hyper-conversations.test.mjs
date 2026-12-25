@@ -361,3 +361,31 @@ test('an id that is no conversation of the place is refused with 404 and reads n
   assert.equal(await service.resolve('lobby', id), id)
   assert.equal(await service.resolve('lobby'), null)
 })
+
+test('a line the server told is on every later page once, where it was told', async t => {
+  const { start: serve, project } = await server(t)
+  const { id } = await stored(project)
+  const saved = await openConversation(project, id, { keepId: true })
+  const { service, frame } = serve()
+  await service.setOpen(ROOM, (await service.create(ROOM)).id, true)
+  const lines = page => [page.turns.map(turn => turn.told), page.frames.filter(({ data }) => data.type === 'notice').map(({ data }) => data.text), page.told]
+  const tell = async text => {
+    frame(ROOM, { type: 'notice', text }, id)
+    await saved.tell(text)
+  }
+  const turn = async (text, meanwhile) => {
+    frame(ROOM, start(text), id)
+    const { last } = await saved.context(project)
+    await saved.append({ user: text, answer: 'yes', provider: 'claude', history: { id: randomUUID(), provider: 'claude', request: text, answer: 'yes', previous: last } })
+    await meanwhile?.()
+    frame(ROOM, answer(), id)
+  }
+  await turn('one')
+  await tell('first end')
+  assert.deepEqual(lines(await service.read(ROOM, id)), [[undefined], ['first end'], undefined])
+  // Told after the turn was saved and before its end: no frame of the page has it.
+  await turn('two', () => tell('second end'))
+  assert.deepEqual(lines(await service.read(ROOM, id)), [[undefined, ['first end']], [], ['second end']])
+  await turn('three')
+  assert.deepEqual(lines(await service.read(ROOM, id)), [[undefined, ['first end'], ['second end']], [], undefined])
+})

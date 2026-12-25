@@ -50,7 +50,15 @@ async function machine(t, { kept = KEPT, access = async () => ({}) } = {}) {
   const projects = { find: async id => id === 'app' ? { id: 'app', name: 'App', root: '/srv/app' } : undefined }
   const saved = async () => ({ list: async () => ({ conversations: [], next: null }), read: async () => null })
   const conversations = createConversations({ dir: base, journal, store: saved })
-  const rooms = { tell: (project, text, conversation) => { journal.append(`room:${project}`, 'frame', { type: 'notice', text }, conversation) } }
+  // The conversations that need an answer, as the room was told.
+  const marked = new Set()
+  const rooms = {
+    tell: async (project, text, conversation) => { journal.append(`room:${project}`, 'frame', { type: 'notice', text }, conversation) },
+    flag: async (_project, name, on, conversation) => {
+      assert.equal(name, 'live')
+      on ? marked.add(conversation) : marked.delete(conversation)
+    },
+  }
   let live
   async function boot() {
     live?.dispose()
@@ -83,7 +91,7 @@ async function machine(t, { kept = KEPT, access = async () => ({}) } = {}) {
   const changes = () => events.filter(({ kind }) => kind === 'publish').map(({ data }) => data.state)
   const lines = () => events.filter(({ kind }) => kind === 'frame').map(({ data, conversation }) => [data.text, conversation])
   const keptNow = () => { const { build, serve } = store.read('app'); return { build, serve } }
-  return { store, world, events, conversations, boot, changes, lines, keptNow }
+  return { store, world, events, conversations, boot, changes, lines, keptNow, marked }
 }
 
 test('a request stores the release commit of that moment and publishes nothing', async t => {
@@ -262,4 +270,37 @@ test('the ended requests beyond the limit go, oldest first', async t => {
   await ask()
   await turn()
   assert.deepEqual((await cards()).slice(0, -1).map(({ id }) => id), ids.slice(-LIVE_REQUESTS.keep))
+})
+
+test('the conversation of a waiting request needs an answer until it is answered, replaced or overtaken, also after a restart', async t => {
+  const { world, conversations, boot, marked } = await machine(t)
+  const { ask, answer, press, settled } = await boot()
+  const { id: a } = await conversations.create(PLACE)
+  conversations.used(PLACE, a)
+  const { id: b } = await conversations.create(PLACE)
+  await ask({ conversation: a })
+  assert.deepEqual([...marked], [a])
+  const second = await ask({ conversation: b })
+  assert.deepEqual([...marked], [b], 'a newer request replaced it')
+  await answer(second.id, 'not-now')
+  assert.deepEqual([...marked], [])
+
+  let built
+  world.build = () => new Promise(resolve => { built = resolve })
+  await ask({ conversation: a })
+  await press('publishLive')
+  assert.deepEqual([...marked], [], 'a publishing from Live overtook it')
+  const third = await ask({ conversation: a })
+  assert.equal((await answer(third.id, 'publish')).status, 409)
+  assert.deepEqual([...marked], [a], 'a refused press leaves it waiting')
+  built({ ok: true, output: '' })
+  await settled()
+
+  marked.clear()
+  const next = await boot()
+  assert.deepEqual([...marked], [a])
+  await next.answer(third.id, 'publish')
+  assert.deepEqual([...marked], [])
+  built({ ok: true, output: '' })
+  await next.settled()
 })

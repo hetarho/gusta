@@ -80,3 +80,14 @@ it('shows a turn without parts, or with parts it cannot read, as its messages an
       .toEqual([{ who: 'user', text: 'First\n\nSecond' }, { who: 'assistant', text: 'To both.' }]);
   }
 });
+
+it('shows the lines the server told where they were told, the last ones after the answer', () => {
+  const page = readConversationPage({
+    conversation: { id }, next: null, at: 9, told: ['Second end', 7],
+    turns: [{ id: 'a', request: 'First', provider: 'claude', answer: 'One' }, { id: 'b', request: 'Second', provider: 'claude', answer: 'Go on?', told: ['First end'] }],
+    standing: [{ id: 6, data: { type: 'answer', text: 'Go on?', choices: ['Yes', 'No'] } }],
+    frames: [{ id: 8, data: { type: 'notice', text: 'Third end' } }],
+  })!;
+  expect(conversationOfPage(page.turns, page).messages.map(({ text }) => text))
+    .toEqual(['First', 'One', 'First end', 'Second', 'Go on?', 'Second end', 'Third end']);
+});

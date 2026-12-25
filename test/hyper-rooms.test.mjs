@@ -1151,16 +1151,19 @@ test('a frame without a conversation reaches the one used last, and one with a f
 
 test('a notice, an account and a waiting card belong to the conversation they name, or to the one used last', async t => {
   const worked = []
-  const { id, context, rooms, engines, frames, last, records } = setup(t, { onReceive: (frame, emit) => { if (frame.type === 'send') emit({ type: 'start', text: frame.text, speaker: 'claude' }) } })
+  const { id, root, context, rooms, engines, frames, last, records } = setup(t, { onReceive: (frame, emit) => { if (frame.type === 'send') emit({ type: 'start', text: frame.text, speaker: 'claude' }) } })
   context.services.notices = { worked: entry => worked.push(entry.account) }
   await rooms.receive(id, { type: 'send', text: 'one' })
   const a = last()
   await startOver(context, rooms, id)
   await rooms.receive(id, { type: 'send', text: 'two' })
   const b = last()
-  rooms.tell(id, 'for a', a)
-  rooms.tell(id, 'for the last')
+  await rooms.tell(id, 'for a', a)
+  await rooms.tell(id, 'for the last')
   assert.deepEqual([frames(a).at(-1).text, frames(b).at(-1).text], ['for a', 'for the last'])
+  // The history keeps them for the pages read later and for the next turn.
+  const kept = async conversation => (await (await openConversation(root, conversation, { keepId: true })).context(root)).told.map(({ text }) => text)
+  assert.deepEqual([await kept(a), await kept(b)], [['for a'], ['for the last']])
   rooms.routed(id, 'work', a)
   rooms.routed(id, 'home')
   for (const engine of engines) engine.emit({ type: 'answer', text: 'done' })
@@ -1178,6 +1181,13 @@ test('a notice, an account and a waiting card belong to the conversation they na
   assert.deepEqual(await state(), ['working', 'question'])
   await rooms.flag(id, 'rights', false)
   assert.deepEqual([rooms.state(id), await state()], ['working', ['working', 'working']])
+  // A publish request marks its conversation beside the rights requests (HYPER-48).
+  await rooms.flag(id, 'live', true, a)
+  await rooms.flag(id, 'rights', true, a)
+  await rooms.flag(id, 'rights', false, a)
+  assert.deepEqual([rooms.state(id), await state()], ['question', ['question', 'working']])
+  await rooms.flag(id, 'live', false, a)
+  assert.equal(rooms.state(id), 'working')
 })
 
 test('removing a project ends every session, tab and model choice of its room and keeps the history', async t => {

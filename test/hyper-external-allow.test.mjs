@@ -206,14 +206,14 @@ test('a list and a page of a conversation carry named fields only', () => {
   const frame = (id, data, more) => ({ id, at: 'T', stream: 'room:a', kind: 'frame', data, ...more })
   const parts = [{ messages: ['q'], text: 'Half' }]
   const page = open => ({
-    conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1,
-    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
+    conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1, told: ['y'],
+    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
     standing: [frame(1, { type: 'ready', waiting: true, model: 'secret' }), frame(2, { type: 'models' })],
     frames: [frame(3, { type: 'notice', text: 'x', private: true }), frame(4, { type: 'notice', text: 'x', account: 'secret' }, { conversation: 'c' })],
   })
   const shown = open => ({
-    conversation: record('c', { open }), next: null, at: 9,
-    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
+    conversation: record('c', { open }), next: null, at: 9, told: ['y'],
+    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
     standing: [frame(1, { type: 'ready', waiting: true }, { conversation: 'c' })], frames: [frame(4, { type: 'notice', text: 'x' }, { conversation: 'c' })],
   })
   for (const open of [true, false]) assert.deepEqual(filterAnswer('roomConversation', page(open), GRANT), shown(open))

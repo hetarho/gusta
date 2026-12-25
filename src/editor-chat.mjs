@@ -119,26 +119,28 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     const last = parts?.findLastIndex(({ text }) => text)
     return viewParts(parts, (text, index) => showChoices(text, buttons && index === last).text)
   }
+  const toldMessages = (told = []) => told.map(text => ({ who: 'assistant', text }))
   // A saved turn as messages. An ended one has its mark, and the text it was still writing, on the owner's last message.
-  function turnMessages({ request, provider = 'assistant', answer, ended, [WRITTEN]: written, parts = [{ messages: [request], text: ended ? written : answer }] }) {
-    return parts.flatMap(({ messages, text }, index) => {
+  // The lines the server told come before it, as its notices did (HYPER-48).
+  function turnMessages({ request, provider = 'assistant', answer, ended, told, [WRITTEN]: written, parts = [{ messages: [request], text: ended ? written : answer }] }) {
+    return [...toldMessages(told), ...parts.flatMap(({ messages, text }, index) => {
       const said = messages.map(message => ({ who: 'user', text: message }))
       if (!ended || index < parts.length - 1) return [...said, ...(text ? [{ who: provider, text }] : [])]
       return [...said.slice(0, -1), { ...said.at(-1), ended, ...(text ? { [WRITTEN]: text } : {}) }]
-    })
+    })]
   }
   // The newest page goes into every `history` frame, so it is bounded: whole turns, at least one.
   async function history() {
     const snapshot = await conversation.snapshot()
     if (!whole) return viewed(snapshot)
-    const { turns, next } = await conversation.read(conversation.id) ?? { turns: [], next: null }
+    const { turns, next, told } = await conversation.read(conversation.id) ?? { turns: [], next: null }
     let first = turns.length, size = 0
     while (first > 0) {
       size += Buffer.byteLength(JSON.stringify(turns[first - 1]))
       if (size > CONVERSATION_LIMITS.bytes && first < turns.length) break
       first--
     }
-    const messages = turns.slice(first).flatMap(turnMessages)
+    const messages = [...turns.slice(first).flatMap(turnMessages), ...toldMessages(told)]
     return viewed({ ...snapshot, messages, ...(first > 0 || next ? { more: true, before: turns[first].id } : {}) })
   }
   // A new activity is sent at once. Text alone waits out the throttle. The text passes the check of a whole answer first:

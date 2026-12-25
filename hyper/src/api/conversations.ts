@@ -28,11 +28,15 @@ export type Turn = {
   id: string; request: string; provider?: string; answer?: string; ended?: Message['ended']; written?: string;
   /** The same messages and texts one by one. The others are joined. */
   parts?: TurnPart[];
+  /** The lines the server told since the turn before, such as the end of a publish request. */
+  told?: string[];
 };
 export type FrameEvent = { id: number; at?: string; data: ChatFrame };
 export type ConversationPage = {
   conversation: ConversationRecord;
   turns: Turn[];
+  /** The lines the server told after the last turn that `frames` does not hold. */
+  told?: string[];
   next: string | null;
   /** The event id of this answer: only later events are new. */
   at: number;
@@ -118,9 +122,14 @@ function readParts(data: unknown): TurnPart[] | undefined {
   return parts.length === data.length ? parts : undefined;
 }
 
+const toldLines = (data: unknown) => {
+  const lines = Array.isArray(data) ? data.filter((line): line is string => typeof line === 'string') : [];
+  return lines.length ? { told: lines } : {};
+};
+
 const endings = ['failed', 'stopped', 'cut'] as const;
 function readTurn(data: unknown): Turn[] {
-  const { id, request, provider, answer, ended, written, parts: split } = fields(data);
+  const { id, request, provider, answer, ended, written, parts: split, told } = fields(data);
   const parts = readParts(split);
   if (typeof id !== 'string' || typeof request !== 'string') return [];
   return [{
@@ -130,6 +139,7 @@ function readTurn(data: unknown): Turn[] {
     ...(endings.some((entry) => entry === ended) ? { ended: ended as Turn['ended'] } : {}),
     ...(typeof written === 'string' ? { written } : {}),
     ...(parts ? { parts } : {}),
+    ...toldLines(told),
   }];
 }
 
@@ -143,30 +153,32 @@ function readFrames(data: unknown): FrameEvent[] {
 }
 
 export function readConversationPage(data: unknown): ConversationPage | undefined {
-  const { conversation, turns, next, at, standing, frames } = fields(data);
+  const { conversation, turns, told, next, at, standing, frames } = fields(data);
   const record = readConversationRecord(conversation), head = eventId(at);
   if (!record || head === null || !Array.isArray(turns)) return undefined;
   return {
-    conversation: record, turns: turns.flatMap(readTurn), next: cursorOf(next), at: head,
+    conversation: record, turns: turns.flatMap(readTurn), ...toldLines(told), next: cursorOf(next), at: head,
     standing: readFrames(standing), frames: readFrames(frames),
   };
 }
 
+const toldMessages = (told: string[] = []): Message[] => told.map((text) => ({ who: 'assistant', text }));
+
 export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
-  request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],
-}) => parts.flatMap(({ messages, text }, index) => {
+  told, request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],
+}) => [...toldMessages(told), ...parts.flatMap(({ messages, text }, index) => {
   const said = messages.map((message) => ({ who: 'user', text: message }));
   // How it ended stands below the last text, or without one on the last message.
   return ended && index === parts.length - 1
     ? [...said.slice(0, -1), ...withKeptText({ ...said.at(-1)!, ended, written: text })]
     : [...said, ...(text ? [{ who: provider, text }] : [])];
-}));
+})]);
 
 /**
  * The conversation a page shows. `previous` is what was shown of it up to the event `seen`: only a turn that ended after
  * it counts as one that ended while this page was open.
  */
-export function conversationOfPage(turns: Turn[], { standing, frames }: Pick<ConversationPage, 'standing' | 'frames'>,
+export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pick<ConversationPage, 'standing' | 'frames' | 'told'>,
   previous?: Conversation, seen = Infinity): Conversation {
   const last = turns.at(-1);
   let shown: Conversation = {
@@ -204,6 +216,7 @@ export function conversationOfPage(turns: Turn[], { standing, frames }: Pick<Con
       shown = { ...shown, asked };
     }
   }
+  shown = { ...shown, messages: [...shown.messages, ...toldMessages(told)] };
   frames.forEach(take);
   // The owner may have put the setting card away.
   return previous && !answered && shown.suggestion ? { ...shown, suggestion: previous.suggestion } : shown;

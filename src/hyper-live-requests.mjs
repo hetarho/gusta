@@ -99,9 +99,17 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
     return request
   }
 
+  // The conversation needs an answer while a request waits in it (HYPER-18, HYPER-10).
+  async function flag(project, conversation) {
+    try {
+      await services.rooms?.flag(project, 'live', read(project).some(entry => entry.state === 'waiting' && entry.conversation === conversation), conversation)
+    } catch (error) { warn('A waiting publish request was not marked in its room', error) }
+  }
+
   // Stores a new or changed request and shows it in its conversation.
   function show(project, request) {
     put(project, request)
+    flag(project, request.conversation)
     try { journal.append(ROOM + project, 'publish', shown(request), request.conversation ?? undefined) } catch (error) { warn('A change of a publish request was not told', error) }
     return request
   }
@@ -129,8 +137,9 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
       let request = find(project, id)
       // Its conversation is gone, or the room had none before.
       if (to !== request.conversation) request = show(project, { ...request, conversation: to })
-      services.rooms.tell(project, liveRequestMessage(shown(request)), to ?? undefined)
-      put(project, { ...request, told: true })
+      await services.rooms.tell(project, liveRequestMessage(shown(request)), to ?? undefined)
+      // The project can have been removed meanwhile.
+      put(project, { ...find(project, id), told: true })
     } catch (error) {
       // The project was removed with its requests.
       if (error.statusCode !== 404) warn('The end of a publish request was not told', error)
@@ -203,12 +212,13 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
       if (request) end(project, request, 'overtaken', OVERTAKEN)
     },
 
-    /** At the server's start: ends what the last one was publishing, and tells the ends it left untold. */
+    /** At the server's start: marks what still waits, ends what the last one was publishing, and tells the ends it left untold. */
     restore() {
       for (const project of store.projects()) {
         try {
           for (const request of read(project)) {
-            if (request.state === 'publishing') end(project, request, 'interrupted', INTERRUPTED)
+            if (request.state === 'waiting') flag(project, request.conversation)
+            else if (request.state === 'publishing') end(project, request, 'interrupted', INTERRUPTED)
             else if (liveRequestEnded(request) && !request.told) tell(project, request.id)
           }
         } catch (error) { warn(`The publish requests of project ${project} were not restored`, error) }

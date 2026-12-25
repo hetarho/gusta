@@ -121,7 +121,7 @@ function openOnly({ conversations, last, at }) {
   return { conversations: open, next: null, last: open.some(({ id }) => id === last) ? last : null, at }
 }
 // A saved turn names its tool, which is left out as in the frames.
-const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN, 'parts'])
+const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN, 'parts', 'told'])
 function conversationPage(page) {
   const { id } = page.conversation
   const frames = events => events.flatMap(event => {
@@ -130,7 +130,7 @@ function conversationPage(page) {
     return data ? [{ id: event.id, at: event.at, stream: event.stream, kind: event.kind, data, conversation: id }] : []
   })
   return {
-    conversation: conversation(page.conversation), turns: page.turns.map(turn), next: page.next, at: page.at,
+    conversation: conversation(page.conversation), turns: page.turns.map(turn), ...pick(page, ['told']), next: page.next, at: page.at,
     standing: frames(page.standing), frames: frames(page.frames),
   }
 }

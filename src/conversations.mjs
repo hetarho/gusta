@@ -145,6 +145,18 @@ async function readPrivate(file) {
   return readJSON(file)
 }
 
+// The lines the server told in a conversation (HYPER-48), oldest first: `after` is the turn saved last by then, and `heard`
+// is set once a session got the line. They have their own file, so an earlier version still reads the turns.
+const validTold = line => line && typeof line.id === 'string' && uuid.test(line.id) && validText(line.text) &&
+  (line.after === null || typeof line.after === 'string' && uuid.test(line.after))
+
+async function readTold(file) {
+  const data = await readPrivate(file)
+  if (data === undefined) return []
+  if (data?.version !== 1 || !Array.isArray(data.told) || !data.told.every(validTold)) throw new Error('Invalid file of told lines')
+  return data.told
+}
+
 // Version 1 stored agy chats as google.
 const upgrade = chats => chats.map(chat => !Array.isArray(chat?.turns) ? chat : {
   ...chat, turns: chat.turns.map(turn => turn?.provider === 'google' ? { ...turn, provider: 'agy' } : turn),
@@ -172,6 +184,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   // counts while the size and time of its file match. `<key>.json` belongs to earlier versions and is only read.
   const legacy = path.join(directory, key + '.json'), folder = path.join(directory, key), indexFile = path.join(folder, 'index.json')
   const fileOf = id => path.join(folder, id + '.jsonl'), clearedOf = id => path.join(folder, id + '.cleared.json')
+  const toldOf = id => path.join(folder, id + '.told.json')
   // An XDG override can point into a checkout. Do not create trackable files.
   let blocked = false
   try {
@@ -317,6 +330,28 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   async function erase() {
     if (await lstat(legacy).catch(error => error.code !== 'ENOENT')) await atomicJSON(clearedOf(id), { at: new Date().toISOString() })
     await rm(fileOf(id), { force: true })
+    await rm(toldOf(id), { force: true })
+  }
+  // A damaged file loses its lines only, never the turns.
+  const toldIn = async chatId => blocked ? [] : readTold(toldOf(chatId)).catch(() => [])
+  // Keeps a line the server told here. It is no turn: no model wrote it. The same line is kept once. Throws when it
+  // cannot be saved.
+  async function tell(text) {
+    const line = clean(text)
+    if (blocked || !validText(line)) throw new Error('The line cannot be saved')
+    await write(id, async () => {
+      const { turns } = await readTurns(fileOf(id)), told = await toldIn(id)
+      if (told.some(entry => entry.text === line)) return
+      await atomicJSON(toldOf(id), { version: 1, told: [...told, { id: randomUUID(), after: turns.at(-1)?.id ?? null, text: line }] })
+    }, { wait: WRITE_WAIT_MS })
+  }
+  // A session got these lines. A mark that is not saved only tells them again.
+  async function hear(ids) {
+    if (blocked || !ids.length) return
+    await write(id, async () => {
+      const told = await toldIn(id)
+      await atomicJSON(toldOf(id), { version: 1, told: told.map(line => ids.includes(line.id) ? { ...line, heard: true } : line) })
+    }, { wait: WRITE_WAIT_MS }).catch(() => {})
   }
   async function append({ user, answer, provider, error, history }) {
     // history comes only from a successful model response. Never reconstruct
@@ -367,7 +402,8 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   }
   // One page of whole turns, the newest page first and oldest first within it. Null for a conversation
   // the store does not have. A turn has `provider` and `answer`, or `ended` and maybe
-  // `written`. Either can have `parts`.
+  // `written`. Either can have `parts`, and `told`: the lines the server told between the turn before it and its end.
+  // The newest page has as its own `told` those after its last turn.
   async function read(wanted, { limit = limits.readPage, before } = {}) {
     if (typeof wanted !== 'string' || !uuid.test(wanted)) return null
     let turns
@@ -375,22 +411,30 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       await refresh()
       turns = own
     } else turns = blocked ? [] : (await readTurns(fileOf(wanted)).catch(() => ({ turns: [] }))).turns
-    if (!turns.length) return null
+    const told = await toldIn(wanted)
+    const toldAfter = turn => {
+      const lines = told.filter(({ after }) => after === (turn?.id ?? null)).map(({ text }) => text)
+      return lines.length ? { told: lines } : {}
+    }
+    const newest = before === undefined ? toldAfter(turns.at(-1)) : {}
+    if (!turns.length) return newest.told ? { turns: [], next: null, ...newest } : null
     const end = before === undefined ? turns.length : Math.max(0, turns.findIndex(turn => turn.id === before))
     const start = Math.max(0, end - limit)
     return {
-      turns: turns.slice(start, end).map(turn => ({
+      turns: turns.slice(start, end).map((turn, index) => ({
         id: turn.id, ...(turn.at ? { at: turn.at } : {}), request: shown(turn),
         ...(turn.ended ? { ended: turn.ended, ...(turn[WRITTEN] ? { [WRITTEN]: turn[WRITTEN] } : {}) } : { provider: turn.provider, answer: turn.answer }),
-        ...(turn.parts ? { parts: turn.parts } : {}),
+        ...(turn.parts ? { parts: turn.parts } : {}), ...toldAfter(turns[start + index - 1]),
       })),
-      next: start > 0 ? turns[start].id : null,
+      next: start > 0 ? turns[start].id : null, ...newest,
     }
   }
+  // `told`: the lines no session got yet, as { id, text }, for `hear`.
   async function context(workspace) {
     if (await projectKey(workspace) !== key) throw new SkillPackageError('The project changed. Reopen chat in this project.')
     await refresh()
-    return { last: answered(own).at(-1)?.id, history: recentHistory(recent(answered(own), limits)) }
+    const told = (await toldIn(id)).filter(({ heard }) => !heard).map(({ id, text }) => ({ id, text }))
+    return { last: answered(own).at(-1)?.id, history: recentHistory(recent(answered(own), limits)), ...(told.length ? { told } : {}) }
   }
-  return { id, append, appendEnded, snapshot, list, read, context, runs, clear: () => update(() => null) }
+  return { id, append, appendEnded, tell, hear, snapshot, list, read, context, runs, clear: () => update(() => null) }
 }
