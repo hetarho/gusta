@@ -483,6 +483,7 @@ gusta-kind: sessions
 - 261225 suggest T419 T423 HYPER-18: T419 뒤에 남는 것 둘. (1) 게시 요청이 기다리는 대화가 답 필요 상태로 보이지 않는다: src/hyper-rooms.mjs의 flags에 게시 요청을 더하고 src/hyper-progress.mjs의 기다리는 일에도 세는 작은 태스크를 추천(어느 태스크의 touches에도 없다). (2) 서버가 쓴 알림 줄은 대화 기록에 저장되지 않아, 다음 턴이 끝난 뒤 대화를 다시 열면 T423의 끝난 카드가 설 자리를 찾지 못한다: T423에서 자리를 찾지 못한 카드를 어디에 둘지 정하거나 그 줄을 기록에 남긴다
 - 261225 suggest -: 릴리스 워크플로(release.yml)의 후보 검사: CI가 검증한 커밋보다 main이 앞서 있으면 건너뛰어야 하는데 실패로 끝난다(261225 19:07·19:10 UTC 두 번). 소유자 결정: 호스팅 릴리스 뒤에 별도로 고친다.
 - 261225 parked T419: T419: review findings remain after 2 fix rounds (P2 src/conversations.mjs:442, P2 src/conversations.mjs:363); decide how to proceed
+- 261225 decided T420: T420에서 정한 것 넷. (1) 새 게시 알림 셋(publish-request·publish-failed·keeps-ending)은 범위 안 방이면 외부 세션에도 보인다 (alt: 요청 알림만, 또는 모두 숨김). 이유: HYPER-32는 범위 안 방의 알림을 읽게 하고, 숨기는 종류는 계정·로그인·소유자 화면·서버뿐이다. (2) 외부 세션의 게시 카드는 가려진 reason도 받고 빌드·서빙 명령만 뺀다 (alt: reason도 뺀다). 이유: 같은 글이 대화의 끝 줄에 이미 보인다. (3) 게시 알림은 기기 알림(alert)을 보내지 않는다. HYPER-34가 정한 종류가 아니다. (4) 허용 경로 목록을 따로 가진 test/hyper-external-listener.test.mjs를 touches에 더했다 (alt: 실패한 채 두기).
 
 ## unlanded
 | id | tag | branch | commit | at |
