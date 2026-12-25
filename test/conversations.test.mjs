@@ -342,6 +342,34 @@ test('an ended turn keeps the text written until then, which reaches no provider
   assert.deepEqual(await read(await openConversation(root, conversation.id)), [...kept, { request: 'earlier', ended: 'failed' }])
 })
 
+test('the parts of a turn are saved beside its joined messages and answer, and reach no provider and no snapshot', async t => {
+  const { root, file } = await project(t)
+  const parts = [{ messages: ['one', 'two'], text: '\tFirst.' }, { messages: ['three'], text: 'Second.' }]
+  const joined = { request: 'one\n\ntwo\n\nthree', answer: '\tFirst.\n\nSecond.' }
+  const add = (conversation, parts) => conversation.append({ user: joined.request, answer: joined.answer, provider: 'codex',
+    history: { id: randomUUID(), provider: 'codex', ...joined, ...(parts ? { parts } : {}) } })
+  const seen = async conversation => {
+    const { history } = await conversation.context(root), { messages } = await conversation.snapshot()
+    return { history, messages }
+  }
+  const plain = await openConversation(root, 'new'), conversation = await openConversation(root, 'new')
+  await add(plain)
+  await add(conversation, parts)
+  assert.deepEqual(await seen(conversation), await seen(plain))
+  // What cannot be saved as parts never costs the turn.
+  for (const wrong of ['x', [], [null], [{ messages: [] }], [{ messages: [' '], text: 'x' }], [{ messages: ['one'], text: 7 }]]) await add(conversation, wrong)
+  const open = [{ messages: ['one'], text: 'First.' }, { messages: ['two'], text: '' }]
+  await conversation.appendEnded({ request: 'one\n\ntwo', ended: 'stopped', [WRITTEN]: 'First.', parts: open })
+  await conversation.appendEnded({ request: 'one', ended: 'stopped' })
+  const turns = (await (await openConversation(root, conversation.id)).read(conversation.id)).turns.map(({ id, at, ...turn }) => turn)
+  assert.deepEqual(turns, [{ provider: 'codex', ...joined, parts }, ...Array(6).fill({ provider: 'codex', ...joined }),
+    { request: 'one\n\ntwo', ended: 'stopped', [WRITTEN]: 'First.', parts: [open[0], { messages: ['two'] }] }, { request: 'one', ended: 'stopped' }])
+  // An earlier version reads the line as the turn it knows.
+  const [line] = (await readFile(await file(conversation.id), 'utf8')).split('\n')
+  const { request, answer } = JSON.parse(line)
+  assert.deepEqual({ request, answer }, joined)
+})
+
 test('two processes lose no turn, and a line that broke off is dropped', async t => {
   const { root, file } = await project(t)
   const conversation = await openConversation(root)

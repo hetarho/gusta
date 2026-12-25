@@ -194,15 +194,16 @@ test('a list and a page of a conversation carry named fields only', () => {
   const list = { conversations: [{ ...record('c'), root: '/secret' }, record('d', { open: false })], next: 'n', last: 'old', at: 7, extra: 1 }
   assert.deepEqual(filterAnswer('roomConversations', list, GRANT), { conversations: [record('c'), record('d', { open: false })], next: 'n', last: 'old', at: 7 })
   const frame = (id, data, more) => ({ id, at: 'T', stream: 'room:a', kind: 'frame', data, ...more })
+  const parts = [{ messages: ['q'], text: 'Half' }]
   const page = open => ({
     conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1,
-    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', account: 'secret' }],
+    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
     standing: [frame(1, { type: 'ready', waiting: true, model: 'secret' }), frame(2, { type: 'models' })],
     frames: [frame(3, { type: 'notice', text: 'x', private: true }), frame(4, { type: 'notice', text: 'x', account: 'secret' }, { conversation: 'c' })],
   })
   const shown = open => ({
     conversation: record('c', { open }), next: null, at: 9,
-    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half' }],
+    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
     standing: [frame(1, { type: 'ready', waiting: true }, { conversation: 'c' })], frames: [frame(4, { type: 'notice', text: 'x' }, { conversation: 'c' })],
   })
   for (const open of [true, false]) assert.deepEqual(filterAnswer('roomConversation', page(open), GRANT), shown(open))
@@ -247,7 +248,7 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
   for (const stream of ['lobby', 'room:a']) {
     assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, failure: { account: 'secret' } }),
       { type: 'answer', text: 't', error: true, approval: null })
-    const ended = { type: 'answer', text: 'Request stopped.', error: true, stopped: true, written: 'Half' }
+    const ended = { type: 'answer', text: 'Request stopped.', error: true, stopped: true, written: 'Half', parts: [{ messages: ['q'], text: 'Half' }] }
     assert.deepEqual(cut(stream, { ...ended, model: 'secret' }), ended)
     assert.deepEqual(cut(stream, { type: 'ready', images: { count: 4 }, waiting: true, provider: 'x', model: 'm', access: 'bypass' }),
       { type: 'ready', images: { count: 4 }, waiting: true })
@@ -266,7 +267,7 @@ test('the options of a question and a passed message are shown with their named 
     const cut = data => filterEvent(event(stream, 'frame', data, 1, 'c'), READER, OPEN).data
     assert.deepEqual(cut({ type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null, canShare: true }),
       { type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null })
-    for (const passed of [{ id: 'p1', text: 'more' }, { id: 'p1', read: true }, { id: 'p1', returned: true }]) {
+    for (const passed of [{ id: 'p1', text: 'more' }, { id: 'p1', read: true }, { id: 'p1', read: true, written: 'Half' }, { id: 'p1', returned: true }]) {
       assert.deepEqual(cut({ type: 'passed', ...passed, account: 'secret' }), { type: 'passed', ...passed })
     }
   }

@@ -73,6 +73,9 @@ export async function checkChatFolder(requested, cwd) {
 // whole, and with earlier ones `more: true` and `before`, the cursor for `read()` of the store. A turn that failed or
 // was stopped is saved too: its message has `ended`. That message and the `answer` frame of such a turn have
 // `written`, the answer text written until then, if there is any. A turn that `dispose()` ends is left to the caller: it was cut.
+// Each answer goes with the messages it followed (ARCH-13). The `passed` frame that reports a read has `written`, the text
+// since the read before it, and later `progress` frames have only the text after it. The `answer` frame of a turn whose
+// session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
 export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
@@ -98,6 +101,25 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // The store keeps the raw answer, so the next native session reads the options.
   const viewed = snapshot => ({ ...snapshot, messages: snapshot.messages.map(message =>
     message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons) }) })
+  // No button belongs to text that the conversation went past: its options stay as a list, and a half-written block goes.
+  const listed = text => hideChoices(showChoices(text).text)
+  const viewParts = (parts, view) => parts?.map(({ messages, text }, index) => {
+    const seen = text && view(text, index)
+    return { messages, ...(seen ? { text: seen } : {}) }
+  })
+  // The parts of an answered turn as the client is shown its answer: buttons can only follow the last text.
+  function answeredParts(parts) {
+    const last = parts?.findLastIndex(({ text }) => text)
+    return viewParts(parts, (text, index) => showChoices(text, buttons && index === last).text)
+  }
+  // A saved turn as messages. An ended one has its mark, and the text it was still writing, on the owner's last message.
+  function turnMessages({ request, provider = 'assistant', answer, ended, [WRITTEN]: written, parts = [{ messages: [request], text: ended ? written : answer }] }) {
+    return parts.flatMap(({ messages, text }, index) => {
+      const said = messages.map(message => ({ who: 'user', text: message }))
+      if (!ended || index < parts.length - 1) return [...said, ...(text ? [{ who: provider, text }] : [])]
+      return [...said.slice(0, -1), { ...said.at(-1), ended, ...(text ? { [WRITTEN]: text } : {}) }]
+    })
+  }
   // The newest page goes into every `history` frame, so it is bounded: whole turns, at least one.
   async function history() {
     const snapshot = await conversation.snapshot()
@@ -109,16 +131,16 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       if (size > CONVERSATION_LIMITS.bytes && first < turns.length) break
       first--
     }
-    const messages = turns.slice(first).flatMap(({ request, provider, answer, ended, [WRITTEN]: written }) =>
-      ended ? [{ who: 'user', text: request, ended, ...(written ? { [WRITTEN]: written } : {}) }] : [{ who: 'user', text: request }, { who: provider, text: answer }])
+    const messages = turns.slice(first).flatMap(turnMessages)
     return viewed({ ...snapshot, messages, ...(first > 0 || next ? { more: true, before: turns[first].id } : {}) })
   }
   // A new activity is sent at once. Text alone waits out the throttle.
-  function progress(text, activity) {
+  // `open`: the text after the last read message.
+  function progress(text, activity, open) {
     if (!active || active.signal.aborted || activity === shown && Date.now() - painted < 75) return
     painted = Date.now()
     shown = activity
-    send({ type: 'progress', text: hideChoices(plain(text)).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
+    send({ type: 'progress', text: hideChoices(plain(whole ? open : text)).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(home, requested, { keepId })
   // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).
@@ -322,7 +344,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   let waiting = []
   const joined = entries => entries.map(entry => entry.text).join('\n\n')
   // The working turn's own message and those passed to its session, in the order sent.
-  // Frames: `passed` { id, text }, then { id, read: true } or { id, returned: true }, which starts to wait under its id.
+  // Frames: `passed` { id, text }, then { id, read: true, written } or { id, returned: true }, which starts to wait under its id.
   let sent = []
   const unread = () => sent.filter(entry => !entry.read)
   // A message with images waits for the next turn and holds no other one.
@@ -353,9 +375,10 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     // A turn stays within the length of one message.
     if (!passes || !active || joined([...sent, entry]).length > MESSAGE_LIMIT) return false
     try {
-      const taken = chat.pass(entry.text, () => {
+      const taken = chat.pass(entry.text, before => {
         entry.read = true
-        send({ type: 'passed', id: entry.id, read: true })
+        const written = whole && before ? listed(before) : ''
+        send({ type: 'passed', id: entry.id, read: true, ...(written ? { [WRITTEN]: written } : {}) })
       })
       if (!taken) return false
     } catch (error) {
@@ -492,7 +515,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     turnModels?.catch(() => {}) // A failure is reported when the turn takes them.
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     send({ type: 'start', text: line, speaker })
-    let text, setting, failure, started, followed, ended, written, error = false
+    let text, setting, failure, started, followed, ended, written, parts, error = false
     try {
       if (fromCoordinator && locked()) {
         // The status as of this message. Stop does not wait for a slow read.
@@ -505,18 +528,21 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
         else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history })
         send({ type: 'history', updated: true, ...await history() })
       }
+      if (whole) parts = answeredParts(chat.parts)
       setting = await suggested()
     } catch (reason) {
       error = true
       ended = disposed ? null : signal.aborted ? 'stopped' : 'failed'
       failure = signal.aborted ? null : reason.failure
-      // No button belongs to an ended turn: the options stay as a list, and a half-written block goes.
-      if (whole && ended && chat.written) written = hideChoices(showChoices(chat.written).text)
+      if (whole && ended) {
+        if (chat.written) written = listed(chat.written)
+        parts = viewParts(chat.parts, listed)
+      }
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
       started = await startedRun(followed)
       takeBack()
-      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written })
+      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts })
       active = null
     }
     // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one
@@ -526,7 +552,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}),
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

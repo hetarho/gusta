@@ -107,20 +107,23 @@ function claudeTurn(signal) {
       for (const { text } of unread) stdin.write(claudeInput(text))
       unread.unshift({ text: prompt, prompt: true })
     },
-    // Lines are read in the order written. One event may repeat several of them.
+    // Lines are read in the order written. One event may repeat several of them. Returns whether one was a passed message.
     read(event) {
-      if (signal.aborted) return
+      let passed = false
+      if (signal.aborted) return passed
       this.working()
       const content = event.message?.content
       let rest = Array.isArray(content) ? content.map(part => part?.text ?? '').join('\n') : String(content ?? '')
       while (unread.length) {
-        const { text, onRead } = unread[0]
+        const { text, prompt, onRead } = unread[0]
         const at = rest.indexOf(text)
-        if (at < 0) return
+        if (at < 0) break
         rest = rest.slice(at + text.length)
         unread.shift()
+        passed ||= !prompt
         onRead?.()
       }
+      return passed
     },
     // A result answers everything read so far. A message still unread gets a result of its own.
     // Returns whether this was the turn's last result.
@@ -153,21 +156,61 @@ function claudeTurn(signal) {
   }
 }
 
-// The text of the running turn, for one that ends without an answer (HYPER-25). A finished answer replaces what was
-// streamed for it, as on the screen.
+// The text of the running turn. A finished answer replaces what was streamed for it, as on the screen. A turn that ends
+// without an answer keeps what it wrote (HYPER-25).
+// The text is held in parts (ARCH-13): a message that is read after some text begins the next one. Messages without text
+// between their reads share a part.
 function writtenText() {
-  const answers = []
-  let blocks = []
+  const begin = () => ({ messages: 1, finished: [], blocks: [] })
+  const parts = [begin()]
+  let settled
   const joined = texts => texts.map(framed).filter(Boolean).join('\n\n')
+  const written = ({ finished, blocks }) => joined([...finished.map(({ text }) => text), ...blocks])
+  const answered = ({ finished }) => joined(finished.filter(({ answer }) => answer).map(({ text }) => text))
+  // A finished answer can leave an earlier part without text. Its messages then share the next text.
+  function grouped(textOf) {
+    const found = []
+    let messages = 0
+    for (const part of parts) {
+      const text = textOf(part)
+      messages += part.messages
+      if (!text && part !== parts.at(-1)) continue
+      found.push({ messages, text })
+      messages = 0
+    }
+    return found
+  }
   return {
-    block(text = '') { blocks.push(text) },
-    add(text) { blocks.push((blocks.pop() ?? '') + text) },
+    block(text = '') { parts.at(-1).blocks.push(text) },
+    add(text) {
+      const { blocks } = parts.at(-1)
+      blocks.push((blocks.pop() ?? '') + text)
+    },
     // Without an answer, what was streamed stays: the text of a failed result is the tool's, not the session's.
     finish(answer) {
-      answers.push(typeof answer === 'string' && answer.trim() ? answer : joined(blocks))
-      blocks = []
+      const given = typeof answer === 'string' && Boolean(answer.trim())
+      for (const part of parts) {
+        if (!given) part.finished.push({ text: joined(part.blocks) })
+        part.blocks = []
+      }
+      if (given) parts.at(-1).finished.push({ text: answer, answer: true })
     },
-    get text() { return joined([...answers, ...blocks]) },
+    // The session read a passed message. Returns the text of the part that ended there, or ''.
+    read() {
+      const text = written(parts.at(-1))
+      if (text) parts.push(begin())
+      else parts.at(-1).messages++
+      return text
+    },
+    // The turn has its answer, so its parts hold the answers alone. `noted` is what the whole answer went through.
+    succeed(noted) {
+      settled = grouped(answered)
+      const last = settled.findLast(({ text }) => text)
+      if (last) last.text = noted(last.text)
+    },
+    get text() { return joined(parts.map(written)) },
+    // [{ messages, text }]: how many messages were read together, the turn's first one included, and what was written next.
+    get parts() { return settled ?? grouped(written) },
   }
 }
 
@@ -175,6 +218,7 @@ function writtenText() {
 // configuration events and stderr stay private to the child process.
 // `launcher` (src/hyper-launch.mjs) starts every turn as the project user of a hyper server.
 // `project`: the folder whose settings say how agents run, when the coordinator works in a worktree of it.
+// `progress` gets the text of the turn so far, the activity, and of that text what was written after the last read message.
 // `onModel` gets the model of the running turn when it is known, `notify` a line for the owner alone:
 // it can name the tool and its model.
 export function cliCoordinator({ root, project = root, provider, model, account, access = 'plan', skill, instructions, env, progress, onPlan, onModel, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user }) {
@@ -331,7 +375,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
       ...(yammy && { GUSTA_ORCHESTRATOR: provider, GUSTA_YAMMY_AGENTS: yammy.agents, GUSTA_YAMMY_SETTINGS: yammy.kept, GUSTA_YAMMY_ACCESS: yammy.access }),
     }
     const started = await begin(args, turn, signal), { child } = started
-    let answer = '', partial = '', activity, id, complete = false, denied = false
+    // `from`: where the text after the last read message begins in `partial`.
+    let answer = '', partial = '', from = 0, activity, id, complete = false, denied = false
     const results = []
     let stderr = '', usage, observed = null
     const terminal = new Map()
@@ -390,13 +435,15 @@ export function cliCoordinator({ root, project = root, provider, model, account,
             denied ||= Boolean(event.permission_denials?.length)
             answer = results.map(({ result }) => typeof result === 'string' ? framed(result) : '').filter(Boolean).join('\n\n')
             if (!input.answered() && partial) partial += '\n\n'
-          } else if (event.type === 'user' && event.isReplay) input.read(event)
+          } else if (event.type === 'user' && event.isReplay) {
+            if (input.read(event)) from = partial.length
+          }
         } else if (event.type === 'thread.started') id = event.thread_id
         else if (event.type === 'item.completed' && event.item?.type === 'agent_message') {
           answer = partial = event.item.text
           written.block(answer)
         } else if (event.type === 'turn.completed') complete = true
-        if (partial !== shown || activity !== was) progress(partial, activity)
+        if (partial !== shown || activity !== was) progress(partial, activity, partial.slice(from))
       }
       input?.end()
       const code = await started.closed
@@ -423,7 +470,9 @@ export function cliCoordinator({ root, project = root, provider, model, account,
         throw new SkillPackageError(t('Missing session ID. Start a new conversation.', '대화를 이어갈 세션 ID가 없습니다.'))
       }
       session ??= id
-      return denied ? withNote(framed(answer), t('Some permissions were denied. Use gusta run to approve them directly.', '일부 권한이 거절됐습니다. 직접 승인하려면 gusta run을 사용하세요.')) : framed(answer)
+      const noted = text => denied ? withNote(text, t('Some permissions were denied. Use gusta run to approve them directly.', '일부 권한이 거절됐습니다. 직접 승인하려면 gusta run을 사용하세요.')) : text
+      written.succeed(noted)
+      return noted(framed(answer))
     } finally {
       started.end()
     }
@@ -431,9 +480,14 @@ export function cliCoordinator({ root, project = root, provider, model, account,
   // With its own role, /gusta-yammy is a request like any other: the role decides who gets it.
   const yammy = instructions ? (request, signal, history) => ask(request, undefined, signal, history) : writes ? askYammy : undefined
   return { ask, askYammy: yammy,
-    // Hands a message to the running turn. false: this turn takes none, or no more.
-    pass: (request, onRead) => passing?.pass(request, onRead) ?? false,
+    // Hands a message to the running turn. false: this turn takes none, or no more. `onRead` gets the text written
+    // since the read before it, '' for none.
+    pass: (request, onRead) => passing?.pass(request, () => {
+      const before = written.read()
+      onRead?.(before)
+    }) ?? false,
     get written() { return written.text },
+    get parts() { return written.parts },
     // The owner's choice for the next turns, or nothing for the tool's own setting. The native session goes on.
     use(model) {
       if (model) warned = false

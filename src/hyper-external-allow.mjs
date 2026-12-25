@@ -64,10 +64,10 @@ const SHOWN = {
   history: ['messages', 'updated'],
   start: ['text', 'speaker'],
   waiting: ['id', 'text', 'withdrawn', 'delivered'],
-  passed: ['id', 'text', 'read', 'returned'],
+  passed: ['id', 'text', 'read', 'returned', WRITTEN],
   progress: ['text', 'activity'],
   plan: ['snapshot'],
-  answer: ['text', 'choices', 'error', 'stopped', 'approval', WRITTEN],
+  answer: ['text', 'choices', 'error', 'stopped', 'approval', WRITTEN, 'parts'],
   questions: ['questions'],
   run: ['state', 'status', 'unreadable', 'stopFailed', 'stopReason', 'summary'],
   notice: ['text'],
@@ -115,7 +115,7 @@ function openOnly({ conversations, last, at }) {
   return { conversations: open, next: null, last: open.some(({ id }) => id === last) ? last : null, at }
 }
 // A saved turn names its tool, which is left out as in the frames.
-const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN])
+const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN, 'parts'])
 function conversationPage(page) {
   const { id } = page.conversation
   const frames = events => events.flatMap(event => {

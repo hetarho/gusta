@@ -29,10 +29,21 @@ const bytes = value => Buffer.byteLength(JSON.stringify(value))
 const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
 const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
 const validText = text => typeof text === 'string' && text && clean(text) === text
+// The field `parts` of a turn whose session read more than one message, in the store and in the frames: [{ messages, text }],
+// the messages read together and what the session wrote after reading them, if anything (ARCH-13). The joined `request` and
+// `answer` stay beside it. The last text of an ended turn is the one it was still writing.
+const validParts = parts => Array.isArray(parts) && parts.length > 0 && parts.every(part => Array.isArray(part?.messages) &&
+  part.messages.length > 0 && part.messages.every(validText) && (part.text === undefined || validText(part.text)))
+// The parts to save. Those that cannot be saved never cost the turn.
+function withParts(parts) {
+  const found = Array.isArray(parts) && parts.map(part => ({ messages: part?.messages, ...(part?.text ? { text: part.text } : {}) }))
+  return validParts(found) ? { parts: found } : {}
+}
 const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
 const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
-  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended) && (turn[WRITTEN] === undefined || validText(turn[WRITTEN])))
+  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended) && (turn[WRITTEN] === undefined || validText(turn[WRITTEN]))) &&
+  (turn.parts === undefined || validParts(turn.parts))
 const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title))
 // A saved request never starts with `/`: only `/gusta-yammy` is a message, every other command is local. `command` restores it.
 const stored = turn => turn && yammyCommand.test(turn.request) ? { ...turn, request: turn.request.slice(1), command: true } : turn
@@ -310,10 +321,10 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   async function append({ user, answer, provider, error, history }) {
     // history comes only from a successful model response. Never reconstruct
     // it from the rendered answer, which can also contain a local preview.
-    const saved = stored(history)
+    const saved = stored(history && { ...history, parts: undefined })
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
         typedText(clean(user)) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
-    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}) }
+    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withParts(history.parts) }
     await update(turns => {
       const last = answered(turns).at(-1)?.id
       if (turns.some(entry => entry.id === turn.id)) return
@@ -324,11 +335,11 @@ export async function openConversation(root, requested, { limits: chosen, keepId
     })
   }
   // Keeps the owner's message of a turn without a whole answer, and as `written` what was written of it. The caller
-  // has checked that text for secrets. `at` is when the turn began: the same turn reported twice is kept once.
+  // has checked that text and `parts` for secrets. `at` is when the turn began: the same turn reported twice is kept once.
   // The caller passes only a message that was accepted for sending.
-  async function appendEnded({ request, at = new Date().toISOString(), ended, written }) {
+  async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts }) {
     const text = typeof written === 'string' ? clean(written) : ''
-    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended, ...(text ? { [WRITTEN]: text } : {}) })
+    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended, ...(text ? { [WRITTEN]: text } : {}), ...withParts(parts) })
     if (!ENDED.includes(ended) || !validLine(turn)) return
     await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
@@ -356,7 +367,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   }
   // One page of whole turns, the newest page first and oldest first within it. Null for a conversation
   // the store does not have. A turn has `provider` and `answer`, or `ended` and maybe
-  // `written`.
+  // `written`. Either can have `parts`.
   async function read(wanted, { limit = limits.readPage, before } = {}) {
     if (typeof wanted !== 'string' || !uuid.test(wanted)) return null
     let turns
@@ -371,6 +382,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       turns: turns.slice(start, end).map(turn => ({
         id: turn.id, ...(turn.at ? { at: turn.at } : {}), request: shown(turn),
         ...(turn.ended ? { ended: turn.ended, ...(turn[WRITTEN] ? { [WRITTEN]: turn[WRITTEN] } : {}) } : { provider: turn.provider, answer: turn.answer }),
+        ...(turn.parts ? { parts: turn.parts } : {}),
       })),
       next: start > 0 ? turns[start].id : null,
     }

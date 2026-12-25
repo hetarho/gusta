@@ -501,6 +501,104 @@ test('text with a secret is kept of no ended turn, written or finished', async t
   assert.deepEqual([chat.unanswered, chat.written], ['two', undefined])
 })
 
+const joinedParts = (parts, field) => parts.flatMap(part => part[field] ?? []).join('\n\n')
+
+test('a turn keeps each answer with the messages its session read before it (ARCH-13)', async t => {
+  const open = []
+  const { chat, start } = await played(t, { progress: (text, activity, after) => open.push(after) })
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  const before = []
+  for (const text of ['two', 'three', 'four', 'five', 'six']) await chat.pass(text, written => before.push([text, written]))
+  await turn.send(writes('Fir'))
+  await turn.send(writes('st.'))
+  await turn.result('First.')
+  await turn.read('User: two')
+  // Read before any text, and two in one event: they share the next answer.
+  await turn.read('User: three')
+  await turn.send(writes('Both.'))
+  assert.equal(open.at(-1), 'Both.')
+  await turn.result('Both.')
+  await turn.read('User: four', 'User: five')
+  // Text before a tool call is no answer. It is told as written before the read, and a finished answer replaces it.
+  for (const event of [opens('text'), writes('Looking.'), opens('tool_use')]) await turn.send(event)
+  await turn.read('User: six')
+  for (const event of [opens('text'), writes('\tcode')]) await turn.send(event)
+  assert.equal(open.at(-1), '\tcode')
+  await turn.result('\tcode\n', { permission_denials: [{}] })
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  const whole = await answer
+  assert.match(whole, /^First\.\n\nBoth\.\n\n\tcode\n\nSome permissions were denied\./)
+  assert.deepEqual(before, [['two', 'First.'], ['three', undefined], ['four', 'Both.'], ['five', undefined], ['six', 'Looking.']])
+  const { request, answer: saved, parts } = chat.history
+  assert.deepEqual(parts.map(part => part.messages), [['one'], ['two', 'three'], ['four', 'five', 'six']])
+  assert.deepEqual([joinedParts(parts, 'messages'), joinedParts(parts, 'text')], [request, saved])
+  assert.equal(saved, whole)
+  assert.deepEqual(chat.parts, parts)
+  // The next turn has one message, and nothing of this one.
+  const next = await start('alone')
+  await next.turn.result('yes')
+  next.turn.end(0)
+  await next.answer
+  assert.deepEqual([chat.parts, 'parts' in chat.history], [undefined, false])
+})
+
+test('an ended turn keeps its parts, the last one with the text it was writing', async t => {
+  const { chat, start } = await played(t)
+  const controller = new AbortController()
+  const { turn, answer } = await start('one', controller.signal)
+  await turn.read(turn.written[0])
+  for (const text of ['two', 'three', 'unread']) await chat.pass(text)
+  await turn.result('First.')
+  await turn.read('User: two')
+  for (const event of [opens('text'), writes('Looking.'), opens('tool_use')]) await turn.send(event)
+  await turn.read('User: three')
+  await turn.send(opens('text'))
+  await turn.send(writes('Then ha'))
+  controller.abort()
+  await assert.rejects(answer, { name: 'AbortError' })
+  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'First.' }, { messages: ['two'], text: 'Looking.' }, { messages: ['three'], text: 'Then ha' }])
+  assert.equal(chat.written, joinedParts(chat.parts, 'text'))
+  // A failed result keeps what was written, where it was written. The last message can be without text.
+  const failed = await start('one')
+  await failed.turn.read(failed.turn.written[0])
+  await chat.pass('two')
+  await failed.turn.send(writes('Half'))
+  await failed.turn.result('API Error', { is_error: true })
+  await failed.turn.read('User: two')
+  failed.turn.end(1)
+  await assert.rejects(failed.answer)
+  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'Half' }, { messages: ['two'] }])
+  // Nothing written, nothing to place.
+  const silent = await start('one')
+  await silent.turn.read(silent.turn.written[0])
+  await chat.pass('two')
+  await silent.turn.read('User: two')
+  silent.turn.end(1)
+  await assert.rejects(silent.answer)
+  assert.deepEqual([chat.unanswered, chat.parts], ['one\n\ntwo', undefined])
+})
+
+test('a part that holds a secret is neither told nor kept', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const { chat, start } = await played(t, { env: { GEMINI_API_KEY: secret } })
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  const before = []
+  for (const text of ['two', 'three']) await chat.pass(text, written => before.push(written))
+  await turn.result('First.')
+  await turn.read('User: two')
+  await turn.send(writes('The key is ' + secret.slice(0, 9)))
+  await turn.send(writes(secret.slice(9)))
+  await turn.read('User: three')
+  await turn.send(writes('Then ha'))
+  turn.end(1)
+  await assert.rejects(answer)
+  assert.deepEqual(before, ['First.', undefined])
+  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'First.' }, { messages: ['two'] }, { messages: ['three'], text: 'Then ha' }])
+})
+
 // A chat that plays every process: `reply(args)` gives the events of each start. A read of the own model is a start too.
 async function switching(t, provider, reply) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))

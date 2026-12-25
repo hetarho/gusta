@@ -514,6 +514,36 @@ test('a cut turn is saved with the last text the server holds of it, unless that
   assert.deepEqual(turns, [[{ request: 'on', ended: 'cut', written: 'Half an ans' }], ...Array(3).fill([{ request: 'on', ended: 'cut' }])])
 })
 
+test('a cut turn keeps the text of each part: that told with a read and the last progress after it', async t => {
+  const engine = fakeEngine()
+  const { root, frames, start } = await lobby(t, { editorChat: engine.editorChat })
+  const secret = 'gemini-test-secret-0123456789abcdef', env = { ...process.env, GEMINI_API_KEY: secret }
+  const first = start(env), ids = []
+  for (const open of ['Then ha', 'It is ' + secret]) {
+    if (ids.length) await first.startOver()
+    await first.post({ type: 'send', text: 'one' })
+    ids.push(first.conversations.last('lobby'))
+    const { emit } = engine.opened.at(-1)
+    for (const id of ['two', 'three']) emit({ type: 'passed', id, text: id })
+    emit({ type: 'progress', text: 'Fir' })
+    emit({ type: 'passed', id: 'two', read: true, written: 'First.' })
+    emit({ type: 'passed', id: 'three', read: true })
+    emit({ type: 'progress', text: open })
+  }
+  await first.service.dispose()
+  await first.conversations.dispose()
+  const second = start(env)
+  await second.service.cutShown
+  const messages = [['one'], ['two', 'three']]
+  const kept = [{ written: 'First.\n\nThen ha', parts: [{ messages: messages[0], text: 'First.' }, { messages: messages[1], text: 'Then ha' }] },
+    { parts: [{ messages: messages[0], text: 'First.' }, { messages: messages[1] }] }]
+  const cut = ids.map(id => frames.filter(({ conversation, data }) => conversation === id && data.cut).map(({ data: { type, error, cut, text, ...rest } }) => rest))
+  assert.deepEqual(cut, kept.map(rest => [rest]))
+  await second.service.dispose()
+  const turns = await Promise.all(ids.map(async id => (await (await openConversation(root, id)).read(id)).turns.map(({ id, at, ...turn }) => turn)))
+  assert.deepEqual(turns, kept.map(rest => [{ request: 'one\n\ntwo\n\nthree', ended: 'cut', ...rest }]))
+})
+
 test('a restart shows every open turn as cut in its own conversation and saves it so', async t => {
   const engine = fakeEngine()
   const { root, frames, journal, start } = await lobby(t, { editorChat: engine.editorChat })
