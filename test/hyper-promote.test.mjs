@@ -7,7 +7,7 @@ import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
 import { checkPromotion, deliversWaiting, keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
-import { endCutTurns } from '../src/hyper-turns.mjs'
+import { endCutTurns, openTurns } from '../src/hyper-turns.mjs'
 import { keptMessages, leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import { readUpgradeCandidate, upgradeCandidateFile, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
@@ -32,6 +32,7 @@ async function fixture(t) {
       operations.push(`${route}:${Object.keys(body ?? {}).join(',')}`)
       if (route === CONTRACT.localRoutes.status) return { rooms: [] }
       if (body?.check) return { commit: fails && state.prod === 'next' ? 'not-ready' : state.prod, skipped: [] }
+      if (body?.answering) return { answering: false, rooms: true }
       if (body?.returned) notices.push(body.returned)
       return { ok: true }
     },
@@ -275,7 +276,7 @@ function lobbyTurn(f, turn = { open: true }) {
   f.deps.callLocal = async (route, body, options) => {
     if (route !== CONTRACT.localRoutes.owner || !body?.answering) return call(route, body, options)
     if (f.now() >= turn.ends) turn.open = false
-    return { answering: turn.open }
+    return { answering: turn.open, rooms: true }
   }
   f.deps.callSystem = async (command, args) => { if (args.includes('start')) turn.starts.push(args); return system(command, args) }
   f.deps.startWatcher = () => assert.fail('the command waited for the watcher')
@@ -525,43 +526,223 @@ test('what waited over the restart is held until the move is over, and not for g
   assert.equal(clock, 5 * PROMOTE.pollMs + 2 * PROMOTE.startCheckMs)
 })
 
+// A prod of an earlier version with its journal and the systemd that runs it. `log`: every call that reaches prod, with
+// the signal that a stop sends by the unit loaded then. `on(call)` runs before a call of the watcher takes hold, and true
+// makes that call fail.
+async function earlierProd(f, said = { ok: true }) {
+  const dir = path.join(hyperStateDir(f.env), 'events'), journal = createJournal({ dir, clock: f.now }), call = f.deps.callLocal
+  const server = { state: 'S', log: [], units: [], on: () => {}, dir,
+    tell: frame => journal.append('room:p1', 'frame', frame, 'r1'),
+    open: () => openTurns(createJournal({ dir }), () => true).length,
+    tx: async () => JSON.parse(await readFile(transactionFile(f.env), 'utf8')) }
+  let pid = 123, loaded = 'old unit\n', watched = false
+  f.deps.alive = id => id === pid && server.state !== null
+  f.deps.processState = async id => { assert.equal(id, pid); server.log.push('look'); return server.state }
+  f.deps.callLocal = async (route, body, options) => {
+    if (server.state !== 'S') throw new Error('no answer')
+    return body?.answering ? said : call(route, body, options)
+  }
+  f.deps.callSystem = async (_command, args) => {
+    if (args.includes('gusta-hyper-promote.service')) return { code: 0, stdout: '', stderr: '' }
+    const signal = args.find(arg => arg.startsWith('--signal='))?.slice('--signal='.length), verb = signal ?? args[1]
+    if (signal) assert.deepEqual(args, ['--user', 'kill', '--kill-whom=main', `--signal=${signal}`, 'gusta-hyper.service'])
+    if (watched && await server.on(verb) === true || signal && !server.state) {
+      server.log.push(`${verb} failed`)
+      return { code: 1, stdout: '', stderr: 'no' }
+    }
+    if (verb === 'daemon-reload') loaded = await readFile(f.unitFile, 'utf8')
+    else if (['stop', 'restart'].includes(verb) && server.state) {
+      server.log.push(`${verb} by ${loaded.match(/^KillSignal=(.*)$/m)?.[1] ?? 'SIGTERM'}`)
+      assert.equal(server.open(), 0, 'the stop cut a turn')
+    } else server.log.push(verb)
+    if (signal) server.state = signal === 'SIGSTOP' ? 'T' : 'S'
+    if (verb === 'stop') server.state = null
+    if (['start', 'restart'].includes(verb)) {
+      server.units.push(loaded)
+      server.state = 'S'
+      await writeFile(serverFile(f.env), JSON.stringify({ pid: ++pid, root: '/srv/gusta' }))
+    }
+    return { code: 0, stdout: '', stderr: '' }
+  }
+  server.watch = change => {
+    watched = true
+    return runVersionWatcher({ ...f.deps, check: f.deps.checkPromotion, delivers: f.deps.deliversWaiting, stop: f.deps.stopDev, ...change })
+  }
+  server.keep = change => ownerCLI('owner', ['keep'], { ...f.deps, startWatcher: () => {
+    assert.deepEqual(server.log, [], 'the command never freezes prod')
+    return server.watch(change)
+  } })
+  return server
+}
+const frozenEnd = ['SIGSTOP', 'look', 'stop by SIGKILL', 'start']
+const begin = { type: 'start', text: 'one', speaker: 'claude' }, end = { type: 'answer', text: 'done' }
+
 test('an earlier prod that does not know the question or counts the lobby alone holds the move while its journal has an open turn', async t => {
   for (const said of [{ ok: true }, { answering: false }, undefined]) {
-    const f = await versionFixture(t), call = f.deps.callLocal, dir = path.join(hyperStateDir(f.env), 'events')
-    const journal = createJournal({ dir }), tell = frame => journal.append('room:p1', 'frame', frame, 'r1')
-    tell({ type: 'start', text: 'one', speaker: 'claude' })
-    f.deps.callLocal = async (route, body, options) => body?.answering ? said : call(route, body, options)
-    f.deps.alive = () => true
-    const turn = lobbyTurnless(f)
+    const f = await versionFixture(t), server = await earlierProd(f, said)
+    server.tell(begin)
     assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'held')
     // The server is in the middle of a line. The look at it must not cut that.
-    const file = path.join(dir, (await readdir(dir))[0]), whole = await readFile(file, 'utf8')
+    const file = path.join(server.dir, (await readdir(server.dir))[0]), whole = await readFile(file, 'utf8')
     await writeFile(file, `${whole}{"id":2,`)
     let polls = 0
-    const result = await turn.watch({ sleep: async ms => {
-      assert.equal(f.restarts.length, 0)
+    const result = await server.watch({ sleep: async ms => {
+      assert.deepEqual(server.log, [])
       assert.equal(await readFile(file, 'utf8'), `${whole}{"id":2,`)
       if (++polls === 3) {
         await writeFile(file, whole)
-        tell({ type: 'answer', text: 'done' })
+        server.tell(end)
       }
       await f.deps.sleep(ms)
     } })
-    assert.deepEqual([result.state, polls, f.restarts.length], ['kept', 3, 1])
+    assert.deepEqual([result.state, polls], ['kept', 3])
+    assert.deepEqual(server.log, frozenEnd)
   }
 })
 
-test('a prod that does not run, an older one without an open turn and one where only a run works hold nothing back', async t => {
+test('a turn that an earlier prod begins right after the look at its journal is seen and not cut', async t => {
+  const f = await versionFixture(t), server = await earlierProd(f)
+  let polls = 0
+  // The owner's message arrives between the look that found nothing and whatever the watcher does next.
+  server.on = () => { if (polls === 0 && !server.open()) server.tell(begin) }
+  const result = await server.keep({ sleep: async ms => {
+    assert.equal(server.state, 'S', 'prod goes on with the turn')
+    assert.equal(await readFile(f.unitFile, 'utf8'), 'old unit\n')
+    await f.deps.sleep(ms)
+    if (++polls === 3) server.tell(end)
+  } })
+  // An answer that has just ended counts for one more poll: a message behind it starts the next turn.
+  assert.deepEqual([result.state, polls], ['kept', 4])
+  assert.deepEqual(server.log, ['SIGSTOP', 'look', 'SIGCONT', ...frozenEnd])
+})
+
+test('an earlier prod without an open turn never runs again from the freeze to its end, and the units keep no trace of it', async t => {
+  for (const passes of [true, false]) {
+    const f = await versionFixture(t), server = await earlierProd(f)
+    f.deps.checkPromotion = async ({ version }) => passes || version === '1.0.0'
+    server.tell(begin)
+    server.tell(end)
+    // It waits behind a proposal, without a turn. Such a message can wait for ever.
+    server.tell({ type: 'waiting', id: 'a', text: 'later', images: 0 })
+    await f.deps.sleep(PROMOTE.pollMs)
+    let toUnit
+    // Recorded before the signal: a watcher that dies here must find it.
+    server.on = async verb => {
+      if (verb !== 'SIGSTOP') return
+      const tx = await server.tx()
+      assert.deepEqual([tx.phase, tx.frozen], ['waiting', true])
+      toUnit = tx.toUnit
+    }
+    const result = await server.keep({ sleep: async () => assert.fail('the move waited') })
+    assert.equal(result.state, passes ? 'kept' : 'returned')
+    // The return stops the new version by its own unit.
+    assert.deepEqual(server.log, passes ? frozenEnd : [...frozenEnd, 'restart by SIGTERM'])
+    assert.match(toUnit, /2\.0\.0/)
+    assert.doesNotMatch(toUnit, /KillSignal/)
+    assert.deepEqual(server.units, passes ? [toUnit] : [toUnit, 'old unit\n'])
+    assert.equal(await readFile(f.unitFile, 'utf8'), server.units.at(-1))
+  }
+})
+
+test('an earlier prod that is not stopped runs again after every freeze, and the move is tried again', async t => {
+  const journalFile = server => path.join(server.dir, 'events-000000000000001.jsonl')
+  const cases = {
+    'the signal fails': [verb => verb === 'SIGSTOP', ['SIGSTOP failed', 'SIGCONT']],
+    'the journal cannot be read': [async (verb, server) => {
+      if (verb === 'SIGSTOP') await mkdir(journalFile(server))
+      if (verb === 'SIGCONT') await rm(journalFile(server), { recursive: true })
+    }, ['SIGSTOP', 'look', 'SIGCONT']],
+    'the server is in the middle of a line': [async (verb, server) => {
+      if (verb === 'SIGSTOP') await writeFile(journalFile(server), '{"id":1,"stream":"lobby","kind":"frame"')
+      if (verb === 'SIGCONT') await rm(journalFile(server))
+    }, ['SIGSTOP', 'look', 'SIGCONT']],
+    'the units cannot be loaded': [(verb, server) => verb === 'daemon-reload' && server.state === 'T', ['SIGSTOP', 'look', 'daemon-reload failed', 'SIGCONT']],
+    'the stop fails': [verb => verb === 'stop', ['SIGSTOP', 'look', 'stop failed', 'SIGCONT']],
+  }
+  for (const [name, [on, round]] of Object.entries(cases)) await t.test(name, async t => {
+    const f = await versionFixture(t), server = await earlierProd(f)
+    let polls = 0
+    server.on = verb => polls < 2 ? on(verb, server) : undefined
+    const result = await server.keep({ sleep: async ms => {
+      const { phase, frozen } = await server.tx()
+      assert.deepEqual([server.state, phase, frozen], ['S', 'waiting', undefined])
+      assert.equal(await readFile(f.unitFile, 'utf8'), 'old unit\n')
+      assert.deepEqual(server.log.splice(0), round)
+      polls++
+      await f.deps.sleep(ms)
+    } })
+    assert.deepEqual([result.state, polls], ['kept', 2])
+    assert.deepEqual(server.log, frozenEnd)
+  })
+  await t.test('the process does not stand still', async t => {
+    const f = await versionFixture(t), server = await earlierProd(f)
+    let polls = 0
+    const result = await server.keep({ processState: async pid => await f.deps.processState(pid) && (polls < 2 ? 'R' : 'T'), sleep: async ms => {
+      if (ms === PROMOTE.pollMs) {
+        const calls = server.log.splice(0)
+        assert.deepEqual([calls.filter(entry => entry !== 'look'), server.state], [['SIGSTOP', 'SIGCONT'], 'S'])
+        polls++
+      }
+      await f.deps.sleep(ms)
+    } })
+    assert.deepEqual([result.state, polls], ['kept', 2])
+    assert.deepEqual(server.log, frozenEnd)
+  })
+  await t.test('waking it fails', async t => {
+    const f = await versionFixture(t), server = await earlierProd(f)
+    let polls = 0
+    server.on = verb => {
+      if (verb === 'SIGSTOP' && polls === 0) server.tell(begin)
+      return verb === 'SIGCONT' && polls < 2
+    }
+    const result = await server.keep({ sleep: async ms => {
+      assert.equal((await server.tx()).frozen, ++polls < 3 ? true : undefined)
+      if (polls === 3) server.tell(end)
+      await f.deps.sleep(ms)
+    } })
+    assert.equal(result.state, 'kept')
+    assert.deepEqual(server.log, ['SIGSTOP', 'look', 'SIGCONT failed', 'SIGCONT failed', 'SIGCONT', ...frozenEnd])
+  })
+})
+
+test('a watcher that died while an earlier prod was frozen wakes it, or goes on when prod had ended', async t => {
+  for (const ended of [false, true]) {
+    const f = await versionFixture(t), server = await earlierProd(f)
+    // It dies in its call of the stop, before that reached prod or after.
+    await new Promise(resolve => {
+      server.on = async verb => {
+        if (verb !== 'stop') return
+        if (ended) server.state = null
+        resolve()
+        await new Promise(() => {})
+      }
+      server.keep()
+    })
+    const { phase, frozen } = await server.tx()
+    assert.deepEqual([phase, frozen, server.state], ['waiting', true, ended ? null : 'T'])
+    assert.match(await readFile(f.unitFile, 'utf8'), /KillSignal=SIGKILL/)
+    server.log.length = 0
+    server.on = () => {}
+    assert.equal((await server.watch({ sleep: async () => assert.fail('the move waited') })).state, 'kept')
+    // systemd starts a unit that does not run on a restart too.
+    assert.deepEqual(server.log, ended ? ['SIGCONT failed', 'restart'] : ['SIGCONT', ...frozenEnd])
+    assert.doesNotMatch(await readFile(f.unitFile, 'utf8'), /KillSignal/)
+  }
+})
+
+test('a prod that does not run and one where only a run works hold nothing back, and neither is frozen', async t => {
   const working = { rooms: { answering: () => [], list: () => [{ state: 'locked' }] }, lobby: { answering: () => [] } }
   const { context, service, moves } = await prod(t, await versionFixture(t), { lobby: [], rooms: [] })
   Object.assign(context.services, working)
   const route = ownerRoutes(context, service).find(item => item.path === CONTRACT.localRoutes.owner)
-  const answers = [async () => { throw new Error('no answer') }, async () => ({ ok: true }), body => route.handler({ body })]
+  const answers = [async () => { throw new Error('no answer') }, body => route.handler({ body })]
   for (const answer of answers) {
     const f = await versionFixture(t), call = f.deps.callLocal
     f.deps.alive = () => answer !== answers[0]
     f.deps.callLocal = async (url, body, options) => body?.answering ? answer(body) : call(url, body, options)
     f.deps.sleep = async () => assert.fail('the move waited')
+    const system = f.deps.callSystem
+    f.deps.callSystem = async (command, args) => { assert.ok(!args.includes('kill')); return system(command, args) }
     assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'kept')
     assert.equal(f.restarts.length, 1)
   }

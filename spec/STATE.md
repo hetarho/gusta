@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T402 | An earlier prod starts no turn between the last look at its answers and the restart | HYPER | - | todo |
+| T402 | An earlier prod starts no turn between the last look at its answers and the restart | HYPER | - | doing@261225.restfin |
 | T403 | The lobby shows its kept messages again when an engine opens | HYPER ARCH | - | todo |
 
 ## work
