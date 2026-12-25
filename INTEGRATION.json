@@ -814,11 +814,11 @@
       "branch": "gusta-session-start-progdash-e53c859b",
       "head": "1f41689be339ad5c6734175865e5d0d7b99a3bb6",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T16:31:33.981Z",
+      "status": "paused",
+      "at": "2026-12-25T16:31:35.693Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "d59a3454d33686f57715295e4c6aae86deaad42c"
     }
   },
