@@ -419,6 +419,9 @@
   @media (width >= 768px) { .choices { @apply flex-row; } }
   .choices > * { @apply flex min-h-(--size-target) items-center gap-1 px-3 py-1 text-left; overflow-wrap: anywhere; }
   .choices > .chosen { @apply font-semibold; }
+  /* The four counts of Progress stand side by side, the name over the number (HYPER-42). */
+  .chat-actions.progress-summary { @apply grid grid-cols-4; }
+  .chat-actions.progress-summary button { @apply flex-col justify-center px-1 text-center; }
   .preview-row { @apply space-y-1; }
   .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
   .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center; }

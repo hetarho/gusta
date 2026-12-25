@@ -1,15 +1,16 @@
-// A room's Progress view (HYPER-42): what waits for the owner, what runs, the tasks, the landing and the reports.
-// It only reads. A row leads to a conversation or a report and answers, starts, stops and changes nothing.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+// A room's Progress view (HYPER-42): a summary of four counts, one part at a time and chips for its kinds.
+// It only reads. A pick leads to a conversation or a report and answers, starts, stops and changes nothing.
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  appendReports, refreshReports, type HoldReason, type Progress as Answer, type ProgressKind, type ProgressSession,
-  type ProgressTask, type ReportPage,
+  appendReports, refreshReports, type BlockedTask, type HoldReason, type Progress as Answer, type ProgressKind,
+  type ProgressParked, type ProgressProposal, type ProgressSession, type ProgressTask, type ReportPage,
 } from '../../api/progress';
 import { Report, type ReportLoader } from '../../chat/Report';
 import type { RunSummary } from '../../chat/reduce';
 import { ageLabel, fill, t, type Language } from '../../i18n/strings';
 import { dayLabel, timeLabel } from '../notices/day';
 import { kindName } from '../rights/kinds';
+import { proposalKinds } from './picks';
 import type { ProgressReads, ReadFailure } from './reads';
 
 export const PROGRESS_VIEW = { refreshMs: 30_000 };
@@ -24,7 +25,38 @@ const holdReasons = {
   'session-working': 'holdSessionWorking', 'session-ended': 'holdSessionEnded', 'not-started': 'holdNotStarted',
   'waiting-pr': 'holdWaitingPr', 'waiting-push': 'holdWaitingPush', unknown: 'holdUnknown',
 } as const satisfies Record<HoldReason, string>;
-const taskGroups = [['working', 'progressWorking'], ['done', 'progressDone'], ['left', 'progressLeft']] as const;
+const taskGroups = [['working', 'progressWorking'], ['done', 'progressDone']] as const;
+
+/** The parts in the order of the summary, each with its kinds. The first kind is chosen when a part opens. */
+const parts = {
+  choose: { name: 'progressChoose', kinds: ['holding', 'decided', 'suggest'] },
+  start: { name: 'progressStart', kinds: ['ready', 'blocked'] },
+  running: { name: 'progressRunning', kinds: ['sessions', 'atWork', 'landing'] },
+  finished: { name: 'progressEnded', kinds: ['reports'] },
+} as const;
+type PartName = keyof typeof parts;
+type Kind = (typeof parts)[PartName]['kinds'][number];
+const partNames = Object.keys(parts) as PartName[];
+const kindNames = {
+  holding: 'progressHolding', decided: 'inboxDecided', suggest: 'inboxSuggest', ready: 'progressStart',
+  blocked: 'progressBlocked', sessions: 'progressSessions', atWork: 'progressAtWork', landing: 'progressLanding',
+  reports: 'progressReports',
+} as const satisfies Record<Kind, string>;
+const emptyWords = {
+  holding: 'progressNothingWaiting', decided: 'progressNoDecided', suggest: 'progressNoSuggestions',
+  ready: 'progressNoneReady', blocked: 'progressNoneBlocked', sessions: 'progressNothingRunning',
+  atWork: 'progressNoneAtWork', landing: 'progressNothingLanding', reports: 'noReport',
+} as const satisfies Record<Kind, string>;
+
+/** What the picks of the rows do, by kind of row. A row whose pick is not given has no button. */
+export type ProgressPicks = {
+  /** A parked entry or one that waits for an answer. */
+  entry?: (row: ProgressParked) => void;
+  proposal?: (row: ProgressProposal) => void;
+  task?: (row: ProgressTask) => void;
+  allTasks?: (rows: ProgressTask[]) => void;
+  settled?: (kind: 'decided' | 'suggest') => void;
+};
 
 const joined = (...words: (string | null | undefined | false)[]) => words.filter(Boolean).join(' · ');
 
@@ -93,28 +125,20 @@ function useProgress(reads: ProgressReads, roomId: string, roomState: string | u
   return { shown, listed, read, more };
 }
 
-function Part({ title, count, empty, children }: {
-  title: string; count?: number | string; empty?: string; children?: ReactNode;
-}) {
-  return (
-    <section className="chat-card progress-part" aria-label={title}>
-      <h2 className="flex items-baseline justify-between gap-2 font-semibold">
-        <span>{title}</span><span className="progress-count text-muted">{count}</span>
-      </h2>
-      {empty ? <p className="text-muted">{empty}</p> : children}
-    </section>
-  );
-}
-
 const Rows = ({ children }: { children: ReactNode }) => <ul className="list-none space-y-1 pl-0">{children}</ul>;
+const rowStyle = 'progress-row rounded-lg px-2 py-1.5';
 
-/** A row that leads somewhere is a button. */
-function Row({ press, children }: { press?: () => void; children: ReactNode }) {
-  const style = 'progress-row block w-full rounded-lg px-2 py-1.5 text-left';
+/** A row with its one button at the right. Without a pick it has none. */
+function Row({ action, press, children }: { action?: string; press?: () => void; children: ReactNode }) {
+  const id = useId();
   return (
-    <li>
-      {press ? <button type="button" className={`${style} -outline-offset-2 hover:bg-raised`} onClick={press}>{children}</button>
-        : <div className={style}>{children}</div>}
+    <li className={`${rowStyle} flex items-center gap-2`}>
+      <div id={id} className="min-w-0 flex-1">{children}</div>
+      {press && (
+        <div className="chat-actions shrink-0">
+          <button type="button" aria-describedby={id} onClick={press}>{action}</button>
+        </div>
+      )}
     </li>
   );
 }
@@ -135,84 +159,156 @@ function Session({ lang, row }: { lang: Language; row: ProgressSession }) {
   );
 }
 
-function TaskRow({ task }: { task: ProgressTask }) {
-  return <Row><span className="font-semibold">{task.id}</span> {task.title}</Row>;
+function TaskWords({ task }: { task: ProgressTask }) {
+  return <><span className="font-semibold">{task.id}</span> {task.title}</>;
 }
 
-function Parts({ lang, data, openConversation }: {
-  lang: Language; data: Answer; openConversation: (id: string) => void;
-}) {
-  const { waiting: { questions, rights, parked }, running, tasks, landing } = data;
-  const waiting = questions.length + rights.length + parked.length;
-  const taskCount = tasks.working.length + tasks.done.length + tasks.left.length;
+/** A blocked task names what blocks it (HYPER-42): the tasks not landed, the entries, the session or its own mark. */
+function Blocked({ lang, task, entries }: { lang: Language; task: BlockedTask; entries: ProgressParked[] }) {
   return (
-    <>
-      <Part title={t(lang, 'progressWaiting')} count={waiting}
-        empty={waiting ? undefined : t(lang, 'progressNothingWaiting')}>
-        <Rows>
-          {questions.map((row) => (
-            <Row key={`question/${row.conversation}`} press={() => openConversation(row.conversation)}>
-              <span className="block font-semibold">{row.title || t(lang, 'newConversation')}</span>
-              <Muted>{joined(fill(t(lang, 'progressQuestions'), { n: row.count }), row.work, dateTime(lang, row.at))}</Muted>
-            </Row>
-          ))}
-          {rights.map((row) => {
-            const { conversation } = row;
-            return (
-              <Row key={`rights/${row.id}`} press={conversation ? () => openConversation(conversation) : undefined}>
-                <span className="block font-semibold">{joined(t(lang, 'rightsRequest'), kindName(lang, row.kind))}</span>
-                <span className="block">{row.reason}</span>
-                <Muted>{dateTime(lang, row.at)}</Muted>
-              </Row>
-            );
-          })}
-          {parked.map((row) => (
-            <Row key={`parked/${row.id}/${row.text}`}>
-              <span className="block">{row.text}</span>
-              <Muted>{joined(t(lang, 'progressParked'), row.date, row.refs.join(' '))}</Muted>
-            </Row>
-          ))}
-        </Rows>
-      </Part>
-      <Part title={t(lang, 'progressRunning')} count={running.length}
-        empty={running.length ? undefined : t(lang, 'progressNothingRunning')}>
-        <Rows>{running.map((row, index) => <Session key={index} lang={lang} row={row} />)}</Rows>
-      </Part>
-      <Part title={t(lang, 'progressTasks')} count={taskCount} empty={taskCount ? undefined : t(lang, 'progressNoTasks')}>
-        {taskGroups.map(([group, label]) => tasks[group].length > 0 && (
-          <div key={group}>
-            <h3 className="text-muted">{t(lang, label)} {tasks[group].length}</h3>
-            <Rows>{tasks[group].map((task) => <TaskRow key={task.id} task={task} />)}</Rows>
-          </div>
-        ))}
-      </Part>
-      <Part title={t(lang, 'progressLanding')} count={landing.count}
-        empty={landing.count || landing.running || landing.holds.length ? undefined : t(lang, 'progressNothingLanding')}>
-        {landing.count > 0 && <p>{fill(t(lang, 'progressFinished'), { n: landing.count })}</p>}
-        {landing.running && (
-          <p>{joined(t(lang, landing.running === 'check' ? 'progressChecking' : 'progressLandingNow'), landing.tag)}</p>
-        )}
-        <Rows>
-          {landing.holds.map((hold, index) => (
-            <Row key={index}>
-              <span className="block">{joined(t(lang, holdReasons[hold.reason]), hold.tag)}</span>
-              <Muted>{hold.detail}</Muted>
-            </Row>
-          ))}
-        </Rows>
-      </Part>
-    </>
+    <Row>
+      <TaskWords task={task} />
+      <Muted>{task.tasks.length > 0 && fill(t(lang, 'progressAfter'), { tasks: task.tasks.join(', ') })}</Muted>
+      {task.entries.map((id) => (
+        <span key={id} className="line-clamp-2 text-muted">
+          {joined(t(lang, 'progressParked'), entries.find((entry) => entry.id === id)?.text ?? id)}
+        </span>
+      ))}
+      <Muted>{task.session && fill(t(lang, 'progressHeldBy'), { tag: task.session })}</Muted>
+      <Muted>{task.marked && joined(t(lang, 'progressMarked'), task.reason)}</Muted>
+    </Row>
   );
 }
 
+const countsOf = ({ holding, inbox, running, tasks, landing }: Answer): Record<Exclude<Kind, 'reports'>, number> => ({
+  holding, decided: inbox.decided, suggest: inbox.suggest, ready: tasks.ready.length, blocked: tasks.blocked.length,
+  sessions: running.length, atWork: tasks.working.length + tasks.done.length, landing: landing.count,
+});
+
+/**
+ * The first part that has a row, else the first one. Undefined while only the reports can say so and they are not read.
+ */
+function openingPart(data: Answer, page: ReportPage | undefined, reportsFailed: boolean): PartName | undefined {
+  const { waiting: { questions, rights, parked, entries }, proposals, inbox, running, tasks, landing } = data;
+  if ([questions, rights, parked, entries, proposals].some((list) => list.length) || inbox.decided || inbox.suggest) {
+    return 'choose';
+  }
+  if (tasks.ready.length || tasks.blocked.length) return 'start';
+  if (running.length || tasks.working.length || tasks.done.length
+    || landing.count || landing.running || landing.holds.length) return 'running';
+  if (page) return page.reports.length ? 'finished' : 'choose';
+  return reportsFailed ? 'choose' : undefined;
+}
+
+/** The rows of one kind, or nothing when it has none. */
+function kindRows(kind: Exclude<Kind, 'reports'>, { lang, data, picks, openConversation }: {
+  lang: Language; data: Answer; picks: ProgressPicks; openConversation: (id: string) => void;
+}): ReactNode {
+  const { waiting: { questions, rights, parked, entries }, proposals, inbox, running, tasks, landing } = data;
+  const { entry, proposal, task, allTasks, settled } = picks;
+  const listed = (rows: ReactNode[]) => rows.length ? <Rows>{rows}</Rows> : null;
+  const entryRow = (row: ProgressParked, label: 'progressParked' | 'progressAsks') => (
+    <Row key={`${label}/${row.id}/${row.text}`} action={t(lang, 'inboxAnswer')} press={entry && (() => entry(row))}>
+      <span className="block">{row.text}</span>
+      <Muted>{joined(t(lang, label), row.date, row.refs.join(' '))}</Muted>
+    </Row>
+  );
+  switch (kind) {
+    case 'holding':
+      return listed([
+        ...questions.map((row) => (
+          <Row key={`question/${row.conversation}`} action={t(lang, 'inboxAnswer')}
+            press={() => openConversation(row.conversation)}>
+            <span className="block font-semibold">{row.title || t(lang, 'newConversation')}</span>
+            <Muted>{joined(fill(t(lang, 'progressQuestions'), { n: row.count }), row.work, dateTime(lang, row.at))}</Muted>
+          </Row>
+        )),
+        ...rights.map((row) => {
+          const { conversation } = row;
+          return (
+            <Row key={`rights/${row.id}`} action={t(lang, 'progressOpen')}
+              press={conversation ? () => openConversation(conversation) : undefined}>
+              <span className="block font-semibold">{joined(t(lang, 'rightsRequest'), kindName(lang, row.kind))}</span>
+              <span className="block">{row.reason}</span>
+              <Muted>{dateTime(lang, row.at)}</Muted>
+            </Row>
+          );
+        }),
+        ...parked.map((row) => entryRow(row, 'progressParked')),
+        ...entries.map((row) => entryRow(row, 'progressAsks')),
+        ...proposals.map((row) => (
+          <Row key={`proposal/${row.id}`} action={t(lang, 'progressPick')} press={proposal && (() => proposal(row))}>
+            <span className="block font-semibold">{row.title}</span>
+            <Muted>{t(lang, proposalKinds[row.kind])}</Muted>
+          </Row>
+        )),
+      ]);
+    case 'decided':
+    case 'suggest':
+      return listed(inbox[kind] ? [(
+        <Row key={kind} action={t(lang, 'progressOpenInbox')} press={settled && (() => settled(kind))}>
+          {fill(t(lang, kind === 'decided' ? 'progressDecidedInInbox' : 'progressSuggestInInbox'), { n: inbox[kind] })}
+        </Row>
+      )] : []);
+    case 'ready':
+      return tasks.ready.length ? (
+        <>
+          {allTasks && (
+            <div className="chat-actions justify-end">
+              <button type="button" onClick={() => allTasks(tasks.ready)}>{t(lang, 'progressStartAll')}</button>
+            </div>
+          )}
+          <Rows>
+            {tasks.ready.map((row) => (
+              <Row key={row.id} action={t(lang, 'progressBegin')} press={task && (() => task(row))}>
+                <TaskWords task={row} />
+              </Row>
+            ))}
+          </Rows>
+        </>
+      ) : null;
+    case 'blocked':
+      return listed(tasks.blocked.map((row) => (
+        <Blocked key={row.id} lang={lang} task={row} entries={[...parked, ...entries]} />
+      )));
+    case 'sessions':
+      return listed(running.map((row, index) => <Session key={index} lang={lang} row={row} />));
+    case 'atWork':
+      return tasks.working.length + tasks.done.length ? taskGroups.map(([group, label]) => tasks[group].length > 0 && (
+        <div key={group}>
+          <h3 className="text-muted">{t(lang, label)} {tasks[group].length}</h3>
+          <Rows>{tasks[group].map((row) => <Row key={row.id}><TaskWords task={row} /></Row>)}</Rows>
+        </div>
+      )) : null;
+    case 'landing':
+      return landing.count || landing.running || landing.holds.length ? (
+        <>
+          {landing.count > 0 && <p>{fill(t(lang, 'progressFinished'), { n: landing.count })}</p>}
+          {landing.running && (
+            <p>{joined(t(lang, landing.running === 'check' ? 'progressChecking' : 'progressLandingNow'), landing.tag)}</p>
+          )}
+          <Rows>
+            {landing.holds.map((hold, index) => (
+              <Row key={index}>
+                <span className="block">{joined(t(lang, holdReasons[hold.reason]), hold.tag)}</span>
+                <Muted>{hold.detail}</Muted>
+              </Row>
+            ))}
+          </Rows>
+        </>
+      ) : null;
+  }
+}
+
 export function Progress({ lang, roomId, roomState, online, reads, report, openReport, openConversation,
-  loadReport, latestReport, summary }: {
+  loadReport, latestReport, summary, picks = {} }: {
   lang: Language; roomId: string; roomState?: string; online: boolean; reads: ProgressReads;
   /** The report that is open. */
   report?: string; openReport: (name?: string) => void; openConversation: (id: string) => void;
   loadReport: ReportLoader;
   /** Shown, with the run's summary, when the server has no progress route. */
   latestReport?: string; summary?: RunSummary;
+  picks?: ProgressPicks;
 }) {
   const { shown: { progress, unsupported, failure: progressFailure }, listed, read, more } =
     useProgress(reads, roomId, roomState, online);
@@ -223,6 +319,17 @@ export function Progress({ lang, roomId, roomState, online, reads, report, openR
   const settled = Boolean(progress || progressFailure);
   const failure = progressFailure ?? listed.failure;
   const { page } = listed;
+  // What the owner chose stays while the view is read again. A link to a report leads back to the reports.
+  const [chosen, choose] = useState<{ part?: PartName; kind?: Kind }>(() => report ? { part: 'finished' } : {});
+  const opening = progress && !chosen.part ? openingPart(progress, page, Boolean(listed.failure)) : undefined;
+  // Once opened, a later read does not move the view to another part.
+  if (opening) choose({ part: opening });
+  // Without any progress only the reports can be shown.
+  const part = progress ? chosen.part ?? opening : settled ? 'finished' : undefined;
+  const kind = part && (chosen.kind ?? parts[part].kinds[0]);
+  const counts = progress && countsOf(progress);
+  const reportCount = page && `${page.reports.length}${page.next ? '+' : ''}`;
+  const countOf = (which: Kind) => which === 'reports' ? reportCount : counts?.[which];
 
   // The rows are where they were left when an opened report is closed.
   useLayoutEffect(() => { if (list.current) list.current.scrollTop = place.current; }, [reading]);
@@ -230,12 +337,12 @@ export function Progress({ lang, roomId, roomState, online, reads, report, openR
   function loadNear() {
     const box = list.current;
     // A failed page waits for its button.
-    if (!box || !online || !settled || listed.more || !page?.next) return;
+    if (!box || part !== 'finished' || !online || !settled || listed.more || !page?.next) return;
     if (box.scrollHeight - box.clientHeight - box.scrollTop <= NEAR_END) void more();
   }
 
   // A page that does not fill the list brings no scroll event.
-  useEffect(loadNear, [reading, settled, online, page?.next]);
+  useEffect(loadNear, [reading, settled, online, page?.next, part]);
 
   if (reading) {
     return (
@@ -271,33 +378,61 @@ export function Progress({ lang, roomId, roomState, online, reads, report, openR
           <p className="progress-read mx-3 mt-2 text-small text-muted">
             {fill(t(lang, 'progressReadAt'), { time: readTime(lang, progress.at) })}
           </p>
-          <Parts lang={lang} data={progress} openConversation={openConversation} />
+          <div className="chat-actions progress-summary px-3 pt-2" role="group" aria-label={t(lang, 'progressSummary')}>
+            {partNames.map((name) => (
+              <button key={name} type="button" aria-pressed={name === part} onClick={() => choose({ part: name })}>
+                <span>{t(lang, parts[name].name)}</span>{' '}
+                <span className="progress-count font-semibold">{countOf(parts[name].kinds[0]) ?? '–'}</span>
+              </button>
+            ))}
+          </div>
+          {part && (
+            <div className="chat-actions setting-choices px-3 pt-2" role="group" aria-label={t(lang, 'progressKinds')}>
+              {parts[part].kinds.map((which) => (
+                <button key={which} type="button" aria-pressed={which === kind} onClick={() => choose({ part, kind: which })}>
+                  {[t(lang, kindNames[which]), countOf(which)].filter((word) => word !== undefined).join(' ')}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
-      {settled && (
-        <Part title={t(lang, 'progressReports')} count={page && `${page.reports.length}${page.next ? '+' : ''}`}
-          empty={page && !page.reports.length ? t(lang, 'noReport') : undefined}>
-          {!page && !listed.failure && online && <p role="status">{t(lang, 'reportLoading')}</p>}
-          <Rows>
-            {page?.reports.map((row) => (
-              <Row key={row.name} press={() => openReport(row.name)}>
-                <span className="block font-semibold">{row.title}</span>
-                <Muted>{dateTime(lang, row.at)}</Muted>
-                <span className="line-clamp-3">{row.summary}</span>
-              </Row>
-            ))}
-          </Rows>
-          {listed.more === 'loading' && <p role="status">{t(lang, 'loading')}</p>}
-          {listed.more && listed.more !== 'loading' && (
+      {part && kind && (
+        <section className="chat-card progress-part" aria-label={t(lang, parts[part].name)}>
+          {kind === 'reports' ? (
             <>
-              <p className="error" role="alert">{listed.more.detail || t(lang, 'progressError')}</p>
-              <div className="chat-actions">
-                <button type="button" disabled={!online} onClick={() => void more()}>{t(lang, 'retry')}</button>
-              </div>
+              {!page && !listed.failure && online && <p role="status">{t(lang, 'reportLoading')}</p>}
+              {page && !page.reports.length && <p className="text-muted">{t(lang, emptyWords.reports)}</p>}
+              <Rows>
+                {page?.reports.map((row) => (
+                  <li key={row.name}>
+                    <button type="button" className={`${rowStyle} block w-full text-left -outline-offset-2 hover:bg-raised`}
+                      onClick={() => {
+                        choose({ part: 'finished' });
+                        openReport(row.name);
+                      }}>
+                      <span className="block font-semibold">{row.title}</span>
+                      <Muted>{dateTime(lang, row.at)}</Muted>
+                      <span className="line-clamp-3">{row.summary}</span>
+                    </button>
+                  </li>
+                ))}
+              </Rows>
+              {listed.more === 'loading' && <p role="status">{t(lang, 'loading')}</p>}
+              {listed.more && listed.more !== 'loading' && (
+                <>
+                  <p className="error" role="alert">{listed.more.detail || t(lang, 'progressError')}</p>
+                  <div className="chat-actions">
+                    <button type="button" disabled={!online} onClick={() => void more()}>{t(lang, 'retry')}</button>
+                  </div>
+                </>
+              )}
             </>
-          )}
-        </Part>
+          ) : progress && (kindRows(kind, { lang, data: progress, picks, openConversation })
+            ?? <p className="text-muted">{t(lang, emptyWords[kind])}</p>)}
+        </section>
       )}
+      {progress && !part && online && <p className="chat-card" role="status">{t(lang, 'reportLoading')}</p>}
     </div>
   );
 }

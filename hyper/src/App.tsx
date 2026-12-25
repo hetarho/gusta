@@ -1,6 +1,7 @@
 import { PendingButton } from './ui/PendingButton';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import type { InboxKind } from './api/inbox';
 import { heldKit } from './api/kit';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
@@ -22,6 +23,8 @@ import { ModelLine } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
+import type { ProgressPicks } from './features/progress/Progress';
+import { allTasksRequest, proposalRequest, taskRequest } from './features/progress/picks';
 import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
 import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
@@ -51,8 +54,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
   const [turned, turn] = useState<{ view: View; times: number } | null>(null);
   const toChat = turned && turned.view === view ? turned.times : 0;
-  // The room whose inbox is to open once its menu is on the screen.
-  const [inboxAsked, askInbox] = useState<string | null>(null);
+  // The room whose inbox is to open once its menu is on the screen, and the kind to open it at.
+  const [inboxAsked, askInbox] = useState<{ room: string; kind: InboxKind | 'all' } | null>(null);
   // A button of an owner's screen waits like the lobby's own send button.
   const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
   // What a pressed notification asked for, until the rooms are there to open it.
@@ -206,11 +209,29 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     showChat(view);
     store.quoteInDraft(chat.stream, text);
   }
+  // What the rows of a room's Progress lead to (HYPER-42). None sends or starts anything.
+  function progressPicks(view: View, chat: View, id: string): ProgressPicks {
+    const prepare = (text: string) => {
+      showChat(view);
+      void store.prepareRoomConversation(id, text);
+    };
+    return {
+      entry: ({ text }) => quoteInRoom(view, chat, text),
+      // An external session never opens the inbox (HYPER-32).
+      ...(!external && { settled: (kind) => askInbox({ room: id, kind }) }),
+      // As the new-conversation button: not in a held room and not without a connection.
+      ...(!heldReason && !reasonNotToStart && {
+        task: (row) => prepare(taskRequest(lang, row)),
+        allTasks: (rows) => prepare(allTasksRequest(lang, rows)),
+        proposal: (row) => prepare(proposalRequest(lang, row)),
+      }),
+    };
+  }
   function openInbox(id: string) {
     const found = state.rooms.find((entry) => entry.id === id);
     if (!found) return;
     openView({ stream: roomStream(found.id), id: found.id, title: found.name });
-    askInbox(id);
+    askInbox({ room: id, kind: 'all' });
   }
   function openLobbySetting(key: string) {
     openView({ stream: lobbyStream });
@@ -302,7 +323,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
                           waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
-                          asked: inboxAsked === room.id, opened: () => askInbox(null),
+                          asked: inboxAsked?.room === room.id ? inboxAsked.kind : null, opened: () => askInbox(null),
                           quote: (text) => quoteInRoom(view, chatView, text) }}
                         yammyReason={yammyReason(lang, state.dev, yammyWorking, heldReason)} openYammy={() => openYammy(view, chatView)}
                         past={pastOf(view.stream, () => showChat(view))} />
@@ -343,7 +364,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   ) : view.id && chatView ? (
                     <Room key={`${view.stream}#${toChat}`} lang={lang} roomId={view.id} roomState={room?.state}
                       requestedReport={toChat ? undefined : view.report} loadReport={store.loadReport}
-                      progress={store.progress} openConversation={(id) => void store.openLinked(view.stream, id)}
+                      progress={store.progress} picks={progressPicks(view, chatView, view.id)} openConversation={(id) => void store.openLinked(view.stream, id)}
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
                       chat={<>

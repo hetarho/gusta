@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.25.15
+
+Released: 2026-12-25.
+
+- Progress in a Hyper room is a dashboard. Four counts stand on top: to choose, can start, in progress and finished. A count shows its part alone, and chips inside a part switch between kinds. The part that opens first is the first one with lines.
+- The count to choose holds only what blocks work: questions, rights requests, parked items, answers waited for and candidates not chosen yet. Provisional decisions and proposals stand under their own chips and are not counted.
+- A task can start when every task before it has landed and no session holds it. A blocked task names what blocks it: the earlier task, a parked item or the session holding it.
+- A pick opens a conversation with the request prepared and sends nothing. Starting a task or choosing a candidate fills an empty conversation, or a new one, and text already in the input box stays in front. A provisional decision or a proposal opens the decision box at its kind.
+- While the connection is lost, the buttons that start a task or choose a candidate are hidden. A room that needs a GUSTA install or update shows no start button.
+- Known limit: a server of an earlier version reports 0 for can start and blocked. A candidate chosen on another device can show as not chosen until this server syncs.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone.
+
 ## 0.25.14
 
 Released: 2026-12-25.

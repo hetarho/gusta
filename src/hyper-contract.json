@@ -14,6 +14,7 @@
   "progressKinds": ["loop", "scout", "worker", "reviewer", "session"],
   "progressRefusals": ["timeout", "failed"],
   "landingHolds": ["checks-failed", "conflict", "acceptance", "session-working", "session-ended", "not-started", "waiting-pr", "waiting-push", "unknown"],
+  "proposalKinds": ["sketch", "showcase", "yammy"],
   "settingGroups": ["landing", "branches", "sessions", "yammy", "agents", "server"],
   "settingKinds": ["choice", "switch", "text", "sheet"],
   "settingRefusals": ["value", "confirm", "sheet", "lobby-only", "failed"],

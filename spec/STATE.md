@@ -44,9 +44,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T405 | Progress read tells what can start, what blocks and what waits for a choice | HYPER ARCH | - | todo |
-| T406 | Progress shows four counts, one part at a time and chips for kinds | HYPER ARCH | T405 | todo |
-| T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | todo |
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T410 | A hosted product has one record and one values file per project | HYPER ARCH | - | todo |
 | T411 | A product's build and process run in service units of their own | HYPER ARCH | - | todo |
@@ -76,4 +73,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T405
+- gusta-implement-task T408

@@ -1862,6 +1862,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return create(stream, back);
   }
 
+  /** A new conversation with words in its input box, after what is typed there. Nothing is sent. */
+  function newConversationWith(stream: string, text: string) {
+    // Without a connection the conversation shown stays, and its input box is not the one the words are for.
+    if (!canPost()) return Promise.resolve(false);
+    const made = newConversation(stream);
+    // It is shown already, under its temporary key: the draft follows it when the server names it.
+    restoreDraft(keyOf(stream), text);
+    return made;
+  }
+
   // The frames of the server empty the one conversation.
   async function newSingleConversation(stream: string) {
     const current = generation;
@@ -3141,6 +3151,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     newLobbyConversation: () => newConversation(lobbyStream),
     newRoomConversation: (id: string) => newConversation(roomStream(id)),
+    prepareRoomConversation: (id: string, text: string) => newConversationWith(roomStream(id), text),
     stop() {
       generation++;
       release();

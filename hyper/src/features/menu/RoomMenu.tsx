@@ -9,7 +9,7 @@ import { usePastSheet } from '../conversations/PastSheet';
 import { Inbox } from '../inbox/Inbox';
 import { ProjectSettings } from '../settings/ProjectSettings';
 import type { SettingActions } from '../../api/settings';
-import type { InboxActions, UnsavedEntries } from '../../api/inbox';
+import type { InboxActions, InboxKind, UnsavedEntries } from '../../api/inbox';
 import type { Connection } from '../../api/transport';
 
 function Icon({ children }: { children: ReactNode }) {
@@ -57,8 +57,8 @@ export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYam
   inbox: {
     project: string; connection: Connection; actions: InboxActions; roomState?: string;
     waiting?: number; unsaved?: UnsavedEntries;
-    /** Another part of the client asks for the sheet. `opened` takes the request back. */
-    asked: boolean; opened: () => void;
+    /** Another part of the client asks for the sheet, at one kind or at all. `opened` takes the request back. */
+    asked: InboxKind | 'all' | null; opened: () => void;
     /** Puts words into the input box of the open conversation and shows it. */
     quote: (text: string) => void;
   };
@@ -66,6 +66,7 @@ export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYam
   past: Parameters<typeof usePastSheet>[0];
 }) {
   const [open, setOpen] = useState<'menu' | 'projectSettings' | 'inbox' | null>(null);
+  const [inboxKind, setInboxKind] = useState<InboxKind>();
   const pastSheet = usePastSheet(past);
   const { project, connection, actions, roomState } = inbox;
   const waiting = external ? 0 : inbox.waiting ?? 0;
@@ -75,9 +76,13 @@ export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYam
   }, [external, connection, project, roomState]);
   useEffect(() => {
     if (!inbox.asked) return;
-    if (!external) setOpen('inbox');
+    if (!external) openInbox(inbox.asked === 'all' ? undefined : inbox.asked);
     inbox.opened();
   }, [inbox.asked]);
+  function openInbox(kind?: InboxKind) {
+    setInboxKind(kind);
+    setOpen('inbox');
+  }
   const close = () => setOpen(null);
   // The menu leaves first, so the next sheet returns the focus to the menu button.
   const leaveFor = (action: () => void) => () => {
@@ -112,6 +117,7 @@ export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYam
       ) : open === 'inbox' && !external ? (
         <Sheet key={open} title={t(lang, open)} close={close} dismissable>
           <Inbox lang={lang} project={project} connection={connection} actions={actions} unsaved={inbox.unsaved}
+            kind={inboxKind}
             quote={(text) => leaveFor(() => inbox.quote(text))()} />
           {closeButton}
         </Sheet>
@@ -122,7 +128,7 @@ export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYam
               <>
                 <Row name={t(lang, 'projectSettings')} press={() => setOpen('projectSettings')}
                   icon={<Icon><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></Icon>} />
-                <Row name={t(lang, 'inbox')} press={() => setOpen('inbox')}
+                <Row name={t(lang, 'inbox')} press={() => openInbox()}
                   mark={waiting ? fill(t(lang, 'inboxWaitingCount'), { n: waiting }) : undefined}
                   icon={<Icon><path d="M4 13l3-8h10l3 8v6H4z" /><path d="M4 13h5a3 3 0 0 0 6 0h5" /></Icon>} />
               </>
