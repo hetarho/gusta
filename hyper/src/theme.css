@@ -389,12 +389,9 @@
   .notice-list { @apply max-h-[50dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply shrink-0 bg-panel; }
-  .yammy-fold, .tab-fold { display: grid; grid-template-rows: 1fr; opacity: 1; }
-  .yammy-line { @apply mx-3 mb-2 flex min-w-0 items-center gap-2 text-small text-muted; overflow: hidden; }
+  .yammy-line { @apply mx-3 flex min-w-0 items-center gap-2 pb-2 text-small text-muted; }
   .yammy-line span { min-width: 0; overflow-wrap: anywhere; }
   .yammy-button { @apply inline-flex shrink-0 items-center gap-1 px-3 font-semibold text-accent aria-disabled:opacity-45; white-space: nowrap; min-height: var(--size-target); }
-  @media (pointer: coarse) { .chat-input:has(textarea:focus) .yammy-fold, .conversation:has(.composer textarea:focus) .tab-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; } }
-  @media (prefers-reduced-motion: no-preference) { .yammy-fold, .tab-fold { transition: grid-template-rows 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s; } }
   .approval-preview { white-space: pre-wrap; }
   .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-small; }
   .run-band [role="status"] { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
@@ -588,7 +585,7 @@
   .tab-mark[data-state="unread"] { @apply size-2 bg-positive; }
   @media (prefers-reduced-motion: no-preference) {
     .conversation-tabs { scroll-behavior: smooth; }
-    .tab-mark[data-state="working"] { animation: pending-spin 0.6s ease-out; }
+    .tab-mark[data-state="working"] { animation: pending-spin 1s linear infinite; }
   }
   .tab-error { @apply flex shrink-0 items-center justify-between gap-2 border-b border-edge px-3; }
   .tab-error p { min-width: 0; overflow-wrap: anywhere; }

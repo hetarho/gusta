@@ -16,7 +16,7 @@ const ghProbe = `${asProject} ${clean} gh auth status`
 const clientProbe = `${asProject} ${clean} gh --version`
 const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
 const usersWhen = exists => ({ ...realUsers, profilesProblem: async () => null, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
-const answers = { 'git --version': ok(), 'docker --version': ok(), 'which dockerd-rootless-setuptool.sh': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), [ghProbe]: no(), [sshProbe]: no(2), [clientProbe]: ok('gh version 2.83.0') }
+const answers = { 'git --version': ok(), 'ss -H -tan --cgroup sport = :1': ok(), 'docker --version': ok(), 'which dockerd-rootless-setuptool.sh': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), [ghProbe]: no(), [sshProbe]: no(2), [clientProbe]: ok('gh version 2.83.0') }
 const commands = []
 const probe = (more = {}) => async (cmd, args) => {
   const key = [cmd, ...args].join(' ')
@@ -165,6 +165,17 @@ test('a missing container runtime is installed by the first run, unprepared cont
   for (const key of ['docker --version', 'which dockerd-rootless-setuptool.sh']) assert.deepEqual(await ids({ [key]: no() }), ['container-runtime'])
   const mac = await rowsWith({ ...unprepared, platform: 'darwin', call: async cmd => cmd === 'docker' ? ok() : no(), catalog: catalogOf() })
   assert.equal(mac['container-runtime'].status, 'ready')
+})
+
+test('a server that cannot tell whose a port is starts, says what to install, and the first run installs it', async () => {
+  const listing = 'ss -H -tan --cgroup sport = :1'
+  assert.equal((await rowsWith())['port-owner'].status, 'ready')
+  for (const answer of [{ ...no(), stderr: 'spawn ss ENOENT' }, { ...no(255), stderr: "ss: unrecognized option '--cgroup'" }]) {
+    const rows = Object.values(await rowsWith({}, { [listing]: answer }))
+    assert.deepEqual([agentRows(rows).map(row => row.id), blockingRows(rows)], [['port-owner'], []])
+    assert.match(agentRows(rows)[0].next, /iproute2.*--cgroup/)
+  }
+  assert.equal((await rowsWith({ platform: 'darwin', call: async () => no(), catalog: catalogOf() }))['port-owner'], undefined)
 })
 
 test('unprepared containers are marked as not due, and only the JSON output shows the mark', async t => {

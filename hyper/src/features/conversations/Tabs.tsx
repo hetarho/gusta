@@ -146,8 +146,7 @@ export function Tabs({ state, stream, show, close, dismissTab, dismissNew, end, 
     <>
       {place && (
         <div className="tab-fold">
-          {/* One child, which the fold can shrink to nothing. */}
-          <div className="flex min-h-0 min-w-0 overflow-hidden">
+          <div className="flex min-w-0 overflow-hidden">
             <motion.div ref={line} layoutScroll className="conversation-tabs flex-1" role="tablist"
               aria-label={t(lang, 'conversationTabs')} aria-busy={!place.listed} onKeyDown={onKeyDown}>
               <AnimatePresence initial={false} mode="popLayout">

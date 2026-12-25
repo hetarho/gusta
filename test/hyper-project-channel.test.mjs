@@ -7,6 +7,8 @@ import path from 'node:path'
 import test from 'node:test'
 import * as accountsModule from '../src/hyper-accounts-view.mjs'
 import { CONTRACT, LOCAL_TOKEN_HEADER, PROJECT_ENV, PROJECT_TOKEN_HEADER, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
+import * as liveModule from '../src/hyper-live.mjs'
+import { createLiveStore } from '../src/hyper-live-store.mjs'
 import * as lobbyModule from '../src/hyper-lobby.mjs'
 import * as noticesModule from '../src/hyper-notices.mjs'
 import { announce, previewsOf, withdraw } from '../src/hyper-preview-sources.mjs'
@@ -38,16 +40,21 @@ async function serve(t) {
     return { id: projectId(root), name, root }
   })
   const service = { list: async () => projects, find: async key => projects.find(({ id, name }) => [id, name].includes(key)) }
+  // The real service of hosted products over a store of its own. Nothing is published, so no unit and no Git runs.
+  const store = createLiveStore({ deps: { dir: path.join(base, 'live') } })
+  const live = { routes: liveModule.routes, create: context => liveModule.create({ ...context, deps: {
+    projectAccess: async () => ({}), live: { store, units: { list: async () => ({ ok: true, units: [] }) }, every: () => () => {} },
+  } }) }
   const modules = {
     [SERVICES.projects]: { create: () => service, routes: projectsModule.routes },
     [SERVICES.conversations]: conversationsModule, [SERVICES.rooms]: roomsModule, [SERVICES.notices]: noticesModule, [SERVICES.lobby]: lobbyModule,
-    [SERVICES.previews]: previewsModule, [SERVICES.accounts]: accountsModule, [SERVICES.rights]: rightsModule,
+    [SERVICES.previews]: previewsModule, [SERVICES.accounts]: accountsModule, [SERVICES.rights]: rightsModule, [SERVICES.live]: live,
   }
   const sessions = []
   const env = { XDG_STATE_HOME: path.join(base, 'state') }
   const server = await createHyperServer({
     env, root: base,
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-', 'hyper-preview-limit': '6' },
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-' },
     deps: {
       loadModule: async specifier => modules[specifier] ?? null,
       projectAccess: async () => null,
@@ -63,7 +70,7 @@ async function serve(t) {
   const screen = net.createServer(socket => socket.end())
   await new Promise(resolve => screen.listen(0, '127.0.0.1', resolve))
   t.after(() => screen.close())
-  return { server, env, projects, session: sessions[0], port: screen.address().port }
+  return { server, env, projects, store, session: sessions[0], port: screen.address().port }
 }
 
 test('a session announces its previews and account changes with its project token alone', { timeout: 20_000 }, async t => {
@@ -106,5 +113,21 @@ test('a project token opens no route that hands over a request, issues a pairing
   // Nor does another path under /project/ reach them.
   for (const route of ['/project/handover', '/project/pair-code', '/project/devices', '/project/projects']) {
     assert.equal(await status('POST', route, { [PROJECT_TOKEN_HEADER]: token }), 404, route)
+  }
+})
+
+test('a project token reads the hosted product of its own project alone, and no saved value', { timeout: 20_000 }, async t => {
+  const { server, projects: [app, other], store, session } = await serve(t)
+  for (const [{ id }, name] of [[app, 'own'], [other, 'theirs']]) {
+    store.setValue(id, `${name.toUpperCase()}_KEY`, `${name}-secret`)
+    store.write(id, { ...store.read(id), hosts: [`${name}.example.com`] })
+  }
+  for (const query of ['', `?project=${other.id}`, `?id=${other.name}`]) {
+    const response = await fetch(`${server.context.controlUrl}${CONTRACT.projectRoutes.live}${query}`, { headers: { [PROJECT_TOKEN_HEADER]: session[PROJECT_ENV.token] } })
+    assert.equal(response.status, 200)
+    const text = await response.text()
+    const { hosting, hosts, valueNames } = JSON.parse(text)
+    assert.deepEqual([hosting, hosts, valueNames], [true, ['own.example.com'], ['OWN_KEY']])
+    assert.doesNotMatch(text, /secret|theirs|THEIRS/)
   }
 })

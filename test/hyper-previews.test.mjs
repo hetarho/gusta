@@ -25,7 +25,7 @@ function machine(t, settings = {}) {
   const context = {
     env: { XDG_STATE_HOME: dir },
     root: '/srv',
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com', 'hyper-preview-limit': '2', ...settings },
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com', ...settings },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
     services: { projects: { find: async key => PROJECTS.find(({ id, name }) => [id, name].includes(key)) } },
     clock: () => world.time,
@@ -85,7 +85,7 @@ test('a restarted server keeps its id and address although its old process is go
 })
 
 test('labels stay unique and within one DNS label', async t => {
-  const { start } = machine(t, { 'hyper-preview-limit': '6' })
+  const { start } = machine(t)
   const { service } = await start()
   const label = async (...args) => new URL((await service.open(branch(...args))).url).hostname.split('.')[0]
   const long = 'x'.repeat(80)
@@ -95,34 +95,28 @@ test('labels stay unique and within one DNS label', async t => {
   assert.equal(await label(long, 5004), 'x'.repeat(63))
 })
 
-test('past the limit the longest-idle preview stops first and its project is named', async t => {
-  const { world, start } = machine(t)
+test('any number of previews stay open, across projects, and none is stopped to make room', async t => {
+  // 6 was the default limit: a value left from an earlier version changes nothing.
+  const { world, context, start } = machine(t, { 'hyper-preview-limit': '6' })
+  const told = []
+  context.services.rooms = { tell: (...args) => told.push(args) }
   const { service } = await start()
+  const ports = Array.from({ length: 20 }, (_, n) => 5001 + n)
+  for (const port of ports) world.ports.add(port)
   world.pids.add(71)
-  await service.open({ project: 'notes', kind: 'variant', name: 'cart-a', port: 5001, stop: { command: 'stop it' } })
-  world.time += 1
-  const second = await service.open(branch('two', 5002, { stop: { pid: 71 } }))
-  world.time += PREVIEW.touchMs
-  service.touch((await service.list('bbb'))[0].id)
-  await service.open(branch('three', 5003))
-  assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
-  assert.deepEqual(closed(world), [['aaa', 'two', 'limit']])
-  assert.ok(world.events.every(({ stream, kind }) => stream === 'system' && kind === 'previews'))
-  assert.equal(service.route('two--shop'), undefined)
-  assert.deepEqual(await names(service), ['cart-a', 'three'])
-  await service.open(branch('three', 5004))
-  assert.deepEqual(await names(service), ['cart-a', 'three'], 'opening the same preview again takes no room')
-  world.time += 1
-  await service.open(branch('four', 5002))
-  assert.deepEqual(world.commands, [['stop it', '/srv/notes']])
-  await service.close(second.id)
-})
-
-test('opens at the same time cannot pass the limit together', async t => {
-  const { start } = machine(t)
-  const { service } = await start()
-  await Promise.all([5001, 5002, 5003, 5004].map(port => service.open(branch(`b${port}`, port))))
-  assert.equal((await service.list()).length, 2)
+  const open = port => service.open({
+    ...branch(`b${port}`, port, { stop: port === 5001 ? { command: 'stop it' } : port === 5002 ? { pid: 71 } : undefined }),
+    project: port % 2 ? 'notes' : 'aaa',
+  })
+  const opened = []
+  for (const port of ports.slice(0, 10)) { opened.push(await open(port)); world.time += PREVIEW.touchMs }
+  opened.push(...await Promise.all(ports.slice(10).map(open)))
+  assert.deepEqual((await names(service)).sort(), ports.map(port => `b${port}`))
+  for (const { id, url, port } of opened) assert.deepEqual(service.route(new URL(url).hostname.split('.')[0]), { id, port })
+  assert.deepEqual([world.signals, world.commands, closed(world), told], [[], [], [], []])
+  await service.close(opened[0].id)
+  await service.close(opened[1].id)
+  assert.deepEqual([world.commands, world.signals], [[['stop it', '/srv/notes']], [[-71, 'SIGTERM']]])
 })
 
 test('lastSeenAt moves at most once per PREVIEW.touchMs', async t => {
@@ -203,20 +197,6 @@ test('without a public base the address opens through the private listener', asy
   assert.equal(text, 'screen')
 })
 
-test('a preview the limit stops is told in its room, and only there', async t => {
-  const { context, start } = machine(t)
-  const told = []
-  context.services.rooms = { tell: (id, text) => told.push([id, text]) }
-  const { service } = await start()
-  await service.open({ ...branch('old', 5001), project: 'bbb' })
-  await service.close((await service.open(branch('closed', 5002))).id)
-  await service.open(branch('two', 5002))
-  assert.deepEqual(told, [])
-  await service.open(branch('three', 5003))
-  assert.deepEqual(told.map(([id]) => id), ['bbb'])
-  assert.match(told[0][1], /^The preview old was stopped\. .*at most 2/)
-})
-
 // A repository whose land branch is `trunk`. `serve` does what `gusta hyper preview start` leaves behind.
 async function repository(t) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-branches-')))
@@ -245,7 +225,7 @@ const settled = async check => { for (let n = 0; !check(); n++) { assert.ok(n < 
 
 test('a branch preview closes when its branch lands or is gone, and only its own worktree goes', async t => {
   const { base, root, git, commit, serve } = await repository(t)
-  const { world, context, start } = machine(t, { 'hyper-preview-limit': '6' })
+  const { world, context, start } = machine(t)
   context.services.projects.find = async key => ['aaa', 'Shop'].includes(key) ? { id: 'aaa', name: 'Shop', root } : undefined
   for (const name of ['landing', 'dropped', 'staying']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
   git('checkout', '-q', 'trunk')
@@ -318,7 +298,7 @@ function projectChannel(context, service, project) {
 }
 
 test('the project routes take the project from the token, whatever the body or query names', async t => {
-  const { world, context, start } = machine(t, { 'hyper-preview-limit': '6' })
+  const { world, context, start } = machine(t)
   const { service } = await start()
   const theirs = await service.open({ ...branch('theirs', 5002), project: 'bbb' })
   const { list, post } = projectChannel(context, service, 'aaa')
@@ -338,7 +318,7 @@ test('the project routes take the project from the token, whatever the body or q
 })
 
 test('a pid named over a project route is signalled only when a session of that project started it', async t => {
-  const { world, context, start } = machine(t, { 'hyper-preview-limit': '6' })
+  const { world, context, start } = machine(t)
   const warnings = t.mock.method(process, 'emitWarning', () => {})
   const { service } = await start()
   const { post } = projectChannel(context, service, 'aaa')
@@ -413,4 +393,30 @@ test('with the two users the service reads and signals a project process and run
   assert.deepEqual(commands, [['cat', '/proc/71/environ'], ['kill', '-s', 'TERM', '--', '-71']])
   assert.deepEqual(invoked.at(-1), ['./hyper-previews.mjs', 'removeTree', 'own'])
   assert.deepEqual([own.name, world.signals], ['own', []])
+})
+
+test('no preview takes the name or the port of a hosted product', async t => {
+  const { world, context, start } = machine(t)
+  const products = new Set([5002])
+  context.services.live = { holdsPort: port => products.has(port), route: async ({ label }) => label === 'live--shop' ? { project: 'aaa', stopped: true } : undefined }
+  const { service } = await start()
+  for (const name of ['live', 'Live', '-live-']) await assert.rejects(service.open(branch(name, 5001)), { statusCode: 400, message: /hosted product/ })
+  await assert.rejects(service.open(branch('a', 5002)), { statusCode: 409, message: /hosted product/ })
+  assert.equal(new URL((await service.open(branch('live/x', 5001))).url).hostname, 'live-x--shop.preview.example.com')
+
+  // A product starts on the port of a preview whose server ended: the preview is gone and its old pid is left alone.
+  world.pids.add(71)
+  const old = await service.open(branch('b', 5003, { stop: { pid: 71 } }))
+  assert.equal(service.route('b--shop').port, 5003)
+  products.add(5003)
+  assert.equal(service.route('b--shop'), undefined)
+  await service.close(old.id)
+  assert.deepEqual([await names(service), world.signals], [['live/x'], []])
+
+  // The listener asks the live service, and the address follows the public base.
+  const asked = await new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port: service.port, headers: { host: 'live--shop.preview.example.com' }, agent: false }, res => { res.resume(); resolve(res.statusCode) }).on('error', reject))
+  assert.equal(asked, 503)
+  assert.equal(service.productAddress('live--shop'), 'https://live--shop.preview.example.com')
+  await service.rebase('-')
+  assert.equal(service.productAddress('live--shop'), null)
 })

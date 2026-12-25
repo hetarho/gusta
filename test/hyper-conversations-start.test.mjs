@@ -19,7 +19,7 @@ import { CURRENT_KIT, lockKit } from './helpers/kit.mjs'
 
 const SETTINGS = {
   'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-',
-  'hyper-preview-limit': '6', orchestrator: 'claude', 'permission-mode': 'bypass',
+  orchestrator: 'claude', 'permission-mode': 'bypass',
 }
 const PROJECT_SETTINGS = '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n'
 const day = n => `2026-12-${String(n).padStart(2, '0')}T10:00:00.000Z`

@@ -1,6 +1,6 @@
 {
   "streams": ["lobby", "room:<projectId>", "system"],
-  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit", "move"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit", "move", "live"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
   "moveStates": ["idle", "waiting", "starting"],
   "kitStates": ["current", "missing", "older", "newer"],
@@ -8,6 +8,9 @@
   "kitPublishing": ["published", "off", "apart"],
   "kitRefusals": ["not-held", "working", "uncommitted", "changed", "branch", "version", "failed"],
   "noticeKinds": ["done", "question", "stopped", "account-switch", "sign-in", "preview-failed", "rights", "screen-skipped", "owner-returned"],
+  "liveStates": ["running", "publishing", "failed", "stopped", "not set up"],
+  "liveSteps": ["prepare", "build", "start"],
+  "liveChanges": ["publishing", "published", "failed", "refused", "stopped", "stop-failed", "started", "start-failed", "keeps-ending", "values"],
   "previewKinds": ["branch", "variant", "sketch"],
   "rightsKinds": ["containers", "system-package", "network-port", "other"],
   "rightsAnswers": ["once", "always", "refuse"],
@@ -81,6 +84,16 @@
     "rights": { "method": "GET", "path": "/api/rooms/:id/rights" },
     "answerRights": { "method": "POST", "path": "/api/rooms/:id/rights/:request" },
     "withdrawRights": { "method": "DELETE", "path": "/api/rooms/:id/rights/always/:kind" },
+    "live": { "method": "GET", "path": "/api/rooms/:id/live" },
+    "publishLive": { "method": "POST", "path": "/api/rooms/:id/live/publish" },
+    "returnLive": { "method": "POST", "path": "/api/rooms/:id/live/versions/:version" },
+    "stopLive": { "method": "POST", "path": "/api/rooms/:id/live/stop" },
+    "startLive": { "method": "POST", "path": "/api/rooms/:id/live/start" },
+    "liveValues": { "method": "GET", "path": "/api/rooms/:id/live/values" },
+    "setLiveValue": { "method": "POST", "path": "/api/rooms/:id/live/values" },
+    "removeLiveValue": { "method": "DELETE", "path": "/api/rooms/:id/live/values/:name" },
+    "liveBuild": { "method": "GET", "path": "/api/rooms/:id/live/builds/:version" },
+    "liveOutput": { "method": "GET", "path": "/api/rooms/:id/live/output" },
     "external": { "method": "GET", "path": "/api/external" },
     "issueExternalCode": { "method": "POST", "path": "/api/external/code" },
     "cancelExternalCode": { "method": "DELETE", "path": "/api/external/code" },
@@ -130,6 +143,7 @@
   "projectRoutes": {
     "rights": "/project/rights",
     "preview": "/project/preview",
-    "accounts": "/project/accounts"
+    "accounts": "/project/accounts",
+    "live": "/project/live"
   }
 }
