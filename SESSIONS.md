@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T05:35Z | T368 | gusta-session-start-chatread-0ff4a635 | 9f9786b47beb | bfcc9483a52a968705cc203a |
+| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T05:37Z | - | gusta-session-start-chatread-0ff4a635 | 3decdffa5a9c | bfcc9483a52a968705cc203a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -409,7 +409,13 @@ gusta-kind: sessions
 - 261225 decided T367: T367: 턴이 도는 중에 다른 기기가 방을 열어 프로젝트 상태를 읽기 시작하면, 그 턴에 보낸 메시지가 읽기를 기다릴지. 결정: 기다리지 않는다(마지막으로 확인한 상태가 정상일 때). 대안: T360처럼 기다린다. 이유: HYPER-46 r27은 도는 턴에 보낸 메시지를 폴더 확인으로 막지 않는다고 정했고, 새 턴을 시작하는 메시지는 이제 매번 새로 검사한다. T360의 테스트 하나를 이에 맞게 고쳤다.
 - 261225 decided T368: Q: name of a table's scroll frame and a row longer than the header → frame named by its column headers, table widened with empty header cells (alt: translated 'Table' label, extra cells dropped). Why: no new strings or files outside touches, and nothing the answer says is lost
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T368 | chatread | gusta-session-start-chatread-0ff4a635 | 3decdffa5a9c | 2026-12-25T05:37Z |
+
 ## log
+- 261225 T368 done
 - 261225 sketch chat-tables-photo-wait: ARCH r31 HYPER r28 → T368-T373, texture and version-move wait left open
 - 261225 sketch chat-tables-photo-wait start
 - 261225 T346 finding fixed by T365 T367, independent review approved; owner chose fix then land
@@ -429,4 +435,3 @@ gusta-kind: sessions
 - 261225 T361 done
 - 261225 T360 done
 - 261225 gusta-update-ssot HYPER start (T360: GUSTA of a workspace)
-- 261225 T346 done
