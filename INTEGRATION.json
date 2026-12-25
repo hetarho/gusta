@@ -778,8 +778,8 @@
       "branch": "gusta-session-start-hdrmodel-ce13f972",
       "head": "164fe1d046280c22494982a958e276c83bab41ef",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T12:29:58.208Z",
+      "status": "paused",
+      "at": "2026-12-25T12:29:59.905Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
