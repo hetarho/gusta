@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r28 | One always-on server commands every project and administers itself from the owner's phone.
+> r29 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -448,7 +448,9 @@ gusta-first: [1, 2, 5]
 - HYPER-47 [o] A device shows the running server's own client, and a conversation opens on its newest messages.
   - A client whose build differs from the running server's reloads itself when it learns the server's version, at most once per server version. ← a reload that changes nothing must not repeat
     - The text being typed and its photos are there after the reload.
-    - An external session's client does the same.
+    - An external session's client does the same, and keeps none of it on the device for that →=HYPER-31.
+    - Where they cannot be carried over, the reload waits until they are sent or removed: in an external session, and when the server's client is too old to take them.
+    - A server that names no build to a paired device or an open session has another build. ← a move back to an earlier version must be noticed too
   - The browser never stores the client's first page. Files named after their content stay cached for good.
   - Entering a conversation of the lobby or of a room shows its newest turns first. Earlier turns are read when the owner scrolls back, and the reading place is kept when they join.
   - On entering, the client asks the server for no event older than the turns it shows. ← a long history must not be fetched from its first message
@@ -502,6 +504,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r29 261225 HYPER-47✎ An external session's typed text over the reload: unstated → never kept on the device, the reload waits. A server that names no build: unstated → another build.
 - r28 261225 HYPER-15✎ HYPER-27✎ HYPER-43✎ HYPER-47+ Photographs at the top of the lobby and in an empty conversation → none there. A room's new conversation inside the menu sheet → a button in the header. Added: a client of another build reloads itself, the first page is never stored, a conversation opens on its newest turns and a failed read is tried again.
 - r27 261225 HYPER-46✎ The conversation's folder checked once per session → before every turn and approved proposal. A waiting message began the next turn unchecked → checked first, and kept with the reason when refused.
 - r26 261225 HYPER-46✎ GUSTA checked in the project's folder only → in the folder of the conversation too, where a landed workspace follows the land branch and another one refuses the message.
