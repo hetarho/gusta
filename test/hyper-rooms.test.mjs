@@ -601,6 +601,169 @@ test('a project folder that a turn moved to an older GUSTA takes no next message
   assert.deepEqual([received.length, listed().at(-1).kit.state], [2, 'older'])
 })
 
+// Runs `act` once for the next message: right after its check of the project, or right before the engine gets it.
+function during(context, place, act) {
+  const { conversations } = context.services, { used } = conversations
+  let marks = 0
+  conversations.used = (...args) => {
+    conversations.used = used
+    used(...args)
+    if (place === 'after the check') act()
+  }
+  context.services.rights = { remark: () => { if (++marks === 2 && place === 'before the delivery') act() } }
+}
+
+const IMAGE = { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }
+
+for (const place of ['after the check', 'before the delivery']) {
+  test(`a message sent into a turn that ends ${place} is checked as new work`, async t => {
+    for (const frame of [{ type: 'send', text: 'two' }, IMAGE]) {
+      const { id, root, context, rooms, received, engines, frames, listed, emit } = setup(t)
+      const ended = { type: 'answer', text: 'done' }
+      await rooms.receive(id, { type: 'send', text: 'one' })
+      lockKit(root, '0.0.1')
+      during(context, place, () => emit(ended))
+      await assert.rejects(rooms.receive(id, frame), { statusCode: 409, message: /GUSTA 0\.0\.1 is older than the server's/, data: { state: 'idle', status: '' } })
+      assert.deepEqual([received.length, frames().at(-1), rooms.state(id), listed().at(-1).kit.state], [1, ended, 'idle', 'older'])
+
+      // With nothing older the message is delivered, once and in the same engine.
+      lockKit(root)
+      await rooms.receive(id, { type: 'send', text: 'one again' })
+      during(context, place, () => emit(ended))
+      await rooms.receive(id, frame)
+      assert.deepEqual([received.slice(2), engines.length], [[frame], 1])
+    }
+  })
+
+  test(`a message sent into a turn takes the one that works when the first ends ${place}, without a new check`, async t => {
+    const { id, root, context, rooms, received, listed, emit } = setup(t)
+    await rooms.receive(id, { type: 'send', text: 'one' })
+    lockKit(root, '0.0.1')
+    during(context, place, () => {
+      emit({ type: 'answer', text: 'done' })
+      emit({ type: 'start', text: 'what waited' })
+    })
+    assert.equal((await rooms.receive(id, { type: 'send', text: 'two' })).state, 'working')
+    assert.deepEqual([received.length, listed().at(-1).kit.state], [2, 'current'])
+  })
+}
+
+test('an approval sent into a turn that ends before its delivery is checked as new work, and one that stops a run is not', async t => {
+  const { id, root, context, rooms, received, emit } = setup(t)
+  const decide = action => {
+    during(context, 'before the delivery', () => emit({ type: 'answer', text: 'plan', approval: { id: 'p1', action } }))
+    return rooms.receive(id, { type: 'decision', id: 'p1', approve: true })
+  }
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  lockKit(root, '0.0.1')
+  const refused = { statusCode: 409, message: /is older than the server's/ }
+  await assert.rejects(decide('start'), refused)
+  lockKit(root)
+  await rooms.kit(id)
+  emit({ type: 'start', text: '/share' })
+  lockKit(root, '0.0.1')
+  await decide('stop')
+  assert.deepEqual(received.map(({ type }) => type), ['send', 'decision'])
+})
+
+test('a hand-over is checked again when a turn began and ended while it was on its way', async t => {
+  for (const kit of ['0.0.1', SERVER_VERSION]) {
+    const { id, root, context, rooms, received, emit } = setup(t)
+    await rooms.receive(id, { type: 'runStatus' })
+    during(context, 'before the delivery', () => {
+      emit({ type: 'start', text: 'of another device' })
+      lockKit(root, kit)
+      emit({ type: 'answer', text: 'done' })
+    })
+    if (kit === SERVER_VERSION) assert.equal((await rooms.send(id, 'from the lobby')).ok, true)
+    else await assert.rejects(rooms.send(id, 'from the lobby'), { statusCode: 409, message: /is older than the server's/ })
+    assert.deepEqual(received.map(({ type }) => type), kit === SERVER_VERSION ? ['runStatus', 'send'] : ['runStatus'])
+  }
+})
+
+test('a message whose project is removed before its delivery is refused, and the project does not come back', async t => {
+  const { id, context, rooms, received, listed } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const before = listed().length
+  let closed
+  during(context, 'before the delivery', () => {
+    context.services.rights.forget = async () => {}
+    closed = rooms.close(id)
+  })
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: 'The room was closed.' })
+  await closed
+  assert.deepEqual([received.length, listed().length], [1, before])
+})
+
+test('a new message does not count on a read of the project that began while the turn before it worked', { timeout: 10000 }, async t => {
+  const { id, root, context, rooms, received, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const { projectAccess } = context.deps, read = Promise.withResolvers(), begun = Promise.withResolvers()
+  context.deps.projectAccess = async () => ({ invoke: () => { begun.resolve(); return read.promise } })
+  const opening = rooms.kit(id)
+  await begun.promise
+  context.deps.projectAccess = projectAccess
+  lockKit(root, '0.0.1')
+  emit({ type: 'answer', text: 'done' })
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /is older than the server's/ })
+  read.resolve(SERVER_VERSION)
+  assert.equal((await opening).state, 'older')
+  assert.equal(received.length, 1)
+})
+
+test('a message whose turn moved the project to an older GUSTA without the skill of the tool is refused with the state of the project', async t => {
+  const refused = { statusCode: 409, message: /GUSTA 0\.0\.1 is older than the server's/, data: { state: 'idle', status: '' } }
+  for (const frame of [{ type: 'send', text: 'two' }, IMAGE, 'hand-over']) {
+    const { id, root, context, rooms, received, listed, emit } = setup(t)
+    const older = () => {
+      lockKit(root, '0.0.1')
+      rmSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
+      emit({ type: 'answer', text: 'done' })
+    }
+    if (frame === 'hand-over') {
+      // The turn of another device begins and ends after the check of the hand-over.
+      await rooms.receive(id, { type: 'runStatus' })
+      during(context, 'after the check', () => { emit({ type: 'start', text: 'of another device' }); older() })
+      await assert.rejects(rooms.send(id, 'from the lobby'), refused)
+    } else {
+      await rooms.receive(id, { type: 'send', text: 'one' })
+      during(context, 'after the check', older)
+      await assert.rejects(rooms.receive(id, frame), refused)
+    }
+    assert.deepEqual([received.length, listed().at(-1).kit.state], [1, 'older'])
+  }
+})
+
+test('a message whose turn removed only the skill of the tool is refused with that reason', async t => {
+  const { id, root, context, rooms, received, listed, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  during(context, 'after the check', () => {
+    rmSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
+    emit({ type: 'answer', text: 'done' })
+  })
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /^GUSTA is not installed for claude in this project\./ })
+  assert.deepEqual([received.length, listed().at(-1).kit.state], [1, 'current'])
+})
+
+test('a message into a turn that works does not wait for a read of the project, and is checked anew when the turn ends', { timeout: 10000 }, async t => {
+  const { id, root, context, rooms, received, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const { projectAccess } = context.deps, read = Promise.withResolvers(), begun = Promise.withResolvers()
+  context.deps.projectAccess = async () => ({ invoke: () => { begun.resolve(); return read.promise } })
+  // Another device opens the room.
+  const opening = rooms.kit(id)
+  await begun.promise
+  context.deps.projectAccess = projectAccess
+  assert.equal((await rooms.receive(id, { type: 'send', text: 'two' })).state, 'working')
+  assert.equal(received.length, 2)
+  lockKit(root, '0.0.1')
+  during(context, 'before the delivery', () => emit({ type: 'answer', text: 'done' }))
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'three' }), { statusCode: 409, message: /is older than the server's/ })
+  assert.equal(received.length, 2)
+  read.resolve(SERVER_VERSION)
+  assert.equal((await opening).state, 'older')
+})
+
 test('a newer project is not held, and one whose lock cannot be read is not either', async t => {
   const newer = setup(t, { kit: '999.0.0' })
   assert.equal((await newer.rooms.receive(newer.id, { type: 'send', text: 'hi' })).state, 'working')
@@ -634,9 +797,9 @@ test('a start reads the GUSTA of every project, and one that was added later is 
   await again.receive(id, { type: 'send', text: 'hi' })
   lockKit(root, '0.0.2')
   assert.deepEqual(await handler({ params: { id } }), { requests: [] })
-  // The message waits for that read, although an engine is open and the state known before was current.
+  await settled('older')
+  // Once that read has told every client, a message into the turn that works is refused too.
   await assert.rejects(again.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /GUSTA 0\.0\.2 is older/ })
-  assert.equal(listed().at(-1).kit.state, 'older')
 })
 
 test('a message for a tool the project has no GUSTA for is refused, and an external session reads no tool of it', async t => {

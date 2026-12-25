@@ -447,6 +447,65 @@ test('push and plan of the legacy cfg are each added, changed or removed in a ne
   }
 })
 
+test('a workspace opened in the earlier format of the carried settings keeps its publish settings', async (t) => {
+  const { root, temporary } = await fixture(t, 0), name = 'spec/STATE.md'
+  const cfg = (...lines) => ['# STATE', '## cfg', '- level: mid', ...lines, ''].join('\n'), legacy = cfg('- push: trunk', '- plan: planning')
+  const commit = async (state) => { await writeFile(path.join(root, name), state); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '--allow-empty', '-m', 'state'); return git(root, 'rev-parse', 'HEAD') }
+  let count = 0
+  const open = async (start) => { const folder = path.join(temporary, 'earlier' + ++count); await git(root, 'worktree', 'add', '-q', '--detach', folder, start); return folder }
+  const file = async (folder) => path.join(await git(folder, 'rev-parse', '--absolute-git-dir'), 'gusta-settings.json')
+  const read = async (folder) => Promise.all(['land', 'push', 'plan', 'observe'].map((key) => readSetting({ root: folder }, key)))
+  const without = await commit(cfg()), start = await commit(legacy)
+  const earlier = async (text) => { const folder = await open(start); await writeFile(await file(folder), text); return folder }
+  const flagged = '{"values":{},"legacy":false}\n'
+  // The project's folder no longer has the cfg, and that is not committed.
+  await writeFile(path.join(root, name), cfg())
+
+  const talk = await earlier(flagged)
+  assert.deepEqual(await read(talk), ['?', false, '?', false])
+  assert.equal(await readFile(await file(talk), 'utf8'), flagged, 'a read does not write')
+
+  // Each rewrite of the file.
+  await vibeSettings({ root, set: ['observe=true'] })
+  await carrySettings(talk, root)
+  assert.deepEqual(await read(talk), ['?', false, '?', true])
+  assert.deepEqual(JSON.parse(await readFile(await file(talk), 'utf8')), { values: {
+    'cfg.push': { from: 'trunk', to: null }, 'cfg.plan': { from: 'planning', to: null }, observe: { from: null, to: 'true' } } })
+  for (const change of [{ set: ['observe=false'] }, { unset: ['observe'] }]) {
+    const folder = await earlier('{"values":{"observe":{"from":null,"to":"true"}},"legacy":false}\n')
+    assert.deepEqual(await read(folder), ['?', false, '?', true])
+    await vibeSettings({ root: folder, ...change })
+    assert.deepEqual(await read(folder), ['?', false, '?', false])
+    assert.doesNotMatch(await readFile(await file(folder), 'utf8'), /observe|legacy/)
+  }
+
+  // The project's folder still says what the workspace hides, or another branch: another key brings neither back.
+  for (const state of [legacy, cfg('- push: other', '- plan: drafts')]) {
+    await writeFile(path.join(root, name), state)
+    const folder = await earlier(flagged)
+    for (const observe of [true, false]) {
+      await vibeSettings({ root, set: [`observe=${observe}`] })
+      await carrySettings(folder, root)
+      assert.deepEqual(await read(folder), ['?', false, '?', observe])
+    }
+  }
+  await writeFile(path.join(root, name), cfg())
+  await vibeSettings({ root, set: ['observe=true'] })
+
+  // Entries stay, and a cfg that still counted goes on counting.
+  assert.deepEqual(await read(await earlier('{"values":{"observe":{"from":null,"to":"true"}},"legacy":true}\n')), ['trunk', true, 'planning', true])
+  assert.deepEqual(await read(await earlier('{"values":{"cfg.push":{"from":"trunk","to":"other"}},"legacy":false}\n')), ['other', true, '?', false])
+
+  // A session opened from it, also when the project's folder is on a commit from before the cfg.
+  const session = async (source) => { const folder = await open(start); await carrySessionSettings(folder, source); return read(folder) }
+  assert.deepEqual(await session(await earlier(flagged)), ['?', false, '?', false])
+  t.after(() => { delete process.env.GUSTA_SETTINGS_PROJECT })
+  process.env.GUSTA_SETTINGS_PROJECT = root
+  assert.deepEqual(await session(await earlier(flagged)), ['?', false, '?', true])
+  await git(root, 'checkout', '-q', '-f', '--detach', without)
+  assert.deepEqual(await session(await earlier(flagged)), ['?', false, '?', true])
+})
+
 test('settings handed over by the server stand for the file of the project user alone, and cannot be saved over', async t => {
   const { temporary } = await fixture(t, 0), before = { ...process.env }
   t.after(() => { for (const key of ['XDG_CONFIG_HOME', 'GUSTA_GLOBAL_SETTINGS']) before[key] === undefined ? delete process.env[key] : process.env[key] = before[key] })
@@ -474,6 +533,38 @@ test('a key held by the legacy cfg can be unset, and the others keep what the cf
   const { settings } = await vibeSettings({ root }), of = key => settings.find(entry => entry.key === key)
   assert.deepEqual(['land', 'push', 'plan'].map(key => [of(key).value, of(key).source]), [['?', 'default'], [true, 'file'], ['planning', 'file']])
   assert.equal(await readFile(state, 'utf8'), '# STATE\n## cfg\n- level: mid\n## docs\n- push: kept\n')
+})
+
+test('unsetting land, push or plan in a workspace changes that key alone, whatever the workspace took over', async t => {
+  const { root, temporary } = await fixture(t, 0), KEYS = ['land', 'push', 'plan']
+  const state = (...lines) => ['# STATE', '## cfg', '- level: mid', ...lines, '## docs', '- push: kept', ''].join('\n')
+  const write = async (folder, name, text) => { await mkdir(path.join(folder, 'spec'), { recursive: true }); await writeFile(path.join(folder, 'spec', name), text) }
+  const settings = (folder, lines) => write(folder, 'SETTINGS.md', ['# SETTINGS', ...lines, ''].join('\n'))
+  let count = 0
+  for (const [committed, saved, values, later] of [
+    [[], ['- push: false'], ['trunk', false, 'planning']],
+    [[], ['- land: side', '- push: false'], ['side', false, 'planning']],
+    [['- push: false', '- land: side'], [], ['trunk', true, 'planning']],
+    // The workspace lost the lines it took over other values for, so the cfg counts again.
+    [['- land: trunk', '- push: true'], ['- land: side', '- push: false'], ['trunk', true, 'planning'], []],
+  ]) {
+    await write(root, 'STATE.md', state('- push: trunk', '- plan: planning'))
+    await settings(root, committed)
+    await git(root, 'add', '-A'); await git(root, 'commit', '-q', '--allow-empty', '-m', 'settings')
+    await settings(root, saved)
+    for (const released of KEYS) {
+      const linked = path.join(temporary, 'release' + ++count), row = JSON.stringify({ committed, saved, later, released })
+      await git(root, 'worktree', 'add', '-q', '--detach', linked)
+      await carrySettings(linked, root)
+      if (later) await settings(linked, later)
+      const read = () => Promise.all(KEYS.map(key => readSetting({ root: linked }, key)))
+      assert.deepEqual(await read(), values, row)
+      const { changed } = await vibeSettings({ root: linked, unset: [released] })
+      assert.deepEqual(await read(), values.map((value, index) => KEYS[index] === released ? SETTINGS[released].default : value), row)
+      assert.deepEqual(changed, [released], row)
+      assert.equal(await readFile(path.join(linked, 'spec/STATE.md'), 'utf8'), state(), row)
+    }
+  }
 })
 
 test('every key has a group, and the keys that widen or publish say so in both languages', () => {
