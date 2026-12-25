@@ -370,10 +370,11 @@ gusta-kind: report
 - review T409 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T406 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T407 (unit 4): approved by codex/gpt-6.1-terra@max, 2 findings
-- time: 32m — implementation 14m/4 (model 14m, task checks 0m), gate 0m, CI 0m, host 18m; slowest T406 5m; input 5.6M tokens, cache read 91%
+- shared integration: landed (d59a3454d33686f57715295e4c6aae86deaad42c); full verification is not repeated automatically.
+- time: 38m — implementation 14m/4 (model 14m, task checks 0m), gate 0m, CI 0m, host 24m; slowest T406 5m; input 5.6M tokens, cache read 91%
 - task checks: 4 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-progdash-e53c859b at 1bf2eba353058324892e4b1dd2ab98974cc39979
+- session branch on origin: gusta-session-start-progdash-e53c859b at d59a3454d33686f57715295e4c6aae86deaad42c
