@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r29 | One always-on server commands every project and administers itself from the owner's phone.
+> r30 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -192,7 +192,11 @@ gusta-first: [1, 2, 5]
   - The administrator's work for an allowed rights request →=HYPER-18 runs in the lobby conversation used last and waits until that one is free.
 - HYPER-25 [o] Every conversation of the lobby and of a room is kept for good and whole.
   - Nothing removes or shortens one by itself: no number of conversations, no number of turns, no length and no age. Only the owner's `/clear` command empties a conversation.
-  - Kept are the owner's messages and the answers, each in full. A turn that failed, was stopped or was cut →=HYPER-9 keeps the owner's message and how it ended.
+  - Kept are the owner's messages and the answers, each in full. A turn that failed, was stopped or was cut →=HYPER-9 keeps the owner's messages, the answer text written until then and how it ended.
+    - That text is shown where it was written, with how the turn ended below it. ← an answer the owner was reading does not vanish with a Stop
+    - It is kept only after the check for secrets that a finished answer passes. Text that fails the check is not kept.
+    - A cut turn keeps the text the server still holds, which may end earlier than what the owner saw.
+    - An ended turn saved by an earlier version shows the owner's message and how it ended.
   - A photo is kept as its label in the message, not as a picture. The results of local commands stay out →=ARCH-12.
   - Conversations saved by an earlier version are taken over as they are. What that version had already cut cannot be brought back.
   - Taking them over leaves the earlier version's file unchanged. ← a server that returns to the previous version still finds its history →=ARCH-19
@@ -504,6 +508,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r30 261225 HYPER-25✎ A failed, stopped or cut turn keeps the owner's message and how it ended → also the answer text written until then.
 - r29 261225 HYPER-47✎ An external session's typed text over the reload: unstated → never kept on the device, the reload waits. A server that names no build: unstated → another build.
 - r28 261225 HYPER-15✎ HYPER-27✎ HYPER-43✎ HYPER-47+ Photographs at the top of the lobby and in an empty conversation → none there. A room's new conversation inside the menu sheet → a button in the header. Added: a client of another build reloads itself, the first page is never stored, a conversation opens on its newest turns and a failed read is tried again.
 - r27 261225 HYPER-46✎ The conversation's folder checked once per session → before every turn and approved proposal. A waiting message began the next turn unchecked → checked first, and kept with the reason when refused.
