@@ -327,24 +327,27 @@ it.each([
   vi.stubGlobal('isSecureContext', secure);
   await app.open();
   const toggle = app.button('Voice mode') as HTMLButtonElement;
-  expect(toggle.disabled).toBe(true);
-  expect(middle().textContent).toBe(reason);
+  expect(toggle.getAttribute('aria-disabled')).toBe('true');
+  expect(middle().classList.contains('sr-only')).toBe(true);
   expect(document.getElementById(toggle.getAttribute('aria-describedby')!)!.textContent).toBe(reason);
   await app.click('Voice mode');
+  // The press tells the reason and starts nothing.
+  expect([middle().textContent, middle().classList.contains('sr-only')]).toEqual([reason, false]);
   expect(fake.sessions).toEqual([]);
 });
 
-it('keeps one mic icon beside the photo icon and says what it does in one line between the tools', async () => {
+it('keeps one mic icon beside Send and says what it does in one line above the field', async () => {
   const fake = await open();
   const toggle = app!.button('Voice mode')!;
   expect(toggle.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(toggle.textContent).toBe('');
   expect(toggle.getAttribute('aria-describedby')).toBeNull();
   const shows = (text: string, element: 'status' | 'button' | 'alert') => {
-    expect(tools()).toEqual(['Attach photos', 'Voice mode', 'Stop', 'Send']);
+    expect(tools()).toEqual(['Attach photos', 'Voice mode', 'Send']);
     expect(app!.button('Voice mode')).toBe(toggle);
-    // The reason Stop is dimmed takes the line only while voice says nothing in it.
-    expect(middle().children).toHaveLength(text ? 1 : 2);
+    expect(middle().children).toHaveLength(1);
+    // It takes room only while it says something.
+    expect(middle().classList.contains('sr-only')).toBe(!text);
     const line = middle().firstElementChild!;
     expect(line.textContent).toBe(text);
     expect(line.getAttribute('role') ?? line.tagName.toLowerCase()).toBe(element);

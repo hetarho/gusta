@@ -1,5 +1,5 @@
 // The browser's speech service behind two ports. Only text crosses them: no audio reaches the app.
-import { parseText, plainText } from '../../chat/format';
+import { listLines, parseText, plainText } from '../../chat/format';
 import { t, type Language } from '../../i18n/strings';
 
 export type RecognizerEvents = {
@@ -87,7 +87,7 @@ export function spokenParts(text: string, lang: Language): string[] {
   return parseText(text).flatMap((block) => {
     if (block.kind === 'code') return t(lang, 'codeSkipped');
     if (block.kind === 'table') return t(lang, 'tableSkipped');
-    return block.kind === 'list' ? block.items.map((item) => plainText(item.text)) : plainText(block.text);
+    return block.kind === 'list' ? listLines(block) : plainText(block.text);
   });
 }
 

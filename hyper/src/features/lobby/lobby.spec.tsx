@@ -53,7 +53,9 @@ async function mount({ language = 'en', instance, external, server }: {
   await act(async () => root.render(<App store={store} />));
 
   const header = () => host.querySelector('.conversation-heading')!;
-  const button = () => host.querySelector<HTMLButtonElement>('.conversation-heading button[aria-label="New conversation"]');
+  // After the tabs, or in the header of an older server, which has none.
+  const button = () => host.querySelector<HTMLButtonElement>(
+    '.tab-new button[aria-label="New conversation"], .conversation-heading button[aria-label="New conversation"]');
   const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
   const press = (target: HTMLElement) => act(async () => target.click());
   let id = 0;
@@ -90,12 +92,17 @@ async function open(options: Parameters<typeof mount>[0] = {}) {
   return app;
 }
 
-it('has the button at the end of the lobby header in every state and none in accounts, settings and owner screens', async () => {
-  await open();
+it.each([
+  ['right after the tabs', true],
+  ['at the end of the header of a server without tabs', false],
+])('has the button %s in every state and none in accounts, settings and owner screens', async (_name, tabs) => {
+  const server = conversationServer([lobbyStream]);
+  server.add(lobbyStream, [['Earlier', 'Answer']]);
+  await open(tabs ? { server } : {});
   const inPlace = () => {
-    const buttons = app!.header().querySelectorAll('button');
-    expect(buttons[buttons.length - 1]).toBe(app!.button());
-    expect(app!.button()!.classList.contains('ml-auto')).toBe(true);
+    expect(app!.host.querySelectorAll('[aria-label="New conversation"]')).toHaveLength(1);
+    if (tabs) expect(app!.host.querySelector('.tab-window')!.nextElementSibling!.firstElementChild).toBe(app!.button());
+    else expect([...app!.header().querySelectorAll('button')].at(-1)).toBe(app!.button());
   };
   inPlace();
   await app!.frame({ type: 'start', text: 'work' });
@@ -214,7 +221,10 @@ it('shows the Chat view of a room from its other views, also when the room was o
   for (const from of ['Progress', 'Previews', 'Progress']) {
     await app!.press(tab(from));
     expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
-    await app!.press(app!.button()!);
+    // There the plus is in the room's menu.
+    expect(app!.button()).toBeNull();
+    await app!.press(app!.header().querySelector<HTMLButtonElement>('[aria-label^="Room menu"]')!);
+    await app!.press(app!.dialog()!.querySelector<HTMLButtonElement>('.menu-row')!);
     expect(tab('Chat').getAttribute('aria-pressed')).toBe('true');
     expect(app!.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('New conversation');
   }

@@ -25,15 +25,17 @@ function dayOf(lang: Language, date: string) {
   return year ? dayLabel(lang, `20${year}-${month}-${day}T00:00`, new Date()) : date;
 }
 
-function Entry({ lang, entry, online, confirm, quote }: {
-  lang: Language; entry: InboxEntry; online: boolean; confirm: () => void; quote: () => void;
+function Entry({ lang, entry, filtered, online, confirm, quote }: {
+  lang: Language; entry: InboxEntry;
+  /** The chosen filter already says the kind. */
+  filtered: boolean; online: boolean; confirm: () => void; quote: () => void;
 }) {
   const [whole, setWhole] = useState(false);
   const { kind, refs, date, text } = entry;
   return (
     <li className="inbox-row" data-kind={kind}>
       <p className="inbox-meta">
-        <span className="inbox-kind">{t(lang, filterNames[kind])}</span>
+        <span className={filtered ? 'inbox-kind sr-only' : 'inbox-kind'}>{t(lang, filterNames[kind])}</span>
         <span>{[refs.join(' '), dayOf(lang, date)].filter(Boolean).join(' · ')}</span>
       </p>
       <button type="button" className="inbox-text" aria-expanded={whole} onClick={() => setWhole(!whole)}>
@@ -147,7 +149,7 @@ export function Inbox({ lang, project, connection, actions, unsaved, kind, quote
         {rows.length > 0 && (
           <ul>
             {rows.map((entry) => (
-              <Entry key={entry.id} lang={lang} entry={entry} online={online} confirm={() => hold([...held, entry])}
+              <Entry key={entry.id} lang={lang} entry={entry} filtered={filter !== 'all'} online={online} confirm={() => hold([...held, entry])}
                 quote={() => quote(entry.text)} />
             ))}
           </ul>

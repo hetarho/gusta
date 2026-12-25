@@ -144,7 +144,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   const line = app.host.querySelector('.conversation-heading p')!;
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
-  for (const name of ['Start Yammy', 'Room menu', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
+  for (const name of ['Start Yammy', 'Room menu', 'Approve', 'Decline', 'The first', 'Attach photos', 'Send',
     'Chat', 'Previews', 'Progress']) expect(buttons(), name).toContain(name);
   expect(app.host.querySelector('textarea')).not.toBeNull();
   expect(app.host.querySelector('input[type="file"]')).not.toBeNull();

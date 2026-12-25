@@ -66,11 +66,6 @@ export function RightsCard({ lang, request, online, answer, className = '' }: {
       <p className="approval-preview">{reason}</p>
       {state === 'waiting' && !answer ? <p role="status">{t(lang, 'rightsTrustedDevice')}</p> : state === 'waiting' ? (
         <>
-          <label className="block">
-            {t(lang, 'refuseWords')}
-            <textarea className="block w-full" rows={2} maxLength={WORDS_LENGTH} disabled={disabled} value={words}
-              onChange={({ target }) => setWords(target.value)} />
-          </label>
           {error !== null && <p className="error" role="alert">{error}</p>}
           <div className="chat-actions">
             <PendingButton lang={lang} pending={sent === 'once'} type="button" className="primary" disabled={disabled} onClick={() => void send('once')}>
@@ -79,6 +74,12 @@ export function RightsCard({ lang, request, online, answer, className = '' }: {
             <PendingButton lang={lang} pending={sent === 'always'} type="button" disabled={disabled} onClick={() => void send('always')}>{t(lang, 'allowAlways')}</PendingButton>
             <PendingButton lang={lang} pending={sent === 'refuse'} type="button" disabled={disabled} onClick={() => void send('refuse')}>{t(lang, 'refuse')}</PendingButton>
           </div>
+          {/* Few refusals need words: the field opens on a press and does not stand before the answer. */}
+          <details className="refuse-words">
+            <summary>{t(lang, 'refuseWords')}</summary>
+            <textarea className="block w-full" rows={2} maxLength={WORDS_LENGTH} disabled={disabled} value={words}
+              aria-label={t(lang, 'refuseWords')} onChange={({ target }) => setWords(target.value)} />
+          </details>
         </>
       ) : (
         <>

@@ -1,10 +1,12 @@
-// What a room says about its project's GUSTA in the place of the input box (HYPER-46): the card of a held room with its
-// one button, what an install or update changed, or that the server is behind.
+// What a room says about its project's GUSTA (HYPER-46): in the place of the input box the card of a held room with its
+// one button or what an install or update changed, and as a resting warning that the server is behind.
 import { useId } from 'react';
 import type { HeldKit, KitChange, KitState } from '../../api/kit';
 import { ProgressBar } from '../../app/ProgressBar';
 import { fill, t, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
+import { WarningIcon } from '../../chat/icons';
+import { Toast } from '../../chat/Toast';
 
 /** Why a held room starts nothing: on the card, on the Yammy button and in the room's menu. */
 export const kitReason = (lang: Language, { state, installed, server }: HeldKit) =>
@@ -35,8 +37,8 @@ export function KitCard({ lang, kit, change, result, starting, refusal, working,
     const step = t(lang, held.state === 'missing' ? 'kitInstalling' : 'kitUpdating');
     const failure = running ? undefined : refusal ?? (change?.state === 'failed' ? change.error || true : undefined);
     return (
-      <section className={CARD} aria-label="GUSTA">
-        <p><strong>{kitReason(lang, held)}</strong></p>
+      <section className={`${CARD} caution-card`} aria-label="GUSTA">
+        <p className="caution-title"><WarningIcon /><strong>{kitReason(lang, held)}</strong></p>
         {external ? <p>{t(lang, 'kitExternal')}</p> : (
           <>
             {running && (
@@ -78,6 +80,6 @@ export function KitCard({ lang, kit, change, result, starting, refusal, working,
     );
   }
   return kit?.state === 'newer'
-    ? <p className="mx-3 mb-2 text-small text-muted" role="status">{fill(t(lang, 'kitBehind'), { ...kit })}</p>
+    ? <Toast lang={lang} tone="caution" closable resting>{fill(t(lang, 'kitBehind'), { ...kit })}</Toast>
     : null;
 }

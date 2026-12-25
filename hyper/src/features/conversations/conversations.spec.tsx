@@ -110,10 +110,16 @@ it.each(places)('shows every open conversation of %s with its title and its stat
   const marks = [...app.host.querySelectorAll<HTMLElement>('.tab-mark')];
   expect(marks.map(({ dataset }) => dataset.state)).toEqual(['working', 'question', 'stopped', 'unread']);
   expect(marks.every((mark) => mark.getAttribute('aria-hidden') === 'true')).toBe(true);
-  // One line, right under the header or the views of the room.
-  const line = app.host.querySelector('.tab-fold')!;
-  expect(line.previousElementSibling!.className).toBe(view.id ? 'room-tabs' : 'conversation-heading');
+  // The marks and the still drawing of the others have one place, so that no title moves when work starts or ends.
+  expect(app.tabs().every((tab) => tab.firstElementChild!.className === 'tab-slot' && tab.firstElementChild!.childElementCount === 1)).toBe(true);
+  // One line, right under the header, which has the views of the room.
+  const line = app.host.querySelector('.tab-strip')!;
+  expect(line.previousElementSibling!.className).toBe('conversation-heading');
+  expect(Boolean(line.previousElementSibling!.querySelector('.room-tabs'))).toBe(Boolean(view.id));
   expect(line.querySelector('[role="tablist"]')!.getAttribute('aria-label')).toBe('Open conversations');
+  // After the tabs the plus, and at the end the past conversations.
+  expect([...line.querySelectorAll('.tab-new button, .tab-end button')].map((button) => button.getAttribute('aria-label')))
+    .toEqual(['New conversation', 'Past conversations']);
   // A result is read once its conversation is shown.
   await app.press(app.tab('Reads'));
   expect(app.tab('Reads').textContent).toBe('Reads');
@@ -223,7 +229,7 @@ it.each(places)('keeps the tab line of %s with the new tab selected while the te
   for (let press = 0; press < 2; press++) {
     app.draft().focus();
     await app.press(app.control('New conversation'));
-    const line = app.host.querySelector('.tab-fold')!;
+    const line = app.host.querySelector('.tab-strip')!;
     expect(line.querySelector('[role="tab"][aria-selected="true"] .tab-title')!.textContent).toBe('New conversation');
   }
 });
@@ -305,6 +311,7 @@ it('brings the shown tab into view inside the line', async () => {
   const isTab = (element: HTMLElement) => element.classList.contains('conversation-tab');
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(WIDTH);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH * 1.5);
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(WIDTH * 3);
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
     return isTab(this) ? [...this.parentElement!.children].indexOf(this) * WIDTH : 0;
   });
@@ -314,10 +321,15 @@ it('brings the shown tab into view inside the line', async () => {
   await app.open({ stream: lobbyStream });
   const line = () => app.host.querySelector('.conversation-tabs')!;
   expect(line().scrollLeft).toBe(150);
+  // The stylesheet draws the tabs under the edge where the line goes on.
+  const ends = () => ['data-before', 'data-after'].map((end) => line().parentElement!.hasAttribute(end));
+  expect(ends()).toEqual([true, false]);
   await app.press(app.tab('First'));
   expect(line().scrollLeft).toBe(0);
   await app.press(app.tab('Second'));
-  expect(line().scrollLeft).toBe(50);
+  // Beside a tab in the middle its neighbours stay in sight a little.
+  expect(line().scrollLeft).toBe(74);
+  expect(ends()).toEqual([true, true]);
 });
 
 it('draws one line that scrolls, stays in sight, turns while it works and differs by shape and colour', () => {
@@ -328,11 +340,14 @@ it('draws one line that scrolls, stays in sight, turns while it works and differ
     return theme.slice(at, theme.indexOf('}', at));
   };
   expect(rule('.conversation-tabs')).toMatch(/flex-nowrap .*overflow-x-auto/);
-  expect(rule('.conversation-tab')).toContain('shrink-0');
-  // The base rule gives every button the height of --size-target, 36 CSS px.
+  // A tab gives way down to its least width, and then the line scrolls.
+  expect(rule('.conversation-tab')).toMatch(/ shrink [^]*width: var\(--tab-width\);\s*min-width: var\(--tab-least\);\s*border-radius: var\(--radius-tab\) var\(--radius-tab\) 0 0;/);
   expect(rule('.conversation-tab button')).toContain('min-width: var(--size-target)');
+  // A tab is 36 px high and is pressed with the 8 px of the strip above it: together a finger's 44.
+  expect(theme).toMatch(/--tab-height: 2\.25rem;\s*--tab-air: 0\.5rem;/);
+  expect(rule('.conversation-tab button::before')).toContain('top: calc(0px - var(--tab-air))');
   // Neither the tab line nor the Yammy line gives way to the focus, the pointer or the keyboard.
-  const lines = /\.(?:tab-fold|conversation-tabs|yammy-fold|yammy-line)(?![\w-])/;
+  const lines = /\.(?:tab-strip|tab-line|tab-window|conversation-tabs|foot-line|yammy-line)(?![\w-])/;
   const rules = theme.replace(/\/\*[^]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g)!.filter((found) => lines.test(found.split('{')[0]));
   expect(rules.length).toBeGreaterThan(0);
   for (const found of rules) {

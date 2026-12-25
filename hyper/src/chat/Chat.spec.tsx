@@ -77,6 +77,8 @@ async function openNotices() {
   return noticePanel()!;
 }
 
+const openStatus = (host: HTMLElement) => act(async () => host.querySelector<HTMLButtonElement>('.status-open')!.click());
+
 it('renders history, streamed text, a plan, approval choices and a fatal error', async () => {
   await renderApp(async ({ host, store, frame, post }) => {
     await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
@@ -86,7 +88,8 @@ it('renders history, streamed text, a plan, approval choices and a fatal error',
     await frame({ type: 'plan', snapshot: { plan: { steps: ['Verify scope'], completed: 0 } } });
     expect(host.textContent).toContain('Earlier message');
     expect(host.textContent).toContain('Live response');
-    expect(host.textContent).toContain('Verify scope');
+    await openStatus(host);
+    expect(document.body.querySelector('[role="dialog"]')!.textContent).toContain('Verify scope');
     await frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Reply to question\nOption A' } });
     const preview = host.querySelector('.approval-preview')!;
     expect(preview.textContent).toBe('Reply to question\nOption A');
@@ -242,7 +245,7 @@ it('interrupts active room and lobby turns', async () => {
       });
       const heading = [...host.querySelectorAll('h1')].find(({ textContent }) =>
         textContent === ('id' in view ? project.name : 'Lobby'))!;
-      const stop = heading.closest('.conversation')!.querySelector<HTMLButtonElement>('.composer [aria-label="Stop"]')!;
+      const stop = heading.closest('.conversation')!.querySelector<HTMLButtonElement>('.status-pill [aria-label="Stop"]')!;
       await act(async () => stop.click());
     }
     expect(post.mock.calls).toEqual([
@@ -332,7 +335,7 @@ it('opens a notice report inside its room and formats the response as read-only 
     await act(async () => panelButton('Report').click());
     expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
     expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Progress');
-    expect(host.querySelector('article h3')?.textContent).toBe('Findings');
+    expect(host.querySelector('article h4')?.textContent).toBe('Findings');
     expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
     expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
     expect(host.querySelector('article.message script')).toBeNull();
@@ -360,7 +363,10 @@ it('shows the plan count over a named bar and marks finished, current and later 
     await frame({ type: 'start', text: 'Proceed' });
     const steps = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
     await frame({ type: 'plan', snapshot: { plan: { steps, completed: 3 } } });
-    const card = () => host.querySelector('.chat-scroll [aria-label="Plan"]')!;
+    await openStatus(host);
+    // The steps are in the sheet, outside the scrolling conversation.
+    expect(host.querySelector('.chat-scroll [aria-label="Plan"]')).toBeNull();
+    const card = () => document.body.querySelector('[role="dialog"] [aria-label="Plan"]')!;
     const bar = () => card().querySelector('[role="progressbar"]');
     const values = () => ['aria-label', 'aria-valuenow', 'aria-valuemax'].map((name) => bar()?.getAttribute(name));
     expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan3/7');
@@ -398,11 +404,12 @@ it('shows turn activity and timing during a quiet tool call', async () => {
     } finally {
       clock.mockRestore();
     }
-    const activity = host.querySelector('.chat-scroll [role="status"]');
+    expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
+    const activity = host.querySelector('.status-pill [role="status"]');
     expect(activity?.textContent).toBe('Reading files');
     expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12s.*Time since last output 4s/);
     await frame({ type: 'answer', text: 'Finished' });
-    expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
+    expect(host.querySelector('.status-pill')).toBeNull();
   });
 });
 
@@ -515,7 +522,7 @@ it('says that a dev page is view only and disables every control that reaches a 
     await view.frame({ type: 'start', text: 'Request' }, 'lobby');
     const lobby = [...view.host.querySelectorAll('h1')].find(({ textContent }) => textContent === 'Lobby')!.closest('.conversation')!;
     expect(lobby.querySelector('.conversation-heading')!.textContent).toContain('GUSTA 1.2.0');
-    expect(lobby.querySelector('.composer [aria-label="Stop"]')!.matches(':disabled')).toBe(true);
+    expect(lobby.querySelector('.status-pill [aria-label="Stop"]')!.matches(':disabled')).toBe(true);
     expect(noticeLine()!.matches(':disabled')).toBe(false);
     await openNotices();
     expect(panelButton('Open room').matches(':disabled')).toBe(false);
@@ -532,36 +539,36 @@ it('says that a dev page is view only and disables every control that reaches a 
 const tools = (host: HTMLElement) => [...host.querySelectorAll('.composer .tool-row button')].map((element) => element.getAttribute('aria-label'));
 
 it('keeps the photo icon and the send button of the one input box in place in every state', async () => {
-  // With speech recognition the middle line is free for the reason Stop is dimmed.
   const app = await mount({ speech: { recognizer: { listen: () => () => {} }, speaker: { speak: () => () => {} } } });
   try {
     await app.open();
     const box = app.host.querySelector('.composer')!;
-    expect([...box.children].map(({ tagName, className }) => className || tagName)).toEqual(['TEXTAREA', 'tool-row']);
+    expect([...box.children].map(({ tagName, className }) => className || tagName)).toEqual(['tool-status sr-only', 'tool-row']);
     const field = box.querySelector('textarea')!;
     expect(box.querySelector('label')).toBeNull();
     expect([field.rows, field.placeholder, field.getAttribute('aria-label')]).toEqual([1, 'Message', 'Message']);
-    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(4);
+    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(3);
+    // One line: the photo, the text, the microphone and Send.
+    expect([...box.querySelectorAll('.tool-row > :not(input)')].map(({ tagName }) => tagName)).toEqual(['BUTTON', 'TEXTAREA', 'BUTTON', 'BUTTON']);
     expect(app.host.querySelector('.voice-bar')).toBeNull();
 
-    const row = ['Attach photos', 'Voice mode', 'Stop', 'Send'];
-    const stop = app.button('Stop')!;
+    const row = ['Attach photos', 'Voice mode', 'Send'];
     const send = app.button('Send')!;
-    const reason = () => document.getElementById(stop.getAttribute('aria-describedby') ?? '')?.textContent;
     expect(tools(app.host)).toEqual(row);
-    expect([stop.disabled, send.disabled]).toEqual([true, true]);
-    expect(reason()).toBe('No response to stop');
-    expect(box.querySelector('.tool-status')!.textContent).toBe('No response to stop');
+    expect(send.disabled).toBe(true);
+    // Stop is where the work is told, for as long as there is work.
+    expect(app.button('Stop')).toBeUndefined();
     await app.type('#draft', 'Hello');
     expect(tools(app.host)).toEqual(row);
-    expect([stop.disabled, send.disabled]).toEqual([true, false]);
+    expect(send.disabled).toBe(false);
     await app.frame({ type: 'start', text: 'Hello' });
     expect(tools(app.host)).toEqual(row);
-    expect([app.button('Stop'), app.button('Send')]).toEqual([stop, send]);
+    expect(app.button('Send')).toBe(send);
     // This server does not keep a message waiting, so send waits for the answer.
-    expect([stop.disabled, send.disabled]).toEqual([false, true]);
-    expect(reason()).toBeUndefined();
-    expect(box.querySelector('.tool-status')!.textContent).toBe('');
+    expect([app.button('Stop')!.disabled, send.disabled]).toEqual([false, true]);
+    expect(app.button('Stop')!.closest('.status-pill')).not.toBeNull();
+    await app.frame({ type: 'answer', text: 'Done' });
+    expect(app.button('Stop')).toBeUndefined();
   } finally {
     await app.unmount();
   }
@@ -782,7 +789,7 @@ it('draws the run band above an input box that stays usable while the run works'
     await app.frame({ type: 'ready', waiting: true });
     await app.frame({ type: 'run', state: 'working', status: { step: 'Compare options' } });
     const input = app.host.querySelector('.chat-input')!;
-    expect([...input.children].map(({ className }) => className)).toEqual(['run-band', 'composer']);
+    expect([...input.children].map(({ className }) => className)).toEqual(['foot-line', 'composer']);
     const band = input.querySelector('.run-band')!;
     expect([...band.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Stop']);
     expect(app.host.querySelector('textarea')!.disabled).toBe(false);
@@ -820,13 +827,13 @@ it.each([
   }
 });
 
-const stopButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.composer [aria-label="Stop"]')!;
-const workingLine = (host: HTMLElement) => host.querySelector('.chat-scroll .chat-card [role="status"]')?.textContent;
+const stopButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.status-pill [aria-label="Stop"]')!;
+const workingLine = (host: HTMLElement) => host.querySelector('.status-pill [role="status"]')?.textContent;
 
 it.each([['en', 'Stop', 'Working', 'Stopping'], ['ko', '중지', '작업 중', '중지하는 중']])(
   'shows a pressed Stop in the working line until the turn ends (%s)', async (language, stop, working, stopping) => {
     const app = await mount({ language });
-    const button = () => app.host.querySelector<HTMLButtonElement>(`.composer [aria-label="${stop}"]`)!;
+    const button = () => app.host.querySelector<HTMLButtonElement>(`.status-pill [aria-label="${stop}"]`)!;
     try {
       await app.open();
       await app.frame({ type: 'ready', waiting: true });
@@ -871,7 +878,7 @@ const band = (host: HTMLElement) => {
   const element = host.querySelector('.run-band');
   return element && {
     title: element.querySelector('strong')!.textContent,
-    disabled: element.querySelector<HTMLButtonElement>('button.primary')!.disabled,
+    disabled: element.querySelector<HTMLButtonElement>('.stop-button')!.disabled,
     reason: element.querySelector('[role="alert"]')?.textContent,
   };
 };
@@ -988,8 +995,8 @@ it('leaves no press in progress after a lost connection', async () => {
   try {
     await waitingMessages(app);
     await app.frame({ type: 'run', state: 'working', status: {} });
-    await app.click('Stop');
-    await act(async () => app.host.querySelector<HTMLButtonElement>('.run-band button.primary')!.click());
+    await act(async () => stopButton(app.host).click());
+    await act(async () => app.host.querySelector<HTMLButtonElement>('.run-band .stop-button')!.click());
     await act(async () => withdrawButtons(app.host)[0].click());
     await app.connect('lost');
     await app.connect('online');
@@ -1190,7 +1197,7 @@ it.each([['en', 'This conversation may be behind. Trying again…'], ['ko', '이
       [path]: { conversation: record, turns: [{ id: 't1', request: 'Q1', answer: 'A1' }], next: null, at: 1, standing: [], frames: [] },
     };
     const app = await mount({ answers, language });
-    const lines = () => [...app.host.querySelectorAll('.chat-scroll [role="status"]')].filter(({ textContent }) => textContent === line);
+    const lines = () => [...app.host.querySelectorAll('.toasts [role="status"]')].filter(({ textContent }) => textContent === line);
     try {
       await app.open({ stream: 'lobby' });
       expect(app.host.querySelector('.chat-scroll')!.textContent).toContain('A1');
@@ -1220,6 +1227,8 @@ it('keeps a waiting publish card at the end and moves it to where its end is tol
     await app.open(roomView);
     const list = () => [...app.host.querySelectorAll('.message-list > *')]
       .map((line) => line.matches('.publish-card') ? 'card' : line.textContent);
+    // A conversation where a card waits is not an empty one.
+    expect(app.host.querySelector('.empty-talk')).toBeNull();
     const end = 'Publish request p1 (8b10c2e4d5f6): not now';
     await app.frame({ type: 'history', messages: [{ who: 'user', text: 'Before' }] });
     // A line in the form of an end leaves a request that waits where it is.
@@ -1236,6 +1245,226 @@ it('keeps a waiting publish card at the end and moves it to where its end is tol
     expect(list().slice(0, 3)).toEqual(['Before', 'card', 'After']);
     expect(app.host.querySelectorAll('.publish-card')).toHaveLength(1);
   } finally {
+    await app.unmount();
+  }
+});
+
+it('invites into an empty conversation until something is said', async () => {
+  const app = await mount();
+  try {
+    await app.open(roomView);
+    const invitation = () => app.host.querySelector('.empty-talk')?.textContent;
+    expect(invitation()).toContain('Start with one sentence');
+    await app.frame({ type: 'start', text: 'Proceed' }, roomView.stream);
+    expect(invitation()).toBeUndefined();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('names the current step in the status and takes the status away with the turn', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'start', text: 'Proceed' });
+    expect(host.querySelector('.status-step')).toBeNull();
+    await frame({ type: 'plan', snapshot: { plan: { steps: ['One', 'Two'], completed: 1 } } });
+    expect(host.querySelector('.status-step')!.textContent).toBe('Two');
+    expect(host.querySelector('.plan-count')!.textContent).toBe('1/2');
+    // It stands outside the list, with a spinner of its own.
+    expect(host.querySelector('.chat-scroll .status-spinner')).toBeNull();
+    expect(host.querySelector('.status-pill .status-spinner')).not.toBeNull();
+    await frame({ type: 'answer', text: 'Done' });
+    expect(host.querySelector('.status-pill')).toBeNull();
+  });
+});
+
+/** A list of `height` CSS px in a screen of 600, whose last answer begins at `from` and is `tall` high. */
+function lay(host: HTMLElement, height: number, answer?: { from: number; tall: number }) {
+  const list = host.querySelector<HTMLElement>('.chat-scroll')!;
+  let top = 0;
+  Object.defineProperties(list, {
+    scrollHeight: { configurable: true, value: height }, clientHeight: { configurable: true, value: 600 },
+    // As a browser: no further than the end.
+    scrollTop: { configurable: true, get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, height - 600)); } },
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return answer && this.matches('.message') ? answer.tall : 0;
+  });
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return { top: this.matches('.message') && answer ? answer.from - top : 0 } as DOMRect;
+  });
+  const scroll = (to: number) => act(async () => {
+    list.scrollTop = to;
+    list.dispatchEvent(new Event('scroll'));
+  });
+  return { list, scroll };
+}
+
+it('shows a last answer longer than the screen from its first line, and its end on a press', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'history', messages: [{ who: 'user', text: 'Why?' }] });
+    const { list, scroll } = lay(app.host, 2000, { from: 500, tall: 1400 });
+    await app.frame({ type: 'answer', text: 'A long answer' });
+    expect(list.scrollTop).toBe(500);
+    // What the client scrolled to by itself is no way of the finger.
+    await scroll(500);
+    await app.frame({ type: 'notice', text: 'Later' });
+    expect(app.button('Go to the end')).toBeDefined();
+    await app.click('Go to the end');
+    expect(list.scrollTop).toBe(1400);
+    expect(app.button('Go to the end')).toBeUndefined();
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
+it('follows an answer at its end while it is written past the screen, and stays there when it is finished', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'start', text: 'Why?' });
+    const { scroll } = lay(app.host, 900, { from: 500, tall: 400 });
+    const list = () => app.host.querySelector<HTMLElement>('.chat-scroll')!;
+    /** The answer is `tall` now. The list keeps its place. */
+    const grow = (tall: number) => {
+      const top = list().scrollTop;
+      vi.restoreAllMocks();
+      lay(app.host, 500 + tall, { from: 500, tall });
+      list().scrollTop = top;
+    };
+    await app.frame({ type: 'progress', text: 'It begins' });
+    expect(list().scrollTop).toBe(300);
+    for (const tall of [800, 1400]) {
+      grow(tall);
+      await app.frame({ type: 'progress', text: `It goes on to ${tall}` });
+      expect(list().scrollTop).toBe(tall - 100);
+    }
+    // Further up nothing is followed. Back at the end it is again.
+    await scroll(700);
+    grow(1500);
+    await app.frame({ type: 'progress', text: 'It goes on below' });
+    expect(list().scrollTop).toBe(700);
+    await scroll(1400);
+    grow(1600);
+    await app.frame({ type: 'answer', text: 'The whole answer' });
+    expect(list().scrollTop).toBe(1500);
+    // The next answer that comes at once is read from its first line.
+    await app.frame({ type: 'start', text: 'And then?' });
+    await app.frame({ type: 'answer', text: 'Another long answer' });
+    expect(list().scrollTop).toBe(500);
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
+it('shows an answer that is already longer than the screen on entry from its first line while it goes on', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'start', text: 'Why?' });
+    const { list } = lay(app.host, 2000, { from: 500, tall: 1400 });
+    await app.frame({ type: 'progress', text: 'Long already' });
+    expect(list.scrollTop).toBe(500);
+    await app.frame({ type: 'progress', text: 'Long already, and longer' });
+    expect(list.scrollTop).toBe(500);
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
+it('keeps the end of an answer in view when the keyboard opens and while the owner types', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    const list = app.host.querySelector<HTMLElement>('.chat-scroll')!;
+    let top = 0, screen = 600;
+    Object.defineProperties(list, {
+      scrollHeight: { configurable: true, value: 1000 }, clientHeight: { configurable: true, get: () => screen },
+      scrollTop: { configurable: true, get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, 1000 - screen)); } },
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.message') ? 500 : 0; });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { top: this.matches('.message') ? 500 - top : 0 } as DOMRect;
+    });
+    await app.frame({ type: 'history', messages: [{ who: 'user', text: 'Why?' }, { who: 'assistant', text: 'It fits the screen' }] });
+    expect(top).toBe(400);
+    screen = 300;
+    await app.type('#draft', 'Because');
+    expect(top).toBe(700);
+    // New words choose the place again.
+    await app.frame({ type: 'history', messages: [{ who: 'assistant', text: 'Longer than what the keyboard leaves' }] });
+    expect(top).toBe(500);
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
+it('says on the way to the end that a choice waits there', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'history', messages: [{ who: 'user', text: 'Which?' }] });
+    lay(app.host, 2000, { from: 500, tall: 1400 });
+    await app.frame({ type: 'answer', text: 'One of these', choices: ['A', 'B'] });
+    const way = app.button('Go to what waits for your answer')!;
+    expect(way.hasAttribute('data-asks')).toBe(true);
+    await act(async () => way.click());
+    expect(app.host.querySelector('.newest-button')).toBeNull();
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
+it('says on the way to the end that a publish card waits there', async () => {
+  const request = { id: 'p1', project: project.id, conversation: null, commit: '8b10c2e4d5f6', subject: 'Add a search', ahead: 1,
+    commands: null, at: '2026-01-06T00:00:00.000Z', state: 'waiting', reason: null };
+  const app = await mount({ answers: { '/api/rooms/sample/live/requests': { requests: [request] } } });
+  try {
+    await app.open(roomView);
+    const { scroll } = lay(app.host, 2000);
+    await scroll(400);
+    expect(app.button('Go to what waits for your answer')).toBeDefined();
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
+it('takes the header away while the owner reads on and brings it back on the way back, at the top and with the keyboard', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'history', messages: [{ who: 'assistant', text: 'One' }] });
+    const { scroll } = lay(app.host, 3000);
+    const view = app.host.querySelector('.conversation')!;
+    const aside = () => view.hasAttribute('data-reading');
+    await scroll(400);
+    await scroll(410);
+    expect(aside()).toBe(true);
+    await scroll(400);
+    expect(aside()).toBe(true);
+    await scroll(370);
+    expect(aside()).toBe(false);
+    await scroll(420);
+    expect(aside()).toBe(true);
+    await scroll(40);
+    expect(aside()).toBe(false);
+    await scroll(420);
+    await act(async () => app.button('Room menu')!.focus());
+    expect(aside()).toBe(false);
+    await scroll(600);
+    // Another conversation or place starts with its header.
+    await app.open({ stream: 'lobby' });
+    expect(app.host.querySelector('[data-reading]')).toBeNull();
+  } finally {
+    vi.restoreAllMocks();
     await app.unmount();
   }
 });

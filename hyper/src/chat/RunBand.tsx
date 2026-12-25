@@ -1,4 +1,5 @@
 import type { Run } from './reduce';
+import { StopIcon } from './icons';
 import { clockLabel, t, type Language } from '../i18n/strings';
 
 export function RunBand({ lang, run, disabled, stopping, error, stop, dismiss }: {
@@ -13,6 +14,7 @@ export function RunBand({ lang, run, disabled, stopping, error, stop, dismiss }:
     ? clockLabel(lang, deadline) : '';
   return (
     <div className="run-band">
+      {!unreadable && <span className="status-spinner" aria-hidden="true" />}
       <div role="status">
         <strong>{t(lang, stopping ? 'stopping' : 'locked')}</strong>
         <p>{unreadable ? unreadable.reason : [
@@ -26,7 +28,7 @@ export function RunBand({ lang, run, disabled, stopping, error, stop, dismiss }:
       <div className="chat-actions">
         {/* A run that cannot be read or stopped must not hold the room. Closing stops nothing (ARCH-13). */}
         {(unreadable || stopFailed) && <button type="button" disabled={disabled} onClick={dismiss}>{t(lang, 'close')}</button>}
-        <button type="button" className="primary" disabled={disabled || stopping} onClick={stop}>{t(lang, 'stop')}</button>
+        <button type="button" className="stop-button" disabled={disabled || stopping} onClick={stop}><StopIcon />{t(lang, 'stop')}</button>
       </div>
     </div>
   );

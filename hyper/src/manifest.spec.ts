@@ -75,39 +75,32 @@ it('shows no photograph under the rows of a room list that has rooms', () => {
 
 const walls = () => readdirSync(new URL('../dist/walls/', import.meta.url));
 
-it('ships the photographs, the wall tile and the cornice of each theme, one paper grain and the pieces, named by content and in a phone size', () => {
+it('ships the photographs, the walls and the cornice of each theme, one paper grain, the sheen of the glass and the gilt rail, named by content and in a phone size', () => {
   const stylesheet = readdirSync(new URL('../dist/assets/', import.meta.url)).find((file) => file.endsWith('.css'))!;
   const css = built(`assets/${stylesheet}`).toString('utf8');
-  const named = [...css.matchAll(/--(photo-[a-z]+|tile-[a-z]+|cornice|piece-[a-z-]+):\s*url\(["']?([^"')]+)["']?\)/g)];
-  // Two photographs, a tile and a cornice for each theme, the grain and six pieces for all, and every one a different file.
-  expect(named).toHaveLength(4 * contract.themes.names.length + 1 + 6);
+  const named = [...css.matchAll(/--(photo-[a-z]+|wall-lit|tile-[a-z]+|cornice|glass-sheen|piece-[a-z-]+):\s*url\(["']?([^"')]+)["']?\)/g)];
+  // Two photographs, a lit wall, a tile and a cornice for each theme, the grain, the sheen and the gilt rail for all, and every one a different file.
+  expect(named).toHaveLength(5 * contract.themes.names.length + 3);
   expect(named.map(([, , url]) => url.split('/').pop()).sort()).toEqual(walls().sort());
   for (const name of contract.themes.names) {
     expect(walls().filter((file) => file.includes(`-${name}.`)).map((file) => file.split('-')[0]).sort())
-      .toEqual(['cornice', 'hall', 'start', 'wall']);
+      .toEqual(['cornice', 'hall', 'lit', 'start', 'wall']);
   }
   for (const file of walls()) {
     const bytes = built(`walls/${file}`);
     // The server caches these for good, so a changed image must change its name.
     expect(file.split('.')[1]).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8));
-    const piece = /^(?:frame|plate|ticket(?:-lit|-dim)?|gilt-cap)\./.test(file);
-    if (piece) expect(bytes.length).toBeLessThan(4 * 1024);
-    if (piece && file.endsWith('.svg')) {
-      // An image in border-image reads nothing of the page and fetches nothing: a drawing holds its own colours.
-      expect(bytes.toString('utf8')).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="120" height="120"/);
-      expect(bytes.toString('utf8')).not.toMatch(/currentColor|var\(|href|<style|<script/);
-      continue;
-    }
+    if (file.startsWith('gilt-cap.')) expect(bytes.length).toBeLessThan(4 * 1024);
     expect(file).toMatch(/\.webp$/);
     expect(bytes.toString('latin1', 8, 12)).toBe('WEBP');
-    expect(bytes.length).toBeLessThan((/^(?:hall|start)-/.test(file) ? 64 : 40) * 1024);
+    // A client loads the lit wall of its own theme only.
+    expect(bytes.length).toBeLessThan((file.startsWith('lit-') ? 240 : /^(?:hall|start)-/.test(file) ? 64 : 40) * 1024);
   }
   // The outset of the lamp comes out of the build as it was written: it is what keeps the light out of the scroll length.
   expect(css).toMatch(/\.chat-scroll:{1,2}before\{[^}]*border-image:var\(--light-air\) 0 fill \/ 0 \/ 0 0 12rem 0;/);
-  // Neither do the pieces lose their widths, or a part that must have no frame its `none`.
-  expect(css).toMatch(/border-image:var\(--piece-frame\) 24 ?\/ ?8px[;}]/);
-  for (const piece of ['plate', 'ticket']) expect(css).toMatch(new RegExp(`border-image:var\\(--piece-${piece}\\) 24 fill ?/ ?8px[;}]`));
-  expect(css).not.toMatch(/border-image(?:-source)?:\s*[;}]/);
+  // A frame is no image: cards and buttons are plain rounded rectangles.
+  expect(css).not.toMatch(/border-image:var\(--piece-/);
+  expect(css).toMatch(/backdrop-filter:var\(--glass-filter\)/);
   // The client has no offline mode: the service worker keeps none of them.
   expect(built('sw.js').toString('utf8')).not.toMatch(/walls|webp|caches\./);
 });

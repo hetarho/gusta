@@ -2,6 +2,7 @@ import type { Conversation } from './reduce';
 import { t, type Language } from '../i18n/strings';
 import { useState } from 'react';
 import { PendingButton } from '../ui/PendingButton';
+import { choiceLayout } from './Messages';
 
 type Approval = NonNullable<Conversation['approval']>;
 
@@ -38,7 +39,7 @@ export function Question({ lang, approval, questions, disabled, decide, fill }: 
       {Array.isArray(questions) ? questions.map(({ text, options }, index) => (
         <section className="chat-card" key={index}>
           <p>{text}</p>
-          <div className="chat-actions">
+          <div className="chat-actions choices" data-layout={choiceLayout(options.map(({ label }) => label))}>
             {options.map((option, i) => <button key={i} onClick={() => fill(option.text ?? option.label)}>{option.label}</button>)}
           </div>
         </section>

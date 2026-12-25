@@ -56,7 +56,7 @@ async function room(options: Parameters<typeof mount>[0] = {}) {
   await app.open();
   if (options.language !== 'ko') return app.fromMenu('Project settings');
   await press(app.button('작업방 메뉴')!);
-  await press([...dialog()!.querySelectorAll<HTMLButtonElement>('.menu-row')][0]);
+  await press([...dialog()!.querySelectorAll<HTMLButtonElement>('.menu-row')][1]);
 }
 async function lobby(options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ answers: { [EVERY]: list() }, ...options });

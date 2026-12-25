@@ -47,7 +47,7 @@ function Product({ lang, live, href }: { lang: Language; live: LiveState; href?:
     <section className="chat-card shadow-(--shadow-lit)" aria-label={t(lang, 'liveProduct')}>
       <div role="status" className="space-y-1">
         <p>{t(lang, stateNames[state])}{state === 'publishing' && step && ` · ${t(lang, stepNames[step])}`}</p>
-        {href && <p><strong className="text-body">{new URL(href).host}</strong></p>}
+        {href && <p><strong className="type-heading-3">{new URL(href).host}</strong></p>}
         {commit && <>
           {!href && <p className="text-muted">{t(lang, 'liveNoAddress')}</p>}
           <p><code>{commit.id.slice(0, 7)}</code> {commit.subject}</p>
@@ -108,7 +108,7 @@ export function Live({ lang, roomId, online, source }: {
       {!shown && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
       {shown && <Product lang={lang} live={shown} href={href} />}
       {shown?.commands && shown.state !== 'not set up' && (
-        <div className="chat-actions mx-3 mt-3 max-w-(--measure) text-small">
+        <div className="chat-actions mx-3 mt-3 max-w-(--measure) type-secondary">
           <PendingButton lang={lang} pending={publishing} type="button" className="primary w-full justify-center"
             disabled={blocked} onClick={() => press('publish')}>{publishLabel(lang, shown.commit, ahead)}</PendingButton>
         </div>

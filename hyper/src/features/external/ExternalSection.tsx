@@ -121,7 +121,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
           {request && (
             <div role="group" aria-label={t(lang, 'externalRequest')}>
               <p role="status">{t(lang, 'externalRequest')}</p>
-              <p className="font-mono text-heading tracking-widest">{request.confirm}</p>
+              <p className="type-number">{request.confirm}</p>
               <p>{t(lang, 'externalCompare')}</p>
               <p>{request.device}</p>
               <p>{idleLine(lang, request.minutes)}</p>
@@ -140,7 +140,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
           )}
           {made && (
             <div role="group" aria-label={t(lang, 'externalCode')}>
-              <p className="font-mono text-heading tracking-widest">{made.code}</p>
+              <p className="type-number">{made.code}</p>
               <Countdown key={made.expiresAt} expiresAt={made.expiresAt} text={t(lang, 'externalCodeExpires')}
                 over={() => setMade(null)} />
               <div className="chat-actions">
@@ -187,9 +187,9 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
           </div>
           <p><strong>{t(lang, 'externalSessions')}</strong></p>
           {!external.sessions.length && <p>{t(lang, 'externalNoSessions')}</p>}
-          <ul aria-label={t(lang, 'externalSessions')}>
+          <ul className="view-list" aria-label={t(lang, 'externalSessions')}>
             {external.sessions.map((session) => (
-              <li key={session.id} className={`preview-row${busy === session.id || busy === 'all' ? ' text-muted' : ''}`}>
+              <li key={session.id} className={`session-row${busy === session.id || busy === 'all' ? ' text-muted' : ''}`}>
                 <p>{session.device}</p>
                 <p>{scopeName(lang, session.projects, rooms)}</p>
                 <p>{lobbyName(lang, session.lobby)}</p>

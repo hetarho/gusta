@@ -1,4 +1,4 @@
-// The drawings of the input box and the lobby's header. They take the colour of their button and the size of --size-icon.
+// The drawings of the input box, the tabs, the status and the toasts. They take the colour of their button and the size of --size-icon.
 import type { ReactNode } from 'react';
 
 function Icon({ children }: { children: ReactNode }) {
@@ -27,11 +27,26 @@ export const SendIcon = () => <Icon><path d="M12 20V4M5 11l7-7 7 7" /></Icon>;
 
 export const StopIcon = () => <Icon><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></Icon>;
 
-export const NewConversationIcon = () => (
-  <Icon>
-    <path d="M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5" />
-    <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" />
-  </Icon>
-);
+export const NewConversationIcon = () => <Icon><path d="M12 5v14M5 12h14" /></Icon>;
+
+export const CloseIcon = () => <Icon><path d="m6 6 12 12M18 6 6 18" /></Icon>;
+
+/** A conversation. */
+export const TalkIcon = () => <Icon><path d="M20 15a3 3 0 0 1-3 3h-6l-5 3.5V18a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z" /></Icon>;
+
+/** What opens beside the client. */
+export const OpenIcon = () => <Icon><path d="M8 7h9v9M17 7 7 17" /></Icon>;
 
 export const SparkIcon = () => <Icon><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" /></Icon>;
+
+export const RaiseIcon = () => <Icon><path d="m6 15 6-6 6 6" /></Icon>;
+
+/** What opens below its button. */
+export const DownIcon = () => <Icon><path d="m6 9 6 6 6-6" /></Icon>;
+
+/** To the end of the conversation. */
+export const NewestIcon = () => <Icon><path d="M12 4v16M5 13l7 7 7-7" /></Icon>;
+
+export const InfoIcon = () => <Icon><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Icon>;
+
+export const WarningIcon = () => <Icon><path d="M12 4 2.8 19.5h18.4zM12 10v4M12 17h.01" /></Icon>;

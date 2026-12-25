@@ -1,4 +1,4 @@
-// Voice mode in the input box's tool row: an icon that stays in place and one line saying what it does.
+// Voice mode in the input box: an icon that stays in place, and one line above the field saying what it does while it does something.
 import { MicrophoneIcon } from '../../chat/icons';
 import { t, type Language } from '../../i18n/strings';
 import type { useVoice } from './useVoice';
@@ -10,12 +10,14 @@ const PHASE_TEXT = {
   off: undefined, listening: 'listening', pausing: 'sendsAfterPause', sending: 'waitingReply', speaking: 'readingReply',
 } as const;
 
-export function VoiceToggle({ lang, unavailable, statusId, phase, toggle }: {
+export function VoiceToggle({ lang, unavailable, statusId, phase, toggle, tell }: {
   lang: Language; unavailable?: Unavailable; statusId: string;
+  /** Shows why it is not available. */
+  tell: () => void;
 } & Pick<Voice, 'phase' | 'toggle'>) {
   return (
     <button type="button" className="tool" aria-label={t(lang, 'voiceMode')} aria-pressed={phase !== 'off'}
-      aria-describedby={unavailable ? statusId : undefined} disabled={Boolean(unavailable)} onClick={toggle}>
+      aria-describedby={unavailable ? statusId : undefined} aria-disabled={unavailable ? true : undefined} onClick={unavailable ? tell : toggle}>
       <MicrophoneIcon />
     </button>
   );
