@@ -1325,6 +1325,72 @@ it('does not take a missed turn that was still running for a message of the same
   expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: 'Q3' } });
 });
 
+// The page is up to date and shows the turn of `Q2` at work. The owner sends the same text again, and its answer is held.
+async function resent() {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [['Q1', 'A1']]); });
+  const { server } = page;
+  await page.open();
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  server.say('lobby', id, { type: 'ready', waiting: true });
+  server.say('lobby', id, { type: 'start', text: 'Q2', speaker: 'claude' });
+  server.say('lobby', id, { type: 'progress', text: 'Half' });
+  page.hold(isFrame);
+  const sent = page.type('Q2');
+  const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  await tick();
+  expect(page.state().outbox[`lobby/${id}`]).toMatchObject([{ text: 'Q2', state: 'posting' }]);
+  return { ...page, id, key: `lobby/${id}`, tick, sent, post: page.held.at(-1)!, say: (data: ChatFrame) => server.say('lobby', id, data) };
+}
+
+it.each(['refused', 'accepted', 'lost'].flatMap((answer) => [[answer, true], [answer, false]] as const))(
+  'does not take the turn that was working for the same text sent again over a lost connection, answer: %s, dropped: %s', async (answer, dropped) => {
+    const { server, key, state, tick, sent, post, say, ...page } = await resent();
+    server.connect('lost');
+    say({ type: 'answer', text: 'A2' });
+    server.connect('online', dropped);
+    await tick();
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2']);
+    expect(state().outbox[key]).toMatchObject([{ text: 'Q2', state: 'unsure' }]);
+    if (answer === 'accepted') {
+      post.settle();
+      await tick(OUTBOX.settleMs);
+      expect(await sent).toBe(true);
+      expect(state().drafts[key]).toBe('');
+    } else {
+      if (answer === 'refused') post.settle(new HttpError(409, { error: 'Busy' }));
+      await tick(answer === 'refused' ? 0 : OUTBOX.settleMs);
+      expect(await sent).toBe(false);
+      expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: 'Q2' } });
+      expect(state().messageErrors[key]).toBeTruthy();
+      if (answer === 'refused') return;
+    }
+    // Its own event settles it, also after it went back to the input box.
+    say({ type: 'start', text: 'Q2', speaker: 'claude' });
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q2']);
+    expect(state().outbox[key]).toBeUndefined();
+    expect(state().drafts[key]).toBe('');
+    expect(page.sends()).toHaveLength(1);
+  });
+
+it.each<[string, ChatFrame[], ChatFrame[]]>([
+  ['passed to that turn', [], [{ type: 'passed', id: 'p', text: 'Q2' }]],
+  ['the turn after it, at work', [], [{ type: 'answer', text: 'A2' }, { type: 'start', text: 'Q2', speaker: 'claude' }]],
+  ['the turn after it, ended', [{ type: 'answer', text: 'A2' }], [{ type: 'start', text: 'Q2', speaker: 'claude' }, { type: 'answer', text: 'A3' }]],
+])('settles the same text sent again during its turn when only the page tells that it arrived: %s', async (_name, before, missed) => {
+  const { server, key, state, tick, sent, say, ...page } = await resent();
+  before.forEach(say);
+  server.connect('lost');
+  missed.forEach(say);
+  server.connect('online', true);
+  await tick();
+  expect(await sent).toBe(true);
+  expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: '' } });
+  expect(page.texts().filter((text) => text === 'Q2')).toHaveLength(2);
+  expect(page.sends()).toHaveLength(1);
+});
+
 it.each([[false, 'journal'], [true, 'page']])(
   'settles a message sent before anything was read, over a second lost connection, accepted: %s, told by the %s', async (accepted, told) => {
     const page = await behind({ tabs: false });

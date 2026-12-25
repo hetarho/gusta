@@ -422,7 +422,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const unheard = new Map<string, Outgoing>();
   // By message, the last event that was here when it was posted, and whether the connection was lost since. `blind`: an
   // earlier turn could end then that is unknown here, and the server did not say yet that it took the message.
-  const posted = new Map<number, { after: number; cut: boolean; blind: boolean }>();
+  // `repeats`: the turn at work then has the same text, and neither its end nor that word of the server is here yet.
+  const posted = new Map<number, { after: number; cut: boolean; blind: boolean; repeats: boolean }>();
   // By waiting id, the messages with photos as they were written: this page sent them, or read them from their engine.
   // The frames only count the photos.
   const waitingPhotos = new Map<string, Draft>();
@@ -2151,12 +2152,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // `stream`: it came by itself. `page`: only a page told it. That says nothing about a message posted since the connection
   // came back: the same text can be of an earlier turn, and the message's own event still comes by itself. Nor about one
   // posted blind, also when the connection was lost again: without its own event or an answer it goes back to the input box.
+  // A `start` it tells, made from an answer, can be of the turn whose text the message repeats.
   // `again`: it came by itself after a page told it. It can be older than the message, so only its text counts.
   type Source = 'stream' | 'page' | 'again';
   function canSettle({ id: event, data }: FrameEvent, entry: Outgoing, source: Source) {
-    const { after = 0, cut = true, blind = false } = posted.get(entry.id) ?? {};
+    const { after = 0, cut = true, blind = false, repeats = false } = posted.get(entry.id) ?? {};
     if (event <= after) return false;
-    return source === 'page' ? cut && !blind : source === 'stream' || matches(entry, frameText(data));
+    return source === 'page' ? cut && !blind && !(repeats && data.type === 'start') : source === 'stream' || matches(entry, frameText(data));
   }
 
   /** The last event of a conversation that is known here, also when only its page or the list of the tabs told it. */
@@ -2171,6 +2173,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { stream, id } = splitKey(key);
     if (!isBehind(key)) return false;
     return !pages.get(key)?.listed || state.places[stream]?.records[id!]?.state !== 'idle';
+  }
+
+  /** Whether the turn at work has the text of the message. A page that is behind does not know: see `missesTurns`. */
+  function repeatsTurn(key: string, entry: Outgoing) {
+    const { active, asked } = state.conversations[key] ?? emptyConversation;
+    return !isBehind(key) && active && matches(entry, asked?.trim());
   }
 
   /** Whether the event settled a message. */
@@ -2188,6 +2196,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const late = previous && canSettle(event, previous.entry, source)
       && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame));
     const own = settled ?? (late ? previous.entry : undefined);
+    // The turn a message repeats has ended: a later `start` is of another one.
+    if (frame.type === 'answer' || frame.type === 'fatal') {
+      for (const { id } of previous ? [...entries, previous.entry] : entries) {
+        const post = posted.get(id);
+        if (post) post.repeats = false;
+      }
+    }
     if (frame.type === 'waiting' && own?.photos.length && transcriptText(own) === frameText(frame)) {
       waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: own.photos });
     }
@@ -2291,12 +2306,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       const changed = messageRefusal(view, entry);
       if (changed) return failMessages(stream, entry, changed);
-      const post = { after: lastKnown(stream), cut: false, blind: missesTurns(stream) };
+      const post = { after: lastKnown(stream), cut: false, blind: missesTurns(stream), repeats: repeatsTurn(stream, entry) };
       posted.set(id, post);
       changeMessage(stream, id, 'posting');
       await postTo(stream, { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
       if (!active()) return;
-      post.blind = false;
+      post.blind = post.repeats = false;
       staged.delete(stream);
       // The notice was the engine's whole reply to a command, so no frame follows for it.
       if (noticed.delete(id)) set({ outbox: box(stream, state.outbox[stream]?.filter((message) => message.id !== id) ?? []) });

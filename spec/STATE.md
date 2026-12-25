@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | todo |
+| T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | doing@261225.chatread |
 | T391 | A version move waits for every open answer and cuts none by itself | HYPER | - | todo |
 | T392 | The lobby shows a waiting move with a button to move now | HYPER | T391 | todo |
 | T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
