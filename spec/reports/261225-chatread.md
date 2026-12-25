@@ -25,6 +25,7 @@ gusta-kind: report
 - task T383: completed · claude[default]/opus@xhigh (6620e272ebd4)
 - task T387: completed · claude[default]/opus@high (a818e313f8a2)
 - task T388: completed · claude[default]/opus@high (e21d41874d6d)
+- task T384: completed · claude[default]/opus@high (3a4d43e33bbe)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -318,6 +319,7 @@ gusta-kind: report
 - 261225 decided T382: 화면이 끝난 턴의 종류를 어떻게 아나 → cut 표시는 끊김, 방의 stopped 표시나 서버의 고정 중단 문구는 중단, 그 밖은 실패. 로비는 stopped를 싣지 않고 이 태스크는 서버를 고치지 않아 문구로 가린다 (alt: 다시 읽기 전까지 표시 없이 두기 | 서버에 필드 추가)
 - 261225 decided ARCH-13: T383 touches에 src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 진행 프레임이 읽은 뒤의 글만 싣게 되어, 서버 재시작으로 끊긴 턴이 앞 부분의 답을 잃고 외부 세션에서도 그 답이 턴이 끝날 때까지 사라진다.
 - 261225 decided T387: T387: how is a secret kept out of the working text while it is still being written? Chosen: hold back its beginning (8+ characters) at the end of a progress frame. Alternative: only the check of whole values, which leaves nearly the whole value in earlier frames and the journal.
+- 261225 decided ARCH-13: T384의 반영 뒤 휴대폰 확인 기준을 태스크 안에서 어떻게 닫나 → 선택: 관찰하지 않았다고 적고 소유자에게 넘기는 기준으로 고쳐 씀(result와 보류 항목에 확인 방법). 대안: 확인할 때까지 태스크를 열어 둠. 이유: 반영 뒤에만 볼 수 있고 T190·T194·T200도 같은 방식이다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -352,6 +354,7 @@ gusta-kind: report
 - 261225 parked HYPER-47 T380: HYPER-47 r29 소유자 승인 확인: 외부 세션에서 글이나 사진을 입력하던 중 서버가 다른 버전으로 바뀌면 어떻게 할까? 지금 구현은 자동 결정(T379)이며 소유자 승인 기록이 없다. 기기에 아무것도 남기지 않고, 보내거나 지울 때까지 새로고침을 미룬다. HYPER-31의 저장 금지는 그대로다. 선택: 이대로 승인(추천) / 탭 저장소에 잠시 저장하도록 HYPER-31 완화 / 초안을 버리고 바로 새로고침
 - 261225 parked T371: T371: review findings remain after 2 fix rounds (P2 spec/tasks/done/T380.review-t371.md:20); decide how to proceed
 - 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
+- 261225 parked ARCH-13: T384 반영 뒤 소유자 확인: 휴대폰에서 한 턴이 진행되는 동안 메시지 세 개를 보내고, 각 답이 그 메시지 아래에 보이는지, 턴이 끝난 뒤와 대화를 다시 연 뒤에도 같은 순서인지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T368 (unit 1): approved by codex/gpt-6.1-terra@high
@@ -376,6 +379,7 @@ gusta-kind: report
 - review T383 (unit 5): changes_requested by codex/gpt-6.2-sol@xhigh, 3 findings → T387
 - review T387 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T388
 - review T388 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T384 (unit 8): approved by codex/gpt-6.1-terra@ultra
 
 ## next
 - loop stopped: scope-done
