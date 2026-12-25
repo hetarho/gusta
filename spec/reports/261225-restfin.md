@@ -13,6 +13,7 @@ gusta-kind: report
 - task T395: completed · claude[default]/opus@high (0a2b4e671d88)
 - task T396: completed · claude[default]/sonnet@high (c401a7c65315)
 - planning T402 T403: completed · claude[default]/opus@high (53985222f213)
+- task T402: completed · claude[default]/opus@xhigh (b32b15e5b996)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -364,6 +365,7 @@ gusta-kind: report
 - 261225 parked HYPER-15: T395 반영 뒤 소유자 확인: 휴대폰에서 액자 테두리가 또렷한지, 짧은 답이 답답해 보이지 않는지, 게임 버튼처럼 보이는 것이 없는지, 시트와 알림 패널 위쪽 금박 띠와 제목이 잘 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-15: T396 반영 뒤 소유자 확인: 휴대폰에서 설정의 네 견본이 각각 다른 벽으로 보이는지, 페어링·외부 화면의 등과 액자 속 사진, 빈 방 목록의 사진이 어색하지 않은지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-20: 이전 버전에서 시작한 업그레이드를 HYPER-20의 예외로 둘까? 이동을 지켜보는 watcher는 이동을 시킨 명령의 버전으로 돈다. 그래서 T391 이전 버전의 명령으로 업그레이드하면 그 버전의 watcher가 로비의 답만 최대 10분 기다린 뒤 재시작하고, 방에서 답하던 턴은 끊긴다. 새 버전의 코드로는 바꿀 수 없고 T402도 이 경우를 고치지 못한다. 추천: 이 경우만 예외로 HYPER-20에 적고, 그런 업그레이드는 로비와 모든 방의 답이 끝난 뒤 시작한다. 대안: 예외 없이 두고 틈만 알고 있기
+- 261225 parked HYPER-20: T402 뒤에도 T391 이전 버전의 서버에서 떠나는 이동에는 HYPER-20과 다른 점이 셋 남는다. (1) 서버를 얼린 순간부터 재시작이 끝날 때까지 보낸 메시지는 대기하지 않는다. 연결이 끊기고 글과 사진이 입력란으로 돌아와 소유자가 다시 보내야 한다. 방의 세션이 열리는 중이던 메시지도 같다. (2) 제안 뒤처럼 턴 없이 대기하던 메시지는 이전 서버와 함께 사라진다(그 버전은 보통의 정지에서도 같다). (3) 그때 돌던 프로젝트의 GUSTA 설치·업데이트는 끝나기를 기다리지 않고 끊긴다. 이전 버전의 코드는 바꿀 수 없다. 추천: 이 버전에서 떠나는 이동만 예외로 HYPER-20에 적는다. 대안: 예외 없이 알고만 있기. 얼리기는 실제 systemd에서 실행해 보지 않았으므로 첫 실제 이동에서 확인한다
 
 ## checks
 - review T391 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 5 findings → T400
@@ -376,6 +378,7 @@ gusta-kind: report
 - shared integration: held (-); full verification is not repeated automatically.
 - time: 1h12m — implementation 1h02m/7 (model 1h00m, task checks 3m), gate 0m, CI 0m, host 10m; slowest T401 16m; input 22.4M tokens, cache read 94%
 - task checks: 8 runs, 3m
+- review T402 (unit 2): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T404
 
 ## next
 - loop stopped: scope-done
