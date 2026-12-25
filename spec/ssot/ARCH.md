@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r36 | Development and verification rules for the GUSTA kit.
+> r37 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -292,6 +292,7 @@ gusta-first: [1, 3, 5]
   - Publishing builds in the new worktree, starts the process on a free loopback port and asks it for a page. Only after an answer does the record name the new version, and only then is the old unit stopped.
   - With a remote, the count of commits ahead is taken after the remote was asked for its branch, seconds earlier at most. When the remote does not answer, the count is unknown. ← a count from the last fetch says 0 while another clone has pushed
   - A version answers when a request for `/` on its port gets any status below 500 within the time the publishing waits. A unit that keeps ending is left stopped after a fixed number of starts inside a fixed time, and the record says so.
+    - The answer counts only while every process that listens on that port belongs to the version's unit. ← the port may have been taken between its choice and the start
   - At its start the server starts the unit of each published version that is not running and stops every product unit no record names as published. A product the owner stopped is not started. ← a restart in the middle of publishing must leave one version, the recorded one
   - A server without the second user →=ARCH-18 hosts nothing, and the state it answers says so.
   - Saved environment values are one file per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
@@ -300,6 +301,7 @@ gusta-first: [1, 3, 5]
     - One build record is kept per kept version, capped in size, in the server's state.
     - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
   - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=HYPER-6 is unchanged.
+    - A request reaches the recorded port only while every process that listens on it belongs to the published version's unit. Otherwise, and when that cannot be told, the listener says that the product does not answer. ← a product that ended frees its port, and whatever takes it would be open to the public
     - No preview is named `live`. ← its label would be the product's
     - The visitor's address is the one the proxy states. The proxy replaces what the visitor sent in that header.
     - Under the preview base a product's cookie loses its Domain as a preview's does. Under a host name of the owner's it is passed as sent. ← a cookie for the whole base would reach every preview
@@ -314,6 +316,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r37 261225 ARCH-32✎ A product's port reached whoever listens on it → only the published version's unit, at a publishing and at each request.
 - r36 261225 ARCH-32✎ One serve command per project for every version → each kept version has its own. A swap in one write and a count of commits ahead against the remote as asked, unknown when it does not answer, were unstated.
 - r35 261225 ARCH-32✎ A product's address under the preview base, the values a restarted unit reads, DNS cleanup at a disconnect, the visitor's address and the coordinator's step unstated → `live--<project>`, a copy of the values per version, records removed before the token is forgotten, the proxy's header, and a step that only asks.
 - r34 261225 ARCH-32+ A hosted product runs in service units of its own, with one record per project, values handed through an environment file, routes on the preview listener and one proxy site per host name.
