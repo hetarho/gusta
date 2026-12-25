@@ -15,6 +15,7 @@ gusta-kind: report
 - planning T402 T403: completed · claude[default]/opus@high (53985222f213)
 - task T402: completed · claude[default]/opus@xhigh (b32b15e5b996)
 - task T404: completed · claude[default]/opus@high (50b262a64f8b)
+- task T403: completed · claude[default]/sonnet@high (16f986a8c6cb)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -382,6 +383,7 @@ gusta-kind: report
 - task checks: 8 runs, 3m
 - review T402 (unit 2): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T404
 - review T404 (unit 3): approved by codex/gpt-6.1-terra@ultra
+- review T403 (unit 4): approved by codex/gpt-6.1-terra@high
 
 ## next
 - loop stopped: scope-done
