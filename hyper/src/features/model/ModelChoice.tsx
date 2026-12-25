@@ -39,7 +39,7 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
 }) {
   const [pressed, setPressed] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
-  const text = [status, ...choiceLabels(lang, choice, conversation)].filter(Boolean).join(' · ');
+  const text = [...choiceLabels(lang, choice, conversation), status].filter(Boolean).join(' · ');
   const { saved, pending, error } = choice ?? {};
   // A choice that was taken back shows its reason where the choice was made.
   const open = pressed || error !== undefined;
