@@ -215,6 +215,19 @@ it('moves the focus with the arrow keys and shows a conversation on a press only
   expect(app.shown()).toBe('First');
 });
 
+it.each(places)('keeps the tab line of %s with the new tab selected while the text field has the focus', async (_name, view) => {
+  const { server } = twoTabs(view.stream);
+  app = await mount(server);
+  await app.open(view);
+  // The second press finds the empty conversation shown and keeps its field.
+  for (let press = 0; press < 2; press++) {
+    app.draft().focus();
+    await app.press(app.control('New conversation'));
+    const line = app.host.querySelector('.tab-fold')!;
+    expect(line.querySelector('[role="tab"][aria-selected="true"] .tab-title')!.textContent).toBe('New conversation');
+  }
+});
+
 it('keeps the input box and its focus when the server names a new conversation', async () => {
   const { server } = twoTabs(lobbyStream);
   app = await mount(server);
@@ -307,7 +320,7 @@ it('brings the shown tab into view inside the line', async () => {
   expect(line().scrollLeft).toBe(50);
 });
 
-it('draws one line that scrolls, folds with the keyboard and differs by shape and colour', () => {
+it('draws one line that scrolls, stays in sight, turns while it works and differs by shape and colour', () => {
   const theme = readFileSync('src/theme.css', 'utf8');
   const rule = (selector: string) => {
     const at = theme.indexOf(`  ${selector} {`);
@@ -318,14 +331,20 @@ it('draws one line that scrolls, folds with the keyboard and differs by shape an
   expect(rule('.conversation-tab')).toContain('shrink-0');
   // The base rule gives every button the height of --size-target, 36 CSS px.
   expect(rule('.conversation-tab button')).toContain('min-width: var(--size-target)');
-  expect(theme).toMatch(/@media \(pointer: coarse\) \{[^\n]*\.conversation:has\(\.composer textarea:focus\) \.tab-fold \{ grid-template-rows: 0fr;/);
+  // Neither the tab line nor the Yammy line gives way to the focus, the pointer or the keyboard.
+  const lines = /\.(?:tab-fold|conversation-tabs|yammy-fold|yammy-line)(?![\w-])/;
+  const rules = theme.replace(/\/\*[^]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g)!.filter((found) => lines.test(found.split('{')[0]));
+  expect(rules.length).toBeGreaterThan(0);
+  for (const found of rules) {
+    expect(found).not.toMatch(/:focus|:has\(|visibility|opacity|grid-template|display: none|(?<![\w-])(?:height|max-height): 0/);
+  }
   const marks = ['working', 'question', 'stopped', 'unread'].map((state) => rule(`.tab-mark[data-state="${state}"]`));
   const colours = marks.map((mark) => /(?:border|bg)-(accent|warning|muted|positive)/.exec(mark)![1]);
   expect(new Set(colours).size).toBe(4);
-  // The ring turns only without reduced motion.
-  const moving = theme.slice(theme.lastIndexOf('@media (prefers-reduced-motion: no-preference)'));
-  expect(moving).toContain('.tab-mark[data-state="working"] { animation:');
-  expect(marks[0]).not.toContain('animation');
+  // The ring turns evenly and without an end, and only without reduced motion.
+  const turning = /@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]*\{[^{}]*\})*?\s*\.tab-mark\[data-state="working"\] \{ animation: pending-spin [\d.]+s linear infinite; \}/;
+  expect(theme).toMatch(turning);
+  expect(theme.match(/\.tab-mark[^{}]*\{[^}]*animation/g)).toHaveLength(1);
 });
 
 it('speaks Korean', async () => {

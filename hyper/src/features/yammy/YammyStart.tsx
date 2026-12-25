@@ -83,13 +83,13 @@ export function YammyStart({ lang, sheet, working, held, online, dev, sending, o
 
   return (
     <>
-      <div className="yammy-fold"><div className="yammy-line">
+      <div className="yammy-line">
         <button type="button" className="yammy-button" aria-disabled={reason ? true : undefined}
           aria-describedby={reasonId} onClick={() => { if (!reason) open(); }}>
           <SparkIcon />{t(lang, 'yammyAction')}
         </button>
         <span id={reasonId}>{reason ?? t(lang, 'yammyDescription')}</span>
-      </div></div>
+      </div>
       {sheet ? createPortal(
         <Sheet title={title} close={close} dismissable>
           {sheet.info ? (

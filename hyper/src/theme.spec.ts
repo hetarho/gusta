@@ -162,9 +162,10 @@ it('gives the light no space, lets it rise once and keeps the staging still', ()
   expect(rules).not.toMatch(/background-attachment|background:[^;]*\b(?:fixed|local)\b|bg-(?:fixed|local)\b|(?<![\w-])(?:backdrop-)?(?:filter|blur)(?![\w])/);
   const staging = rules.slice(rules.indexOf('.shell, .conversation, .chat-input {'));
   expect(staging).toContain('--tile-paper');
-  // Nor does a mark of work: it moves once and then stands.
-  expect(rules).not.toContain('infinite');
-  expect(rules.match(/animation: (?:pending-spin|progress-run) 0\.6s ease-out;/g)).toHaveLength(3);
+  // Only the mark of a working conversation repeats (HYPER-39). The other marks of work move once and then stand.
+  expect(rules.match(/infinite/g)).toHaveLength(1);
+  expect(rules).toContain('.tab-mark[data-state="working"] { animation: pending-spin 1s linear infinite; }');
+  expect(rules.match(/animation: (?:pending-spin|progress-run) 0\.6s ease-out;/g)).toHaveLength(2);
 });
 
 it('leaves the surface colour where a tile or a cornice has not loaded', () => {
