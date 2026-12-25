@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-progdash
-> mode:autopilot | host:srv2304254 | from:2026-12-25T15:53:28.989Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T15:53:28.989Z | to:2026-12-25T16:25:36.238Z | push:-
 
 ## done
 - task T405: completed · claude[default]/opus@medium (9aaec5d3fef4)
@@ -370,6 +370,10 @@ gusta-kind: report
 - review T409 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T406 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T407 (unit 4): approved by codex/gpt-6.1-terra@max, 2 findings
+- time: 32m — implementation 14m/4 (model 14m, task checks 0m), gate 0m, CI 0m, host 18m; slowest T406 5m; input 5.6M tokens, cache read 91%
+- task checks: 4 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-progdash-e53c859b at 1bf2eba353058324892e4b1dd2ab98974cc39979
