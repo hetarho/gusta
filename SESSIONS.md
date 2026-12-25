@@ -407,6 +407,7 @@ gusta-kind: sessions
 - 261225 suggest T362: 프로젝트 세션에서 test 파일을 node --test로 직접 돌리면 세션의 하이퍼 토큰이 남아 가짜 로그인 보고가 실제 하이퍼 서버로 간다(T362에서 codex default 작동 보고 4건 전송). 추천: 하이퍼를 부르는 테스트 helper가 test/helpers/hermetic-env.mjs를 스스로 import하게 한다.
 - 261225 suggest T364: T364 기획 중 재현: 프로젝트가 저장한 push: false를 물려받은 작업 공간에서 `gusta migrate`를 돌리면, 물려받은 값을 보지 않고 STATE의 예전 push·plan을 옮겨 spec/SETTINGS.md에 push: true를 쓴다(src/migrate.mjs branch-settings). 이번 요청의 세 지적 밖이라 태스크로 만들지 않았다. 추천: T364 뒤 migrate도 작업 공간의 실제 값으로 옮기는 태스크를 만든다
 - 261225 decided T363: 예전 형식 파일의 물려받은 값은 누가 골랐는지 기록이 없는데 어떻게 읽나 → 지금처럼 프로젝트 폴더에서 온 값으로 읽고 한계에 적는다 (대안: 그 대화가 고른 값으로 본다). 이유: 새 세션은 프로젝트 폴더에 저장된 설정으로 시작한다(HYPER-44)
+- 261225 suggest T364: T364: 시작 커밋에 land·push 줄이 있고 프로젝트가 그 줄을 지운 상태에서, 작업 공간이 land·push·plan 중 하나를 해제하면 그 작업 공간에서 연 세션은 예전 STATE cfg의 값을 받지 못해 land ?, push false로 시작한다(게시는 하지 않는다. T364 이전에도 같았다). 추천: carrySessionSettings가 cfg를 숨길 때 그 자리를 대신한 줄도 함께 넘기는 태스크
 
 ## unlanded
 | id | tag | branch | commit | at |
