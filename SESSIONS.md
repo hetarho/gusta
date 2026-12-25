@@ -454,6 +454,7 @@ gusta-kind: sessions
 | T391 | restfin | gusta-session-start-restfin-6f6bfba4 | efe6a6de0c1c | 2026-12-25T12:29Z |
 
 ## log
+- 261225 gusta-update-ssot HYPER r34 HYPER-20✎, implemented by T400 (db4ed508)
 - 261225 T391 done
 - 261225 T399 done
 - 261225 gusta-create-task HYPER r33 → T399
@@ -473,4 +474,3 @@ gusta-kind: sessions
 - 261225 HYPER-47 r29 kept as built: the owner asked that work goes on after an update as if there had been none; the reload waits until the typed text is sent or removed and nothing is stored on the device
 - 261225 T384 done
 - 261225 T388 done
-- 261225 ab chat-texture: keep c as sketch/chat-texture — Wall tile on background and header with light from above, paper-grain panels
