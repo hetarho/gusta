@@ -216,12 +216,15 @@ it('reads what can start, what blocks and what waits for a choice, and refuses a
   expect(readProgress(old)).toMatchObject({ holding: 3, proposals: [], waiting: { entries: [] }, tasks: { ready: [], blocked: [] } });
   const entry = { id: 'w1', date: '261224', refs: ['T004'], text: 'Which one?' };
   const proposal = { kind: 'yammy', id: 'yammy:night', title: 'night' };
-  const blocked = { id: 'T004', title: null, tasks: ['T003'], entries: ['w1'], session: null, marked: false };
+  const blocked = { id: 'T004', title: null, tasks: ['T003'], entries: ['w1'], session: null, marked: true, reason: 'No key.' };
   const ready = [{ id: 'T003', title: null }];
   const answer = { ...old, holding: 5, inbox: { decided: 7, suggest: 2 }, proposals: [proposal, { kind: 'other', id: 'x' }],
     waiting: { ...old.waiting, entries: [entry] }, tasks: { ...old.tasks, ready, blocked: [blocked] } };
   expect(readProgress(answer)).toMatchObject({ holding: 5, inbox: { decided: 7, suggest: 2 }, proposals: [proposal],
     waiting: { entries: [entry] }, tasks: { ready, blocked: [blocked] } });
+  for (const reason of [undefined, 1]) {
+    expect(readProgress({ ...answer, tasks: { ...answer.tasks, blocked: [{ ...blocked, reason }] } })!.tasks.blocked).toEqual([{ ...blocked, reason: null }]);
+  }
   for (const wrong of [undefined, null, 'x', {}, -1]) {
     for (const key of ['holding', 'inbox', 'proposals']) expect(readProgress({ ...answer, [key]: wrong })).toBeUndefined();
     expect(readProgress({ ...answer, waiting: { ...answer.waiting, entries: wrong } })).toBeUndefined();

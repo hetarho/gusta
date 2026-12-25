@@ -140,21 +140,22 @@ async function saveItem(context, run, file, options, now) {
 
 // The final commit carries the receipt, so a fresh clone can curate work without
 // another device's runtime files. Never treat a local in-progress tip as a candidate.
-export async function yammyCatalog(context, tag, cache) {
+// `published`: ref → branch of the shared candidates, when the caller has resolved them. Without it they are fetched.
+export async function yammyCatalog(context, tag, published) {
   const { root, remote } = context
   const suffix = `yammy/${tag ? tag + '/' : ''}`
-  const local = `refs/heads/${suffix}`, tracking = `${cache ?? 'refs/remotes/' + remote}/${suffix}`
+  const local = `refs/heads/${suffix}`, tracking = `refs/remotes/${remote}/${suffix}`
   // A failed upload or a deleted remote choice must not be resurrected from a local stamp.
   const shared = Boolean(remote && context.branches.sessionPush)
-  if (shared && !cache) {
+  if (shared && !published) {
     await runRemote(context, ['fetch', '--quiet', '--no-tags', '--prune', '--no-prune-tags', remote, `+${local}*:${tracking}*`])
   }
-  const rows = await git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(subject)', local, ...(shared ? [tracking] : [])])
+  const rows = await git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(subject)', local, ...(shared ? published?.keys() ?? [tracking] : [])])
   const candidates = [], runs = new Map()
   for (const row of rows.split('\n').filter(Boolean)) {
     const [ref, commit, subject] = row.split('\0')
     const isLocal = ref.startsWith(local)
-    const branch = suffix + ref.slice((isLocal ? local : tracking).length)
+    const branch = published?.get(ref) ?? suffix + ref.slice((isLocal ? local : tracking).length)
     if (!yammyBranch(branch)) continue
     if (!subject.startsWith(prefix)) continue
     if (isLocal && remote) {

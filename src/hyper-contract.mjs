@@ -202,9 +202,10 @@ import { fileURLToPath } from 'node:url'
  *   `count`: how many questions wait there. `work`: the work run that asked, null for the conversation itself
  * @typedef {{id: string, title: string | null}} ProgressTask null when no commit of this clone holds the task's file
  * @typedef {{id: string, date: string, refs: string[], text: string}} ProgressEntry
- * @typedef {{id: string, title: string | null, tasks: string[], entries: string[], session: string | null, marked: boolean}} BlockedTask
+ * @typedef {{id: string, title: string | null, tasks: string[], entries: string[], session: string | null, marked: boolean, reason: string | null}} BlockedTask
  *   What blocks it. `tasks`: its dependencies that are not landed. `entries`: ids of the rows of `waiting` that name it.
- *   `session`: the one that holds it. `marked`: its state says blocked, and its file says why.
+ *   `session`: the one or the work group that holds it. `marked`: its state says blocked. `reason`: why, as its file says,
+ *   and null when it does not or the task is not marked.
  * @typedef {{name: string, title: string, at: string, summary: string}} ReportRow
  * @typedef {{reports: ReportRow[], next: string | null}} ReportPage `GET /api/rooms/:id/reports?before=` newest first;
  *   `next` is the `before` cursor of the following page, or null on the last page.

@@ -1,7 +1,7 @@
 // What waits, what runs, the tasks and the landing of a room's project (HYPER-42). It only reads: no model, no session,
 // no remote and no write.
 import { createHash } from 'node:crypto'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
@@ -11,7 +11,7 @@ import { openReport, REPORT, reportConversations } from './hyper-rooms.mjs'
 import { findWorkspace } from './hyper-workspaces.mjs'
 
 // `readMs`: how long a read may take. `keepMs`: how long its result is answered again.
-export const PROGRESS = { readMs: 20_000, keepMs: 2_000, summaryChars: 240, pageSize: 30 }
+export const PROGRESS = { readMs: 20_000, keepMs: 2_000, summaryChars: 240, blockChars: 600, pageSize: 30 }
 const REASON_CHARS = 300
 const JOB = '.job.json'
 
@@ -20,6 +20,7 @@ const refuse = (statusCode, message, data) => Object.assign(new Error(message), 
 const list = value => Array.isArray(value) ? value : []
 const text = value => typeof value === 'string' && value && value !== '-' ? value : null
 const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null
+const isMarked = ({ st }) => Boolean(st?.startsWith('blocked@'))
 const latest = (...times) => times.map(iso).filter(Boolean).sort().at(-1) ?? null
 
 // Plain text for a short row, retaining the words of links and images.
@@ -111,8 +112,9 @@ async function readLoops(runtime) {
 
 // Workers and reviewers of the work groups. One without a runner was started by a person's session and shows its life itself.
 // `groups`: those at work, which also integrate and check between two workers. `owner`: the tag a group lands with.
+// `held`: every task of an open attempt, with its group. A submission stays held while it waits for its review and integration.
 async function readGroups(runtime) {
-  const [{ readRuntime }, { runnerHealth }, { workerBusy }, { STALE_MINUTES }] = await Promise.all([
+  const [{ readRuntime }, { runnerHealth }, { activeAttempt, unitTasks, workerBusy }, { STALE_MINUTES }] = await Promise.all([
     import('./work-runtime.mjs'), import('./work-runner.mjs'), import('./work-policy.mjs'), import('./coord-doc.mjs')])
   const { groups, attempts } = await readRuntime(runtime)
   const fresh = at => Date.now() - Date.parse(at) < STALE_MINUTES * 60_000
@@ -129,7 +131,9 @@ async function readGroups(runtime) {
     return workerBusy({ status }) && fresh(heartbeatAt) ? [{ ...entry, kind: 'worker', startedAt: createdAt, seenAt: heartbeatAt }] : []
   })
   const busy = new Set(workers.map(({ tag }) => tag))
-  return { workers, groups: Object.values(groups).filter(({ id, runner }) => busy.has(id) || runs(runner)).map(({ id, branch, integrationTag }) => ({ id, branch, owner: integrationTag })) }
+  const held = Object.values(attempts).filter(attempt => groups[attempt.group]?.status !== 'pruned' && activeAttempt(attempt))
+    .flatMap(attempt => unitTasks(attempt).map(id => ({ id, tag: attempt.group })))
+  return { workers, held, groups: Object.values(groups).filter(({ id, runner }) => busy.has(id) || runs(runner)).map(({ id, branch, integrationTag }) => ({ id, branch, owner: integrationTag })) }
 }
 
 // Task id → title, from the task files of the commits that sessions stand on. This checkout can lack those tasks.
@@ -146,6 +150,19 @@ async function readTitles(root, { others, unlanded }) {
   return titles
 }
 
+// Task id → why it is blocked: the filled lines of the result in its file.
+async function readReasons(root, remaining) {
+  const ids = new Set(remaining.filter(isMarked).map(({ id }) => id))
+  if (!ids.size) return {}
+  const { resultLines } = await import('./spec-format.mjs')
+  const folder = path.join(root, 'spec', 'tasks')
+  const names = (await readdir(folder).catch(() => [])).filter(name => name.endsWith('.md') && ids.has(name.split('.')[0]))
+  return Object.fromEntries(await Promise.all(names.map(async name => {
+    const lines = resultLines(await readFile(path.join(folder, name), 'utf8').catch(() => ''))
+    return [name.split('.')[0], lines.map(line => line.replace(/^- /, '')).join(' ').slice(0, PROGRESS.blockChars)]
+  })))
+}
+
 // The part of the answer that the project's files and records hold. It runs as the project user when there is one.
 export async function readProject(root) {
   const [{ vibeStatus }, { inspectWorkspace }, { runtimeRoot }, { runningScouts }] = await Promise.all([
@@ -156,15 +173,16 @@ export async function readProject(root) {
   if (!status.remaining) return projectParts({})
   const { git } = await inspectWorkspace({ targetRoot: root })
   const runtime = git && runtimeRoot({ git })
-  const [{ inbox }, loops, { workers, groups }, scouts, titles] = await Promise.all([
+  const [{ inbox }, loops, { workers, groups, held }, scouts, titles, reasons] = await Promise.all([
     // The status itself carries only the first entries.
     vibeStatus({ ...options, section: 'inbox' }),
     ...git ? [readLoops(runtime), readGroups(runtime), runningScouts(runtime), readTitles(root, status)] : [[], {}, [], {}],
+    readReasons(root, status.remaining),
   ])
-  return projectParts({ status, inbox, loops, workers, groups, scouts, titles, now: new Date().toISOString() })
+  return projectParts({ status, inbox, loops, workers, groups, held, scouts, titles, reasons, now: new Date().toISOString() })
 }
 
-// The proposals without a choice, as this clone last fetched them. It runs as the project user when there is one.
+// The proposals without a choice, as this clone knows them without its remote. It runs as the project user when there is one.
 export async function readProposals(root) {
   const { choices } = await import('./choices.mjs')
   return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true })).groups)
@@ -193,7 +211,7 @@ function runningSessions({ others, loops, workers, scouts, now }) {
   return [...own, ...registered, ...workers.map(session), ...scouts.map(scout => session({ ...scout, kind: 'scout', tag: null, seenAt: now }))]
 }
 
-function taskGroups({ status, sessions, titles, entries }) {
+function taskGroups({ status, sessions, held, titles, reasons, entries }) {
   const rows = list(status.remaining), landed = new Set(list(status.held).filter(({ reason }) => reason === 'landed').map(({ id }) => id))
   const named = new Map(rows.map(({ id, title }) => [id, title]))
   const task = id => ({ id, title: text(named.get(id)) ?? text(titles[id]) })
@@ -204,12 +222,13 @@ function taskGroups({ status, sessions, titles, entries }) {
   const known = new Map(rows.map(row => [row.id, row]))
   // A task that nothing here knows any more was archived, so it is landed.
   const unlanded = id => done.has(id) || working.has(id) || known.has(id) && !landed.has(id)
-  const claims = new Map(list(status.held).filter(({ reason }) => reason === 'claimed').map(({ id, tag }) => [id, tag]))
+  const claims = new Map([...held, ...list(status.held).filter(({ reason }) => reason === 'claimed')].map(({ id, tag }) => [id, tag]))
   const blocks = id => ({
     tasks: (text(known.get(id).dep) ?? '').split(/[\s,]+/).filter(dep => dep && unlanded(dep)),
     entries: entries.filter(({ refs }) => refs.includes(id)).map(entry => entry.id),
     session: text(claims.get(id)),
-    marked: Boolean(known.get(id).st?.startsWith('blocked@')),
+    marked: isMarked(known.get(id)),
+    reason: isMarked(known.get(id)) ? text(reasons[id]) : null,
   })
   const ready = [], blocked = []
   for (const id of left) {
@@ -262,12 +281,12 @@ function waitingFor({ participants, sessions, groups, unlanded, held, hold }) {
 }
 
 // Pure: only the named fields leave the project's records, and a missing one is an empty part.
-export function projectParts({ status = {}, inbox, loops = [], workers = [], groups = [], scouts = [], titles = {}, now }) {
+export function projectParts({ status = {}, inbox, loops = [], workers = [], groups = [], held = [], scouts = [], titles = {}, reasons = {}, now }) {
   const ofKind = name => list(inbox).filter(({ kind }) => kind === name).map(({ id, date, refs, text }) => ({ id, date, refs: list(refs), text }))
   const parked = ofKind('parked'), entries = ofKind('waiting')
   const { decided, suggest } = inboxPage(list(inbox)).counts
   const sessions = runningSessions({ others: list(status.others), loops, workers, scouts, now })
-  const tasks = taskGroups({ status, sessions, titles, entries: [...parked, ...entries] })
+  const tasks = taskGroups({ status, sessions, held, titles, reasons, entries: [...parked, ...entries] })
   return { parked, entries, inbox: { decided, suggest }, running: { count: sessions.length, sessions }, tasks, landing: landingState({ status, sessions, groups, count: tasks.done.length }) }
 }
 

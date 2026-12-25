@@ -9,6 +9,7 @@ import { choices, sketchAsset } from '../src/choices.mjs'
 import { taste } from '../src/taste.mjs'
 import { vibeYammy } from '../src/vibe-yammy.mjs'
 import { abStart, abStop } from '../src/vibe-ab.mjs'
+import { readProposals } from '../src/hyper-progress.mjs'
 import { vibeIntegration } from '../src/integration-run.mjs'
 import { finishChoices } from '../src/choice-finish.mjs'
 
@@ -159,6 +160,33 @@ test('Yammy choices survive provider and device changes, prepare only reviewed c
   assert.equal(await git(origin, 'rev-parse', 'yammy/pick1/1'), saved)
   await assert.rejects(git(origin, 'rev-parse', 'yammy/pick1/2'))
   assert.equal(await git(other, 'status', '--porcelain'), '')
+})
+
+test('a read without the remote knows what was published and chosen here after the last sync, and changes no ref', async t => {
+  const { root, other, origin, run, save } = await setup(t)
+  const open = async cwd => {
+    const refs = () => git(cwd, 'for-each-ref')
+    const before = await refs(), ids = (await readProposals(cwd)).map(({ id }) => id)
+    assert.equal(await refs(), before)
+    return ids
+  }
+  await act(root)
+  assert.deepEqual(await open(root), ['sketch:sample'])
+  const saved = await save(await run('open'), 'first.txt')
+  assert.ok((await abStart({ targetRoot: root, slug: 'compare', variants: 2 })).published.pushed)
+  const all = ['showcase:compare', 'sketch:sample', 'yammy:pick1']
+  assert.deepEqual(await open(root), all)
+  // A clone that never listed the choices knows them from an ordinary fetch.
+  await git(other, 'fetch', '-q', 'origin')
+  assert.deepEqual(await open(other), all)
+  const group = (await act(root)).groups.find(({ kind }) => kind === 'yammy')
+  await act(root, 'select', group, [saved])
+  assert.deepEqual(await open(root), ['showcase:compare', 'sketch:sample'])
+  // Another device removed the candidate. The ordinary tracking ref outlives the sync that dropped it.
+  await git(origin, 'update-ref', '-d', 'refs/heads/yammy/pick1/1')
+  await act(other)
+  assert.equal(await git(other, 'rev-parse', 'refs/remotes/origin/yammy/pick1/1'), saved)
+  assert.deepEqual(await open(other), ['showcase:compare', 'sketch:sample'])
 })
 
 test('CLI selections, local-only sessions and persistent language do not require a provider or a remote', async t => {

@@ -6,7 +6,7 @@ import { git, batchShow } from './workspace.mjs'
 import { runRemote } from './session-publish.mjs'
 import { yammyCatalog } from './vibe-yammy.mjs'
 import { quoteFields, quoteLine, sections } from './spec-format.mjs'
-import { readJSON, processAlive } from './loop-control.mjs'
+import { atomicJSON, readJSON, processAlive } from './loop-control.mjs'
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback, approachLine } from './vibe-ab-hub.mjs'
 
@@ -17,9 +17,49 @@ const slugPattern = /^[a-z0-9][a-z0-9-]{0,39}$/
 const parse = text => { try { return JSON.parse(text) } catch { return null } }
 const refTip = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', ref], [1, 128]))?.trim()
 
+// Name below refs/heads → { ref, commit } of what others published, in this clone's regular tracking refs.
+async function trackedRefs({ root, remote, branches }) {
+  const base = 'refs/remotes/' + remote + '/', plan = branches.plan
+  const lines = await git(root, ['for-each-ref', '--format=%(refname) %(objectname)', base + 'yammy', base + 'ab', ...(plan ? [base + plan] : [])])
+  return new Map(lines.split('\n').filter(Boolean).flatMap(line => {
+    const [ref, commit] = line.split(' '), name = ref.slice(base.length)
+    return name === plan ? [['plan', { ref, commit }]] : /^yammy\/|^ab\/[^/]+\/record$/.test(name) ? [[name, { ref, commit }]] : []
+  }))
+}
+const trackedFile = ({ runtime, cache }) => path.join(runtime, 'choices', 'tracked-' + path.basename(cache) + '.json')
+
+// What this clone knows as published, without the remote: the cache, and over it each tracking ref that a push, a fetch
+// or a deletion here moved after the last refresh. One that has not moved since then is not newer than the cache, which
+// can have dropped it.
+async function publishedRefs(ctx) {
+  const { root, cache, shared } = ctx
+  if (!shared) return new Map()
+  const [lines, tracked, seen] = await Promise.all([
+    git(root, ['for-each-ref', '--format=%(refname) %(objectname)', cache + '/yammy', cache + '/ab', cache + '/plan']),
+    trackedRefs(ctx), readJSON(trackedFile(ctx)).catch(() => null)])
+  const refs = new Map(lines.split('\n').filter(Boolean).map(line => {
+    const [ref, commit] = line.split(' ')
+    return [ref.slice(cache.length + 1), { ref, commit }]
+  }))
+  for (const name of new Set([...tracked.keys(), ...Object.keys(seen ?? {})])) {
+    const now = tracked.get(name)
+    if (now?.commit === seen?.[name]) continue
+    if (now) refs.set(name, now)
+    else refs.delete(name)
+  }
+  return refs
+}
+
 // Never check out a remote project or run its setup just to populate a menu.
 // Only this private cache is pruned. Regular tracking refs and FETCH_HEAD stay put.
 export async function refreshSources(ctx, signal) {
+  // Read before the fetch: a ref that moves meanwhile counts as newer.
+  const seen = Object.fromEntries([...await trackedRefs(ctx)].map(([name, { commit }]) => [name, commit]))
+  await fetchSources(ctx, signal)
+  await atomicJSON(trackedFile(ctx), seen)
+}
+
+async function fetchSources(ctx, signal) {
   const { remote, branches, cache } = ctx
   const specs = ['heads/yammy/*:yammy/*', 'heads/ab/*/record:ab/*/record', 'gusta/choices/*:choices/*']
   const fetch = list => runRemote(ctx, ['fetch', '--quiet', '--atomic', '--no-write-fetch-head', '--no-recurse-submodules',
@@ -33,9 +73,10 @@ export async function refreshSources(ctx, signal) {
   }
 }
 
-async function improvements(ctx) {
+async function improvements(ctx, published) {
   const byId = new Map()
-  for (const item of await yammyCatalog(ctx, undefined, ctx.cache)) {
+  const branches = new Map([...published].filter(([name]) => name.startsWith('yammy/')).map(([name, { ref }]) => [ref, name]))
+  for (const item of await yammyCatalog(ctx, undefined, branches)) {
     const [, tag] = item.branch.split('/')
     const id = 'yammy:' + tag
     if (!byId.has(id)) byId.set(id, { id, kind: 'yammy', title: tag, options: [], published: true })
@@ -56,9 +97,9 @@ async function improvements(ctx) {
 
 // A sketch is always read from one immutable tree. Even the preview resolves
 // approved blob ids from that tree, never a filesystem path supplied by a page.
-async function sketches(ctx) {
-  const { root, branches, cache, shared, workspace } = ctx
-  const remote = shared && branches.plan ? await refTip(root, cache + '/plan') : null
+async function sketches(ctx, published) {
+  const { root, branches, workspace } = ctx
+  const remote = branches.plan ? published.get('plan')?.commit : null
   const local = branches.plan && await refTip(root, 'refs/heads/' + branches.plan) || workspace.git.head
   const ahead = remote && remote !== local && await git(root, ['merge-base', '--is-ancestor', remote, local], [1, 128]) !== null
   const tip = remote && !ahead ? remote : local
@@ -97,9 +138,9 @@ async function sketches(ctx) {
       }
     }
     const subject = quote.split('|').slice(2).join('|').trim()
-    const published = Boolean(remote && (remote === tip || await git(root, ['diff', '--quiet', '--no-ext-diff', '--no-textconv', remote, tip, '--',
+    const same = Boolean(remote && (remote === tip || await git(root, ['diff', '--quiet', '--no-ext-diff', '--no-textconv', remote, tip, '--',
       'spec/ideation/' + slug + '.md', 'spec/ideation/' + slug], [1]) !== null))
-    groups.push({ kind: 'sketch', id: 'sketch:' + slug, title: plain(subject, 150) || slug, options, published,
+    groups.push({ kind: 'sketch', id: 'sketch:' + slug, title: plain(subject, 150) || slug, options, published: same,
       assets: files, source: digest([blob, [...files]]) })
   }
   return groups
@@ -121,18 +162,15 @@ export async function liveHubs({ runtime }, alive = processAlive) {
   return hubs
 }
 
-async function showcases(ctx) {
-  const { root, runtime, cache, shared } = ctx
+async function showcases(ctx, published) {
+  const { root, runtime, shared } = ctx
   const groups = [], records = new Map()
   const hubs = new Map((await liveHubs(ctx)).map(hub => [hub.slug, hub.url]))
-  if (shared) {
-    const refs = await git(root, ['for-each-ref', '--format=%(refname) %(objectname)', cache + '/ab'])
-    for (const line of refs.split('\n').filter(Boolean)) {
-      const [name, tip] = line.split(' '), slug = name.split('/').at(-2)
-      if (!name.endsWith('/record') || !slugPattern.test(slug)) continue
-      const [record, feedback] = await batchShow(root, [tip + ':record.json', tip + ':feedback.json'])
-      records.set(slug, { tip, record: parse(record), feedback: parse(feedback), published: true })
-    }
+  for (const [name, { commit: tip }] of published) {
+    const slug = name.match(/^ab\/([^/]+)\/record$/)?.[1]
+    if (!slug || !slugPattern.test(slug)) continue
+    const [record, feedback] = await batchShow(root, [tip + ':record.json', tip + ':feedback.json'])
+    records.set(slug, { tip, record: parse(record), feedback: parse(feedback), published: true })
   }
   const dir = path.join(runtime, 'ab')
   for (const name of await readdir(dir).catch(() => [])) {
@@ -142,7 +180,7 @@ async function showcases(ctx) {
     if (!local || (shared && local.published?.state)) continue
     records.set(slug, { record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
   }
-  for (const [slug, { record, feedback, published, tip }] of records) {
+  for (const [slug, { record, feedback, published: listed, tip }] of records) {
     if (record?.slug !== slug || !record.variants) continue
     const options = []
     for (const [id, variant] of Object.entries(record.variants)) {
@@ -156,13 +194,14 @@ async function showcases(ctx) {
     // branches directly when the project has sharing disabled.
     const tips = tip ?? await Promise.all(options.map(o => refTip(root, 'refs/heads/ab/' + slug + '/' + o.id)))
     const chosen = feedback?.chosen?.variant
-    groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published, hub: hubs.get(slug),
+    groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
       chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([record, feedback?.chosen, tips]) })
   }
   return groups
 }
 
 export async function choiceSources(ctx) {
-  const sets = await Promise.all([improvements(ctx), sketches(ctx), showcases(ctx)])
+  const published = await publishedRefs(ctx)
+  const sets = await Promise.all([improvements(ctx, published), sketches(ctx, published), showcases(ctx, published)])
   return sets.flat().filter(g => g.options.length).sort((a, b) => a.id.localeCompare(b.id))
 }

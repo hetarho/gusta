@@ -153,7 +153,7 @@ test('a task stands in one of three groups with its title', () => {
 
 test('a left task can start, or names what blocks it', () => {
   const rows = { T001: {}, T002: { st: 'doing@260101.me' }, T003: {}, T004: {}, T010: {}, T011: { dep: 'T004, T090' }, T012: { dep: 'T001' },
-    T013: { dep: 'T002 T003,T004' }, T014: {}, T015: { dep: 'T010' }, T016: {}, T017: { st: 'blocked@260101' }, T018: { dep: 'T007' } }
+    T013: { dep: 'T002 T003,T004' }, T014: {}, T015: { dep: 'T010' }, T016: {}, T017: { st: 'blocked@260101' }, T018: { dep: 'T007' }, T019: {}, T020: { st: 'blocked@260101' } }
   const entry = (kind, id, refs) => ({ id, kind, date: '260101', refs, text: `${kind} words` })
   const { tasks, parked, entries, inbox } = projectParts({
     status: {
@@ -162,14 +162,16 @@ test('a left task can start, or names what blocks it', () => {
       held: [{ id: 'T001', tag: 'one', reason: 'claimed' }, { id: 'T004', tag: null, reason: 'landed' }, { id: 'T016', tag: 'gone', reason: 'claimed' }],
     },
     inbox: [entry('parked', 'p1', ['T014', 'T015']), entry('waiting', 'w1', ['T014']), entry('decided', 'd1', ['T010']), entry('suggest', 's1', ['T010']), entry('suggest', 's2', ['-'])],
+    held: ['T001', 'T003', 'T016', 'T019'].map(id => ({ id, tag: 'group' })), reasons: { T010: 'Not marked.', T017: 'The key is missing.' },
   })
-  const free = { tasks: [], entries: [], session: null, marked: false }
+  const free = { tasks: [], entries: [], session: null, marked: false, reason: null }
   const blocked = (id, by) => ({ id, title: `title ${id}`, ...free, ...by })
   // T004 is landed, and T090 is archived.
   assert.deepEqual(tasks.ready.map(({ id }) => id), ['T010', 'T011'])
   assert.deepEqual(tasks.blocked, [
     blocked('T012', { tasks: ['T001'] }), blocked('T013', { tasks: ['T002', 'T003'] }), blocked('T014', { entries: ['p1', 'w1'] }),
-    blocked('T015', { tasks: ['T010'], entries: ['p1'] }), blocked('T016', { session: 'gone' }), blocked('T017', { marked: true }), blocked('T018', { tasks: ['T007'] }),
+    blocked('T015', { tasks: ['T010'], entries: ['p1'] }), blocked('T016', { session: 'gone' }), blocked('T017', { marked: true, reason: 'The key is missing.' }), blocked('T018', { tasks: ['T007'] }),
+    blocked('T019', { session: 'group' }), blocked('T020', { marked: true }),
   ])
   assert.deepEqual([...tasks.ready, ...tasks.blocked].map(({ id }) => id).sort(), tasks.left.map(({ id }) => id).sort())
   assert.deepEqual([parked, entries].map(group => group.map(({ id }) => id)), [['p1'], ['w1']])
@@ -227,6 +229,39 @@ test('landing says what runs, or what holds the finished work', () => {
   assert.deepEqual(landing({ phase: null, participants: member }, { rows: integrated, groups: [{ ...group, branch: 'work/other' }] }).holds, [hold('session-ended', 'work')])
   assert.deepEqual(landing({ phase: null, reason: 'coordination-unknown' }).holds, [hold('unknown', null, 'coordination-unknown')])
   assert.deepEqual(landing({ phase: null, participants }, { rows: [] }), { count: 0, running: null, tag: null, holds: [] })
+})
+
+test('a blocked task carries the reason its file gives', async t => {
+  const { root } = await fixture(t, 2)
+  const state = path.join(root, 'spec/STATE.md'), rows = await readFile(state, 'utf8')
+  const name = (await readdir(path.join(root, 'spec/tasks'))).find(file => file.startsWith('T001.')), file = path.join(root, 'spec/tasks', name)
+  await writeFile(state, rows.replace(/^\| T001 .*$/m, row => row.replace(/\btodo\b/, 'blocked@260101')))
+  const reason = async result => {
+    const content = (await readFile(file, 'utf8')).replace(/\bst:\S+/, 'st:blocked@260101').replace(/\n## result[\s\S]*$/, '')
+    await writeFile(file, `${content.trimEnd()}\n\n## result\n${result}`)
+    const { tasks } = await readProject(root)
+    assert.deepEqual([tasks.ready.map(({ id }) => id).includes('T001'), tasks.blocked[0].id, tasks.blocked[0].marked], [false, 'T001', true])
+    return tasks.blocked[0].reason
+  }
+  assert.equal(await reason('- outcome: the service key `API_KEY` is missing\n- limits: <what is left>\n'), 'outcome: the service key `API_KEY` is missing')
+  assert.equal(await reason('x'.repeat(PROGRESS.blockChars + 1)), 'x'.repeat(PROGRESS.blockChars))
+  assert.equal(await reason(''), null)
+})
+
+test('a task of a work group cannot start until its attempt is integrated or given back', async t => {
+  const { root } = await fixture(t, 3)
+  const file = path.join(root, '.git/gusta/v1/state.json'), now = new Date().toISOString()
+  const read = async (attempt, group) => {
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, JSON.stringify({ schemaVersion: 1, groups: { group: { id: 'group', status: 'active', ...group } },
+      attempts: { a: { id: 'a', group: 'group', taskId: 'T001', tasks: ['T001', 'T002'], ...attempt } }, history: [] }))
+    const { tasks, running } = await readProject(root)
+    return [tasks.ready.map(({ id }) => id), tasks.blocked.filter(({ session }) => session === 'group').map(({ id }) => id), running.sessions.map(({ kind }) => kind)]
+  }
+  const review = { status: 'reviewing', createdAt: now, heartbeatAt: now }
+  assert.deepEqual(await read({ status: 'reviewing', review }), [['T003'], ['T001', 'T002'], ['reviewer']])
+  for (const status of ['ready', 'approved', 'integrating', 'changes_requested', 'blocked']) assert.deepEqual(await read({ status }), [['T003'], ['T001', 'T002'], []], status)
+  for (const [attempt, group] of [[{ status: 'released' }], [{ status: 'ready' }, { status: 'pruned' }]]) assert.deepEqual(await read(attempt, group), [['T001', 'T002', 'T003'], [], []])
 })
 
 // Every file below the folder with its content and time.

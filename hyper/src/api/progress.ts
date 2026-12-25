@@ -24,9 +24,11 @@ export type ProgressSession = {
 export type ProgressTask = { id: string; title: string | null };
 /**
  * What blocks it. `tasks`: its dependencies that are not landed. `entries`: ids of parked and waiting entries. `session`:
- * the one that holds it. `marked`: its state says blocked.
+ * the one or the work group that holds it. `marked`: its state says blocked. `reason`: why, when its file says so.
  */
-export type BlockedTask = ProgressTask & { tasks: string[]; entries: string[]; session: string | null; marked: boolean };
+export type BlockedTask = ProgressTask & {
+  tasks: string[]; entries: string[]; session: string | null; marked: boolean; reason: string | null;
+};
 export type LandingHold = { reason: HoldReason; tag: string | null; detail: string | null };
 export type Progress = {
   at: string;
@@ -85,7 +87,7 @@ function readAdded(answer: Fields, waiting: Fields, tasks: Fields): Added | null
     blocked: rows(blocked, (row) => {
       const named = task(row);
       return named && { ...named, tasks: strings(row.tasks), entries: strings(row.entries), session: optional(row.session),
-        marked: row.marked === true };
+        marked: row.marked === true, reason: optional(row.reason) };
     }),
   };
 }

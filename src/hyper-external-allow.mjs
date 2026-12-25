@@ -109,7 +109,7 @@ function roomProgress(value, readable = new Set()) {
       ...(typeof row.account === 'string' || row.account === null ? { account: row.account } : {}),
     })) },
     tasks: { ...pick(value.tasks, ['count']), working: value.tasks.working.map(task), done: value.tasks.done.map(task), left: value.tasks.left.map(task),
-      ...(added && { ready: value.tasks.ready.map(task), blocked: value.tasks.blocked.map(row => pick(row, ['id', 'title', 'tasks', 'entries', 'session', 'marked'])) }) },
+      ...(added && { ready: value.tasks.ready.map(task), blocked: value.tasks.blocked.map(row => pick(row, ['id', 'title', 'tasks', 'entries', 'session', 'marked', 'reason'])) }) },
     landing: { ...pick(value.landing, ['count', 'running', 'tag']), holds: value.landing.holds.map(row => pick(row, ['reason', 'tag', 'detail'])) },
   }
 }

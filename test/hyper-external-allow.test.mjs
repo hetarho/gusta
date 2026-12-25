@@ -69,7 +69,7 @@ test('progress and report pages expose named fields and only readable conversati
     landing: { count: 1, running: null, tag: null, holds: [{ reason: 'waiting', tag: null, detail: null }] },
   })
   assert.deepEqual(filterAnswer('roomProgress', progress, GRANT).waiting.count, 1)
-  const blocked = { id: 'T002', title: 'Next', tasks: ['T001'], entries: ['p'], session: null, marked: false }, proposal = { kind: 'sketch', id: 'sketch:a', title: 'A' }
+  const blocked = { id: 'T002', title: 'Next', tasks: ['T001'], entries: ['p'], session: null, marked: true, reason: 'No key.' }, proposal = { kind: 'sketch', id: 'sketch:a', title: 'A' }
   const now = filterAnswer('roomProgress', { ...progress, holding: 9, proposals: [{ ...proposal, ...extra }], inbox: { decided: 1, suggest: 2, ...extra },
     waiting: { ...progress.waiting, entries: [{ ...parked, id: 'w' }] },
     tasks: { ...progress.tasks, ready: [{ id: 'T003', title: null, ...extra }], blocked: [{ ...blocked, ...extra }] } }, GRANT, new Set(['c']))
