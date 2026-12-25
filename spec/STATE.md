@@ -60,7 +60,6 @@ gusta-registered: true
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
 | T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
-| T426 | Fix review findings of T410 | ARCH | - | doing@261225.live |
 | T425 | The tab line and the Yammy line stay in sight and the working mark keeps turning | HYPER | - | todo |
 
 ## work
@@ -75,6 +74,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T426
 - gusta-implement-task T411 T415
 - gusta-implement-task T408
