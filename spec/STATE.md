@@ -47,6 +47,7 @@ gusta-registered: true
 | T347 | Install or update a project's GUSTA from its room without a model | ARCH HYPER | T346 | todo |
 | T348 | Show the install or update card in a held room | HYPER | T346 T347 | todo |
 | T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
+| T359 | Fix review findings of T358 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,4 +61,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T359
 - gusta-implement-task T346
