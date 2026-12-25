@@ -469,6 +469,7 @@ gusta-kind: sessions
 | T405 | progdash | gusta-session-start-progdash-e53c859b | 2ff2cc019c54 | 2026-12-25T15:56Z |
 
 ## log
+- 261225 gusta-update-ssot HYPER r37 (HYPER-48+ HYPER-10 HYPER-7), ARCH r34 (ARCH-32+); one [?] waits for the owner: who publishes on a room request
 - 261225 T405 done
 - 261225 gusta-sketch previews-only-open: HYPER-6 r36, T408; room-live-hosting stage 1 done; past-choices-gallery deferred
 - 261225 ideation previews-only-open converted
@@ -488,4 +489,3 @@ gusta-kind: sessions
 - 261225 T396 done
 - 261225 T395 done
 - 261225 T394 done
-- 261225 T392 done
