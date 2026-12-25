@@ -414,3 +414,29 @@ test('with the two users the service reads and signals a project process and run
   assert.deepEqual(invoked.at(-1), ['./hyper-previews.mjs', 'removeTree', 'own'])
   assert.deepEqual([own.name, world.signals], ['own', []])
 })
+
+test('no preview takes the name or the port of a hosted product', async t => {
+  const { world, context, start } = machine(t)
+  const products = new Set([5002])
+  context.services.live = { holdsPort: port => products.has(port), route: async ({ label }) => label === 'live--shop' ? { project: 'aaa', stopped: true } : undefined }
+  const { service } = await start()
+  for (const name of ['live', 'Live', '-live-']) await assert.rejects(service.open(branch(name, 5001)), { statusCode: 400, message: /hosted product/ })
+  await assert.rejects(service.open(branch('a', 5002)), { statusCode: 409, message: /hosted product/ })
+  assert.equal(new URL((await service.open(branch('live/x', 5001))).url).hostname, 'live-x--shop.preview.example.com')
+
+  // A product starts on the port of a preview whose server ended: the preview is gone and its old pid is left alone.
+  world.pids.add(71)
+  const old = await service.open(branch('b', 5003, { stop: { pid: 71 } }))
+  assert.equal(service.route('b--shop').port, 5003)
+  products.add(5003)
+  assert.equal(service.route('b--shop'), undefined)
+  await service.close(old.id)
+  assert.deepEqual([await names(service), world.signals], [['live/x'], []])
+
+  // The listener asks the live service, and the address follows the public base.
+  const asked = await new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port: service.port, headers: { host: 'live--shop.preview.example.com' }, agent: false }, res => { res.resume(); resolve(res.statusCode) }).on('error', reject))
+  assert.equal(asked, 503)
+  assert.equal(service.productAddress('live--shop'), 'https://live--shop.preview.example.com')
+  await service.rebase('-')
+  assert.equal(service.productAddress('live--shop'), null)
+})

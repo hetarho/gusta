@@ -619,3 +619,43 @@ test('stop, start and a unit that keeps ending are told, the last one once', asy
   live.dispose()
   assert.equal(world.watch, null)
 })
+
+test('a product is found by its label and host names while it is published, and keeps its label', async t => {
+  const { store, world, live, publish, context } = await machine(t)
+  const projects = [{ id: 'app', name: 'My App', root: ROOT }, { id: 'two', name: 'my-app', root: ROOT }]
+  context.services.projects = { find: async id => projects.find(project => project.id === id), list: async () => projects }
+  context.services.previews = { productAddress: label => world.noBase ? null : `https://${label}.preview.example.com` }
+  const label = 'live--my-app'
+  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: false, port: undefined })
+  assert.equal(await live.route({ label: 'live--other' }), undefined)
+  assert.deepEqual((await live.state('app')).addresses, [])
+
+  // The version that starts holds its port before the record names it.
+  world.answers = async port => { assert.ok(live.holdsPort(port)); return true }
+  const first = await publish()
+  store.write('app', { ...store.read('app'), hosts: ['shop.example.org'] })
+  const found = { project: 'app', stopped: false, port: 4700 }
+  assert.deepEqual([await live.route({ label }), await live.route({ host: 'shop.example.org' }), await live.route({ host: 'example.org' })], [found, found, undefined])
+  assert.deepEqual((await live.state('app')).addresses, [`https://${label}.preview.example.com`])
+  world.noBase = true
+  assert.deepEqual((await live.state('app')).addresses, [])
+
+  // Another project whose name gives the same label gets the next one, and a new version keeps the first.
+  store.write('two', { ...store.read('two'), build: 'b', serve: 's' })
+  world.time += 1000
+  assert.equal((await live.publish('two')).ok, true)
+  assert.deepEqual([(await live.route({ label })).project, (await live.route({ label: `${label}-2` })).project], ['app', 'two'])
+  world.tips.remote = B
+  await publish()
+  assert.deepEqual(await live.route({ label }), { ...found, port: 4702 })
+  assert.deepEqual([4700, 4701, 4702].map(live.holdsPort), [false, true, true])
+  await live.returnTo('app', first.version)
+  assert.equal((await live.route({ label })).port, 4703)
+
+  await live.stop('app')
+  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: true, port: undefined })
+  assert.ok(live.holdsPort(4703))
+  // A damaged record of another project closes nothing.
+  writeFileSync(path.join(store.folder('two'), 'record.json'), 'x')
+  assert.equal((await live.route({ host: 'shop.example.org' })).project, 'app')
+})

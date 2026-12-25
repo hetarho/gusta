@@ -1,4 +1,5 @@
-// The preview plane: a public reverse proxy that picks a registered preview by host name.
+// The preview plane: a public reverse proxy that picks a registered preview, or the hosted product of a project
+// (ARCH-32), by host name.
 // It must never import the control server. Whatever it does not recognise is a 404.
 import { lookup } from 'node:dns/promises'
 import http from 'node:http'
@@ -10,6 +11,11 @@ import { SkillPackageError } from './errors.mjs'
 const LOOPBACK = '127.0.0.1'
 const NO_PREVIEW = 'There is no preview at this address.\n'
 const NO_ANSWER = 'The preview does not answer.\n'
+const PRODUCT_STOPPED = 'This product is stopped.\n'
+const PRODUCT_UNPUBLISHED = 'Nothing is published at this address yet.\n'
+const PRODUCT_NO_ANSWER = 'The product does not answer.\n'
+// What the label of a hosted product starts with under the public base. No preview gets such a label.
+export const PRODUCT_LABEL = 'live--'
 const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-connection', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']
 // Every name the control plane may give its device cookie starts with `gusta`.
 const DEVICE_COOKIE = /^\s*(?:__host-|__secure-)?gusta/i
@@ -42,6 +48,11 @@ export function previewAddress(settings, label, port) {
   return publicBase(settings) ? `https://${label}.${host}` : `http://${label}.${host}:${port}`
 }
 
+// null without a public base: a product has no address then (HYPER-48).
+export const productAddress = (settings, label) => publicBase(settings) ? previewAddress(settings, label) : null
+
+const hostOf = req => (req.headers.host ?? '').toLowerCase().replace(/:\d*$/, '').replace(/\.$/, '')
+
 // `/api/` and `/local/` belong to the control plane, in any spelling. An unreadable path counts as one of them.
 function reserved(url) {
   try {
@@ -58,15 +69,22 @@ function endToEnd(headers) {
   return kept
 }
 
-function requestHeaders(req, port, proto) {
+// What a visitor's request keeps on its way to a preview or a product: no word of its own about where it came from,
+// and no device cookie.
+function visitorHeaders(req) {
   const headers = endToEnd(req.headers)
   for (const name of Object.keys(headers)) if (name === 'forwarded' || name.startsWith('x-forwarded-')) delete headers[name]
   delete headers.expect // The listener has already answered it.
   const cookies = (headers.cookie ?? '').split(';').filter(cookie => cookie.trim() && !DEVICE_COOKIE.test(cookie))
   delete headers.cookie
   if (cookies.length) headers.cookie = cookies.map(cookie => cookie.trim()).join('; ')
-  if (headers.origin) headers.origin = `http://localhost:${port}`
   if (req.headers['transfer-encoding']) headers['transfer-encoding'] = 'chunked'
+  return headers
+}
+
+function requestHeaders(req, port, proto) {
+  const headers = visitorHeaders(req)
+  if (headers.origin) headers.origin = `http://localhost:${port}`
   return {
     ...headers,
     host: `localhost:${port}`,
@@ -76,10 +94,27 @@ function requestHeaders(req, port, proto) {
   }
 }
 
-function responseHeaders(answer, port) {
+// A product sees the host, the origin and the address of its visitor. They are read from the request as it came: a
+// `Connection` header that names one of them must not take it away. The proxy in front replaces x-forwarded-for,
+// so its value is the proxy's word. Another header that states an address would be the visitor's own.
+function productHeaders(req) {
+  const headers = visitorHeaders(req)
+  delete headers['x-real-ip']
+  if (req.headers.origin !== undefined) headers.origin = req.headers.origin
+  return {
+    ...headers,
+    host: req.headers.host,
+    'x-forwarded-for': req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '',
+    'x-forwarded-host': req.headers.host,
+    'x-forwarded-proto': 'https',
+  }
+}
+
+function responseHeaders(answer, { port, ownHost }) {
   const headers = endToEnd(answer.headers)
-  // A Domain attribute could reach the control plane's host or another preview.
-  if (headers['set-cookie']) headers['set-cookie'] = headers['set-cookie'].map(cookie => cookie.replace(/;\s*domain\s*=[^;]*/gi, ''))
+  // A Domain attribute could reach the control plane's host, another preview or a product. A host name of the owner's
+  // is not under the public base, and its cookies are the product's own business.
+  if (headers['set-cookie'] && !ownHost) headers['set-cookie'] = headers['set-cookie'].map(cookie => cookie.replace(/;\s*domain\s*=[^;]*/gi, ''))
   // The upstream sees `Host: localhost:<port>`, which means nothing on the visitor's device. All leading
   // slashes go: `//name` would name another host.
   if (headers.location) headers.location = headers.location.replace(new RegExp(`^http://(?:localhost|127\\.0\\.0\\.1):${port}(?=[/?#]|$)[/\\\\\\s]*`, 'i'), '/')
@@ -109,8 +144,11 @@ function refuseSocket(socket, status, text) {
  * @param {object} options
  * @param {object} options.settings its `hyper-preview-base` may be a getter; `rebind` follows a change
  * @param {{route: (label: string) => {id: string, port: number} | undefined, touch: (id: string) => void}} options.previews
+ * @param {(asked: {label: string} | {host: string}) => Promise<{project: string, port?: number, stopped?: boolean} | undefined>} [options.product]
+ *   the product with that label under the public base, or with that host name of the owner's. Without a port nothing
+ *   is published or the owner stopped it.
  */
-export function createPreviewServer({ previews, settings, deps = {} }) {
+export function createPreviewServer({ previews, product, settings, deps = {} }) {
   // `settings` is read at each use: the public base can change while the listener runs.
   const proto = () => publicBase(settings) ? 'https' : 'http'
   const live = new Map() // preview id -> open responses and tunnels
@@ -124,63 +162,85 @@ export function createPreviewServer({ previews, settings, deps = {} }) {
     })
   }
 
-  function find(req) {
+  function findPreview(req) {
     if (!req.url.startsWith('/') || reserved(req.url)) return undefined
-    const host = (req.headers.host ?? '').toLowerCase().replace(/:\d*$/, '').replace(/\.$/, '')
+    const host = hostOf(req)
     const dot = host.indexOf('.')
-    return dot > 0 && previewHosts(settings).includes(host.slice(dot + 1)) ? previews.route(host.slice(0, dot)) : undefined
+    const preview = dot > 0 && previewHosts(settings).includes(host.slice(dot + 1)) ? previews.route(host.slice(0, dot)) : undefined
+    return preview && { ...preview, headers: requestHeaders(req, preview.port, proto()), noAnswer: NO_ANSWER, touch: () => previews.touch(preview.id) }
   }
+
+  // Every path of a product is its own, `/api/` and `/local/` included.
+  async function findProduct(req) {
+    const base = publicBase(settings)
+    if (!product || !base || !req.url.startsWith('/')) return undefined
+    const host = hostOf(req)
+    const label = host.endsWith(`.${base}`) ? host.slice(0, -base.length - 1) : null
+    if (label !== null && !label.startsWith(PRODUCT_LABEL)) return undefined
+    const found = await product(label === null ? { host } : { label })
+    if (!found) return undefined
+    if (found.stopped) return { refusal: [503, PRODUCT_STOPPED] }
+    if (!found.port) return { refusal: [404, PRODUCT_UNPUBLISHED] }
+    return { id: `product:${found.project}`, port: found.port, ownHost: label === null, headers: productHeaders(req), noAnswer: PRODUCT_NO_ANSWER, touch() {} }
+  }
+
+  // Where a request goes: {id, port, headers, …}, or {refusal: [status, text]}. A product comes first.
+  const find = async req => await findProduct(req).catch(() => undefined) ?? findPreview(req) ?? { refusal: [404, NO_PREVIEW] }
 
   // One connection per request, so nothing a visitor sends can reach the next visitor's request.
   const connect = (req, port, headers) => http.request({ host: LOOPBACK, port, method: req.method, path: req.url, headers, agent: false })
 
-  function onRequest(req, res) {
-    const preview = find(req)
-    if (!preview) return refuse(res, 404, NO_PREVIEW)
-    previews.touch(preview.id)
-    track(preview.id, res)
-    const upstream = connect(req, preview.port, requestHeaders(req, preview.port, proto()))
+  async function onRequest(req, res) {
+    const target = await find(req)
+    if (target.refusal) return refuse(res, ...target.refusal)
+    // The visitor left meanwhile.
+    if (res.destroyed) return
+    target.touch()
+    track(target.id, res)
+    const upstream = connect(req, target.port, target.headers)
     upstream.on('response', answer => {
       // A status such as 099 parses but cannot be sent on. Nor can every reason phrase, so it stays behind.
-      try { res.writeHead(answer.statusCode, responseHeaders(answer, preview.port)) }
+      try { res.writeHead(answer.statusCode, responseHeaders(answer, target)) }
       catch { return upstream.destroy() }
       pipeline(answer, res, () => {})
     })
     upstream.on('error', () => {})
-    upstream.on('close', () => refuse(res, 502, NO_ANSWER))
+    upstream.on('close', () => refuse(res, 502, target.noAnswer))
     res.on('close', () => upstream.destroy())
     req.pipe(upstream)
   }
 
-  function onUpgrade(req, socket, head) {
+  async function onUpgrade(req, socket, head) {
     socket.on('error', () => socket.destroy())
-    const preview = req.method === 'GET' && req.headers.upgrade?.toLowerCase() === 'websocket' ? find(req) : undefined
-    if (!preview) return refuseSocket(socket, 404, NO_PREVIEW)
-    previews.touch(preview.id)
-    track(preview.id, socket)
-    const headers = { ...requestHeaders(req, preview.port, proto()), connection: 'Upgrade', upgrade: 'websocket' }
+    const isWebSocket = req.method === 'GET' && req.headers.upgrade?.toLowerCase() === 'websocket'
+    const target = isWebSocket ? await find(req) : { refusal: [404, NO_PREVIEW] }
+    if (target.refusal) return refuseSocket(socket, ...target.refusal)
+    if (socket.destroyed) return
+    target.touch()
+    track(target.id, socket)
+    const headers = { ...target.headers, connection: 'Upgrade', upgrade: 'websocket' }
     delete headers['content-length']
     delete headers['transfer-encoding']
-    const upstream = connect(req, preview.port, headers)
+    const upstream = connect(req, target.port, headers)
     let answered = false
     // The bytes are joined only after a 101. Before that they could carry requests past `find`.
     upstream.on('upgrade', (answer, peer, first) => {
       answered = true
       socket.setKeepAlive(true, 60_000)
-      socket.write(rawHead(101, 'Switching Protocols', { ...responseHeaders(answer, preview.port), connection: 'Upgrade', upgrade: 'websocket' }))
+      socket.write(rawHead(101, 'Switching Protocols', { ...responseHeaders(answer, target), connection: 'Upgrade', upgrade: 'websocket' }))
       if (first.length) socket.write(first)
       if (head.length) peer.write(head)
       pipeline(socket, peer, () => {})
       pipeline(peer, socket, () => socket.destroy())
-      socket.on('data', () => previews.touch(preview.id))
+      socket.on('data', () => target.touch())
     })
     upstream.on('response', answer => {
       answered = true
-      socket.write(rawHead(answer.statusCode, http.STATUS_CODES[answer.statusCode] ?? '', { ...responseHeaders(answer, preview.port), connection: 'close' }))
+      socket.write(rawHead(answer.statusCode, http.STATUS_CODES[answer.statusCode] ?? '', { ...responseHeaders(answer, target), connection: 'close' }))
       pipeline(answer, socket, () => socket.destroy())
     })
     upstream.on('error', () => {})
-    upstream.on('close', () => { if (!answered) refuseSocket(socket, 502, NO_ANSWER) })
+    upstream.on('close', () => { if (!answered) refuseSocket(socket, 502, target.noAnswer) })
     socket.on('close', () => upstream.destroy())
     upstream.end()
   }
