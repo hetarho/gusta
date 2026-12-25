@@ -16,6 +16,7 @@ gusta-kind: report
 - task T378: completed · claude[default]/opus@high (99415a62ff94)
 - task T370: completed · claude[default]/sonnet@high (c1d8dadeb39b)
 - task T371: completed · claude[default]/opus@high (201f79ff5679)
+- task T379: completed · claude[default]/opus@high (74be185a0bad)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -303,6 +304,7 @@ gusta-kind: report
 - 261225 decided T373 HYPER-47: 이벤트 스트림의 시작 자리를 어디서 받을까, 그리고 재생에만 있던 상태를 어떻게 줄까 → 탭 목록 답에 저널 id(at)를 싣고 클라이언트가 그 목록을 가장 먼저 읽는다. 재생에만 있던 것은 각각 읽기로 옮긴다(방의 새 알림 표시·닫은 대화의 표시·진행 중인 GUSTA 설치·도메인 연결 단계). 이를 위해 touches에 외부 허용 목록·도메인·계약·클라이언트 api 파일을 더했다 (alt: 스트림이 짧은 꼬리를 보낸다 | 스트림을 먼저 열고 읽는다). 이유: 자리보다 앞선 이벤트를 하나도 보내지 않고, 읽기와 스트림 사이에 빠지는 것이 없다
 - 261225 decided T378: 대화 탭 목록을 하나도 읽지 못하면 이벤트를 처음부터 받을지 정함: 스트림을 열지 않고 연결 안 됨 화면에서 10초마다 스스로 재시도(대안: 저널 전체 받기). 이유: HYPER-47은 오래된 이벤트 요청을 금지. 로비만 실패하면 방 목록에서 시작 위치를 얻음
 - 261225 decided T371: T371 HYPER-47: 클라이언트 빌드 이름과 다시 불러오기 방식 → 이름은 `gusta <버전> <해시>`로 두되 해시는 클라이언트 소스에서 만든다(서버가 찍는 해시는 번들 자신을 포함해 번들에 넣을 수 없다). 서버는 번들 옆 build.json에서 읽어 이미 있는 세션 답에 싣고, 연결된 기기와 승인된 외부 세션에만 준다(dev는 버전 경로가 prod로 넘어가 자기 빌드를 말할 수 없다). 입력 중인 글·사진과 보던 화면은 sessionStorage로 넘기고 새 페이지가 읽는 즉시 지운다. 외부 세션도 같다. 보내는 중인 메시지·새 대화·열린 시트가 있거나 기기가 사진을 담지 못하면 끝날 때까지 미룬다. 이를 위해 touches에 세션 답·클라이언트 빌드 파일을 더했다 (alt: 버전 경로에 싣는다 / 바로 다시 불러온다 / IndexedDB). 이유: 보내던 글과 사진을 잃지 않는다
+- 261225 decided T379: T379 HYPER-47 HYPER-31: 외부 세션과 빌드 이름이 없는 이전 서버에서 입력 중인 글·사진을 어떻게 지킬까 → 기기에 저장하지 않고, 보내거나 지울 때까지 다시 불러오기를 미룬다 (대안: 탭 저장소에 잠시 저장 / 초안을 버리고 바로 새로고침). 이유: HYPER-31의 저장 금지를 완화하지 않고, T371 이전 클라이언트는 넘겨받은 초안을 읽지 못한다. HYPER r29에 반영
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -347,6 +349,7 @@ gusta-kind: report
 - review T378 (unit 9): approved by codex/gpt-6.1-terra@ultra
 - review T370 (unit 10): approved by codex/gpt-6.1-terra@high
 - review T371 (unit 11): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T379
+- review T379 (unit 12): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T380
 
 ## next
 - continue remaining work
