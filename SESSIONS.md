@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T18:56Z | T431 | gusta-session-start-live-b7fb8955 | 472581f0d03c | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T18:59Z | - | gusta-session-start-live-b7fb8955 | a3288f84fd11 | a41820ed606a6d44b5cd8511 |
 | prevcap | srv2304254 | autopilot | 2026-12-25T18:55Z | 2026-12-25T18:58Z | T432 | gusta-session-start-prevcap-f4dcb8a0 | a80bef6db5b6 | d762b9125ac071b0a41163a1 |
 
 ## inbox
@@ -493,8 +493,10 @@ gusta-kind: sessions
 | T429 | live | gusta-session-start-live-b7fb8955 | 1aa0b93dec3b | 2026-12-25T18:47Z |
 | T430 | live | gusta-session-start-live-b7fb8955 | 781f5bdad260 | 2026-12-25T18:50Z |
 | T414 | live | gusta-session-start-live-b7fb8955 | ddcc06a13953 | 2026-12-25T18:55Z |
+| T431 | live | gusta-session-start-live-b7fb8955 | a3288f84fd11 | 2026-12-25T18:59Z |
 
 ## log
+- 261225 T431 done
 - 261225 gusta-update-ssot + gusta-create-task: HYPER r39..r40 (HYPER-6 HYPER-48, preview limit removed) -> T432 T433; T408 wording follows, not part of this request
 - 261225 T414 done
 - 261225 T430 done
@@ -514,4 +516,3 @@ gusta-kind: sessions
 - 261225 sketch room-live-hosting resume stage 4
 - 261225 T407 done
 - 261225 T406 done
-- 261225 T409 done
