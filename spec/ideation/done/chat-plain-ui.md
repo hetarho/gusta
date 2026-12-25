@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION chat-plain-ui
-> st:open@261225 | stage:3 | The room's chat returns to a plain chat shape with a clear hierarchy, and status leaves the message flow
+> st:converted@261225 | stage:3 | The room's chat returns to a plain chat shape with a clear hierarchy, and status leaves the message flow
 
 ## vision
 The owner reads the room on a phone. The night gallery mood and the wall image are liked, but the details feel cheap: every surface has the same notched frame and the same colour, so an answer, a status line, a plan and a warning read as one level. Status, plan and notices take room inside the conversation. The owner wants an ordinary chat shape with a real hierarchy, and a design system for buttons, the agent status and the plan that is designed anew.
@@ -20,7 +20,7 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [o] The kept smoked glass system is too big and its readability is ambiguous: a last round of four variants improves density, legibility, data hierarchy, showing only what is needed, and UX ← the owner: "it only won because the others were far worse"
 - [o] The real implementation covers all four themes of the client ← the owner
 - [o] It should feel like a chat: the owner's messages leave some room at the left and the agent's answers leave some room at the right ← the owner, on choosing the final variant
-- [?] Whether the new system also replaces the frames on Previews, Progress, Live and the lobby, or the chat alone
+- [o] The new system replaces the frames in every view: the lobby, Previews, Progress, Live, sheets and panels ← the kept prototype has one system and one type scale for all views, and the owner chose it
 
 ## shape
 - flow: owner(six previews) → picks one system → HYPER updated → tasks
@@ -42,8 +42,7 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [x] painted-canvas: the turn as a canvas painted as the Plan advances ← the owner chose smoked glass
 
 ## domains
-- [o] HYPER: the smoked glass look of the web client. The kept prototype reports that it changes HYPER-15 (text sizes, glass instead of frames, plates and tickets), HYPER-24 and HYPER-27 (the new-conversation button moves to the tab row), HYPER-28 and HYPER-39 (the tab line and the Yammy line stay, the Yammy button is tinted), HYPER-36 (plan and times in the status pill and its sheet), HYPER-37 (materials) and HYPER-43 (the room menu gains New conversation)
+- [o] HYPER: the smoked glass look of the web client. The kept prototype reports that it changes HYPER-15 (text sizes, glass instead of frames, plates and tickets), HYPER-24 and HYPER-27 (the new-conversation button moves to the tab row), HYPER-28 and HYPER-39 (the tab line and the Yammy line stay, the Yammy button is tinted), HYPER-36 (plan and times in the status pill and its sheet), HYPER-37 (materials) and HYPER-43 (the room menu gains New conversation) →HYPER
 
 ## open
-- From Previews and Progress the prototype reaches a new conversation in two taps through the room menu: keep that, or keep a button in the header on those views
-- The prototype's type scale and 44 px controls also change Settings, notices and the lobby: confirm on a phone after it is built
+- -

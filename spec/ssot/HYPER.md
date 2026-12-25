@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r40 | One always-on server commands every project and administers itself from the owner's phone.
+> r41 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -86,10 +86,12 @@ gusta-first: [1, 2, 5]
 - HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=HYPER-39 counts too.
   - A room opens full-screen with four views: Chat, Previews, Progress →=HYPER-42 and Live →=HYPER-48.
+    - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~HYPER-39.
+    - Where the header is too narrow for everything, the room's name keeps room for its first letters and the switch scrolls sideways to the chosen view. The buttons keep their size.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
   - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
-  - Motion is quick and functional and follows the phone's reduced-motion setting. Touch targets are at least 36 CSS px.
+  - Motion is quick and functional and follows the phone's reduced-motion setting. What is pressed is at least 44 CSS px high and wide, also under a control that is drawn smaller.
 - HYPER-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
   - A message can carry photos and screenshots from the phone.
   - Setting suggestion cards →=ARCH-10 and the `agents` sheet →=ARCH-9 work in a room as in the editor's Chat.
@@ -100,7 +102,7 @@ gusta-first: [1, 2, 5]
   - Reading aloud skips code blocks and tables and says that they were skipped.
   - Speech is recognized and synthesized by the phone's browser, whose speech service may process audio off the device. The server never receives or stores audio.
   - Listening is always visibly indicated and ends when the page leaves the foreground.
-  - A browser without speech recognition, or a page not served over HTTPS, shows the toggle disabled with the reason.
+  - A browser without speech recognition, or a page not served over HTTPS, shows the toggle dimmed, and a press on it tells the reason.
 - HYPER-13 [o] A failure is shown where the owner is, with the next step.
   - Connection lost: the client says so, keeps the draft and resumes from the last event after reconnecting.
   - Every allowed account and tool at its limit →=ARCH-16: the room shows the reset time from the run's receipt and nothing is retried by a model call.
@@ -113,26 +115,47 @@ gusta-first: [1, 2, 5]
   - Colours take the site's roles: its base and wall tones for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of that wallpaper in `site/assets/style.css`.
   - The pairing page shows the chosen theme, also on a device that is not paired yet. ← it is on the private network, and the theme's name tells nothing of the owner's work
   - The external page shows walnut whenever no session is active, also when another theme is chosen →=HYPER-31. ← it is public and shows nothing of the server before a session starts
-  - The site's photographs, in the wallpaper of the theme that is shown, dress the pairing page, the external page and the empty state of a list. The top of the lobby and an empty conversation show none. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
+  - The site's photographs of rooms, in the wallpaper of the theme that is shown, dress the pairing page, the external page and the empty state of a list. The top of the lobby and an empty conversation show none. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
   - The photographs are bundled with the client →=ARCH-17 in sizes made for a phone. A photograph that has not loaded leaves the theme's surface colour.
-  - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
+  - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The warning tone is not close to the gold. The positive tone is a calm green that suits the warm surfaces.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against what lies under it, measured at the lightest and the darkest spot of an image or a light under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
-  - Text follows the text size setting of the device and the browser. At the default setting body text is 14 CSS px with a line height of 1.5, secondary text is 12 CSS px, and a header is 44 CSS px high with a 16 CSS px title. A bubble has 8 CSS px of padding above and below and 12 CSS px at its sides. Line length is capped for reading. ← a phone must show much more of the conversation than of the input
+  - Text follows the text size setting of the device and the browser. Every view, sheet and panel takes its text from one scale, Live →=HYPER-48 included. ← sizes that differ between the views look unfinished
+    | Step | CSS px at the default setting / line height | Used for |
+    |---|---|---|
+    | display | 20 / 1.3, serif | the title of a sheet and of a page, the line of an empty view |
+    | first heading | 18 / 1.35 | the first heading of an answer or a report |
+    | second heading | 16 / 1.4 | the title of a header, a count |
+    | third heading | 15 / 1.6 | the title of a card or a row |
+    | body | 15 / 1.6 | what is read, and an option to choose |
+    | secondary | 13 / 1.45 | a time, a state, a hint, a tab, a filter, a button |
+    | caption | 12 / 1.4 | a badge, and what is only looked up |
+    | code | 13 / 1.6, monospaced | code |
+    | field | 16 / 1.5 | a text field ← a phone zooms to a smaller one |
+  - A header is 44 CSS px high. Line length is capped for reading. ← a phone must show much more of the conversation than of what stands around it
   - The site's serif display face is used only for titles of 20 CSS px and more: the lobby's title, the title of a sheet and of a full screen, and the line of an empty state. Messages, lists, controls and settings keep the text typeface. ← the display faces are drawn for display sizes
   - The site's capital display face is not used.
-  - A framed surface has the corners of its frame. Every other surface keeps the rounded corners of the chat layout.
-  - The client takes the site's gallery staging as a night gallery: works hung in the dark, each under its own light. ← the owner wants the site's antique, immersive experience in the client
-    - Wall: a repeating tile cut from the theme's wallpaper lies on the screen background of every view. The tile is not a photograph of a scene.
-    - Light: a lit band behind the header and the tabs, and a still lamp over the top of the scrolling area, the same in the lobby and in every room. It takes no space of its own. It rises once on entering, within 0.6 seconds, and not with reduced motion. It does not change while an answer is written.
-    - Frames: an answer and a card hang in a slim dark frame with a lit top edge. The latest answer is told by light, not by more gold. The owner's messages are a plain raised surface. No frame lies inside a frame.
-    - Controls: the primary button is a brass plate. Choices and secondary buttons are hairline tickets with notched corners, the chosen one lit and the others quieter.
-    - Input box: recessed, with a gold line that lights it from below and is brighter on focus.
-    - Sheets and the notice panel: one gilt rail at the top, the title between fading gold rules. Gilt is used nowhere else.
-    - Answers, cards, sheets and the notice panel carry a paper grain. Code and tables lie on a flat surface without a frame and scroll sideways by themselves.
-    - Frames, plates and tickets are made from image pieces bundled with the client →=ARCH-17. A tile is under 40 KB and a frame piece under 4 KB. An image that has not loaded leaves the theme's surface colour and moves nothing.
-    - Nothing of the staging moves again and again, is fixed against the scroll or blurs what scrolls. ← a long conversation must scroll smoothly on a phone
+  - Surfaces, buttons and fields are plain rounded rectangles and pills. Nothing has a drawn frame, a notch, a curved cut, a plate or a ticket. ← ornament around every part made an answer, a status and a warning read as one level
+  - The client is a night gallery: panes of smoked glass before a wall under a lamp. ← the owner wants the site's antique, immersive experience in the client
+    - Wall: the theme's wall with the light that falls on it from the top lies behind every view, the same in the lobby and in every room. A repeating tile of that wall lies under it, for a taller screen and for an image that has not loaded.
+    - The light rises once on entering, within 0.6 seconds, and not with reduced motion. It takes no space and does not change while an answer is written.
+    - Glass has levels that are told apart by density, tint and edge:
+      | Level | Pane |
+      |---|---|
+      | an answer | thin, the latest one with a brighter edge and a sheen |
+      | the owner's message | a gold tint, without an edge that would make it a button |
+      | a card that asks, a row, the input box | denser |
+      | the status over a conversation, a toast, a sheet | densest |
+      | a warning or a failure | an ember tint and edge that nothing else has |
+    - Gold marks only what can be pressed and what is chosen. A button has a gold edge around cream words, a chosen one is gold on gold, and only a main action is filled. Text and states are cream or quieter, with a mark for a state.
+    - The edge of a button has a contrast of at least 3:1 against its pane in every theme.
+    - No pane lies inside a pane. Code and tables are cut into theirs, flat, and scroll sideways by themselves. The input field is cut into its box.
+    - One gilt rail at the top of the notice panel →~HYPER-29. Gilt is used nowhere else. The notice panel, its cards and the cards of the owner's screens carry a paper grain.
+    - Only a pane that the conversation passes behind blurs what is under it. Nothing that scrolls has a blur, and nothing is fixed against the scroll. Where the browser cannot blur, or the device asks for less transparency, every pane is solid. ← a long conversation must scroll smoothly on a phone
+    - Nothing of the staging moves again and again. A mark of work is a state, not staging →=HYPER-36 →=HYPER-39.
+    - The images are bundled with the client →=ARCH-17: a tile or the sheen under 40 KB, a wall under its lamp under 220 KB. An image that has not loaded leaves the theme's surface colour and moves nothing.
     - The site's music, scrolls, seals and ornaments are not used.
+  - All of it holds in all four themes. No theme is finished later than another.
   - The client is dark only. No light theme.
 - HYPER-16 [o] The look is a default that the owner may change on their own server by asking in the lobby →=HYPER-19.
   - Every colour, typeface, text size, spacing and control size the client uses is a named token in one theme file. No screen or component states one of its own. ← one change restyles the whole client
@@ -146,7 +169,7 @@ gusta-first: [1, 2, 5]
 - HYPER-18 [o] A project that needs administrator rights asks the owner, and the administrator acts after approval.
   - A request names the project, a kind from a fixed list (container runtime, system package, network port, other) and a short reason. The room shows it as an approval card and the lobby gets a notice →=HYPER-4.
   - The card offers three answers: allow this once, always allow this kind for this project, refuse.
-  - After an allow the administrator does the work and tells the room. The project's session waits for the answer and continues by itself. A refusal reaches the room with the owner's words, if any.
+  - After an allow the administrator does the work and tells the room. The project's session waits for the answer and continues by itself. A refusal reaches the room with the owner's words, if any. The field for them opens at a press below the answers.
   - Always applies to later requests of the same kind from the same project without a card, except while the room is marked external →=HYPER-33. The room lists what is always allowed and the owner withdraws an entry there.
   - An allowed container request prepares containers that the project runs without administrator rights →=ARCH-18. ← a card for every command would stop work
   - The card shows the request exactly as the project wrote it. The administrator treats that text as a description, never as instructions.
@@ -191,20 +214,21 @@ gusta-first: [1, 2, 5]
   - A change to its own screens that it thinks of is a proposal: it puts the candidate on dev and the owner chooses →=HYPER-20. It never changes its screens on its own. ← the owner chooses what is adopted
   - It learns within turns the owner started. No model is called to learn while the server waits →=HYPER-4.
 - HYPER-23 [o] The lobby and a room take the owner's message through one rounded input box.
-  - The box holds the text field and, under it, one low tool row. The text field starts at one line, grows with its content up to 6 lines and then scrolls inside.
-  - The tool row has the photo attachment →~HYPER-11 and voice mode →=HYPER-12 icons close together at its left and a small send button at its right end, with Stop beside it. They are icons, not text buttons, and keep their accessible names. Stop is dimmed while no turn works. Send stays usable while a turn or a run works →=ARCH-13.
-  - No tool appears, disappears or moves with state. State is shown in place: voice mode on is emphasized and a send with nothing to send is dimmed.
-  - The middle of the tool row shows voice mode's status and the reason a tool is disabled, in one line that adds no height. Pressing the status cancels a pending voice message or interrupts the reading.
+  - The box is one line: the photo attachment →~HYPER-11, the text field, voice mode →=HYPER-12 and Send. The three are icons, not text buttons, and keep their accessible names.
+  - The field starts at one line, grows with its content up to 6 lines and then scrolls inside. A text of more than one line takes the whole width with the tools under it, until the field is empty again.
+  - Stop is not in the box. It stands where the work is told →=HYPER-36. Send stays usable while a turn or a run works →=ARCH-13.
+  - No tool appears or disappears with state. State is shown in place: voice mode on is emphasized and a send with nothing to send is dimmed.
+  - One line above the field shows voice mode's status while it does something, and the reason voice mode is not available after a press on its icon. Pressing the status cancels a pending voice message or interrupts the reading.
   - The text field has no visible label. Its placeholder and its accessible name say what it is for.
   - Chosen photos are small previews inside the box above the text field, shown only while there are any.
-  - A tool icon is drawn at about 18 CSS px in a pressing area of 36 CSS px, with 4 CSS px between icons. The empty box is at most 96 CSS px high. Icons are drawings bundled with the client →=ARCH-17.
+  - A tool icon is drawn at about 18 CSS px in a pressing area of 44 CSS px. The empty box is at most 96 CSS px high. Icons are drawings bundled with the client →=ARCH-17.
   - On a touch device Enter breaks the line and the send button sends. With a keyboard Enter sends and Shift+Enter breaks the line.
-  - With the phone's keyboard open the conversation takes all the height that is left and the newest message stays in view. The bottom safe area stays clear.
+  - With the phone's keyboard open the client fits the part of the screen that is left, also where the keyboard lies over the page. The tab line, the Yammy line and the newest message stay in view and the header steps away →=HYPER-50. The bottom safe area stays clear.
   - A wide desktop window shows the same box at the width of the conversation column.
-- HYPER-24 [o] The owner starts a new lobby conversation from the lobby's header, at any time.
+- HYPER-24 [o] The owner starts a new lobby conversation from a plus after the lobby's tabs, at any time.
   - It opens beside the others as a tab →=HYPER-39 and comes to the front. The other conversations go on, also one that is answering.
   - A new conversation is empty, and its first message starts a new coordinator session →=ARCH-12 that carries nothing of another conversation. ← every message of a long conversation costs its whole length again
-  - The button is an icon at the right end of the lobby's header, always in that place, with an accessible name. It takes the icon and pressing sizes of the input box →~HYPER-23. It is never dimmed because something works.
+  - The button is a plus right after the last tab →=HYPER-39. When the tabs scroll it stays beside the button of the past conversations, so it is always in sight. It has an accessible name and the icon and pressing sizes of the input box →~HYPER-23. It is never dimmed because something works.
   - Pressing it asks nothing. ← it puts nothing away
   - While an empty conversation is open, pressing it goes to that one. ← repeated presses must not pile up empty tabs
   - Starting one calls no model →~HYPER-4 and deletes nothing.
@@ -226,23 +250,25 @@ gusta-first: [1, 2, 5]
   - The tones are those of the theme →=HYPER-15.
   - On a signed-out account the sign-in action is the emphasized control of its row.
   - The accounts view →~HYPER-10 and every other place that shows an account's sign-in state use the same mark.
-- HYPER-27 [o] The owner starts a new conversation in a room from the room's header, at any time.
-  - The button, its sizes and what a press does are those of the lobby →=HYPER-24. It stands in the header left of the menu button →~HYPER-43, always in sight. It is there in each of the room's views →~HYPER-10, and a press shows the Chat view.
+- HYPER-27 [o] The owner starts a new conversation in a room with one press from each of its views, at any time.
+  - The button, its sizes and what a press does are those of the lobby →=HYPER-24.
+  - In Chat it stands after the tabs. The other views →~HYPER-10 have no tab line: there it stands in the header left of the menu button →~HYPER-43, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
   - Starting one calls no model →~HYPER-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
   - What is always allowed →~HYPER-18 stays the room's.
   - Every paired device →=HYPER-5 may start one, as in the lobby. No other right is added.
 - HYPER-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
-  - The button has a line of its own in the room's Chat view →~HYPER-10. It is filled in the accent colour and carries a mark and the name "Yammy" with a verb. One line of small text beside it says what a run does. ← a button in the header was hard to find on a phone
-  - While a run works the run band stands in the line's place. Otherwise the line is always in sight, also while the text field has the focus or the phone's keyboard is open →~HYPER-23. ← a line that returns only after a press elsewhere looks lost
+  - The button stands at the left of the one line above the input box, in the room's Chat view →~HYPER-10. It is an ordinary button →=HYPER-15 with the name "Yammy" and a verb. Its sheet says what a run does. ← a button in the header was hard to find on a phone, and a filled one drew the eye from the answer
+  - The same line holds a resting warning →=HYPER-49 and, at its right, the status →=HYPER-36. A turn that starts or ends does not change its height.
+  - While a run works the run band stands in the button's place. Its Stop is an ordinary button too. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~HYPER-23. ← a line that returns only after a press elsewhere looks lost
   - Pressing it opens a sheet of the web client with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four. The run's deadline is that many hours after its start →=ARCH-13.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
   - The chosen hours and scope hold for that run only. The project's settings change only through the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
   - The text tells the run what to look at. An empty text starts the run with no focus stated.
   - Confirming sends one `/gusta-yammy` message with the hours, the scope and the text into the shown conversation as the owner's message →=ARCH-12. The conversation shows it, and the run then works, shows its band and stops as one started by typing that message →=ARCH-13.
-  - The run belongs to the conversation that is shown. While the turn of that conversation works the button is dimmed, the text beside it gives the reason, and nothing is sent. Another conversation's work does not dim it. ← one conversation follows one run →=ARCH-13
+  - The run belongs to the conversation that is shown. While the turn of that conversation works the button is dimmed, a press on it tells the reason in a toast →=HYPER-49, and nothing is sent. Another conversation's work does not dim it. ← one conversation follows one run →=ARCH-13
   - Every paired device →=HYPER-5 may start one, as it may send the message. No other right is added.
   - Typing `/gusta-yammy` in the room works as before. The lobby has no Yammy button. ← the hyper orchestrator never works inside a project →=HYPER-2
 - HYPER-29 [o] The lobby shows the room notices →=HYPER-4 in a panel of the web client that comes down from the top of the screen.
@@ -323,7 +349,7 @@ gusta-first: [1, 2, 5]
   - The room's mark ends only when a trusted device starts a new conversation in the room →=HYPER-27 while every marked conversation is closed and nothing in one works. Starting one earlier leaves the mark. ← the marked conversations go on beside the new one
   - A conversation keeps its own mark for good. Opening it again as a tab, or a message into it, marks the room again. ← the text typed outside is still in it
   - The end of the external session and a restart of the server keep both marks.
-  - On a trusted device the room shows the mark and how to end it.
+  - On a trusted device the room shows the mark and how to end it, as a resting warning →=HYPER-49.
 - HYPER-34 [o] A paired device that the owner turned notifications on for shows a system notification when a project needs the owner or work it was given ends, also while the client is closed.
   - Notifications are off until the owner turns them on in Settings on that device. The browser's permission is asked only by that press. The same place turns them off for that device alone.
   - A notification is sent when:
@@ -348,27 +374,32 @@ gusta-first: [1, 2, 5]
   - When the connection is lost before the answer, the message keeps its mark. After reconnecting, the conversation from the server decides: it was taken, or it returns to the input box. ← sending again could start the same work twice
   - Shown at once as in progress, and as done only after the server confirms: an answer to a rights request →=HYPER-18 or to a proposal, and changes of an account, the preview domain, external access, memory or the GUSTA version. The control cannot be pressed again meanwhile. ← an answer about rights or access must not look given and then be taken back
 - HYPER-36 [o] The conversation shows a turn's progress and times so that they are read at a glance.
-  - The plan →=ARCH-8 has the number of finished steps and of all steps beside its title, and under it a thin bar: a recessed groove for the track and the accent for the finished part. The finished part grows smoothly to its new length.
-  - Finished steps have a check mark, the current one is emphasised in the accent and the later ones are quieter. The browser's own progress bar is not used.
+  - The status and the plan are not in the scrolled conversation. ← they took room between the messages and read as one more message
+    - A small pill tells what the agent does now, with the finished and all steps of the plan and the Stop of that work →=ARCH-13. It stands at the right of the line above a room's input box →~HYPER-28. The lobby has no such line: there it floats over the end of the conversation, whose last message stays clear of it.
+    - What comes and goes there moves no word of the conversation.
+    - A narrow screen shows the words, the count and Stop. A wide window also shows the time and the current step.
+    - Pressing the pill opens a sheet with the time the turn has worked, the time since its last output, the plan with its steps, and Stop.
+  - The mark of work in the pill, in the run band and at the plan's current step turns evenly for as long as the work lasts, also with reduced motion. ← a mark that stands still reads as stuck, and nothing else there says that the work goes on
+  - The plan →=ARCH-8 has the number of finished steps and of all steps at the end of a thin bar: a recessed groove for the track and the accent for the finished part. The finished part grows smoothly to its new length.
+  - Finished steps have a check mark, the current one is emphasised and the later ones are quieter. The browser's own progress bar is not used.
   - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
 - HYPER-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
-  - A sheet rises from the bottom and the notice panel →=HYPER-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. It takes 0.2 to 0.35 seconds and slows down towards its end.
+  - A sheet rises from the bottom and the notice panel →=HYPER-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. A sheet that a press outside closes can also be pushed down. It takes 0.2 to 0.35 seconds and slows down towards its end.
   - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
   - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
   - A pressed control answers visibly while it is pressed.
-  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Colours are the theme's colour roles. Texture, light, frames and photographs are those HYPER-15 names and no other →=HYPER-15.
-  - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, and a name, a status, a time and a text differ in weight and tone, not only in place.
+  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Colours are the theme's colour roles. Glass, texture, light and photographs are those HYPER-15 names and no other →=HYPER-15.
+  - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, an answer and a card 12, and a name, a status, a time and a text differ in weight and tone, not only in place.
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
   - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
 - HYPER-38 [o] The owner chooses the orchestrator's tool and model in each conversation of the lobby and of a room, at any time.
   - The tool is automatic or one tool that can run in that place: installed, signed in, allowed by the `agents` policy →=ARCH-15 and, in a room, usable by a project session →=ARCH-18. Automatic is the default and means the tool that the `orchestrator` setting and the policy choose.
   - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
   - There is no choice of effort. The tool's own effort applies.
-  - The control is the line under the title in the header of the lobby and of a room, in each of the room's views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
-  - The line names, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place.
-  - With automatic the line says automatic in the model's place, together with the model of the last turn where the tool reports it.
-  - Without space the line is shortened from its end, never wrapped. ← a long status must not push the tool and the model out of view
-  - Pressing it opens a sheet of the web client →~HYPER-24 with the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
+  - The control is the title in the header of the lobby and of a room, with a small mark that it can be pressed, in each of the room's views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
+  - The sheet it opens names at its top, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place. The control has the same words for a screen reader. ← under the title they took a second line of the header and were cut off on a phone
+  - With automatic these words say automatic in the model's place, together with the model of the last turn where the tool reports it.
+  - The sheet →~HYPER-37 lists the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
   - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
   - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
   - A chosen tool is never left for another tool. When every account of it is at a limit →=ARCH-16 or its sign-in ended, the turn is refused with the reason and the sheet in reach →=HYPER-13, and the message returns to the input box →=HYPER-35. ← an explicit choice outranks the switch rule
@@ -377,13 +408,14 @@ gusta-first: [1, 2, 5]
   - Back to automatic, the session goes on with the model of the tool's own setting, read without a model call. If that cannot be read, it goes on with the model it last ran and the conversation says so. ← a resumed session otherwise stays on its last model (measured 261224 with Claude Code 2.1.357 and codex-cli 0.179.0)
   - Each conversation has a choice of its own, kept on the server. Changing it changes no other conversation. Every paired device shows the same one. It survives a restart and the closing of the tab, and ends when the project is removed. It is never written to a project's SETTINGS.
   - A new conversation starts with the choice made last in the same lobby or room. ← the owner should not have to choose again each time
-  - A model choice belongs to the tool it was made for. While the conversation runs another tool, or the tool no longer lists that model, the choice is ignored and the line says automatic. It applies again when the tool and the model are back.
+  - A model choice belongs to the tool it was made for. While the conversation runs another tool, or the tool no longer lists that model, the choice is ignored and the sheet says automatic. It applies again when the tool and the model are back.
   - The models of delegated sessions are not chosen here →=ARCH-15.
   - Showing and changing the choice calls no model →~HYPER-4.
   - An external session neither sees the control nor changes the choice, and the server refuses its request →=HYPER-32.
 - HYPER-39 [o] The lobby and each room hold several conversations at once, and the open ones are tabs.
   - Every conversation runs by itself. While one answers or works, the owner starts another, sends into another and reads another. No number of conversations that work at once is refused.
-  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It is always in sight, also right after a new conversation is started and while the text field has the focus or the phone's keyboard is open, as the Yammy line is →~HYPER-28.
+  - They look like the tabs of a browser: the shown one is lit and opens into the conversation without a line between them, the others are recessed. ← a row of buttons was not read as tabs
+  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It is always in sight, also right after a new conversation is started and while the text field has the focus or the phone's keyboard is open, as the Yammy line is →~HYPER-28. When the header steps away →=HYPER-50 the line takes its place.
   - A tab carries the title of its conversation and its state: works, needs an answer, stopped or has an unread result. The states differ in colour and shape together, never in colour alone, and each has a text for a screen reader.
   - The mark of a working conversation turns without a pause for as long as the conversation works. With reduced motion →~HYPER-10 it stands still. It is a state and not part of the staging →~HYPER-15. ← a mark that stands still reads as stuck
   - The title is the start of the first message, made without a model call →~HYPER-4. An empty conversation is called new conversation.
@@ -416,7 +448,7 @@ gusta-first: [1, 2, 5]
   - It is read from the project's files and its coordination record, as the second user →=ARCH-18. Reading it calls no model →~HYPER-4, starts no session and changes nothing.
   - A summary of four counts stands at the top, in this order: to choose, can start, running, finished. Pressing a count shows its part, and one part is shown at a time. ← with hundreds of rows the screen stays short and the owner sees first whose turn it is
   - The view opens on the first of the four parts that has a row. An empty part says so in words.
-  - Chips under the summary filter the shown part by kind, each with its count:
+  - Chips under the summary filter the shown part by kind, each with its count. A part of one kind has none:
     | Part | First kind | Further kinds |
     |---|---|---|
     | To choose | holding work | decided, suggested |
@@ -440,16 +472,16 @@ gusta-first: [1, 2, 5]
   - Progress is of one room. No view gathers the progress of every project.
   - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32. Its picks do what that session may do in the room, and none opens the inbox.
 - HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
-  - The sheet lists project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
+  - The sheet lists a new conversation →=HYPER-27, project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
-  - The header has one more button, for a new conversation →=HYPER-27. It keeps no button of its own for what the sheet lists. The button at the end of the tab line →~HYPER-40 and the Yammy button above the input box →~HYPER-28 stay.
+  - In the views without a tab line the header has one more button, for a new conversation →=HYPER-27. It keeps no other button for what the sheet lists. The button at the end of the tab line →~HYPER-40 and the Yammy button above the input box →~HYPER-28 stay.
   - An action that cannot run now is shown dimmed with its reason, as on its own button.
   - An external session's sheet lists only what its allow-list names →=HYPER-32.
   - The lobby has no menu button. Its Settings holds what belongs to every project →=HYPER-44.
 - HYPER-44 [o] The owner reads and changes every GUSTA setting in the web client, for one project in its room and for every project in the lobby.
   - Project settings is a tall sheet over the conversation, opened from the room's menu →~HYPER-43. The lobby's Settings has a GUSTA settings part with the values that hold for every project.
   - Both show every key of the settings registry (`src/settings.mjs`), grouped by purpose, each with its name, one line on what it does and its key.
-  - A key with a fixed set of values is a group of buttons with the current one filled. An on or off key is a switch. Any other key is a field with a Save button.
+  - A key with a fixed set of values is a group of buttons with the current one marked as chosen →~HYPER-15. An on or off key is a switch. Any other key is a field with a Save button.
   - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=HYPER-35.
   - A project row that has no value of its own shows the value for every project and says so. A row with its own value has a way back to the value for every project.
   - Before a change that lets sessions do more without asking, or that publishes outside the server, the sheet names what changes and waits for the owner's yes: the permission mode, push, landing and deploy keys, and the key that publishes the coordination record.
@@ -462,14 +494,14 @@ gusta-first: [1, 2, 5]
 - HYPER-45 [o] The owner reads a project's inbox in its room and settles an entry there.
   - The inbox is a tall sheet over the conversation, opened from the room's menu →~HYPER-43. It is read from the project's coordination record as the second user →=ARCH-18, without a model call →~HYPER-4.
   - A group of buttons filters by kind with the count of each: all, waiting for an answer, parked, decided and suggested. Entries are newest first and more load as the owner scrolls.
-  - A row shows the kind, the tasks and decisions it names, its day and its text. A long text is cut and opens whole at a press.
+  - A row shows the kind unless the chosen filter already says it, the tasks and decisions it names, its day and its text. A long text is cut and opens whole at a press.
   - Confirm on a decided, parked or suggested row takes the entry out of the inbox and leaves one line in the project's log. It asks nothing more and can be taken back until the sheet closes.
   - Answer on a waiting row, and Change on a decided one, close the sheet and put the entry's text into the input box of the open conversation. Nothing is sent until the owner sends it. ← a decision changes through the coordinator and the spec, never through a button
   - No button settles several entries at once.
   - A failed read keeps what was shown and says why →=HYPER-13.
   - Only a trusted device opens the inbox. An external session never does →=HYPER-32.
 - HYPER-46 [o] A room takes no new work while its project's GUSTA is missing or older than the server's, and leads the owner to install or update it first.
-  - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~HYPER-21.
+  - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~HYPER-21 in a resting warning →=HYPER-49.
   - The state is read when the room opens, when the server starts and after the server's GUSTA changed →=HYPER-21, without a model call →~HYPER-4.
   - A held room opens as always: its conversations, Previews and Progress are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
   - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=HYPER-35.
@@ -492,9 +524,9 @@ gusta-first: [1, 2, 5]
     - Where they cannot be carried over, the reload waits until they are sent or removed: in an external session, and when the server's client is too old to take them.
     - A server that names no build to a paired device or an open session has another build. ← a move back to an earlier version must be noticed too
   - The browser never stores the client's first page. Files named after their content stay cached for good.
-  - Entering a conversation of the lobby or of a room shows its newest turns first. Earlier turns are read when the owner scrolls back, and the reading place is kept when they join.
+  - Entering a conversation of the lobby or of a room shows its newest turns first. A last answer that is longer than the screen is shown from its first line. Earlier turns are read when the owner scrolls back, and the reading place is kept when they join.
   - On entering, the client asks the server for no event older than the turns it shows. ← a long history must not be fetched from its first message
-  - A read of the conversation that fails, or that has no answer within the limit, is tried again by itself, without waiting for a new event. While it fails the conversation says that it may be behind, and what was shown stays.
+  - A read of the conversation that fails, or that has no answer within the limit, is tried again by itself, without waiting for a new event. While it fails a toast →=HYPER-49 says that the conversation may be behind, and what was shown stays.
   - None of this calls a model →~HYPER-4.
 
 - HYPER-48 [o] A room hosts the project's product on the server itself, under host names of the owner's, in its Live view.
@@ -538,6 +570,24 @@ gusta-first: [1, 2, 5]
   - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=HYPER-32. It sees a publish card without its buttons and without the commands.
   - Removing the project →~HYPER-7 stops its product and removes its host names' DNS records and certificates, its kept versions and its saved values.
   - The first version has one product per project. It has no second environment, no publishing on landing, no host name in another zone, and no database or other service started beside the process.
+- HYPER-49 [o] A passing notice or a warning about a conversation is a toast and takes no room in the content.
+  - A toast floats over the top of the conversation and moves no word of it. It covers the lost connection, a conversation that may be behind, earlier messages that load, a server that is behind and why a dimmed button cannot be pressed.
+  - A passing one leaves by itself after 6 seconds. A press on its close button or a push upwards sends a toast away sooner.
+  - A warning that lasts rests after 8 seconds as a small coin in the line of the status →=HYPER-36, and a press on the coin tells it again. It ends with its reason. One that is not urgent starts as its coin. ← a warning must neither cover the text for hours nor be lost
+  - A warning has a tone of its own →=HYPER-15 and a mark of its own, never the colour alone.
+  - A screen reader hears each one once.
+  - What needs an answer is never a toast: a question, a rights request and a held room's card stay in their place. A failed press is told where it was made →=HYPER-35.
+- HYPER-50 [o] The conversation is the screen and reads as a chat.
+  - Over it stand the header and the tab line, in the lobby also the line of the notices →=HYPER-29. Under it stand the line of the status and the input box. Nothing else takes a line of its own while the owner reads.
+  - The owner's messages stand at the right and leave room at their left. The answers stand at the left and leave some room at their right. ← the side tells who speaks before a word is read
+    - An answer, one that is being written included, and a card that asks in the conversation leave 24 CSS px free at the right on a phone. On a wide window the line length of →=HYPER-15 decides.
+    - The owner's message is as wide as its text and at most 82% of the column.
+    - A wide table or code scrolls inside the answer and never uses that room.
+  - The conversation passes behind the glass of the input box, and its end stays clear of the box and of the status.
+  - The header steps away while the owner reads on and while the phone's keyboard is open, and returns on the way back, at the top and at a focus in it. The tab line then stands at the top. No word of the text moves with it. A place without a tab line keeps its header.
+  - New text is followed only while the owner is at the end. Further up, a small button leads to the end, and it is filled while something there waits for the owner's answer.
+  - Short options of a question stand in two columns and long ones one above the other. Their words do not change in weight or place when work starts or ends.
+  - An empty conversation shows one line and a hint on the lit wall.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -557,17 +607,19 @@ gusta-first: [1, 2, 5]
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
-- new conversation: owner(header button of the lobby | a room) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
+- new conversation: owner(plus after the tabs | header button of a room's other views) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
 - tabs: owner(changes the tab ⇒ others go on | closes it ⇒ among the past ones, work goes on) → server keeps the open tabs → every paired device
 - past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(read, no session) → message ⇒ tab, continued from its native session or the saved history
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device closes the marked conversations and starts a new one ⇒ mark ends
-- orchestrator choice: owner(line under the title) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
+- orchestrator choice: owner(title in the header) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
 - entering a conversation: owner(opens | reloads) → newest turns(read fails | no answer ⇒ tried again, says it may be behind) → scrolls back ⇒ earlier turns join above
+- status: turn works → pill(what it does now | steps | Stop) → owner(presses it) → sheet(times | plan | Stop)
+- toast: notice(passing ⇒ leaves | warning that lasts ⇒ rests as a coin → press ⇒ told again → reason gone ⇒ ends)
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
 - progress: owner(room → Progress) → count(to choose | can start | running | finished) → chip(kind) → row(question ⇒ its conversation | task or proposal ⇒ new conversation with the request prepared | inbox entry ⇒ input box or inbox | report ⇒ whole report) → owner(sends)
-- room menu: owner(menu button) → sheet(project settings | inbox | Yammy | new conversation | past conversations) → its sheet or action
+- room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → success ⇒ input box | failure ⇒ reason, card stays
@@ -590,6 +642,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r41 261225 HYPER-10✎ HYPER-12✎ HYPER-15✎ HYPER-18✎ HYPER-23✎ HYPER-24✎ HYPER-27✎ HYPER-28✎ HYPER-33✎ HYPER-36✎ HYPER-37✎ HYPER-38✎ HYPER-39✎ HYPER-42✎ HYPER-43✎ HYPER-44✎ HYPER-45✎ HYPER-46✎ HYPER-47✎ HYPER-49+ HYPER-50+ Image frames → smoked glass panes. Body text 14 → 15 CSS px, one scale. Pressing area 36 → 44 CSS px. Status, plan and Stop → a pill outside the conversation. Notices in the content → toasts. New conversation in the header → after the tabs, in the header only without a tab line. Tool and model line → the title's sheet.
 - r40 261225 HYPER-6✎ HYPER-48✎ At most 6 previews open on the server, a setting, with the longest-idle one stopped past it → no limit and no setting. The other rules that close a preview stay.
 - r39 261225 HYPER-28✎ HYPER-39✎ The tab line and the Yammy line fold away while the phone's keyboard is open → always in sight. The mark of a working conversation: whether it keeps moving unstated → turns for as long as it works, still with reduced motion.
 - r38 261225 HYPER-48✎ A publish asked in the room: undecided → a publish card the owner presses on a trusted device. The coordinator never publishes by itself. A preview base or external host name over a saved product name is refused.
