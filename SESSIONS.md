@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| runperm | srv2304254 | autopilot | 2026-12-25T11:16Z | 2026-12-25T11:26Z | T398 | gusta-session-start-runperm-75e4b877 | 43eded914071 | f5dad6601db08e87a6510537 |
+| runperm | srv2304254 | autopilot | 2026-12-25T11:16Z | 2026-12-25T11:46Z | - | gusta-session-start-runperm-75e4b877 | aa8d7be2ca7c | f5dad6601db08e87a6510537 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -443,8 +443,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T397 | runperm | gusta-session-start-runperm-75e4b877 | 339fb39422f1 | 2026-12-25T11:21Z |
+| T398 | runperm | gusta-session-start-runperm-75e4b877 | aa8d7be2ca7c | 2026-12-25T11:46Z |
 
 ## log
+- 261225 T398 done
 - 261225 T397 done
 - 261225 gusta-create-task ARCH r33: T397 T398 (cause reproduced: preferencePrompt in the server process)
 - 261225 release 0.25.12: version, changelog and lock
@@ -464,4 +466,3 @@ gusta-kind: sessions
 - 261225 T383 done
 - 261225 T386 done
 - 261225 T382 done
-- 261225 T385 done
