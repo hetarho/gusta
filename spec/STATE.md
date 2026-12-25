@@ -44,7 +44,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T383 | A turn's answer is saved in parts, one after the messages it followed | ARCH HYPER | T381 | doing@261225.chatread |
 | T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
 
 ## work
@@ -59,5 +58,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T383
+- gusta-implement-task T384
 - gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
