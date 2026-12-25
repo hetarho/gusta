@@ -23,6 +23,7 @@ gusta-kind: report
 - task T382: completed · claude[default]/sonnet@high (64a1476ec8a6)
 - task T386: completed · claude[default]/opus@high (01a96e54c0d0)
 - task T383: completed · claude[default]/opus@xhigh (6620e272ebd4)
+- task T387: completed · claude[default]/opus@high (a818e313f8a2)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -315,6 +316,7 @@ gusta-kind: report
 - 261225 decided T385: T385: 재시작으로 끊긴 턴의 answer 프레임에도 비밀값 검사를 통과한 written을 싣는다(T381의 cut 프레임에는 없음 안내를 대체, T382가 사용). 서버는 이 프레임을 다 쓴 뒤 다음 서비스를 만든다. 대안인 늦게 쓰기는 재시작마다 실패 알림이 나가 제외
 - 261225 decided T382: 화면이 끝난 턴의 종류를 어떻게 아나 → cut 표시는 끊김, 방의 stopped 표시나 서버의 고정 중단 문구는 중단, 그 밖은 실패. 로비는 stopped를 싣지 않고 이 태스크는 서버를 고치지 않아 문구로 가린다 (alt: 다시 읽기 전까지 표시 없이 두기 | 서버에 필드 추가)
 - 261225 decided ARCH-13: T383 touches에 src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 진행 프레임이 읽은 뒤의 글만 싣게 되어, 서버 재시작으로 끊긴 턴이 앞 부분의 답을 잃고 외부 세션에서도 그 답이 턴이 끝날 때까지 사라진다.
+- 261225 decided T387: T387: how is a secret kept out of the working text while it is still being written? Chosen: hold back its beginning (8+ characters) at the end of a progress frame. Alternative: only the check of whole values, which leaves nearly the whole value in earlier frames and the journal.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -370,6 +372,7 @@ gusta-kind: report
 - review T382 (unit 3): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T386
 - review T386 (unit 4): approved by codex/gpt-6.1-terra@ultra
 - review T383 (unit 5): changes_requested by codex/gpt-6.2-sol@xhigh, 3 findings → T387
+- review T387 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T388
 
 ## next
 - loop stopped: scope-done
