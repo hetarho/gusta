@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
+| T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | doing@261225.lookmenu |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

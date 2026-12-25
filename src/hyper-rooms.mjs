@@ -244,6 +244,8 @@ export function create(context) {
     if (!room.talks.has(id)) room.talks.set(id, {
       id, key: `${room.project.id}/${id}`, status: '', session: null,
       turn: false, locked: false, approval: false, questions: false, seen: false, stopped: false, interrupted: false,
+      // The number of turns that began since the room was opened.
+      began: 0,
     })
     return room.talks.get(id)
   }
@@ -323,18 +325,33 @@ export function create(context) {
 
   // The state that counts for what comes in now. While a room is held it is read again, because the owner can have updated
   // the project elsewhere. `keeps`: a known state that does not hold it is enough, unless the room was just opened.
+  // Without it a read on its way is not enough either: it can have begun before the end of a turn that changed the files.
   function kitNow({ project }, keeps) {
     const known = kits.get(project.id)
-    return kitReading.get(project.id) ?? (keeps && known && !isHeld(known) ? known : refreshKit(project))
+    if (keeps && kitReading.has(project.id)) return kitReading.get(project.id)
+    return keeps && known && !isHeld(known) ? known : refreshKit(project)
   }
 
   const refuseHeld = async (room, talk, kit) => { throw refuse(409, heldReason(translator(await readUiLanguage()), kit), view(room, talk)) }
 
   // A held room takes no message, from whoever it comes (HYPER-46). A turn can have changed the project's folder, so each
   // new one needs another read. `goes`: the message goes on with what an open engine began.
+  // Returns what `stands` asks for: the turn count the check was made at, or null when it was not made for a new turn.
   async function checkKit(room, talk, goes = false) {
-    const kit = await kitNow(room, Boolean(talk.session) && (goes || talk.turn))
+    const keeps = Boolean(talk.session) && (goes || talk.turn), at = keeps ? null : talk.began
+    const kit = await kitNow(room, keeps)
     if (isHeld(kit)) await refuseHeld(room, talk, kit)
+    return at
+  }
+
+  // Whether the checks of a message count for what it does now: a turn that works takes it, or it starts one and no other
+  // turn began since. Ask right before the engine gets it: an `await` in between can end the turn (HYPER-46).
+  const stands = (talk, checked) => talk.turn || checked === talk.began
+
+  // For a message whose check no longer stands. In order, so that the removal of the project waits for it as for the first.
+  async function checkAgain(room, talk) {
+    if (!alive(room)) throw gone()
+    return inOrder(room, () => checkKit(room, talk))
   }
 
   // Whether a run of the conversation is stored. It works on without an engine.
@@ -403,6 +420,7 @@ export function create(context) {
         break
       case 'start':
         talk.turn = true
+        talk.began++
         talk.interrupted = false
         talk.status = ''
         talk.approval = false
@@ -823,21 +841,25 @@ export function create(context) {
     // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
     async send(id, text, conversation) {
       const room = await roomOf(id), isFree = talk => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
-      let admitted = false
+      let admitted = false, checked
       const talk = await target(room, conversation, async talk => {
         if (!isFree(talk)) return
-        await checkKit(room, talk)
+        checked = await checkKit(room, talk)
         markFor(room, talk)
         conversations.used(room.place, talk.id)
         admitted = true
       })
       const free = () => admitted && isFree(talk)
       if (!free()) return { ok: false, ...view(room, talk) }
-      const session = await arrive(room, talk)
-      // Opening can show a question. A run that still works shows when the engine refuses.
-      if (!free()) return { ok: false, ...view(room, talk) }
-      markFor(room, talk)
-      return deliver(room, talk, session, { type: 'send', text })
+      for (;;) {
+        const session = await arrive(room, talk)
+        // Opening can show a question. A run that still works shows when the engine refuses.
+        if (!free()) return { ok: false, ...view(room, talk) }
+        markFor(room, talk)
+        // A turn of another message can have begun and ended while it opened.
+        if (stands(talk, checked)) return deliver(room, talk, session, { type: 'send', text })
+        checked = await checkAgain(room, talk)
+      }
     },
     async receive(id, body, { external = false } = {}) {
       const { conversation, ...frame } = body ?? {}
@@ -846,10 +868,10 @@ export function create(context) {
       const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
       // Images stay in the engine that got the first of them, and so does their message.
       const begins = frame.type === 'send' ? !(frame.images > 0) : frame.type === 'attach' && frame.index === 0
-      let begun = false
+      let begun = false, checked
       const talk = await target(room, conversation, async talk => {
         begun = starts(talk, frame)
-        if (begun) await checkKit(room, talk, works && !begins)
+        if (begun) checked = await checkKit(room, talk, works && !begins)
         mark(talk)
         // A closed conversation is a tab again before its engine opens.
         if (works) conversations.used(room.place, talk.id)
@@ -863,11 +885,17 @@ export function create(context) {
         if (begun && !works) await refit(room, talk, session)
         return session
       }
-      const session = await ready().catch(error => {
-        throw external && error.outside ? refuse(409, error.outside, error.data) : error
-      })
-      // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
-      mark(talk)
+      let session
+      for (;;) {
+        session = await ready().catch(error => {
+          throw external && error.outside ? refuse(409, error.outside, error.data) : error
+        })
+        // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
+        mark(talk)
+        // The turn it was meant for can have ended. The rest of a message with images was checked with its first image.
+        if (!starts(talk, frame) || works && !begins || stands(talk, checked)) break
+        checked = await checkAgain(room, talk)
+      }
       // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
       if (frame.type === 'send' && !busy(talk)) {
         const { ok, ...now } = await deliver(room, talk, session, frame)

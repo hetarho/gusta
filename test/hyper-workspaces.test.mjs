@@ -288,6 +288,65 @@ test('a workspace is checked again before each new turn and approval, also in a 
   await assert.rejects(say('without the skill'), { statusCode: 409, message: /has no GUSTA for claude/ })
 })
 
+test('a workspace is checked for a message sent into a turn that ended before the engine got it', async t => {
+  const engines = [], room = await setup(t, { deps: { editorChat: async options => {
+    const engine = { ...options, received: [] }
+    engines.push(engine)
+    return { dispose() {}, receive: async frame => {
+      engine.received.push(frame.text ?? frame.type)
+      if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
+    } }
+  } } })
+  const { id, rooms, context, conversations, another } = room, { used } = conversations
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const b = await another()
+  await rooms.receive(id, { type: 'send', text: 'first', conversation: b })
+  const engine = engines.at(-1), { targetRoot: folder, emit, received } = engine
+  const old = async () => {
+    await git(folder, 'checkout', '-q', '-B', 'earlier')
+    lockKit(folder, '0.0.1')
+    await git(folder, 'commit', '-qam', 'older')
+  }
+  // The turn ends right after the check of the project, or at the mark right before the delivery. `next` begins at once.
+  const say = (frame, late, { external = false, next } = {}) => {
+    let marks = 0
+    const end = () => {
+      emit({ type: 'answer', text: 'done' })
+      if (next) emit({ type: 'start', text: next })
+    }
+    const mark = () => { if (++marks === 2 && late) end() }
+    conversations.used = (...args) => {
+      used(...args)
+      if (!late) end()
+    }
+    context.services.rights = { remark: mark, markExternal: mark }
+    return rooms.receive(id, { ...frame, conversation: b }, { external })
+  }
+  const text = { type: 'send', text: 'second' }, image = { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }
+  await old()
+  for (const late of [false, true]) {
+    for (const frame of [text, image]) {
+      const data = { state: 'idle', status: '' }
+      await assert.rejects(say(frame, late), { statusCode: 409, data, message: /^The workspace of this conversation has GUSTA 0\.0\.1, which is older/ })
+      emit({ type: 'start', text: 'again' })
+      await assert.rejects(say(frame, late, { external: true }), { statusCode: 409, data, message: /^GUSTA is not ready in the folder of this conversation\. Prepare it from a trusted device/ })
+      emit({ type: 'start', text: 'again' })
+    }
+  }
+  assert.deepEqual(received, ['first'])
+  // Another turn works by then. It takes the message, whatever its folder holds.
+  for (const late of [false, true]) await say(text, late, { next: 'what waited' })
+  assert.deepEqual(received.splice(1), ['second', 'second'])
+  // Nothing is older.
+  await git(folder, 'checkout', '-q', '-')
+  for (const late of [false, true]) {
+    await say(image, late)
+    emit({ type: 'start', text: 'again' })
+    await say(text, late)
+  }
+  assert.deepEqual([received.slice(1), engines.length], [['attach', 'second', 'attach', 'second'], 2])
+})
+
 test('without a commit a message into a further conversation is refused with the reason, and the first one works', async t => {
   const { root, id, engines, rooms, frames, send, another } = await setup(t, { commit: false })
   assert.equal(await send(), root)
