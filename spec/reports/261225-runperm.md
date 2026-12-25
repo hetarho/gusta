@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T397 T398: completed · claude[default]/opus@high (0f8bcb6a514c)
+- task T397: completed · claude[default]/sonnet@medium (738e4f9ffa2c)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -339,6 +340,7 @@ gusta-kind: report
 - 261225 parked ARCH-18: 런타임 폴더의 비공개 파일(coord.json, 미리보기 기록, 검사 로그 등)을 그룹이 읽을 수 있게 넓힐까? 누가 읽는지는 보안 정책이라 정하지 않았다. 추천: 넓히지 않는다 — T397·T398은 파일 권한을 바꾸지 않고 해결하므로 이 답을 기다리지 않는다
 
 ## checks
+- review T397 (unit 2): approved by codex/gpt-6-luna@max, 1 findings
 
 ## next
 - continue remaining work
