@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-chatread
-> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:2026-12-25T09:38:12.613Z | push:-
 
 ## done
 - task T368: completed · claude[default]/sonnet@high (0bb50329e8cf)
@@ -16,6 +16,19 @@ gusta-kind: report
 - task T378: completed · claude[default]/opus@high (99415a62ff94)
 - task T370: completed · claude[default]/sonnet@high (c1d8dadeb39b)
 - task T371: completed · claude[default]/opus@high (201f79ff5679)
+- task T379: completed · claude[default]/opus@high (74be185a0bad)
+- task T380: completed · claude[default]/opus@high (d1d68dad1f5a)
+- task T381: completed · claude[default]/opus@high (67e1e404a88d)
+- task T385: completed · claude[default]/opus@high (680cfec35354)
+- task T382: completed · claude[default]/sonnet@high (64a1476ec8a6)
+- task T386: completed · claude[default]/opus@high (01a96e54c0d0)
+- task T383: completed · claude[default]/opus@xhigh (6620e272ebd4)
+- task T387: completed · claude[default]/opus@high (a818e313f8a2)
+- task T388: completed · claude[default]/opus@high (e21d41874d6d)
+- task T384: completed · claude[default]/opus@high (3a4d43e33bbe)
+- task T389: completed · claude[default]/opus@xhigh (28a856e83cc7)
+- task T393: completed · claude[default]/opus@high (21b826e68cec)
+- task T390: completed · claude[default]/opus@high (66a3747e75a1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -303,6 +316,15 @@ gusta-kind: report
 - 261225 decided T373 HYPER-47: 이벤트 스트림의 시작 자리를 어디서 받을까, 그리고 재생에만 있던 상태를 어떻게 줄까 → 탭 목록 답에 저널 id(at)를 싣고 클라이언트가 그 목록을 가장 먼저 읽는다. 재생에만 있던 것은 각각 읽기로 옮긴다(방의 새 알림 표시·닫은 대화의 표시·진행 중인 GUSTA 설치·도메인 연결 단계). 이를 위해 touches에 외부 허용 목록·도메인·계약·클라이언트 api 파일을 더했다 (alt: 스트림이 짧은 꼬리를 보낸다 | 스트림을 먼저 열고 읽는다). 이유: 자리보다 앞선 이벤트를 하나도 보내지 않고, 읽기와 스트림 사이에 빠지는 것이 없다
 - 261225 decided T378: 대화 탭 목록을 하나도 읽지 못하면 이벤트를 처음부터 받을지 정함: 스트림을 열지 않고 연결 안 됨 화면에서 10초마다 스스로 재시도(대안: 저널 전체 받기). 이유: HYPER-47은 오래된 이벤트 요청을 금지. 로비만 실패하면 방 목록에서 시작 위치를 얻음
 - 261225 decided T371: T371 HYPER-47: 클라이언트 빌드 이름과 다시 불러오기 방식 → 이름은 `gusta <버전> <해시>`로 두되 해시는 클라이언트 소스에서 만든다(서버가 찍는 해시는 번들 자신을 포함해 번들에 넣을 수 없다). 서버는 번들 옆 build.json에서 읽어 이미 있는 세션 답에 싣고, 연결된 기기와 승인된 외부 세션에만 준다(dev는 버전 경로가 prod로 넘어가 자기 빌드를 말할 수 없다). 입력 중인 글·사진과 보던 화면은 sessionStorage로 넘기고 새 페이지가 읽는 즉시 지운다. 외부 세션도 같다. 보내는 중인 메시지·새 대화·열린 시트가 있거나 기기가 사진을 담지 못하면 끝날 때까지 미룬다. 이를 위해 touches에 세션 답·클라이언트 빌드 파일을 더했다 (alt: 버전 경로에 싣는다 / 바로 다시 불러온다 / IndexedDB). 이유: 보내던 글과 사진을 잃지 않는다
+- 261225 decided T379: T379 HYPER-47 HYPER-31: 외부 세션과 빌드 이름이 없는 이전 서버에서 입력 중인 글·사진을 어떻게 지킬까 → 기기에 저장하지 않고, 보내거나 지울 때까지 다시 불러오기를 미룬다 (대안: 탭 저장소에 잠시 저장 / 초안을 버리고 바로 새로고침). 이유: HYPER-31의 저장 금지를 완화하지 않고, T371 이전 클라이언트는 넘겨받은 초안을 읽지 못한다. HYPER r29에 반영
+- 261225 decided T381 HYPER-25: 중단·실패한 턴에 남기는 글의 형태 → 선택: 필드 이름은 written. 끝낸 답은 그 답 그대로, 쓰던 답은 화면에 흐른 글 전부. 저장 기록, answer 프레임, history 프레임의 소유자 메시지에 같은 이름으로 싣고 whole 클라이언트(하이퍼)에만 보낸다. 선택지 블록은 목록으로 바꾸고 쓰다 만 블록은 뺀다. 대안: VS Code에도 보내기, 도구의 오류 문구까지 남기기. 이유: 저장과 표시가 같아야 하고 VS Code 화면은 이 필드를 읽지 않는다.
+- 261225 decided T385: T385: 재시작으로 끊긴 턴의 answer 프레임에도 비밀값 검사를 통과한 written을 싣는다(T381의 cut 프레임에는 없음 안내를 대체, T382가 사용). 서버는 이 프레임을 다 쓴 뒤 다음 서비스를 만든다. 대안인 늦게 쓰기는 재시작마다 실패 알림이 나가 제외
+- 261225 decided T382: 화면이 끝난 턴의 종류를 어떻게 아나 → cut 표시는 끊김, 방의 stopped 표시나 서버의 고정 중단 문구는 중단, 그 밖은 실패. 로비는 stopped를 싣지 않고 이 태스크는 서버를 고치지 않아 문구로 가린다 (alt: 다시 읽기 전까지 표시 없이 두기 | 서버에 필드 추가)
+- 261225 decided ARCH-13: T383 touches에 src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 진행 프레임이 읽은 뒤의 글만 싣게 되어, 서버 재시작으로 끊긴 턴이 앞 부분의 답을 잃고 외부 세션에서도 그 답이 턴이 끝날 때까지 사라진다.
+- 261225 decided T387: T387: how is a secret kept out of the working text while it is still being written? Chosen: hold back its beginning (8+ characters) at the end of a progress frame. Alternative: only the check of whole values, which leaves nearly the whole value in earlier frames and the journal.
+- 261225 decided ARCH-13: T384의 반영 뒤 휴대폰 확인 기준을 태스크 안에서 어떻게 닫나 → 선택: 관찰하지 않았다고 적고 소유자에게 넘기는 기준으로 고쳐 씀(result와 보류 항목에 확인 방법). 대안: 확인할 때까지 태스크를 열어 둠. 이유: 반영 뒤에만 볼 수 있고 T190·T194·T200도 같은 방식이다.
+- 261225 decided ARCH-13: T389 touches에 src/secret-guard.mjs, src/tui-coordinator.mjs, src/hyper-turns.mjs를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: src/chat.mjs 안에서만 고치기. 이유: 턴의 글 전체를 순서대로 가진 기록이 조정자(tui-coordinator)에 있고, 비밀 값의 위치는 검사(secret-guard)만 알며, 서버 재시작으로 끊긴 턴도 같은 검사를 써야 새 우회로가 남지 않는다.
+- 261225 decided HYPER-25: T389 비밀 값 검사: 읽은 메시지를 사이에 두고 값 전체가 나뉘어 적힌 턴을 어떻게 끝내나 → 선택: 한 답에 값 전체가 있을 때처럼 턴을 실패로 끝내고, 값이 걸친 부분의 글은 남기지 않는다. 대안: 걸친 부분만 빼고 답을 보내기. 이유: 끝난 답은 값 전체가 있을 때만 실패한다는 지금 규칙과 같다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -334,6 +356,11 @@ gusta-kind: report
 - 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
 - 261225 parked T372: T372: review findings remain after 2 fix rounds (P1 T377 hyper/src/app/store.ts:2005); decide how to proceed
+- 261225 parked HYPER-47 T380: HYPER-47 r29 소유자 승인 확인: 외부 세션에서 글이나 사진을 입력하던 중 서버가 다른 버전으로 바뀌면 어떻게 할까? 지금 구현은 자동 결정(T379)이며 소유자 승인 기록이 없다. 기기에 아무것도 남기지 않고, 보내거나 지울 때까지 새로고침을 미룬다. HYPER-31의 저장 금지는 그대로다. 선택: 이대로 승인(추천) / 탭 저장소에 잠시 저장하도록 HYPER-31 완화 / 초안을 버리고 바로 새로고침
+- 261225 parked T371: T371: review findings remain after 2 fix rounds (P2 spec/tasks/done/T380.review-t371.md:20); decide how to proceed
+- 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
+- 261225 parked ARCH-13: T384 반영 뒤 소유자 확인: 휴대폰에서 한 턴이 진행되는 동안 메시지 세 개를 보내고, 각 답이 그 메시지 아래에 보이는지, 턴이 끝난 뒤와 대화를 다시 연 뒤에도 같은 순서인지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 parked HYPER-25: T389 CLI 터미널 채팅(src/tui-chat.mjs의 progress)은 작업 중인 글을 비밀 값 검사 없이 소유자 자신의 터미널에 그린다. 보내거나 저장하지는 않는다. chat.openText를 거치게 할지 소유자가 정한다. 추천: 거치게 하기
 
 ## checks
 - review T368 (unit 1): approved by codex/gpt-6.1-terra@high
@@ -347,6 +374,25 @@ gusta-kind: report
 - review T378 (unit 9): approved by codex/gpt-6.1-terra@ultra
 - review T370 (unit 10): approved by codex/gpt-6.1-terra@high
 - review T371 (unit 11): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T379
+- review T379 (unit 12): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T380
+- review T380 (unit 13): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T381 (unit 1): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T385
+- review T385 (unit 2): approved by codex/gpt-6.1-terra@ultra
+- review T382 (unit 3): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T386
+- review T386 (unit 4): approved by codex/gpt-6.1-terra@ultra
+- review T383 (unit 5): changes_requested by codex/gpt-6.2-sol@xhigh, 3 findings → T387
+- review T387 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T388
+- review T388 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T384 (unit 8): approved by codex/gpt-6.1-terra@ultra
+- shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: cancelled (/srv/gusta/gusta/.git/gusta/v1/logs/check-16997ba7-915d-4d65-9f02-c08c88a9d0a7.log)
+- review T389 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T393
+- review T393 (unit 2): approved by codex/gpt-6.1-terra@ultra
+- review T390 (unit 3): approved by codex/gpt-6.1-terra@ultra
+- shared integration: landed (2139144e56d5d1a073d4a9f31b195a3226935122); full verification is not repeated automatically.
+- time: 55m — implementation 44m/3 (model 43m, task checks 1m), gate 0m, CI 0m, host 12m; slowest T393 23m; input 5.5M tokens, cache read 94%
+- task checks: 6 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-chatread-0ff4a635 at c1cf95e0e1007a21f7e8c71239aeabd0541aea2c

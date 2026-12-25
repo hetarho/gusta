@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r31 | Development and verification rules for the GUSTA kit.
+> r33 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -68,7 +68,10 @@ gusta-first: [1, 3, 5]
   - A message sent while the coordinator's turn works is passed at once to the working session when its tool takes input during a turn. The session reads it after the tool calls it is in, or right after the answer it is writing, and the turn goes on with it. ← the owner corrects work before it is finished
     - Claude takes input during a turn (measured 261224 with Claude Code 2.1.357). Codex and Antigravity (agy) count as tools that do not, until a measurement shows otherwise.
     - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
-    - The turn's messages are saved together in the order sent, with everything the session answered to them.
+    - Each message of a turn is followed by what the session answered after reading it, while the turn works and in the saved conversation. Messages the session read together share one answer. ← the owner finds the answer under the question
+      - The answer to one message is never joined to the answer to another.
+      - A message the session has not read yet stays below the answer being written.
+      - A turn with one message is shown and saved as before. A turn saved by an earlier version keeps its messages and its one answer.
     - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
   - A message waits only when it cannot be passed: the message carries photos, the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
     - A message with photos is never refused because a turn works. It waits with its photos and is delivered with them. Withdrawing it returns the text and the photos to the input box. ← the owner sends a screenshot without watching for the end of the turn
@@ -144,6 +147,9 @@ gusta-first: [1, 3, 5]
   - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
   - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. A tool whose sign-in cannot be shared runs in the lobby alone. ← the rest of a profile holds settings that would give a project a way to administrator rights
   - A project's folder belongs to the second user. The server reads it to show its state, progress and reports, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
+  - The server opens a file of a project's runtime folder, and changes a file of the project, as the second user, so that no file there needs a wider mode for it. ← a session writes private files there: the recent choices hold the owner's answers, and only the second user reads them
+    - Exception: the server itself watches the work record (`state.json`), which is written readable for the group. ← it is looked at every few seconds, and a process for each look costs more than it protects
+    - The preferences that open a room's conversation are read as the second user too, its global ones included. When they cannot be read, the turn runs without them and the owner is told so in one line without a path or a system error. ← they are context, and a turn must not fail for them
   - Git host credentials belong to the second user alone: cloning, fetching and pushing a project run as it →=HYPER-7. ← the administrator never works in a project
   - Containers for a project run rootless under the second user. The second user never joins a group that controls a system-wide container daemon. ← that group equals administrator rights
 - ARCH-19 [o] The hyper orchestrator runs two instances of the control plane, prod and dev, and keeps the owner's additions outside the package.
@@ -280,6 +286,8 @@ gusta-first: [1, 3, 5]
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 
 ## chg
+- r33 261225 ARCH-18✎ How the server opens a project's runtime files unstated → as the second user, as it changes the project's files. A conversation failed when its preferences could not be read → it runs without them.
+- r32 261225 ARCH-13✎ A turn's messages saved together with one joined answer → each message followed by what the session answered after reading it, live and saved.
 - r31 261225 ARCH-11✎ ARCH-13✎ A table shown as its written text → drawn as a table, scrolled sideways when wider than the conversation. A message with photos refused while a turn works → waits with its photos.
 - r30 261224 ARCH-14✎ A project session on a server with two users saved the values for every project in the second user's own file → it refuses and names the lobby.
 - r29 261224 ARCH-31+ A Codex reviewer or scout started in the read-only sandbox → without a sandbox, read-only by its prompt, and the host checks what it left in the checkout.

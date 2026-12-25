@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r29 | One always-on server commands every project and administers itself from the owner's phone.
+> r36 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -45,7 +45,14 @@ gusta-first: [1, 2, 5]
     - Paths under `/api/` and `/local/` are not answered on a preview.
     - The server binds to 127.0.0.1 on `$PORT` only.
   - An address stays the same for its project and branch or variant while the preview is open.
-  - A preview stays open until its branch or comparison is closed or the owner closes it. Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
+  - A preview stays open only while there is something to look at. It closes by itself when:
+    - the owner's choice for its comparison is recorded, or the comparison is dropped: every preview of that comparison closes
+    - its branch has landed or no longer exists
+    - the owner closes it
+  - A closed preview is stopped and leaves the room's Previews view, and its address no longer answers. The room is told in one line which previews closed and why, without a model call →~HYPER-4.
+  - Closing removes the preview's own worktree. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
+  - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
+  - Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
   - A connection that fails because port 443 is already in use says that the port is in use. It names the addresses that hold the port, and the program wherever the server sees it without administrator rights. It never tells the owner to open a firewall.
   - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
@@ -109,13 +116,23 @@ gusta-first: [1, 2, 5]
   - The site's photographs, in the wallpaper of the theme that is shown, dress the pairing page, the external page and the empty state of a list. The top of the lobby and an empty conversation show none. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
   - The photographs are bundled with the client →=ARCH-17 in sizes made for a phone. A photograph that has not loaded leaves the theme's surface colour.
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
-  - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
+  - Text keeps a contrast of at least 4.5:1 (WCAG AA) against what lies under it, measured at the lightest and the darkest spot of an image or a light under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
   - Text follows the text size setting of the device and the browser. At the default setting body text is 14 CSS px with a line height of 1.5, secondary text is 12 CSS px, and a header is 44 CSS px high with a 16 CSS px title. A bubble has 8 CSS px of padding above and below and 12 CSS px at its sides. Line length is capped for reading. ← a phone must show much more of the conversation than of the input
   - The site's serif display face is used only for titles of 20 CSS px and more: the lobby's title, the title of a sheet and of a full screen, and the line of an empty state. Messages, lists, controls and settings keep the text typeface. ← the display faces are drawn for display sizes
   - The site's capital display face is not used.
-  - The site's corner shapes are not used. The client keeps the rounded corners of its chat layout.
-  - The site's gallery staging is not used: wall texture and wallpapers, spotlight, frames, foil and brass gradients, and music. ← a chat screen at phone size must stay readable
+  - A framed surface has the corners of its frame. Every other surface keeps the rounded corners of the chat layout.
+  - The client takes the site's gallery staging as a night gallery: works hung in the dark, each under its own light. ← the owner wants the site's antique, immersive experience in the client
+    - Wall: a repeating tile cut from the theme's wallpaper lies on the screen background of every view. The tile is not a photograph of a scene.
+    - Light: a lit band behind the header and the tabs, and a still lamp over the top of the scrolling area, the same in the lobby and in every room. It takes no space of its own. It rises once on entering, within 0.6 seconds, and not with reduced motion. It does not change while an answer is written.
+    - Frames: an answer and a card hang in a slim dark frame with a lit top edge. The latest answer is told by light, not by more gold. The owner's messages are a plain raised surface. No frame lies inside a frame.
+    - Controls: the primary button is a brass plate. Choices and secondary buttons are hairline tickets with notched corners, the chosen one lit and the others quieter.
+    - Input box: recessed, with a gold line that lights it from below and is brighter on focus.
+    - Sheets and the notice panel: one gilt rail at the top, the title between fading gold rules. Gilt is used nowhere else.
+    - Answers, cards, sheets and the notice panel carry a paper grain. Code and tables lie on a flat surface without a frame and scroll sideways by themselves.
+    - Frames, plates and tickets are made from image pieces bundled with the client →=ARCH-17. A tile is under 40 KB and a frame piece under 4 KB. An image that has not loaded leaves the theme's surface colour and moves nothing.
+    - Nothing of the staging moves again and again, is fixed against the scroll or blurs what scrolls. ← a long conversation must scroll smoothly on a phone
+    - The site's music, scrolls, seals and ornaments are not used.
   - The client is dark only. No light theme.
 - HYPER-16 [o] The look is a default that the owner may change on their own server by asking in the lobby →=HYPER-19.
   - Every colour, typeface, text size, spacing and control size the client uses is a named token in one theme file. No screen or component states one of its own. ← one change restyles the whole client
@@ -148,11 +165,14 @@ gusta-first: [1, 2, 5]
 - HYPER-20 [o] A change to the screens is checked on dev before it reaches prod.
   - The administrator puts the change on dev and gives the owner its link in the lobby →=ARCH-19. The owner looks and answers in the lobby: keep or drop.
   - Keep moves the change to prod. Drop removes it from dev.
-  - A move that restarts the server, to another version or back from one, waits while any conversation of the lobby is answering a message. It starts when no answer is open. ← a turn that asked for the move must end with its answer
-    - The command a turn ran to ask for the move ends before the move and says that prod moves when the answer ends.
-    - The wait lasts 10 minutes at most. Then the move starts, and the turn is cut →=HYPER-9. ← a turn that never ends must not hold a version back
-    - With the lobby not answering, the move starts at once.
-    - A room's turn does not hold a move back. It is cut →=HYPER-9. ← rooms work without a limit →~HYPER-14, and a project's run continues
+  - A move that restarts the server, to another version or back from one, cuts no work. The owner goes on after it as if nothing had changed. ← an update must not be felt in the work
+    - It waits while any conversation of the lobby or of a room is answering a message, and starts when no answer is open.
+    - The command a turn ran to ask for the move ends before the move and says that prod moves when the open answers end.
+    - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns →=HYPER-9. ← a turn that never ends must not hold a version back against the owner's will
+    - With no answer open, the move starts at once.
+    - A message that waits →=ARCH-13 when the move starts is delivered after it, with its photos, in the order sent.
+    - From the start of the move until its start check is over no turn begins. A message sent meanwhile waits too and is delivered after the ones before it. ← a version that fails the check goes back with another restart
+    - After the move every device shows what it showed before: the conversation that was open, the reading place, the text being typed and its photos →=HYPER-47. A project's run continues →=HYPER-9.
   - prod that fails to start after a move returns to its previous state by itself, and the lobby says so.
   - The owner can ask to undo the last move.
 - HYPER-21 [o] GUSTA's base and the owner's additions stay apart, and a version upgrade migrates the additions.
@@ -162,7 +182,7 @@ gusta-first: [1, 2, 5]
   - The owner starts an upgrade with the update button or by asking. The button starts the upgrade command without a model call →=HYPER-17.
   - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=HYPER-19.
   - When dev started on the new version and there is no addition, or every addition was kept as is, the upgrade moves to prod without asking, as a keep does →=HYPER-20. With an addition changed or not possible the lobby shows the report, and the owner checks dev and decides →=HYPER-20. Until the move prod keeps the previous version with every addition.
-  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for the lobby's answer →=HYPER-20 the progress says so. While the server restarts the client reconnects by itself →~HYPER-13 and then shows the result.
+  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for an open answer →=HYPER-20 the progress says so. While the server restarts the client reconnects by itself →~HYPER-13 and then shows the result.
   - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
 - HYPER-22 [o] The hyper orchestrator learns from its conversations with the owner.
   - While it works it saves memory and procedures by itself →=ARCH-20: what the owner told it about themselves and the server, and how a server task was done.
@@ -192,7 +212,11 @@ gusta-first: [1, 2, 5]
   - The administrator's work for an allowed rights request →=HYPER-18 runs in the lobby conversation used last and waits until that one is free.
 - HYPER-25 [o] Every conversation of the lobby and of a room is kept for good and whole.
   - Nothing removes or shortens one by itself: no number of conversations, no number of turns, no length and no age. Only the owner's `/clear` command empties a conversation.
-  - Kept are the owner's messages and the answers, each in full. A turn that failed, was stopped or was cut →=HYPER-9 keeps the owner's message and how it ended.
+  - Kept are the owner's messages and the answers, each in full. A turn that failed, was stopped or was cut →=HYPER-9 keeps the owner's messages, the answer text written until then and how it ended.
+    - That text is shown where it was written, with how the turn ended below it. ← an answer the owner was reading does not vanish with a Stop
+    - It is kept only after the check for secrets that a finished answer passes. Text that fails the check is not kept.
+    - A cut turn keeps the text the server still holds, which may end earlier than what the owner saw.
+    - An ended turn saved by an earlier version shows the owner's message and how it ended.
   - A photo is kept as its label in the message, not as a picture. The results of local commands stay out →=ARCH-12.
   - Conversations saved by an earlier version are taken over as they are. What that version had already cut cannot be brought back.
   - Taking them over leaves the earlier version's file unchanged. ← a server that returns to the previous version still finds its history →=ARCH-19
@@ -324,7 +348,7 @@ gusta-first: [1, 2, 5]
   - When the connection is lost before the answer, the message keeps its mark. After reconnecting, the conversation from the server decides: it was taken, or it returns to the input box. ← sending again could start the same work twice
   - Shown at once as in progress, and as done only after the server confirms: an answer to a rights request →=HYPER-18 or to a proposal, and changes of an account, the preview domain, external access, memory or the GUSTA version. The control cannot be pressed again meanwhile. ← an answer about rights or access must not look given and then be taken back
 - HYPER-36 [o] The conversation shows a turn's progress and times so that they are read at a glance.
-  - The plan →=ARCH-8 has the number of finished steps and of all steps beside its title, and under it a thin rounded bar: the line colour for the track and the accent for the finished part. The finished part grows smoothly to its new length.
+  - The plan →=ARCH-8 has the number of finished steps and of all steps beside its title, and under it a thin bar: a recessed groove for the track and the accent for the finished part. The finished part grows smoothly to its new length.
   - Finished steps have a check mark, the current one is emphasised in the accent and the later ones are quieter. The browser's own progress bar is not used.
   - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
 - HYPER-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
@@ -332,7 +356,7 @@ gusta-first: [1, 2, 5]
   - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
   - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
   - A pressed control answers visibly while it is pressed.
-  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Only the theme's colour roles are used, without gradients or texture. The one exception is the photographs of the chosen wallpaper where HYPER-15 places them →=HYPER-15.
+  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Colours are the theme's colour roles. Texture, light, frames and photographs are those HYPER-15 names and no other →=HYPER-15.
   - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, and a name, a status, a time and a text differ in weight and tone, not only in place.
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
   - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
@@ -341,7 +365,9 @@ gusta-first: [1, 2, 5]
   - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
   - There is no choice of effort. The tool's own effort applies.
   - The control is the line under the title in the header of the lobby and of a room, in each of the room's three views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
-  - The line names the conversation's tool and then the chosen model, or automatic together with the model of the last turn where the tool reports it. Without space it is shortened, never wrapped.
+  - The line names, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place.
+  - With automatic the line says automatic in the model's place, together with the model of the last turn where the tool reports it.
+  - Without space the line is shortened from its end, never wrapped. ← a long status must not push the tool and the model out of view
   - Pressing it opens a sheet of the web client →~HYPER-24 with the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
   - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
   - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
@@ -385,20 +411,33 @@ gusta-first: [1, 2, 5]
   - A report is looked up in the workspace of its conversation first, then in the project's folder.
   - The server deletes no workspace. ← it can hold work that was not landed
   - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=HYPER-35.
-- HYPER-42 [o] A room's Progress view shows the project's work in progress at any time and holds its reports.
+- HYPER-42 [o] A room's Progress view is a dashboard: it shows what waits for the owner's choice, what can start, what runs and what is finished, and the owner picks from it.
   - It is read from the project's files and its coordination record, as the second user →=ARCH-18. Reading it calls no model →~HYPER-4, starts no session and changes nothing.
-  - Its parts stand in this order, each with its count, and an empty part says so in words:
-    - Waiting for the owner: open questions, rights requests →=HYPER-18 and parked entries.
-    - Running now: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life.
-    - Tasks: working, done but not landed, and left, each with its ID and title.
-    - Landing: the final check and the landing of finished work, with what holds it when it does not move.
-    - Reports: every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once.
-  - A report's row shows its title, its time and the first lines of its result. Pressing the row opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
+  - A summary of four counts stands at the top, in this order: to choose, can start, running, finished. Pressing a count shows its part, and one part is shown at a time. ← with hundreds of rows the screen stays short and the owner sees first whose turn it is
+  - The view opens on the first of the four parts that has a row. An empty part says so in words.
+  - Chips under the summary filter the shown part by kind, each with its count:
+    | Part | First kind | Further kinds |
+    |---|---|---|
+    | To choose | holding work | decided, suggested |
+    | Can start | can start | blocked |
+    | Running | sessions | tasks at work, landing |
+    | Finished | reports | - |
+  - Holding work is what stops something until the owner chooses: open questions, rights requests →=HYPER-18, parked entries, inbox entries waiting for an answer, and proposals without a choice (sketch drafts, comparison variants and Yammy candidates). The summary's count of To choose counts these only. ← decided and suggested entries are many and stop nothing
+  - A task can start when it is left, every task it depends on is landed and no session holds it. A blocked task's row names what blocks it: the tasks not landed or the parked entry.
+  - Running shows every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Tasks at work are the working ones and the ones done but not landed, each with its ID and title. Landing is the final check and the landing of finished work, with what holds it when it does not move.
+  - Finished lists every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
   - A link to a report →=HYPER-29 opens Progress with that report open.
-  - A question's row leads to its conversation →=HYPER-39. Nothing is answered, started, stopped or changed from Progress. Stop stays in the conversation →=ARCH-13.
+  - A pick leads to a conversation, and Progress itself answers, starts, stops and changes nothing. Stop stays in the conversation →=ARCH-13. ← starting work uses provider quota, and a wrong press must cost nothing
+    - A question or a rights request: its conversation →=HYPER-39.
+    - A task that can start: a new conversation →=HYPER-27 with a request that names the task in the input box. One further button prepares one request that names every task that can start.
+    - A proposal without a choice: a new conversation with a request to show it and choose.
+    - A parked entry or one waiting for an answer: the entry's text in the input box, as from the inbox →=HYPER-45.
+    - A decided or suggested entry: the inbox at that kind, where it is settled →=HYPER-45.
+    - Nothing is sent until the owner sends it. The owner may change the prepared text first.
+  - A held room →=HYPER-46 shows the view and offers no pick that starts work.
   - While the view is open it is read again when the room's state changes and at least once a minute. It shows when it was read. A failed read keeps what was shown and says why →=HYPER-13.
   - Progress is of one room. No view gathers the progress of every project.
-  - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32.
+  - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32. Its picks do what that session may do in the room, and none opens the inbox.
 - HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
   - The sheet lists project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
@@ -464,12 +503,12 @@ gusta-first: [1, 2, 5]
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | room | report | accounts | preview | close)
 - press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
-- preview: comparison served | branch preview asked → public address → open until closed(limit ⇒ longest-idle stopped)
+- preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | owner closes ⇒ closed, room told | limit ⇒ longest-idle stopped)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
-- move: move that restarts prod → lobby(answering ⇒ waits until the answer ends or 10 minutes | not answering) → restart → result in the lobby
+- move: move that restarts prod → a conversation of the lobby or a room answers(⇒ waits, shown in the lobby | owner presses move now ⇒ cut) | none answers → restart → waiting messages delivered → result in the lobby
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 - new conversation: owner(header button of the lobby | a room) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
@@ -481,7 +520,7 @@ gusta-first: [1, 2, 5]
 - orchestrator choice: owner(line under the title) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
 - entering a conversation: owner(opens | reloads) → newest turns(read fails | no answer ⇒ tried again, says it may be behind) → scrolls back ⇒ earlier turns join above
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
-- progress: owner(room → Progress) → waiting for the owner | running now | tasks | landing | reports → row(question ⇒ its conversation | report ⇒ whole report)
+- progress: owner(room → Progress) → count(to choose | can start | running | finished) → chip(kind) → row(question ⇒ its conversation | task or proposal ⇒ new conversation with the request prepared | inbox entry ⇒ input box or inbox | report ⇒ whole report) → owner(sends)
 - room menu: owner(menu button) → sheet(project settings | inbox | Yammy | new conversation | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
@@ -504,6 +543,13 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r36 261225 HYPER-6✎ A preview open until its branch or comparison is closed or the owner closes it → closed by itself when the comparison's choice is recorded or dropped or the branch landed or is gone, with the room told, the unchosen variants removed and the same check at every start.
+- r35 261225 HYPER-42✎ Five parts down one page in the order of their sources, nothing picked from Progress → four counts that switch one part at a time with chips for kinds, tasks split into can start and blocked, and a pick that opens a conversation with the request prepared.
+- r34 261225 HYPER-20✎ A message sent while the server restarts for a move unstated → waits until the start check is over and is delivered behind the ones that waited.
+- r33 261225 HYPER-38✎ The line under the title: status, tool, model → tool, model, status, shortened from its end. The lobby's version moves to the last place too.
+- r32 261225 HYPER-15✎ HYPER-36✎ HYPER-37✎ The site's gallery staging not used, surfaces without gradients or texture → a night gallery: wall tile, light in the lobby and every room, image frames, brass plate, tickets, one gilt rail. Contrast against the surface → against the lightest and darkest spot under the text.
+- r31 261225 HYPER-20✎ A move waited for the lobby's answer for 10 minutes at most and cut a room's turn → waits for every open answer of the lobby and of rooms without a limit, cuts a turn only on the owner's button, and delivers waiting messages after it.
+- r30 261225 HYPER-25✎ A failed, stopped or cut turn keeps the owner's message and how it ended → also the answer text written until then.
 - r29 261225 HYPER-47✎ An external session's typed text over the reload: unstated → never kept on the device, the reload waits. A server that names no build: unstated → another build.
 - r28 261225 HYPER-15✎ HYPER-27✎ HYPER-43✎ HYPER-47+ Photographs at the top of the lobby and in an empty conversation → none there. A room's new conversation inside the menu sheet → a button in the header. Added: a client of another build reloads itself, the first page is never stored, a conversation opens on its newest turns and a failed read is tried again.
 - r27 261225 HYPER-46✎ The conversation's folder checked once per session → before every turn and approved proposal. A waiting message began the next turn unchecked → checked first, and kept with the reason when refused.
