@@ -443,6 +443,9 @@ test('a session that works after a rejection ends its notice, so the next reject
   machine(t)
   const loop = await loopFixture(t), work = await workFixture(t)
   const env = { ...await providerStubs(work, "fs.writeFileSync(args[args.indexOf('--output-last-message')+1],JSON.stringify({outcome:'blocked',summary:'stop here'}));"), GUSTA_HYPER: '1' }
+  mkdirSync(path.join(loop.root, '.agents/skills/gusta'), { recursive: true })
+  writeFileSync(path.join(loop.root, '.agents/skills/gusta/SKILL.md'), '')
+  lockKit(loop.root)
   writeFileSync(path.join(loop.root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: codex\n- orchestrator: codex\n')
   await git(loop.root, 'add', '-A'); await git(loop.root, 'commit', '-q', '-m', 'settings')
   for (const targetRoot of [loop.root, work.root]) await registerProject({ targetRoot, exact: true, mark: false })

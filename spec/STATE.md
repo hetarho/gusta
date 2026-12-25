@@ -44,7 +44,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
-| T362 | Fix phase 7 gate failure | ARCH | - | todo |
+| T362 | Fix phase 7 gate failure | ARCH | - | doing@261225.lookmenu |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
