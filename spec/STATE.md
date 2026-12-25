@@ -60,6 +60,7 @@ gusta-registered: true
 | T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
 | T425 | The tab line and the Yammy line stay in sight and the working mark keeps turning | HYPER | - | todo |
+| T427 | Fix review findings of T411 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -73,6 +74,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T427
 - gusta-implement-task T412
 - gusta-implement-task T415
 - gusta-implement-task T408
