@@ -444,6 +444,7 @@ gusta-kind: sessions
 - 261225 decided HYPER-20 HYPER-46: 버전이 올라 방이 잠기면(HYPER-46) 재시작을 넘긴 대기 메시지를 어떻게 하나 → 선택: 이유를 대화에 말하고 계속 대기시키다가 프로젝트의 GUSTA를 업데이트하면 스스로 전달하고, 그 전에 철회할 수 있다. 대안: 실패한 턴으로 끝내기. 이유: 업그레이드 뒤에는 방이 잠기는 것이 보통이라 그대로 끝내면 HYPER-20의 전달 약속이 지켜지지 않는다
 - 261225 decided HYPER-20 T391: 기다리는 이동의 상태를 어디에 두나 → 선택: 업그레이드 상태와 별도인 move 상태(GET·POST /api/move, move 이벤트). 대안: 업그레이드 상태에 필드 추가. 이유: 되돌리기에는 업그레이드 상태가 없다. HYPER flow의 move 줄에 남아 있던 10분도 r31의 결정에 맞춰 고쳤다(결정 변경 없음)
 - 261225 decided HYPER-32 T392: T392의 '외부 세션은 기다리는 이동의 줄을 버튼 없이 본다' 기준 → 선택: 외부 세션에는 줄도 버튼도 없음으로 고침. 대안: HYPER-32를 바꿔 외부 세션에 줄을 보이기. 이유: HYPER-32는 업그레이드와 서버에 관한 알림을 외부 세션에 보이지 않는다고 정했다
+- 261225 decided T391: T391 touches에 src/hyper-waiting.mjs(신규)·hyper-server.mjs·hyper-upgrade.mjs(주석)·hyper-contract.json·hyper-contract.mjs를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크. 이유: 이동 상태의 계약과 대기 메시지의 보관·전달 시점이 이 파일들에 있다
 
 ## unlanded
 | id | tag | branch | commit | at |
