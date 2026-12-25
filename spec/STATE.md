@@ -29,8 +29,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 33 | 33 | - | 0 |
-| HYPER | 36 | 36 | - | 0 |
+| ARCH | 34 | 33 | ARCH-32+ | 0 |
+| HYPER | 37 | 36 | HYPER-48+ HYPER-10✎ HYPER-7✎ | 1 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -62,4 +62,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-create-task HYPER ARCH
 - gusta-implement-task T405

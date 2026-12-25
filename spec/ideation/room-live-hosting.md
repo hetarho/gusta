@@ -39,4 +39,4 @@ Core value: the owner sees the product running under their own name from the sam
 - [?] ARCH: ARCH-21 (certificates and DNS records for a project's own host names with the saved token)
 
 ## open
-- -
+- Does the coordinator publish by itself when the owner asks in the room, or does its request show a card the owner presses? (HYPER-48 holds it as [?])
