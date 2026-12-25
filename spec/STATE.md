@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T451 | A line told between two turns stands between them when the clock shows one time for both | HYPER | - | doing@261225.live |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,4 +58,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T408 T451
+- gusta-implement-task T408
