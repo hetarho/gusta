@@ -802,6 +802,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "6d09bf4e525968a642db17466ca6cd17126ceb7b"
+    },
+    "b4c6b2cfb7263c47c602d2a9": {
+      "id": "b4c6b2cfb7263c47c602d2a9",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "progdash",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-progdash-e53c859b",
+      "head": "2f90e7d87f463f0a97877e5d35561696200aacbb",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-25T15:51:46.910Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
