@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { act } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { conversationServer } from '../../api/conversations.fake';
 import { lobbyStream } from '../../api/transport';
-import { mount, roomView } from '../../test/harness';
+import { mount, project, roomView } from '../../test/harness';
 
 const ALL = ['New conversation', 'Project settings', 'Inbox', 'Start Yammy', 'Past conversations'];
 const BUSY = 'The room is working. Start Yammy when it is done.';
@@ -44,6 +44,7 @@ const reason = (button: Element) => document.getElementById(button.getAttribute(
 const press = (target: HTMLElement) => act(async () => target.click());
 const openMenu = () => press(menuButton()!);
 const newButton = () => header().querySelector<HTMLButtonElement>('button[aria-label="New conversation"]');
+const everyNew = () => app!.host.querySelectorAll('button[aria-label="New conversation"]');
 const viewTab = (name: string) => [...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
   .find((button) => button.textContent === name)!;
 const inDialog = (name: string) => [...dialog()!.querySelectorAll('button')].find((button) => button.textContent === name)!;
@@ -54,9 +55,11 @@ it('keeps the menu button at the right end of a room header, a new conversation 
   for (const tab of ['Chat', 'Previews', 'Progress']) {
     await press(viewTab(tab));
     expect(header().lastElementChild).toBe(menuButton());
-    // An older server has no tabs: the plus that follows them stands here.
-    expect(menuButton()!.previousElementSibling!.contains(viewTab(tab))).toBe(true);
-    expect(menuButton()!.previousElementSibling!.previousElementSibling).toBe(newButton());
+    // An older server has no tabs: the plus that follows them stands here, in the chat too.
+    const place = menuButton()!.previousElementSibling!;
+    expect(place.contains(viewTab(tab))).toBe(true);
+    expect(place.lastElementChild).toBe(newButton());
+    expect(everyNew()).toHaveLength(1);
     expect(newButton()!.classList.contains('tool')).toBe(true);
     // A long project name gives way to the buttons.
     expect(header().querySelector('h1')!.className).toContain('truncate');
@@ -177,14 +180,70 @@ it('dims Yammy with the reason of its own button while the room works', async ()
 it.each(['Previews', 'Progress'])('starts a new conversation from the menu in the %s view and shows the chat', async (view) => {
   await open({ answers: conversations() });
   await press(viewTab(view));
-  // The tabs and their plus are in the Chat view.
-  expect(app!.host.querySelector('.tab-strip')).toBeNull();
-  expect(newButton()).toBeNull();
   await openMenu();
   await press(row('New conversation'));
   expect(dialog()).toBeNull();
   expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
   expect(app!.post.mock.calls).toEqual([['/api/rooms/sample/conversation', {}]]);
+});
+
+it.each([['a trusted device', {}], ['an external session', EXTERNAL.answers]])('has one new-conversation button in each view for %s: after the tabs, or in the header without them', async (_name, session) => {
+  await open({ answers: { ...conversations(), ...session } });
+  const inTabs = () => app!.host.querySelector('.tab-new button');
+  for (const view of ['Previews', 'Progress']) {
+    expect(newButton()).toBeNull();
+    expect([...everyNew()]).toEqual([inTabs()]);
+    await press(viewTab(view));
+    expect(app!.host.querySelector('.tab-strip')).toBeNull();
+    expect([...everyNew()]).toEqual([newButton()]);
+    // Left of the menu button, after the switch.
+    const place = menuButton()!.previousElementSibling!;
+    expect(place.contains(viewTab(view))).toBe(true);
+    expect([...place.querySelectorAll('button')].at(-1)).toBe(newButton());
+    await press(viewTab('Chat'));
+  }
+  await press(viewTab('Progress'));
+  app!.post.mockClear();
+  await press(newButton()!);
+  expect(dialog()).toBeNull();
+  expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
+  expect(app!.post.mock.calls).toEqual([['/api/rooms/sample/conversation', {}]]);
+  // The empty conversation is shown, and its button is the one after the tabs.
+  expect(app!.host.querySelectorAll('.message-list article')).toHaveLength(0);
+  expect([...everyNew()]).toEqual([inTabs()]);
+});
+
+it.each(['Previews', 'Progress'])('dims the header button of the %s view in a held room, with the reason', async (view) => {
+  const kit = { state: 'older', installed: '1.2.0', server: '1.3.0' };
+  await open({ answers: conversations(), rooms: [{ ...project, state: 'idle', status: '', kit }] });
+  await press(viewTab(view));
+  expect(newButton()!.getAttribute('aria-disabled')).toBe('true');
+  expect(reason(newButton()!)).toContain('GUSTA 1.2.0 is older');
+  await press(newButton()!);
+  expect(viewTab(view).getAttribute('aria-pressed')).toBe('true');
+  expect(app!.post).not.toHaveBeenCalled();
+});
+
+it('scrolls the switch to the chosen view, in itself', async () => {
+  const WIDTH = 50;
+  const spies = [
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(WIDTH),
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH * 2),
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return [...this.parentElement!.children].indexOf(this) * WIDTH;
+    }),
+  ];
+  try {
+    await open();
+    const line = app!.host.querySelector('.room-tabs-line')!;
+    expect(line.scrollLeft).toBe(0);
+    await press(viewTab('Progress'));
+    expect(line.scrollLeft).toBe(75); // centred: 100 - (100 - 50) / 2. A browser stops at the end.
+    await press(viewTab('Chat'));
+    expect(line.scrollLeft).toBe(0);
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
 });
 
 it('dims a new conversation with the reason while the connection is lost', async () => {

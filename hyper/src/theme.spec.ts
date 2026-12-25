@@ -409,6 +409,21 @@ it('tells a filter from what cannot be pressed: it keeps the gold edge, and only
   expect(bodies('.chat-actions.setting-choices')).toContain('row-gap: calc(var(--size-touch) - var(--size-small));');
 });
 
+it('keeps the first letters of a room\'s name in the header, and its views scroll in what is left (HYPER-10)', () => {
+  expect(shared('name-least')).toBe('4.5rem');
+  // The mark beside the name takes four steps and a gap of one. The name grows from there and does not go below.
+  expect(bodies('.heading-name')).toContain('flex: 1 0 calc(var(--name-least) + var(--spacing) * 5);');
+  expect(bodies('.title-more .icon')).toContain('size-4');
+  // The groove stays in its place, and the line in it scrolls.
+  expect(rule('.room-tabs')).toContain(' min-w-0;');
+  expect(rule('.room-tabs')).not.toContain('overflow');
+  expect(rule('.room-tabs-line')).toMatch(/ relative flex min-w-0 overflow-x-auto overflow-y-hidden .*touch-action: pan-x;/);
+  // Back, a new conversation, the menu and each view keep a finger's size.
+  expect(rule('.conversation-heading button')).toContain('w-(--size-target) shrink-0 ');
+  expect(rule('.tool')).toContain(' size-(--size-target) shrink-0 ');
+  expect(rule('.conversation-heading .room-tabs button')).toMatch(/ min-w-\(--size-target\) .*whitespace-nowrap/);
+});
+
 it('steps the header aside without a word or a tab leaving the screen, and only where tabs take its place', () => {
   expect(bodies('.conversation-heading, .tab-strip, .tab-strip ~ :not(.contents), .toasts')).toContain('transform: var(--step, none);');
   const stepping = [...rules.matchAll(/([^\n{}]*) \{ --step: ([^;]*);/g)];

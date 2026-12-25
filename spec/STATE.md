@@ -54,7 +54,7 @@ gusta-registered: true
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
 | T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
-| T446 | A new conversation is one press away in every view, and Live wears the same system | HYPER | T445 | todo |
+| T446 | A new conversation is one press away in every view, and Live wears the same system | HYPER | T445 | doing@261225.glasslk |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

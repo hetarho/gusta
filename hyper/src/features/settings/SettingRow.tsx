@@ -55,7 +55,7 @@ export function SettingRow({ lang, row, project, online, press, save, openSettin
   return (
     <li className="setting-row" data-key={row.key}>
       <div className="setting-head">
-        <strong id={nameId}>{name}</strong>
+        <strong id={nameId} className="type-heading-3">{name}</strong>
         <code>{row.key}</code>
       </div>
       {line && <p className="setting-line">{line}</p>}

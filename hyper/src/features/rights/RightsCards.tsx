@@ -59,7 +59,7 @@ export function RightsCard({ lang, request, online, answer, className = '' }: {
 
   return (
     <section className={`chat-card rights-card ${className}`} aria-label={`${t(lang, 'rightsRequest')} · ${kindName(lang, kind)}`}>
-      <p><strong>{t(lang, 'rightsRequest')}</strong> <span className="code-chip">{kindName(lang, kind)}</span></p>
+      <p><strong className="type-heading-3">{t(lang, 'rightsRequest')}</strong> <span className="code-chip">{kindName(lang, kind)}</span></p>
       <p className="approval-preview">{reason}</p>
       {state === 'waiting' && !answer ? <p role="status">{t(lang, 'rightsTrustedDevice')}</p> : state === 'waiting' ? (
         <>
