@@ -17,11 +17,10 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [o] The three behaviour defects (tab row gone after a new conversation, tab spinner not turning, tab row and Yammy button shown only after a tap) are fixed now and apart from the look ← the owner: "run the bugs right away"; delegated as loop uifix
 - [o] The open conversations look like browser tabs in the Chrome sense ← the owner: "the tabs do not look like tabs"
 - [o] One type scale across the Chat, Previews and Progress views ← the owner: the text sizes differ between the views
+- [o] The kept smoked glass system is too big and its readability is ambiguous: a last round of four variants improves density, legibility, data hierarchy, showing only what is needed, and UX ← the owner: "it only won because the others were far worse"
+- [o] The real implementation covers all four themes of the client ← the owner
 - [?] Whether the new system also replaces the frames on Previews, Progress, Live and the lobby, or the chat alone
-- [?] Round 2 variant a: tickets and labels (round 1 c) raised in readability, beauty and UX (ab/chat-plain-ui-2/a)
-- [?] Round 2 variant b: smoked glass (round 1 e) raised in the same three respects (ab/chat-plain-ui-2/b)
-- [?] Round 2 variant c: the lit exhibit, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/c)
-- [?] Round 2 variant e: free hand, the turn as a canvas painted as the Plan advances (ab/chat-plain-ui-2/e)
+- [?] Smoked glass (base of the last round ab/chat-plain-ui-3, four variants: compact and calm, the answer first, what needs me, free hand): panes of smoked glass over the lit wall, three glass densities for levels, Chrome-like conversation tabs, floating status pill with the Plan ring and a bottom sheet, capsule toasts, one type scale across the room views → sketch/chat-plain-ui
 
 ## shape
 - flow: owner(six previews) → picks one system → HYPER updated → tasks
@@ -35,11 +34,14 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [x] round-1-b: lamp light from image pieces, status strip under the tabs, plan as its drawer (ab/chat-plain-ui/b) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
 - [x] round-1-d: quiet standard in CSS, answers without a bubble, status strip attached to the composer with a plan chip (ab/chat-plain-ui/d) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
 - [x] round-1-f: gilt hairline in CSS, status in the header, plan bar under the tabs (ab/chat-plain-ui/f) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
+- [x] round-2-a: paper on the wall, tickets and labels (round 1 c) raised in readability, beauty and UX (ab/chat-plain-ui-2/a) ← the owner chose smoked glass in the final round
+- [x] round-2-c: the lit exhibit, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/c) ← the owner chose smoked glass in the final round
 - [x] round-2-d: the curator's catalogue, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/d) ← the owner dropped it after seeing the five previews
+- [x] round-2-e: free hand, the turn as a canvas painted as the Plan advances (ab/chat-plain-ui-2/e) ← the owner chose smoked glass in the final round
 
 ## domains
-- [?] HYPER: the plain chat shape, the levels of chat content, toasts, and the place of status and plan; revises the night gallery's image frames on answers and cards
+- [o] HYPER: the smoked glass look of the web client. The kept prototype reports that it changes HYPER-15 (text sizes, glass instead of frames, plates and tickets), HYPER-24 and HYPER-27 (the new-conversation button moves to the tab row), HYPER-28 and HYPER-39 (the tab line and the Yammy line stay, the Yammy button is tinted), HYPER-36 (plan and times in the status pill and its sheet), HYPER-37 (materials) and HYPER-43 (the room menu gains New conversation)
 
 ## open
-- Which of the six systems is kept
-- Whether the kept system applies beyond the Chat view
+- From Previews and Progress the prototype reaches a new conversation in two taps through the room menu: keep that, or keep a button in the header on those views
+- The prototype's type scale and 44 px controls also change Settings, notices and the lobby: confirm on a phone after it is built
