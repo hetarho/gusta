@@ -742,14 +742,50 @@
       "branch": "gusta-session-start-chatread-0ff4a635",
       "head": "66f7dbf7e5f8186c1e46dffe27f186f45da7434d",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T09:44:32.844Z",
+      "status": "paused",
+      "at": "2026-12-25T09:44:34.470Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended"
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "a7940380-0c54-4ece-8575-18de2e3d16fc",
+    "owner": "chatread",
+    "ownerId": "bfcc9483a52a968705cc203a",
+    "via": "merge",
+    "land": "main",
+    "base": "2139144e56d5d1a073d4a9f31b195a3226935122",
+    "closing": {
+      "branch": "main-next",
+      "tip": "66f7dbf7e5f8186c1e46dffe27f186f45da7434d"
+    },
+    "at": "2026-12-25T09:44:34.470Z",
+    "deadline": "2026-12-25T10:44:29.385Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3684680
+    },
+    "phase": "preparing",
+    "signal": "2026-12-25T09:44:34.470Z",
+    "cohort": [
+      {
+        "id": "bfcc9483a52a968705cc203a",
+        "tag": "chatread",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-chatread-0ff4a635",
+        "head": "66f7dbf7e5f8186c1e46dffe27f186f45da7434d",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "bdada348-5766-4617-9957-8bd865cb334b",
