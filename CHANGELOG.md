@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.25.12
+
+Released: 2026-12-25.
+
+- An answer's table is drawn as a table in Hyper. A table wider than the phone scrolls sideways inside itself.
+- A message with photos sent while a turn works is no longer refused. It waits with its photos and is delivered with them when the turn ends. Withdrawing it puts the text and the photos back into the input box.
+- Messages sent during one turn each show their answer below them, while the turn works and after the conversation is read again. Earlier they stacked above one joined answer.
+- A turn that was stopped, failed or was cut by a restart keeps the text it had written, with how it ended below it.
+- A room has a button for a new conversation in its header. The photographs at the top of the lobby and in an empty conversation are gone.
+- A device that still shows the client of another version reloads itself once when it meets the server. The text being typed and its photos are kept, and the first page is no longer stored by the browser.
+- Opening a conversation asks the server only for events after the turns it shows, not from the first one. A read that fails or is not answered is tried again by itself, and the conversation says meanwhile that it may be behind.
+- Text that a turn is still writing is checked for secret values before it is sent or saved, also across a message read in the middle of the turn.
+
 ## 0.25.11
 
 Released: 2026-12-25.
