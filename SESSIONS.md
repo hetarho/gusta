@@ -423,6 +423,7 @@ gusta-kind: sessions
 - 261225 parked HYPER-47 T380: HYPER-47 r29 소유자 승인 확인: 외부 세션에서 글이나 사진을 입력하던 중 서버가 다른 버전으로 바뀌면 어떻게 할까? 지금 구현은 자동 결정(T379)이며 소유자 승인 기록이 없다. 기기에 아무것도 남기지 않고, 보내거나 지울 때까지 새로고침을 미룬다. HYPER-31의 저장 금지는 그대로다. 선택: 이대로 승인(추천) / 탭 저장소에 잠시 저장하도록 HYPER-31 완화 / 초안을 버리고 바로 새로고침
 - 261225 parked T371: T371: review findings remain after 2 fix rounds (P2 spec/tasks/done/T380.review-t371.md:20); decide how to proceed
 - 261225 decided T381 HYPER-25: 중단·실패한 턴에 남기는 글의 형태 → 선택: 필드 이름은 written. 끝낸 답은 그 답 그대로, 쓰던 답은 화면에 흐른 글 전부. 저장 기록, answer 프레임, history 프레임의 소유자 메시지에 같은 이름으로 싣고 whole 클라이언트(하이퍼)에만 보낸다. 선택지 블록은 목록으로 바꾸고 쓰다 만 블록은 뺀다. 대안: VS Code에도 보내기, 도구의 오류 문구까지 남기기. 이유: 저장과 표시가 같아야 하고 VS Code 화면은 이 필드를 읽지 않는다.
+- 261225 suggest T382 HYPER-25: T382가 알아야 할 것: 서버 재시작으로 끊긴 턴의 cut 프레임에는 written이 없다(비밀 값 검사 전에 동기로 쓰기 때문). 저장된 기록에는 있다. 화면은 cut 프레임에서 이미 받은 partial을 남기거나 대화를 다시 읽어야 글이 사라지지 않는다. history 프레임에서는 소유자 메시지의 written으로 온다.
 
 ## unlanded
 | id | tag | branch | commit | at |
