@@ -48,7 +48,6 @@ gusta-registered: true
 | T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
 | T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
 | T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
-| T397 | A room's conversation reads its preferences as the project user | ARCH | - | doing@261225.runperm |
 | T398 | A room's settings sheet saves as the project user, and a test guards every server path | ARCH | T397 | todo |
 
 ## work
@@ -63,6 +62,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T397
+- gusta-implement-task T398
 - gusta-implement-task T391
 - gusta-implement-task T394
