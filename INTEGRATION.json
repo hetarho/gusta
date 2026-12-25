@@ -796,11 +796,11 @@
       "branch": "gusta-session-start-restfin-6f6bfba4",
       "head": "f82e29001d9dafdf4450eab43d2fe139f82bb19d",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T13:29:38.262Z",
+      "status": "paused",
+      "at": "2026-12-25T13:29:39.859Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "unfinished"
+      "reason": "session-ended"
     }
   },
   "gate": null,
