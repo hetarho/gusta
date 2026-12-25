@@ -45,7 +45,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T451 | A line told between two turns stands between them when the clock shows one time for both | HYPER | - | todo |
+| T451 | A line told between two turns stands between them when the clock shows one time for both | HYPER | - | doing@261225.live |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

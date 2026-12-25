@@ -163,14 +163,15 @@ async function readTold(file) {
 }
 
 // Where a line stands: before the turn at `index`, which is the number of turns for one after them all, or with a `part`
-// from 0 on in that turn, below the messages of that part.
+// from 0 on in that turn, below the messages of that part. A line of the same millisecond as the start of a turn or of a
+// part stands before it: nothing of it was written yet.
 function placeOf({ after, at }, turns) {
   const last = after === null ? -1 : turns.findIndex(({ id }) => id === after)
   // A turn that was saved after `turns` were read is not among them.
   const index = after !== null && last < 0 ? turns.length : last + 1, turn = turns[index]
   // An unfinished turn keeps the time it began as its `at`.
   const starts = turn?.starts ?? (turn?.ended && turn.at ? [turn.at] : [])
-  const part = at ? starts.findLastIndex(start => start <= at) : -1
+  const part = at ? starts.findLastIndex(start => start < at) : -1
   return { index, part: Math.min(part, (turn?.parts?.length ?? 1) - 1) }
 }
 

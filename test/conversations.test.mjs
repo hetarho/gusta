@@ -644,6 +644,27 @@ test('a line told while a turn worked is read in the part of the turn it was tol
   assert.deepEqual((await turns()).map(({ told }) => told), [['before', 'during'], ['to the first', 'to the second'], ['stopped']])
 })
 
+test('a line told at the time a turn or a later part began stands before it', async t => {
+  const { root } = await project(t)
+  const conversation = await openConversation(root), at = second => `2026-12-01T00:00:0${second}.000Z`
+  const turn = async (request, began, more) => conversation.append({ user: request, answer: 'yes', provider: 'codex', at: at(began),
+    history: { id: randomUUID(), provider: 'codex', request, answer: 'yes', previous: (await conversation.context(root)).last, ...more } })
+  await turn('one', 1)
+  const parts = [{ messages: ['two'], text: 'half' }, { messages: ['more'], text: 'rest' }]
+  await conversation.tell('as two began', { at: at(2) })
+  await conversation.tell('as more began', { at: at(3) })
+  await turn('two\n\nmore', 2, { parts, starts: [at(3)] })
+  await conversation.tell('as three began', { at: at(4) })
+  await conversation.appendEnded({ request: 'three', at: at(4), ended: 'stopped', written: 'so far' })
+  assert.deepEqual((await conversation.read(conversation.id)).turns.map(({ parts, told }) => ({ parts, told })), [
+    { told: undefined, parts: undefined },
+    { told: ['as two began'], parts: [{ ...parts[0], told: ['as more began'] }, parts[1]] },
+    { told: ['as three began'], parts: undefined }])
+  await conversation.hear((await conversation.context(root)).told.map(({ id }) => id))
+  assert.deepEqual((await conversation.context(root)).history.map(({ server, request }) => server ?? request),
+    ['one', 'as two began', 'two\n\nmore', 'as more began', 'as three began'])
+})
+
 test('the saved history has the lines a session got, each where it was told, within the limits', async t => {
   const { root } = await project(t)
   const conversation = await openConversation(root)
