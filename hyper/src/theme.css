@@ -1,5 +1,7 @@
 /* The look follows the wallpapers of the GUSTA site, walnut unless the owner chose another. Every colour, typeface, text size, spacing and
-   control size is a token here. Sizes are rem, so they follow the text size setting of the device and the browser. */
+   control size is a token here. Sizes are rem, so they follow the text size setting of the device and the browser.
+   Two materials (prototype chat-texture C): the wall, a tile of the theme's wallpaper under a lamp, and paper, the panels on it.
+   Both are at the end of this file. */
 /* The bundled faces (SIL OFL 1.1, texts in public/fonts). Vite copies the files into the build.
    JetBrains Mono has no cyrillic-ext face: Vite would inline a file that small as a data: URL, which the server refuses. */
 @font-face {
@@ -90,6 +92,8 @@
   --color-positive: #a9c99a;
   --color-scrim: rgb(0 0 0 / 0.6);
   --shadow-surface: 0 0 1.5rem rgb(0 0 0 / 0.45);
+  /* Paper lies close on the wall. */
+  --shadow-paper: 0 1px 3px rgb(0 0 0 / 0.4);
   --font-sans: "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
   --font-display: "Cormorant Garamond", "Noto Serif KR", Georgia, "AppleMyungjo", "Batang", serif;
   --font-mono: "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, "SF Mono", Menlo, Consolas, "D2Coding", monospace;
@@ -195,6 +199,29 @@
     --photo-lobby: url('/walls/gallery-ebony.71a21353.webp');
     --photo-empty: url('/walls/start-ebony.28e1b9c5.webp');
   }
+  /* The wall of each theme: a tile cut from the site's evenly lit wall (site/assets/img/lit-<theme>.webp), its edges joined and its tone
+     brought to the theme's panel colour, so one that has not loaded leaves that colour. Drawn at half its size, for a phone's dense screen.
+     A sample in Settings names its own. An unknown theme draws walnut's. */
+  :root, .theme-sample[data-theme="walnut"] { --tile-wall: url('/walls/wall-walnut.a19a9420.webp'); }
+  .theme-sample[data-theme="midnight"], :root[data-theme="midnight"] { --tile-wall: url('/walls/wall-midnight.273751b7.webp'); }
+  .theme-sample[data-theme="forest"], :root[data-theme="forest"] { --tile-wall: url('/walls/wall-forest.791917ed.webp'); }
+  .theme-sample[data-theme="ebony"], :root[data-theme="ebony"] { --tile-wall: url('/walls/wall-ebony.354943fb.webp'); }
+  /* The light on the wall and the grain of paper, the same in every theme. The lamp is the site's warm light. Muted text over the lightest
+     spot of a tile in the middle of the lamp was measured at 4.6:1 or more with these values: a stronger lamp or a lighter tile needs a
+     new measurement. --light-even is the shade --light-fall ends in. */
+  :root {
+    --tile-size: 210px;
+    --tile-paper: url('/walls/paper-grain.7d8e9c31.webp');
+    --grain-size: 56px;
+    --lamp: rgb(255 236 200 / 0.09);
+    --lamp-far: rgb(255 236 200 / 0.032);
+    --shade: rgb(0 0 0 / 0.18);
+    --light-lamp: radial-gradient(ellipse 90% 13rem at 50% 0, var(--lamp), var(--lamp-far) 55%, transparent);
+    --light-fall: linear-gradient(transparent 3rem, var(--shade) 16rem);
+    --light-even: linear-gradient(var(--shade) 0 0);
+    --light-floor: linear-gradient(to top, rgb(0 0 0 / 0.24), transparent);
+    --light-floor-size: 8rem;
+  }
   html { color-scheme: dark; }
   @media (width >= 768px) { :root { --shell-max: 760px; } }
   body { @apply bg-canvas text-ink font-sans text-body leading-body antialiased; }
@@ -279,14 +306,14 @@
   .room-tabs button[aria-pressed="true"] { @apply border-accent text-accent; }
   .message-list { @apply space-y-2 px-3 pt-2; }
   .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-(--space-bubble-x) py-(--space-bubble-y); overflow-wrap: anywhere; max-width: var(--measure); }
-  .message { @apply space-y-2 bg-canvas; }
+  .message { @apply space-y-2 bg-panel; }
   .owner-message { @apply ml-auto w-fit bg-raised; max-width: min(90%, var(--measure)); }
   .message p { white-space: pre-wrap; }
-  .message pre { @apply overflow-x-auto rounded-lg bg-panel p-2; }
+  .message pre { @apply overflow-x-auto rounded-lg bg-canvas p-2; }
   .message ol, .chat-card ol { @apply list-decimal pl-5; }
   .message ul, .chat-card ul { @apply list-disc pl-5; }
   .code-chip { @apply rounded bg-raised px-1 text-accent; }
-  .chat-card { @apply mx-3 mt-2 space-y-1 text-small; }
+  .chat-card { @apply mx-3 mt-2 space-y-1 bg-panel text-small; }
   .progress-bar { @apply h-1 w-full overflow-hidden rounded-full bg-edge; }
   .progress-bar > span { @apply block h-full rounded-full bg-accent; }
   /* Of unknown length: a part that runs along the track, or without motion a faint full one that reads as no share. */
@@ -420,11 +447,11 @@
   .setup-tools select { @apply block w-full rounded-lg border border-edge bg-canvas px-3; min-height: var(--size-target); }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
   .theme-samples { @apply grid grid-cols-2 gap-2; }
-  .chat-actions .theme-sample { @apply flex-col items-stretch gap-1 border border-edge bg-canvas p-2 text-left text-ink; }
+  .chat-actions .theme-sample { @apply flex-col items-stretch gap-1 border border-edge bg-panel p-2 text-left text-ink; }
   .chat-actions .theme-sample[aria-pressed="true"] { @apply border-2 border-accent; }
   .theme-name { @apply flex items-center justify-between gap-2; }
   .theme-mark { @apply text-accent; }
-  /* The surfaces and the accent of the theme, over its page. */
+  /* The surfaces and the accent of the theme, over its wall. */
   .theme-swatch { @apply flex overflow-hidden rounded border border-edge; }
   .theme-swatch span { @apply flex-1 py-2; }
   .theme-swatch span:nth-child(1) { @apply bg-panel; }
@@ -545,4 +572,37 @@
   /* On a low screen, and in the lobby while the keyboard is open, the form and the conversation keep the room. */
   @media (height < 32rem) { .photo-entry, .photo-lobby { display: none; } }
   @media (pointer: coarse) { .conversation:has(.composer textarea:focus) .photo-lobby { display: none; } }
+}
+
+/* The wall and the light on it. The tile and the light lie on the boxes that do not scroll, so a conversation scrolls over a wall that
+   stands still and nothing is drawn again: no fixed attachment, no filter. Light is three still gradients over the tile: the lamp from
+   the top behind the header, its fall down the wall, and the shade at the floor behind the input box. The tile hangs from the bottom
+   edge, where the input box draws the same piece of it. */
+@layer components {
+  .shell, .conversation {
+    background-image: var(--light-lamp), var(--light-fall), var(--light-floor), var(--tile-wall);
+    background-position: 50% 0, 50% 0, 50% 100%, 0 100%;
+    background-size: 100% 100%, 100% 100%, 100% var(--light-floor-size), var(--tile-size) auto;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  }
+  .chat-input {
+    background-image: var(--light-even), var(--light-floor), var(--tile-wall);
+    background-position: 50% 0, 50% 100%, 0 100%;
+    background-size: 100% 100%, 100% var(--light-floor-size), var(--tile-size) auto;
+    background-repeat: no-repeat, no-repeat, repeat;
+  }
+  /* Paper: an answer, a card, a sheet and the notice panel are flat panels with a grain of their own, under no light. The owner's
+     messages, the input box, code and every raised or canvas surface stay plain. */
+  .message, .chat-card, .sheet, .notice-panel, .theme-swatch span:nth-child(1) {
+    background-image: var(--tile-paper);
+    background-size: var(--grain-size);
+  }
+  .message, .chat-card { @apply shadow-paper; }
+  .message.owner-message { @apply shadow-none; background-image: none; }
+  /* A sample is a piece of its theme's wall under a lamp of its own size, with its paper, its raised surface and its accent on it. */
+  .chat-actions .theme-sample {
+    background-image: radial-gradient(ellipse 90% 100% at 50% 0, var(--lamp), transparent), var(--tile-wall);
+    background-size: 100% 100%, var(--tile-size) auto;
+    background-repeat: no-repeat, repeat;
+  }
 }

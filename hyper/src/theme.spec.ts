@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import contract from '@contract';
@@ -56,6 +57,27 @@ it.each(names.flatMap((name) => drawnOn.map(([text, surface]) => [name, text, su
   '%s: keeps %s text readable on %s (WCAG AA)', (name, text, surface) => {
     expect(contrast(ofTheme(name), text, surface)).toBeGreaterThanOrEqual(4.5);
   });
+
+// The wall and the paper (prototype chat-texture C). Their contrast is measured on the decoded tiles, outside this suite.
+const tileOf = (name: string) => theme.match(new RegExp(`\\[data-theme="${name}"\\][^{]*\\{ --tile-wall: url\\('/walls/([^']+)'\\); \\}`))?.[1] ?? '';
+
+it.each([...names.map((name) => [name, tileOf(name)]), ['every theme', theme.match(/--tile-paper: url\('\/walls\/([^']+)'\)/)?.[1] ?? '']])(
+  'draws a small tile for %s, named by its content', (name, file) => {
+    expect(file).toMatch(name === 'every theme' ? /^paper-grain\.[\da-f]{8}\.webp$/ : new RegExp(`^wall-${name}\\.[\\da-f]{8}\\.webp$`));
+    const bytes = readFileSync(new URL(`../public/walls/${file}`, import.meta.url));
+    expect(file.split('.')[1]).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8));
+    expect(bytes.toString('latin1', 8, 12)).toBe('WEBP');
+    expect(bytes.length).toBeLessThan(40 * 1024);
+  });
+
+it('keeps the wall still under a conversation without a fixed background or a filter, over the surface colour', () => {
+  expect(theme).not.toMatch(/background-attachment|backdrop-filter|(?<![\w-])filter:|\bbackdrop-blur|(?<![\w-])blur-/);
+  // A tile that has not loaded leaves the panel colour: every box that draws one states it.
+  for (const selector of ['.shell', '.conversation', '.chat-input', '.message', '.chat-card', '.sheet', '.notice-panel', '.chat-actions .theme-sample']) {
+    expect(theme.split(`\n  ${selector} {`)[1]?.split('}')[0], selector).toMatch(/(?<![\w:-])bg-panel(?![\w/-])/);
+  }
+  expect(new Set(names.map(tileOf)).size).toBe(names.length);
+});
 
 const token = (name: string) => theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1];
 const faces = [...theme.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => ({

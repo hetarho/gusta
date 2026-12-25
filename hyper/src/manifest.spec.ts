@@ -71,15 +71,15 @@ it('shows no photograph under the rows of a room list that has rooms', () => {
 
 const walls = () => readdirSync(new URL('../dist/walls/', import.meta.url));
 
-it('ships a photograph of each composition for each theme, named by its content and in a phone size', () => {
+it('ships a photograph of each composition and a wall tile for each theme, named by its content and in a phone size', () => {
   const stylesheet = readdirSync(new URL('../dist/assets/', import.meta.url)).find((file) => file.endsWith('.css'))!;
   const css = built(`assets/${stylesheet}`).toString('utf8');
-  const named = [...css.matchAll(/--photo-(entry|lobby|empty):\s*url\(["']?([^"')]+)["']?\)/g)];
-  // Three uses for each theme, and every one a different file.
-  expect(named).toHaveLength(3 * contract.themes.names.length);
+  const named = [...css.matchAll(/--(photo-(?:entry|lobby|empty)|tile-(?:wall|paper)):\s*url\(["']?([^"')]+)["']?\)/g)];
+  // Three photographs and the wall tile for each theme, and one paper grain for all: every one a different file.
+  expect(named).toHaveLength(4 * contract.themes.names.length + 1);
   expect(named.map(([, , url]) => url.split('/').pop()).sort()).toEqual(walls().sort());
   for (const name of contract.themes.names) {
-    expect(walls().filter((file) => file.includes(`-${name}.`))).toHaveLength(3);
+    expect(walls().filter((file) => file.includes(`-${name}.`))).toHaveLength(4);
   }
   for (const file of walls()) {
     const bytes = built(`walls/${file}`);
