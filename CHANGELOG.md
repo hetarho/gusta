@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.25.14
+
+Released: 2026-12-25.
+
+- A version move in Hyper waits until no conversation of the lobby or of a room is answering. The 10 minute cut is gone, and a turn is cut only when the owner says so. No new turn begins from the start of a move until the new version has passed its start check. Messages sent meanwhile wait with their photos and are delivered in order afterwards.
+- While a move waits, the lobby says so in one line, with the version and the conversations it waits for. A button beside it starts the move now and asks once more first, naming the answers that would be cut.
+- A move back to a version that does not know waiting messages keeps their text and photos. The next version that knows them shows them again, in the lobby also after its conversation opens. It does not send them by itself, and withdrawing one puts its text and photos back into the input box.
+- A move away from a running server of an earlier version starts no turn between the last look at its answers and the restart, and waits for a project's GUSTA install or update to end.
+- Known limit: the update from 0.25.13 or earlier to this version is still run by the earlier version. It waits for the lobby's answer for at most 10 minutes and can cut a turn of a room, so start that update while no room answers.
+- Hyper wears the night gallery look. Every view stands on its theme's wall tile with a lit band behind the header and a still lamp over what scrolls, and answers, cards and sheets have paper grain. Answers and cards hang in a slim dark frame, the primary button is a brass plate, choices and secondary buttons are tickets, and sheets carry one gilt rail. Theme samples, the pairing page, the external page and empty lists wear the same staging.
+- Known limit: a panel colour changed by hand in the lobby is covered by the wall tile.
+- In a room the tool and the model stand before the status under the title, so they stay readable beside a long status.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone, and freezing an earlier server before a restart was not run on a real service.
+
 ## 0.25.13
 
 Released: 2026-12-25.
