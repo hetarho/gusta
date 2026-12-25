@@ -22,13 +22,14 @@ gusta-registered: true
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
+| chat-tables-photo-wait | ready@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 30 | 30 | - | 0 |
-| HYPER | 27 | 27 | - | 0 |
+| ARCH | 31 | 31 | - | 0 |
+| HYPER | 29 | 29 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -43,9 +44,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T363 | Keep the publish settings of a workspace opened in the earlier format | HYPER | - | todo |
-| T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | todo |
-| T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
+| T379 | Fix review findings of T371 | HYPER ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,4 +58,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T363
+- gusta-implement-task T379
+- gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer

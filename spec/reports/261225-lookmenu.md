@@ -2,10 +2,15 @@
 gusta-kind: report
 ---
 # REPORT 261225-lookmenu
-> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:2026-12-25T03:16:22.464Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:2026-12-25T04:10:36.109Z | push:-
 
 ## done
 - planning T363 T364 T365: parked · claude[default]/opus@high (f61dd314cd49)
+- task T363: completed · claude[default]/opus@xhigh (deebe8aa328a)
+- task T366: completed · claude[default]/opus@high (3078641c9c26)
+- task T364: completed · claude[default]/opus@xhigh (abb1772f2a08)
+- task T365: completed · claude[default]/opus@xhigh (aea386913e4e)
+- task T367: completed · claude[default]/opus@high (7942bac685a1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -284,6 +289,7 @@ gusta-kind: report
 - 261225 decided HYPER-46 T347: T347: 방에서 GUSTA를 설치·업데이트할 때의 세부를 정했다. (1) push가 켜져 있어도 폴더의 브랜치와 원격이 다른 커밋에서도 다르면 GUSTA 커밋을 로컬에만 두고 다음 반영 때 함께 올린다(대안: 다른 커밋까지 push, 또는 거절해 방을 계속 멈춤). 이유: GUSTA 파일만 공개한다는 규칙을 지키고, 원격보다 뒤처진 방이 풀리지 않는 일을 막는다. (2) push가 실패하면 로컬 커밋과 파일을 되돌리고 방을 멈춘 채로 둔다(대안: 커밋은 남기고 알림만). (3) 설치만 되고 커밋된 적 없는 GUSTA 파일은 설치된 내용 그대로면 소유자의 변경으로 보지 않고 함께 커밋한다(대안: 커밋하지 않은 변경으로 보고 거절). 이유: 서버가 프로젝트를 추가할 때 커밋 없이 설치하므로 거절하면 다음 서버 업데이트 뒤 방에서 풀 방법이 없다
 - 261225 decided T348: T348: 보류된 방에서 입력 상자를 카드로 바꾸면 진행 중인 턴의 중지 버튼도 사라진다. 어떻게 할까? 선택: 턴이 도는 동안에만 카드 아래에 중지 버튼을 따로 둔다. 대안: 입력 상자를 턴이 끝날 때까지 남긴다. 이유: HYPER-46은 입력 상자 자리에 카드를 두고, 작업을 멈추는 길은 남아야 한다
 - 261225 decided T363: 예전 형식 파일의 물려받은 값은 누가 골랐는지 기록이 없는데 어떻게 읽나 → 지금처럼 프로젝트 폴더에서 온 값으로 읽고 한계에 적는다 (대안: 그 대화가 고른 값으로 본다). 이유: 새 세션은 프로젝트 폴더에 저장된 설정으로 시작한다(HYPER-44)
+- 261225 decided T367: T367: 턴이 도는 중에 다른 기기가 방을 열어 프로젝트 상태를 읽기 시작하면, 그 턴에 보낸 메시지가 읽기를 기다릴지. 결정: 기다리지 않는다(마지막으로 확인한 상태가 정상일 때). 대안: T360처럼 기다린다. 이유: HYPER-46 r27은 도는 턴에 보낸 메시지를 폴더 확인으로 막지 않는다고 정했고, 새 턴을 시작하는 메시지는 이제 매번 새로 검사한다. T360의 테스트 하나를 이에 맞게 고쳤다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -319,8 +325,17 @@ gusta-kind: report
 - 261225 parked T363 T364 T365: 태스크 3개는 커밋했지만(f61dd314) 기획 브랜치에 올리지 못해 구현하지 않았다. plan-push가 integration-frozen으로 거절한다: 이 세션의 지난 관문 51b25895가 세 지적을 고치기 전 후보 e2e76185를 verified로 잡고 있다. 지난번에는 land-checkout-dirty로 반영되지 않았고, 지금은 main 폴더가 깨끗해 `vibe integration finish --token 51b25895-674a-473c-b2af-980b5c9a5cba`를 돌리면 고치기 전 후보가 로컬 main에 반영된다. abandon은 failed·conflict 관문만 받는다. 필요한 결정: 고치기 전 후보를 먼저 로컬 main에 반영하고 수정은 다음 반영에 싣기 | main이 앞으로 나간 뒤 finish로 관문을 풀고 수정부터 하기(CLI 안내문 기준, 실행해 보지 않음). 재개: 관문이 풀리면 이 작업 공간에서 `vibe plan-push`, 이어서 `vibe loop --tag lookmenu --tasks 'T363 T364 T365'`. T341·T346의 주차 항목은 수정 리뷰가 승인될 때까지 둔다
 
 ## checks
-- time: 4m — planning 4m/1, gate 0m, CI 0m, host 0m; slowest T363 T364 T365 4m; input 2.0M tokens, cache read 92%
+- review T363 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T366
+- review T366 (unit 2): approved by codex/gpt-6.1-terra@ultra
+- review T364 (unit 3): approved by codex/gpt-6.2-sol@xhigh
+- review T365 (unit 4): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T367
+- review T367 (unit 5): approved by codex/gpt-6.1-terra@ultra
+- shared integration: held (-); full verification is not repeated automatically.
+- time: 38m — implementation 27m/5 (model 26m, task checks 1m), gate 0m, CI 0m, host 11m; slowest T365 8m; input 5.0M tokens, cache read 91%
+- task checks: 5 runs, 1m
 
 ## next
-- loop stopped: parked-only
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- landing waits: held — The owner decides on the review findings of T341 (the parked inbox line) first.
+- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at 0215e21b16edd9db600968301ab5fb4a2a9b2c2c

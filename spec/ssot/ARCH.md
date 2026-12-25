@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r30 | Development and verification rules for the GUSTA kit.
+> r31 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -53,7 +53,10 @@ gusta-first: [1, 3, 5]
   - The card shows the current and suggested values. It opens the →!ARCH-9 sheet with the suggestion filled in. Save runs the original request again.
   - Suggestions cover `agents` and `yammy-level` only. Chat ignores keys or values the registry rejects. A suggestion never changes a setting without Save.
 - ARCH-11 [o] Format answers from text alone. Model output is never HTML.
-  - Render headings, numbered and bulleted lists, bold, inline code, fenced code and link text. Links show their text and never open.
+  - Render headings, numbered and bulleted lists, tables, bold, inline code, fenced code and link text. Links show their text and never open.
+  - A table is drawn as a table: its header row, then its rows, in columns. A cell takes the inline markup of a paragraph.
+    - A table wider than the conversation is scrolled sideways inside its own frame. The conversation itself never scrolls sideways. ← rows stay comparable on a phone
+    - Text that has pipes without the rule line under a header stays a paragraph.
   - Show inline code as a chip. Emphasize `gusta` commands and slash commands. A shell command chip copies the command. A slash command chip puts it in the composer.
   - A click never runs a command from an answer. ← model output never supplies a command
 - ARCH-12 [o] One Chat conversation is one coordinator session.
@@ -67,7 +70,8 @@ gusta-first: [1, 3, 5]
     - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
     - The turn's messages are saved together in the order sent, with everything the session answered to them.
     - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
-  - A message waits only when it cannot be passed: the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+  - A message waits only when it cannot be passed: the message carries photos, the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+    - A message with photos is never refused because a turn works. It waits with its photos and is delivered with them. Withdrawing it returns the text and the photos to the input box. ← the owner sends a screenshot without watching for the end of the turn
     - No other state of a turn makes a message wait. ← the owner talks with the coordinator whenever the tool can take the message
     - A session that has answered and stays open for work it started in the background still takes a message. The message is passed to it, or the turn ends at that answer and the message starts the next turn at once.
     - A message sent while the turn starts is passed when the session is ready. A message sent while the turn closes starts the next turn at once.
@@ -276,6 +280,7 @@ gusta-first: [1, 3, 5]
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 
 ## chg
+- r31 261225 ARCH-11✎ ARCH-13✎ A table shown as its written text → drawn as a table, scrolled sideways when wider than the conversation. A message with photos refused while a turn works → waits with its photos.
 - r30 261224 ARCH-14✎ A project session on a server with two users saved the values for every project in the second user's own file → it refuses and names the lobby.
 - r29 261224 ARCH-31+ A Codex reviewer or scout started in the read-only sandbox → without a sandbox, read-only by its prompt, and the host checks what it left in the checkout.
 - r28 261224 ARCH-13✎ A message could wait while the session stayed open after its answer, while the turn started or closed, or behind another waiting message → it waits only when the tool takes no input, in a Yammy or local command turn, while a proposal is open or past 24,000 characters in one turn.
