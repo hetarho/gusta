@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| restfin | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T12:17Z | T391 | gusta-session-start-restfin-6f6bfba4 | 6ba0d65cd4a4 | 841c992a1c743b33a62bbd5a |
+| restfin | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T12:29Z | - | gusta-session-start-restfin-6f6bfba4 | efe6a6de0c1c | 841c992a1c743b33a62bbd5a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -450,8 +450,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T399 | hdrmodel | gusta-session-start-hdrmodel-ce13f972 | a707adafb8b4 | 2026-12-25T12:20Z |
+| T391 | restfin | gusta-session-start-restfin-6f6bfba4 | efe6a6de0c1c | 2026-12-25T12:29Z |
 
 ## log
+- 261225 T391 done
 - 261225 T399 done
 - 261225 gusta-create-task HYPER r33 → T399
 - 261225 gusta-update-ssot HYPER start
@@ -471,4 +473,3 @@ gusta-kind: sessions
 - 261225 T384 done
 - 261225 T388 done
 - 261225 ab chat-texture: keep c as sketch/chat-texture — Wall tile on background and header with light from above, paper-grain panels
-- 261225 T387 done
