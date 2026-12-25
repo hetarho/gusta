@@ -820,6 +820,22 @@
       "verificationCommands": [],
       "reason": "session-ended",
       "landed": "d59a3454d33686f57715295e4c6aae86deaad42c"
+    },
+    "a41820ed606a6d44b5cd8511": {
+      "id": "a41820ed606a6d44b5cd8511",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "live",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-live-b7fb8955",
+      "head": "6a87e307b23293e8520ebfae3332cc0b4f76844f",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-25T17:46:12.228Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
