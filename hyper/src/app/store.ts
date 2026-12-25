@@ -18,7 +18,10 @@ import {
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
-import { LIVE_VIEW, liveChangePath, livePath, readLive, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../api/live';
+import {
+  LIVE_VIEW, liveBuildPath, liveChangePath, liveHostPath, liveHostsPath, livePath, liveValuePath, liveValuesPath, readBuild,
+  readHosts, readLive, readValueNames, type LiveChange, type LiveRoom, type LiveSource, type LiveState,
+} from '../api/live';
 import { heldKit, kitPath, readKitChange, type KitChange } from '../api/kit';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
@@ -2926,6 +2929,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     room: (project) => state.live[project],
     load: (project) => void loadLive(project),
     change: (project, change) => void changeLive(project, change),
+    readHosts: (project) => ask(() => transport.get(liveHostsPath(project)), readHosts),
+    addHost: (project, host) => ask(() => transport.post(liveHostsPath(project), { host }), readHosts),
+    removeHost: (project, host) => ask(() => transport.del(liveHostPath(project, host)), readHosts),
+    readValues: (project) => ask(() => transport.get(liveValuesPath(project)), readValueNames),
+    setValue: (project, name, value) => ask(() => transport.post(liveValuesPath(project), { name, value }), readValueNames),
+    removeValue: (project, name) => ask(() => transport.del(liveValuePath(project, name)), readValueNames),
+    readBuild: (project, version) => ask(() => transport.get(liveBuildPath(project, version)), readBuild),
   };
   // A room gets its reads as one object.
   const roomReads = { ...progress, live };

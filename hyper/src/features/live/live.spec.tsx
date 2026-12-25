@@ -34,6 +34,204 @@ const pressed = (name: string) => [...view().querySelectorAll('button')]
 const press = (name: string) => act(async () => pressed(name)!.click());
 const alertText = () => view().querySelector('[role="alert"]')?.textContent;
 
+const ROWS = ['Host names', 'Environment values', 'Earlier versions', 'Build records'];
+const rowNames = () => [...view().querySelectorAll('button.menu-row')].map(({ textContent }) => textContent);
+const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const inSheet = (name: string, within: ParentNode = sheet()) => [...within.querySelectorAll('button')]
+  .find((button) => (button.querySelector('.pending-button-label') ?? button).textContent === name);
+const pressSheet = (name: string, within?: ParentNode) => act(async () => inSheet(name, within)!.click());
+const lines = () => [...sheet().querySelectorAll<HTMLElement>('li')];
+const line = (words: string) => lines().find((row) => row.textContent!.includes(words))!;
+const sheetAlert = () => sheet().querySelector('[role="alert"]')?.textContent;
+const busy = (button: HTMLButtonElement | undefined) => [button!.getAttribute('aria-busy'), button!.disabled];
+const field = (name: string) => sheet().querySelector<HTMLInputElement>(`input[name="${name}"]`);
+const enter = (name: string, value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(name), value);
+  field(name)!.dispatchEvent(new Event('input', { bubbles: true }));
+});
+const openSheet = (name: string) => act(async () => [...view().querySelectorAll<HTMLButtonElement>('button.menu-row')]
+  .find(({ textContent }) => textContent === name)!.click());
+/** Holds the answer of the next removal. */
+function holdDelete() {
+  let resolve!: (value: unknown) => void;
+  app!.del.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  return (value: unknown) => act(async () => resolve(value));
+}
+
+it('puts four rows under the publish button, each opening a sheet over the view', async () => {
+  await openLive(running);
+  const [, publish, rows] = view().children;
+  expect(publish.contains(primary())).toBe(true);
+  expect([...rows.querySelectorAll('button')].map(({ textContent }) => textContent)).toEqual(ROWS);
+  for (const name of ROWS) {
+    await openSheet(name);
+    expect(sheet().getAttribute('aria-label')).toBe(name);
+    expect(view().contains(sheet())).toBe(false);
+    await pressSheet('Close');
+    expect(sheet()).toBeNull();
+  }
+  expect(app!.post).not.toHaveBeenCalled();
+});
+
+const HOSTS = `${LIVE}/hosts`;
+const hostNames = {
+  zone: 'example.test', failed: null,
+  names: [{ host: 'other.example.test', state: 'connected' },
+    { host: 'shop.example.test', state: 'unconnected', reason: 'It was not connected yet. Add it again.' }],
+};
+
+it('lists the addresses, adds a name, keeps a refused one and removes one', async () => {
+  const answers = await openLive(running);
+  answers[HOSTS] = hostNames;
+  await openSheet('Host names');
+  expect(lines().map((row) => row.querySelector('a, strong')!.textContent))
+    .toEqual(['app.example.test', 'other.example.test', 'shop.example.test']);
+  expect(line('other.example.test').textContent).toContain('Connected');
+  expect(line('shop.example.test').textContent).toContain('Not connected');
+  expect(line('shop.example.test').textContent).toContain('It was not connected yet.');
+
+  app!.post.mockRejectedValueOnce(new HttpError(409, { error: 'Another project holds www.example.test.' }));
+  await enter('host', 'www.example.test');
+  await pressSheet('Add');
+  expect(app!.post).toHaveBeenLastCalledWith(HOSTS, { host: 'www.example.test' });
+  // Under the field.
+  expect(field('host')!.closest('label')!.nextElementSibling!.textContent).toBe('Another project holds www.example.test.');
+  expect(field('host')!.value).toBe('www.example.test');
+
+  const added = holdPost();
+  await pressSheet('Add');
+  expect(busy(inSheet('Add'))).toEqual(['true', true]);
+  expect([sheetAlert(), field('host')!.value, lines().length]).toEqual([undefined, 'www.example.test', 3]);
+  const connecting = { ...hostNames, names: [...hostNames.names, { host: 'www.example.test', state: 'connecting' }] };
+  answers[HOSTS] = connecting;
+  await added.resolve(connecting);
+  expect(field('host')!.value).toBe('');
+  expect(line('www.example.test').textContent).toContain('Connecting');
+
+  // The end of the connection comes as an event.
+  answers[HOSTS] = { ...hostNames, failed: { host: 'www.example.test', reason: 'No certificate was issued.' } };
+  await told({ change: 'hosts', host: 'www.example.test' });
+  expect(lines()).toHaveLength(3);
+  expect(sheetAlert()).toBe('www.example.test: No certificate was issued.');
+
+  const removed = holdDelete();
+  await pressSheet('Remove', line('shop.example.test'));
+  expect(app!.del).toHaveBeenCalledWith(`${HOSTS}/shop.example.test`);
+  expect(busy(inSheet('Remove', line('shop.example.test')))).toEqual(['true', true]);
+  const left = { ...hostNames, names: [hostNames.names[0]] };
+  answers[HOSTS] = left;
+  await removed(left);
+  expect(sheet().textContent).not.toContain('shop.example.test');
+});
+
+it('says to connect a preview domain first and has no field without one', async () => {
+  const answers = await openLive({ ...running, addresses: [] });
+  answers[HOSTS] = { zone: null, names: [], failed: null };
+  await openSheet('Host names');
+  expect(sheet().textContent).toContain('Connect a preview domain in Settings first.');
+  expect(sheet().querySelector('input')).toBeNull();
+});
+
+const VALUES = `${LIVE}/values`;
+
+it('lists only the names of the values and leaves a saved value nowhere in the page', async () => {
+  const answers = await openLive(running);
+  answers[VALUES] = { names: ['API_KEY'] };
+  await openSheet('Environment values');
+  expect(sheet().textContent).toContain('A changed value applies from the next publishing.');
+  expect(sheet().textContent).toContain('could read these values from the running product');
+  expect(lines().map((row) => row.querySelector('code')!.textContent)).toEqual(['API_KEY']);
+  expect(field('value')!.type).toBe('password');
+
+  await pressSheet('Replace', line('API_KEY'));
+  expect([field('name')!.value, document.activeElement]).toEqual(['API_KEY', field('value')]);
+  const saved = holdPost();
+  await enter('value', 's3cret-value');
+  await pressSheet('Save');
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'API_KEY', value: 's3cret-value' });
+  expect(busy(inSheet('Save'))).toEqual(['true', true]);
+  await saved.resolve({ names: ['API_KEY'] });
+  expect([field('name')!.value, field('value')!.value]).toEqual(['', '']);
+  expect(document.body.innerHTML).not.toContain('s3cret-value');
+  expect(JSON.stringify(app!.store.getState())).not.toContain('s3cret-value');
+
+  // A refused value stays for another try.
+  app!.post.mockRejectedValueOnce(new HttpError(409, { error: 'The name of a value does not start with a digit.' }));
+  await enter('name', '1X');
+  await enter('value', 'other');
+  await pressSheet('Save');
+  expect([sheetAlert(), field('name')!.value, field('value')!.value])
+    .toEqual(['The name of a value does not start with a digit.', '1X', 'other']);
+
+  const removed = holdDelete();
+  await pressSheet('Remove', line('API_KEY'));
+  expect(app!.del).toHaveBeenCalledWith(`${VALUES}/API_KEY`);
+  expect(busy(inSheet('Remove', line('API_KEY')))).toEqual(['true', true]);
+  answers[VALUES] = { names: [] };
+  await removed({ names: [] });
+  expect(sheet().textContent).toContain('No value is saved yet.');
+});
+
+const version = (id: string, hash: string, subject: string, published = false) =>
+  ({ id, commit: hash, subject, committedAt: commit.at, publishedAt: commit.publishedAt, published });
+const kept = [version('v0', '1a2b3c4d5e', 'Add the first page'), version('v1', commit.id, commit.subject, true)];
+
+it('returns to an earlier version and shows the progress as publishing does', async () => {
+  const answers = await openLive({ ...running, versions: kept });
+  await openSheet('Earlier versions');
+  expect(lines().map((row) => row.querySelector('code')!.textContent)).toEqual(['3f2a91c', '1a2b3c4']);
+  expect(line('3f2a91c').textContent).toContain('On the address now');
+  expect(line('3f2a91c').querySelector('button')).toBeNull();
+  expect(line('1a2b3c4').textContent).toContain('Add the first page');
+  expect(line('1a2b3c4').textContent).toMatch(/\d:\d\d/);
+
+  const answer = holdPost();
+  await pressSheet('Return to this version');
+  expect(app!.post.mock.calls).toEqual([[`${LIVE}/versions/v0`, {}]]);
+  expect(busy(inSheet('Return to this version'))).toEqual(['true', true]);
+  answers[LIVE] = { ...publishing, versions: kept, publishing: { step: 'start', commit: kept[0].commit } };
+  await told({ change: 'publishing', step: 'start' });
+  expect(sheet().querySelector('[role="status"]')!.textContent).toBe('Publishing · starting');
+  expect(line('3f2a91c').textContent).toContain('On the address now');
+
+  const back = { ...running, commit: { ...commit, id: kept[0].commit, subject: kept[0].subject },
+    versions: [{ ...kept[1], published: false }, { ...kept[0], published: true }] };
+  answers[LIVE] = back;
+  await answer.resolve(back);
+  expect(line('1a2b3c4').textContent).toContain('On the address now');
+  expect(card()).toContain('Add the first page');
+
+  app!.post.mockRejectedValueOnce(new HttpError(424, { error: 'It did not answer.' }));
+  await pressSheet('Return to this version');
+  expect(sheetAlert()).toBe('It did not answer.');
+});
+
+it('lists the last result of each version and opens one record that scrolls sideways by itself', async () => {
+  const answers = await openLive({ ...running, state: 'failed', versions: kept, lastBuild: failedBuild });
+  answers[`${LIVE}/builds/v2`] = { ...failedBuild, at: commit.publishedAt, output: 'src/a.ts: error' };
+  await openSheet('Build records');
+  expect(lines().map((row) => [row.querySelector('code')!.textContent, row.querySelector('p:nth-of-type(2)')!.textContent]))
+    .toEqual([['8b10c2e', 'Build or start failed'], ['3f2a91c', 'Built'], ['1a2b3c4', 'Built']]);
+  expect(sheet().querySelector('pre')).toBeNull();
+
+  let resolve!: (value: unknown) => void;
+  const get = app!.get.getMockImplementation()!;
+  app!.get.mockImplementationOnce(() => new Promise((done) => { resolve = done as typeof resolve; }));
+  await pressSheet('Show record', line('8b10c2e'));
+  expect(busy(inSheet('Show record', line('8b10c2e')))[0]).toBe('true');
+  await act(async () => resolve(await get(`${LIVE}/builds/v2`)));
+  const record = sheet().querySelector('pre')!;
+  expect(record.textContent).toBe('src/a.ts: error');
+  expect(record.classList).toContain('overflow-x-auto');
+  expect(line('8b10c2e').textContent).toContain('Two type errors.');
+
+  await pressSheet('Hide record');
+  expect(sheet().querySelector('pre')).toBeNull();
+  // The server has no record of this one.
+  await pressSheet('Show record', line('1a2b3c4'));
+  expect(sheetAlert()).toBe('The server did not do this and gave no reason.');
+});
+
 /** The room at its Live view. A change of `answers[LIVE]` is what the next read gets. */
 async function openLive(state: unknown) {
   const answers: Record<string, unknown> = { [LIVE]: state };
@@ -88,16 +286,19 @@ it.each([
   for (const unsaid of absent) expect(card()).not.toContain(unsaid);
 });
 
-it('says how to ask for hosting and offers no button while nothing is set up', async () => {
+it('says how to ask for hosting and offers no publish button while nothing is set up', async () => {
   const answers = await openLive(notSetUp);
   expect(card()).toContain('Not set up');
   expect(card()).toContain('ask for it in this room’s chat');
-  expect(view().querySelector('button, a')).toBeNull();
+  expect([primary(), pressed('Start'), pressed('Stop'), view().querySelector('a')]).toEqual([null, undefined, undefined, null]);
+  // Values are entered, and a failed build is read, before anything is published.
+  expect(rowNames()).toEqual(ROWS);
   // A server that cannot host says why instead.
   answers[LIVE] = { ...notSetUp, hosting: false, reason: 'This server has no project user.' };
   await told({ change: 'values' });
   expect(card()).toContain('This server has no project user.');
   expect(card()).not.toContain('ask for it');
+  expect(view().querySelector('button')).toBeNull();
 });
 
 it.each([[4, 'Publish · 4 commits ahead'], [1, 'Publish · 1 commit ahead'], [0, 'Publish · 0 commits ahead'],
@@ -304,6 +505,11 @@ it('has no English left in Korean', async () => {
   await app.click('라이브');
   expect(label()).toBe('배포 · 4커밋 앞섬');
   expect(view().textContent).not.toMatch(/[A-Za-z]{2,}/);
+  for (const name of ['호스트 이름', '환경 값', '이전 버전', '빌드 기록']) {
+    await openSheet(name);
+    expect(sheet().textContent).not.toMatch(/[A-Za-z]{2,}/);
+    await pressSheet('닫기');
+  }
 });
 
 // A publish card in the conversation (HYPER-48).

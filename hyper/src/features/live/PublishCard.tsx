@@ -1,10 +1,9 @@
 // The card of a request to publish (HYPER-48). It names what would go public, and only a press on it publishes that.
-import type { LiveState } from '../../api/live';
+import { stepNames, type LiveState } from '../../api/live';
 import type { PublishAnswer, PublishPress, PublishPresses, PublishRequest, PublishState } from '../../api/publish';
 import type { Message } from '../../chat/reduce';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
-import { stepNames } from './Live';
 
 export type AnswerPublish = (request: string, answer: PublishAnswer) => Promise<void>;
 

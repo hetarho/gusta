@@ -1,19 +1,20 @@
-// A room's Live view (HYPER-48): the project's product, alone at the top, and the press that publishes under it.
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { LIVE_VIEW, type LiveChange, type LiveRoom, type LiveSource, type LiveState, type LiveStep } from '../../api/live';
+// A room's Live view (HYPER-48): the project's product, alone at the top, the press that publishes under it and the rows
+// that open its sheets.
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { LIVE_VIEW, stepNames, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../../api/live';
 import { safeLink } from '../../chat/Report';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
-import { dayLabel, timeLabel } from '../notices/day';
+import { LiveSheet, sheetNames, when, type SheetName } from './Sheets';
 
 const stateNames = {
   running: 'liveRunning', publishing: 'livePublishing', failed: 'liveFailed', stopped: 'liveStopped', 'not set up': 'liveNotSetUp',
 } as const satisfies Record<LiveState['state'], Key>;
-export const stepNames = { prepare: 'liveStepPrepare', build: 'liveStepBuild', start: 'liveStepStart' } as const satisfies Record<LiveStep, Key>;
 
 function publishedAt(lang: Language, at: string) {
-  const day = dayLabel(lang, at, new Date());
-  return day && fill(t(lang, 'livePublishedAt'), { when: `${day} ${timeLabel(lang, at)}` });
+  const time = when(lang, at);
+  return time && fill(t(lang, 'livePublishedAt'), { when: time });
 }
 
 function publishLabel(lang: Language, commit: LiveState['commit'], ahead: number | null) {
@@ -61,8 +62,8 @@ function Product({ lang, live, href }: { lang: Language; live: LiveState; href?:
   );
 }
 
-function Refusal({ lang, refusal, of }: { lang: Language; refusal: LiveRoom['refusal']; of: LiveChange[] }) {
-  if (!refusal || !of.includes(refusal.change)) return null;
+function Refusal({ lang, refusal, of }: { lang: Language; refusal: LiveRoom['refusal']; of: (change: LiveChange) => boolean }) {
+  if (!refusal || !of(refusal.change)) return null;
   return <p className="chat-card error approval-preview" role="alert">
     {refusal.reason === true ? t(lang, 'liveRefused') : refusal.reason}
   </p>;
@@ -95,6 +96,11 @@ export function Live({ lang, roomId, online, source }: {
   const toggle = changing === 'stop' || changing === 'start' ? changing
     : shown?.running ? 'stop' : shown?.commit && shown.state !== 'publishing' ? 'start' : undefined;
   const press = (change: LiveChange) => source.change(roomId, change);
+  // With its room: a sheet of one room must not stay over another.
+  const [opened, setOpened] = useState<{ room: string; name: SheetName }>();
+  const sheet = opened?.room === roomId ? opened.name : undefined;
+  const progress = shown?.state !== 'publishing' ? undefined
+    : [t(lang, stateNames.publishing), shown.step && t(lang, stepNames[shown.step])].filter(Boolean).join(' · ');
 
   return (
     <div className="chat-scroll">
@@ -107,7 +113,17 @@ export function Live({ lang, roomId, online, source }: {
             disabled={blocked} onClick={() => press('publish')}>{publishLabel(lang, shown.commit, ahead)}</PendingButton>
         </div>
       )}
-      <Refusal lang={lang} refusal={refusal} of={['publish']} />
+      <Refusal lang={lang} refusal={refusal} of={(change) => change === 'publish'} />
+      {shown?.hosting && (
+        <ul className="mx-3 mt-3 max-w-(--measure) list-none pl-0">
+          {Object.entries(sheetNames).map(([name, title]) => (
+            <li key={name}>
+              <button type="button" className="menu-row" aria-haspopup="dialog"
+                onClick={() => setOpened({ room: roomId, name: name as SheetName })}>{t(lang, title)}</button>
+            </li>
+          ))}
+        </ul>
+      )}
       {(href || toggle) && (
         <div className="chat-actions mx-3 mt-3">
           {href && <a href={href} target="_blank" rel="noopener noreferrer">{t(lang, 'liveOpen')}</a>}
@@ -115,7 +131,11 @@ export function Live({ lang, roomId, online, source }: {
             onClick={() => press(toggle)}>{t(lang, toggle === 'stop' ? 'liveStop' : 'liveStart')}</PendingButton>}
         </div>
       )}
-      <Refusal lang={lang} refusal={refusal} of={['stop', 'start']} />
+      <Refusal lang={lang} refusal={refusal} of={(change) => change !== 'publish'} />
+      {/* Outside the view, which slides. */}
+      {shown && sheet && createPortal(<LiveSheet key={sheet} name={sheet} lang={lang} roomId={roomId} online={online}
+        source={source} shown={shown} changing={changing ?? undefined} blocked={blocked} progress={progress} refusal={refusal}
+        close={() => setOpened(undefined)} />, document.body)}
     </div>
   );
 }

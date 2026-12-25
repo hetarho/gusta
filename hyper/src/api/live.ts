@@ -1,15 +1,31 @@
 // What a project hosts (HYPER-48), as `GET /api/rooms/:id/live` answers it. A `live` event only says that there is
 // something to read again.
+import type { Key } from '../i18n/strings';
+import type { Answer } from './accounts';
 import { routes } from './transport';
 
 const states = ['running', 'publishing', 'failed', 'stopped', 'not set up'] as const;
 const steps = ['prepare', 'build', 'start'] as const;
 const toggles = ['stop', 'start'] as const;
+const hostStates = ['connected', 'connecting', 'removing', 'unconnected'] as const;
 
 // The release branch moves without an event, so an open view asks again. A count older than `staleMs` is not shown.
 export const LIVE_VIEW = { refreshMs: 30_000, staleMs: 45_000 };
 
 export type LiveStep = typeof steps[number];
+export const stepNames = { prepare: 'liveStepPrepare', build: 'liveStepBuild', start: 'liveStepStart' } as const satisfies Record<LiveStep, Key>;
+export type LiveVersion = { id: string; commit: string; subject: string; publishedAt: string; published: boolean };
+/** How the build of one version ended. */
+export type LiveResult = { version: string; commit: string; ok: boolean; reason: string; at: string };
+export type LiveBuild = LiveResult & { output: string };
+/** The owner's host names of the product. */
+export type LiveHosts = {
+  /** null: no preview domain is connected, so no name can be added. */
+  zone: string | null;
+  names: { host: string; state: typeof hostStates[number]; reason: string }[];
+  /** The last change of a name that did not end well. */
+  failed: { host: string; reason: string } | null;
+};
 export type LiveState = {
   /** false on a server that cannot host, with its `reason`. */
   hosting: boolean;
@@ -24,7 +40,10 @@ export type LiveState = {
   commit: { id: string; subject: string; publishedAt: string } | null;
   /** Commits of the release branch that are not published. null: not known. */
   ahead: number | null;
-  lastBuild: { ok: boolean; reason: string } | null;
+  /** The kept versions, oldest first. */
+  versions: LiveVersion[];
+  /** Of the last publishing. */
+  lastBuild: LiveResult | null;
   valuesNewer: boolean;
   keepsEnding: boolean;
   /** The step of the publishing that runs. */
@@ -33,7 +52,8 @@ export type LiveState = {
   changing: typeof toggles[number] | null;
 };
 
-export type LiveChange = 'publish' | 'stop' | 'start';
+/** `return:<version>` puts a kept version on the address again. */
+export type LiveChange = 'publish' | 'stop' | 'start' | `return:${string}`;
 /** What this page knows of the product of one room. */
 export type LiveRoom = {
   shown?: LiveState;
@@ -54,12 +74,27 @@ export type LiveSource = {
   room(id: string): LiveRoom | undefined;
   load(id: string): void;
   change(id: string, change: LiveChange): void;
+  // What the sheets ask. Each answer goes to the sheet that asked and is not kept, so no saved value stays here.
+  readHosts(id: string): Promise<Answer<LiveHosts>>;
+  /** Answers once the connection begins. Its end comes as an event. */
+  addHost(id: string, host: string): Promise<Answer<LiveHosts>>;
+  removeHost(id: string, host: string): Promise<Answer<LiveHosts>>;
+  /** The names of the saved environment values. No route answers a value. */
+  readValues(id: string): Promise<Answer<string[]>>;
+  setValue(id: string, name: string, value: string): Promise<Answer<string[]>>;
+  removeValue(id: string, name: string): Promise<Answer<string[]>>;
+  readBuild(id: string, version: string): Promise<Answer<LiveBuild>>;
 };
 
 type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : null;
 const text = (value: unknown) => typeof value === 'string' ? value : '';
+const rows = (value: unknown) => Array.isArray(value) ? value.map(fields).filter((row) => row !== null) : [];
+const readResult = (result: Fields): LiveResult => ({
+  version: text(result.version), commit: text(result.commit), ok: result.ok === true,
+  reason: text(result.reason), at: text(result.at),
+});
 
 /** undefined = not the server's answer. */
 export function readLive(data: unknown): LiveState | undefined {
@@ -74,14 +109,50 @@ export function readLive(data: unknown): LiveState | undefined {
     commands: answer.commands === true,
     commit: commit && { id: text(commit.id), subject: text(commit.subject), publishedAt: text(commit.publishedAt) },
     ahead: Number.isInteger(ahead) ? ahead as number : null,
-    lastBuild: lastBuild && { ok: lastBuild.ok === true, reason: text(lastBuild.reason) },
+    versions: rows(answer.versions).map((version) => ({
+      id: text(version.id), commit: text(version.commit), subject: text(version.subject),
+      publishedAt: text(version.publishedAt), published: version.published === true,
+    })),
+    lastBuild: lastBuild && readResult(lastBuild),
     valuesNewer: answer.valuesNewer === true, keepsEnding: answer.keepsEnding === true,
     step: steps.find((known) => known === publishing?.step) ?? null,
     changing: toggles.find((known) => known === answer.changing) ?? null,
   };
 }
 
+/** undefined = not the server's answer. */
+export function readHosts(data: unknown): LiveHosts | undefined {
+  const answer = fields(data);
+  if (!answer || !Array.isArray(answer.names)) return undefined;
+  const failed = fields(answer.failed);
+  return {
+    zone: text(answer.zone) || null,
+    names: rows(answer.names).map((name) => ({
+      host: text(name.host), state: hostStates.find((known) => known === name.state) ?? 'unconnected', reason: text(name.reason),
+    })),
+    failed: failed && { host: text(failed.host), reason: text(failed.reason) },
+  };
+}
+
+export function readValueNames(data: unknown): string[] | undefined {
+  const names = fields(data)?.names;
+  return Array.isArray(names) ? names.filter((name) => typeof name === 'string') : undefined;
+}
+
+export function readBuild(data: unknown): LiveBuild | undefined {
+  const answer = fields(data);
+  return answer && typeof answer.output === 'string' ? { ...readResult(answer), output: answer.output } : undefined;
+}
+
 const roomPath = (path: string, id: string) => path.replace(':id', encodeURIComponent(id));
+const namedPath = (path: string, id: string, key: string, name: string) =>
+  roomPath(path, id).replace(`:${key}`, encodeURIComponent(name));
 export const livePath = (id: string) => roomPath(routes.live.path, id);
-export const liveChangePath = (id: string, change: LiveChange) =>
-  roomPath(routes[({ publish: 'publishLive', stop: 'stopLive', start: 'startLive' } as const)[change]].path, id);
+export const liveHostsPath = (id: string) => roomPath(routes.liveHosts.path, id);
+export const liveHostPath = (id: string, host: string) => namedPath(routes.removeLiveHost.path, id, 'host', host);
+export const liveValuesPath = (id: string) => roomPath(routes.liveValues.path, id);
+export const liveValuePath = (id: string, name: string) => namedPath(routes.removeLiveValue.path, id, 'name', name);
+export const liveBuildPath = (id: string, version: string) => namedPath(routes.liveBuild.path, id, 'version', version);
+export const liveChangePath = (id: string, change: LiveChange) => change === 'publish' || change === 'stop' || change === 'start'
+  ? roomPath(routes[({ publish: 'publishLive', stop: 'stopLive', start: 'startLive' } as const)[change]].path, id)
+  : namedPath(routes.returnLive.path, id, 'version', change.slice('return:'.length));
