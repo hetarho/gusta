@@ -43,7 +43,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | doing@261225.restfin |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -57,4 +56,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T396
+- no runnable task: plan next with gusta-sketch
