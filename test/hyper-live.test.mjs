@@ -477,6 +477,20 @@ test('a saved value that a JSON log line escapes is masked in the kept build rec
   assert.deepEqual(await live.output('app'), { version, lines: ['ready', log(MASK).trimEnd()] })
 })
 
+test('a saved value in a JSON message that a logger wraps in JSON again is masked in the kept build record and in the output', async t => {
+  const { base, store, world, live, publish } = await machine(t)
+  const value = 'tok "9\\z"', log = secret => `${JSON.stringify({ level: 'info', msg: JSON.stringify({ token: secret }) })}\n`
+  store.setValue('app', 'TOKEN', value)
+  world.build = async () => ({ ok: true, output: log(value) })
+  const { version } = await publish()
+  assert.equal(JSON.parse(readFileSync(path.join(base, 'live/app/build', `${version}.json`), 'utf8')).output, log(MASK))
+  assert.equal((await live.buildRecord('app', version)).output, log(MASK))
+  const file = path.join(store.folder('app'), 'output', `${version}.log`)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, log(value))
+  assert.deepEqual(await live.output('app'), { version, lines: [log(MASK).trimEnd()] })
+})
+
 test('a commit subject that holds a saved value comes masked in the state, a replaced value of a kept version included', async t => {
   const { store, world, live, publish, context } = await machine(t, { subject: `Use ${SECRET} here` })
   const first = await publish()
