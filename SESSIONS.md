@@ -409,7 +409,6 @@ gusta-kind: sessions
 - 261225 decided T375: 외부 세션에서 다른 기기가 보낸 사진 대기 메시지를 철회하면? 선택: 철회하지 않고 계속 대기시키며 신뢰 기기에서 철회하라고 알림(T374의 글만 돌려주는 방식을 대체). 대안: HYPER-32 허용 목록에 사진 조회 추가. 이유: 사진을 잃지 않으면서 외부 세션이 읽는 범위를 넓히지 않음. 조회를 열지는 소유자 몫
 - 261225 decided HYPER-47 T372: 대화 읽기 한도와 재시도 간격 → 응답 한도 20초, 재시도 2초에서 두 배씩 최대 30초, 연결이 끊긴 동안은 멈춤. 실패하는 동안 온 이벤트는 다음 성공한 읽기 뒤에 한 번씩 적용한다 (alt: 고정 10초 간격 / 실패 중에도 바로 표시). 이유: 놓친 턴 없이 새 이벤트만 보이거나 보낸 메시지가 옛 답으로 정리되는 것을 막는다
 - 261225 suggest T377: Hyper web client: a message with the same text as a turn that is running, sent while the page is up to date, is taken as delivered when the connection is lost before its answer and the running turn ends meanwhile: takeMeanwhile makes a start from the answer of the running turn. A message that never reached the server is then lost. Reproduced on the store with a scratch test, with and without a dropped journal. Recommended: a small task that makes no start for the answer of a turn whose start was shown here already.
-- 261225 parked T372: T372: review findings remain after 2 fix rounds (P1 T377 hyper/src/app/store.ts:2005); decide how to proceed
 - 261225 decided T373 HYPER-47: 이벤트 스트림의 시작 자리를 어디서 받을까, 그리고 재생에만 있던 상태를 어떻게 줄까 → 탭 목록 답에 저널 id(at)를 싣고 클라이언트가 그 목록을 가장 먼저 읽는다. 재생에만 있던 것은 각각 읽기로 옮긴다(방의 새 알림 표시·닫은 대화의 표시·진행 중인 GUSTA 설치·도메인 연결 단계). 이를 위해 touches에 외부 허용 목록·도메인·계약·클라이언트 api 파일을 더했다 (alt: 스트림이 짧은 꼬리를 보낸다 | 스트림을 먼저 열고 읽는다). 이유: 자리보다 앞선 이벤트를 하나도 보내지 않고, 읽기와 스트림 사이에 빠지는 것이 없다
 - 261225 decided T378: 대화 탭 목록을 하나도 읽지 못하면 이벤트를 처음부터 받을지 정함: 스트림을 열지 않고 연결 안 됨 화면에서 10초마다 스스로 재시도(대안: 저널 전체 받기). 이유: HYPER-47은 오래된 이벤트 요청을 금지. 로비만 실패하면 방 목록에서 시작 위치를 얻음
 - 261225 suggest HYPER-27: T370: docs/hyper-setup.md (영문·국문)는 아직 방 메뉴에 "새 대화"가 있다고 적는다. 지금은 방 머리줄 메뉴 버튼 왼쪽의 버튼이다. touches 밖이라 고치지 않았으니 문서 문장을 맞추는 작업이 남았다
@@ -458,6 +457,7 @@ gusta-kind: sessions
 | T390 | chatread | gusta-session-start-chatread-0ff4a635 | 76eb3ab0b001 | 2026-12-25T09:36Z |
 
 ## log
+- 261225 T372 review P1 fixed by T390, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T390 done
 - 261225 T393 done
 - 261225 ideation chat-tables-photo-wait converted: HYPER r32 HYPER-15 HYPER-36 HYPER-37 -> T394-T396, ref sketch/chat-gallery
@@ -477,4 +477,3 @@ gusta-kind: sessions
 - 261225 sketch chat-tables-photo-wait: stage 3, three texture prototypes for the hyper web client
 - 261225 sketch chat-tables-photo-wait: ARCH r32 ARCH-13, HYPER r30 HYPER-25 -> T381-T384; texture and version move still open
 - 261225 sketch chat-tables-photo-wait: questions and answers stack like a chat, start
-- 261225 T380 done
