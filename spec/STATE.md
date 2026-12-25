@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T410 | A hosted product has one record and one values file per project | HYPER ARCH | - | doing@261225.live |
 | T411 | A product's build and process run in service units of their own | HYPER ARCH | - | todo |
 | T412 | Publishing builds a version beside the running one and swaps only after it answers | HYPER ARCH | T410 T411 | todo |
 | T413 | The web client reads and commands a hosted product | HYPER ARCH | T412 | todo |
@@ -73,4 +72,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T411 T415
 - gusta-implement-task T408
