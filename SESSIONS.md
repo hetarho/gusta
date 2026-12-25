@@ -486,6 +486,7 @@ gusta-kind: sessions
 - 261225 decided T420: T420에서 정한 것 넷. (1) 새 게시 알림 셋(publish-request·publish-failed·keeps-ending)은 범위 안 방이면 외부 세션에도 보인다 (alt: 요청 알림만, 또는 모두 숨김). 이유: HYPER-32는 범위 안 방의 알림을 읽게 하고, 숨기는 종류는 계정·로그인·소유자 화면·서버뿐이다. (2) 외부 세션의 게시 카드는 가려진 reason도 받고 빌드·서빙 명령만 뺀다 (alt: reason도 뺀다). 이유: 같은 글이 대화의 끝 줄에 이미 보인다. (3) 게시 알림은 기기 알림(alert)을 보내지 않는다. HYPER-34가 정한 종류가 아니다. (4) 허용 경로 목록을 따로 가진 test/hyper-external-listener.test.mjs를 touches에 더했다 (alt: 실패한 채 두기).
 - 261225 suggest HYPER-4: T420: 웹 알림 카드(hyper/src/features/notices/NoticeBody.tsx)에 publish-request·publish-failed·keeps-ending의 상태 라벨이 없어 상태 표시 없이 보인다. 라벨과 두 언어 문자열을 더하는 작은 태스크(T423에 함께 넣어도 됨)를 추천
 - 261225 suggest HYPER-34: T420: 게시 카드가 누름을 기다려도 기기 알림은 오지 않는다(HYPER-34의 종류가 아님). 권한 요청처럼 기기 알림을 보낼지 /gusta sketch에서 정하기를 추천
+- 261225 suggest T420: 기준 커밋에서도 실패하는 테스트 6개(맡김 단위 환경에서 실행): hyper-notices의 rejected sign-in, editor-chat의 coordinator outside the worker policy, hyper-accounts-view 3개, hyper-rooms의 real engine of the chosen tool. 마감 전체 검사에서 다시 확인하고 실패하면 수정 태스크로
 
 ## unlanded
 | id | tag | branch | commit | at |
