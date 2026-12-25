@@ -1,7 +1,7 @@
 // A project's inbox in its room (HYPER-45): read by kind, and settled one entry at a time. A confirmation is held while
 // the sheet is open, so that it can be taken back without a request, and is sent when the sheet leaves.
 import { useEffect, useRef, useState } from 'react';
-import { INBOX_KINDS, type InboxActions, type InboxCounts, type InboxEntry, type InboxKind } from '../../api/inbox';
+import { INBOX_KINDS, type InboxActions, type InboxCounts, type InboxEntry, type InboxKind, type UnsavedEntries } from '../../api/inbox';
 import type { Connection } from '../../api/transport';
 import { fill, t, type Language } from '../../i18n/strings';
 import { dayLabel } from '../notices/day';
@@ -53,8 +53,8 @@ export function Inbox({ lang, project, connection, actions, unsaved, quote }: {
   project: string;
   connection: Connection;
   actions: InboxActions;
-  /** Why a confirmation sent earlier was not saved. '' when the server gave no reason. */
-  unsaved?: string;
+  /** The confirmations sent earlier that were not saved. */
+  unsaved?: UnsavedEntries;
   /** Closes the sheet and puts the words into the input box of the open conversation. */
   quote: (text: string) => void;
 }) {
@@ -104,6 +104,8 @@ export function Inbox({ lang, project, connection, actions, unsaved, quote }: {
   useEffect(() => () => actions.confirm(project, leaving.current), []);
 
   const gone = new Set(held.map(({ id }) => id));
+  // One that is confirmed again waits with the others. Taken back, it is told again.
+  const reasons = Object.entries(unsaved ?? {}).filter(([id]) => !gone.has(id)).map(([, reason]) => reason);
   const page = lists[filter];
   const rows = page?.entries.filter(({ id }) => !gone.has(id)) ?? [];
   const failed = failure?.filter === filter ? failure : null;
@@ -125,11 +127,6 @@ export function Inbox({ lang, project, connection, actions, unsaved, quote }: {
     root.current?.focus({ preventScroll: true });
   }
 
-  function confirm(entry: InboxEntry) {
-    actions.dismissFailure(project);
-    hold([...held, entry]);
-  }
-
   const left = (kind: InboxKind) => Math.max(0, counts![kind] - held.filter((entry) => entry.kind === kind).length);
   const countOf = (which: Filter) => which === 'all' ? INBOX_KINDS.reduce((sum, kind) => sum + left(kind), 0) : left(which);
 
@@ -143,14 +140,12 @@ export function Inbox({ lang, project, connection, actions, unsaved, quote }: {
         ))}
       </div>
       {!online && <p role="status">{t(lang, connection)}</p>}
-      {unsaved !== undefined && (
-        <p className="error" role="alert">{unsavedText(lang, unsaved)}</p>
-      )}
+      {reasons.length > 0 && <p className="error" role="alert">{unsavedText(lang, reasons)}</p>}
       <div key={filter} ref={list} className="inbox-list" onScroll={loadNear}>
         {rows.length > 0 && (
           <ul>
             {rows.map((entry) => (
-              <Entry key={entry.id} lang={lang} entry={entry} online={online} confirm={() => confirm(entry)}
+              <Entry key={entry.id} lang={lang} entry={entry} online={online} confirm={() => hold([...held, entry])}
                 quote={() => quote(entry.text)} />
             ))}
           </ul>

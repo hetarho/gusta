@@ -9,7 +9,7 @@ import { usePastSheet } from '../conversations/PastSheet';
 import { Inbox } from '../inbox/Inbox';
 import { ProjectSettings } from '../settings/ProjectSettings';
 import type { SettingActions } from '../../api/settings';
-import type { InboxActions } from '../../api/inbox';
+import type { InboxActions, UnsavedEntries } from '../../api/inbox';
 import type { Connection } from '../../api/transport';
 
 function Icon({ children }: { children: ReactNode }) {
@@ -56,7 +56,7 @@ export function RoomMenu({ lang, external, settings, inbox, newReason, startNew,
   /** The inbox of the room's project (HYPER-45). An external session never reads it. */
   inbox: {
     project: string; connection: Connection; actions: InboxActions; roomState?: string;
-    waiting?: number; unsaved?: string;
+    waiting?: number; unsaved?: UnsavedEntries;
     /** Another part of the client asks for the sheet. `opened` takes the request back. */
     asked: boolean; opened: () => void;
     /** Puts words into the input box of the open conversation and shows it. */

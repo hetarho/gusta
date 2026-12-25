@@ -190,8 +190,52 @@ it('shows a confirmation that was refused with its reason, and the entry again',
   expect(texts()).toContain(DECIDED);
   expect(dialog().querySelector('[role="alert"]')!.textContent)
     .toBe('A confirmation may not have been saved. The record is locked.');
-  await press(button('Confirm', rowOf(PARKED)));
+  await press(button('Confirm', rowOf(DECIDED)));
   expect(dialog().querySelector('[role="alert"]')).toBeNull();
+});
+
+it('keeps telling a refused confirmation until that entry is saved', async () => {
+  await start();
+  const accept = app!.post.getMockImplementation()!;
+  const told = (within: Element) => within.querySelector('[role="alert"]')?.textContent;
+  const banner = () => app!.host.querySelector('.inbox-unsaved');
+  const LOCKED = 'A confirmation may not have been saved. The record is locked.';
+  const BUSY = 'A confirmation may not have been saved. The record is busy.';
+  app!.post.mockImplementation(async (path: string) => {
+    throw new HttpError(424, { error: path.endsWith('/a2') ? 'The record is locked.' : 'The record is busy.' });
+  });
+  await openInbox();
+  await press(button('Confirm', rowOf(DECIDED)));
+  await press(button('Confirm', rowOf(PARKED)));
+  await press(button('Close'));
+  expect(told(banner()!)).toBe(`Sample project: ${LOCKED} The record is busy.`);
+  app!.post.mockImplementation(accept);
+
+  // Confirmed again and taken back: nothing was sent, so both are still told.
+  await openInbox();
+  await press(button('Confirm', rowOf(DECIDED)));
+  expect(told(dialog())).toBe(BUSY);
+  await press(button('Take back'));
+  expect(told(dialog())).toBe(`${LOCKED} The record is busy.`);
+  await press(button('Close'));
+  expect(posted()).toHaveLength(2);
+  expect(told(banner()!)).toBe(`Sample project: ${LOCKED} The record is busy.`);
+
+  // Another entry that is saved changes nothing for them.
+  await openInbox();
+  await press(button('Confirm', rowOf(SUGGESTED)));
+  await press(button('Close'));
+  expect(told(banner()!)).toBe(`Sample project: ${LOCKED} The record is busy.`);
+
+  // One of the two is saved, then the other.
+  await openInbox();
+  await press(button('Confirm', rowOf(DECIDED)));
+  await press(button('Close'));
+  expect(told(banner()!)).toBe(`Sample project: ${BUSY}`);
+  await openInbox();
+  await press(button('Confirm', rowOf(PARKED)));
+  await press(button('Close'));
+  expect(banner()).toBeNull();
 });
 
 it('tells a refused confirmation after the sheet closed and leads back to its entry', async () => {

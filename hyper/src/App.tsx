@@ -252,7 +252,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
           {state.connection !== 'online' && <p className="banner" role="status">{t(lang, state.connection)}</p>}
           {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
           <UnsavedConfirmations lang={lang} rooms={state.rooms} unsaved={state.inboxUnsaved} openInbox={openInbox}
-            dismiss={store.inboxActions.dismissFailure} />
+            dismiss={store.inboxActions.dismissFailures} />
           <div className="navigation">
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (

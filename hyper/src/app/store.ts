@@ -20,7 +20,7 @@ import {
 } from '../api/conversations';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
-import { confirmPath, inboxPath, readInboxPage, type InboxActions } from '../api/inbox';
+import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
@@ -138,8 +138,8 @@ export type State = {
   rightsErrors: Record<string, boolean>;
   /** By project id, how many inbox entries wait for an answer, as last read. */
   inboxWaiting: Record<string, number>;
-  /** By project id, why a confirmation was not saved. '' when the server gave no reason. */
-  inboxUnsaved: Record<string, string>;
+  /** By project id, the confirmations that were not saved and that the owner did not put away. */
+  inboxUnsaved: Record<string, UnsavedEntries>;
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
@@ -2385,13 +2385,18 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const current = generation;
       const sent = Promise.all(entries.map((entry) => ask(() => transport.post(confirmPath(project, entry), {}))));
       confirming.set(project, Promise.all([sent, confirming.get(project)]).then(([answers]) => {
-        const refused = answers.find((answer) => !answer.ok);
-        if (refused && !refused.ok && current === generation) {
-          set({ inboxUnsaved: { ...state.inboxUnsaved, [project]: refused.refusal } });
-        }
+        if (current !== generation) return;
+        // Only the entries that were sent change: what is known of another one stays.
+        const unsaved = { ...state.inboxUnsaved[project] };
+        answers.forEach((answer, index) => {
+          if (answer.ok) delete unsaved[entries[index]];
+          else unsaved[entries[index]] = answer.refusal;
+        });
+        if (Object.keys(unsaved).length) set({ inboxUnsaved: { ...state.inboxUnsaved, [project]: unsaved } });
+        else inboxActions.dismissFailures(project);
       }));
     },
-    dismissFailure(project) {
+    dismissFailures(project) {
       if (state.inboxUnsaved[project] !== undefined) set({ inboxUnsaved: without(state.inboxUnsaved, project) });
     },
   };

@@ -10,11 +10,15 @@ export type InboxCounts = Record<InboxKind, number>;
 /** `counts` are of the whole inbox, whatever kind was asked. `next` is the `before` of the following page. */
 export type InboxPage = { counts: InboxCounts; entries: InboxEntry[]; next: string | null };
 
+/** By entry id, why its confirmation was not saved. '' when the server gave no reason. */
+export type UnsavedEntries = Record<string, string>;
+
 export type InboxActions = {
   load: (project: string, kind?: InboxKind, before?: string) => Promise<Answer<InboxPage>>;
-  /** Sends the confirmations. A read asked for meanwhile waits for them. A refused one is told in the state. */
+  /** Sends the confirmations. A read asked for meanwhile waits for them. A refused one is told in the state until it is saved. */
   confirm: (project: string, entries: string[]) => void;
-  dismissFailure: (project: string) => void;
+  /** The owner puts away what is told of a project's refused confirmations. */
+  dismissFailures: (project: string) => void;
 };
 
 const roomPath = (path: string, project: string) => path.replace(':id', encodeURIComponent(project));
