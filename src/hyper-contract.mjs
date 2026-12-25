@@ -335,6 +335,7 @@ export const SERVICES = {
   push: './hyper-push.mjs',
   lobby: './hyper-lobby.mjs',
   previews: './hyper-previews.mjs',
+  live: './hyper-live.mjs',
   accounts: './hyper-accounts-view.mjs',
   rights: './hyper-rights.mjs',
   progress: './hyper-progress.mjs',

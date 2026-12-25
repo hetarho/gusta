@@ -34,6 +34,7 @@ export const DEV_SERVICES = {
   push: 'prod owns subscriptions and sends notifications',
   lobby: 'prod owns the lobby engine',
   previews: 'prod owns preview processes and listener',
+  live: 'prod owns the hosted products: dev starts, stops and routes none',
   accounts: 'prod owns account changes and sign-in processes',
   rights: 'prod owns rights requests and decisions',
   progress: 'prod reads the projects',

@@ -45,7 +45,7 @@ async function checkOut(root, tree, tip) {
   await git(root, ['worktree', 'add', '--quiet', '--detach', tree, tip])
 }
 
-async function freePort(env) {
+export async function freePort(env) {
   const server = await readJSON(serverFile(env))
   for (;;) {
     const port = await new Promise((resolve, reject) => {
