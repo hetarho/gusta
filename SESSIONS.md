@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| restfin | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T13:15Z | T395 | gusta-session-start-restfin-6f6bfba4 | 10371b68b1f2 | 841c992a1c743b33a62bbd5a |
+| restfin | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T13:22Z | - | gusta-session-start-restfin-6f6bfba4 | 77ea4c1584f1 | 841c992a1c743b33a62bbd5a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -463,8 +463,10 @@ gusta-kind: sessions
 | T401 | restfin | gusta-session-start-restfin-6f6bfba4 | 19ab98b5d0ac | 2026-12-25T12:54Z |
 | T392 | restfin | gusta-session-start-restfin-6f6bfba4 | 45f8d1903143 | 2026-12-25T13:04Z |
 | T394 | restfin | gusta-session-start-restfin-6f6bfba4 | 280bdf255cfc | 2026-12-25T13:14Z |
+| T395 | restfin | gusta-session-start-restfin-6f6bfba4 | 77ea4c1584f1 | 2026-12-25T13:22Z |
 
 ## log
+- 261225 T395 done
 - 261225 T394 done
 - 261225 T392 done
 - 261225 T401 done
@@ -484,4 +486,3 @@ gusta-kind: sessions
 - 261225 T393 done
 - 261225 ideation chat-tables-photo-wait converted: HYPER r32 HYPER-15 HYPER-36 HYPER-37 -> T394-T396, ref sketch/chat-gallery
 - 261225 ab chat-gallery: keep a as sketch/chat-gallery — Night gallery: lit cornice and lamp in every room, slim black image frames, brass plate, ticket cho…
-- 261225 T389 done
