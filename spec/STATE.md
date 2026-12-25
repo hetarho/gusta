@@ -29,7 +29,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 32 | 32 | - | 0 |
-| HYPER | 30 | 30 | - | 0 |
+| HYPER | 31 | 31 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -46,6 +46,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | todo |
 | T393 | Fix review findings of T389 | ARCH | - | todo |
+| T391 | A version move waits for every open answer and cuts none by itself | HYPER | - | todo |
+| T392 | The lobby shows a waiting move with a button to move now | HYPER | T391 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
