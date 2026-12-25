@@ -19,7 +19,7 @@ Core value: the owner sees the product running under their own name from the sam
 - [o] It is restored after a server restart and does not count toward the limit of open previews ← the owner took the proposal on 261225
 - [o] Domains of the first version are host names inside the zone of the saved token, each with a certificate of its own. A name in another zone waits for a token of its own ← the saved token is limited to one zone →~ARCH-21
 - [o] The view shows the address, the commit and when it was deployed, the state, the last build's result, the domains, and the buttons deploy, stop and go back to the previous version ← the owner took the proposal on 261225
-- [?] Environment values the product needs: where they are entered and kept ← security, the owner has not said
+- [o] Environment values are entered in the Live view and kept on the server only. The web client never shows a value again, as with the DNS token →~HYPER-6. A changed value applies from the next deploy ← the owner chose this on 261225 over a file placed in the terminal and over no values in the first version
 - [o] No database or other service beside the process in the first version. Later through a rights request for containers →~HYPER-18 ← the owner took the proposal on 261225
 
 ## shape
@@ -28,7 +28,8 @@ Core value: the owner sees the product running under their own name from the sam
 - v1: one product per project, one process without administrator rights / not: several environments, automatic deploy on landing, names in other zones, services beside the process
 
 ## views
-- -
+- [?] a-exhibit: the product card and the deploy button always on top, domains, values, earlier versions and build records open as sheets → room-live-hosting/a-exhibit.html
+- [?] b-chips: chips switch one part at a time (status, domains, values, record), no sheet → room-live-hosting/b-chips.html
 
 ## prototype
 - -
@@ -38,4 +39,4 @@ Core value: the owner sees the product running under their own name from the sam
 - [?] ARCH: ARCH-21 (certificates and DNS records for a project's own host names with the saved token)
 
 ## open
-- Where are the product's environment values entered and kept?
+- Which view does the owner keep: a-exhibit (proposed) or b-chips?
