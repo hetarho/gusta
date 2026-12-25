@@ -25,12 +25,12 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - -
 
 ## prototype
-- [?] a: brass and paper from image pieces, status docked above the composer, plan in a bottom sheet (ab/chat-plain-ui/a)
-- [?] b: lamp light from image pieces, status strip under the tabs, plan as its drawer (ab/chat-plain-ui/b)
-- [?] c: tickets and labels from image pieces, status in the header subtitle, plan as a floating tag (ab/chat-plain-ui/c)
-- [?] d: quiet standard in CSS, answers without a bubble, status strip attached to the composer with a plan chip (ab/chat-plain-ui/d)
-- [?] e: smoked glass in CSS, floating status pill, plan in a bottom sheet (ab/chat-plain-ui/e)
-- [?] f: gilt hairline in CSS, status in the header, plan bar under the tabs (ab/chat-plain-ui/f)
+- [x] round 1 a, b, d, f (ab/chat-plain-ui/*): brass and paper, lamp light, quiet standard, gilt hairline ← the owner found only c and e acceptable and said every variant looked like a plain CSS version
+- [?] round 2 a: tickets and labels (round 1 c) raised in readability, beauty and UX (ab/chat-plain-ui-2/a)
+- [?] round 2 b: smoked glass (round 1 e) raised in the same three respects (ab/chat-plain-ui-2/b)
+- [?] round 2 c: the lit exhibit, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/c)
+- [?] round 2 d: the curator's catalogue, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/d)
+- [?] round 2 e: free hand, the turn as a canvas painted as the Plan advances (ab/chat-plain-ui-2/e)
 
 ## domains
 - [?] HYPER: the plain chat shape, the levels of chat content, toasts, and the place of status and plan; revises the night gallery's image frames on answers and cards
