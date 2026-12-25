@@ -10,8 +10,8 @@
 //                the published version is not up. `running` tells whether the published version is up either way.
 //   commands     whether the build and the serve command are kept
 //   commit       {id, subject, at, publishedAt, version} of the published version, or null
-//   ahead        commits of the release branch that the published one lacks. With a remote its branch as last fetched
-//                counts. null when nothing is published or Git cannot tell.
+//   ahead        commits of the release branch that the published one lacks. With a remote its branch counts, asked
+//                ASK.freshMs ago at most. null when nothing is published, the remote did not answer or Git cannot tell.
 //   versions     the kept ones, oldest first: {id, commit, subject, committedAt, publishedAt, published}
 //   lastBuild    {version, commit, ok, reason, at} of the last publishing, or null
 //   valuesNewer  the saved values differ from the copy the published version runs with
@@ -28,25 +28,40 @@ import { atomicJSON, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
 import { probeView } from './vibe-ab.mjs'
 import { worktreeHome } from './work-runtime.mjs'
-import { git, inspectWorkspace } from './workspace.mjs'
+import { inspectWorkspace } from './workspace.mjs'
 
 // `pollMs`: the pause between two requests to a version that has not answered. `probeMs`: the time one request gets.
 const WAIT = { pollMs: 500, probeMs: 2000 }
+// `freshMs`: how long the answer of a remote about its release branch counts for the state. `stateMs`: how long the
+// state waits for one. `publishMs`: how long a publishing does.
+const ASK = { freshMs: 15_000, stateMs: 10_000, publishMs: 300_000 }
 const HASH = /^[0-9a-f]{7,64}$/
 // The build record of a publishing that failed. Version ids never have a dot.
 const FAILED = 'failed.attempt'
 const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta hyper.`
 const NOTHING = 'Nothing is published yet.'
 
+// Git as the project user from its first call (ARCH-18). `git` of src/workspace.mjs is not used here: it asks as the
+// server's own user first, and Git runs the hooks and filters of a project with the rights of whoever calls it.
+// Answers stdout, or null for an exit code in `allowed`. `limitMs` ends a call that takes longer.
+const projectGit = users => async (cwd, args, allowed = [], { limitMs } = {}) => {
+  // `timeout` runs as the project user too: the server may not end a process of another user.
+  const limit = limitMs ? ['timeout', '-k', '5', String(limitMs / 1000)] : []
+  const { code, stdout, stderr } = await users.as(['env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', 'GIT_TERMINAL_PROMPT=0', ...limit, 'git', '-C', cwd, ...args], { timeout: 0 })
+  if (code === 0) return stdout
+  if (allowed.includes(code)) return null
+  throw Object.assign(new Error(`git ${args[0]} failed: ${String(stderr ?? '').trim().slice(-500) || `exit code ${code}`}`), { code, stderr })
+}
+
+// `git` is projectGit unless it is injected.
 export const DEFAULTS = {
-  // Runs as the project user in a folder of that user (src/workspace.mjs).
-  git, freePort, sleep: pause,
+  freePort, sleep: pause,
   // Whether the version on that port answers `/` with a status below 500.
   probe: async port => (await probeView(`http://127.0.0.1:${port}/`, WAIT.probeMs)).ok,
   settings: async root => (await readSettings({ root })).values,
   // Where the worktrees of a project are, a preview's included. Pruning takes the worktrees of session branches
   // alone (src/prune.mjs), and a version's is detached.
-  treeHome: async root => worktreeHome(await inspectWorkspace({ targetRoot: root })),
+  treeHome: async (root, git) => worktreeHome(await inspectWorkspace({ targetRoot: root }, git)),
 }
 
 const refuse = message => Object.assign(new Error(message), { refused: true })
@@ -68,12 +83,16 @@ export async function create({ env, services, clock, deps: injected }) {
   const store = deps.store ?? createLiveStore({ env })
   const units = deps.units ?? createLiveUnits({ env, deps: { projectAccess: injected?.projectAccess, folder: store.folder } })
   // Without the two users nothing here runs as another user than the server's (ARCH-18).
-  const hosting = await (injected?.projectAccess ?? projectAccess)({ env }).then(Boolean, () => false)
+  const users = await (injected?.projectAccess ?? projectAccess)({ env }).catch(() => null)
+  const hosting = Boolean(users)
+  const git = deps.git ?? projectGit(users)
   const now = () => new Date(clock()).toISOString()
   // A reason is told even when the values that would be masked in it cannot be read.
   const masked = (project, text) => { try { return store.mask(project, text) } catch { return 'The saved values of the product could not be read.' } }
   // project → {what, step, commit}: one change of a product at a time.
   const busy = new Map()
+  // ref of a project → {at, answered}: the last fetch of its release branch, and whether the remote answered it.
+  const fetches = new Map()
 
   const buildFile = (project, name) => path.join(store.folder(project), 'build', `${name}.json`)
   const saveBuild = (project, name, { output, reason, ...record }) => atomicJSON(buildFile(project, name),
@@ -87,17 +106,28 @@ export async function create({ env, services, clock, deps: injected }) {
     return found.root
   }
 
+  // Whether the remote answered a fetch of `branch` into `ref` made `freshMs` ago at most. One fetch of a ref runs at a
+  // time, because two would lock each other out.
+  function fetched(root, { remote, branch, ref }, { freshMs, limitMs }) {
+    const key = `${root}\0${ref}`, last = fetches.get(key)
+    if (last && clock() - last.at < freshMs) return last.answered
+    const answered = Promise.resolve(last?.answered)
+      .then(() => git(root, ['fetch', '--quiet', remote, `+refs/heads/${branch}:${ref}`], [], { limitMs })).then(() => true, () => false)
+    fetches.set(key, { at: clock(), answered })
+    return answered
+  }
+
   // The branch a product is published from and its tip: the remote's when the project has a remote.
-  async function release(root, { fetch = false } = {}) {
+  async function release(root, ask) {
     const plan = branchPlan(await deps.settings(root))
     const branch = plan.deploy ?? plan.land
     if (!branch) throw refuse('The project has no release branch. Set deploy or land in its settings.')
-    const remotes = (await deps.git(root, ['remote'])).split('\n').filter(Boolean)
+    const remotes = (await git(root, ['remote'])).split('\n').filter(Boolean)
     const remote = remotes.includes('origin') ? 'origin' : remotes[0]
     const ref = remote ? `refs/remotes/${remote}/${branch}` : `refs/heads/${branch}`
     // Git's own message can quote the address of the remote.
-    if (remote && fetch) await deps.git(root, ['fetch', '--quiet', remote, `+refs/heads/${branch}:${ref}`]).catch(() => { throw refuse(`The release branch ${branch} could not be fetched from ${remote}.`) })
-    const tip = (await deps.git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim()
+    if (remote && !await fetched(root, { remote, branch, ref }, ask)) throw refuse(`The release branch ${branch} could not be fetched from ${remote}.`)
+    const tip = (await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1]))?.trim()
     if (!tip) throw refuse(`The release branch ${branch} has no commit${remote ? ` on ${remote}` : ''}.`)
     return { branch, tip }
   }
@@ -115,12 +145,13 @@ export async function create({ env, services, clock, deps: injected }) {
   }
 
   const publishedOf = record => record.versions.find(version => version.id === record.published) ?? null
-  const startUnit = (project, version, serve) => units.start({ project, version: version.id, cwd: version.worktree,
-    port: version.port, command: serve, envFile: store.copyFile(project, version.id) })
+  // With the version's own command: the project's newest one need not fit an earlier commit.
+  const startUnit = (project, version) => units.start({ project, version: version.id, cwd: version.worktree,
+    port: version.port, command: version.serve, envFile: store.copyFile(project, version.id) })
 
   // Starts `version` beside what runs. Returns why it does not answer, or null once `/` answered below 500.
-  async function startBeside(project, version, serve) {
-    const started = await startUnit(project, version, serve)
+  async function startBeside(project, version) {
+    const started = await startUnit(project, version)
     if (!started.ok) return started.reason
     const unit = unitName(project, version.id)
     for (const until = clock() + LIVE.answerMs; ;) {
@@ -136,17 +167,17 @@ export async function create({ env, services, clock, deps: injected }) {
   async function discard(project, root, { id, worktree }) {
     const stopped = await units.stop(unitName(project, id))
     if (!stopped.ok) warn(`The unit of version ${id} was not stopped`, stopped.reason)
-    await deps.git(root, ['worktree', 'remove', '--force', worktree]).catch(error => warn(`The worktree of version ${id} was not removed`, error))
+    await git(root, ['worktree', 'remove', '--force', worktree]).catch(error => warn(`The worktree of version ${id} was not removed`, error))
     store.dropCopy(project, id)
     await dropBuild(project, id)
     await rm(units.outputFile(project, id), { force: true })
   }
 
   // The record names `version` first, and only then does the unit of the one before it stop: a restart between the
-  // two is repaired by `restore`.
+  // two is repaired by `restore`. One write changes all of the record, so no restart finds a version with the commands
+  // or the stopped flag of another.
   async function swap(project, root, before, version, commands) {
-    if (commands || before.stopped) store.write(project, { ...store.read(project), ...commands, stopped: false })
-    const dropped = store.keep(project, version)
+    const dropped = store.keep(project, version, { changes: { ...commands, stopped: false } })
     if (before.published && before.published !== version.id) {
       const stopped = await units.stop(unitName(project, before.published))
       if (!stopped.ok) warn(`The unit of version ${before.published} was not stopped`, stopped.reason)
@@ -165,23 +196,23 @@ export async function create({ env, services, clock, deps: injected }) {
     if (!isCommand(build) || !isCommand(serve)) throw refuse('The product has no build and serve command yet. Ask the coordinator of the project to host it.')
     const step = name => { progress.step = name; onStep?.({ step: name, commit: progress.commit }) }
     const root = await rootOf(project)
-    const { branch, tip } = await release(root, { fetch: true })
+    const { branch, tip } = await release(root, { freshMs: 0, limitMs: ASK.publishMs })
     let commit = tip
     if (named !== undefined) {
       if (typeof named !== 'string' || !HASH.test(named)) throw refuse('A commit is named by its hash.')
-      commit = (await deps.git(root, ['rev-parse', '--verify', '--quiet', `${named}^{commit}`], [1]))?.trim()
-      const onBranch = commit && await deps.git(root, ['merge-base', '--is-ancestor', commit, tip], [1]) !== null
+      commit = (await git(root, ['rev-parse', '--verify', '--quiet', `${named}^{commit}`], [1]))?.trim()
+      const onBranch = commit && await git(root, ['merge-base', '--is-ancestor', commit, tip], [1]) !== null
       if (!onBranch) throw refuse(`The commit ${named.slice(0, 12)} is not on the release branch ${branch}.`)
     }
-    const [, committedAt, subject] = (await deps.git(root, ['show', '-s', '--format=%H%n%cI%n%s', commit])).split('\n')
+    const [, committedAt, subject] = (await git(root, ['show', '-s', '--format=%H%n%cI%n%s', commit])).split('\n')
     const at = now(), stamp = `${clock().toString(36)}-${commit.slice(0, 8)}`, taken = new Set(before.versions.map(version => version.id))
     let id = stamp
     for (let n = 2; taken.has(id); n += 1) id = `${stamp}-${n}`
     progress.commit = commit
     step('build')
-    const version = { id, commit, worktree: path.join(await deps.treeHome(root), `live-${id}`), subject, committedAt, publishedAt: at }
-    await deps.git(root, ['worktree', 'prune'])
-    await deps.git(root, ['worktree', 'add', '--quiet', '--detach', version.worktree, commit])
+    const version = { id, commit, worktree: path.join(await deps.treeHome(root, git), `live-${id}`), serve, subject, committedAt, publishedAt: at }
+    await git(root, ['worktree', 'prune'])
+    await git(root, ['worktree', 'add', '--quiet', '--detach', version.worktree, commit])
     let output = '', reason
     try {
       const envFile = store.copyValues(project, id)
@@ -192,7 +223,7 @@ export async function create({ env, services, clock, deps: injected }) {
         step('start')
         // Taken after the build: a port that was free before it may be another's by now.
         version.port = await deps.freePort(env)
-        reason = await startBeside(project, version, serve)
+        reason = await startBeside(project, version)
       }
     } catch (error) { reason = error.message }
     if (reason) {
@@ -208,16 +239,16 @@ export async function create({ env, services, clock, deps: injected }) {
   })
 
   // Gives the address to a kept version: started on a new port and swapped as a new version is, without a build.
-  // It runs with the copy of the values it was built with.
+  // It runs with the copy of the values it was built with and its own serve command. The commands kept for the next
+  // publishing stay as they are.
   const returnTo = (project, id) => alone(project, 'being published', async progress => {
     const before = store.read(project), kept = before.versions.find(version => version.id === id)
     if (!kept) throw refuse('That version is not kept.')
     if (before.published === id) throw refuse('That version is the published one.')
-    if (!isCommand(before.serve)) throw refuse('The product has no serve command.')
     const root = await rootOf(project)
     Object.assign(progress, { step: 'start', commit: kept.commit })
     const version = { ...kept, port: await deps.freePort(env), publishedAt: now() }
-    const reason = await startBeside(project, version, before.serve)
+    const reason = await startBeside(project, version)
     if (reason) {
       await units.stop(unitName(project, id))
       return { ok: false, reason: store.mask(project, reason), version: id, commit: kept.commit }
@@ -241,7 +272,7 @@ export async function create({ env, services, clock, deps: injected }) {
     store.write(project, { ...record, stopped: false })
     const state = await units.running(unitName(project, version.id))
     if (state.ok && state.running) return { ok: true }
-    const started = await startUnit(project, version, record.serve)
+    const started = await startUnit(project, version)
     return started.ok ? { ok: true } : { ok: false, reason: store.mask(project, started.reason) }
   })
 
@@ -255,7 +286,7 @@ export async function create({ env, services, clock, deps: injected }) {
     }
     const root = await rootOf(project).catch(() => null)
     for (const { id, worktree } of store.read(project).versions) {
-      if (root) await deps.git(root, ['worktree', 'remove', '--force', worktree]).catch(error => warn(`The worktree of version ${id} was not removed`, error))
+      if (root) await git(root, ['worktree', 'remove', '--force', worktree]).catch(error => warn(`The worktree of version ${id} was not removed`, error))
     }
     store.remove(project)
     return { ok: true }
@@ -273,7 +304,7 @@ export async function create({ env, services, clock, deps: injected }) {
         const state = await units.running(unit)
         if (!state.ok) throw new Error(state.reason)
         if (state.running) continue
-        const started = await startUnit(project, version, record.serve)
+        const started = await startUnit(project, version)
         if (!started.ok) throw new Error(started.reason)
       } catch (error) { warn(`The product of project ${project} was not started`, error) }
     }
@@ -285,22 +316,30 @@ export async function create({ env, services, clock, deps: injected }) {
     }
   }
 
+  // The project's folder and the tip of its release branch for the state, or null when it cannot be told.
+  async function currentTip(project) {
+    // A publishing may wait for the remote longer than a reader should.
+    const change = busy.get(project)
+    if (change?.what === 'being published' && change.step === 'prepare') return null
+    try {
+      const root = await rootOf(project)
+      return { root, ...await release(root, { freshMs: ASK.freshMs, limitMs: ASK.stateMs }) }
+    } catch { return null }
+  }
+
   async function state(project) {
     const none = { state: 'not set up', running: false, commands: false, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null }
     if (!hosting) return { hosting: false, reason: NO_USERS, ...none }
+    // Asked first: the product may change while the remote answers.
+    const current = store.read(project).published ? await currentTip(project) : null
     const record = store.read(project), published = publishedOf(record), change = busy.get(project)
     const unit = published && !record.stopped ? await units.running(unitName(project, published.id)) : null
     const running = Boolean(unit?.ok && unit.running)
     const newest = record.versions.at(-1)
     const last = await readBuild(project, FAILED) ?? (newest ? await readBuild(project, newest.id) : null)
     const commands = isCommand(record.build) && isCommand(record.serve)
-    let ahead = null
-    if (published) {
-      try {
-        const root = await rootOf(project)
-        ahead = Number((await deps.git(root, ['rev-list', '--count', `${published.commit}..${(await release(root)).tip}`])).trim())
-      } catch { /* Told as unknown. */ }
-    }
+    const ahead = published && current
+      ? await git(current.root, ['rev-list', '--count', `${published.commit}..${current.tip}`]).then(count => Number(count.trim()), () => null) : null
     return {
       hosting: true,
       state: change?.what === 'being published' ? 'publishing' : !published && !last ? 'not set up' : published && record.stopped ? 'stopped'

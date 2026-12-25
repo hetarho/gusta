@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { execFile, execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -13,8 +14,8 @@ const hash = letter => letter.repeat(40)
 const A = hash('a'), B = hash('b'), C = hash('c')
 
 // A server whose store is a real one in a temporary folder and whose units, Git, ports, probe and clock are in
-// memory. `world` holds what they answer and what they were asked.
-async function machine(t, { projectAccess = async () => ({}), prepare = () => {}, ...given } = {}) {
+// memory. `world` holds what they answer and what they were asked. The parts `real` names are the service's own.
+async function machine(t, { projectAccess = async () => ({}), prepare = () => {}, root = ROOT, real = [], ...given } = {}) {
   const base = mkdtempSync(path.join(os.tmpdir(), 'gusta-live-'))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const store = createLiveStore({ deps: { dir: path.join(base, 'live') } })
@@ -38,8 +39,8 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
     stop: async name => { said('stop', name, store.read('app').published); world.up.delete(name); return { ok: true } },
     list: async (prefix = UNIT_PREFIX) => ({ ok: true, units: [...world.up].filter(name => name.startsWith(prefix)).sort() }),
   }
-  const git = async (root, args) => {
-    assert.equal(root, ROOT)
+  const git = async (cwd, args) => {
+    assert.equal(cwd, root)
     world.git.push(args.join(' '))
     const [command, ...rest] = args
     if (command === 'remote') return world.remote ? 'origin\n' : ''
@@ -58,12 +59,13 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
   }
   const context = {
     env: {}, clock: () => world.time,
-    services: { projects: { find: async id => id === 'app' ? { id: 'app', name: 'App', root: ROOT } : undefined } },
+    services: { projects: { find: async id => id === 'app' ? { id: 'app', name: 'App', root } : undefined } },
     deps: { projectAccess, live: {
       store, units, git, settings: async () => world.settings, treeHome: async () => TREES, freePort: async () => world.nextPort++,
       sleep: async ms => { world.time += ms }, probe: async port => world.answers(port),
     } },
   }
+  for (const part of real) delete context.deps.live[part]
   store.write('app', { ...store.read('app'), build: 'npm run build', serve: 'npm start' })
   store.setValue('app', 'API_KEY', SECRET)
   await prepare({ store, world })
@@ -89,7 +91,7 @@ test('publishing builds the remote tip in a worktree of its own and swaps only a
   assert.deepEqual(calls('start'), [[{ project: 'app', version: first.version, cwd: tree, port: 4700, command: 'npm start', envFile }]])
   assert.deepEqual(calls('stop'), [])
   const [kept] = store.read('app').versions
-  assert.deepEqual(kept, { id: first.version, commit: A, worktree: tree, port: 4700, subject: 'Subject of aaaa', committedAt: '2026-12-24T09:00:00+00:00', publishedAt: '2026-12-25T10:00:01.000Z' })
+  assert.deepEqual(kept, { id: first.version, commit: A, worktree: tree, port: 4700, serve: 'npm start', subject: 'Subject of aaaa', committedAt: '2026-12-24T09:00:00+00:00', publishedAt: '2026-12-25T10:00:01.000Z' })
 
   // The second version answers on its third request. Until then the record and the first unit are as they were.
   world.tips.remote = B
@@ -269,8 +271,8 @@ test('stop sets the stopped flag and stops the unit, and start clears it and sta
 })
 
 test('at its creation the service starts what is published and not up, and stops every unit no record publishes', async t => {
-  const version = (id, port) => ({ id, commit: A, worktree: `${TREES}/live-${id}`, port })
-  const record = (published, stopped = false) => ({ build: 'b', serve: 'serve it', versions: [version('v1', 4801), version('v2', 4802)], published, stopped, hosts: [] })
+  const version = (id, port) => ({ id, commit: A, worktree: `${TREES}/live-${id}`, port, serve: `serve ${id}` })
+  const record = (published, stopped = false) => ({ build: 'b', serve: 'serve the next', versions: [version('v1', 4801), version('v2', 4802)], published, stopped, hosts: [] })
   const { store, world, calls } = await machine(t, { prepare: ({ store, world }) => {
     store.write('down', record('v2'))
     store.write('up', record('v2'))
@@ -278,7 +280,7 @@ test('at its creation the service starts what is published and not up, and stops
     store.write('app', { ...store.read('app'), versions: [version('v1', 4803)], published: null })
     for (const name of [unitName('down', 'v1'), unitName('up', 'v2'), unitName('halted', 'v2'), unitName('app', 'v1'), unitName('down', 'v3', { build: true }), unitName('gone', 'v9')]) world.up.add(name)
   } })
-  assert.deepEqual(calls('start'), [[{ project: 'down', version: 'v2', cwd: `${TREES}/live-v2`, port: 4802, command: 'serve it', envFile: store.copyFile('down', 'v2') }]])
+  assert.deepEqual(calls('start'), [[{ project: 'down', version: 'v2', cwd: `${TREES}/live-v2`, port: 4802, command: 'serve v2', envFile: store.copyFile('down', 'v2') }]])
   assert.deepEqual([...world.up].sort(), [unitName('down', 'v2'), unitName('up', 'v2')])
   assert.deepEqual(calls('stop').map(([name]) => name).sort(), [unitName('app', 'v1'), unitName('down', 'v3', { build: true }), unitName('down', 'v1'), unitName('gone', 'v9'), unitName('halted', 'v2')].sort())
 })
@@ -286,7 +288,7 @@ test('at its creation the service starts what is published and not up, and stops
 test('a server without the second user hosts nothing and says so', async t => {
   for (const projectAccess of [async () => null, async () => { throw new Error('No project session starts.') }]) {
     const { world, live, publish } = await machine(t, { projectAccess, prepare: ({ store, world }) => {
-      store.write('app', { ...store.read('app'), versions: [{ id: 'v1', commit: A, worktree: `${TREES}/live-v1`, port: 4801 }], published: 'v1' })
+      store.write('app', { ...store.read('app'), versions: [{ id: 'v1', commit: A, worktree: `${TREES}/live-v1`, port: 4801, serve: 'npm start' }], published: 'v1' })
       world.up.add(unitName('other', 'v1'))
     } })
     assert.equal(live.hosting, false)
@@ -333,4 +335,104 @@ test('the state of a project tells what the view shows and holds no value', asyn
   world.up.add(unit)
   assert.deepEqual(await live.remove('app'), { ok: true })
   assert.deepEqual([[...world.up], world.trees.size, store.projects()], [[], 0, []])
+})
+
+test('a kept version is started with its own serve command after the commands of the project changed', async t => {
+  const { store, world, live, publish, calls, context } = await machine(t)
+  const first = await publish()
+  const second = await publish({ commands: { build: 'make', serve: './new-serve' } })
+  const command = () => calls('start').at(-1)[0].command
+  assert.equal(command(), './new-serve')
+  assert.equal((await live.returnTo('app', first.version)).ok, true)
+  assert.equal(command(), 'npm start')
+  await live.stop('app')
+  await live.start('app')
+  assert.deepEqual([calls('start').length, command()], [4, 'npm start'])
+  // A restart of the server that finds the unit gone.
+  world.up.clear()
+  await create(context)
+  assert.deepEqual([calls('start').length, command(), [...world.up]], [5, 'npm start', [unitName('app', first.version)]])
+  // The next publishing uses the newest commands.
+  assert.deepEqual([store.read('app').build, store.read('app').serve], ['make', './new-serve'])
+  assert.equal((await live.returnTo('app', second.version)).ok, true)
+  assert.equal(command(), './new-serve')
+})
+
+test('a swap changes the version, the commands and the stopped flag in one write of the record', async t => {
+  const { store, live, publish } = await machine(t)
+  const first = await publish()
+  await live.stop('app')
+  const before = store.read('app'), written = [], { keep, write } = store
+  store.write = (project, record) => { written.push('write'); write(project, record) }
+  // The server ends right at the write of the swap: nothing of the new version is in the record.
+  store.keep = () => { throw new Error('ended') }
+  assert.equal((await publish({ commands: { build: 'make', serve: './serve' } })).ok, false)
+  assert.deepEqual([store.read('app'), written], [before, []])
+  store.keep = keep
+  const second = await publish({ commands: { build: 'make', serve: './serve' } })
+  const { build, serve, stopped, published, versions } = store.read('app')
+  assert.deepEqual([build, serve, stopped, published, versions.map(({ id }) => id)], ['make', './serve', false, second.version, [first.version, second.version]])
+  assert.deepEqual(written, [])
+})
+
+test('the count of commits ahead asks the remote, and is unknown when it does not answer', async t => {
+  const { world, live, publish } = await machine(t)
+  await publish()
+  const fetches = () => world.git.filter(call => call.startsWith('fetch')).length
+  // The publishing has just asked. Readers within a few seconds share one answer.
+  assert.deepEqual([(await live.state('app')).ahead, fetches()], [3, 1])
+  world.time += 20_000
+  world.tips.remote = B
+  const states = await Promise.all([live.state('app'), live.state('app')])
+  assert.deepEqual([states.map(state => state.ahead), fetches()], [[3, 3], 2])
+  assert.ok(world.git.includes(`rev-list --count ${A}..${B}`))
+  world.time += 20_000
+  world.offline = true
+  const offline = await live.state('app')
+  assert.deepEqual([offline.ahead, offline.state, (await live.state('app')).ahead, fetches()], [null, 'running', null, 3])
+  world.offline = false
+  world.time += 20_000
+  assert.equal((await live.state('app')).ahead, 3)
+})
+
+test('every Git command runs as the project user from its first call, against a real repository and its remote', { skip: process.platform !== 'linux' }, async t => {
+  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-live-git-')))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const env = { PATH: process.env.PATH, HOME: base, GIT_CONFIG_NOSYSTEM: '1' }
+  const own = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { env, encoding: 'utf8' }).trim()
+  const origin = path.join(base, 'origin.git'), root = path.join(base, 'app'), other = path.join(base, 'other')
+  own(base, 'init', '--quiet', '--bare', '--initial-branch=main', origin)
+  own(base, 'clone', '--quiet', origin, other)
+  own(other, 'checkout', '--quiet', '-B', 'main')
+  own(other, 'commit', '--quiet', '--allow-empty', '-m', 'First')
+  own(other, 'push', '--quiet', 'origin', 'main')
+  own(base, 'clone', '--quiet', origin, root)
+  // Git that this process starts itself fails here, as the project user's folder must not be opened by the server.
+  const { GIT_DIR } = process.env
+  process.env.GIT_DIR = path.join(base, 'not-a-repository')
+  t.after(() => { if (GIT_DIR === undefined) delete process.env.GIT_DIR; else process.env.GIT_DIR = GIT_DIR })
+  const asked = []
+  const as = ([command, ...args]) => new Promise(resolve => {
+    asked.push(args)
+    execFile(command, args, { env }, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }))
+  })
+  const { store, world, live, publish } = await machine(t, { root, real: ['git', 'treeHome'], projectAccess: async () => ({ as }) })
+  const first = await publish()
+  assert.deepEqual([first.ok, first.commit], [true, own(other, 'rev-parse', 'HEAD')])
+  const [{ worktree, subject }] = store.read('app').versions
+  assert.deepEqual([own(worktree, 'rev-parse', 'HEAD'), subject, path.dirname(path.dirname(worktree))], [first.commit, 'First', path.join(base, '.gusta-worktrees')])
+  for (const command of ['fetch', 'rev-parse', 'show', 'worktree']) assert.ok(asked.some(args => args.includes(command)), command)
+  // A remote that does not answer has a limit that the project user's own process keeps.
+  assert.ok(asked.find(args => args.includes('fetch')).includes('timeout'))
+  assert.equal((await live.state('app')).ahead, 0)
+
+  // Another clone moves the release branch.
+  own(other, 'commit', '--quiet', '--allow-empty', '-m', 'Second')
+  own(other, 'push', '--quiet', 'origin', 'main')
+  world.time += 20_000
+  assert.equal((await live.state('app')).ahead, 1)
+  rmSync(origin, { recursive: true })
+  world.time += 20_000
+  assert.equal((await live.state('app')).ahead, null)
+  assert.deepEqual(await publish({ commit: 'f'.repeat(40) }), { ok: false, refused: true, reason: 'The release branch main could not be fetched from origin.' })
 })

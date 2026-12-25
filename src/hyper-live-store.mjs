@@ -32,10 +32,11 @@ function checkId(what, id) {
  * @property {string} commit
  * @property {string} worktree
  * @property {number} port
+ * @property {string} serve the command that serves this version
  *
  * @typedef {object} LiveRecord Further fields are stored as given.
  * @property {string | null} build the command that builds the product
- * @property {string | null} serve the command that serves it
+ * @property {string | null} serve the command that serves the next version published
  * @property {LiveVersion[]} versions the kept ones, oldest first
  * @property {string | null} published the id of one of `versions`
  * @property {boolean} stopped whether the owner stopped the product
@@ -48,6 +49,7 @@ function checkVersion(version) {
   if (typeof version.commit !== 'string' || !version.commit) throw new Error(`The version ${version.id} needs its commit.`)
   if (typeof version.worktree !== 'string' || !version.worktree) throw new Error(`The version ${version.id} needs its worktree.`)
   if (!Number.isInteger(version.port) || version.port < 1 || version.port > 65535) throw new Error(`The version ${version.id} needs its port.`)
+  if (typeof version.serve !== 'string' || !version.serve.trim()) throw new Error(`The version ${version.id} needs its serve command.`)
 }
 
 function checkRecord(record) {
@@ -166,15 +168,16 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
      * Keeps `version` as the newest one, in place of a kept one with its id. Returns the versions that dropped out,
      * oldest first, after their copies of the values are gone. The published one never drops out.
      * @param {LiveVersion} version
-     * @param {{ publish?: boolean }} [options] false keeps the version without publishing it
+     * @param {{ publish?: boolean, changes?: Partial<LiveRecord> }} [options] `publish: false` keeps the version
+     * without publishing it. `changes`: further fields that change in the same write.
      * @returns {LiveVersion[]}
      */
-    keep(project, version, { publish = true } = {}) {
+    keep(project, version, { publish = true, changes } = {}) {
       const record = read(project)
       const versions = [...record.versions.filter(kept => kept.id !== version.id), version]
       const published = publish ? version.id : record.published
       const dropped = versions.filter(kept => kept.id !== published).slice(0, Math.max(0, versions.length - LIVE.keep))
-      write(project, { ...record, versions: versions.filter(kept => !dropped.includes(kept)), published })
+      write(project, { ...record, ...changes, versions: versions.filter(kept => !dropped.includes(kept)), published })
       for (const { id } of dropped) dropCopy(project, id)
       return dropped
     },

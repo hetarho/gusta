@@ -44,7 +44,7 @@ function setUp() {
   return { fs, store: createLiveStore({ deps: { fs, dir: DIR } }) }
 }
 
-const version = (n, more = {}) => ({ id: `v${n}`, commit: `c${n}`.padEnd(40, '0'), worktree: `/srv/live/${PROJECT}/v${n}`, port: 4000 + n, ...more })
+const version = (n, more = {}) => ({ id: `v${n}`, commit: `c${n}`.padEnd(40, '0'), worktree: `/srv/live/${PROJECT}/v${n}`, port: 4000 + n, serve: 'node server.js', ...more })
 const record = () => ({
   build: 'npm ci && npm run build', serve: 'node server.js',
   versions: [version(1), version(2, { subject: 'Second', at: '2026-01-02T03:04:05.000Z' })],
@@ -88,6 +88,7 @@ test('a record that does not hold together is refused and the earlier one stays'
     { ...record(), versions: [version(1), version(1)], published: 'v1' },
     { ...record(), versions: [version(1, { port: 0 })], published: null },
     { ...record(), versions: [version(1, { id: '../v1' })], published: null },
+    { ...record(), versions: [version(1, { serve: undefined })], published: null },
     { ...record(), stopped: undefined },
     { ...record(), hosts: [1] },
     { ...record(), build: 1 },
@@ -318,4 +319,16 @@ test('on a real disk the folder is under the state folder and the files are priv
   store.remove(PROJECT)
   assert.equal(nodeFs.existsSync(folder), false)
   assert.deepEqual(store.projects(), [])
+})
+
+test('a version and the fields that change with it are kept in one write', () => {
+  const { fs, store } = setUp()
+  store.write(PROJECT, record())
+  const changes = { build: 'make', serve: './serve', stopped: false }
+  fs.cut = true
+  assert.throws(() => store.keep(PROJECT, version(3), { changes }), { code: 'ENOSPC' })
+  fs.cut = false
+  assert.deepEqual(store.read(PROJECT), record())
+  store.keep(PROJECT, version(3), { changes })
+  assert.deepEqual(store.read(PROJECT), { ...record(), ...changes, versions: [...record().versions, version(3)], published: 'v3' })
 })
