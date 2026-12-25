@@ -22,6 +22,8 @@ gusta-registered: true
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
+| previews-only-open | open@261225 |
+| room-live-hosting | open@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
