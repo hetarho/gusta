@@ -23,13 +23,14 @@ gusta-registered: true
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
 | past-choices-gallery | open@261225 |
+| chat-plain-ui | open@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 35 | 35 | - | 0 |
-| HYPER | 38 | 38 | - | 0 |
+| HYPER | 39 | 39 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -60,6 +61,7 @@ gusta-registered: true
 | T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
 | T426 | Fix review findings of T410 | ARCH | - | todo |
+| T425 | The tab line and the Yammy line stay in sight and the working mark keeps turning | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
