@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| progdash | srv2304254 | autopilot | 2026-12-25T15:53Z | 2026-12-25T16:15Z | T406 | gusta-session-start-progdash-e53c859b | b9826198703e | b4c6b2cfb7263c47c602d2a9 |
+| progdash | srv2304254 | autopilot | 2026-12-25T15:53Z | 2026-12-25T16:15Z | - | gusta-session-start-progdash-e53c859b | b9826198703e | b4c6b2cfb7263c47c602d2a9 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -469,8 +469,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T405 | progdash | gusta-session-start-progdash-e53c859b | 2ff2cc019c54 | 2026-12-25T15:56Z |
 | T409 | progdash | gusta-session-start-progdash-e53c859b | 85b51d49d7af | 2026-12-25T16:09Z |
+| T406 | progdash | gusta-session-start-progdash-e53c859b | b9826198703e | 2026-12-25T16:15Z |
 
 ## log
+- 261225 T406 done
 - 261225 T409 done
 - 261225 gusta-update-ssot HYPER r37 (HYPER-48+ HYPER-10 HYPER-7), ARCH r34 (ARCH-32+); one [?] waits for the owner: who publishes on a room request
 - 261225 T405 done
@@ -490,4 +492,3 @@ gusta-kind: sessions
 - 261225 gusta-create-task HYPER start (review of T401)
 - 261225 T391 review findings P1 hyper-promote.mjs:55 and P2 hyper-lobby.mjs:319: the owner chose one more fix round for both
 - 261225 T396 done
-- 261225 T395 done
