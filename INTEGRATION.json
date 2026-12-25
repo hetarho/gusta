@@ -749,7 +749,31 @@
       "reason": "unfinished"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "9dddeaa8-bf60-43e0-b3b3-d37ccab603b3",
+    "owner": "chatread",
+    "ownerId": "bfcc9483a52a968705cc203a",
+    "via": "merge",
+    "land": "main",
+    "base": "a7dd4a13fbb3be67fac0c2a72051465bbc801c70",
+    "closing": {
+      "branch": "main-next",
+      "tip": "2e63a4622448dbf7b13632250b7b5d6485bb51aa"
+    },
+    "at": "2026-12-25T07:02:17.115Z",
+    "deadline": "2026-12-25T13:35:31.567Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2145463
+    },
+    "phase": "preparing",
+    "signal": "2026-12-25T07:02:17.115Z",
+    "cohort": [],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "e1bea0d2-1e37-45a9-b81a-53a8510ba1de",
