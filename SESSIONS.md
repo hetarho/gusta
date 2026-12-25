@@ -507,6 +507,7 @@ gusta-kind: sessions
 - 261225 parked HYPER-15: T446 반영 뒤 소유자 확인: 휴대폰에서 (1) 대화 탭 줄이 옆으로 잘 밀리는지, (2) iOS와 Android에서 키보드가 열렸을 때 입력 상자와 대화가 가려지지 않는지, (3) 네 테마 모두 글이 잘 읽히는지, (4) 작업 중 표시가 끊김 없이 도는지, (5) 뷰가 네 개일 때(Live가 들어온 뒤) 머리줄에서 방 이름의 첫 글자들과 고른 뷰가 보이고 뷰 전환이 옆으로 밀리는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 decided HYPER-10: 글자를 크게 하면 방 머리줄의 뷰 전환이 사라지는 문제를 어떻게 고칠까? → 폭이 20rem보다 좁으면 머리줄을 두 줄로 하고 뷰 전환과 새 대화 버튼을 둘째 줄에 둔다(HYPER r42, T449) (alt: 한 줄을 지키고 버튼을 44px로 고정 — 큰 글자에서 여전히 모자람 / 뷰 전환을 메뉴 안으로)
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 decided T450: Which side of the descriptor test to change? The test, not the keeper: in production the service manager starts the product, so a descriptor of the asking process cannot reach it. Alternative: close every descriptor above 2 in the start of the unit.
 
 ## log
 - 261225 T449 done
