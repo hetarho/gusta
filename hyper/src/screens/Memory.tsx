@@ -40,7 +40,7 @@ export function Memory({ lang, entries, failure, online, load, remove }: {
             {!rows.length && <p className="chat-card empty-line text-muted">{t(lang, 'memoryEmpty')}</p>}
             <ul>
               {rows.map((entry) => (
-                <li className={`chat-card${removing === entry.id ? ' opacity-50' : ''}`} key={entry.id}>
+                <li className={`chat-card${removing === entry.id ? ' text-muted' : ''}`} key={entry.id}>
                   <details>
                     <summary className="min-h-(--size-target) cursor-pointer py-2">
                       <strong>{entry.title}</strong>

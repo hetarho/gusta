@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="lip">
+      <stop stop-color="#f6deb1" stop-opacity=".14"/>
+      <stop offset=".5" stop-color="#f6deb1" stop-opacity=".60"/>
+      <stop offset="1" stop-color="#f6deb1" stop-opacity=".14"/>
+    </linearGradient>
+    <linearGradient id="rail" x2="0" y2="1">
+      <stop stop-color="#211c17"/>
+      <stop offset=".28" stop-color="#100e0c"/>
+      <stop offset="1" stop-color="#080706"/>
+    </linearGradient>
+  </defs>
+  <path fill="#030303" fill-rule="evenodd" d="M0 0H120V120H0Z M9 9V111H111V9Z"/>
+  <path fill="url(#rail)" fill-rule="evenodd" d="M3 3H117V117H3Z M9 9V111H111V9Z"/>
+  <path fill="url(#lip)" d="M3 3H117L114 6H6Z"/>
+  <path fill="#efdcb2" fill-opacity=".22" d="M3 6L6 9V18L3 21Z M117 6L114 9V18L117 21Z"/>
+  <path fill="#fff1d7" fill-opacity=".07" d="M9 111H111L114 114H6Z"/>
+</svg>

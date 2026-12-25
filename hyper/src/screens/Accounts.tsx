@@ -82,7 +82,7 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
             const name = `${toolName(tool)} ${label}`;
             const figure = usageLabel(lang, { percent: usage, at: account.usageAt, reason: account.usageReason });
             return (
-              <li className={`chat-card${removingKey === key ? ' opacity-50' : ''}`} key={key}>
+              <li className={`chat-card${removingKey === key ? ' text-muted' : ''}`} key={key}>
                 <p><strong>{toolName(tool)}</strong> {label}</p>
                 {identifier && <p>{identifier}</p>}
                 <p><SignInState lang={lang} state={loggedIn === null ? 'unknown' : loggedIn ? 'in' : 'out'} />{figure && ` · ${figure}`}</p>

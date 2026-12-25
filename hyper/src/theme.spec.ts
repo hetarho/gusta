@@ -1,8 +1,20 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+// @ts-expect-error jsdom ships no types.
+import { JSDOM } from 'jsdom';
+import { createElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import contract from '@contract';
+import { Messages } from './chat/Messages';
+import { Plan } from './chat/Plan';
+import { Question } from './chat/Question';
+import type { Conversation } from './chat/reduce';
+import { AddAccount } from './features/accounts/AddAccount';
+import { KitCard } from './features/kit/KitCard';
+import { Screen } from './owner/Screen';
+import { Home } from './screens/Home';
 
 const theme = readFileSync(new URL('./theme.css', import.meta.url), 'utf8');
 
@@ -140,11 +152,13 @@ it('gives the light no space, lets it rise once and keeps the staging still', ()
   expect(rules).not.toMatch(/background-attachment|background:[^;]*\b(?:fixed|local)\b|bg-(?:fixed|local)\b|(?<![\w-])(?:backdrop-)?(?:filter|blur)(?![\w])/);
   const staging = rules.slice(rules.indexOf('.shell, .conversation, .chat-input {'));
   expect(staging).toContain('--tile-paper');
-  expect(staging).not.toContain('infinite');
+  // Nor does a mark of work: it moves once and then stands.
+  expect(rules).not.toContain('infinite');
+  expect(rules.match(/animation: (?:pending-spin|progress-run) 0\.6s ease-out;/g)).toHaveLength(3);
 });
 
 it('leaves the surface colour where a tile or a cornice has not loaded', () => {
-  const papers = ['.message', '.chat-card', '.sheet', '.notice-panel', '.notice-card'];
+  const papers = ['.message', '.chat-card', '.lobby-row', '.screen-card', '.notice-card', '.sheet', '.notice-panel'];
   // The cornice lies on the first two, whose wall is under it.
   for (const selector of ['.shell', '.conversation', '.chat-input', ...papers]) {
     expect(rules.split(`\n  ${selector} {`)[1]?.split('}')[0], selector).toMatch(/(?<![\w:-])bg-(?:panel|canvas)(?![\w/-])/);
@@ -184,6 +198,19 @@ const visor = (at: number) => {
   const [[from, a], [to, b]] = [stops[next - 1], stops[next]];
   return a + (b - a) * (at - from) / (to - from);
 };
+
+const drawing = (piece: string) =>
+  readFileSync(new URL(`../public${shared(`piece-${piece}`).slice(5, -2)}`, import.meta.url), 'utf8');
+const hex = (value: string): Colour => [...value.length === 3 ? value.replace(/./g, '$&$&') : value]
+  .join('').match(/../g)!.map((channel) => parseInt(channel, 16));
+/** The fill of a ticket. */
+const fillOf = (piece: string): [Colour, number] => {
+  const [, fill, alpha] = drawing(piece).match(/fill="#(\w+)" fill-opacity="([\d.]+)"/)!;
+  return [hex(fill), Number(alpha)];
+};
+/** What the plate lays over the accent. */
+const sheen = () => [...drawing('plate').matchAll(/stop-color="#(\w+)" stop-opacity="([\d.]+)"/g)]
+  .map(([, tone, alpha]): [Colour, number] => [hex(tone), Number(alpha)]);
 
 /** Every ratio of a theme with its place, the least first. */
 function measured(name: string) {
@@ -230,9 +257,25 @@ function measured(name: string) {
   const titleLine = (2.75 - 2.25) / 2 * PX + 1.25 * PX;
   for (const at of heights.filter((height) => height >= titleLine)) see(`the title's line at ${at} px`, 'muted', band(at), { lamp: false, tint: 0.1 });
 
-  for (const [paper, surface] of [['paper', 'panel'], ['a notice card', 'canvas']]) {
+  // A ticket has the drawing's fill over what it lies on. The plate has the accent, and white or black of the drawing over it.
+  const tickets = (place: string, ground: Colour, lamp: boolean) => {
+    for (const [piece, labels] of [['ticket', ['ink', 'accent', 'warning']], ['ticket-lit', ['accent']], ['ticket-dim', ['muted']]] as const) {
+      const [fill, alpha] = fillOf(piece);
+      for (const text of labels) see(`a ${piece} on ${place}`, text, ground, { lamp, fill: over(fill, alpha, ground) });
+    }
+  };
+  for (const [place, wall] of walls) tickets(place, over(pool, poolAlpha, wall), true);
+  for (const at of heights) tickets(`the cornice at ${at} px`, band(at), false);
+  for (const [tone, alpha] of sheen()) see('the plate', 'on-accent', of('panel'), { fill: over(tone, alpha, of('accent')) });
+  const [well, wellAlpha] = strength('light-well');
+  for (const text of ['ink', 'muted', 'accent', 'warning']) see('the input box', text, over(well, wellAlpha, of('canvas')), { lamp: false });
+
+  const [work, workAlpha] = strength('light-work');
+  const lit = (ground: Colour) => over(work, workAlpha, ground);
+  for (const [paper, surface, light] of [['paper', 'panel', (ground: Colour) => ground], ['the latest answer', 'panel', lit], ['a notice card', 'canvas', (ground: Colour) => ground]] as const) {
     for (const [spot, [r, g, b, alpha]] of [['lightest', PAPER.lightest], ['darkest', PAPER.darkest]] as const) {
-      const ground = over([r, g, b], alpha, of(surface));
+      const ground = light(over([r, g, b], alpha, of(surface)));
+      tickets(`the ${spot} grain of ${paper}`, ground, true);
       for (const text of texts) see(`the ${spot} grain of ${paper}`, text, ground);
       for (const fill of ['accent', 'positive']) see(`the ${spot} grain of ${paper}`, 'on-accent', ground, { fill: of(fill) });
       for (const text of texts) see(`a raised part of ${paper}`, text, ground, { fill: of('raised') });
@@ -248,6 +291,117 @@ function measured(name: string) {
 it.each(names)('%s: keeps every text readable on the wall, the light and the paper (WCAG AA)', (name) => {
   const [[least, place]] = measured(name);
   expect(least, place).toBeGreaterThanOrEqual(4.5);
+});
+
+// What is made of image pieces (HYPER-15). jsdom applies no stylesheet: the rules are read, and their selectors are tried on the components.
+const PIECES = { frame: 'svg', plate: 'svg', ticket: 'svg', 'ticket-lit': 'svg', 'ticket-dim': 'svg', gilt: 'webp' };
+const FRAMED = '.message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card';
+const UNFRAMED = '.chat-card .message, .sheet .message, .screen-card .screen-card';
+const TICKETS = '.choices > *, .chat-actions button:not(.primary, .theme-sample, .setting-back, .underline), .home-actions button, .notice-next button, .yammy-button';
+/** The selector lists of the rules that name a token. */
+const users = (name: string) => [...rules.matchAll(/^ {2}([^\s{][^{]*) \{([^}]*)\}/gm)]
+  .filter(([, , body]) => body.includes(`var(--${name})`)).map(([, selectors]) => selectors);
+
+it.each(Object.entries(PIECES))('names the %s piece by its content, under 4 KB', (piece, type) => {
+  const [, file, hash] = shared(`piece-${piece}`).match(/^url\('\/walls\/([\w-]+\.([\da-f]{8})\.\w+)'\)$/)!;
+  expect(file.endsWith(`.${type}`)).toBe(true);
+  const bytes = readFileSync(new URL(`../public/walls/${file}`, import.meta.url));
+  expect(hash).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8));
+  expect(bytes.length).toBeLessThan(4 * 1024);
+});
+
+it('draws one frame around answers and cards, and shows the latest answer by light only', () => {
+  expect(users('piece-frame')).toEqual([FRAMED]);
+  const frame = staged(FRAMED);
+  // Three units of the drawing are one px, so 24 of them are 8 whole px. The frame is over the hairline, not in place of it.
+  expect(frame).toContain('border-image: var(--piece-frame) 24 / 8px;');
+  expect(frame).toContain('border-radius: 0;');
+  expect(FRAMED).toContain('.message:not(.owner-message)');
+  // The frame is 3px wide and 1px of it was the border before. The text gives up the other 2px and no more.
+  expect(shared('frame-reach')).toBe('2px');
+  expect(staged('.message:not(.owner-message), .chat-card'))
+    .toContain('padding: calc(var(--space-bubble-y) + var(--frame-reach)) calc(var(--space-bubble-x) + var(--frame-reach));');
+  const latest = staged('.message-list > :nth-last-child(1 of .message:not(.owner-message))');
+  expect([...latest.matchAll(/^\s*([\w-]+):/gm)].map(([, property]) => property).filter((property) => !property.startsWith('background-'))).toEqual(['box-shadow']);
+});
+
+it('leaves a hairline, the surface and the same size where a piece has not loaded', () => {
+  const bodies = (selector: string) => rules.split(`\n  ${selector} {`).slice(1).map((after) => after.split('}')[0]).join('\n');
+  for (const selector of ['.message, .chat-card', '.lobby-row', '.screen-card', '.notice-card', '.primary', '.sheet', TICKETS]) {
+    expect(bodies(selector), selector).toMatch(/ border border-edge[ ;]/);
+  }
+  expect(bodies('.primary')).toMatch(/ bg-accent /);
+  // The width of a border image takes no space. A border that is as wide as the piece would be a thick line without it.
+  for (const piece of ['frame', 'plate', 'ticket']) for (const user of users(`piece-${piece}`)) {
+    expect(bodies(user), user).not.toMatch(/border(?:-\w+)?-width|border: /);
+  }
+  // The other uses change the source only.
+  for (const piece of ['ticket-lit', 'ticket-dim']) {
+    expect(users(`piece-${piece}`)).toHaveLength(1);
+    expect(bodies(users(`piece-${piece}`)[0])).toContain(`border-image-source: var(--piece-${piece});`);
+  }
+  const rail = staged('.sheet::before, .notice-panel::before');
+  expect(rail).toContain('height: var(--gilt-height);');
+  expect(rail).toContain('0 1px var(--color-edge)');
+});
+
+it('hangs no framed box inside a framed box', () => {
+  expect(staged(UNFRAMED)).toContain('border-image-source: none;');
+  const none = () => {};
+  const conversation = { messages: [
+    { who: 'user', text: 'Ask' }, { who: 'agent', text: 'One\n\n| a |\n|---|\n| 1 |', choices: ['Yes', 'No'] },
+  ], partial: 'More' } as unknown as Conversation;
+  const screen = { format: 1, catalog: 1, id: 'sample', title: 'Sample', parts: [
+    { id: 'root', part: 'card', children: ['inner'] }, { id: 'inner', part: 'card', children: ['text'] }, { id: 'text', part: 'text', text: 'Body' },
+  ] };
+  const drawn: Record<string, ReactElement> = {
+    Messages: createElement(Messages, { lang: 'en', conversation, actions: {}, online: true, withdraw: none, choose: none }),
+    Question: createElement(Question, { lang: 'en', approval: { id: 'a', action: 'Run' } as never, questions: [{ text: 'Which?', options: [{ label: 'One' }] }] as never,
+      disabled: false, decide: async () => true, fill: none }),
+    Plan: createElement(Plan, { lang: 'en', snapshot: { plan: { steps: ['a', 'b'], completed: 1 } } as never }),
+    KitCard: createElement(KitCard, { lang: 'en', kit: { state: 'missing' } as never, starting: true, working: false, online: true, external: false, press: none, dismiss: none }),
+    AddAccount: createElement(AddAccount, { lang: 'en', tools: ['claude'], online: true, add: none as never }),
+    Home: createElement(Home, { lang: 'en', rooms: [], screens: [], unread: {}, latestNotice: '', navigate: none, external: null, logout: async () => true }),
+    Screen: createElement(Screen, { lang: 'en', definition: screen, sources: { rooms: [] }, onAction: none, onLink: none, disabled: false } as never),
+  };
+  for (const [name, element] of Object.entries(drawn)) {
+    const { document } = new JSDOM(renderToStaticMarkup(element)).window;
+    const framed = ([...document.querySelectorAll(FRAMED)] as Element[]).filter((box) => !box.matches(UNFRAMED));
+    expect(framed.length, name).toBeGreaterThan(0);
+    for (const box of framed) expect(box.parentElement!.closest(FRAMED), name).toBeNull();
+    for (const owner of document.querySelectorAll('.owner-message')) expect(owner.matches(FRAMED)).toBe(false);
+  }
+});
+
+it('makes the main action a plate, and choices and secondary buttons tickets', () => {
+  expect(users('piece-plate')).toEqual(['.primary']);
+  expect(users('piece-ticket')).toEqual([TICKETS]);
+  expect(users('piece-ticket-lit')).toEqual(['.chat-actions.choices > .chosen, .chat-actions button[aria-pressed="true"]:not(.theme-sample)']);
+  // What cannot be chosen is quieter by its ink and its ticket. The faint tone of a disabled button would take the contrast away.
+  expect(staged('.chat-actions.choices > :not(button:enabled, .chosen)')).toMatch(/text-muted opacity-100;[^]*var\(--piece-ticket-dim\)/);
+});
+
+it('recesses the input box over a gold line that is brighter on focus, and underlines the chosen tab in gold', () => {
+  const composer = staged('.composer');
+  expect(composer).toMatch(/--lip: color-mix\(in srgb, var\(--color-accent\) \d\d%, transparent\);/);
+  expect(composer).toMatch(/box-shadow: inset 0 \d/);
+  expect(staged('.composer:has(textarea:focus)')).toContain('--lip: var(--color-accent);');
+  expect(staged('.room-tabs button[aria-pressed="true"], .conversation-tab[data-shown="true"], .notice-tabs button[aria-selected="true"]'))
+    .toMatch(/var\(--color-accent\)[^;]* 0 100% \/ 100% 2px no-repeat;/);
+});
+
+it('gilds one rail at the top of a sheet and of the notice panel and nothing else', () => {
+  expect(users('piece-gilt')).toEqual(['.sheet::before, .notice-panel::before']);
+  expect(rules.split('var(--piece-gilt)')).toHaveLength(2);
+  expect(rules.split('gilt-cap')).toHaveLength(2);
+  expect(staged('.sheet > h2::before, .sheet > h2::after, .notice-bar h2::before, .notice-bar h2::after'))
+    .toMatch(/linear-gradient\(90deg, color-mix\(in srgb, var\(--color-accent\) 60%, transparent\), transparent\)/);
+});
+
+it('draws progress as a groove that the accent fills smoothly', () => {
+  expect(staged('.progress-bar')).toMatch(/ bg-canvas;\s*box-shadow: inset /);
+  expect(staged('.progress-bar > span')).toMatch(/ bg-accent;/);
+  expect(rules).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.progress-bar > span \{ transition: width 0\.2s ease-out; \}/);
 });
 
 const token = (name: string) => theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1];

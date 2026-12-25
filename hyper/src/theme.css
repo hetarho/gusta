@@ -1,6 +1,6 @@
 /* The look follows the wallpapers of the GUSTA site, walnut unless the owner chose another. Every colour, typeface, text size, spacing and
    control size is a token here. Sizes are rem, so they follow the text size setting of the device and the browser.
-   The staging is a gallery at night: the wall, the light on it and the paper that hangs there are at the end of this file. */
+   The staging is a gallery at night: the wall, the light, the paper and what is made of image pieces are at the end of this file. */
 /* The bundled faces (SIL OFL 1.1, texts in public/fonts). Vite copies the files into the build.
    JetBrains Mono has no cyrillic-ext face: Vite would inline a file that small as a data: URL, which the server refuses. */
 @font-face {
@@ -210,6 +210,19 @@
     --tile-wall: url('/walls/wall-ebony.354943fb.webp');
     --cornice: url('/walls/cornice-ebony.f37a1b3d.webp');
   }
+  /* The pieces that frames, plates and tickets are made of, the same in every theme. An image in border-image reads no token: its lines are
+     the site's gold or black and white, and the theme's own surface shows through its middle. Three units of a drawing are one CSS px. */
+  :root {
+    --piece-frame: url('/walls/frame.7ed9db8b.svg');
+    --piece-plate: url('/walls/plate.5ad20e6d.svg');
+    --piece-ticket: url('/walls/ticket.c6e36f24.svg');
+    --piece-ticket-lit: url('/walls/ticket-lit.dd196d30.svg');
+    --piece-ticket-dim: url('/walls/ticket-dim.4da3cd2e.svg');
+    --piece-gilt: url('/walls/gilt-cap.4709ee3a.webp');
+    /* The frame is 3px wide. It lies over the hairline and reaches this far over the inner margin. */
+    --frame-reach: 2px;
+    --gilt-height: 8px;
+  }
   /* The light and the paper, the same in every theme. theme.spec.ts computes the contrast of the text from these strengths and from the
      lightest and the darkest spot of each image. */
   :root {
@@ -227,6 +240,11 @@
     /* The lamp: a pool on the wall behind the cards, and its weaker reflection over them. */
     --light-pool: radial-gradient(ellipse 60% 12rem at 50% 0, rgb(255 223 165 / 0.06), transparent);
     --light-air: radial-gradient(ellipse 65% 100% at 50% 0, rgb(255 236 200 / 0.045), transparent);
+    /* On the latest answer, and up from the lower lip of the input box. */
+    --light-work: radial-gradient(ellipse 60% 8rem at 50% 0, rgb(255 236 200 / 0.05), transparent);
+    --light-well: radial-gradient(ellipse 60% 1.5rem at 50% 100%, rgb(255 226 170 / 0.08), transparent);
+    --shadow-frame: 0 1px 2px rgb(0 0 0 / 0.6), 0 0.375rem 0.625rem -0.25rem rgb(0 0 0 / 0.66);
+    --shadow-lit: var(--shadow-frame), 0 -0.25rem 0.875rem -0.25rem rgb(255 226 170 / 0.16);
     --light-sill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 60%, transparent) 50%, transparent);
   }
   html { color-scheme: dark; }
@@ -261,7 +279,7 @@
   .room-row {
     @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-raised focus-visible:bg-raised;
   }
-  .lobby-row { @apply mb-2 border border-edge; }
+  .lobby-row { @apply mb-3 border border-edge bg-panel; }
   .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-raised text-small font-semibold text-ink; }
   .lobby-row .room-mark { @apply text-accent; }
   .room-text { @apply min-w-0 flex-1; }
@@ -274,7 +292,7 @@
   .pair-panel { @apply m-auto min-h-0 w-full max-w-sm space-y-3 overflow-y-auto px-6 py-8; }
   .pair-panel form { @apply mt-6 flex flex-col gap-2; }
   .pair-panel > p { @apply text-small text-muted; }
-  .primary { @apply rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-45; }
+  .primary { @apply border border-edge bg-accent px-4 font-semibold text-on-accent disabled:opacity-45; }
   .banner { @apply border-b border-edge px-5 py-2 text-small text-accent; }
   .error { @apply text-small text-warning; }
   .error span { @apply block; }
@@ -310,9 +328,8 @@
 
 @layer components {
   .room-tabs { @apply flex shrink-0 gap-2 border-b border-transparent px-3; }
-  .room-tabs button { @apply flex-1 border-b-2 border-transparent text-small text-muted; }
-  .room-tabs button[aria-pressed="true"] { @apply border-accent text-accent; }
-  .message-list { @apply space-y-2 px-3 pt-2; }
+  .room-tabs button { @apply flex-1 text-small text-muted; }
+  .message-list { @apply space-y-3 px-3 pt-3; }
   .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-(--space-bubble-x) py-(--space-bubble-y); overflow-wrap: anywhere; max-width: var(--measure); }
   .message { @apply space-y-2 bg-panel; }
   .owner-message { @apply ml-auto w-fit bg-raised; max-width: min(90%, var(--measure)); }
@@ -327,17 +344,19 @@
   .table-frame :is(th, td) { @apply px-2 py-1 text-left align-top; }
   .table-frame th { @apply font-semibold text-muted; }
   .table-frame tbody tr { @apply border-t border-edge; }
+  /* A card of the owner's screens. */
+  .screen-card { @apply min-w-0 space-y-3 rounded-xl border border-edge bg-panel px-3 py-2; }
   .code-chip { @apply rounded bg-raised px-1 text-accent; }
-  .chat-card { @apply mx-3 mt-2 space-y-1 bg-panel text-small; }
-  .progress-bar { @apply h-1 w-full overflow-hidden rounded-full bg-edge; }
+  .chat-card { @apply mx-3 mt-3 space-y-1 bg-panel text-small; }
+  .progress-bar { @apply h-1.5 w-full overflow-hidden rounded-full bg-canvas; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.9), 0 1px var(--color-edge); }
   .progress-bar > span { @apply block h-full rounded-full bg-accent; }
-  /* Of unknown length: a part that runs along the track, or without motion a faint full one that reads as no share. */
+  /* Of unknown length: a faint full one that reads as no share. It fills the groove once. */
   .progress-bar:not([aria-valuenow]) > span { @apply opacity-45; }
   @media (prefers-reduced-motion: no-preference) {
     .progress-bar > span { transition: width 0.2s ease-out; }
-    .progress-bar:not([aria-valuenow]) > span { @apply w-2/5 opacity-100; animation: progress-run 1.2s ease-in-out infinite; }
+    .progress-bar:not([aria-valuenow]) > span { animation: progress-run 0.6s ease-out; }
   }
-  @keyframes progress-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @keyframes progress-run { from { transform: translateX(-100%); } }
   .plan-heading { @apply flex items-baseline justify-between gap-2; }
   .chat-card .plan-steps { @apply list-none pl-0; }
   .plan-steps li { @apply flex gap-2; }
@@ -355,12 +374,12 @@
   .chat-actions button:has(.pending-button-label) { display: inline-grid; align-items: center; }
   .pending-button-mark { display: inline-block; }
   @media (prefers-reduced-motion: no-preference) {
-    .pending-button-mark { animation: pending-spin 1s linear infinite; }
+    .pending-button-mark { animation: pending-spin 0.6s ease-out; }
   }
   @keyframes pending-spin { to { transform: rotate(360deg); } }
   .chat-actions { @apply flex flex-wrap gap-2; }
-  .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center rounded-lg px-2; }
-  .chat-actions a, .chat-card > a { @apply text-accent underline; }
+  .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center px-3; }
+  .chat-actions a, .chat-card > a { @apply px-2 text-accent underline; }
   /* A button that cannot be pressed is faint. The pressed one keeps its full tone while its answer is on the way. */
   .chat-actions button:disabled:not(.chosen, [aria-busy="true"]) { @apply opacity-45; }
   .chat-actions button[aria-busy="true"] { @apply opacity-100; }
@@ -372,7 +391,7 @@
   .yammy-fold, .tab-fold { display: grid; grid-template-rows: 1fr; opacity: 1; }
   .yammy-line { @apply mx-3 mb-2 flex min-w-0 items-center gap-2 text-small text-muted; overflow: hidden; }
   .yammy-line span { min-width: 0; overflow-wrap: anywhere; }
-  .yammy-button { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 font-semibold text-canvas aria-disabled:opacity-45; white-space: nowrap; min-height: var(--size-target); }
+  .yammy-button { @apply inline-flex shrink-0 items-center gap-1 px-3 font-semibold text-accent aria-disabled:opacity-45; white-space: nowrap; min-height: var(--size-target); }
   @media (pointer: coarse) { .chat-input:has(textarea:focus) .yammy-fold, .conversation:has(.composer textarea:focus) .tab-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; } }
   @media (prefers-reduced-motion: no-preference) { .yammy-fold, .tab-fold { transition: grid-template-rows 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s; } }
   .approval-preview { white-space: pre-wrap; }
@@ -387,28 +406,25 @@
 
 @layer components {
   .home-actions { @apply mt-3 flex gap-2; }
-  .home-actions button { @apply rounded-lg border border-edge px-3 text-small text-accent hover:bg-raised; }
+  .home-actions button { @apply px-3 text-small text-accent; }
   .attachments { @apply flex flex-wrap gap-(--space-tools) p-1; }
   .attachments li { @apply relative; width: calc(var(--size-target) + var(--space-tools)); aspect-ratio: 1; }
   .attachments img { @apply size-full rounded-lg border border-edge object-cover; }
   /* The pressing area covers most of the preview and only its corner is drawn. */
   .attachments button { @apply absolute top-0 right-0 flex size-(--size-target) items-start justify-end; }
   .attachments button span { @apply grid size-(--size-icon) place-items-center rounded-full bg-canvas/80 leading-none; }
-  .chat-actions button[aria-pressed] { @apply border border-edge; }
-  .chat-actions button[aria-pressed="true"] { @apply border-accent text-accent; }
-  /* The options under a question: one above the other on a phone. The answered one has a check mark and an edge. */
+  /* The options under a question: one above the other on a phone. The answered one has a check mark and the light. */
   .choices { @apply flex-col; }
   @media (width >= 768px) { .choices { @apply flex-row; } }
-  .choices > * { @apply flex min-h-(--size-target) items-center gap-1 rounded-lg border border-edge px-2 py-1 text-left; overflow-wrap: anywhere; }
-  .choices button { @apply text-accent; }
-  .choices > .chosen { @apply border-accent font-semibold; }
+  .choices > * { @apply flex min-h-(--size-target) items-center gap-1 px-3 py-1 text-left; overflow-wrap: anywhere; }
+  .choices > .chosen { @apply font-semibold; }
   .preview-row { @apply space-y-1; }
   .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
   .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center; }
   /* Beside the panel, so that it fades alone. A press on it is one on the backdrop. */
   .sheet-scrim { @apply pointer-events-none absolute inset-0 bg-scrim; }
   .sheet {
-    @apply relative max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto rounded-t-2xl border border-edge bg-panel p-4 text-small shadow-surface;
+    @apply relative max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto border border-edge bg-panel p-4 text-small shadow-surface;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .sheet h2 { @apply font-display text-heading font-semibold; }
@@ -421,7 +437,6 @@
   .setting-head { @apply flex flex-wrap items-baseline justify-between gap-2; }
   .setting-head code, .setting-line, .setting-note, .setting-status { @apply text-muted; }
   .setting-status { @apply animate-[notice-in_0.15s_ease-out]; }
-  .chat-actions.setting-choices button[aria-pressed="true"] { @apply bg-accent text-on-accent; }
   .setting-field { @apply flex flex-wrap items-center justify-between gap-2; }
   .settings-list form.setting-field { @apply space-y-0; }
   .settings-list .setting-field input { @apply min-w-0 flex-1 rounded-lg border border-edge bg-canvas px-3; }
@@ -431,7 +446,7 @@
   @media (prefers-reduced-motion: no-preference) { .switch-track::after { transition: transform 0.2s; } }
   .switch[aria-checked="true"] .switch-track { @apply border-accent bg-accent; }
   .switch[aria-checked="true"] .switch-track::after { @apply bg-canvas; transform: translateX(calc(var(--spacing) * 4)); }
-  .setting-back { @apply text-accent underline; }
+  .chat-actions .setting-back { @apply px-2 text-accent underline; }
   .setting-confirm { @apply space-y-2 rounded-lg border border-accent p-3; }
   /* A row of the room's menu. A dimmed one keeps its reason readable. */
   .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-body hover:bg-raised; outline-offset: -2px; }
@@ -462,7 +477,7 @@
   .setup-tools select { @apply block w-full rounded-lg border border-edge bg-canvas px-3; min-height: var(--size-target); }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
   .theme-samples { @apply grid grid-cols-2 gap-2; }
-  .chat-actions .theme-sample { @apply flex-col items-stretch gap-1 border border-edge bg-canvas p-2 text-left text-ink; }
+  .chat-actions .theme-sample { @apply flex-col items-stretch gap-1 rounded-lg border border-edge bg-canvas p-2 text-left text-ink; }
   .chat-actions .theme-sample[aria-pressed="true"] { @apply border-2 border-accent; }
   .theme-name { @apply flex items-center justify-between gap-2; }
   .theme-mark { @apply text-accent; }
@@ -490,21 +505,21 @@
   .notice-panel {
     @apply relative flex w-full max-w-(--shell-max) flex-col overflow-y-auto rounded-b-2xl border border-t-0 border-edge bg-panel px-4 shadow-surface;
     max-height: min(90dvh, 100%);
-    padding-top: calc(env(safe-area-inset-top) + var(--spacing));
+    padding-top: env(safe-area-inset-top);
   }
   .notice-bar { @apply flex shrink-0 items-center justify-between gap-2; min-height: var(--size-header); }
   .notice-bar h2 { @apply text-title font-semibold; }
   .notice-bar .tool { margin-right: calc(var(--spacing) * -2); }
   .notice-tabs { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
   .notice-tabs button { @apply flex-1 rounded-lg px-2 text-small text-muted; }
-  .notice-tabs button[aria-selected="true"] { @apply bg-raised font-semibold text-accent; }
+  .notice-tabs button[aria-selected="true"] { @apply font-semibold; }
   .notice-view { @apply flex min-h-44 flex-col; }
   /* As wide as the panel, where a card that leaves is cut off. The space below shows the edges of the cards behind. */
   .notice-stack { @apply relative isolate -mx-4 flex min-h-0 grow flex-col px-4 pb-4; overflow-x: clip; }
   .notice-place { @apply flex min-h-0 grow flex-col; }
   /* As high as the top card, whatever its own text needs. */
   .notice-place:not([data-depth="0"]) { @apply absolute inset-x-4 top-0 bottom-4; }
-  .notice-card { @apply flex min-h-0 grow flex-col rounded-2xl border border-edge bg-canvas p-4 shadow-surface select-none; touch-action: pan-y; }
+  .notice-card { @apply flex min-h-0 grow flex-col border border-edge bg-canvas select-none; padding: calc(var(--spacing) * 4 + var(--frame-reach)); touch-action: pan-y; }
   .notice-place:not([data-depth="0"]) .notice-card { @apply shadow-none; }
   /* Sideways belongs to the swipe. A scroller does not take this over from the card around it. */
   .notice-scroll { @apply -mx-2 min-h-0 overflow-y-auto overscroll-contain px-2; touch-action: pan-y; }
@@ -522,7 +537,7 @@
   .notice-links button, .notice-links a { @apply inline-flex min-h-(--size-target) max-w-full items-center rounded-lg px-2 text-left text-small text-accent hover:bg-raised; overflow-wrap: anywhere; outline-offset: -2px; }
   .notice-links a { @apply underline; }
   .notice-next { @apply mt-2 flex shrink-0 items-center justify-between gap-2 text-small text-muted; }
-  .notice-next button { @apply rounded-lg border border-edge px-4 font-semibold text-accent hover:bg-raised; }
+  .notice-next button { @apply px-4 font-semibold text-accent; }
   .notice-empty { @apply m-auto flex items-center gap-2 text-muted; animation: notice-in 0.15s ease-out; }
   /* The line of an empty state is a title. */
   .empty-line, .notice-empty { @apply font-display text-heading font-semibold; }
@@ -548,7 +563,7 @@
   /* As high as with a tab, so that the first list does not move the conversation. */
   .conversation-tabs::before { content: ""; @apply w-0 shrink-0; height: calc(var(--size-target) + var(--spacing) * 2); }
   .conversation-tab { @apply flex shrink-0 items-center rounded-lg text-small text-muted; }
-  .conversation-tab[data-shown="true"] { @apply bg-raised font-semibold text-accent; }
+  .conversation-tab[data-shown="true"] { @apply font-semibold; }
   .conversation-tab button { @apply rounded-lg; min-width: var(--size-target); outline-offset: -2px; }
   .conversation-tab [role="tab"] { @apply flex items-center gap-2 pl-2; }
   .conversation-tab [role="tab"]:last-child { @apply pr-2; }
@@ -562,7 +577,7 @@
   .tab-mark[data-state="unread"] { @apply size-2 bg-positive; }
   @media (prefers-reduced-motion: no-preference) {
     .conversation-tabs { scroll-behavior: smooth; }
-    .tab-mark[data-state="working"] { animation: pending-spin 1s linear infinite; }
+    .tab-mark[data-state="working"] { animation: pending-spin 0.6s ease-out; }
   }
   .tab-error { @apply flex shrink-0 items-center justify-between gap-2 border-b border-edge px-3; }
   .tab-error p { min-width: 0; overflow-wrap: anywhere; }
@@ -615,8 +630,75 @@
   }
   @keyframes lights-up { from { opacity: 0; } }
   /* Paper. The owner's messages are a plain raised surface. */
-  .message:not(.owner-message), .chat-card, .sheet, .notice-panel, .notice-card {
+  .message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card, .sheet, .notice-panel {
     background-image: var(--tile-paper);
     background-size: var(--grain-size);
   }
+}
+
+/* What is made of the image pieces (HYPER-15). A piece is drawn over a hairline and the surface, inside the box: while it has not loaded
+   those two are left, and no box has another size. The width of a piece is a whole number of px, so that its lines stay sharp. */
+@layer components {
+  .message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card {
+    border-image: var(--piece-frame) 24 / 8px;
+    border-radius: 0;
+    box-shadow: var(--shadow-frame);
+  }
+  .message:not(.owner-message), .chat-card { padding: calc(var(--space-bubble-y) + var(--frame-reach)) calc(var(--space-bubble-x) + var(--frame-reach)); }
+  /* The latest answer has the light. Its frame is the same. */
+  .message-list > :nth-last-child(1 of .message:not(.owner-message)) {
+    background-image: var(--light-work), var(--tile-paper);
+    background-size: 100% 100%, var(--grain-size);
+    background-repeat: no-repeat, repeat;
+    box-shadow: var(--shadow-lit);
+  }
+  /* No frame inside a frame: a report lies on the paper of its card, and the lines of a sign-in in their sheet. */
+  .chat-card .message, .sheet .message, .screen-card .screen-card {
+    border-image-source: none;
+    background-image: none;
+    box-shadow: none;
+  }
+  .chat-card .message { @apply border-0 bg-transparent p-0; }
+  /* The main action is a brass plate: a bevel over the accent. The corners of the fill are those of the drawing. */
+  .primary { border-radius: 4px; border-image: var(--piece-plate) 24 fill / 8px; }
+  /* Choices and secondary buttons are tickets without a fill of their own, which would show in the notches. A link stays a link. */
+  .choices > *, .chat-actions button:not(.primary, .theme-sample, .setting-back, .underline), .home-actions button, .notice-next button, .yammy-button {
+    @apply rounded-lg border border-edge;
+    border-image: var(--piece-ticket) 24 fill / 8px;
+  }
+  /* One that cannot be chosen is quieter and stays readable. */
+  .chat-actions.choices > :not(button:enabled, .chosen) { @apply text-muted opacity-100; border-image-source: var(--piece-ticket-dim); }
+  .chat-actions.choices > .chosen, .chat-actions button[aria-pressed="true"]:not(.theme-sample) { @apply text-accent; border-image-source: var(--piece-ticket-lit); }
+  /* The chosen tab has a gold line under it. */
+  .room-tabs button[aria-pressed="true"], .conversation-tab[data-shown="true"], .notice-tabs button[aria-selected="true"] {
+    @apply text-accent;
+    background: linear-gradient(90deg, transparent, var(--color-accent) 25% 75%, transparent) 0 100% / 100% 2px no-repeat;
+  }
+  /* A well: dark under its upper edge, lit from its lower lip. The line is brighter while the box is written in. */
+  .composer {
+    --lip: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    background-image: linear-gradient(90deg, transparent, var(--lip) 30% 70%, transparent), var(--light-well);
+    background-position: 0 100%;
+    background-size: 100% 1px, 100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.8);
+  }
+  .composer:has(textarea:focus) { --lip: var(--color-accent); }
+  /* The gilt rail, the only gilt of the client. */
+  .sheet::before, .notice-panel::before {
+    content: ""; @apply pointer-events-none block shrink-0;
+    height: var(--gilt-height);
+    margin: 0 calc(var(--spacing) * -4) var(--spacing);
+    background: var(--piece-gilt) 0 0 / 100% 100% no-repeat;
+    box-shadow: 0 1px var(--color-edge), 0 0.25rem 0.5rem rgb(0 0 0 / 0.4);
+  }
+  .sheet::before { margin-block: calc(var(--spacing) * -4) calc(var(--spacing) * 4); }
+  /* The title stands between two rules that fade out. In the panel it is centred beside the close button. */
+  .sheet > h2, .notice-bar h2 { @apply flex min-w-0 items-center gap-3 text-center; overflow-wrap: anywhere; }
+  .notice-bar h2 { @apply flex-1; padding-left: var(--size-target); }
+  .sheet > h2::before, .sheet > h2::after, .notice-bar h2::before, .notice-bar h2::after {
+    content: ""; @apply h-px min-w-4 flex-1;
+    background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 60%, transparent), transparent);
+  }
+  .sheet > h2::before, .notice-bar h2::before { transform: scaleX(-1); }
 }
