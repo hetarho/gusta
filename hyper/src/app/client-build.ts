@@ -35,11 +35,17 @@ function readHandover(text: string | null): Handover | null {
 
 /**
  * The build of this client against the server's (HYPER-47). `build` is null where the client was not built: nothing is
- * compared then. `storage` lives as long as the tab does.
+ * compared then. `storage` lives as long as the tab does. `reloaded` says that this page came by a reload.
  */
-export function createClientBuild({ build, storage, reload }: {
-  build: string | null; storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined; reload: () => void;
+export function createClientBuild({ build, storage, reload, reloaded }: {
+  build: string | null; storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined; reload: () => void; reloaded: boolean;
 }) {
+  // An external session's device keeps no note of a reload (HYPER-31). A page that came by one just had its client from
+  // the server, so the build it is told first is the one the reload was made for.
+  let writes = true;
+  let isFirst = true;
+  let reloadedFor: string | undefined;
+
   function read(key: string) {
     try { return storage?.getItem(key) ?? null; } catch { return null; }
   }
@@ -58,16 +64,27 @@ export function createClientBuild({ build, storage, reload }: {
 
   return {
     known: build !== null,
-    /** The server's build the page is to be loaded again for: another one, and no reload was made for it. */
-    meet(server: string): string | undefined {
-      if (build === null) return undefined;
-      if (server !== build) return read(RELOADED_KEY) === server ? undefined : server;
+    /**
+     * The server's build the page is to be loaded again for: another one, and no reload was made for it. Takes every
+     * answer about the session, also one that tells no build. `mayWrite` is false in an external session.
+     */
+    meet(server: string | undefined, mayWrite: boolean): string | undefined {
+      if (isFirst && reloaded) reloadedFor = server;
+      isFirst = false;
+      writes = mayWrite;
+      if (build === null || server === undefined) return undefined;
+      if (server !== build) return (writes ? read(RELOADED_KEY) : reloadedFor) === server ? undefined : server;
       // The reload did its work. A later move to the same other build is a new one.
-      remove(RELOADED_KEY);
+      if (writes) remove(RELOADED_KEY);
+      reloadedFor = undefined;
       return undefined;
     },
     /** False when the device could not keep what is typed, or that this reload was made: then the page stays. */
     renew(server: string, handover?: Handover) {
+      if (!writes) {
+        reload();
+        return true;
+      }
       if (handover && !hand(handover)) return false;
       if (!write(RELOADED_KEY, server)) {
         if (handover) forget();

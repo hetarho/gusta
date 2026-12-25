@@ -20,9 +20,15 @@ function tabStorage() {
   try { return window.sessionStorage; } catch { return undefined; }
 }
 
+// A browser that does not say counts as reloaded: a reload must not repeat.
+function isReloaded() {
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  return !entry || entry.type === 'reload';
+}
+
 const store = MockApp ? null : createStore(createTransport(), browserStorage(), {
   push: browserPush(),
-  client: createClientBuild({ build: __GUSTA_BUILD__, storage: tabStorage(), reload: () => window.location.reload() }),
+  client: createClientBuild({ build: __GUSTA_BUILD__, storage: tabStorage(), reload: () => window.location.reload(), reloaded: isReloaded() }),
 });
 
 createRoot(document.getElementById('root')!).render(

@@ -453,7 +453,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let renewCheck = false;
   // The photos that were there when the device could not keep the handover.
   let tooLarge: State['attachments'] | undefined;
-  // The reload was asked for: the page shows on until the new one comes.
+  // The reload was asked for. The page shows on until the new one comes, when it can hand over what is typed.
   let leaving = false;
   let upgradeRefresh: { generation: number; pending: boolean } | undefined;
   let lastRequest = 0;
@@ -1013,7 +1013,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const isExternal = session.plane === 'external';
     // Only a paired device and an open session are told the build. For them a missing one is an earlier server's.
     const isTold = isExternal ? session.state === 'active' : session.paired;
-    awaitedBuild = isTold ? client?.meet(session.build ?? UNNAMED_BUILD) : undefined;
+    awaitedBuild = client?.meet(isTold ? session.build ?? UNNAMED_BUILD : undefined, !isExternal);
     // An external session leaves nothing typed on the device (HYPER-31).
     handsOver = !isExternal && awaitedBuild !== UNNAMED_BUILD;
     tooLarge = undefined;
@@ -1036,6 +1036,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     awaitedBuild = undefined;
     leaving = true;
+    // What is typed from here on would be lost: nothing can be typed or attached until the new page comes.
+    if (!handsOver) set({ phase: 'loading' });
     return true;
   }
 

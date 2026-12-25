@@ -2572,13 +2572,18 @@ function tab(build: string | undefined, { external, limit = Infinity }: { extern
     },
     removeItem: (key: string) => { kept.delete(key); },
   };
-  const reload = vi.fn();
+  let reloaded = false;
+  const reload = vi.fn(() => { reloaded = true; });
   const session: Record<string, unknown> = external
     ? { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, build } : { paired: true, build };
-  const load = (own: string | null) => conversing({
-    external, prepare: async () => ({ image: photo }), client: createClientBuild({ build: own, storage, reload }),
-    answers: { '/api/session': () => ({ ...session }) },
-  }, (server) => { for (const stream of ['lobby', 'room:one']) server.add(stream, [['Ask', 'Answer']]); });
+  const load = (own: string | null) => {
+    const client = createClientBuild({ build: own, storage, reload, reloaded });
+    // Without another reload the next page is one the owner opens.
+    reloaded = false;
+    return conversing({
+      external, prepare: async () => ({ image: photo }), client, answers: { '/api/session': () => ({ ...session }) },
+    }, (server) => { for (const stream of ['lobby', 'room:one']) server.add(stream, [['Ask', 'Answer']]); });
+  };
   return { kept, storage, reload, session, load };
 }
 const OLD = 'gusta 1.2.0 aaaaaaaaaaaa', NEW = 'gusta 1.2.0 bbbbbbbbbbbb';
@@ -2694,8 +2699,12 @@ it.each([
   page.store.removeImage('lobby', 0);
   await settled();
   expect(reload).toHaveBeenCalledTimes(1);
-  page.store.editDraft('lobby', 'Typed while the page leaves');
-  expect(written).toEqual(['hyper:reloaded-for']);
+  // Nothing can be typed or attached any more: the new page would not have it.
+  expect(page.state().phase).toBe('loading');
+  await page.store.addImages('lobby', [new Blob()]);
+  expect(page.state().attachments[`lobby/${page.shown()}`]).toEqual([]);
+  // An external session's device does not even keep that the reload was made.
+  expect(written).toEqual(external ? [] : ['hyper:reloaded-for']);
   // The same client came again: no second reload for this server.
   await load(OLD);
   expect(reload).toHaveBeenCalledTimes(1);
@@ -2706,6 +2715,30 @@ it.each([
   session.build = build;
   await load(OLD);
   expect(reload).toHaveBeenCalledTimes(2);
+});
+
+it('takes a build met after the start of a reloaded external page for a new one', async () => {
+  vi.useFakeTimers();
+  try {
+    const { reload, session, load, kept } = tab(OLD, { external: true });
+    // The owner loaded the page again where the code is entered. No build is told there.
+    reload();
+    session.state = 'none';
+    const page = await load(OLD);
+    expect(page.state().phase).toBe('external');
+    // The server came back as another version, and a session is opened on it.
+    Object.assign(session, { state: 'active', build: NEW });
+    await page.store.enterExternal('12345678');
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(page.state().phase).not.toBe('home');
+    // The reload brought the same client: it stays, and nothing was kept to know that.
+    const again = await load(OLD);
+    expect(again.state().phase).toBe('home');
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(kept.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('takes back what was handed over before it waits for a server that names no build', async () => {
