@@ -330,10 +330,12 @@ gusta-kind: report
 - review T364 (unit 3): approved by codex/gpt-6.2-sol@xhigh
 - review T365 (unit 4): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T367
 - review T367 (unit 5): approved by codex/gpt-6.1-terra@ultra
+- shared integration: held (-); full verification is not repeated automatically.
 - time: 38m — implementation 27m/5 (model 26m, task checks 1m), gate 0m, CI 0m, host 11m; slowest T365 8m; input 5.0M tokens, cache read 91%
 - task checks: 5 runs, 1m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at c11dd5eb250b6333df17d9a456c45d894ad4c3c4
+- landing waits: held — The owner decides on the review findings of T341 (the parked inbox line) first.
+- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at 0215e21b16edd9db600968301ab5fb4a2a9b2c2c
