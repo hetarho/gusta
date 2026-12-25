@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.25.11
+
+Released: 2026-12-25.
+
+- Hyper has four themes taken from the website: walnut, midnight, forest and ebony. Walnut is the default, and the earlier clay look is gone. You choose the theme in the lobby's Settings and the server keeps it, so every device shows the same one. Large titles use the website's serif, and the wallpaper photographs dress the pairing and external entry pages, the top of the lobby and empty states.
+- A room has one menu button at the top right. It opens a sheet with the project's settings, the inbox, Yammy, a new conversation and past conversations.
+- Every GUSTA setting can be read and changed in Hyper: a project's in its room, the global ones in the lobby's Settings. Choices are button groups, on and off are switches. Changing the permission mode or a push, landing or deploy setting asks once before it saves. Saved settings are the ones new sessions run.
+- A room shows the project's inbox in a sheet, filtered by kind. You can mark an entry as seen there, and answering or changing a decision puts the text into the input box.
+- A room whose project has no GUSTA, or an older one than the server runs, shows a card in place of the input box with one button to install or update. The button runs without a model and commits GUSTA's own files alone. Work that is running goes on.
+- A workspace opened before this release keeps its `land`, `push` and `plan` settings after the update, and unsetting one of them there changes that key alone. A push that was turned off can no longer come back this way.
+- Known limit: `gusta migrate` run in a workspace that took over `push: false` from its project can still write `push: true` to `spec/SETTINGS.md`. Check that file after a migration.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone.
+
 ## 0.25.10
 
 Released: 2026-12-24.
