@@ -496,6 +496,7 @@ gusta-kind: sessions
 - 261225 parked T423: T423: review findings remain after 2 fix rounds (P2 hyper/src/features/live/PublishCard.tsx:59); decide how to proceed
 - 261225 decided T415: T415에서 정한 것 셋. (1) 별도 함수를 더하지 않고 src/hyper-proxy.mjs의 configure가 직전 설정으로 되돌리는 단 하나의 적용 함수다 (alt: apply를 따로 추가). 이유: 외부 호스트·미리보기 연결도 거절되면 직전 설정으로 돌아간다. (2) 저장된 이름 중 연결된 토큰의 zone 안에 있는 것만 사이트가 된다 (alt: 모두). 이유: zone 밖 이름은 인증서를 받을 수 없다. (3) 미리보기 도메인을 끊거나 연결에 실패하면 제품 사이트도 함께 내린다. 이유: 같은 토큰을 쓴다
 - 261225 suggest -: 소유자 결정(261225): Live 배포 버튼이 화면에 보인 커밋만 올리게 하는 변경(0b383e88)은 호스팅 릴리스 뒤에 별도로 다룬다(HYPER-48 개정 필요).
+- 261225 decided T416 HYPER-48 ARCH-32: T416 호스트 이름에서 정한 것 다섯. (1) 인증서 삭제는 저장 위치를 아는 src/hyper-proxy.mjs의 dropCertificate로 넣고 touches에 그 파일·src/hyper-contract.mjs·관련 테스트를 더했다 (alt: 새 모듈에서 프록시 저장 경로를 직접 안다). (2) 이름을 제거할 때 DNS 레코드 삭제가 실패해도 이름은 바로 닫고 나머지를 계속하며, 남은 것과 직접 지울 레코드를 알린다 (alt: 이름을 남기고 다시 시도하게 한다). 이유: 공개를 닫는 것이 먼저이고 도메인 연결 해제도 그렇게 한다. (3) 도메인을 다시 연결하면 저장된 이름은 도메인 연결이 끝난 뒤 따로 연결된다. 실패한 이름은 이유와 함께 연결 안 됨으로 남고 도메인은 유지된다 (alt: 도메인 연결의 한 단계로 넣는다). 그동안 최대 몇 분은 다른 프록시 변경이 거절된다. (4) 외부 호스트 이름과 제어 주소의 하위 이름도 거절한다 (alt: 같은 이름만 거절). (5) Live의 주소 목록은 미리보기 기준 주소가 먼저이고 연결된 이름이 뒤에 온다 (alt: 소유자의 이름을 먼저)
 
 ## unlanded
 | id | tag | branch | commit | at |
