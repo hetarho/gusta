@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { CONTRACT } from '../src/hyper-contract.mjs'
+import { createRuns } from '../src/hyper-domain.mjs'
 import { create, routes } from '../src/hyper-live.mjs'
 import { createLiveStore, LIVE, MASK } from '../src/hyper-live-store.mjs'
 import { UNIT_PREFIX, unitName } from '../src/hyper-live-units.mjs'
@@ -16,7 +17,7 @@ const A = hash('a'), B = hash('b'), C = hash('c')
 
 // A server whose store is a real one in a temporary folder and whose units, Git, ports, probe and clock are in
 // memory. `world` holds what they answer and what they were asked. The parts `real` names are the service's own.
-async function machine(t, { projectAccess = async () => ({}), prepare = () => {}, root = ROOT, real = [], ...given } = {}) {
+async function machine(t, { projectAccess = async () => ({}), prepare = () => {}, root = ROOT, real = [], services = {}, liveHosts, ...given } = {}) {
   const base = mkdtempSync(path.join(os.tmpdir(), 'gusta-live-'))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const store = createLiveStore({ deps: { dir: path.join(base, 'live') } })
@@ -69,8 +70,8 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
   const context = {
     env: {}, clock: () => world.time,
     journal: { append: (stream, kind, data) => { events.push({ stream, kind, data }); return events.length } },
-    services: { projects: { find: async id => id === 'app' ? { id: 'app', name: 'App', root } : undefined } },
-    deps: { projectAccess, live: {
+    services: { projects: { find: async id => id === 'app' ? { id: 'app', name: 'App', root } : undefined }, ...services },
+    deps: { projectAccess, liveHosts, live: {
       store, units, git, settings: async () => world.settings, treeHome: async () => TREES, freePort: async () => world.nextPort++,
       every: (ms, work) => { world.watch = work; return () => { world.watch = null } },
       sleep: async ms => { world.time += ms }, probe: async port => world.answers(port),
@@ -306,9 +307,12 @@ test('a server without the second user hosts nothing and says so', async t => {
     const state = await live.state('app')
     assert.deepEqual([state.hosting, state.state, state.commit], [false, 'not set up', null])
     assert.match(state.reason, /hosts nothing/)
-    for (const answer of [await publish(), await live.start('app'), await live.stop('app'), await live.returnTo('app', 'v1'), await live.remove('app')]) {
+    for (const answer of [await publish(), await live.start('app'), await live.stop('app'), await live.returnTo('app', 'v1')]) {
       assert.deepEqual(answer, { ok: false, refused: true, reason: state.reason })
     }
+    // A removal says what stays. A project with nothing saved has nothing to remove.
+    assert.deepEqual(await live.remove('app'), { ok: false, refused: true, reason: `What the hosted product saved was not removed. ${state.reason}` })
+    assert.deepEqual(await live.remove('other'), { ok: true })
     assert.deepEqual([world.asked, world.git, [...world.up]], [[], [], [unitName('other', 'v1')]])
   }
   // The same with the store and the units of the server itself: nothing is written and nothing is run.
@@ -737,3 +741,117 @@ test('a version does not take over while something else answers on its port', as
   assert.equal(store.read('app').published, first.version)
   assert.deepEqual([...world.up], [unitName('app', first.version)])
 })
+
+// The parts of the host names that a removal reaches. `world.parts` holds what they were asked to remove.
+function hostParts({ connected = true, fail = {} } = {}) {
+  const parts = []
+  const part = (name, asked) => async options => {
+    parts.push([name, ...asked(options)])
+    return fail[name] ? { ok: false, reason: fail[name] } : { ok: true }
+  }
+  return {
+    parts,
+    services: connected ? { domain: { connection: async () => ({ base: 'preview.example.com', zone: { id: 'z1', name: 'example.com' }, token: 'token' }) } } : {},
+    liveHosts: {
+      networkInterfaces: () => ({ eth0: [{ address: '203.0.113.7' }] }), networkAddresses: async () => [], writtenAddresses: async () => ['203.0.113.7'],
+      connectedSites: async () => ({ preview: { base: 'preview.example.com', port: 4400, tokenFile: '/state/token' } }),
+      configure: part('configure', () => []),
+      removeRecord: part('removeRecord', ({ host }) => [host]),
+      dropCertificate: part('dropCertificate', ({ name }) => [name]),
+    },
+  }
+}
+const HOSTS = ['shop.example.com', 'www.example.com']
+const withHosts = store => store.write('app', { ...store.read('app'), hosts: HOSTS,
+  hostStates: Object.fromEntries(HOSTS.map(host => [host, { connected: true }])) })
+const removed = (parts, name) => parts.filter(([part]) => part === name).map(([, host]) => host)
+
+test('removing a product takes its units, host names, worktrees, build records, saved values and record', async t => {
+  const { parts, services, liveHosts } = hostParts()
+  const { store, world, live, publish, calls } = await machine(t, { services, liveHosts })
+  const first = await publish(), second = await publish()
+  world.build = async () => ({ ok: false, reason: 'no', output: 'no\n' })
+  await publish()
+  withHosts(store)
+  const folder = store.folder('app')
+  const held = [path.join(folder, 'values.json'), store.copyFile('app', first.version), store.copyFile('app', second.version),
+    path.join(folder, 'build', `${second.version}.json`), path.join(folder, 'build', 'failed.attempt.json'), path.join(folder, 'record.json')]
+  assert.deepEqual(held.filter(file => !existsSync(file)), [])
+  const trees = [...world.trees.keys()], stopped = calls('stop').length, asked = world.git.length
+  assert.equal(trees.length, 2)
+
+  assert.deepEqual(await live.remove('app'), { ok: true })
+  assert.deepEqual(calls('stop').slice(stopped).map(([name]) => name), [unitName('app', second.version)])
+  assert.deepEqual(removed(parts, 'removeRecord'), HOSTS)
+  assert.deepEqual(removed(parts, 'dropCertificate'), HOSTS)
+  assert.equal(removed(parts, 'configure').length, HOSTS.length)
+  // Git is asked to remove the version worktrees alone: nothing touches the project's folder.
+  assert.deepEqual(world.git.slice(asked), trees.map(tree => `worktree remove --force ${tree}`))
+  assert.deepEqual([[...world.up], world.trees.size, store.projects(), held.filter(file => existsSync(file))], [[], 0, [], []])
+})
+
+test('a step of a removal that fails is named and keeps no other step from running', async t => {
+  const { parts, services, liveHosts } = hostParts({ fail: { removeRecord: 'The DNS API did not answer.' } })
+  const { store, world, live, publish } = await machine(t, { services, liveHosts })
+  const first = await publish()
+  withHosts(store)
+  world.stop = async () => ({ ok: false, reason: `systemctl stop failed: ${SECRET}` })
+  const [tree] = world.trees.keys()
+  world.trees.delete = () => { throw new Error('fatal: the worktree is locked') }
+  const answer = await live.remove('app')
+  assert.equal(answer.ok, false)
+  for (const left of [`${unitName('app', first.version)} was not stopped: systemctl stop failed: ${MASK}`, ...HOSTS, 'The DNS API did not answer.', `${tree} was not removed: fatal: the worktree is locked`]) {
+    assert.ok(answer.reason.includes(left), left)
+  }
+  assert.equal(answer.reason.includes(SECRET), false)
+  assert.deepEqual(removed(parts, 'dropCertificate'), HOSTS)
+  assert.deepEqual(store.projects(), [])
+})
+
+test('without a DNS token a removal takes the saved names alone', async t => {
+  const { parts, services, liveHosts } = hostParts({ connected: false })
+  const { store, live } = await machine(t, { services, liveHosts })
+  store.write('app', { ...store.read('app'), hosts: HOSTS })
+  assert.deepEqual(await live.remove('app'), { ok: true })
+  assert.deepEqual([parts, store.projects()], [[], []])
+})
+
+test('a removal waits for the change of the product and of the proxy that run', async t => {
+  const { parts, services, liveHosts } = hostParts()
+  const { store, world, live, publish, context } = await machine(t, { services, liveHosts })
+  await publish()
+  withHosts(store)
+  // Another change holds the proxy for as long as two waits of the removal.
+  const other = createRuns({ services: context.services, subject: 'preview domain', publish: () => {} })
+  let free, waits = 0
+  await other.begin('connect', async () => () => new Promise(resolve => { free = resolve }))
+  // A build that ends when its unit is stopped, as one of systemd does.
+  let end
+  world.build = () => new Promise(resolve => {
+    const unit = unitName('app', world.asked.at(-1)[1].version, { build: true })
+    world.up.add(unit)
+    end = () => { if (!world.up.has(unit)) resolve({ ok: false, reason: 'The build was stopped before its end.' }) }
+  })
+  const stop = world.stop
+  world.stop = async name => { setImmediate(end); return stop(name) }
+  world.time += 1000
+  const publishing = live.publish('app')
+  await until(() => end)
+  const removal = live.remove('app')
+  assert.match((await live.publish('app')).reason, /being removed/)
+  assert.equal((await publishing).ok, false)
+  await until(() => { waits += 1; return waits > 20 })
+  assert.deepEqual(removed(parts, 'removeRecord'), [])
+  free()
+  assert.deepEqual(await removal, { ok: true })
+  assert.deepEqual(removed(parts, 'removeRecord'), HOSTS)
+  assert.deepEqual([[...world.up], world.trees.size, store.projects()], [[], 0, []])
+})
+
+async function until(done) {
+  for (let n = 0; n < 1000; n += 1) {
+    if (done()) return
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.fail('it did not happen')
+}

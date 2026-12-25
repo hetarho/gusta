@@ -72,6 +72,32 @@ test('projects clone, reject failures, add existing repositories and preserve da
   assert.equal(request[1].source.url, 'host:owner/repo.git')
 })
 
+test('a removal calls the cleanup of the hosted product while the project is listed, and tells what it left', async t => {
+  const temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hyper-live-remove-')))
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
+  t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(temp, { recursive: true, force: true }) })
+  const root = path.join(temp, 'root'), folder = path.join(root, 'app')
+  execFileSync('git', ['init', '--quiet', folder])
+  const asked = []
+  let answer = async () => ({ ok: false, reason: 'The host name shop.example.com was not removed.' })
+  const services = {}
+  const service = create({ root, settings: { orchestrator: 'codex' }, env: {}, deps: { projectAccess: async () => null }, services, journal: { append() {} } })
+  services.live = { remove: async id => { asked.push([id, (await service.list()).length]); return answer() } }
+  const project = await service.add({ name: 'app' })
+  assert.deepEqual(await service.remove(project.id), { id: project.id, name: 'app', left: 'The host name shop.example.com was not removed.' })
+  assert.deepEqual(asked, [[project.id, 1]])
+  assert.deepEqual(await service.list(), [])
+  // A cleanup that throws does not keep the project either, and a clean one answers nothing.
+  for (const [cleanup, expected] of [[async () => { throw new Error('broken') }, 'broken'], [async () => ({ ok: true }), undefined]]) {
+    answer = cleanup
+    await service.add({ name: 'app' })
+    assert.equal((await service.remove(project.id))?.left, expected)
+    assert.deepEqual(await service.list(), [])
+  }
+  assert.ok((await readdir(folder)).includes('.git'))
+})
+
 // Local repositories exercise installation conflicts and noninteractive Git options.
 test('clone setup failures clean up and preserve the Git environment', async t => {
   const temp = await mkdtemp(path.join(os.tmpdir(), 'hyper-setup-'))

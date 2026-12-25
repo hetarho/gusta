@@ -133,13 +133,17 @@ export function create(context) {
     context.journal.append('lobby', 'rooms')
     return project
   }
+  // Answers nothing, or with what the hosted product left on the server (`left`).
   async function remove(id) {
     const project = await find(id)
     if (!project) throw refuse('Project not found', 404)
     await context.services.rooms?.close(project.id)
     for (const preview of await context.services.previews?.list(project.id) ?? []) await context.services.previews.close(preview.id)
+    // While the project is still listed (HYPER-48). What cannot be removed does not keep it.
+    const cleaned = await context.services.live?.remove(project.id).catch(error => ({ ok: false, reason: error.message }))
     await removeProject(project.root)
     context.journal.append('lobby', 'rooms')
+    if (cleaned && !cleaned.ok) return { id: project.id, name: project.name, left: cleaned.reason }
   }
   return { list, find, add, remove }
 }
@@ -164,5 +168,5 @@ export async function projectsCLI(command, args, deps = {}) {
     result = await call('/local/projects', { action: 'add', source: url ? { url: value } : { name: value } }, deps)
   } else if (command === 'remove' && args.length === 1) result = await call('/local/projects', { action: 'remove', id: args[0] }, deps)
   else throw refuse('Invalid project command')
-  if (result !== undefined && result !== null) process.stdout.write(args.includes('--json') ? JSON.stringify(result) + '\n' : Array.isArray(result) ? result.map(p => `${p.id} ${p.name}`).join('\n') + (result.length ? '\n' : '') : `${result.id} ${result.name}\n`)
+  if (result !== undefined && result !== null) process.stdout.write(args.includes('--json') ? JSON.stringify(result) + '\n' : Array.isArray(result) ? result.map(p => `${p.id} ${p.name}`).join('\n') + (result.length ? '\n' : '') : `${result.id} ${result.name}\n${result.left ? `${result.left}\n` : ''}`)
 }

@@ -24,7 +24,9 @@ import { worktreeHome } from './work-runtime.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 
 // `pollMs`: the pause between two requests to a version that has not answered. `probeMs`: the time one request gets.
-const WAIT = { pollMs: 500, probeMs: 2000 }
+// `removeMs`: the pause of a removal between two tries. `proxyMs`: how long it waits for the proxy, which one change at
+// a time may hold for minutes while a certificate is issued.
+const WAIT = { pollMs: 500, probeMs: 2000, removeMs: 5000, proxyMs: 600_000 }
 // `freshMs`: how long the answer of a remote about its release branch counts for the state. `stateMs`: how long the
 // state waits for one. `requestMs`: how long a request of a session does, less than its command waits. `publishMs`: how
 // long a publishing does.
@@ -33,7 +35,7 @@ const ASK = { freshMs: 15_000, stateMs: 10_000, requestMs: 15_000, publishMs: 30
 const WATCH_MS = 30_000
 // The newest lines of a version's output that one read answers.
 const OUTPUT_LINES = 200
-const PUBLISHING = 'being published', STOPPING = 'being stopped', STARTING = 'being started'
+const PUBLISHING = 'being published', STOPPING = 'being stopped', STARTING = 'being started', REMOVING = 'being removed'
 // What stands before the project in a product's label, as a preview's name does.
 const PRODUCT_NAME = PRODUCT_LABEL.replace(/-+$/, '')
 // What a `live` event calls the end of a change, done or failed. Removing a project tells nothing.
@@ -103,7 +105,10 @@ export async function create({ env, settings, services, clock, journal, deps: in
   // project → {what, step, commit, overtakes, stopped}: one change of a product at a time. `overtakes` is the id of the request that
   // waited when a publishing began. The one a press on a card publishes does not wait any more by then.
   // `stopped`, of a stop or a start: the flag of the record before it, which the state tells until the change has ended.
+  // `ended` resolves when the change has.
   const busy = new Map()
+  // Projects whose product is being removed. No change of one begins.
+  const removing = new Set()
   // ref of a project → {at, answered}: the last fetch of its release branch, and whether the remote answered it.
   const fetches = new Map()
   // Projects whose published version was told to keep ending.
@@ -165,7 +170,10 @@ export async function create({ env, settings, services, clock, journal, deps: in
   }
 
   // Why no change of the product can begin now, or null.
-  const busyReason = project => busy.has(project) ? `The product is ${busy.get(project).what} now. Try again when that has ended.` : null
+  const busyReason = project => {
+    const what = removing.has(project) ? REMOVING : busy.get(project)?.what
+    return what ? `The product is ${what} now. Try again when that has ended.` : null
+  }
 
   // Runs one change of a product. A second one of the same project is refused until the first has ended.
   async function alone(project, what, work) {
@@ -173,6 +181,8 @@ export async function create({ env, settings, services, clock, journal, deps: in
     const running = busyReason(project)
     if (running) return { ok: false, refused: true, reason: running }
     const progress = { what, step: 'prepare', commit: null, overtakes: null }
+    let finish
+    progress.ended = new Promise(resolve => { finish = resolve })
     busy.set(project, progress)
     ending.delete(project)
     if (what === PUBLISHING) {
@@ -183,6 +193,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
       .catch(error => ({ ok: false, ...(error.refused ? { refused: true } : {}), reason: masked(project, error.message) }))
     // Before the event: a client reads the state when it gets one.
     busy.delete(project)
+    finish()
     const { ok, refused, ...told } = answer, [done, failed] = ENDS[what] ?? []
     if (refused ? what === PUBLISHING : done) tell(project, refused ? 'refused' : ok ? done : failed, told)
     return answer
@@ -340,21 +351,80 @@ export async function create({ env, settings, services, clock, journal, deps: in
     return started.ok ? { ok: true } : { ok: false, reason: store.mask(project, started.reason) }
   })
 
-  // Stops the product and takes its versions, values and record away. The project's folder may be gone by then.
-  const remove = project => alone(project, 'being removed', async () => {
+  // Stops every unit of the project, builds included. Answers what could not be stopped, in words.
+  async function stopUnits(project) {
     const listed = await units.list(unitPrefix(project))
-    if (!listed.ok) return { ok: false, reason: listed.reason }
+    if (!listed.ok) return [`The units of the product were not listed: ${listed.reason}`]
+    const left = []
     for (const unit of listed.units) {
       const stopped = await units.stop(unit)
-      if (!stopped.ok) return { ok: false, reason: stopped.reason }
+      if (!stopped.ok) left.push(masked(project, `The unit ${unit} was not stopped: ${stopped.reason}`))
     }
-    const root = await rootOf(project).catch(() => null)
-    for (const { id, worktree } of store.read(project).versions) {
-      if (root) await git(root, ['worktree', 'remove', '--force', worktree]).catch(error => warn(`The worktree of version ${id} was not removed`, error))
+    return left
+  }
+
+  // Removes every host name as the owner does, one that is being connected once its run has ended. Answers what could
+  // not be removed, in words.
+  async function removeHosts(project) {
+    const left = [], tried = new Set(), until = clock() + WAIT.proxyMs
+    for (;;) {
+      const host = (await hosts.list(project)).names.map(name => name.host).find(name => !tried.has(name))
+      if (!host) return left
+      try {
+        const { ok, reason } = await hosts.remove(project, host)
+        if (!ok) left.push(masked(project, `${host}: ${reason}`))
+      } catch (error) {
+        // The proxy takes one change at a time.
+        if (error.statusCode === 409 && clock() < until) {
+          await deps.sleep(WAIT.removeMs)
+          continue
+        }
+        // 404: the run that was connecting it took it back.
+        if (error.statusCode !== 404) left.push(`The host name ${host} was not removed: ${error.message}`)
+      }
+      tried.add(host)
     }
-    store.remove(project)
-    return { ok: true }
-  })
+  }
+
+  // Takes away all a product holds on the server, for the removal of its project, whose folder may be gone by then. The
+  // folder and the conversations are not touched. A step that fails keeps none of the others from running, and `reason`
+  // names what is left.
+  async function remove(project) {
+    // Without the two users no unit is stopped and no Git runs, so what an earlier server saved stays.
+    if (!hosting) return store.projects().includes(project) ? { ok: false, refused: true, reason: `What the hosted product saved was not removed. ${NO_USERS}` } : { ok: true }
+    if (removing.has(project)) return { ok: false, refused: true, reason: busyReason(project) }
+    removing.add(project)
+    const left = []
+    const step = async (what, work) => {
+      try { await work() } catch (error) { left.push(`${what}: ${masked(project, error.message)}`) }
+    }
+    try {
+      // A change that runs would start a unit or write the record again afterwards. Its units are stopped until it has
+      // ended, so that a build does not run to its end first.
+      const running = busy.get(project)
+      if (running) {
+        const again = deps.every(WAIT.removeMs, () => stopUnits(project))
+        try {
+          await stopUnits(project)
+          await running.ended
+        } finally { again() }
+      }
+      await step('The units of the product were not stopped', async () => left.push(...await stopUnits(project)))
+      await step('The host names of the product were not removed', async () => left.push(...await removeHosts(project)))
+      await step('The worktrees of the kept versions were not removed', async () => {
+        const { versions } = store.read(project)
+        if (!versions.length) return
+        const root = await rootOf(project)
+        for (const { worktree } of versions) {
+          await step(`The worktree ${worktree} was not removed`, () => git(root, ['worktree', 'remove', '--force', worktree]))
+        }
+      })
+      // The build records, the values with every copy, the output, the publish requests and the record.
+      await step('The record and the saved values of the product were not removed', () => store.remove(project))
+      ending.delete(project)
+    } finally { removing.delete(project) }
+    return left.length ? { ok: false, reason: left.join(' ') } : { ok: true }
+  }
 
   // After a restart one version is up for each product, the recorded one (ARCH-32).
   async function restore() {
