@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-lookmenu
-> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:2026-12-25T03:22:48.507Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:- | push:-
 
 ## done
 - planning T363 T364 T365: parked · claude[default]/opus@high (f61dd314cd49)
