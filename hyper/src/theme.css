@@ -849,6 +849,10 @@
     --radius-console: 1.125rem;
     --space-answer-y: 0.625rem;
     --space-answer-x: 0.75rem;
+    /* A chat's two sides (HYPER-50): the room an answer and a card that asks leave at the right, and the most of the column that the owner's
+       message takes. */
+    --space-aside: 1.5rem;
+    --owner-most: 82%;
     /* A finger's size in every view, sheet and panel: what is pressed. What is drawn is smaller: a button, and what stands beside the input box. */
     --size-touch: max(2.75rem, var(--size-target));
     --size-control: 2.25rem;
@@ -901,7 +905,7 @@
     border-color: var(--edge-thin);
     border-radius: var(--radius-glass);
     padding: calc(var(--spacing) * 2) var(--space-answer-x);
-    max-width: min(86%, var(--measure));
+    max-width: min(var(--owner-most), var(--measure));
     background-color: var(--glass-gold);
     box-shadow: var(--depth-thin);
   }
@@ -911,6 +915,10 @@
   .message .ended-mark { @apply text-left font-medium; color: var(--tone-caution); }
   /* A card asks the owner for something: a denser pane than an answer's. */
   .chat-card { border-color: var(--edge-mid); border-radius: var(--radius-glass); padding: var(--space-answer-y) var(--space-answer-x); background-color: var(--glass-mid); box-shadow: var(--depth-thin); }
+  /* What the agent wrote stands at the left (HYPER-50): its answers, and the cards in and after the list, leave room free at the right. A cap and
+     no margin, since a card in the list is placed by its utilities. A card after the list has a margin of its own at both sides to take off. */
+  .message-list > :is(.message:not(.owner-message), .chat-card) { max-width: min(var(--measure), 100% - var(--space-aside)); }
+  .message-list ~ .chat-card { max-width: min(var(--measure), 100% - var(--spacing) * 4 - var(--space-aside)); }
   /* A new exchange begins with the owner's words. */
   .message:not(.owner-message) + .owner-message { margin-top: calc(var(--spacing) * 4); }
   .chat-card > * + * { margin-top: calc(var(--spacing) * 2); }

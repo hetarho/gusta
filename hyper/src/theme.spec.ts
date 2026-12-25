@@ -7,6 +7,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import contract from '@contract';
+import { Messages } from './chat/Messages';
+import { Question } from './chat/Question';
+import type { Conversation } from './chat/reduce';
+import { RightsCard, RightsCards } from './features/rights/RightsCards';
 import { ExternalEnter } from './screens/ExternalEnter';
 import { Pair } from './screens/Pair';
 
@@ -667,8 +671,62 @@ it('draws the titles of a page, a sheet and an empty view in the display face an
 
 it('caps message text by the line length and the shell by its width', () => {
   expect(rule('.message, .chat-card')).toContain('max-width: var(--measure)');
-  expect(bodies('.owner-message')).toContain('max-width: min(86%, var(--measure));');
+  expect(bodies('.owner-message')).toContain('max-width: min(var(--owner-most), var(--measure));');
   expect(theme).toMatch(/\.shell \{\s*@apply [^;]*max-w-\(--shell-max\)/);
+});
+
+// The surfaces are drawn by the components themselves, so that a class or a place that changes is noticed.
+it('leaves the room of one token at the right of what the agent wrote, and keeps the owner at the right (HYPER-50)', () => {
+  expect(shared('space-aside')).toBe('1.5rem'); // 24 CSS px
+  expect(shared('owner-most')).toBe('82%');
+  const capped = users('space-aside');
+  expect(capped).toEqual(['.message-list > :is(.message:not(.owner-message), .chat-card)', '.message-list ~ .chat-card']);
+  // The line length cap holds beside the room. No margin of the list and no padding of it takes the room.
+  for (const selector of capped) expect(bodies(selector)).toMatch(/^ max-width: min\(var\(--measure\), 100% - [^;]*var\(--space-aside\)\); $/);
+  expect(bodies('.owner-message')).toContain('max-width: min(var(--owner-most), var(--measure));');
+  expect(rules).toContain('.owner-message { @apply ml-auto w-fit ');
+  // Wide content scrolls in its own frame and does not widen the answer.
+  expect(rule('.message pre')).toContain(' overflow-x-auto ');
+  expect(rule('.table-frame')).toMatch(/ max-w-full .*overflow-x-auto /);
+
+  const request = { id: 'r1', project: 'p', conversation: null, kind: 'install', reason: 'why', at: '', state: 'waiting', answer: null, words: '', result: '' } as const;
+  const list = createElement(Messages, {
+    lang: 'en', actions: {}, online: true, withdraw: () => {},
+    conversation: {
+      messages: [{ who: 'user', text: 'ask' }, { who: 'coordinator', text: 'answer' }, { who: 'user', text: 'Rights request r0 (install): done' }],
+      partial: 'being written', waiting: [{ id: 'w', text: 'waits' }],
+    } as unknown as Conversation,
+    outgoing: [{ id: 'o', text: 'on its way', photos: [], state: 'sending' }] as never,
+    // A finished request's card stands in the list, where the message that tells its end was.
+    rights: {
+      finished: [{ ...request, id: 'r0', state: 'done', answer: 'once' }],
+      card: (finished) => createElement(RightsCard, { lang: 'en', request: finished, online: true, className: 'mx-0 mt-0' }),
+    },
+  });
+  const talk = createElement('div', { className: 'chat-scroll' }, list,
+    createElement(Question, {
+      lang: 'en', approval: { id: 'a', action: 'plan' }, questions: [{ text: 'which', options: [{ label: 'one' }] }],
+      disabled: false, decide: async () => true, fill: () => {},
+    }),
+    createElement(RightsCards, { lang: 'en', requests: [request], online: true }));
+  const page = new JSDOM(renderToStaticMarkup(talk)).window.document;
+  const all = (selector: string) => [...page.querySelectorAll(selector)];
+  const roomy = all(capped.join(', '));
+  const answers = all('article.message:not(.owner-message)');
+  const cards = all('.chat-card');
+  // Two answers, one of them being written. The finished request, the plan approval, the question and the waiting request.
+  expect([answers.length, cards.length]).toEqual([2, 4]);
+  expect(all('.message-list > .chat-card')).toHaveLength(1);
+  expect(roomy).toEqual(expect.arrayContaining([...answers, ...cards]));
+  expect(roomy).toHaveLength(answers.length + cards.length);
+  const owner = all('.owner-message');
+  expect(owner).toHaveLength(3); // sent, waiting and on its way
+  expect(owner.filter((element) => roomy.includes(element))).toEqual([]);
+
+  // Cards of the other views, of sheets and of the input box are no messages: no list stands before them. A report on such a card is none either.
+  const others = new JSDOM(`<div class="chat-scroll"><div class="chat-card"><article class="message"></article></div></div>
+    <div class="sheet"><article class="message"></article></div><div class="chat-input"><section class="chat-card"></section></div>`).window.document;
+  expect(others.querySelectorAll(capped.join(', '))).toHaveLength(0);
 });
 
 it('keeps the empty input box within 6rem and its tools at the token sizes', () => {

@@ -83,7 +83,7 @@ function Photos({ lang, photos = [] }: { lang: Language; photos?: Attachment[] }
 // Hangul, kana, ideographs and full-width forms take twice the room of a Latin letter.
 const WIDE = /[\u1100-\u11ff\u3040-\u9fff\uac00-\ud7a3\uff00-\uff60]/g;
 /** As wide as half of a phone's answer holds in one line. */
-const HALF = 20;
+const HALF = 18;
 /** Short options stand in two columns, long ones one above the other. */
 export const choiceLayout = (options: string[]) =>
   options.length > 1 && options.every((option) => option.length + (option.match(WIDE)?.length ?? 0) <= HALF) ? 'grid' : 'list';
