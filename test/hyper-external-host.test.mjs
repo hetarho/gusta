@@ -43,7 +43,7 @@ function machine({ host = '-', base = '-', hosts = '-', answers = {} } = {}) {
     rm: async file => { world.files.delete(file) },
   }
   const settings = { 'hyper-external-host': host, 'hyper-external-port': '4603', 'hyper-preview-port': '4601', 'hyper-hosts': '-' }
-  const sitesOf = ({ preview, external }) => ({ ...(preview && { preview }), ...(external && { external }) })
+  const sitesOf = ({ preview, external, products }) => ({ ...(preview && { preview }), ...(external && { external }), ...(products && { products }) })
   const proxy = {
     fs, networkInterfaces: () => ({ eth0: [{ address: '203.0.113.7' }], tailscale0: [{ address: '100.101.102.103' }] }),
     networkAddresses: async () => ['100.101.102.103'],
@@ -54,7 +54,7 @@ function machine({ host = '-', base = '-', hosts = '-', answers = {} } = {}) {
     remove: call('remove', { ok: true }, input => { const left = sitesOf(input); world.sites = Object.keys(left).length ? left : null }),
     waitCertificate: call('waitCertificate'),
     writtenAddresses: async () => ['127.0.0.1', '203.0.113.7'],
-    connectedSites: context => connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': world.host }) }),
+    connectedSites: context => connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': world.host }), readHosts: () => world.products ?? [] }),
   }
   const context = {
     env: ENV, settings, clock: Date.now,
@@ -247,6 +247,24 @@ test('the external host name and the preview domain come and go without touching
   assert.deepEqual(world.sites, { preview: PREVIEW_SITE })
   assert.equal(called(world).includes('removeWildcard'), false)
   assert.deepEqual([world.base, previewFiles(world), await domain.status()], [BASE, kept, { base: BASE, state: 'connected' }])
+})
+
+test('connecting, failing to connect and disconnecting the external host name keep the product sites', async () => {
+  const all = machine(), { world } = all
+  await withPreview(all)
+  world.products = ['shop.example.net']
+  const kept = { preview: PREVIEW_SITE, products: [{ host: 'shop.example.net', port: 4601, tokenFile: FILES.previewToken }] }
+  const service = all.start()
+  world.answers.waitCertificate = () => ({ ok: false, reason: 'No.' })
+  await service.connect({ host: HOST, token: TOKEN })
+  assert.equal((await settled(service)).state, 'failed')
+  assert.deepEqual(world.sites, kept)
+  world.answers = {}
+  await service.connect({ host: HOST, token: TOKEN })
+  assert.equal((await settled(service)).state, 'connected')
+  assert.deepEqual(world.sites, { ...kept, external: EXTERNAL_SITE })
+  await service.disconnect()
+  assert.deepEqual(world.sites, kept)
 })
 
 test('one of the two connections changes at a time', async () => {

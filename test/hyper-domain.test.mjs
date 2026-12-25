@@ -45,7 +45,7 @@ function machine({ base = '-', answers = {} } = {}) {
       ensureProxy: call('ensureProxy'), configure: call('configure', { ok: true, ownerOnly: 'Open TCP 443.' }),
       refresh: call('refresh', { ok: true, changed: false }),
       waitCertificate: call('waitCertificate'), remove: call('remove'),
-      connectedSites: async () => world.external ? { external: world.external } : {},
+      connectedSites: async () => ({ ...(world.external && { external: world.external }), ...(world.products && { products: world.products }) }),
       writtenAddresses: async () => world.written ?? null,
     } },
   }
@@ -278,6 +278,28 @@ test('connecting, refreshing and disconnecting the preview domain keep a connect
   await restarted(all)
   assert.deepEqual(sent(world, 'refresh').external, EXTERNAL)
   assert.equal('preview' in sent(world, 'refresh'), false)
+})
+
+test('a refresh and a connect keep the product sites, and a disconnect takes them away with their token', async () => {
+  const all = await connected()
+  const { world, start } = all
+  const products = [{ host: 'shop.example.com', port: 4601, tokenFile: TOKEN_FILE }]
+  const preview = { base: BASE, port: 4601, tokenFile: TOKEN_FILE }
+  Object.assign(world, { external: EXTERNAL, products })
+  await restarted(all)
+  const { bind, ...sites } = sent(world, 'refresh')
+  assert.deepEqual(sites, { preview, external: EXTERNAL, products })
+
+  // The token was lost: the domain is connected again while its names are served.
+  world.files.delete(TOKEN_FILE)
+  const service = start()
+  await service.connect({ base: BASE, token: TOKEN })
+  assert.equal((await settled(service)).state, 'connected')
+  assert.deepEqual(sent(world, 'configure'), { preview, external: EXTERNAL, products, bind: [] })
+
+  await service.disconnect()
+  const { external, products: left } = sent(world, 'remove')
+  assert.deepEqual([external, left], [EXTERNAL, undefined])
 })
 
 test('a failed connection gives the proxy back to the external site with the addresses it had', async () => {

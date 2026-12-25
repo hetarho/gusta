@@ -3,7 +3,8 @@
 // Events on stream `system`, kind `domain`: {action: 'connect' | 'disconnect', step, state, reason?, ownerOnly?}
 // with state `started`, `done` or `failed`. `ownerOnly` is what only the owner can do, outside this server.
 // That of a `done` step counts only if the run succeeds: a `failed` step says all the owner is to do.
-// The proxy also serves a connected external host name: every change here keeps that site.
+// The proxy also serves a connected external host name and the products' names: every change here keeps those sites.
+// The products' go with the preview domain, whose token they use.
 // A start with a connected domain or external host name writes the proxy's listening addresses again if they changed. It says nothing
 // unless it fails: kind `domain-refresh`, {action: 'refresh', step: 'proxy', state: 'failed', reason}.
 // The DNS token goes to its own file and to the DNS module, nowhere else.
@@ -218,21 +219,23 @@ export function create({ env, settings: started, journal, services, deps: inject
 
   const listening = async interfaces => listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
   const previewSite = base => ({ base, port: services.previews.port, tokenFile })
-  // {external} while an external host name is connected, else {}.
-  const otherSite = async () => {
-    const { external } = await deps.connectedSites({ env, settings: started })
-    return external ? { external } : {}
+  // {external} while an external host name is connected, {products} while the preview domain and a product's name are.
+  const otherSites = async () => {
+    const { external, products } = await deps.connectedSites({ env, settings: started })
+    return { ...(external && { external }), ...(products && { products }) }
   }
   // `written` is what the proxy listened on before a connection that is being undone.
-  const removeSite = async (outside, written) =>
-    deps.remove({ ...await otherSite(), bind: () => listening(deps.networkInterfaces()), written }, outside)
+  const removeSite = async (outside, written) => {
+    const { products, ...left } = await otherSites()
+    return deps.remove({ ...left, bind: () => listening(deps.networkInterfaces()), written }, outside)
+  }
 
   // The server's addresses can change, or it can join the private network, after a domain was connected.
   async function runRefresh() {
     const outside = { language: await readUiLanguage() }
     const { ok, reason } = await attempt(async () => {
       const { saved, state } = await stored()
-      const sites = { ...(state === 'connected' && { preview: previewSite(saved.base) }), ...await otherSite() }
+      const sites = { ...(state === 'connected' && { preview: previewSite(saved.base) }), ...await otherSites() }
       if (!Object.keys(sites).length) return
       return deps.refresh({ ...sites, bind: () => listening(deps.networkInterfaces()) }, outside)
     }, translator(outside.language))
@@ -270,7 +273,7 @@ export function create({ env, settings: started, journal, services, deps: inject
       async proxy() {
         const installed = await deps.ensureProxy(outside)
         if (!installed.ok) return installed
-        const other = await otherSite()
+        const other = await otherSites()
         if (other.external) written = await deps.writtenAddresses(outside)
         stage = 2
         const bind = await listening(interfaces)

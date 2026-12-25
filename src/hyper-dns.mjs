@@ -30,7 +30,7 @@ class Refusal extends Error {
 
 const hostName = base => String(base).toLowerCase().replace(/\.$/, '')
 const isHostName = name => name.length <= 251 && name.split('.').every(label => /^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?$/.test(label))
-const inZone = (name, zone) => name === zone || name.endsWith(`.${zone}`)
+export const inZone = (name, zone) => name === zone || name.endsWith(`.${zone}`)
 
 function client(token, { fetch = globalThis.fetch, language } = {}) {
   const t = translator(language)

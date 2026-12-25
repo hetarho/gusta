@@ -46,7 +46,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T415 | The proxy's configuration carries every product site and rolls back a refused one | HYPER ARCH | T410 | todo |
+| T415 | The proxy's configuration carries every product site and rolls back a refused one | HYPER ARCH | T410 | doing@261225.live |
 | T416 | The owner adds and removes host names of a product | HYPER ARCH | T413 T414 T415 | todo |
 | T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
