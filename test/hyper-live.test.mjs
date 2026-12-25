@@ -445,7 +445,8 @@ test('every Git command runs as the project user from its first call, against a 
 
 // Calls the routes as the server does: the value answered, or the refusal with its status.
 function caller(context, live) {
-  const table = routes(context, live)
+  // The route of the project channel is tried in test/hyper-project-channel.test.mjs.
+  const table = routes(context, live).filter(route => !route.project)
   assert.deepEqual(table.map(({ method, path }) => `${method} ${path}`).sort(),
     Object.values(CONTRACT.routes).filter(({ path }) => path.startsWith('/api/rooms/:id/live')).map(({ method, path }) => `${method} ${path}`).sort())
   return async (name, { body, ...params } = {}) => {

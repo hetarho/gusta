@@ -49,7 +49,7 @@ gusta-registered: true
 | T415 | The proxy's configuration carries every product site and rolls back a refused one | HYPER ARCH | T410 | todo |
 | T416 | The owner adds and removes host names of a product | HYPER ARCH | T413 T414 T415 | todo |
 | T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
-| T418 | `gusta hyper live` lets a coordinator read the product's state | HYPER ARCH | T413 | todo |
+| T418 | `gusta hyper live` lets a coordinator read the product's state | HYPER ARCH | T413 | doing@261225.live |
 | T419 | A coordinator asks for a publishing and the owner's press on the card publishes | HYPER ARCH | T412 T418 | todo |
 | T420 | The lobby is told of a publishing, and an external session sees its card without buttons | HYPER ARCH | T419 | todo |
 | T421 | A room has a fourth view, Live, with the product's card and the publish button | HYPER ARCH | T413 | todo |

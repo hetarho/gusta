@@ -449,6 +449,8 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   }
 
   const valueNames = project => store.names(project)
+  // What a session of the project reads: the state with the names that are set up for it.
+  const channelState = async project => ({ ...await state(project), hosts: store.read(project).hosts, valueNames: valueNames(project) })
 
   // Both throw a refusal of the store's and answer the names there are then.
   function changeValues(project, change) {
@@ -481,7 +483,7 @@ export async function create({ env, services, clock, journal, deps: injected }) 
 
   const unwatch = hosting ? deps.every(WATCH_MS, watch) : null
 
-  return { hosting, state, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, dispose: () => unwatch?.() }
+  return { hosting, state, channelState, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, dispose: () => unwatch?.() }
 }
 
 /** @returns {import('./hyper-contract.mjs').HyperRoute[]} */
@@ -514,5 +516,7 @@ export function routes({ services }, service) {
       return record
     }),
     route('liveOutput', id => service.output(id)),
+    // The project is the token's, whatever the request names (ARCH-32).
+    { method: 'GET', path: CONTRACT.projectRoutes.live, project: true, handler: ({ project }) => service.channelState(project) },
   ]
 }

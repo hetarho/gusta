@@ -143,6 +143,7 @@
   "projectRoutes": {
     "rights": "/project/rights",
     "preview": "/project/preview",
-    "accounts": "/project/accounts"
+    "accounts": "/project/accounts",
+    "live": "/project/live"
   }
 }

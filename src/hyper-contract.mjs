@@ -275,6 +275,8 @@ import { fileURLToPath } from 'node:url'
  * `GET …/live/values` answers `{names}`. `POST …/live/values` takes `{name, value}` and `DELETE …/live/values/:name` nothing,
  * and both answer `{names}` as they are then. `GET …/live/builds/:version` answers `{version, commit, ok, reason, at, output}`, and
  * `GET …/live/output` `{version, lines}` of the published version, `version` null without one. Both are masked.
+ * `GET /project/live` answers a project session with the LiveState of its token's project, `hosts`, the owner's host
+ * names, and `valueNames`, the names of its saved values.
  *
  * A `live` event on the project's `room:` stream tells a change, and a client reads the state again. Its data is
  * `{change, step?, commit?, version?, reason?}`, `change` one of CONTRACT.liveChanges. `publishing` comes at each step. It ends
@@ -400,6 +402,7 @@ export const HYPER_COMMANDS = {
   rooms: { module: './hyper-handover.mjs', run: 'handoverCLI' },
   handover: { module: './hyper-handover.mjs', run: 'handoverCLI' },
   preview: { module: './hyper-preview-cli.mjs', run: 'previewCLI' },
+  live: { module: './hyper-live-cli.mjs', run: 'liveCLI' },
   setup: { module: './hyper-first-run.mjs', run: 'firstRunCLI' },
   request: { module: './hyper-request-cli.mjs', run: 'requestCLI' },
   rights: { module: './hyper-rights-cli.mjs', run: 'rightsCLI' },
