@@ -832,11 +832,11 @@
       "branch": "gusta-session-start-live-b7fb8955",
       "head": "320a1313946970b4d55d4c96dda9f66c5ab344a3",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T21:54:32.268Z",
+      "status": "paused",
+      "at": "2026-12-25T21:54:33.949Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "unfinished"
+      "reason": "session-ended"
     },
     "1e08f52052819ced4ca41976": {
       "id": "1e08f52052819ced4ca41976",
