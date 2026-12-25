@@ -15,6 +15,8 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [o] The agent status and the plan move out of the message flow to a place of their own, and buttons, status and plan are designed anew ← the owner: "status should float somewhere else, it takes room in the chat for nothing"
 - [o] Compare six design systems as code: three built from image pieces by codex, three in CSS alone, each shown in a preview ← the owner asked for this split
 - [o] The three behaviour defects (tab row gone after a new conversation, tab spinner not turning, tab row and Yammy button shown only after a tap) are fixed now and apart from the look ← the owner: "run the bugs right away"; delegated as loop uifix
+- [o] The open conversations look like browser tabs in the Chrome sense ← the owner: "the tabs do not look like tabs"
+- [o] One type scale across the Chat, Previews and Progress views ← the owner: the text sizes differ between the views
 - [?] Whether the new system also replaces the frames on Previews, Progress, Live and the lobby, or the chat alone
 
 ## shape
@@ -29,7 +31,7 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [?] round 2 a: tickets and labels (round 1 c) raised in readability, beauty and UX (ab/chat-plain-ui-2/a)
 - [?] round 2 b: smoked glass (round 1 e) raised in the same three respects (ab/chat-plain-ui-2/b)
 - [?] round 2 c: the lit exhibit, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/c)
-- [?] round 2 d: the curator's catalogue, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/d)
+- [x] round 2 d: the curator's catalogue, imagery by codex astra then refined by claude opus ← the owner dropped it after seeing the five previews
 - [?] round 2 e: free hand, the turn as a canvas painted as the Plan advances (ab/chat-plain-ui-2/e)
 
 ## domains
