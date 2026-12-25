@@ -403,15 +403,6 @@ gusta-kind: sessions
 - 261225 suggest T364: T364: 시작 커밋에 land·push 줄이 있고 프로젝트가 그 줄을 지운 상태에서, 작업 공간이 land·push·plan 중 하나를 해제하면 그 작업 공간에서 연 세션은 예전 STATE cfg의 값을 받지 못해 land ?, push false로 시작한다(게시는 하지 않는다. T364 이전에도 같았다). 추천: carrySessionSettings가 cfg를 숨길 때 그 자리를 대신한 줄도 함께 넘기는 태스크
 - 261225 decided T367: T367: 턴이 도는 중에 다른 기기가 방을 열어 프로젝트 상태를 읽기 시작하면, 그 턴에 보낸 메시지가 읽기를 기다릴지. 결정: 기다리지 않는다(마지막으로 확인한 상태가 정상일 때). 대안: T360처럼 기다린다. 이유: HYPER-46 r27은 도는 턴에 보낸 메시지를 폴더 확인으로 막지 않는다고 정했고, 새 턴을 시작하는 메시지는 이제 매번 새로 검사한다. T360의 테스트 하나를 이에 맞게 고쳤다.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T363 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 6269ca3518b8 | 2026-12-25T03:40Z |
-| T366 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | fe9e21fece2a | 2026-12-25T03:46Z |
-| T364 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 75ebd09e2441 | 2026-12-25T03:53Z |
-| T365 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | c2bdac5ac2ed | 2026-12-25T04:04Z |
-| T367 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 8d7b00b076fc | 2026-12-25T04:09Z |
-
 ## log
 - 261225 T346 finding fixed by T365 T367, independent review approved; owner chose fix then land
 - 261225 T341 findings fixed by T363 T364 T366, independent review approved; owner chose fix then land
