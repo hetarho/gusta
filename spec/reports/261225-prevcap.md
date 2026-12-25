@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T432 T433: completed · claude[default]/opus@high (5cd49a84cdbd)
+- task T432: completed · claude[default]/sonnet@high (9e184ccee668)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -331,6 +332,7 @@ gusta-kind: report
 - 261225 decided T413: T413 Live 경로에서 정한 것 넷. (1) 게시 요청은 빌드가 시작되면 답하고 끝은 live 이벤트로 알린다 (alt: 끝날 때까지 응답을 잡아 둠). 이유: 빌드는 최대 30분이라 휴대폰 연결이 먼저 끊긴다. 되돌리기·정지·시작은 끝난 뒤 답한다. (2) live 이벤트에는 상태 전체가 아니라 무엇이 바뀌었는지만 싣고 화면이 상태를 다시 읽는다 (alt: 상태 전체). (3) 프로세스 출력은 최근 200줄이고, 끝나지 않은 마지막 줄은 빼고 보낸다 (alt: 그대로 보냄). 이유: 반만 찍힌 비밀 값은 가려지지 않는다. (4) dev의 응답은 src/hyper-server.mjs에 등록해야 해서 그 파일을 touches에 더했다 (alt: 후속 태스크)
 - 261225 decided T414 ARCH-32 HYPER-48: T414 라우팅에서 정한 것 셋. (1) 호스트 조회와 addresses가 T412·T413에 없어 src/hyper-live.mjs와 그 테스트를 touches에 더했다 (alt: 별도 태스크로 분리). 이유: 이것 없이는 방문자가 제품에 닿지 못한다. (2) 이름이 같은 꼴로 줄어드는 두 프로젝트는 먼저 게시한 쪽이 live--이름을 갖고 다음은 -2가 붙으며, 첫 게시 때 기록에 남겨 바뀌지 않는다 (alt: 매번 이름으로 계산). 이유: 주소가 다른 프로젝트 때문에 바뀌지 않는다. (3) 방문자가 보낸 x-real-ip와 forwarded는 제품에 전달하지 않는다 (alt: 그대로 전달). 이유: 방문자가 자기 주소를 꾸며 낼 수 있다
 - 261225 decided HYPER-6 T432: 프리뷰 개수 제한은 hyper-preview-limit 설정까지 없앤다(대안: 설정을 남기고 기본값만 무제한). 이유: 규칙을 폐기하면 설정에 남은 뜻이 없다. 요청은 5개라고 했지만 실제 규칙은 서버 전체 기본 6개이고 넘으면 가장 오래 쓰지 않은 것을 멈추는 것이었다. 5개로 제한하는 다른 규칙은 찾지 못했다. 전역 설정 파일에 남은 줄은 무시된다.
+- 261225 decided ARCH-32: 호스팅된 제품의 포트를 누가 듣는지 어떻게 확인할까? 선택: 요청마다 ss --cgroup으로 그 포트의 모든 소켓이 공개된 버전의 유닛에서 열렸는지 보고, 아니거나 확인할 수 없으면 502로 답한다. 공개할 때도 같은 확인을 통과해야 한다. ARCH-32를 r37로 고쳤다. 대안: systemctl로 유닛 실행 여부만 보기(재시작 사이에 남이 가져간 포트를 못 거른다), 몇 초 캐시(그동안 다른 프로세스가 열린다). 이유: 끝난 제품의 포트를 가져간 내부 프로그램이 공개되면 안 된다. 제품 프로세스가 유닛 밖(예: 컨테이너 데몬)에서 포트를 열면 공개되지 않는다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -372,6 +374,7 @@ gusta-kind: report
 - 261225 parked HYPER-20: T402 뒤에도 T391 이전 버전의 서버에서 떠나는 이동에는 HYPER-20과 다른 점이 셋 남는다. (1) 서버를 얼린 순간부터 재시작이 끝날 때까지 보낸 메시지는 대기하지 않는다. 연결이 끊기고 글과 사진이 입력란으로 돌아와 소유자가 다시 보내야 한다. 방의 세션이 열리는 중이던 메시지도 같다. (2) 제안 뒤처럼 턴 없이 대기하던 메시지는 이전 서버와 함께 사라진다(그 버전은 보통의 정지에서도 같다). (3) 그때 돌던 프로젝트의 GUSTA 설치·업데이트는 끝나기를 기다리지 않고 끊긴다. 이전 버전의 코드는 바꿀 수 없다. 추천: 이 버전에서 떠나는 이동만 예외로 HYPER-20에 적는다. 대안: 예외 없이 알고만 있기. 얼리기는 실제 systemd에서 실행해 보지 않았으므로 첫 실제 이동에서 확인한다
 
 ## checks
+- review T432 (unit 2): approved by codex/gpt-6.1-terra@high
 
 ## next
 - continue remaining work
