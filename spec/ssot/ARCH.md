@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r29 | Development and verification rules for the GUSTA kit.
+> r30 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -83,6 +83,7 @@ gusta-first: [1, 3, 5]
 - ARCH-14 [o] The Chat coordinator changes settings only when the user asks for it in the conversation.
   - A message naming a key and value, or accepting values the coordinator has just proposed, is the ask. The coordinator writes them through the settings registry and reports the old and new values. ← the owner's command is the consent
   - It writes the project SETTINGS unless the user names all projects. It never changes a setting on its own initiative.
+  - On a server with the two users →=ARCH-18 a project session changes no value for every project. It says that the lobby does →=HYPER-44. ← the second user cannot write the server's settings
   - A read-only coordinator names the access the change needs.
 - ARCH-15 [o] `agents` is a natural-language policy for the tools and models of every session GUSTA starts.
   - The default policy reads: "The session that started the conversation is the orchestrator. It starts suitable subagents from the signed-in tools whenever needed and mainly uses other tools once a tool's usage passes 90%." `agents` is never unset, so no run stops for it. ← the owner writes the policy freely instead of ordering tools
@@ -275,6 +276,7 @@ gusta-first: [1, 3, 5]
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 
 ## chg
+- r30 261224 ARCH-14✎ A project session on a server with two users saved the values for every project in the second user's own file → it refuses and names the lobby.
 - r29 261224 ARCH-31+ A Codex reviewer or scout started in the read-only sandbox → without a sandbox, read-only by its prompt, and the host checks what it left in the checkout.
 - r28 261224 ARCH-13✎ A message could wait while the session stayed open after its answer, while the turn started or closed, or behind another waiting message → it waits only when the tool takes no input, in a Yammy or local command turn, while a proposal is open or past 24,000 characters in one turn.
 - r27 261224 ARCH-5✎ ARCH-26✎ ARCH-27✎ ARCH-28✎ ARCH-30+ Sessions meet in a final check that waits for those begun earlier → each finished task is merged into one integration branch, a session ends at once, the last one checks, repairs and lands. Full check every few tasks → only at the closing. `--solo` → `--now`. Unobserved check: its session held out → landing held, nobody waits.

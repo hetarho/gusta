@@ -27,8 +27,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 29 | 29 | - | 0 |
-| HYPER | 24 | 24 | - | 0 |
+| ARCH | 30 | 30 | - | 0 |
+| HYPER | 27 | 27 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -43,16 +43,9 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T341 | Read and save every GUSTA setting through the server | ARCH HYPER | - | todo |
-| T342 | Open the room's actions from one menu button | HYPER | - | todo |
-| T343 | Show and change GUSTA settings in a room and in the lobby | ARCH HYPER | T341 T342 | todo |
-| T344 | Read a project's inbox and confirm an entry through the server | ARCH HYPER | - | todo |
-| T345 | Show the inbox in a room and settle an entry there | HYPER | T344 T342 | todo |
-| T346 | Hold a room whose project's GUSTA is missing or older | ARCH HYPER | - | todo |
-| T347 | Install or update a project's GUSTA from its room without a model | ARCH HYPER | T346 | todo |
-| T348 | Show the install or update card in a held room | HYPER | T346 T347 | todo |
-| T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
-| T351 | Fix review findings of T340 | ARCH HYPER | - | todo |
+| T363 | Keep the publish settings of a workspace opened in the earlier format | HYPER | - | todo |
+| T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | todo |
+| T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,5 +59,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T351
-- gusta-implement-task T341 T342 T344 T346
+- gusta-implement-task T363

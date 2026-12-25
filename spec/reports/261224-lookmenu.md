@@ -2,13 +2,34 @@
 gusta-kind: report
 ---
 # REPORT 261224-lookmenu
-> mode:autopilot | host:srv2304254 | from:2026-12-24T22:39:32.995Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-24T22:39:32.995Z | to:2026-12-25T01:57:33.223Z | push:-
 
 ## done
 - task T338: completed · claude[default]/sonnet@high (83e8be242e20)
 - task T350: completed · claude[default]/opus@high (1b656c9b3927)
 - task T339: completed · claude[default]/sonnet@high (d295fbafb306)
 - task T340: completed · claude[default]/sonnet@high (ee299bfcaaf1)
+- task T351: completed · claude[default]/opus@high (6bdedaf54bb5)
+- task T341: completed · claude[default]/opus@medium (65bbd3a9bf65)
+- task T352: completed · claude[default]/opus@high (08818b652cfc)
+- task T354: completed · claude[default]/opus@high (9c4a7e93bbe2)
+- task T353: completed · claude[default]/opus@high (b735781a0f0c)
+- task T342: completed · claude[default]/sonnet@high (da0a40f34823)
+- task T355: completed · claude[default]/opus@high (85c0918c544a)
+- task T343: completed · claude[default]/sonnet@high (a82276de0ad3)
+- task T344: completed · claude[default]/opus@medium (d769be60666d)
+- task T356: completed · claude[default]/opus@high (9b0ba0b9cd9a)
+- task T357: completed · claude[default]/opus@high (fb8126315ad7)
+- task T345: completed · claude[default]/sonnet@high (23c3107e863d)
+- task T358: completed · claude[default]/opus@high (212abeb363c2)
+- task T359: completed · claude[default]/opus@high (aa1d60041ff6)
+- task T346: completed · claude[default]/opus@high (c384755b2c71)
+- task T360: completed · claude[default]/opus@high (76669dcec1c8)
+- task T361: completed · claude[default]/opus@high (a758ebe62a21)
+- task T347: completed · claude[default]/opus@high (05c6d75dedeb)
+- task T348: completed · claude[default]/sonnet@high (5a0b211b9510)
+- task T362: completed · claude[default]/opus@high (f4f4b263d4a3)
+- task T349: completed · codex/gpt-6.1-terra@medium (5a7c8fd3faa7)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -275,6 +296,17 @@ gusta-kind: report
 - 261224 decided HYPER-15: T339: 지금 사이트 CSS에는 벽지별 --base만 있고 벽 색이 없다. 테마의 panel·raised를 어떻게 정하나 → 벽지 사진의 벽 색에서 테마마다 도출하고 글자·금색·선은 사이트 공통값을 썼다. 페이지 바탕이 거의 검정이라 휴대폰에서 네 테마가 충분히 달라 보이는지 확인해 달라 (alt: 사진 개편 전 사이트의 --wall 색을 그대로 쓴다)
 - 261224 decided HYPER-16: T339: 완료기준에 필요한 파일이 touches에 없었다(App·첫 화면 전 적용 스크립트·manifest·빈 상태 화면·화면 카탈로그 기본값·외부 세션 spec). 태스크 touches에 더해 고쳤다. 카탈로그에는 소유자가 바꿀 수 있는 제목 서체 토큰 font-display도 더했다 (alt: 태스크를 쪼개 따로 처리)
 - 261224 decided HYPER-15: T340: 어떤 벽지 사진을 어디에 두나 → 항아리 전시실은 페어링·외부 페이지, 빛 받는 벽 띠는 로비 상단, 빈 액자는 빈 방 목록·빈 대화. 글자는 사진 위에 올리지 않았고, 화면 높이가 32rem 미만이거나 키보드가 열리면 사진을 접는다. 휴대폰에서 모양을 확인해 달라 (alt: 로비 제목을 사진 위에 얹고 scrim)
+- 261224 decided HYPER-15: 질문: 페어링·외부 접속 화면이 인증 전에 선택한 테마를 보여줄까? 선택: 사설망의 페어링 화면은 서버가 테마 이름만 알려 보여주고, 공개된 외부 화면은 세션이 없으면 항상 walnut이다. 대안: 외부 화면에도 테마 이름 공개, 또는 두 화면 모두 walnut. 이유: 외부 화면은 세션 전에 서버 정보를 보이지 않는다는 HYPER-31을 그대로 지킨다.
+- 261224 decided HYPER-44 ARCH-18: 모든 프로젝트의 값을 어디에 저장하나? → 서버(서비스 사용자)와 프로젝트 사용자의 전역 설정 파일 둘 다에 쓰고, 화면은 서버 파일을 읽는다. hyper-* 키는 서버 파일에만 쓰고 프로젝트 방에서는 바꾸지 못한다(로비에서만). 대안: 서버 파일에만 저장. 이유: 프로젝트 세션은 프로젝트 사용자의 전역 파일을 물려받아, 서버 파일에만 쓰면 프로젝트 세션에 적용되지 않는다
+- 261224 decided HYPER-44: 웹 설정에서 외부 호스트 이름과 미리보기 기준 이름은 끄기만 가능(연결을 즉시 종료), 이름 지정은 연결 화면에서. 대안: 이름도 저장하고 재시작 때 적용. 이유: 저장값과 실제 접근 상태가 어긋나지 않게
+- 261224 decided ARCH-14: 두 사용자 서버의 프로젝트 방 대화는 모든 프로젝트 설정(agents 정책 포함)을 저장하지 않고 로비로 안내. 대안: 프로젝트 사용자 파일에 계속 저장. 이유: 서버 값과 갈라지고 프로젝트 세션이 서버 설정을 바꾸면 안 됨
+- 261225 decided HYPER-44: T343: 로비 Settings의 agents·Yammy 범위 행은 어디서 시트를 열까? → 로비 대화로 옮겨 그 위에 연다. 다시 실행할 요청은 없다 (대안: 설정 화면 위에 연다). 이유: ARCH-9의 시트는 Chat 시트이고, 바꾼 정책을 조정자에게 보내는 메시지와 해석 답이 그 대화에 보인다
+- 261225 decided T345: T345 touches에 없는 파일을 고쳐야 하나? → hyper/src/App.tsx(메뉴에 inbox 동작·입력창 연결)와 menu.spec.tsx(미구현 안내 검사 교체)를 touches에 추가 (alt: store를 우회 연결해 touches 유지). 이유: 완료기준에 필요하고 단일 세션이라 겹치는 작업이 없다
+- 261225 decided HYPER-46: T346: 방을 멈추는 기준은 프로젝트 폴더의 잠금 파일 버전 하나로 정했다. 그래서 (1) 잠금 파일이 깨져 버전을 못 읽으면 상태를 모름(null)으로 두고 멈추지 않는다 (대안: missing으로 보고 멈춤). 이유: 멈추면 소유자가 대화로 그 파일을 고칠 수 없다. (2) 프로젝트는 최신인데 그 대화의 도구용 스킬이나 작업 공간의 스킬이 없으면 대화는 GUSTA 없이 일하고 안내 한 줄로 gusta install 실행을 권한다 (대안: 거절, 지금까지처럼 조용히 설치). 이유: 최신인 프로젝트는 멈추지 않고 서버가 조용히 설치하지 않는다는 완료기준
+- 261225 decided HYPER-46 T360: T360: T346 때 정한 (2)를 바꿨다. 프로젝트는 최신인데 대화가 실제로 일하는 폴더에 그 도구용 GUSTA가 없거나 서버보다 오래되면 이제 메시지를 이유와 함께 돌려보낸다(이전: GUSTA 없이 일하고 안내만 함). 작업이 모두 반영된 작업 공간은 land 브랜치 최신 커밋으로 먼저 옮긴다(fast-forward만). 대안: 서버가 작업 공간에 자동 설치. 이유: 서버가 조용히 설치하지 않는다는 완료기준을 지키고, 반영 안 된 작업은 건드리지 않기 위해서다. 영향: 프로젝트를 업데이트한 뒤 반영 안 된 작업이 있는 대화는 land 브랜치를 병합해야 이어 갈 수 있다
+- 261225 decided HYPER-46: 보류되거나 오래된 GUSTA 폴더의 대기 메시지를 어떻게 할까? 선택: 턴을 시작하지 않고 이유와 함께 대화에 남긴다(도구 변경 때와 같은 방식). 대안: 업데이트될 때까지 계속 대기시킨다. 이유: 대기 메시지는 서버 메모리에만 있어 재시작하면 사라진다. 진행 중인 턴에 보내는 메시지는 폴더 검사로 막지 않는다.
+- 261225 decided HYPER-46 T347: T347: 방에서 GUSTA를 설치·업데이트할 때의 세부를 정했다. (1) push가 켜져 있어도 폴더의 브랜치와 원격이 다른 커밋에서도 다르면 GUSTA 커밋을 로컬에만 두고 다음 반영 때 함께 올린다(대안: 다른 커밋까지 push, 또는 거절해 방을 계속 멈춤). 이유: GUSTA 파일만 공개한다는 규칙을 지키고, 원격보다 뒤처진 방이 풀리지 않는 일을 막는다. (2) push가 실패하면 로컬 커밋과 파일을 되돌리고 방을 멈춘 채로 둔다(대안: 커밋은 남기고 알림만). (3) 설치만 되고 커밋된 적 없는 GUSTA 파일은 설치된 내용 그대로면 소유자의 변경으로 보지 않고 함께 커밋한다(대안: 커밋하지 않은 변경으로 보고 거절). 이유: 서버가 프로젝트를 추가할 때 커밋 없이 설치하므로 거절하면 다음 서버 업데이트 뒤 방에서 풀 방법이 없다
+- 261225 decided T348: T348: 보류된 방에서 입력 상자를 카드로 바꾸면 진행 중인 턴의 중지 버튼도 사라진다. 어떻게 할까? 선택: 턴이 도는 동안에만 카드 아래에 중지 버튼을 따로 둔다. 대안: 입력 상자를 턴이 끝날 때까지 남긴다. 이유: HYPER-46은 입력 상자 자리에 카드를 두고, 작업을 멈추는 길은 남아야 한다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -305,12 +337,49 @@ gusta-kind: report
 - 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
 - 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
+- 261224 parked T341: T341: review findings remain after 2 fix rounds (P1 src/settings.mjs:330, P1 src/settings.mjs:529); decide how to proceed
+- 261225 parked T346: T346: review findings remain after 2 fix rounds (P2 src/hyper-rooms.mjs:719); decide how to proceed
 
 ## checks
 - review T338 (unit 1): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T350
 - review T350 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T339 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T340 (unit 4): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T351
+- review T351 (unit 5): approved by codex/gpt-6.1-terra@ultra, 1 findings
+- phase gate 1 4f51fe94: pass (-)
+- review T341 (unit 6): changes_requested by codex/gpt-6.1-terra@max, 6 findings → T352
+- review T352 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T353
+- phase gate 2 8e69716d: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-5ef4a4d4-761b-4dd7-a2cb-2e23b32e0bae.log)
+- review T354 (unit 8): approved by codex/gpt-6.1-terra@ultra
+- review T353 (unit 9): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → parked
+- review T342 (unit 10): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T355
+- review T355 (unit 11): approved by codex/gpt-6.1-terra@ultra
+- phase gate 3 83557c50: pass (-)
+- review T343 (unit 12): approved by codex/gpt-6.1-terra@high
+- review T344 (unit 13): changes_requested by codex/gpt-6.1-terra@max, 4 findings → T356
+- phase gate 4 3346ae02: pass (-)
+- review T356 (unit 14): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T357
+- review T357 (unit 15): approved by codex/gpt-6.1-terra@ultra
+- review T345 (unit 16): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T358
+- phase gate 5 a1f36cf2: pass (-)
+- review T358 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T359
+- review T359 (unit 18): approved by codex/gpt-6.1-terra@ultra
+- review T346 (unit 19): changes_requested by codex/gpt-6.1-terra@ultra, 6 findings → T360
+- phase gate 6 54ba2254: pass (-)
+- review T360 (unit 20): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T361
+- review T361 (unit 21): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T347 (unit 22): approved by codex/gpt-6.1-terra@ultra
+- review T348 (unit 23): approved by codex/gpt-6.1-terra@high
+- phase gate 7 3942036f: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-78ce4801-953f-43c9-97d6-e8bb085655d2.log)
+- review T362 (unit 24): approved by codex/gpt-6.1-terra@ultra
+- review T349 (unit 25): approved by claude[default]/haiku@max, 4 findings
+- phase gate 8 2bfa46a0: cancelled (-)
+- shared integration: land-checkout-dirty (e2e761854febc0e6af3f44c190e224f5971bcab5); full verification is not repeated automatically.
+- time: 3h23m — implementation 2h33m/25 (model 2h26m, task checks 7m), gate 0m, CI 0m, host 50m, phase gates 55m/8 (beside units); slowest T360 17m; input 47.0M tokens, cache read 94%
+- task checks: 35 runs, 7m
 
 ## next
-- continue remaining work
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- landing waits: land-checkout-dirty (gate 51b25895-674a-473c-b2af-980b5c9a5cba)
+- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at e2e761854febc0e6af3f44c190e224f5971bcab5

@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r24 | One always-on server commands every project and administers itself from the owner's phone.
+> r27 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -412,9 +412,11 @@ gusta-first: [1, 2, 5]
   - A key with a fixed set of values is a group of buttons with the current one filled. An on or off key is a switch. Any other key is a field with a Save button.
   - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=HYPER-35.
   - A project row that has no value of its own shows the value for every project and says so. A row with its own value has a way back to the value for every project.
-  - Before a change that lets sessions do more without asking, or that publishes outside the server, the sheet names what changes and waits for the owner's yes: the permission mode, push, landing and deploy keys.
+  - Before a change that lets sessions do more without asking, or that publishes outside the server, the sheet names what changes and waits for the owner's yes: the permission mode, push, landing and deploy keys, and the key that publishes the coordination record.
+  - The external host name and the preview base can only be turned off there, which ends the connection at once. A name is connected where its DNS record and channel are made →=ARCH-21 →=ARCH-22. ← a name saved alone would show a state the server is not in
   - The `agents` policy and the Yammy scope open their existing sheet →=ARCH-9 from their row.
   - A changed setting holds from the next session on. A turn or a run that works is not touched.
+  - A new session and a new workspace →=HYPER-41 start with the settings saved in the project's folder, committed or not. A project session gets the values for every project from the server. ← what the sheet shows is what runs
   - Reading and saving call no model →~HYPER-4.
   - Only a trusted device reads or changes settings. An external session never does →=HYPER-32.
 - HYPER-45 [o] The owner reads a project's inbox in its room and settles an entry there.
@@ -432,6 +434,10 @@ gusta-first: [1, 2, 5]
   - A held room opens as always: its conversations, Previews and Progress are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
   - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=HYPER-35.
   - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
+  - A room that is not held still takes a message only when the folder of its conversation →=HYPER-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
+  - A workspace that lacks it first moves on to the latest commit of the land branch, when all its own work has landed and no run works in it. Otherwise it stays unchanged, and the message is refused with what to commit or merge. An external session reads only that the folder is not ready →=HYPER-32.
+  - Both checks, of the project and of the conversation's folder, are made anew each time a turn or an approved proposal is about to begin, also in a session that passed them before. A message into a turn that works is not held up by the folder. ← a turn can switch the branch or the files of its folder
+  - A message that waited for the end of a turn is checked then, before the next turn begins with it. When refused it starts nothing and stays in the conversation with the reason.
   - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, and the card shows that it runs and then what changed. On success the input box returns.
   - It changes only GUSTA's own files in the project, commits them alone on the branch the folder is on, and publishes them only as the project's push setting says. It deletes nothing the owner wrote.
   - When one of those files has an uncommitted change, nothing is touched and the card says which file. A failure leaves the room held, shows the reason and keeps the button.
@@ -485,6 +491,9 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r27 261225 HYPER-46✎ The conversation's folder checked once per session → before every turn and approved proposal. A waiting message began the next turn unchecked → checked first, and kept with the reason when refused.
+- r26 261225 HYPER-46✎ GUSTA checked in the project's folder only → in the folder of the conversation too, where a landed workspace follows the land branch and another one refuses the message.
+- r25 261224 HYPER-44✎ A new workspace took only committed settings → the saved ones. Values for every project read from the second user's own file → from the server. The external host name and the preview base as fields → turned off only. A yes for the coordination record: unstated → needed.
 - r24 261224 HYPER-15✎ Entry pages in the chosen theme → the pairing page in the chosen theme before pairing too, the external page in walnut whenever no session is active.
 - r23 261224 HYPER-15✎ HYPER-32✎ HYPER-37✎ HYPER-43+ HYPER-44+ HYPER-45+ HYPER-46+ One look after the site's default theme → four themes after its wallpapers, with its serif for large titles and its photographs outside conversations. Added: room menu, GUSTA settings, inbox, room held until the project's GUSTA is current
 - r22 261224 HYPER-3✎ HYPER-10✎ HYPER-32✎ HYPER-38✎ HYPER-42+ Only a model of the running tool chosen → the tool too, at any time, continued from the saved history and never left for another tool by itself. The room's Report view → Progress: what waits for the owner, the running sessions, tasks, landing and the reports as short rows. External scope: reports → progress and reports.
