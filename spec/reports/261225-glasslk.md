@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-glasslk
-> mode:autopilot | host:srv2304254 | from:2026-12-25T21:44:38.980Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T21:44:38.980Z | to:2026-12-25T22:22:46.174Z | push:-
 
 ## done
 - fix -: completed · claude[default]/opus@high (c01659f38aed)
@@ -408,6 +408,10 @@ gusta-kind: report
 - review T445 (unit 5): approved by codex/gpt-6.1-terra@high
 - review T446 (unit 6): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T449
 - review T449 (unit 7): approved by codex/gpt-6.1-terra@ultra
+- time: 38m — implementation 14m/7 (model 13m, task checks 1m), planning 6m/1 (model 6m, task checks 0m), gate 0m, CI 0m, host 18m; slowest T444 T445 T446 6m; input 10.3M tokens, cache read 92%
+- task checks: 8 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-glasslk-8e2bfc37 at f04b79d621641b498949e4111f7f10708e6ea503
