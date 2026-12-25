@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| restfin | srv2304254 | autopilot | 2026-12-25T14:34Z | 2026-12-25T14:59Z | T404 | gusta-session-start-restfin-6f6bfba4 | 596670281b43 | 841c992a1c743b33a62bbd5a |
+| restfin | srv2304254 | autopilot | 2026-12-25T14:34Z | 2026-12-25T15:01Z | - | gusta-session-start-restfin-6f6bfba4 | a89e3369439d | 841c992a1c743b33a62bbd5a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -472,8 +472,10 @@ gusta-kind: sessions
 | T395 | restfin | gusta-session-start-restfin-6f6bfba4 | 77ea4c1584f1 | 2026-12-25T13:22Z |
 | T396 | restfin | gusta-session-start-restfin-6f6bfba4 | 98f803f7f484 | 2026-12-25T13:28Z |
 | T402 | restfin | gusta-session-start-restfin-6f6bfba4 | d2266ac675e1 | 2026-12-25T14:48Z |
+| T404 | restfin | gusta-session-start-restfin-6f6bfba4 | a89e3369439d | 2026-12-25T15:01Z |
 
 ## log
+- 261225 T404 done
 - 261225 T402 done
 - 261225 gusta-create-task T402 T403 (HYPER-20 kept as is, two findings of the last T391 review)
 - 261225 gusta-create-task HYPER start (review of T401)
@@ -493,4 +495,3 @@ gusta-kind: sessions
 - 261225 T397 done
 - 261225 gusta-create-task ARCH r33: T397 T398 (cause reproduced: preferencePrompt in the server process)
 - 261225 release 0.25.12: version, changelog and lock
-- 261225 T383 review P1 fixed by T389 and T393, approved by the reviewer (owner 261225: fix every remaining finding)
