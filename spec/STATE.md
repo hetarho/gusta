@@ -47,7 +47,6 @@ gusta-registered: true
 | T382 | The web client shows the kept text of an ended turn | HYPER | T381 | todo |
 | T383 | A turn's answer is saved in parts, one after the messages it followed | ARCH HYPER | T381 | todo |
 | T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
-| T385 | Fix review findings of T381 | ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +60,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T385
 - gusta-implement-task T382 T383
 - gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
