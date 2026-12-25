@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T21:52Z | T447 | gusta-session-start-live-b7fb8955 | 4ccfef443642 | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T21:53Z | - | gusta-session-start-live-b7fb8955 | 4ccfef443642 | a41820ed606a6d44b5cd8511 |
 | glasslk | srv2304254 | autopilot | 2026-12-25T21:44Z | 2026-12-25T21:52Z | - | gusta-session-start-glasslk-8e2bfc37 | 8163a87120e6 | e90df757b85de2ffb0fceb06 |
 
 ## inbox
@@ -544,8 +544,10 @@ gusta-kind: sessions
 | T422 | live | gusta-session-start-live-b7fb8955 | 6f46fd6b4ff3 | 2026-12-25T21:39Z |
 | T424 | live | gusta-session-start-live-b7fb8955 | 9e957c2a21f7 | 2026-12-25T21:43Z |
 | T444 | glasslk | gusta-session-start-glasslk-8e2bfc37 | 8163a87120e6 | 2026-12-25T21:52Z |
+| T447 | live | gusta-session-start-live-b7fb8955 | 4ccfef443642 | 2026-12-25T21:53Z |
 
 ## log
+- 261225 T447 done
 - 261225 T444 done
 - 261225 gusta-create-task HYPER r41: T444 T445 T446
 - 261225 ideation chat-plain-ui converted
@@ -565,4 +567,3 @@ gusta-kind: sessions
 - 261225 T438 done
 - 261225 T437 done
 - 261225 T421 done
-- 261225 T420 done
