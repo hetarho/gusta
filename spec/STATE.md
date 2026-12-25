@@ -47,6 +47,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T406 | Progress shows four counts, one part at a time and chips for kinds | HYPER ARCH | T405 | todo |
 | T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | todo |
+| T409 | Fix review findings of T405 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,4 +61,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T409
 - gusta-implement-task T406
