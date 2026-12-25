@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r38 | One always-on server commands every project and administers itself from the owner's phone.
+> r39 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -235,7 +235,7 @@ gusta-first: [1, 2, 5]
   - Every paired device →=HYPER-5 may start one, as in the lobby. No other right is added.
 - HYPER-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
   - The button has a line of its own in the room's Chat view →~HYPER-10. It is filled in the accent colour and carries a mark and the name "Yammy" with a verb. One line of small text beside it says what a run does. ← a button in the header was hard to find on a phone
-  - While a run works the run band stands in the line's place. While the phone's keyboard is open the line folds away →~HYPER-23. ← the conversation needs that height
+  - While a run works the run band stands in the line's place. Otherwise the line is always in sight, also while the text field has the focus or the phone's keyboard is open →~HYPER-23. ← a line that returns only after a press elsewhere looks lost
   - Pressing it opens a sheet of the web client with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four. The run's deadline is that many hours after its start →=ARCH-13.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
@@ -383,8 +383,9 @@ gusta-first: [1, 2, 5]
   - An external session neither sees the control nor changes the choice, and the server refuses its request →=HYPER-32.
 - HYPER-39 [o] The lobby and each room hold several conversations at once, and the open ones are tabs.
   - Every conversation runs by itself. While one answers or works, the owner starts another, sends into another and reads another. No number of conversations that work at once is refused.
-  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It folds away while the phone's keyboard is open, as the Yammy line does →~HYPER-28.
+  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It is always in sight, also right after a new conversation is started and while the text field has the focus or the phone's keyboard is open, as the Yammy line is →~HYPER-28.
   - A tab carries the title of its conversation and its state: works, needs an answer, stopped or has an unread result. The states differ in colour and shape together, never in colour alone, and each has a text for a screen reader.
+  - The mark of a working conversation turns without a pause for as long as the conversation works. With reduced motion →~HYPER-10 it stands still. It is a state and not part of the staging →~HYPER-15. ← a mark that stands still reads as stuck
   - The title is the start of the first message, made without a model call →~HYPER-4. An empty conversation is called new conversation.
   - Tabs stand in the order they were opened, the newest last. The shown one is emphasised and scrolled into view.
   - Changing the tab stops nothing and sends nothing. The draft, its photos and the reading place stay with their conversation.
@@ -589,6 +590,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r39 261225 HYPER-28✎ HYPER-39✎ The tab line and the Yammy line fold away while the phone's keyboard is open → always in sight. The mark of a working conversation: whether it keeps moving unstated → turns for as long as it works, still with reduced motion.
 - r38 261225 HYPER-48✎ A publish asked in the room: undecided → a publish card the owner presses on a trusted device. The coordinator never publishes by itself. A preview base or external host name over a saved product name is refused.
 - r37 261225 HYPER-48+ HYPER-10✎ HYPER-7✎ A room hosts the project's product in a fourth view, Live: published by the owner, under host names of the owner's, with environment values kept on the server. Three room views → four. Removing a project closes its product too.
 - r36 261225 HYPER-6✎ A preview open until its branch or comparison is closed or the owner closes it → closed by itself when the comparison's choice is recorded or dropped or the branch landed or is gone, with the room told, the unchosen variants removed and the same check at every start.
