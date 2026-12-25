@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - planning T432 T433: completed · claude[default]/opus@high (5cd49a84cdbd)
 - task T432: completed · claude[default]/sonnet@high (9e184ccee668)
+- task T433: completed · claude[default]/sonnet@medium (43475b9d1c38)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -333,6 +334,7 @@ gusta-kind: report
 - 261225 decided T414 ARCH-32 HYPER-48: T414 라우팅에서 정한 것 셋. (1) 호스트 조회와 addresses가 T412·T413에 없어 src/hyper-live.mjs와 그 테스트를 touches에 더했다 (alt: 별도 태스크로 분리). 이유: 이것 없이는 방문자가 제품에 닿지 못한다. (2) 이름이 같은 꼴로 줄어드는 두 프로젝트는 먼저 게시한 쪽이 live--이름을 갖고 다음은 -2가 붙으며, 첫 게시 때 기록에 남겨 바뀌지 않는다 (alt: 매번 이름으로 계산). 이유: 주소가 다른 프로젝트 때문에 바뀌지 않는다. (3) 방문자가 보낸 x-real-ip와 forwarded는 제품에 전달하지 않는다 (alt: 그대로 전달). 이유: 방문자가 자기 주소를 꾸며 낼 수 있다
 - 261225 decided HYPER-6 T432: 프리뷰 개수 제한은 hyper-preview-limit 설정까지 없앤다(대안: 설정을 남기고 기본값만 무제한). 이유: 규칙을 폐기하면 설정에 남은 뜻이 없다. 요청은 5개라고 했지만 실제 규칙은 서버 전체 기본 6개이고 넘으면 가장 오래 쓰지 않은 것을 멈추는 것이었다. 5개로 제한하는 다른 규칙은 찾지 못했다. 전역 설정 파일에 남은 줄은 무시된다.
 - 261225 decided ARCH-32: 호스팅된 제품의 포트를 누가 듣는지 어떻게 확인할까? 선택: 요청마다 ss --cgroup으로 그 포트의 모든 소켓이 공개된 버전의 유닛에서 열렸는지 보고, 아니거나 확인할 수 없으면 502로 답한다. 공개할 때도 같은 확인을 통과해야 한다. ARCH-32를 r37로 고쳤다. 대안: systemctl로 유닛 실행 여부만 보기(재시작 사이에 남이 가져간 포트를 못 거른다), 몇 초 캐시(그동안 다른 프로세스가 열린다). 이유: 끝난 제품의 포트를 가져간 내부 프로그램이 공개되면 안 된다. 제품 프로세스가 유닛 밖(예: 컨테이너 데몬)에서 포트를 열면 공개되지 않는다
+- 261225 decided ARCH-32: T434 ss가 없는 서버를 시작하게 둘까? 선택: 시작은 허용하고 doctor의 port-owner 항목과 첫 실행 설치로 안내한다. 대안: 서버 시작을 막는다. 이유: 제품 호스팅에만 필요하고, 막으면 이미 쓰던 서버가 업그레이드 뒤 멈춘다. ARCH r38에 연결 자체를 확인한 뒤 요청을 보내는 규칙과 함께 적었다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -375,6 +377,7 @@ gusta-kind: report
 
 ## checks
 - review T432 (unit 2): approved by codex/gpt-6.1-terra@high
+- review T433 (unit 3): approved by codex/gpt-6-luna@max
 
 ## next
 - continue remaining work
