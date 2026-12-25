@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-chatread
-> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:2026-12-25T07:02:06.639Z | push:-
 
 ## done
 - task T368: completed · claude[default]/sonnet@high (0bb50329e8cf)
@@ -354,6 +354,10 @@ gusta-kind: report
 - review T371 (unit 11): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T379
 - review T379 (unit 12): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T380
 - review T380 (unit 13): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- time: 1h27m — implementation 1h08m/13 (model 1h07m, task checks 1m), gate 0m, CI 0m, host 19m; slowest T369 18m; input 21.0M tokens, cache read 93%
+- task checks: 14 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-chatread-0ff4a635 at 73b0b480a76320cbfc67c65d4323bcc2ae757970
