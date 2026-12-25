@@ -111,6 +111,12 @@ const unmarked = (messages: Message[], unread: 'keep' | 'drop') => messages
   .filter(({ passed }) => unread === 'keep' || !passed || passed.read)
   .map(({ passed, ...message }) => message);
 
+// Without kept text the mark goes on the owner's last message of the turn, as the server tells it when read again.
+function endedWithoutText(messages: Message[], ended: Message['ended']): Message[] {
+  const last = messages.findLastIndex(({ who }) => who === 'user');
+  return messages.map((message, index) => index === last ? { ...message, ended } : message);
+}
+
 export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0): Conversation {
   if (state.turn) state = { ...state, turn: { ...state.turn, updated: Math.max(at, state.turn.updated) } };
   switch (frame.type) {
@@ -160,16 +166,18 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       const finished = (state.finished ?? 0) + 1;
       const choices = frame.choices?.length ? frame.choices : undefined;
       const shown = Boolean(frame.text.trim() || choices) && !frame.error;
+      // The unread ones were returned before this frame.
+      let messages = unmarked(state.messages, 'keep');
       // In place of the streamed text, which leaves with `partial`.
-      const kept: Message[] = frame.error && frame.written ? [{ who: 'assistant', text: frame.written, ended: endOf(frame) }] : [];
+      if (frame.error && frame.written) messages.push({ who: 'assistant', text: frame.written, ended: endOf(frame) });
+      // A page read from the server tells the end of its last turn once more: that turn is not active here.
+      else if (frame.error && state.active) messages = endedWithoutText(messages, endOf(frame));
+      if (shown) messages.push({ who: 'assistant', text: frame.text, choices });
       // What voice mode reads: the options follow the text as a list.
       const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
-        // The unread ones were returned before this frame.
-        messages: [...unmarked(state.messages, 'keep'), ...kept,
-          ...shown ? [{ who: 'assistant', text: frame.text, choices }] : []],
-        returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
+        messages, returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
         finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }
     case 'questions':

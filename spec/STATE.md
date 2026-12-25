@@ -46,7 +46,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T383 | A turn's answer is saved in parts, one after the messages it followed | ARCH HYPER | T381 | todo |
 | T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
-| T386 | Fix review findings of T382 | ARCH | - | todo |
+| T386 | Fix review findings of T382 | ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

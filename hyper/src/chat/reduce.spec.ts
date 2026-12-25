@@ -130,10 +130,34 @@ it.each([
   expect(told(shown([{ type: 'start', text: 'Next' }], after))).toEqual([...told(after), 'user: Next']);
 });
 
-it('adds no message for a turn that ended without kept text', () => {
-  const after = shown([...streaming, { type: 'answer', error: true, text: 'Request stopped.', stopped: true }]);
-  expect(told(after)).toEqual(['user: Request']);
-  expect(after).toMatchObject({ partial: '', error: 'Request stopped.' });
+it.each([
+  ['stopped', { text: 'Request stopped.', stopped: true }],
+  ['failed', { text: 'The tool failed' }],
+  ['cut', { text: 'This turn was cut', cut: true }],
+] as const)('marks the message of the owner when its turn %s without kept text, also through the next turn', (ended, end) => {
+  const answered: ChatFrame[] = [{ type: 'start', text: 'Earlier' }, { type: 'answer', text: 'Done' }];
+  const after = shown([...answered, ...streaming, { type: 'answer', error: true, ...end }]);
+  expect(told(after)).toEqual(['user: Earlier', 'assistant: Done', `user: Request [${ended}]`]);
+  expect(after).toMatchObject({ partial: '', error: end.text });
+  const next = shown([{ type: 'start', text: 'Next' }], after);
+  expect(next.error).toBeUndefined();
+  expect(told(next)).toEqual([...told(after), 'user: Next']);
+});
+
+it('marks the last message the ended turn had read, not one it gave back', () => {
+  const after = shown([
+    { type: 'start', text: 'Request' },
+    { type: 'passed', id: 'a', text: 'Read' }, { type: 'passed', id: 'a', read: true },
+    { type: 'notice', text: 'Note' },
+    { type: 'passed', id: 'b', text: 'Unread' }, { type: 'passed', id: 'b', returned: true },
+    { type: 'answer', error: true, text: 'Request stopped.' },
+  ]);
+  expect(told(after)).toEqual(['user: Request', 'user: Read [stopped]', 'assistant: Note']);
+});
+
+it('marks no message for a failure told outside a turn', () => {
+  const before = shown([{ type: 'start', text: 'Request' }, { type: 'answer', text: 'Done' }]);
+  expect(told(shown([{ type: 'answer', error: true, text: 'The tool failed' }], before))).toEqual(told(before));
 });
 
 it('knows the texts the server ends a stopped turn with', () => {
