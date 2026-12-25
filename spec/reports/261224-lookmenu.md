@@ -27,6 +27,7 @@ gusta-kind: report
 - task T360: completed · claude[default]/opus@high (76669dcec1c8)
 - task T361: completed · claude[default]/opus@high (a758ebe62a21)
 - task T347: completed · claude[default]/opus@high (05c6d75dedeb)
+- task T348: completed · claude[default]/sonnet@high (5a0b211b9510)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -303,6 +304,7 @@ gusta-kind: report
 - 261225 decided HYPER-46 T360: T360: T346 때 정한 (2)를 바꿨다. 프로젝트는 최신인데 대화가 실제로 일하는 폴더에 그 도구용 GUSTA가 없거나 서버보다 오래되면 이제 메시지를 이유와 함께 돌려보낸다(이전: GUSTA 없이 일하고 안내만 함). 작업이 모두 반영된 작업 공간은 land 브랜치 최신 커밋으로 먼저 옮긴다(fast-forward만). 대안: 서버가 작업 공간에 자동 설치. 이유: 서버가 조용히 설치하지 않는다는 완료기준을 지키고, 반영 안 된 작업은 건드리지 않기 위해서다. 영향: 프로젝트를 업데이트한 뒤 반영 안 된 작업이 있는 대화는 land 브랜치를 병합해야 이어 갈 수 있다
 - 261225 decided HYPER-46: 보류되거나 오래된 GUSTA 폴더의 대기 메시지를 어떻게 할까? 선택: 턴을 시작하지 않고 이유와 함께 대화에 남긴다(도구 변경 때와 같은 방식). 대안: 업데이트될 때까지 계속 대기시킨다. 이유: 대기 메시지는 서버 메모리에만 있어 재시작하면 사라진다. 진행 중인 턴에 보내는 메시지는 폴더 검사로 막지 않는다.
 - 261225 decided HYPER-46 T347: T347: 방에서 GUSTA를 설치·업데이트할 때의 세부를 정했다. (1) push가 켜져 있어도 폴더의 브랜치와 원격이 다른 커밋에서도 다르면 GUSTA 커밋을 로컬에만 두고 다음 반영 때 함께 올린다(대안: 다른 커밋까지 push, 또는 거절해 방을 계속 멈춤). 이유: GUSTA 파일만 공개한다는 규칙을 지키고, 원격보다 뒤처진 방이 풀리지 않는 일을 막는다. (2) push가 실패하면 로컬 커밋과 파일을 되돌리고 방을 멈춘 채로 둔다(대안: 커밋은 남기고 알림만). (3) 설치만 되고 커밋된 적 없는 GUSTA 파일은 설치된 내용 그대로면 소유자의 변경으로 보지 않고 함께 커밋한다(대안: 커밋하지 않은 변경으로 보고 거절). 이유: 서버가 프로젝트를 추가할 때 커밋 없이 설치하므로 거절하면 다음 서버 업데이트 뒤 방에서 풀 방법이 없다
+- 261225 decided T348: T348: 보류된 방에서 입력 상자를 카드로 바꾸면 진행 중인 턴의 중지 버튼도 사라진다. 어떻게 할까? 선택: 턴이 도는 동안에만 카드 아래에 중지 버튼을 따로 둔다. 대안: 입력 상자를 턴이 끝날 때까지 남긴다. 이유: HYPER-46은 입력 상자 자리에 카드를 두고, 작업을 멈추는 길은 남아야 한다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -365,6 +367,7 @@ gusta-kind: report
 - review T360 (unit 20): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T361
 - review T361 (unit 21): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T347 (unit 22): approved by codex/gpt-6.1-terra@ultra
+- review T348 (unit 23): approved by codex/gpt-6.1-terra@high
 
 ## next
 - continue remaining work
