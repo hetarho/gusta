@@ -748,6 +748,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "df33fc0b334b6b46716665fdf47b54eb758f8c70"
+    },
+    "f5dad6601db08e87a6510537": {
+      "id": "f5dad6601db08e87a6510537",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "runperm",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-runperm-75e4b877",
+      "head": "df33fc0b334b6b46716665fdf47b54eb758f8c70",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-25T11:16:34.363Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
