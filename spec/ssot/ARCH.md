@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r31 | Development and verification rules for the GUSTA kit.
+> r32 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -68,7 +68,10 @@ gusta-first: [1, 3, 5]
   - A message sent while the coordinator's turn works is passed at once to the working session when its tool takes input during a turn. The session reads it after the tool calls it is in, or right after the answer it is writing, and the turn goes on with it. ← the owner corrects work before it is finished
     - Claude takes input during a turn (measured 261224 with Claude Code 2.1.357). Codex and Antigravity (agy) count as tools that do not, until a measurement shows otherwise.
     - The conversation shows a passed message at once with a mark that it was passed on, and changes the mark when the tool reports that the session read it. It cannot be withdrawn.
-    - The turn's messages are saved together in the order sent, with everything the session answered to them.
+    - Each message of a turn is followed by what the session answered after reading it, while the turn works and in the saved conversation. Messages the session read together share one answer. ← the owner finds the answer under the question
+      - The answer to one message is never joined to the answer to another.
+      - A message the session has not read yet stays below the answer being written.
+      - A turn with one message is shown and saved as before. A turn saved by an earlier version keeps its messages and its one answer.
     - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
   - A message waits only when it cannot be passed: the message carries photos, the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
     - A message with photos is never refused because a turn works. It waits with its photos and is delivered with them. Withdrawing it returns the text and the photos to the input box. ← the owner sends a screenshot without watching for the end of the turn
@@ -280,6 +283,7 @@ gusta-first: [1, 3, 5]
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 
 ## chg
+- r32 261225 ARCH-13✎ A turn's messages saved together with one joined answer → each message followed by what the session answered after reading it, live and saved.
 - r31 261225 ARCH-11✎ ARCH-13✎ A table shown as its written text → drawn as a table, scrolled sideways when wider than the conversation. A message with photos refused while a turn works → waits with its photos.
 - r30 261224 ARCH-14✎ A project session on a server with two users saved the values for every project in the second user's own file → it refuses and names the lobby.
 - r29 261224 ARCH-31+ A Codex reviewer or scout started in the read-only sandbox → without a sandbox, read-only by its prompt, and the host checks what it left in the checkout.

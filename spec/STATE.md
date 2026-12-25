@@ -28,8 +28,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 31 | 31 | - | 0 |
-| HYPER | 29 | 29 | - | 0 |
+| ARCH | 32 | 32 | - | 0 |
+| HYPER | 30 | 30 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -44,6 +44,10 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T381 | An ended turn keeps the answer text written until then | HYPER ARCH | - | todo |
+| T382 | The web client shows the kept text of an ended turn | HYPER | T381 | todo |
+| T383 | A turn's answer is saved in parts, one after the messages it followed | ARCH HYPER | T381 | todo |
+| T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -58,3 +62,4 @@ gusta-registered: true
 
 ## next
 - gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
+- gusta-implement-task T381
