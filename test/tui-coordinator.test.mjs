@@ -768,6 +768,61 @@ test('a private key block goes on after a read until its end line', async t => {
   assert.deepEqual([told, chat.parts], [[undefined, undefined], [{ messages: ['one'] }, { messages: ['two'] }, { messages: ['three'], text: 'Done' }]])
 })
 
+test('a finished answer that replaces the beginning of a secret does not hide it from the check after a read', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef', body = 'MIIEsample0123456789'
+  const { chat, start, frames } = await watched(t, { env: { GEMINI_API_KEY: secret } })
+  // Streams `before` around a tool call, finishes `answered`, and writes `after` once the passed message is read.
+  const begin = async (before, answered, after) => {
+    frames.length = 0
+    const { turn, answer } = await start('one'), told = []
+    await turn.read(turn.written[0])
+    for (const text of ['two', 'three']) await chat.pass(text, text => told.push(text))
+    for (const text of before) for (const event of [opens('text'), writes(text), opens('tool_use')]) await turn.send(event)
+    await turn.result(answered)
+    await turn.read('User: two')
+    const read = frames.length
+    for (const text of after) await turn.send(writes(text))
+    return { turn, answer, told, later: () => frames.slice(read).flat() }
+  }
+  const key = '-----BEGIN PRIVATE KEY-----\n' + body.slice(0, 10)
+  // The answer was streamed after the tool call, or came with the result alone.
+  for (const before of [[key, 'Done.'], [key]]) {
+    const { turn, answer, told, later } = await begin(before, 'Done.', [body.slice(10, 15), body.slice(15)])
+    assert.ok(later().length && later().every(text => !text), JSON.stringify(later()))
+    await turn.send(writes('\n-----END PRIVATE KEY-----'))
+    assert.deepEqual(frames.at(-1), ['', ''])
+    await turn.read('User: three')
+    await turn.send(writes('Fine'))
+    assert.deepEqual(frames.at(-1), ['Fine', ''])
+    turn.end(1)
+    await assert.rejects(answer)
+    assert.deepEqual([told, chat.written], [[undefined, undefined], undefined])
+    assert.deepEqual(chat.parts, [{ messages: ['one'] }, { messages: ['two'] }, { messages: ['three'], text: 'Fine' }])
+  }
+  // Stopped before the end line comes.
+  const cut = await begin([key, 'Done.'], 'Done.', [body.slice(10)])
+  cut.turn.end(1)
+  await assert.rejects(cut.answer)
+  assert.deepEqual([chat.written, chat.parts], [undefined, [{ messages: ['one'] }, { messages: ['two'] }]])
+  // The answer is the middle of a value that a tool call and a read split.
+  const middle = await begin(['It is ' + secret.slice(0, 6), secret.slice(6, 12)], secret.slice(6, 12), [secret.slice(12, 20), secret.slice(20)])
+  assert.ok(middle.later().every(text => ['', 'It is '].includes(text)), JSON.stringify(middle.later()))
+  middle.turn.end(1)
+  await assert.rejects(middle.answer)
+  assert.deepEqual([middle.told, chat.written, chat.parts], [[undefined], undefined, [{ messages: ['one'] }, { messages: ['two'] }]])
+  // A finished turn fails when an answer has a part of the split value.
+  const finished = await begin([key, 'Done.'], 'Done.', [])
+  await finished.turn.result(body.slice(10) + '\n-----END PRIVATE KEY-----')
+  finished.turn.end(0)
+  await assert.rejects(finished.answer)
+  // What an answer replaced is neither told nor kept, and a whole secret in it hides no answer.
+  const clean = await begin(['Looking for ' + secret, 'Done.'], 'Done.', ['More'])
+  assert.equal(frames.at(-1)[0], 'More')
+  clean.turn.end(1)
+  await assert.rejects(clean.answer)
+  assert.deepEqual([clean.told, chat.written, chat.parts], [['Done.'], 'Done.\n\nMore', [{ messages: ['one'], text: 'Done.' }, { messages: ['two'], text: 'More' }]])
+})
+
 test('the end of a secret stays out of the progress of agy and Codex, which have only the end of the text', async t => {
   const secret = 'gemini-test-secret-0123456789abcdef', env = { GEMINI_API_KEY: secret }
   const agy = await watched(t, { provider: 'agy', env }), first = await agy.start('one')

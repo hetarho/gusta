@@ -56,14 +56,29 @@ const openShown = text => spoken(closed(text))
 // and blanks or tabs can stand between any letters.
 const unspaced = text => closed(text).replace(/\s/gu, '')
 const letters = text => unspaced(openShown(text))
-// Where the texts that a session wrote in a turn hold letters of a secret. `texts` are in the order written and are read as
-// one text, so a secret is found wherever a read message split it. Each count is a pair: letters as written, and as shown.
-// `held`: how many at the end of each text may be of a secret, Infinity for a text with a letter of a whole one. What may
-// have begun where a text ends is held for good, as it was when the text was told with a read.
+// A text without its last `count` letters. Blanks are no letters.
+function cut(text, count) {
+  let end = text.length
+  while (count && end) if (/\S/u.test(text[--end])) count--
+  return text.slice(0, end)
+}
+// A text without the end that `ending` is, whatever the blanks of both. undefined: it ends in another way.
+export function withoutEnd(text, ending) {
+  const bare = value => value.replace(/\s/gu, ''), end = bare(ending)
+  return bare(text).endsWith(end) ? cut(text, end.length) : undefined
+}
+// Where the parts of a turn hold letters of a secret. A part is { text, texts } as src/tui-coordinator.mjs holds it: `texts`
+// has all that was written, also what an answer replaced in `text`. The texts of all parts are read in that order as one
+// text, so a secret is found wherever a read message, a tool call or a finished answer split it.
+// Each count is a pair: letters as written, and as shown.
+// `held`: how many at the end of the `text` of each part may be of a secret, Infinity for one with a letter of a whole one.
+// What may have begun where a part ends is held for good, as it was when the text was told with a read.
 // `tail`: how many at the end of them all may be the beginning of a secret.
-// `split`: whether a whole secret goes over the end of a text.
-function findSecrets(texts, guard) {
-  const held = texts.map(text => { try { guardText(text, guard); return [0, 0] } catch { return [Infinity, Infinity] } }), tail = [0, 0]
+// `split`: whether an answer has a letter of a whole secret that goes over the end of a part.
+function findSecrets(parts, guard) {
+  const held = parts.map(({ text }) => { try { guardText(text, guard); return [0, 0] } catch { return [Infinity, Infinity] } }), tail = [0, 0]
+  const pieces = parts.flatMap(({ text, texts }, part) => (texts?.length ? texts : [{ text }]).map((piece, index, all) => ({ ...piece, part, ends: index === all.length - 1 })))
+  const texts = pieces.map(({ text }) => text)
   let raw = '', apart = '', split = false
   const joined = texts.map(text => raw += text)
   // Each reading: the index of its count, the text up to the end of each one, and what a secret goes through to be found.
@@ -71,24 +86,24 @@ function findSecrets(texts, guard) {
   // A terminal sequence that a text leaves open takes its end from the next one, or was never one. Both can show a secret.
   if (texts.slice(0, -1).some(text => openSequence.test(text))) readings.push([1, joined.map(letters), letters])
   for (const [kind, streams, view] of texts.length ? readings : []) {
-    const found = streams.map(stream => guard.find(stream, view)), { whole, begun } = found.at(-1)
+    const ends = streams.flatMap((stream, index) => pieces[index].ends ? [{ index, length: stream.length, ...guard.find(stream, view) }] : [])
+    const { whole, begun } = ends.at(-1), counts = parts.map(() => 0)
     tail[kind] = Math.max(tail[kind], streams.at(-1).length - begun)
-    split ||= whole.some(([from, to]) => streams.some(({ length }) => from < length && length < to))
     streams.forEach(({ length: end }, index) => {
-      const start = streams[index - 1]?.length ?? 0, first = Math.min(...found.slice(index).map(({ begun }) => begun))
-      if (whole.some(([from, to]) => from < end && to > start)) held[index] = [Infinity, Infinity]
-      held[index][kind] = Math.max(held[index][kind], end - Math.min(end, Math.max(start, first)))
+      const { part, answer, replaced } = pieces[index], start = streams[index - 1]?.length ?? 0
+      if (replaced) return
+      const touching = whole.filter(([from, to]) => from < end && to > start)
+      if (touching.length) held[part] = [Infinity, Infinity]
+      if (answer) split ||= touching.some(([from, to]) => ends.some(({ length }) => from < length && length < to))
+      const first = Math.min(...ends.filter(found => found.index >= index).map(({ begun }) => begun))
+      counts[part] += end - Math.min(end, Math.max(start, first))
     })
+    counts.forEach((count, part) => { held[part][kind] = Math.max(held[part][kind], count) })
   }
   return { held, tail, split }
 }
 // A text as the views show it, without the letters at its end that `count` gives as written and as shown.
 function withoutLetters(text, [written, seen]) {
-  const cut = (value, count) => {
-    let end = value.length
-    while (count && end) if (/\S/u.test(value[--end])) count--
-    return value.slice(0, end)
-  }
   const [one, other] = [spoken(cut(closed(text), written)), cut(openShown(text), seen)]
   return one.length < other.length ? one : other
 }
@@ -103,7 +118,7 @@ function turnParts(messages, parts) {
 // The parts of a turn without a whole answer, or without one yet, with what may be kept and sent of their texts. The last
 // one can end in the middle of a secret. `whole`: whether one of them had a letter of a whole secret.
 function checkedParts(parts, guard) {
-  const { held } = findSecrets(parts.map(({ text }) => text), guard)
+  const { held } = findSecrets(parts, guard)
   return { checked: parts.map(({ messages, text }, index) => ({ messages, text: framed(withoutLetters(text, held[index])) })), whole: held.flat().includes(Infinity) }
 }
 // What to keep of such a turn: its parts, and as `written` their texts joined, unless there is none or one held a secret.
@@ -188,7 +203,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
       }
       text = await answering
       guardText(text, guard)
-      if (findSecrets(writtenTexts(), guard).split) guard.refuse()
+      if (findSecrets(coordinator.parts ?? [], guard).split) guard.refuse()
       parts = turnParts(messages(), (coordinator.answers ?? []).map(({ messages, text }) => ({ messages, text: framed(spoken(text)) })))
     } catch (error) {
       ({ written, parts } = keptTurn(messages(), coordinator.parts ?? [], guard))
@@ -230,18 +245,18 @@ export function createChat({ root, project = root, whole = false, provider, env,
     }) ?? false
   }
 
-  // All that the session wrote in this turn so far, unchecked. The coordinator holds it (src/tui-coordinator.mjs).
-  const writtenTexts = () => (coordinator?.parts ?? []).map(({ text }) => text)
   // What a view shows of the working turn while the session writes it, as it may be sent. `text` is all of it, or `open`,
   // its end after the last read message.
   function openText(text, open = text) {
     if (!checked) return ''
-    // A view of agy or Codex has only the end of what was written: the rest of that text stands before it.
-    const before = writtenTexts(), last = before.pop() ?? '', end = open.trimEnd()
-    if (end && last.endsWith(end)) before.push(last.slice(0, -end.length))
-    const { held, tail } = findSecrets([...before, open], checked)
+    // The coordinator holds all that the session wrote so far, unchecked (src/tui-coordinator.mjs). `open` stands for the
+    // last part there. A view of agy or Codex has only the end of that part: the rest of it stands before `open`.
+    const before = [...coordinator?.parts ?? []], last = before.pop()
+    const rest = withoutEnd((last?.texts ?? []).map(({ text }) => text).join('\n\n'), open)
+    if (rest) before.push({ text: rest })
+    const { held, tail } = findSecrets([...before, { text: open }], checked)
     if (text === open) return withoutLetters(text, held.at(-1))
-    const [own] = findSecrets([text], checked).held
+    const [own] = findSecrets([{ text }], checked).held
     return withoutLetters(text, own.map((count, kind) => held.flat().includes(Infinity) ? Infinity : Math.max(tail[kind], count)))
   }
 

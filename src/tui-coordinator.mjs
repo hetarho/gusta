@@ -11,7 +11,7 @@ import { accountArguments } from './accounts.mjs'
 import { policyFromSettings, policyStamp } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
-import { framed } from './chat.mjs'
+import { framed, withoutEnd } from './chat.mjs'
 import { chatActivity } from './chat-activity.mjs'
 import { withNote } from './chat-frames.mjs'
 import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
@@ -160,23 +160,27 @@ function claudeTurn(signal) {
 // ends without an answer keeps what it wrote (HYPER-25), and the text of an earlier part as it was told with the read.
 // The text is held in parts (ARCH-13): a message that is read after some text begins the next one. Messages without text
 // between their reads share a part.
+// What an answer replaced is held too, for the check for secrets alone (HYPER-25): a secret can begin in it.
 function writtenText() {
   const begin = () => ({ messages: 1, finished: [], blocks: [] })
   const parts = [begin()]
   let settled
   const joined = texts => texts.map(framed).filter(Boolean).join('\n\n')
-  const written = ({ finished, blocks }) => joined([...finished.map(({ text }) => text), ...blocks])
+  const written = ({ finished, blocks }) => joined([...finished.filter(({ replaced }) => !replaced).map(({ text }) => text), ...blocks])
+  const ordered = ({ finished, blocks }) => [...finished, { text: joined(blocks) }].filter(({ text }) => text)
   const answered = ({ finished }) => joined(finished.filter(({ answer }) => answer).map(({ text }) => text))
   // A finished answer can leave an earlier part without text. Its messages then share the next text.
   function grouped(textOf) {
     const found = []
-    let messages = 0
+    let messages = 0, texts = []
     for (const part of parts) {
       const text = textOf(part)
       messages += part.messages
+      texts.push(...ordered(part))
       if (!text && part !== parts.at(-1)) continue
-      found.push({ messages, text })
+      found.push({ messages, text, texts })
       messages = 0
+      texts = []
     }
     return found
   }
@@ -190,7 +194,10 @@ function writtenText() {
     finish(answer) {
       const given = typeof answer === 'string' && Boolean(answer.trim())
       for (const part of parts) {
-        if (!given || part !== parts.at(-1)) part.finished.push({ text: joined(part.blocks) })
+        const streamed = joined(part.blocks)
+        if (!given || part !== parts.at(-1)) part.finished.push({ text: streamed })
+        // The answer is most often the end of what was streamed: that end is held once.
+        else part.finished.push({ text: withoutEnd(streamed, answer) ?? streamed, replaced: true })
         part.blocks = []
       }
       if (given) parts.at(-1).finished.push({ text: answer, answer: true })
@@ -208,7 +215,8 @@ function writtenText() {
       const last = settled.findLast(({ text }) => text)
       if (last) last.text = noted(last.text)
     },
-    // [{ messages, text }]: how many messages were read together, the turn's first one included, and what was written next.
+    // [{ messages, text, texts }]: how many messages were read together, the turn's first one included, and what was written next.
+    // `texts`: all that was written then, in order: [{ text, answer, replaced }]. `text` has no replaced one.
     get parts() { return grouped(written) },
     get answers() { return settled },
   }
@@ -486,7 +494,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
       const before = written.read()
       onRead?.(before)
     }) ?? false,
-    // All text of the turn in the order written, unchecked: src/chat.mjs looks for secrets in it as one text (HYPER-25).
+    // All text of the turn in the order written, unchecked and with what an answer replaced: src/chat.mjs looks
+    // for secrets in it as one text (HYPER-25).
     get parts() { return written.parts },
     // The same parts with the finished answers alone, once the turn has its answer.
     get answers() { return written.answers },
