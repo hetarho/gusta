@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T17:57Z | T411 | gusta-session-start-live-b7fb8955 | 6eacffeffd50 | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T18:07Z | - | gusta-session-start-live-b7fb8955 | c2d128cc2882 | a41820ed606a6d44b5cd8511 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -474,8 +474,10 @@ gusta-kind: sessions
 | T410 | live | gusta-session-start-live-b7fb8955 | ef49d4c7ce00 | 2026-12-25T17:51Z |
 | T426 | live | gusta-session-start-live-b7fb8955 | 679307edc5b0 | 2026-12-25T17:55Z |
 | T425 | uifix | gusta-session-start-uifix-7af01205 | f4b24d5cc758 | 2026-12-25T17:55Z |
+| T411 | live | gusta-session-start-live-b7fb8955 | c2d128cc2882 | 2026-12-25T18:07Z |
 
 ## log
+- 261225 T411 done
 - 261225 T425 done
 - 261225 T426 done
 - 261225 gusta-update-ssot HYPER start (tab line, Yammy line, working mark)
@@ -495,4 +497,3 @@ gusta-kind: sessions
 - 261225 gusta-update-ssot HYPER start
 - 261225 sketch room-previews-and-hosting start
 - 261225 sketch progress-dashboard: HYPER r35 (HYPER-42 dashboard) → T405 T406 T407
-- 261225 ideation progress-dashboard converted
