@@ -16,6 +16,12 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [o] Compare six design systems as code: three built from image pieces by codex, three in CSS alone, each shown in a preview ← the owner asked for this split
 - [o] The three behaviour defects (tab row gone after a new conversation, tab spinner not turning, tab row and Yammy button shown only after a tap) are fixed now and apart from the look ← the owner: "run the bugs right away"; delegated as loop uifix
 - [?] Whether the new system also replaces the frames on Previews, Progress, Live and the lobby, or the chat alone
+- [?] Variant a: brass and paper from image pieces, status docked above the composer, plan in a bottom sheet (ab/chat-plain-ui/a)
+- [?] Variant b: lamp light from image pieces, status strip under the tabs, plan as its drawer (ab/chat-plain-ui/b)
+- [?] Variant c: tickets and labels from image pieces, status in the header subtitle, plan as a floating tag (ab/chat-plain-ui/c)
+- [?] Variant d: quiet standard in CSS, answers without a bubble, status strip attached to the composer with a plan chip (ab/chat-plain-ui/d)
+- [?] Variant e: smoked glass in CSS, floating status pill, plan in a bottom sheet (ab/chat-plain-ui/e)
+- [?] Variant f: gilt hairline in CSS, status in the header, plan bar under the tabs (ab/chat-plain-ui/f)
 
 ## shape
 - flow: owner(six previews) → picks one system → HYPER updated → tasks
@@ -25,12 +31,7 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - -
 
 ## prototype
-- [?] a: brass and paper from image pieces, status docked above the composer, plan in a bottom sheet (ab/chat-plain-ui/a)
-- [?] b: lamp light from image pieces, status strip under the tabs, plan as its drawer (ab/chat-plain-ui/b)
-- [?] c: tickets and labels from image pieces, status in the header subtitle, plan as a floating tag (ab/chat-plain-ui/c)
-- [?] d: quiet standard in CSS, answers without a bubble, status strip attached to the composer with a plan chip (ab/chat-plain-ui/d)
-- [?] e: smoked glass in CSS, floating status pill, plan in a bottom sheet (ab/chat-plain-ui/e)
-- [?] f: gilt hairline in CSS, status in the header, plan bar under the tabs (ab/chat-plain-ui/f)
+- -
 
 ## domains
 - [?] HYPER: the plain chat shape, the levels of chat content, toasts, and the place of status and plan; revises the night gallery's image frames on answers and cards
