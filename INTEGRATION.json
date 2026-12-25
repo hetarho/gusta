@@ -814,13 +814,50 @@
       "branch": "gusta-session-start-progdash-e53c859b",
       "head": "d59a3454d33686f57715295e4c6aae86deaad42c",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T16:25:44.603Z",
+      "status": "paused",
+      "at": "2026-12-25T16:25:46.368Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "d5f2cc74-6fe5-4bbf-b24a-f3b1229827fc",
+    "owner": "progdash",
+    "ownerId": "b4c6b2cfb7263c47c602d2a9",
+    "via": "merge",
+    "land": "main",
+    "base": "93f6c7725fabb2c9a038d7e39408db60d270ad3a",
+    "closing": {
+      "branch": "main-next",
+      "tip": "d59a3454d33686f57715295e4c6aae86deaad42c"
+    },
+    "at": "2026-12-25T16:25:46.368Z",
+    "deadline": "2026-12-25T23:53:28.990Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3756749
+    },
+    "phase": "preparing",
+    "signal": "2026-12-25T16:25:46.368Z",
+    "cohort": [
+      {
+        "id": "b4c6b2cfb7263c47c602d2a9",
+        "tag": "progdash",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-progdash-e53c859b",
+        "head": "d59a3454d33686f57715295e4c6aae86deaad42c",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "e5b84e25-c7fb-45f1-856a-f5a36a5f6e4f",
