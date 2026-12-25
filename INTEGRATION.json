@@ -830,10 +830,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-live-b7fb8955",
-      "head": "7d673c439dbbf103d5767d2859726c8b9dae9b8e",
+      "head": "84cd5e538537260f537d69e77282f8f3a6a57306",
       "land": "main",
       "status": "working",
-      "at": "2026-12-25T21:46:38.184Z",
+      "at": "2026-12-25T21:51:21.702Z",
       "agentChecks": [],
       "verificationCommands": []
     },
