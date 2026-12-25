@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-chatread
-> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:2026-12-25T09:38:12.613Z | push:-
 
 ## done
 - task T368: completed · claude[default]/sonnet@high (0bb50329e8cf)
@@ -386,15 +386,13 @@ gusta-kind: report
 - review T384 (unit 8): approved by codex/gpt-6.1-terra@ultra
 - shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: cancelled (/srv/gusta/gusta/.git/gusta/v1/logs/check-16997ba7-915d-4d65-9f02-c08c88a9d0a7.log)
 - shared integration: integration-failed (9fcfe4908f6cc12ef783a53e258cfc147db2de84); full verification is not repeated automatically.
-- time: 1h28m — implementation 1h15m/8 (model 1h10m, task checks 5m), gate 0m, CI 0m, host 13m; slowest T383 19m; input 6.8M tokens, cache read 93%
-- task checks: 19 runs, 5m
 - review T389 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T393
 - review T393 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T390 (unit 3): approved by codex/gpt-6.1-terra@ultra
+- time: 50m — implementation 44m/3 (model 43m, task checks 1m), gate 0m, CI 0m, host 6m; slowest T393 23m; input 5.5M tokens, cache read 94%
+- task checks: 6 runs, 1m
 
 ## next
-- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
-- verification: 1 rounds, 1 failed; pending repair: -; code pushed: false
-- landing waits: integration-failed (gate 9dddeaa8-bf60-43e0-b3b3-d37ccab603b3) — Verification was cancelled: apply the latest user instruction before starting any further check. Nothing landed, and the work with its repairs stays on main-next. The gate is free: once the cause is gone, vibe integration finish closes main-next again.
-  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-16997ba7-915d-4d65-9f02-c08c88a9d0a7.log)
-- session branch on origin: gusta-session-start-chatread-0ff4a635 at 958ff8806b18f8f47253c0214c5197eafa6e1fcc
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-chatread-0ff4a635 at 8bf6eb153582678362eb1cd14db9f6b1e4efe21e
