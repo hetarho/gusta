@@ -425,6 +425,7 @@ gusta-kind: sessions
 - 261225 decided T381 HYPER-25: 중단·실패한 턴에 남기는 글의 형태 → 선택: 필드 이름은 written. 끝낸 답은 그 답 그대로, 쓰던 답은 화면에 흐른 글 전부. 저장 기록, answer 프레임, history 프레임의 소유자 메시지에 같은 이름으로 싣고 whole 클라이언트(하이퍼)에만 보낸다. 선택지 블록은 목록으로 바꾸고 쓰다 만 블록은 뺀다. 대안: VS Code에도 보내기, 도구의 오류 문구까지 남기기. 이유: 저장과 표시가 같아야 하고 VS Code 화면은 이 필드를 읽지 않는다.
 - 261225 suggest T382 HYPER-25: T382가 알아야 할 것: 서버 재시작으로 끊긴 턴의 cut 프레임에는 written이 없다(비밀 값 검사 전에 동기로 쓰기 때문). 저장된 기록에는 있다. 화면은 cut 프레임에서 이미 받은 partial을 남기거나 대화를 다시 읽어야 글이 사라지지 않는다. history 프레임에서는 소유자 메시지의 written으로 온다.
 - 261225 suggest HYPER-25: 외부 세션 허용 목록(src/hyper-external-allow.mjs)의 answer 프레임과 저장된 턴에 written이 없어, 외부 세션은 중단된 턴의 남은 글을 보지 못한다. 허용 목록과 src/hyper-contract.mjs의 ConversationTurn 설명에 written을 더하는 태스크를 검토하기
+- 261225 decided T385: T385: 재시작으로 끊긴 턴의 answer 프레임에도 비밀값 검사를 통과한 written을 싣는다(T381의 cut 프레임에는 없음 안내를 대체, T382가 사용). 서버는 이 프레임을 다 쓴 뒤 다음 서비스를 만든다. 대안인 늦게 쓰기는 재시작마다 실패 알림이 나가 제외
 
 ## unlanded
 | id | tag | branch | commit | at |
