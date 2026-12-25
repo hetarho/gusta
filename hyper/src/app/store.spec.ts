@@ -687,6 +687,7 @@ async function conversing({ external, storage, streams = ['lobby', 'room:one'], 
 }
 const isFrame = (_method: string, path: string) => path.endsWith('/frame');
 const isCreation = (method: string, path: string) => method === 'POST' && path.endsWith('/conversation');
+const isTabs = (method: string, path: string) => method === 'GET' && path.includes('/conversations?');
 const isPage = (method: string, path: string) => method === 'GET' && /\/conversations\/[^?]+$/.test(path);
 const photo = { mediaType: 'image/png', data: 'AAAA' };
 
@@ -831,7 +832,8 @@ it.each([false, true])('settles a message of a lost answer and keeps the earlier
 });
 
 // The connection was lost for one turn that the journal no longer holds, and every read of the page is held since.
-async function behind({ dropped = true } = {}) {
+// `tabs`: the list of the tabs is read after reconnecting.
+async function behind({ dropped = true, tabs = true } = {}) {
   let id = '';
   const page = await conversing({}, (server) => { id = server.add('lobby', [['Q1', 'A1']]); });
   const { server } = page;
@@ -841,7 +843,7 @@ async function behind({ dropped = true } = {}) {
   server.connect('lost');
   server.say('lobby', id, { type: 'start', text: 'Q2', speaker: 'claude' });
   server.say('lobby', id, { type: 'answer', text: 'A2' });
-  page.hold(isPage);
+  page.hold((method, path) => isPage(method, path) || (!tabs && isTabs(method, path)));
   server.connect('online', dropped);
   const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
   const reads = () => page.gets.filter((path) => isPage('GET', path)).length;
@@ -849,7 +851,7 @@ async function behind({ dropped = true } = {}) {
   return {
     ...page, id, key: `lobby/${id}`, tick, reads,
     async fail(error: Error = new TypeError('Failed to fetch')) {
-      page.held.at(-1)!.settle(error);
+      page.held.findLast(({ path }) => isPage('GET', path))!.settle(error);
       await tick();
     },
     line: () => page.state().histories[`lobby/${id}`]!.behind,
@@ -971,6 +973,61 @@ it.each([[true, 'Next'], [false, 'Next'], [false, 'Q2']])(
     expect(state().outbox[key]).toBeUndefined();
     expect(page.sends()).toHaveLength(1);
   });
+
+it.each([[true, true], [true, false], [false, true], [false, false]])(
+  'does not take an earlier turn of the same text for a message without an answer, accepted: %s, tabs read: %s', async (accepted, tabs) => {
+    const page = await behind({ tabs });
+    const { server, id, key, state } = page;
+    await page.fail();
+    page.hold((method, path) => isFrame(method, path) || (!tabs && isTabs(method, path)));
+    const sent = page.type('Q2');
+    await page.tick(READ.firstMs);
+    // The page tells the earlier turn alone, by its answer: the journal no longer has its start.
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2']);
+    expect(state().outbox[key]).toMatchObject([{ text: 'Q2', state: 'posting' }]);
+    page.held.at(-1)!.settle(accepted ? undefined : new HttpError(409, { error: 'Busy' }));
+    await page.tick();
+    expect(await sent).toBe(accepted);
+    if (!accepted) {
+      expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: 'Q2' } });
+      expect(state().messageErrors[key]).toBeTruthy();
+      return;
+    }
+    expect(state().outbox[key]).toMatchObject([{ text: 'Q2', state: 'taken' }]);
+    server.say('lobby', id, { type: 'start', text: 'Q2', speaker: 'claude' });
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q2']);
+    expect(state().outbox[key]).toBeUndefined();
+  });
+
+it('does not take an earlier turn for a message whose connection was lost, once the tabs told that turn', async () => {
+  const page = await behind();
+  const { server, key, state } = page;
+  await page.fail();
+  page.hold(isFrame);
+  const sent = page.type('Q2');
+  await page.tick();
+  server.connect('lost');
+  server.connect('online', true);
+  await page.tick(OUTBOX.settleMs);
+  expect(await sent).toBe(false);
+  expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: 'Q2' } });
+});
+
+it('settles a message by its own event when the page that is read has it first', async () => {
+  const page = await behind();
+  const { server, id, key, state } = page;
+  await page.fail();
+  void page.type('Next');
+  await page.tick();
+  const deliver = server.delay();
+  server.say('lobby', id, { type: 'start', text: 'Next', speaker: 'claude' });
+  page.release();
+  await page.tick(READ.firstMs);
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Next']);
+  deliver();
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Next']);
+  expect(state().outbox[key]).toBeUndefined();
+});
 
 it('settles two messages of the same text one by one from the frames that waited', async () => {
   const page = await behind();

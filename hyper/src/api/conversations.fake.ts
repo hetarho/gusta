@@ -134,6 +134,11 @@ export function conversationServer(streams: string[], { pageSize = 2 } = {}) {
       onState('online');
       flush();
     },
+    /** What comes from now on stays on its way until the returned function is called. */
+    delay() {
+      online = false;
+      return () => { online = true; flush(); };
+    },
     /** `dropped`: the journal no longer holds what came meanwhile. */
     connect(state: 'online' | 'lost', dropped = false) {
       if (dropped) sent = journal.length;
