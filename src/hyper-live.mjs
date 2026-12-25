@@ -2,8 +2,8 @@
 // kept version, stopping and starting the product, and bringing it back when the server starts.
 // The changes of a product take a project id and answer `{ ok: true, … }` or `{ ok: false, reason }` without throwing.
 // `refused: true` marks a request that changed nothing, such as one made during a publishing.
-// No answer and no event holds a saved value: reasons, build records and output are masked by the store. The state, the
-// routes and the `live` event are described at LiveState in src/hyper-contract.mjs.
+// No answer and no event holds a saved value: reasons, commit subjects, build records and output are masked by the
+// store. The state, the routes and the `live` event are described at LiveState in src/hyper-contract.mjs.
 import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -359,6 +359,7 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     const newest = record.versions.at(-1)
     const last = await readBuild(project, FAILED) ?? (newest ? await readBuild(project, newest.id) : null)
     const commands = isCommand(record.build) && isCommand(record.serve)
+    const subjectOf = ({ subject }) => subject && masked(project, subject)
     const ahead = published && current
       ? await git(current.root, ['rev-list', '--count', `${published.commit}..${current.tip}`]).then(count => Number(count.trim()), () => null) : null
     return {
@@ -367,9 +368,10 @@ export async function create({ env, services, clock, journal, deps: injected }) 
         : last?.ok === false || !running ? 'failed' : 'running',
       // Nothing routes a product yet.
       running, addresses: [], commands,
-      commit: published && { id: published.commit, subject: published.subject, at: published.committedAt, publishedAt: published.publishedAt, version: published.id },
+      commit: published && { id: published.commit, subject: subjectOf(published), at: published.committedAt, publishedAt: published.publishedAt, version: published.id },
       ahead: Number.isInteger(ahead) ? ahead : null,
-      versions: record.versions.map(({ id, commit, subject, committedAt, publishedAt }) => ({ id, commit, subject, committedAt, publishedAt, published: id === record.published })),
+      versions: record.versions.map(version => ({ id: version.id, commit: version.commit, subject: subjectOf(version), committedAt: version.committedAt,
+        publishedAt: version.publishedAt, published: version.id === record.published })),
       lastBuild: last && { version: last.version, commit: last.commit, ok: last.ok, reason: last.reason && masked(project, last.reason), at: last.at },
       valuesNewer: Boolean(published) && !store.copyIsCurrent(project, published.id),
       keepsEnding: Boolean(unit?.ok && unit.keepsEnding),

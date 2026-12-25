@@ -251,7 +251,7 @@ import { fileURLToPath } from 'node:url'
  * `POST /api/rooms/:id/inbox/:entry` takes no body, takes the entry out and answers `{already}`: true when it was settled before.
  * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424) and `waiting` (409, it needs an answer).
  *
- * @typedef {object} LiveState what a project hosts (HYPER-48): `GET /api/rooms/:id/live`. It holds no saved value.
+ * @typedef {object} LiveState what a project hosts (HYPER-48): `GET /api/rooms/:id/live`. It holds no saved value: each `subject` and `reason` is masked.
  * @property {boolean} hosting false on a server without the project user and on dev, with `reason`
  * @property {string} [reason]
  * @property {string} state one of CONTRACT.liveStates. `failed`: the last publishing failed, or the published version is not up.

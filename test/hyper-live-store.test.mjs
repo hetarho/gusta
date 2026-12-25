@@ -213,6 +213,23 @@ test('the mask leaves no part of saved values that overlap in the text', () => {
   assert.equal(store.mask(PROJECT, 'one-twoxyx'), MASK + MASK)
 })
 
+test('the mask covers a value escaped in a JSON string, whichever escapes its writer chose', () => {
+  const { store } = setUp()
+  const value = 'p"w\\d/é\t<9>'
+  store.setValue(PROJECT, 'TOKEN', value)
+  const line = JSON.stringify({ msg: `with ${value}.`, path: 'C:\\new' })
+  assert.equal(store.mask(PROJECT, line), JSON.stringify({ msg: `with ${MASK}.`, path: 'C:\\new' }))
+  // Other writers escape a slash, everything beyond ASCII, or the characters of HTML.
+  for (const escaped of ['p\\"w\\\\d\\/é\\t<9>', 'p\\"w\\\\d/\\u00e9\\t<9>', 'p\\u0022w\\u005Cd/é\\u0009\\u003c9\\u003e']) {
+    assert.equal(JSON.parse(`"${escaped}"`), value)
+    assert.equal(store.mask(PROJECT, `{"a":"${escaped}","b":"${value}"}\n`), `{"a":"${MASK}","b":"${MASK}"}\n`)
+  }
+  // Escapes at both ends of a value go with it, and what is not an escape stays as it is.
+  store.setValue(PROJECT, 'TOKEN', '"q\\')
+  assert.equal(store.mask(PROJECT, JSON.stringify(['"q\\'])), `["${MASK}"]`)
+  assert.equal(store.mask(PROJECT, '\\x \\u12 \\'), '\\x \\u12 \\')
+})
+
 test('the mask takes a very large value beside a short one', () => {
   const { store } = setUp()
   const large = 'setting-(['.repeat(26_215)

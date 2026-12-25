@@ -52,7 +52,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
       return found ? `${found}\n` : null
     }
     if (command === 'merge-base') return world.onBranch.has(rest[1]) ? '' : null
-    if (command === 'show') return `${rest.at(-1)}\n2026-12-24T09:00:00+00:00\nSubject of ${rest.at(-1).slice(0, 4)}\n`
+    if (command === 'show') return `${rest.at(-1)}\n2026-12-24T09:00:00+00:00\n${world.subject ?? `Subject of ${rest.at(-1).slice(0, 4)}`}\n`
     if (command === 'rev-list') return '3\n'
     if (command === 'worktree' && rest[0] === 'add') world.trees.set(rest.at(-2), rest.at(-1))
     if (command === 'worktree' && rest[0] === 'remove') world.trees.delete(rest.at(-1))
@@ -457,6 +457,43 @@ async function settled(live) {
   while ((await live.state('app')).publishing) await new Promise(resolve => setImmediate(resolve))
 }
 const changes = events => events.map(({ data }) => data.step ? `${data.change} ${data.step}` : data.change)
+
+test('a saved value that a JSON log line escapes is masked in the kept build record and in the output', async t => {
+  const { base, store, world, live, publish } = await machine(t)
+  const value = 'tok "9\\z"', log = secret => `${JSON.stringify({ level: 'info', token: secret })}\n`
+  store.setValue('app', 'TOKEN', value)
+  world.build = async () => ({ ok: true, output: log(value) })
+  const { version } = await publish()
+  assert.equal(JSON.parse(readFileSync(path.join(base, 'live/app/build', `${version}.json`), 'utf8')).output, log(MASK))
+  assert.equal((await live.buildRecord('app', version)).output, log(MASK))
+  // A value saved after the build is masked when the record is read.
+  world.build = async () => ({ ok: false, reason: 'bad', output: log('la"ter') })
+  const failed = await publish()
+  store.setValue('app', 'LATER', 'la"ter')
+  assert.equal((await live.buildRecord('app', failed.version)).output, log(MASK))
+  const file = path.join(store.folder('app'), 'output', `${version}.log`)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, `ready\n${log(value)}`)
+  assert.deepEqual(await live.output('app'), { version, lines: ['ready', log(MASK).trimEnd()] })
+})
+
+test('a commit subject that holds a saved value comes masked in the state, a replaced value of a kept version included', async t => {
+  const { store, world, live, publish, context } = await machine(t, { subject: `Use ${SECRET} here` })
+  const first = await publish()
+  store.setValue('app', 'API_KEY', 'second-value')
+  Object.assign(world, { subject: 'Now second-value', tips: { remote: B, local: B } })
+  await publish()
+  const subjects = ({ commit, versions }) => [commit.subject, ...versions.map(version => version.subject)]
+  assert.deepEqual(subjects(await live.state('app')), [`Now ${MASK}`, `Use ${MASK} here`, `Now ${MASK}`])
+  // The changes answer the same state.
+  const call = caller(context, live)
+  for (const [name, params] of [['stopLive'], ['startLive'], ['returnLive', { version: first.version }], ['publishLive']]) {
+    const text = JSON.stringify(await call(name, params))
+    assert.ok(text.includes(MASK), name)
+    assert.equal(text.includes(SECRET) || text.includes('second-value'), false, name)
+  }
+  await settled(live)
+})
 
 test('no route and no event gives a saved value, and the build record and the output come masked', async t => {
   const { store, world, live, context, events } = await machine(t)

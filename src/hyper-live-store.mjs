@@ -72,12 +72,37 @@ const valuesOf = text => text.split('\n').flatMap(entry => {
   return quoted ? [quoted[1].replace(/\\([\\"])/g, '$1')] : []
 })
 
-// `text` with one MASK for each stretch that the occurrences of `saved` cover. Occurrences that overlap are one
-// stretch, so no end of either stays. A plain search: a pattern of the values has a size limit and an error that quotes them.
+const ESCAPE = /\\(?:u([0-9a-fA-F]{4})|(["\\/bfnrt]))/y
+const ESCAPED = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' }
+// `text` with the escapes of a JSON string read, whichever of them its writer chose. `from[i]` is where the character
+// `i` of `plain` begins in `text`, and the last entry is the end of `text`.
+function unescaped(text) {
+  const from = []
+  let plain = ''
+  for (let at = 0; at < text.length;) {
+    from.push(at)
+    ESCAPE.lastIndex = at
+    const found = text[at] === '\\' ? ESCAPE.exec(text) : null
+    if (found) plain += found[1] ? String.fromCharCode(parseInt(found[1], 16)) : ESCAPED[found[2]] ?? found[2]
+    else plain += text[at]
+    at += found ? found[0].length : 1
+  }
+  from.push(text.length)
+  return { plain, from }
+}
+
+// `text` with one MASK for each stretch that the occurrences of `saved` cover, as they are or escaped in a JSON string.
+// Occurrences that overlap are one stretch, so no end of either stays. A plain search: a pattern of the values has a
+// size limit and an error that quotes them.
 function maskSpans(text, saved) {
   const spans = []
+  const search = (where, value, span) => {
+    for (let at = where.indexOf(value); at !== -1; at = where.indexOf(value, at + 1)) spans.push(span(at, at + value.length))
+  }
+  const json = saved.size && text.includes('\\') ? unescaped(text) : null
   for (const value of saved) {
-    for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) spans.push([at, at + value.length])
+    search(text, value, (start, end) => [start, end])
+    if (json) search(json.plain, value, (start, end) => [json.from[start], json.from[end]])
   }
   spans.sort(([a], [b]) => a - b)
   let masked = '', done = 0
