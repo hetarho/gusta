@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | restfin | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T12:17Z | T391 | gusta-session-start-restfin-6f6bfba4 | 6ba0d65cd4a4 | 841c992a1c743b33a62bbd5a |
-| hdrmodel | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T12:19Z | T399 | gusta-session-start-hdrmodel-ce13f972 | e41ce28e9a96 | e9c90c23bf2895a0ad89c60a |
+| hdrmodel | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T12:20Z | - | gusta-session-start-hdrmodel-ce13f972 | a707adafb8b4 | e9c90c23bf2895a0ad89c60a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -442,7 +442,13 @@ gusta-kind: sessions
 - 261225 decided HYPER-38 T399: 자동이고 도구가 모델을 알려 주지 않을 때 모델 자리에 무엇을 적나 → 선택: 지금처럼 자동이라고 적고, 마지막 턴의 모델을 알면 함께 적는다. 대안: 도구 설정의 모델을 읽어 적는다, 모델 자리를 비운다. 이유: 요청은 순서만 바꾸고, 모르는 모델을 추측해 적지 않는다.
 - 261225 decided HYPER-38 T399: 로비의 제목 아래 줄도 같은 순서로 바꾸나 → 선택: 같은 순서(도구 · 모델 · 서버 버전). 대안: 로비는 버전을 맨 앞에 둔다. 이유: 로비와 방이 같은 줄을 쓰므로 순서가 하나면 같은 자리에서 모델을 읽는다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T399 | hdrmodel | gusta-session-start-hdrmodel-ce13f972 | a707adafb8b4 | 2026-12-25T12:20Z |
+
 ## log
+- 261225 T399 done
 - 261225 gusta-create-task HYPER r33 → T399
 - 261225 gusta-update-ssot HYPER start
 - 261225 T398 done
@@ -462,4 +468,3 @@ gusta-kind: sessions
 - 261225 T388 done
 - 261225 ab chat-texture: keep c as sketch/chat-texture — Wall tile on background and header with light from above, paper-grain panels
 - 261225 T387 done
-- 261225 T383 done
