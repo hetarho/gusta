@@ -58,7 +58,7 @@ gusta-registered: true
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
 | T432 | The server keeps any number of previews open and the limit setting is gone | HYPER | - | todo |
 | T433 | The web client no longer names a preview limit | HYPER | T432 | todo |
-| T434 | Fix review findings of T431 | ARCH | - | todo |
+| T434 | Fix review findings of T431 | ARCH | - | doing@261225.live |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
