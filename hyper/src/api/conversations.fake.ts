@@ -7,7 +7,7 @@ export const conversationId = (count: number) => `00000000-0000-4000-8000-${Stri
 type Saved = { record: ConversationRecord; turns: Turn[]; answer?: FrameEvent; tail: FrameEvent[] };
 type Place = { all: Map<string, Saved>; tabs: string[]; last: string | null };
 
-/** `older`: a server that does not say where its events can be followed from. */
+/** `older`: a server that does not say where its events can be followed from, and does not know `closed=1`. */
 export function conversationServer(streams: string[], { pageSize = 2, older = false } = {}) {
   const places = new Map<string, Place>(streams.map((stream) => [stream, { all: new Map(), tabs: [], last: null }]));
   const journal: HyperEvent[] = [];
@@ -81,6 +81,10 @@ export function conversationServer(streams: string[], { pageSize = 2, older = fa
     if (!conversation) {
       const at = older ? {} : { at: journal.length };
       if (query.get('open') === '1') return { conversations: place.tabs.map((id) => recordOf(place, id)), next: null, last: place.last, ...at };
+      if (query.get('closed') === '1' && !older) {
+        const closed = [...place.all.keys()].map((id) => recordOf(place, id)).filter(({ open, state, result }) => !open && (state !== 'idle' || result !== null));
+        return { conversations: closed, next: null, last: place.last, ...at };
+      }
       const all = [...place.all.keys()].map((id) => recordOf(place, id)).sort((a, b) => b.at.localeCompare(a.at))
         .filter(({ at }) => !before || at < before);
       const conversations = all.slice(0, pageSize);

@@ -16,6 +16,7 @@ The owner reads answers on a phone and measures the chat against Codex and Claud
 - [o] A room has a visible button for a new conversation ← the owner: "the button is only in the lobby"
 - [o] No photograph at the top of the lobby or in an empty conversation ← the owner: "it only takes up space", "why is there a TV in an empty chat"
 - [o] Surfaces take a repeating image made from the site's wallpaper, in the header and the background, so the app has texture ← the owner: "only the colours change"; HYPER-37 allows no texture today and HYPER-15 keeps photographs from under a conversation's text for contrast
+- [o] Each message of a turn is followed by its answer, and a stopped, failed or cut turn keeps the text written until then ← the owner: three questions stacked with no answer, three answers shown as one, "it should stack like a chat"; a scout found one request and one joined answer per turn and the streamed text dropped on Stop
 - [?] A version move also waits while a room conversation answers; today only the lobby is asked ← found by a scout, not asked for by the owner
 
 ## shape
@@ -30,10 +31,12 @@ The owner reads answers on a phone and measures the chat against Codex and Claud
 
 ## domains
 - [o] ARCH: tables drawn as tables in answers; a message with photos waits during a turn →ARCH
+- [o] ARCH: each message of a turn followed by its answer →ARCH
+- [o] HYPER: an ended turn keeps the text written until then →HYPER
 - [o] HYPER: room header button for a new conversation; no photograph at the lobby's top or in an empty conversation; client of another build reloads; newest turns first and a failed read retried →HYPER
 - [?] HYPER: texture from the site's wallpapers on header and background (HYPER-15, HYPER-37)
 - [?] HYPER: a version move waits for a room's open answer (HYPER-20)
 
 ## open
-- Where does the texture lie: header and screen background only, or also under message cards, sheets and the input box?
+- Where does the texture lie: the owner chooses among the three variants of comparison `chat-texture` (a: tile on the screen background and header, flat panels / b: one tile on every surface in three strengths / c: tile on background and header with light on it, panels with a paper grain). Only the hyper web client changes, never the site or the VS Code extension.
 - Should a version move wait for a room's open answer too?

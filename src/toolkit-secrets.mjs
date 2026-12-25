@@ -113,6 +113,16 @@ export function findSecretLeaks(text, secrets) {
   return [...new Set(guarded(secrets).filter(({ form }) => String(text).includes(form)).map(({ id }) => id))]
 }
 
+// Text that is still being written, without the beginning of a value at its end: the next piece can complete that value.
+export function settledText(text, secrets) {
+  const begun = guarded(secrets).map(({ form }) => {
+    let length = Math.min(form.length - 1, text.length)
+    while (length >= SECRET_MIN_LENGTH && !text.endsWith(form.slice(0, length))) length--
+    return length >= SECRET_MIN_LENGTH ? length : 0
+  })
+  return text.slice(0, text.length - Math.max(0, ...begun))
+}
+
 // Longest first, so a value containing another is replaced whole.
 export function redactSecrets(text, secrets) {
   return guarded(secrets).sort((a, b) => b.form.length - a.form.length).reduce((result, { id, form }) => result.replaceAll(form, `[secret:${id}]`), String(text))

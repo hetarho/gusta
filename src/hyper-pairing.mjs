@@ -156,11 +156,14 @@ export function routes(context, pairing) {
   const { pairCode, devices } = CONTRACT.localRoutes
   return [
     { ...session, handler: async (request, { headers, setHeader }) => {
-      if (context.instance === 'dev') return { plane: 'control', paired: Boolean(pairing.authenticate(headers)), language: await readUiLanguage(), instance: 'dev', protocol: context.protocol }
+      if (context.instance === 'dev') {
+        const paired = Boolean(pairing.authenticate(headers))
+        return { plane: 'control', paired, language: await readUiLanguage(), instance: 'dev', protocol: context.protocol, ...(paired && await context.clientBuild()) }
+      }
       const cookie = pairing.renew(headers)
       if (cookie) setHeader('set-cookie', cookie)
       // The pairing page shows the chosen theme too (HYPER-15). A paired device reads it from the theme route.
-      return { plane: 'control', paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol, ...(!cookie && context.services.theme?.read()) }
+      return { plane: 'control', paired: Boolean(cookie), language: await readUiLanguage(), instance: 'prod', protocol: context.protocol, ...(cookie ? await context.clientBuild() : context.services.theme?.read()) }
     } },
     { ...pair, handler: ({ body }, { headers, setHeader }) => {
       setHeader('set-cookie', pairing.pair(body?.code, headers))

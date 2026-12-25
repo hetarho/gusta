@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { formatText } from './format';
+import { Messages } from './Messages';
+import { emptyConversation } from './reduce';
 
 it('renders text blocks and link labels while keeping markup inert', () => {
   const input = [
@@ -69,4 +71,22 @@ it('scrolls a wide table in its own frame and breaks no word', () => {
   for (const rule of ['max-w-full', 'overflow-x-auto', 'overflow-wrap: normal;', 'word-break: keep-all;']) {
     expect(frame).toContain(rule);
   }
+});
+
+it('draws kept text that ends inside a table or a code block without breaking the messages after it', () => {
+  const messages = [
+    { who: 'assistant', text: '| Name | State |\n| --- | --- |\n| first | do', ended: 'stopped' as const },
+    { who: 'user', text: 'Next' },
+    { who: 'assistant', text: 'Run this:\n\n```sh\nnpm te', ended: 'failed' as const },
+    { who: 'user', text: 'After' },
+    { who: 'assistant', text: '**Done**' },
+  ];
+  const html = renderToStaticMarkup(<Messages conversation={{ ...emptyConversation, messages }} actions={{}}
+    lang="en" online withdraw={() => {}} />);
+  const articles = html.split('</article>').slice(0, -1);
+  expect(articles).toHaveLength(5);
+  expect(articles[0]).toMatch(/<table>.*<td>do<\/td>.*<\/table><\/div><div class="passed-mark ended-mark">Stopped/);
+  expect(articles[2]).toMatch(/<pre><code>npm te<\/code><\/pre><div class="passed-mark ended-mark">Failed/);
+  expect(articles[1]).toContain('<p>Next</p>');
+  expect(articles[4]).toContain('<strong>Done</strong>');
 });

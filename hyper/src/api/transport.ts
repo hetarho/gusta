@@ -24,6 +24,8 @@ export type Session = {
   paired?: boolean;
   language?: string;
   instance?: string;
+  /** The name of the client the server serves, for a paired device or an open external session. */
+  build?: string;
   /** The chosen theme, for a device that is not paired. */
   theme?: string;
   /** 'external' under the external host name (ARCH-22). The fields below are of that answer only. */

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { createClientBuild } from './client-build';
 import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView, pastConversations, pastNeedsOwner, shownConversation } from './store';
 import { conversationRoom, openTabs } from './places';
 import { conversationId, conversationServer } from '../api/conversations.fake';
@@ -624,11 +625,12 @@ async function startingAnew() {
 }
 
 // A page on a server with several conversations per place. A request can be held or refused by its path.
-async function conversing({ external, storage, streams = ['lobby', 'room:one'], prepare, older, answers = {} }: {
+async function conversing({ external, storage, streams = ['lobby', 'room:one'], prepare, older, client, answers = {} }: {
   external?: boolean | { lobby: boolean }; storage?: Pick<Storage, 'getItem' | 'setItem'>; streams?: string[];
   prepare?: () => Promise<{ image: { mediaType: string; data: string } }>;
   /** The server says no place to follow the events from. */
   older?: boolean;
+  client?: ReturnType<typeof createClientBuild>;
   /** By path, what a route beside the conversations answers now. */
   answers?: Record<string, () => unknown>;
 } = {}, fill?: (server: ReturnType<typeof conversationServer>) => void) {
@@ -652,7 +654,7 @@ async function conversing({ external, storage, streams = ['lobby', 'room:one'], 
   const store = createStore({
     get: ((path: string) => {
       gets.push(path);
-      if (path === '/api/session') {
+      if (path === '/api/session' && !answers[path]) {
         return Promise.resolve(external ? { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, ...(external === true ? {} : external) }
           : { paired: true });
       }
@@ -677,7 +679,7 @@ async function conversing({ external, storage, streams = ['lobby', 'room:one'], 
       server.listen((event) => { events.push(event); onEvent(event); }, onState, after);
       return () => {};
     },
-  }, storage, { prepare, clock: () => Date.now() });
+  }, storage, { prepare, client, clock: () => Date.now() });
   await store.start();
   const state = store.getState;
   return {
@@ -842,16 +844,62 @@ it('misses no event between the first read and the opening of the stream', async
   expect(page.state().notices).toMatchObject([{ summary: 'Between' }]);
 });
 
-it('takes every event from a server that tells no place, or whose tabs could not be read', async () => {
+it('takes every event from a server that tells no place', async () => {
   const older = await openedLate({ older: true });
   expect(older.opened).toEqual([0]);
   expect(older.events.length).toBeGreaterThan(400);
   expect(older.texts('room:one')).toEqual(['Request 198', 'Answer 198', 'Request 199', 'Answer 199']);
-  const failed = await conversing({ answers: { '/api/lobby/conversations?open=1': () => { throw new HttpError(500, null); } } },
-    (server) => { server.add('room:one', [['Old', 'old']]); });
-  expect(failed.opened).toEqual([0]);
-  await failed.open('room:one');
-  expect(failed.texts('room:one')).toEqual(['Old', 'old']);
+});
+
+it('follows the events from the tabs of a room when those of the lobby cannot be read, and reads these again', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let server!: ReturnType<typeof conversationServer>, down = true;
+  const lobby = '/api/lobby/conversations?open=1';
+  const page = await conversing({ answers: { [lobby]: () => {
+    if (down) throw new HttpError(500, null);
+    return server.get(lobby);
+  } } }, (now) => {
+    server = now;
+    server.add('lobby', [['Old', 'old']]);
+    server.add('room:one', [['Built', 'built']]);
+  });
+  expect(page.state().phase).toBe('home');
+  expect(page.opened).toEqual([server.tell('system', 'owner', null) - 1]);
+  expect(page.events.map(({ kind }) => kind)).toEqual(['owner']);
+  page.store.navigate({ stream: 'room:one', id: 'one' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.texts('room:one')).toEqual(['Built', 'built']);
+  down = false;
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  page.store.navigate({ stream: 'lobby' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.texts()).toEqual(['Old', 'old']);
+});
+
+it('opens no stream while no tabs can be read, and tries again by itself', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let server!: ReturnType<typeof conversationServer>, down = true;
+  const lists = ['/api/lobby/conversations?open=1', '/api/rooms/one/conversations?open=1'];
+  const page = await conversing({ answers: Object.fromEntries(lists.map((path, index) => [path, () => {
+    // A room that is gone does not make this a server of one conversation per place.
+    if (down) throw new HttpError(index ? 404 : 500, null);
+    return server.get(path);
+  }])) }, (now) => {
+    server = now;
+    server.add('lobby', [['Old', 'old']]);
+  });
+  expect([page.state().phase, page.opened]).toEqual(['unavailable', []]);
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect([page.state().phase, page.opened]).toEqual(['unavailable', []]);
+  down = false;
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(page.state().phase).toBe('home');
+  expect(page.opened).toEqual([server.tell('system', 'owner', null) - 1]);
+  page.store.navigate({ stream: 'lobby' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.texts()).toEqual(['Old', 'old']);
 });
 
 it('follows an external session without the lobby from the tabs of a room, and reads the rooms after them', async () => {
@@ -944,6 +992,23 @@ it('has the state of each tab, and the mark of a closed conversation that needs 
   page.server.tell('room:one', 'conversations', page.server.record('room:one', closed));
   await settled();
   expect(page.state().places['room:one']!.records[closed]!.state).toBe('idle');
+});
+
+it.each(['question', 'unread'])('marks a closed conversation (%s) that many used later stand before in the list', async (kind) => {
+  const storage = { getItem: (key: string) => key === 'hyper:conversations-read' ? '{"before":1,"seen":{}}' : null, setItem: () => {} };
+  let closed = '';
+  const page = await conversing({ storage }, (server) => {
+    closed = server.add('room:one', kind === 'unread' ? [['Ask me', 'Done']] : [], false);
+    if (kind === 'question') server.change('room:one', closed, { state: 'question' });
+    // The pages of this server have two.
+    for (let count = 0; count < 5; count++) server.add('room:one');
+  });
+  await page.open('room:one');
+  expect(page.events).toEqual([]);
+  expect(pastNeedsOwner(page.state(), 'room:one')).toBe(true);
+  page.store.showConversation('room:one', closed);
+  await settled();
+  expect(pastNeedsOwner(page.state(), 'room:one')).toBe(kind === 'question');
 });
 
 it('says what an install changed that was already running, without an earlier event', async () => {
@@ -2494,4 +2559,272 @@ it('drops pending deliveries on unpair and ignores their later HTTP results', as
   await Promise.resolve();
   expect(store.getState()).toMatchObject({ phase: 'pair', outbox: {}, drafts: {} });
   expect(post).toHaveBeenCalledOnce();
+});
+
+// One tab over its reloads: `load` is the page as a client of the given build.
+function tab(build: string | undefined, { external, limit = Infinity }: { external?: boolean; limit?: number } = {}) {
+  const kept = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (value.length > limit) throw new Error('QuotaExceededError');
+      kept.set(key, value);
+    },
+    removeItem: (key: string) => { kept.delete(key); },
+  };
+  let reloaded = false;
+  const reload = vi.fn(() => { reloaded = true; });
+  const session: Record<string, unknown> = external
+    ? { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, build } : { paired: true, build };
+  const load = (own: string | null) => {
+    const client = createClientBuild({ build: own, storage, reload, reloaded });
+    // Without another reload the next page is one the owner opens.
+    reloaded = false;
+    return conversing({
+      external, prepare: async () => ({ image: photo }), client, answers: { '/api/session': () => ({ ...session }) },
+    }, (server) => { for (const stream of ['lobby', 'room:one']) server.add(stream, [['Ask', 'Answer']]); });
+  };
+  return { kept, storage, reload, session, load };
+}
+const OLD = 'gusta 1.2.0 aaaaaaaaaaaa', NEW = 'gusta 1.2.0 bbbbbbbbbbbb';
+
+it.each([false, true])('loads the page again once when the server came back as another build (external: %s)', async (external) => {
+  const { reload, session, load } = tab(OLD, { external });
+  const page = await load(OLD);
+  await settled();
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  // The same build: nothing happens.
+  expect(reload).not.toHaveBeenCalled();
+  // Another build of the same version counts too.
+  session.build = NEW;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+  // The reload brought the earlier client again: not another one for this server.
+  const again = await load(OLD);
+  await settled();
+  again.server.connect('lost');
+  again.server.connect('online');
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(again.state().phase).toBe('home');
+  // A move back is another build than the client that came meanwhile.
+  await load(NEW);
+  expect(reload).toHaveBeenCalledTimes(1);
+  session.build = OLD;
+  const back = await load(NEW);
+  expect(reload).toHaveBeenCalledTimes(2);
+  expect(back.state().phase).toBe('loading');
+});
+
+it('compares no build where the client names none, and makes no reload it could not remember', async () => {
+  const { reload, load, storage } = tab(NEW);
+  const dev = await load(null);
+  dev.server.connect('lost');
+  dev.server.connect('online');
+  await settled();
+  expect(dev.gets.filter((path) => path === '/api/session')).toHaveLength(1);
+  storage.setItem = () => { throw new Error('full'); };
+  expect((await load(OLD)).state().phase).toBe('home');
+  expect(reload).not.toHaveBeenCalled();
+});
+
+it('has the text being typed, its photos and the view after the reload', async () => {
+  const { reload, session, load, kept } = tab(OLD);
+  const page = await load(OLD);
+  page.store.editDraft('lobby', 'For the lobby');
+  await page.open('room:one');
+  page.store.editDraft('room:one', 'Half a sent');
+  await page.store.addImages('room:one', [new Blob()]);
+  session.build = NEW;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+  // The page can be typed in until the new one comes, and sends nothing that the reload would cut.
+  page.store.editDraft('room:one', 'Half a sentence');
+  expect(await page.store.send({ stream: 'room:one', id: 'one' })).toBe(false);
+
+  const next = await load(NEW);
+  await settled();
+  const key = (stream: string) => `${stream}/${next.shown(stream)}`;
+  expect(next.state().view).toMatchObject({ stream: 'room:one', id: 'one' });
+  expect(next.state().drafts).toEqual({ [key('lobby')]: 'For the lobby', [key('room:one')]: 'Half a sentence' });
+  expect(next.state().attachments[key('room:one')]).toEqual([photo]);
+  expect(kept.size).toBe(0);
+  await next.store.send({ stream: 'room:one', id: 'one' });
+  await settled();
+  expect(next.posts.filter(({ body }) => ['attach', 'send'].includes(String(body.type))).map(({ body }) => body.text ?? body.data)).toEqual(['AAAA', 'Half a sentence']);
+});
+
+it('keeps the handover through a second reload, and drops it when the pairing is over', async () => {
+  const { reload, session, load, kept } = tab(OLD);
+  const page = await load(OLD);
+  page.store.editDraft('lobby', 'Typed');
+  session.build = NEW;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  session.build = 'gusta 1.3.0 cccccccccccc';
+  await load(NEW);
+  expect(reload).toHaveBeenCalledTimes(2);
+  expect(kept.get('hyper:handover')).toContain('Typed');
+  Object.assign(session, { paired: false, build: undefined });
+  await load('gusta 1.3.0 cccccccccccc');
+  expect(kept.has('hyper:handover')).toBe(false);
+});
+
+it.each([
+  ['a server from before builds were named', false, undefined], ['an external session', true, NEW], ['both', true, undefined],
+])('reloads for %s only when nothing is typed, and writes none of it on the device', async (_, external, build) => {
+  const { reload, session, load, kept, storage } = tab(OLD, { external });
+  const written: string[] = [];
+  const setItem = storage.setItem;
+  storage.setItem = (key, value) => { written.push(key); setItem(key, value); };
+  const page = await load(OLD);
+  await page.open();
+  page.store.editDraft('lobby', 'Half a sentence');
+  await page.store.addImages('lobby', [new Blob()]);
+  session.build = build;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  page.store.editDraft('lobby', '');
+  await settled();
+  expect(reload).not.toHaveBeenCalled();
+  expect(page.state().attachments[`lobby/${page.shown()}`]).toEqual([photo]);
+  page.store.removeImage('lobby', 0);
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+  // Nothing can be typed or attached any more: the new page would not have it.
+  expect(page.state().phase).toBe('loading');
+  await page.store.addImages('lobby', [new Blob()]);
+  expect(page.state().attachments[`lobby/${page.shown()}`]).toEqual([]);
+  // An external session's device does not even keep that the reload was made.
+  expect(written).toEqual(external ? [] : ['hyper:reloaded-for']);
+  // The same client came again: no second reload for this server.
+  await load(OLD);
+  expect(reload).toHaveBeenCalledTimes(1);
+  // Its own server came back, and then the other one again: that is another move.
+  session.build = OLD;
+  await load(OLD);
+  expect(kept.size).toBe(0);
+  session.build = build;
+  await load(OLD);
+  expect(reload).toHaveBeenCalledTimes(2);
+});
+
+it('takes a build met after the start of a reloaded external page for a new one', async () => {
+  vi.useFakeTimers();
+  try {
+    const { reload, session, load, kept } = tab(OLD, { external: true });
+    // The owner loaded the page again where the code is entered. No build is told there.
+    reload();
+    session.state = 'none';
+    const page = await load(OLD);
+    expect(page.state().phase).toBe('external');
+    // The server came back as another version, and a session is opened on it.
+    Object.assign(session, { state: 'active', build: NEW });
+    await page.store.enterExternal('12345678');
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(page.state().phase).not.toBe('home');
+    // The reload brought the same client: it stays, and nothing was kept to know that.
+    const again = await load(OLD);
+    expect(again.state().phase).toBe('home');
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(kept.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('takes back what was handed over before it waits for a server that names no build', async () => {
+  const { reload, session, load, kept } = tab(OLD);
+  const page = await load(OLD);
+  page.store.editDraft('lobby', 'Typed');
+  session.build = NEW;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+  // The server went back to an earlier version while the page was loading.
+  session.build = undefined;
+  const next = await load(NEW);
+  await settled();
+  expect(next.state().drafts[`lobby/${next.shown()}`]).toBe('Typed');
+  expect(kept.has('hyper:handover')).toBe(false);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['an unpaired device', { paired: false }], ['an external page without a session', { plane: 'external', state: 'none' }],
+])('takes no missing build for another one on %s', async (_, answer) => {
+  const { reload, session, load } = tab(undefined);
+  Object.assign(session, answer);
+  await load(OLD);
+  expect(reload).not.toHaveBeenCalled();
+});
+
+it('waits with the reload for a message on its way and for a new conversation', async () => {
+  const { reload, session, load } = tab(OLD);
+  const page = await load(OLD);
+  await page.open();
+  session.build = NEW;
+  page.hold(isFrame);
+  page.server.connect('lost');
+  page.server.connect('online');
+  void page.type('On its way');
+  page.store.editDraft('lobby', 'The next one');
+  await settled();
+  expect(page.sends()).toHaveLength(1);
+  expect(reload).not.toHaveBeenCalled();
+  // Nor while the device is offline: the browser would show an error in place of the page.
+  page.server.connect('lost');
+  page.store.editDraft('lobby', 'The next one, longer');
+  await settled();
+  expect(reload).not.toHaveBeenCalled();
+  page.server.connect('online');
+  page.release();
+  for (const { settle } of page.held.splice(0)) settle();
+  page.server.say('lobby', page.shown(), { type: 'start', text: 'On its way', speaker: 'claude' });
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+
+  const other = tab(OLD);
+  const lobby = await other.load(OLD);
+  await lobby.open();
+  other.session.build = NEW;
+  lobby.hold(isCreation);
+  lobby.server.connect('lost');
+  lobby.server.connect('online');
+  void lobby.store.newLobbyConversation();
+  lobby.store.editDraft('lobby', 'First words');
+  await settled();
+  expect(other.reload).not.toHaveBeenCalled();
+  lobby.release();
+  for (const { settle } of lobby.held.splice(0)) settle();
+  await settled();
+  expect(other.reload).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(other.kept.get('hyper:handover')!).drafts).toEqual({ [`lobby/${lobby.shown()}`]: 'First words' });
+});
+
+it('stays while the device cannot keep the photos, and reloads once they are gone', async () => {
+  const { reload, session, load, kept } = tab(OLD, { limit: 150 });
+  const page = await load(OLD);
+  await page.open();
+  for (let count = 0; count < 4; count++) await page.store.addImages('lobby', [new Blob()]);
+  session.build = NEW;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  page.store.editDraft('lobby', 'More');
+  await settled();
+  expect(reload).not.toHaveBeenCalled();
+  expect(kept.size).toBe(0);
+  for (let count = 0; count < 4; count++) page.store.removeImage('lobby', 0);
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
 });

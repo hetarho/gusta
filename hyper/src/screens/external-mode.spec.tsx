@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { conversationServer } from '../api/conversations.fake';
 import { openTabsPath, setOpenPath } from '../api/conversations';
 import { externalRoutes, lobbyStream, routes } from '../api/transport';
+import { createClientBuild } from '../app/client-build';
 import { mount, project, roomView } from '../test/harness';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
@@ -21,14 +22,14 @@ const reports = `/api/rooms/${project.id}/reports`;
 
 type Stored = Pick<Storage, 'getItem' | 'setItem'>;
 
-async function openPage({ lobby = false, language = 'en', storage, server }: {
-  lobby?: boolean; language?: string; storage?: Stored;
+async function openPage({ lobby = false, language = 'en', storage, server, client, build }: {
+  lobby?: boolean; language?: string; storage?: Stored; client?: ReturnType<typeof createClientBuild>; build?: string;
   /** A server with several conversations per place. */
   server?: ReturnType<typeof conversationServer>;
 } = {}) {
-  const session = { plane: 'external', state: 'active', language, lobby, minutes: 240,
+  const session = { plane: 'external', state: 'active', language, lobby, minutes: 240, build,
     projects: [{ id: project.id, name: project.name }] };
-  app = await mount({ storage, answers: {
+  app = await mount({ storage, client, answers: {
     '/api/session': session,
     '/api/notices': [{ id: 1, stream: 'lobby', kind: 'notice', data: { kind: 'done', summary: 'The build passed.',
       project, links: { report: 'spec/reports/261223-a.md' } } }],
@@ -77,6 +78,26 @@ it('lists the lobby and the rooms in scope, says what the page is and offers the
   await app.click('Log out');
   expect(app.post).toHaveBeenLastCalledWith(externalRoutes.logout.path, {});
   expect(app.host.querySelector('#rooms-heading')).toBeNull();
+});
+
+it('takes no text any more once it loads the page again for another server build', async () => {
+  const reload = vi.fn();
+  const kept = { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() };
+  const app = await openPage({ build: 'old', client: createClientBuild({ build: 'old', storage: kept, reload, reloaded: false }) });
+  await app.open();
+  await app.frame({ type: 'ready', waiting: true });
+  await app.type('textarea', 'Half a sentence');
+  const session = await app.get('/api/session') as object;
+  const other = app.get.getMockImplementation()!;
+  app.get.mockImplementation(async (path) => path === '/api/session' ? { ...session, build: 'new' } : other(path));
+  await app.connect('lost');
+  await app.connect('online');
+  expect(reload).not.toHaveBeenCalled();
+  expect(app.host.querySelector('textarea')!.value).toBe('Half a sentence');
+  await app.type('textarea', '');
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(app.host.querySelector('textarea, input')).toBeNull();
+  expect(kept.setItem).not.toHaveBeenCalled();
 });
 
 it.each([true, false])('keeps the lobby read-only, its conversation readable: %s', async (lobby) => {
@@ -199,7 +220,7 @@ it('shows the tabs and the past conversations of a room in scope and starts a ne
   expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/frame', { type: 'send', text: 'Go on', conversation: old });
   expect(tabs()).toEqual(['First', 'Second', 'Old']);
 
-  await app.fromMenu('New conversation');
+  await app.click('New conversation');
   expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/conversation', {});
   expect(tabs()).toEqual(['First', 'Second', 'Old', 'New conversation']);
   expect(tab('New conversation')!.getAttribute('aria-selected')).toBe('true');
@@ -271,7 +292,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.click('Previews');
   await app.click('Progress');
   await app.click('Chat');
-  await app.fromMenu('New conversation');
+  await app.click('New conversation');
   await app.open(null);
   await app.click('Log out');
 

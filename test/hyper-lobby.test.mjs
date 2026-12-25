@@ -486,6 +486,64 @@ test('the real engine runs two new conversations at once under the ids of their 
   assert.deepEqual([await texts(one), await texts(two)], [['add login to shop', 'go on'], ['what is running', 'and now']])
 })
 
+test('a cut turn is saved with the last text the server holds of it, unless that holds a secret', async t => {
+  const engine = fakeEngine()
+  const { root, frames, start } = await lobby(t, { editorChat: engine.editorChat })
+  const secret = 'gemini-test-secret-0123456789abcdef', env = { GEMINI_API_KEY: secret }
+  const first = start(env), ids = []
+  // The last ones hold the secret as no view shows it.
+  const split = secret.slice(0, 9) + '\t' + secret.slice(9)
+  for (const texts of [['Half', 'Half an ans'], ['The key is ' + secret], [], ['The key is ' + split]]) {
+    if (ids.length) await first.startOver()
+    await first.post({ type: 'send', text: 'go' })
+    ids.push(first.conversations.last('lobby'))
+    // Another turn of this conversation ended before.
+    engine.opened.at(-1).emit({ type: 'progress', text: 'earlier' })
+    engine.answer(ids.at(-1))
+    await first.post({ type: 'send', text: 'on' })
+    for (const text of texts) engine.opened.at(-1).emit({ type: 'progress', text })
+  }
+  await first.service.dispose()
+  await first.conversations.dispose()
+  const second = start(env)
+  await second.service.cutShown
+  assert.deepEqual(ids.map(id => frames.filter(({ conversation, data }) => conversation === id && data.cut).map(({ data }) => data.written)),
+    [['Half an ans'], [undefined], [undefined], [undefined]])
+  await second.service.dispose()
+  const turns = await Promise.all(ids.map(async id => (await (await openConversation(root, id)).read(id)).turns.map(({ id, at, ...turn }) => turn)))
+  assert.deepEqual(turns, [[{ request: 'on', ended: 'cut', written: 'Half an ans' }], ...Array(3).fill([{ request: 'on', ended: 'cut' }])])
+})
+
+test('a cut turn keeps the text of each part: that told with a read and the last progress after it', async t => {
+  const engine = fakeEngine()
+  const { root, frames, start } = await lobby(t, { editorChat: engine.editorChat })
+  const secret = 'gemini-test-secret-0123456789abcdef', env = { ...process.env, GEMINI_API_KEY: secret }
+  const first = start(env), ids = []
+  for (const open of ['Then ha', 'It is ' + secret]) {
+    if (ids.length) await first.startOver()
+    await first.post({ type: 'send', text: 'one' })
+    ids.push(first.conversations.last('lobby'))
+    const { emit } = engine.opened.at(-1)
+    for (const id of ['two', 'three']) emit({ type: 'passed', id, text: id })
+    emit({ type: 'progress', text: 'Fir' })
+    emit({ type: 'passed', id: 'two', read: true, written: 'First.' })
+    emit({ type: 'passed', id: 'three', read: true })
+    emit({ type: 'progress', text: open })
+  }
+  await first.service.dispose()
+  await first.conversations.dispose()
+  const second = start(env)
+  await second.service.cutShown
+  const messages = [['one'], ['two', 'three']]
+  const kept = [{ written: 'First.\n\nThen ha', parts: [{ messages: messages[0], text: 'First.' }, { messages: messages[1], text: 'Then ha' }] },
+    { parts: [{ messages: messages[0], text: 'First.' }, { messages: messages[1] }] }]
+  const cut = ids.map(id => frames.filter(({ conversation, data }) => conversation === id && data.cut).map(({ data: { type, error, cut, text, ...rest } }) => rest))
+  assert.deepEqual(cut, kept.map(rest => [rest]))
+  await second.service.dispose()
+  const turns = await Promise.all(ids.map(async id => (await (await openConversation(root, id)).read(id)).turns.map(({ id, at, ...turn }) => turn)))
+  assert.deepEqual(turns, kept.map(rest => [{ request: 'one\n\ntwo\n\nthree', ended: 'cut', ...rest }]))
+})
+
 test('a restart shows every open turn as cut in its own conversation and saves it so', async t => {
   const engine = fakeEngine()
   const { root, frames, journal, start } = await lobby(t, { editorChat: engine.editorChat })
@@ -507,12 +565,15 @@ test('a restart shows every open turn as cut in its own conversation and saves i
   assert.deepEqual(frames.filter(({ data }) => data.cut), [])
 
   const second = start()
-  assert.deepEqual(frames.filter(({ data }) => data.cut).map(({ conversation }) => conversation), [one, two])
+  await second.service.cutShown
+  // The turn that read two messages without writing keeps them apart.
+  const parts = [{ messages: ['one', 'and this'] }]
+  assert.deepEqual(new Map(frames.filter(({ data }) => data.cut).map(({ conversation, data }) => [conversation, data.parts])), new Map([[one, parts], [two, undefined]]))
   assert.equal(second.service.answering(), false)
   await second.service.dispose()
   const { turns, frames: later } = await second.conversations.read('lobby', one)
   const at = journal.since(0, ['lobby']).find(({ conversation, data }) => conversation === one && data.type === 'start').at
-  assert.deepEqual(turns.map(({ id, ...turn }) => turn), [{ at, request: 'one\n\nand this', ended: 'cut' }])
+  assert.deepEqual(turns.map(({ id, ...turn }) => turn), [{ at, request: 'one\n\nand this', ended: 'cut', parts }])
   assert.deepEqual(later, [], 'the saved turn is not shown twice')
   assert.equal(await (await openConversation(root, two)).read(two), null, 'a message with a secret is not kept')
   await start().service.dispose()
@@ -842,12 +903,13 @@ async function restarted(t, left, editorChat) {
 
 test('a lobby turn a stop cut ends once at the next start, says why, and the next message is a new turn', async t => {
   const engine = fakeEngine()
-  const left = [{ type: 'start', text: 'one' }, { type: 'answer', text: 'done', error: false }, { type: 'start', text: 'two' }, { type: 'progress', text: 'Half' }]
+  const left = [{ type: 'start', text: 'one' }, { type: 'answer', text: 'done', error: false }, { type: 'start', text: 'two', speaker: 'claude' }, { type: 'progress', text: 'Half' }]
   const { start, frames } = await restarted(t, left, engine.editorChat)
-  start()
-  const cut = { type: 'answer', error: true, cut: true, text: 'This turn was cut because the server restarted. Send a message to go on.' }
+  await start().cutShown
+  const cut = { type: 'answer', error: true, cut: true, text: 'This turn was cut because the server restarted. Send a message to go on.', written: 'Half' }
   assert.deepEqual(frames(), [...left, cut])
   const service = start()
+  await service.cutShown
   assert.deepEqual(frames(), [...left, cut])
   assert.equal(engine.opened.length, 0, 'no engine opens for it')
   await service.receive({ type: 'send', text: 'three' })
@@ -862,7 +924,7 @@ test('the web client ends a cut turn and shows its text', { skip: !process.featu
   const { reduceConversation } = await import('../hyper/src/chat/reduce.ts')
   const shown = () => frames().reduce((state, frame) => reduceConversation(state, frame), { messages: [], active: false, partial: '' })
   assert.equal(shown().active, true)
-  start()
+  await start().cutShown
   const { active, turn, partial, error } = shown()
   assert.deepEqual([active, turn, partial, error], [false, undefined, '', frames().at(-1).text])
 })

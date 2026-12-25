@@ -5,9 +5,11 @@ export type Message = {
   who: string; text: string; choices?: string[];
   /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
   passed?: { id: string; read?: boolean };
-  /** How the turn of this message of the owner ended, when it has no answer (HYPER-25). */
+  /** How a turn without a whole answer ended (HYPER-25): on its kept text, or else on the owner's message. */
   ended?: 'failed' | 'stopped' | 'cut';
 };
+/** As the server tells it: the message of an ended turn carries the text written until then. */
+export type SavedMessage = Message & { written?: string };
 export type Plan = {
   plan?: { steps: string[]; completed: number };
   work?: { total: number; completed: number };
@@ -63,12 +65,14 @@ export type ChatFrame =
   | { type: 'waiting'; id: string; text?: string; images?: number; withdrawn?: boolean; delivered?: boolean }
   /** With `text` a message is passed to the working turn; then it is `read` or `returned` to wait under its id. */
   | { type: 'passed'; id: string; text?: string; read?: boolean; returned?: boolean }
-  | { type: 'history'; messages: Message[]; updated?: boolean }
+  | { type: 'history'; messages: SavedMessage[]; updated?: boolean }
   | { type: 'start'; text: string; speaker?: string | null }
   | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
   | { type: 'plan'; snapshot: Plan }
-  | { type: 'answer'; text: string; choices?: string[]; error?: boolean; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; model?: string }
+  /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
+  | { type: 'answer'; text: string; choices?: string[]; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
+    approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; model?: string }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -85,6 +89,17 @@ export type InputFrame =
 
 export const emptyConversation: Conversation = { messages: [], partial: '', active: false };
 
+/** The kept text of an ended turn is a message of its own, with how the turn ended below it (ARCH-11). */
+export function withKeptText({ written, ...message }: SavedMessage): Message[] {
+  const { ended, ...request } = message;
+  return written && ended ? [request, { who: 'assistant', text: written, ended }] : [message];
+}
+
+// The lobby marks no stopped turn: only its text tells it from a failed one (src/editor-chat.mjs).
+const stoppedTexts = ['Request stopped.', '요청을 중단했습니다.'];
+const endOf = ({ text, stopped, cut }: Extract<ChatFrame, { type: 'answer' }>): Message['ended'] =>
+  cut ? 'cut' : stopped || stoppedTexts.includes(text) ? 'stopped' : 'failed';
+
 function suggestionOf(setting: Omit<SettingSuggestion, 'request'> | undefined, request?: string) {
   if (!setting || !request || (setting.key !== 'agents' && setting.key !== 'yammy-level')
     || typeof setting.value !== 'string' || typeof setting.current !== 'string') return undefined;
@@ -95,6 +110,12 @@ function suggestionOf(setting: Omit<SettingSuggestion, 'request'> | undefined, r
 const unmarked = (messages: Message[], unread: 'keep' | 'drop') => messages
   .filter(({ passed }) => unread === 'keep' || !passed || passed.read)
   .map(({ passed, ...message }) => message);
+
+// Without kept text the mark goes on the owner's last message of the turn, as the server tells it when read again.
+function endedWithoutText(messages: Message[], ended: Message['ended']): Message[] {
+  const last = messages.findLastIndex(({ who }) => who === 'user');
+  return messages.map((message, index) => index === last ? { ...message, ended } : message);
+}
 
 export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0): Conversation {
   if (state.turn) state = { ...state, turn: { ...state.turn, updated: Math.max(at, state.turn.updated) } };
@@ -110,7 +131,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       const last = state.messages.at(-1);
       if (frame.updated && !(state.active && last?.who === 'user' && last.text === '/clear')) return state;
       // An empty conversation has no run or model of its own: an earlier one's card and last model leave.
-      return { ...state, messages: frame.messages, partial: '', ran: frame.messages.length ? state.ran : undefined,
+      return { ...state, messages: frame.messages.flatMap(withKeptText), partial: '', ran: frame.messages.length ? state.ran : undefined,
         showRunSummary: frame.messages.length > 0 && state.showRunSummary };
     }
     case 'start':
@@ -145,13 +166,18 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       const finished = (state.finished ?? 0) + 1;
       const choices = frame.choices?.length ? frame.choices : undefined;
       const shown = Boolean(frame.text.trim() || choices) && !frame.error;
+      // The unread ones were returned before this frame.
+      let messages = unmarked(state.messages, 'keep');
+      // In place of the streamed text, which leaves with `partial`.
+      if (frame.error && frame.written) messages.push({ who: 'assistant', text: frame.written, ended: endOf(frame) });
+      // A page read from the server tells the end of its last turn once more: that turn is not active here.
+      else if (frame.error && state.active) messages = endedWithoutText(messages, endOf(frame));
+      if (shown) messages.push({ who: 'assistant', text: frame.text, choices });
       // What voice mode reads: the options follow the text as a list.
       const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,
         error: frame.error ? frame.text : undefined, suggestion: suggestionOf(frame.setting, state.asked),
-        // The unread ones were returned before this frame.
-        messages: [...unmarked(state.messages, 'keep'), ...shown ? [{ who: 'assistant', text: frame.text, choices }] : []],
-        returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
+        messages, returned: undefined, ran: frame.model ? { model: frame.model, tool: state.speaker } : state.ran,
         finished, reply: shown ? { turn: finished, text: spoken } : state.reply };
     }
     case 'questions':

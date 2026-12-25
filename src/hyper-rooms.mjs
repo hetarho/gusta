@@ -125,6 +125,12 @@ export function create(context) {
   const kitChanging = new Set()
   let disposed = false
   const frames = openFrames()
+  // An earlier version named no conversation in its events. It had the one in the project folder.
+  const cut = endCutTurns(journal, stream => stream.startsWith('room:'), { env, conversationOf: conversations.folder,
+    async foldersOf({ stream, conversation }) {
+      const project = (await projects()).find(({ id }) => placeOf(id) === stream)
+      return project ? foldersOf(project, conversation) : null
+    } })
   const swept = closeCut()
   // Project id → digests of its tokens. Only the session holds a token, so a restarted server mints another,
   // and a run that outlived an earlier one keeps its own (HYPER-9). All stay until the project is removed:
@@ -154,10 +160,10 @@ export function create(context) {
   const tokens = new Map() // project id → the token this server minted
 
   function closeCut() {
-    const cut = endCutTurns(journal, stream => stream.startsWith('room:')).map(turn => ({ ...turn, id: turn.stream.slice(5) }))
-    if (!cut.length) return
+    if (!cut.streams.size) return
     const shown = new Map(journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => [data.id, data]))
-    for (const id of new Set(cut.map(({ id }) => id))) {
+    for (const stream of cut.streams) {
+      const id = stream.slice(5)
       const last = shown.get(id)
       if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '', kit: null })
     }
@@ -165,14 +171,14 @@ export function create(context) {
       // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
       // The names are those src/hyper-launch.mjs gives.
       access().then(users => users?.admin(['systemctl', 'stop', 'gusta-room-*.service'])).catch(() => { /* Opening a room says what is wrong. */ }),
-      ...cut.map(turn => saveCut(turn).catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))),
+      cut.saved,
     ])
   }
 
-  async function saveCut({ id, ...turn }) {
-    const project = (await projects()).find(entry => entry.id === id)
-    // An earlier version named no conversation in its events. It had the one in the project folder.
-    if (project) await saveCutTurn(project.root, env, { ...turn, conversation: turn.conversation ?? conversations.folder(placeOf(id)) })
+  // The folders of a conversation whose kits can hold a secret: its project and its workspace, if it has one (HYPER-41).
+  async function foldersOf({ root }, conversation) {
+    const found = conversation && await workspaces.findWorkspace(root, conversation)
+    return found?.folder ? [root, found.folder] : [root]
   }
 
   // A missing or damaged file only loses the channel of a run that outlived the server.
@@ -645,7 +651,7 @@ export function create(context) {
       { type: 'answer', text: error.outside ?? error.message, error: true, approval: null, canShare: false }]) {
       journal.append(room.place, 'frame', frame, talk.id)
     }
-    await saveCutTurn(room.project.root, env, { conversation: talk.id, at, request: text })
+    await foldersOf(room.project, talk.id).then(folders => saveCutTurn(folders, env, { conversation: talk.id, at, request: text }))
       .catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
   }
 
@@ -904,6 +910,7 @@ export function create(context) {
   }
 
   return {
+    cutShown: cut.shown,
     async list() {
       const all = await projects()
       // One that was added since the start. Its state follows as an event.
@@ -1122,7 +1129,7 @@ export function create(context) {
       disposed = true
       for (const { talks } of rooms.values()) for (const talk of talks.values()) drop(talk)
       rooms.clear()
-      await frames.ended(STOP_MS)
+      await Promise.all([frames.ended(STOP_MS), cut.saved])
     },
   }
 }

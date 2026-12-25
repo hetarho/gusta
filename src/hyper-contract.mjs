@@ -71,6 +71,8 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
  * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
  *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
+ * @property {Promise<void>} cutShown the turns the last stop cut have their ends. The lobby has it too. The server waits for
+ *   it before it creates the next service.
  * @property {() => Promise<void>} resume reads every project's GUSTA and opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close
@@ -92,10 +94,17 @@ import { fileURLToPath } from 'node:url'
  * @property {string} [provider]
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
+ * @property {string} [written] of an ended turn: the answer text written until then. Its `answer` frame has it too.
+ * @property {{messages: string[], text?: string}[]} [parts] of a turn whose session read more than one message: the messages
+ *   it read together, then what it wrote after reading them, if anything (ARCH-13). The last `text` of an ended turn is
+ *   the one it was still writing. `request`, `answer` and `written` stay joined. The `answer` frame of the turn has `parts` too. While the
+ *   turn works, the `passed` frame with `read` has as `written` what was written since the read before it, and later
+ *   `progress` frames have only the text after it.
  *
  * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
  *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`
- *   the tabs in their order. `last` is the conversation used last. `at` is the journal id of this answer: a client that
+ *   the tabs in their order. With `closed=1` every closed conversation that is not idle or has a result, on one page:
+ *   the ones that can need the owner (HYPER-40). `last` is the conversation used last. `at` is the journal id of this answer: a client that
  *   enters reads the tabs before all it keeps and follows the events from there, so it is sent no older one (HYPER-47).
  *
  * @typedef {object} ConversationPage `GET …/conversations/:conversation?before=`
@@ -139,7 +148,7 @@ import { fileURLToPath } from 'node:url'
  * `GET /api/session` carries `theme` as well for a device that is not paired. The external listener's never does.
  *
  * @typedef {object} Conversations A place is `lobby` or `room:<projectId>`. An id that is not one of the place is refused with 404.
- * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean}) => Promise<ConversationList>} list
+ * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean, closed?: boolean}) => Promise<ConversationList>} list
  * @property {(place: string, id: string, page?: {before?: string}) => Promise<ConversationPage>} read
  * @property {(place: string, id: string, open: boolean) => Promise<ConversationRecord>} setOpen
  * @property {(place: string) => Promise<ConversationRecord>} create answers the open empty conversation when there is one
@@ -225,6 +234,7 @@ import { fileURLToPath } from 'node:url'
  * @property {() => number} clock milliseconds, like Date.now
  * @property {object} deps injected outside world
  * @property {'prod' | 'dev'} instance `prod` unless the server was started as dev
+ * @property {() => Promise<{build?: string}>} clientBuild the name of the client build served now, for a session answer
  * @property {() => string[]} pairedDevices the ids of the devices paired now
  *
  * @typedef {object} HyperRequest
@@ -266,6 +276,13 @@ export const INBOX_VIEW = CONTRACT.inboxView
 // The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).
 export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupted'])
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
+// The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.
+export async function clientBuild(dist, fs) {
+  try {
+    const { build } = JSON.parse(await fs.promises.readFile(path.join(dist, 'build.json'), 'utf8'))
+    return typeof build === 'string' && build ? build : undefined
+  } catch { return undefined }
+}
 export const LOCAL_TOKEN_HEADER = 'x-gusta-local'
 export const PROJECT_TOKEN_HEADER = 'x-gusta-project'
 // What a project session finds in its environment to reach its own project channel.

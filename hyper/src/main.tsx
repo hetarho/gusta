@@ -2,6 +2,7 @@ import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createTransport } from './api/transport';
+import { createClientBuild } from './app/client-build';
 import { createStore } from './app/store';
 import { browserPush } from './features/push/push';
 import { browserSpeech } from './features/voice/speech';
@@ -15,7 +16,20 @@ function browserStorage() {
   try { return window.localStorage; } catch { return undefined; }
 }
 
-const store = MockApp ? null : createStore(createTransport(), browserStorage(), { push: browserPush() });
+function tabStorage() {
+  try { return window.sessionStorage; } catch { return undefined; }
+}
+
+// A browser that does not say counts as reloaded: a reload must not repeat.
+function isReloaded() {
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  return !entry || entry.type === 'reload';
+}
+
+const store = MockApp ? null : createStore(createTransport(), browserStorage(), {
+  push: browserPush(),
+  client: createClientBuild({ build: __GUSTA_BUILD__, storage: tabStorage(), reload: () => window.location.reload(), reloaded: isReloaded() }),
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

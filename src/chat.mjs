@@ -43,6 +43,28 @@ export const typedText = text => {
   const line = text.trim()
   return line.startsWith('/') ? line : framed(text)
 }
+// Throws when a text holds a secret as it is, or once the characters that no view shows are gone.
+export function guardText(text, guard) {
+  guard(text)
+  guard(clean(text))
+}
+// The text written in a turn that has no whole answer, as it may be kept and sent. None when it holds a secret.
+export function keptText(text, guard) {
+  if (!text) return undefined
+  try { guardText(text, guard) } catch { return undefined }
+  return framed(spoken(text)) || undefined
+}
+// The messages of a turn as its session read them: [{ messages, text }], those read together and what it wrote next, as it
+// may be kept and sent (ARCH-13). None for a turn of one message. Without any text the parts still tell the messages apart.
+// `parts`: how many messages each has, and its text.
+export function turnParts(messages, parts, guard) {
+  if (messages.length < 2) return undefined
+  let from = 0
+  return parts.map(({ messages: count, text }) => {
+    const kept = keptText(text, guard)
+    return { messages: messages.slice(from, from += count), ...(kept ? { text: kept } : {}) }
+  })
+}
 const visible = (value, t) => {
   const text = spoken(value)
   return text.length <= 12000 ? text : text.slice(0, 12000) + t('\n… (truncated)', '\n… (이후 생략)')
@@ -64,6 +86,12 @@ export function createChat({ root, project = root, whole = false, provider, env,
   let taking
   // The accepted message of a turn that has no answer yet, with the passed ones its session read.
   let unanswered
+  // What the session wrote in a turn that failed or was stopped, once it passed the check for secrets.
+  let written
+  // The parts of the last turn, however it ended.
+  let parts
+  // The check for secrets of the last turn that went to the coordinator.
+  let checked
   const t = translator(language)
   let calls = 0
   function local(text) {
@@ -72,9 +100,8 @@ export function createChat({ root, project = root, whole = false, provider, env,
   }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
-    const guard = await agentGuard([project, root], env)
-    guard(request)
-    guard(clean(request))
+    const guard = checked = await agentGuard([project, root], env)
+    guardText(request, guard)
     if (shared) guard(shared)
     else unanswered = { request, read: taking?.read ?? [] }
     signal?.throwIfAborted()
@@ -104,6 +131,8 @@ export function createChat({ root, project = root, whole = false, provider, env,
       try { guard(note); sent += '\n\n' + note } catch { evidence = undefined /* Never forward a held secret. */ }
     }
     if (running) sent += '\n\n' + runningNote(running, guard)
+    const read = taking?.read ?? []
+    const split = () => turnParts([saved(request), ...read], coordinator.parts ?? [], guard)
     let text
     try {
       const answering = yammy ? coordinator.askYammy(sent, signal, history) : coordinator.ask(sent, shared, signal, history, images)
@@ -112,9 +141,11 @@ export function createChat({ root, project = root, whole = false, provider, env,
         onReady?.()
       }
       text = await answering
-      guard(text)
-      guard(clean(text))
+      guardText(text, guard)
+      parts = split()
     } catch (error) {
+      written = keptText(coordinator.written, guard)
+      parts = split()
       coordinator.clear?.()
       throw error
     }
@@ -136,25 +167,35 @@ export function createChat({ root, project = root, whole = false, provider, env,
     return prefix + t('Review before running', '실행 전 확인') + '\n' + plan.preview + '\n\n' + t('/approve Approve  ·  /cancel Cancel', '/approve 승인  ·  /cancel 취소')
   }
 
-  const savedRequest = (input, read = []) => [typedText(spoken(input)), ...read].join('\n\n')
+  const saved = message => typedText(spoken(message))
+  const savedRequest = (input, read = []) => [saved(input), ...read].join('\n\n')
   // Hands a message to the session that is answering (ARCH-13). Returns true when the turn takes it, and
-  // `onRead` is called when the session has read it. false: the caller keeps the message, for `onReady` of
+  // `onRead` is called when the session has read it, with the text written since the read before it, unless that holds a
+  // secret or there is none. false: the caller keeps the message, for `onReady` of
   // this turn or for the next turn. Throws, as a turn does, when the message holds a secret.
   function pass(text, onRead) {
     const turn = taking, message = typedText(text)
     if (!turn?.guard || !message || message.startsWith('/')) return false
-    turn.guard(message)
-    turn.guard(clean(message))
-    return coordinator.pass?.(message, () => {
-      turn.read.push(typedText(spoken(message)))
-      onRead?.()
+    guardText(message, turn.guard)
+    return coordinator.pass?.(message, before => {
+      turn.read.push(saved(message))
+      onRead?.(keptText(before, turn.guard))
     }) ?? false
+  }
+
+  // Text of the working turn as it may be sent while the session writes it: '' when it holds a secret, and without one
+  // that may have begun at its end.
+  function openText(text) {
+    if (!checked) return ''
+    const settled = checked.settled(text)
+    try { guardText(settled, checked) } catch { return '' }
+    return settled
   }
 
   // Images go only with a message to the coordinator, never with a command.
   // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.
   async function turn(line, signal, expectedDecision, images = [], running, onReady) {
-    exchange = unanswered = undefined
+    exchange = unanswered = written = parts = undefined
     const input = typedText(line)
     if (!input) return ''
     if (images.length && input.startsWith('/')) fail(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
@@ -221,7 +262,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     // Every coordinator message is part of the one conversation; local commands and /share are not saved.
     if (conversation && (!input.startsWith('/') || yammy) && answer.trim()) {
       // The answer is saved whole. `shown` is what the client displays of it.
-      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: savedRequest(input, working?.read), answer: framed(spoken(intent.message)), shown: framed(answer) }
+      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: savedRequest(input, working?.read), answer: framed(spoken(intent.message)), shown: framed(answer), ...(parts ? { parts } : {}) }
       cachedTurn = exchange.id
     }
     return result
@@ -229,6 +270,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   return {
     turn,
     pass,
+    openText,
     // Sent once with the next message to the coordinator. Local commands leave it waiting.
     carry(value) { evidence = value },
     get carrying() { return evidence !== undefined },
@@ -236,6 +278,8 @@ export function createChat({ root, project = root, whole = false, provider, env,
     get history() { return exchange },
     // What to keep of a turn that failed or was stopped. Nothing for a refused message or a local command.
     get unanswered() { return unanswered && savedRequest(unanswered.request, unanswered.read) },
+    get written() { return written },
+    get parts() { return parts },
     get pending() { return Boolean(pending) },
     get proposal() {
       return pending && { action: pending.action, work: pending.work, preview: pending.preview }

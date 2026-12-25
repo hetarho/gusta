@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, stat, writeFile, realpath } from 'node:fs
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { secretsHome, projectKey, secretsFile, parseEnv, storedSecrets, writeKitSecrets, removeKitSecrets, readKitSecrets, findSecretLeaks, redactSecrets, spendStatus, SECRET_MIN_LENGTH } from '../src/toolkit-secrets.mjs'
+import { secretsHome, projectKey, secretsFile, parseEnv, storedSecrets, writeKitSecrets, removeKitSecrets, readKitSecrets, findSecretLeaks, redactSecrets, settledText, spendStatus, SECRET_MIN_LENGTH } from '../src/toolkit-secrets.mjs'
 import { renderIntake, renderKit } from '../src/toolkit-doc.mjs'
 import { git, machines, fixture } from './helpers/vibe-fixture.mjs'
 
@@ -171,4 +171,13 @@ test('a meter with a non-directory parent is unreadable, not an unused budget', 
   await writeFile(path.join(temporary, 'out'), 'invalid directory')
   const [entry] = await spendStatus(temporary, { env })
   assert.deepEqual([entry.spent, entry.exceeded], [null, true])
+})
+
+test('text still being written goes on without a value that began at its end', () => {
+  const value = 'sample-value-"0123"', secrets = [{ id: 'one', value }]
+  const base64 = Buffer.from(value).toString('base64')
+  for (const begun of [value.slice(0, SECRET_MIN_LENGTH), value.slice(0, -1), base64.slice(0, 12)]) assert.equal(settledText('It is ' + begun, secrets), 'It is ')
+  // Too little to tell from ordinary text, a beginning that went on otherwise, and a whole value, which the check itself finds.
+  for (const text of ['', 'It is sample', 'It is sample-value-x', 'It is ' + value]) assert.equal(settledText(text, secrets), text)
+  assert.equal(settledText('It is ' + value, []), 'It is ' + value)
 })

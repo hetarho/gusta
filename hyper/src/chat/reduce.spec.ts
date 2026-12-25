@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { emptyConversation, reduceConversation, type ChatFrame } from './reduce';
 
@@ -109,4 +110,57 @@ it('hides the run summary card with an empty history and keeps it over a reopene
     .reduce(reduceConversation, ended);
   expect(reopened.showRunSummary).toBe(true);
   expect(reduceConversation(reopened, { type: 'history', messages: [] }).showRunSummary).toBe(false);
+});
+
+const told = ({ messages }: typeof emptyConversation) =>
+  messages.map(({ who, text, ended }) => `${who}: ${text}${ended ? ` [${ended}]` : ''}`);
+const streaming: ChatFrame[] = [{ type: 'start', text: 'Request' }, { type: 'progress', text: 'Half an' }];
+
+it.each([
+  ['stopped in a room', { text: 'Request stopped.', stopped: true }, 'stopped'],
+  ['stopped in the lobby', { text: 'Request stopped.' }, 'stopped'],
+  ['stopped in the lobby, in Korean', { text: '요청을 중단했습니다.' }, 'stopped'],
+  ['failed', { text: 'The tool failed' }, 'failed'],
+  ['cut', { text: 'This turn was cut', cut: true }, 'cut'],
+] as const)('keeps the written text of a turn %s as a message, once, with how it ended', (_name, end, ended) => {
+  const after = shown([...streaming, { type: 'answer', error: true, written: 'Half an answer', ...end }]);
+  expect(told(after)).toEqual(['user: Request', `assistant: Half an answer [${ended}]`]);
+  expect(after).toMatchObject({ partial: '', active: false, error: end.text });
+  // It stays as it is through the next turn.
+  expect(told(shown([{ type: 'start', text: 'Next' }], after))).toEqual([...told(after), 'user: Next']);
+});
+
+it.each([
+  ['stopped', { text: 'Request stopped.', stopped: true }],
+  ['failed', { text: 'The tool failed' }],
+  ['cut', { text: 'This turn was cut', cut: true }],
+] as const)('marks the message of the owner when its turn %s without kept text, also through the next turn', (ended, end) => {
+  const answered: ChatFrame[] = [{ type: 'start', text: 'Earlier' }, { type: 'answer', text: 'Done' }];
+  const after = shown([...answered, ...streaming, { type: 'answer', error: true, ...end }]);
+  expect(told(after)).toEqual(['user: Earlier', 'assistant: Done', `user: Request [${ended}]`]);
+  expect(after).toMatchObject({ partial: '', error: end.text });
+  const next = shown([{ type: 'start', text: 'Next' }], after);
+  expect(next.error).toBeUndefined();
+  expect(told(next)).toEqual([...told(after), 'user: Next']);
+});
+
+it('marks the last message the ended turn had read, not one it gave back', () => {
+  const after = shown([
+    { type: 'start', text: 'Request' },
+    { type: 'passed', id: 'a', text: 'Read' }, { type: 'passed', id: 'a', read: true },
+    { type: 'notice', text: 'Note' },
+    { type: 'passed', id: 'b', text: 'Unread' }, { type: 'passed', id: 'b', returned: true },
+    { type: 'answer', error: true, text: 'Request stopped.' },
+  ]);
+  expect(told(after)).toEqual(['user: Request', 'user: Read [stopped]', 'assistant: Note']);
+});
+
+it('marks no message for a failure told outside a turn', () => {
+  const before = shown([{ type: 'start', text: 'Request' }, { type: 'answer', text: 'Done' }]);
+  expect(told(shown([{ type: 'answer', error: true, text: 'The tool failed' }], before))).toEqual(told(before));
+});
+
+it('knows the texts the server ends a stopped turn with', () => {
+  const server = readFileSync(new URL('../../../src/editor-chat.mjs', import.meta.url), 'utf8');
+  expect(server).toContain("t('Request stopped.', '요청을 중단했습니다.')");
 });

@@ -280,7 +280,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     {/* The title takes the free width: a long line shortens, and the header's buttons stay in place. */}
                     <div className={room || view.stream === lobbyStream
                       ? 'relative flex min-h-(--size-target) min-w-0 flex-1 flex-col justify-center' : undefined}>
-                      <h1>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
+                      <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {(room || view.stream === lobbyStream) && titleLine(view.stream)}
                     </div>
                     {view.stream === lobbyStream && offered && (
@@ -293,7 +293,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     {view.stream === lobbyStream && !external && (
                       <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />
                     )}
-                    {room && chatView && (
+                    {/* An external session starts one too: its allow-list names it for every room it sees (HYPER-32). */}
+                    {room && chatView && (<>
+                      <NewConversation lang={lang} reason={state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart}
+                        start={() => startInRoom(view, room.id)} />
                       <RoomMenu lang={lang} external={Boolean(external)}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
@@ -301,11 +304,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
                           asked: inboxAsked === room.id, opened: () => askInbox(null),
                           quote: (text) => quoteInRoom(view, chatView, text) }}
-                        newReason={state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart}
-                        startNew={() => startInRoom(view, room.id)}
                         yammyReason={yammyReason(lang, state.dev, yammyWorking, heldReason)} openYammy={() => openYammy(view, chatView)}
                         past={pastOf(view.stream, () => showChat(view))} />
-                    )}
+                    </>)}
                   </header>
                   {view.screen === 'settings' ? (
                     <>

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { appendFile, mkdir, readFile, readdir, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { CONVERSATION_LIMITS, openConversation } from '../src/conversations.mjs'
+import { CONVERSATION_LIMITS, openConversation, WRITTEN } from '../src/conversations.mjs'
 import { controlTransaction } from '../src/loop-control.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
 import { fixture } from './helpers/work-fixture.mjs'
@@ -322,6 +322,52 @@ test('a turn without a whole answer is kept with how it ended and reaches no pro
   assert.deepEqual((await conversation.read(conversation.id)).turns.map(item => [item.request, item.ended]),
     [['hello', 'failed'], ['again', undefined], ['/gusta-yammy 1h', 'stopped'], ['cut off', 'cut']])
   assert.equal((await conversation.snapshot()).conversations[0].count, 1)
+})
+
+test('an ended turn keeps the text written until then, which reaches no provider and no snapshot', async t => {
+  const { root, file } = await project(t)
+  const conversation = await openConversation(root)
+  await say(conversation, 'first')
+  const before = [await conversation.context(root), await conversation.snapshot()]
+  await conversation.appendEnded({ request: 'one', ended: 'stopped', [WRITTEN]: '\tif (x)\nHalf an ans\n' })
+  for (const none of ['', ' \n', undefined, 7]) await conversation.appendEnded({ request: 'none', ended: 'cut', [WRITTEN]: none })
+  const read = async chat => (await chat.read(conversation.id)).turns.slice(1).map(({ id, at, ...turn }) => turn)
+  const kept = [{ request: 'one', ended: 'stopped', [WRITTEN]: '\tif (x)\nHalf an ans' }, ...Array(4).fill({ request: 'none', ended: 'cut' })]
+  assert.deepEqual(await read(conversation), kept)
+  assert.deepEqual([await conversation.context(root), await conversation.snapshot()].map(value => JSON.stringify(value).includes('Half')), [false, false])
+  assert.deepEqual(await conversation.context(root), before[0])
+  assert.deepEqual((await conversation.snapshot()).messages, before[1].messages)
+  // A record of an earlier version has no such field.
+  await appendFile(await file(conversation.id), JSON.stringify({ id: randomUUID(), at: '2026-12-24T01:00:00.000Z', request: 'earlier', ended: 'failed' }) + '\n')
+  assert.deepEqual(await read(await openConversation(root, conversation.id)), [...kept, { request: 'earlier', ended: 'failed' }])
+})
+
+test('the parts of a turn are saved beside its joined messages and answer, and reach no provider and no snapshot', async t => {
+  const { root, file } = await project(t)
+  const parts = [{ messages: ['one', 'two'], text: '\tFirst.' }, { messages: ['three'], text: 'Second.' }]
+  const joined = { request: 'one\n\ntwo\n\nthree', answer: '\tFirst.\n\nSecond.' }
+  const add = (conversation, parts) => conversation.append({ user: joined.request, answer: joined.answer, provider: 'codex',
+    history: { id: randomUUID(), provider: 'codex', ...joined, ...(parts ? { parts } : {}) } })
+  const seen = async conversation => {
+    const { history } = await conversation.context(root), { messages } = await conversation.snapshot()
+    return { history, messages }
+  }
+  const plain = await openConversation(root, 'new'), conversation = await openConversation(root, 'new')
+  await add(plain)
+  await add(conversation, parts)
+  assert.deepEqual(await seen(conversation), await seen(plain))
+  // What cannot be saved as parts never costs the turn.
+  for (const wrong of ['x', [], [null], [{ messages: [] }], [{ messages: [' '], text: 'x' }], [{ messages: ['one'], text: 7 }]]) await add(conversation, wrong)
+  const open = [{ messages: ['one'], text: 'First.' }, { messages: ['two'], text: '' }]
+  await conversation.appendEnded({ request: 'one\n\ntwo', ended: 'stopped', [WRITTEN]: 'First.', parts: open })
+  await conversation.appendEnded({ request: 'one', ended: 'stopped' })
+  const turns = (await (await openConversation(root, conversation.id)).read(conversation.id)).turns.map(({ id, at, ...turn }) => turn)
+  assert.deepEqual(turns, [{ provider: 'codex', ...joined, parts }, ...Array(6).fill({ provider: 'codex', ...joined }),
+    { request: 'one\n\ntwo', ended: 'stopped', [WRITTEN]: 'First.', parts: [open[0], { messages: ['two'] }] }, { request: 'one', ended: 'stopped' }])
+  // An earlier version reads the line as the turn it knows.
+  const [line] = (await readFile(await file(conversation.id), 'utf8')).split('\n')
+  const { request, answer } = JSON.parse(line)
+  assert.deepEqual({ request, answer }, joined)
 })
 
 test('two processes lose no turn, and a line that broke off is dropped', async t => {

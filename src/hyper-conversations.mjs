@@ -257,7 +257,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
   const unsubscribe = journal.subscribe(onEvent)
 
   return {
-    async list(place, { limit = PAGE.default, before, open = false } = {}) {
+    async list(place, { limit = PAGE.default, before, open = false, closed = false } = {}) {
       const saved = await storeOf(place)
       const { conversations } = await saved.list({ limit: Infinity })
       const stored = new Map(conversations.map(entry => [entry.id, entry]))
@@ -273,6 +273,8 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       })
       // No wait since the records were made: they hold every event up to `head`.
       if (open) return { conversations: all, next: null, last, at: head }
+      // Whole, however many were used later: which results were read is known to the client alone.
+      if (closed) return { conversations: all.filter(entry => !entry.open && (entry.state !== 'idle' || entry.result !== null)), next: null, last, at: head }
       const rest = all.sort(newestFirst).filter(entry => before === undefined || cursor(entry) < before)
       const page = rest.slice(0, limit)
       return { conversations: page, next: rest.length > page.length ? cursor(page.at(-1)) : null, last, at: head }
@@ -421,7 +423,7 @@ function pageSize(query) {
 export function routes(context, service) {
   const mount = (place, [list, read, open]) => [
     { ...CONTRACT.routes[list], handler: ({ params, query }) =>
-      service.list(place(params), { limit: pageSize(query), before: query.get('before') ?? undefined, open: query.get('open') === '1' }) },
+      service.list(place(params), { limit: pageSize(query), before: query.get('before') ?? undefined, open: query.get('open') === '1', closed: query.get('closed') === '1' }) },
     { ...CONTRACT.routes[read], handler: ({ params, query }) => service.read(place(params), params.conversation, { before: query.get('before') ?? undefined }) },
     { ...CONTRACT.routes[open], handler: ({ params, body }) => service.setOpen(place(params), params.conversation, body?.open) },
   ]

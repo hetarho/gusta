@@ -1,6 +1,6 @@
 // The conversations of the lobby and of each room (HYPER-39, HYPER-40): the server's records and pages, checked, and
 // the names this page keeps them under. A place is named by its stream.
-import { emptyConversation, reduceConversation, type ChatFrame, type Conversation, type Message } from '../chat/reduce';
+import { emptyConversation, reduceConversation, withKeptText, type ChatFrame, type Conversation, type Message } from '../chat/reduce';
 import type { Attachment } from '../features/attach/image';
 import { lobbyStream, roomStates, roomStream, routes, type RoomState } from './transport';
 
@@ -21,7 +21,7 @@ export type ConversationList = {
   /** The event id of this answer. null with a server that does not tell it. */
   at: number | null;
 };
-export type Turn = { id: string; request: string; provider?: string; answer?: string; ended?: Message['ended'] };
+export type Turn = { id: string; request: string; provider?: string; answer?: string; ended?: Message['ended']; written?: string };
 export type FrameEvent = { id: number; at?: string; data: ChatFrame };
 export type ConversationPage = {
   conversation: ConversationRecord;
@@ -56,6 +56,8 @@ const pathOf = (stream: string, lobby: LobbyRoute, room: RoomRoute) => stream ==
 
 export const newConversationPath = (stream: string) => pathOf(stream, 'newLobbyConversation', 'newRoomConversation');
 export const openTabsPath = (stream: string) => `${pathOf(stream, 'lobbyConversations', 'roomConversations')}?open=1`;
+/** The closed ones that can need the owner. An older server answers the first page of the past list. */
+export const closedPath = (stream: string) => `${pathOf(stream, 'lobbyConversations', 'roomConversations')}?closed=1`;
 export function pastPath(stream: string, before?: string | null) {
   const path = pathOf(stream, 'lobbyConversations', 'roomConversations');
   return before ? `${path}?before=${encodeURIComponent(before)}` : path;
@@ -102,13 +104,14 @@ export function readConversationList(data: unknown): ConversationList | undefine
 
 const endings = ['failed', 'stopped', 'cut'] as const;
 function readTurn(data: unknown): Turn[] {
-  const { id, request, provider, answer, ended } = fields(data);
+  const { id, request, provider, answer, ended, written } = fields(data);
   if (typeof id !== 'string' || typeof request !== 'string') return [];
   return [{
     id, request,
     ...(typeof provider === 'string' ? { provider } : {}),
     ...(typeof answer === 'string' ? { answer } : {}),
     ...(endings.some((entry) => entry === ended) ? { ended: ended as Turn['ended'] } : {}),
+    ...(typeof written === 'string' ? { written } : {}),
   }];
 }
 
@@ -131,8 +134,8 @@ export function readConversationPage(data: unknown): ConversationPage | undefine
   };
 }
 
-export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({ request, provider, answer, ended }) => [
-  { who: 'user', text: request, ...(ended ? { ended } : {}) },
+export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({ request, provider, answer, ended, written }) => [
+  ...withKeptText({ who: 'user', text: request, ...(ended ? { ended } : {}), written }),
   ...(answer ? [{ who: provider ?? 'assistant', text: answer }] : []),
 ]);
 
@@ -160,7 +163,8 @@ export function conversationOfPage(turns: Turn[], { standing, frames }: Pick<Con
       // It is the answer of the last turn once more, with its buttons and its proposal.
       const { text, choices, error } = event.data;
       if (last?.answer && !error && (text.trim() || choices?.length)) shown = { ...shown, messages: shown.messages.slice(0, -1) };
-      take(event);
+      // The turn's record has the kept text and how it ended: the frame adds it no second time.
+      take(error && last?.written ? { ...event, data: { ...event.data, written: undefined } } : event);
       // The summary of a run that ended before that turn left with it.
       shown = { ...shown, showRunSummary: false };
     } else {

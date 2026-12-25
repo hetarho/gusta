@@ -14,7 +14,7 @@ import {
   type External, type ExternalActions, type ExternalHost,
 } from '../api/external';
 import {
-  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, readWaitingMessage, waitingPath, pastPath,
+  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, readWaitingMessage, waitingPath, pastPath, closedPath,
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
@@ -47,6 +47,7 @@ import {
   CONVERSATION_READ_KEY, isUnread, markConversationRead, parseConversationMarks, type ConversationMarks,
 } from './conversation-read';
 import { conversationRoom, emptyRecord, placeTabs, recordOf, shownKey, tabToShow, withList, type Place } from './places';
+import { UNNAMED_BUILD, type ClientBuild, type Handover } from './client-build';
 import { NOTICE_READ_KEY, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
 export type View = {
@@ -345,10 +346,12 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
 }
 
 export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>,
-  { prepare = prepareImage, clock = Date.now, page = globalThis.document, push }: {
+  { prepare = prepareImage, clock = Date.now, page = globalThis.document, push, client }: {
     prepare?: ImagePreparer; clock?: () => number;
     /** Absent in a browser that cannot show pushed notifications. */
     push?: PushPort;
+    /** This client's build. Absent where none is compared. */
+    client?: ClientBuild;
     /** Where the owner's pointer and key events arrive. */
     page?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
   } = {}) {
@@ -443,6 +446,15 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let hostLoad: symbol | undefined;
   let memoryLoad: symbol | undefined;
   let versionLoad: symbol | undefined;
+  // The server's build this page is to be loaded again for, until nothing here would be lost by it.
+  let awaitedBuild: string | undefined;
+  // Whether what is typed can go over that reload. Else the reload waits until nothing is typed.
+  let handsOver = false;
+  let renewCheck = false;
+  // The photos that were there when the device could not keep the handover.
+  let tooLarge: State['attachments'] | undefined;
+  // The reload was asked for. The page shows on until the new one comes, when it can hand over what is typed.
+  let leaving = false;
   let upgradeRefresh: { generation: number; pending: boolean } | undefined;
   let lastRequest = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -534,7 +546,17 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function set(patch: Partial<State>) {
+    const changed = leaving && handsOver && (patch.drafts || patch.attachments || 'view' in patch);
     state = { ...state, ...patch };
+    if (changed) client?.hand(handover());
+    if (awaitedBuild !== undefined && !renewCheck) {
+      renewCheck = true;
+      // After the change is complete: one change can take more than one step.
+      queueMicrotask(() => {
+        renewCheck = false;
+        renew();
+      });
+    }
     for (const listener of listeners) listener();
   }
 
@@ -622,6 +644,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // Everything read or typed in a pairing or a session leaves the store with it.
   function clear(next: Pick<State, 'phase' | 'external'>) {
     generation++;
+    awaitedBuild = undefined;
+    client?.forget();
     release();
     disconnect();
     cursor = 0;
@@ -903,6 +927,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void loadTheme();
           // The server can have restarted as another version, and an upgrade can have ended meanwhile.
           void loadVersion();
+          void loadBuild();
           void loadUpgrade();
           if (state.view?.id) void loadRights(state.view.id);
           for (const id of new Set([...kitWatched, ...Object.keys(state.kits)])) void loadKit(id);
@@ -913,28 +938,56 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (current !== generation) disconnect();
   }
 
+  const readRooms = async () => roomList(await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path));
+
+  // The first list of tabs that can be read. Every list tells the same place in the events, so a room's does as well
+  // when the lobby's cannot be read or is not in reach. 'none': there is no place to ask.
+  async function findStart(current: number, lobby: boolean): Promise<{ stream: string; list: ConversationList } | 'single' | 'none' | 'failed'> {
+    if (lobby) {
+      const list = await findConversations(lobbyStream);
+      if (list) return list === 'single' ? list : { stream: lobbyStream, list };
+    }
+    if (current !== generation) return 'failed';
+    const streams = (await readRooms()).map(({ id }) => roomStream(id));
+    let missing = 0;
+    for (const stream of streams) {
+      if (current !== generation) return 'failed';
+      const list = await findConversations(stream);
+      if (typeof list === 'object') return { stream, list };
+      if (list) missing++;
+    }
+    if (lobby) return 'failed';
+    if (!streams.length) return 'none';
+    // One room can be gone by now. Only a server without the route has the list of none.
+    return missing === streams.length ? 'single' : 'failed';
+  }
+
   async function loadHome(current: number) {
     try {
-      const readRooms = async () => roomList(await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path));
       const lobby = !state.external || state.external.lobby;
       // The tabs come before everything that is kept here, with the place the events are followed from: nothing falls
-      // between them. Without the lobby in reach a room is needed to ask for its tabs, and the rooms are read again.
-      const first = lobby ? lobbyStream : (await readRooms()).map(({ id }) => roomStream(id))[0];
+      // between them. The rooms may have been read to ask for their tabs, and are read again.
+      const found = await findStart(current, lobby);
       if (current !== generation) return;
-      const list = first ? await findConversations(first) : undefined;
-      if (current !== generation) return;
+      if (found === 'failed') {
+        // From the first event on it would be sent the whole journal (HYPER-47).
+        set({ phase: 'unavailable' });
+        later(() => { if (current === generation) void loadHome(current); });
+        return;
+      }
       const rooms = await readRooms();
       if (current !== generation) return;
-      single = list === 'single';
-      // A server that tells no place, or no list now, sends its events from the first one on.
-      if (list && list !== 'single') cursor = list.at ?? cursor;
+      single = found === 'single';
+      // A server that tells no place sends its events from the first one on.
+      if (typeof found === 'object') cursor = found.list.at ?? cursor;
       forgetConversations();
       set({ phase: 'home', rooms, connection: 'connecting', places: {}, histories: {}, past: {} });
       if (!single) {
         readConversationMarks();
         // An external session without the lobby has no list of it.
-        if (lobby && list && list !== 'single') enter(lobbyStream, list);
+        if (lobby && typeof found === 'object') enter(lobbyStream, found.stream === lobbyStream ? found.list : undefined);
       }
+      takeHandover(rooms);
       void loadNotices();
       subscribeEvents();
       if (state.external) {
@@ -954,6 +1007,88 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  // Another build than the server's shows the other version's screens (HYPER-47). True when the page leaves now.
+  function meetBuild(session: Session) {
+    if (leaving) return false;
+    const isExternal = session.plane === 'external';
+    // Only a paired device and an open session are told the build. For them a missing one is an earlier server's.
+    const isTold = isExternal ? session.state === 'active' : session.paired;
+    awaitedBuild = client?.meet(isTold ? session.build ?? UNNAMED_BUILD : undefined, !isExternal);
+    // An external session leaves nothing typed on the device (HYPER-31).
+    handsOver = !isExternal && awaitedBuild !== UNNAMED_BUILD;
+    tooLarge = undefined;
+    return renew();
+  }
+
+  function renew() {
+    if (awaitedBuild === undefined || !client) return false;
+    // Without a connection the browser would show its error page. After reconnecting the build is read again.
+    if (state.phase === 'home' && state.connection !== 'online') return false;
+    if (isUnsettled() || tooLarge === state.attachments) return false;
+    const typed = handover();
+    const isTyped = Object.keys(typed.drafts).length > 0 || Object.keys(typed.attachments).length > 0;
+    // Before home, what an earlier reload handed over still waits there.
+    if (!handsOver && (isTyped || client.handedOver())) return false;
+    const early = state.phase !== 'home' && !isTyped;
+    if (!client.renew(awaitedBuild, handsOver && !early ? typed : undefined)) {
+      tooLarge = state.attachments;
+      return false;
+    }
+    awaitedBuild = undefined;
+    leaving = true;
+    // What is typed from here on would be lost: nothing can be typed or attached until the new page comes.
+    if (!handsOver) set({ phase: 'loading' });
+    return true;
+  }
+
+  // Only this page knows of these, and each ends by itself or by the owner.
+  function isUnsettled() {
+    return Object.values(state.outbox).some((entries) => entries.length) || Object.values(state.preparing).some((count) => count > 0)
+      || Object.values(state.pressed).some((keys) => keys.length) || creations.size > 0 || takenBackHere.size > 0
+      || Boolean(state.sheet) || Boolean(state.view && state.yammy[shownKey(state, state.view.stream)]);
+  }
+
+  function handover(): Handover {
+    return {
+      view: state.view,
+      drafts: Object.fromEntries(Object.entries(state.drafts).filter(([, text]) => text)),
+      attachments: Object.fromEntries(Object.entries(state.attachments).filter(([, photos]) => photos.length)),
+    };
+  }
+
+  // What the page before the reload held. A place that is gone, or not in reach, takes nothing.
+  function takeHandover(rooms: Room[]) {
+    const kept = client?.handedOver();
+    if (!kept) return;
+    client?.forget();
+    const inReach = (stream: string) => stream === lobbyStream ? !state.external || state.external.lobby
+      : rooms.some(({ id }) => roomStream(id) === stream);
+    for (const key of new Set([...Object.keys(kept.drafts), ...Object.keys(kept.attachments)])) {
+      const { stream, id } = splitKey(key);
+      if (!inReach(stream)) continue;
+      // A temporary id was the earlier page's own.
+      const target = single ? stream : isTemporary(id) ? keyOf(stream) : keyOf(key);
+      const draft = draftOf(target);
+      set(draftPatch(target, {
+        text: [kept.drafts[key], draft.text].filter(Boolean).join('\n'), photos: [...kept.attachments[key] ?? [], ...draft.photos],
+      }));
+    }
+    const view = kept.view as View | null;
+    if (view && !state.view && (view.id === undefined || rooms.some(({ id }) => id === view.id))) navigate(view);
+  }
+
+  // The server can have come back as another version. Every plane tells its build with the session.
+  async function loadBuild() {
+    if (!client?.known) return;
+    const current = generation;
+    try {
+      const session = await transport.get<Session>(routes.session.path);
+      if (current === generation) meetBuild(session);
+    } catch {
+      if (current === generation && state.connection === 'online') later(() => { if (current === generation) void loadBuild(); });
+    }
+  }
+
   async function start() {
     const current = ++generation;
     release();
@@ -965,6 +1100,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       cliLanguage = language(session.language);
       // The external page follows the session answer alone.
       set({ lang: session.plane === 'external' ? cliLanguage : chosen ?? cliLanguage, dev: session.instance === 'dev' });
+      if (meetBuild(session)) return;
       if (session.plane === 'external') await applyMode(current, readMode(session));
       else if (session.paired) await loadHome(current);
       else {
@@ -985,6 +1121,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       await loadHome(current);
       return;
     }
+    client?.forget();
     const unapproved = next.state === 'none' && state.external?.state === 'waiting';
     serverTheme = THEMES.default;
     set({ phase: 'external', external: unapproved ? externalMode({ notice: 'unapproved' }) : next, theme: serverTheme });
@@ -1005,7 +1142,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current === generation) poll(current);
       return;
     }
-    if (current === generation) await applyMode(current, readMode(session));
+    if (current !== generation || meetBuild(session)) return;
+    await applyMode(current, readMode(session));
   }
 
   async function enterExternal(code: string) {
@@ -1104,7 +1242,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (await deliver(stream, { type: 'language', language: lang }) && current === generation) told.set(stream, lang);
   }
 
-  const canPost = () => state.phase === 'home' && !state.dev && state.connection === 'online';
+  const canPost = () => state.phase === 'home' && !state.dev && !leaving && state.connection === 'online';
 
   // The conversations of the lobby and of each room (HYPER-39).
 
@@ -1225,14 +1363,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // The button of the past conversations tells of a closed one that needs the owner (HYPER-40), before their list is
-  // opened. The first page of that list has the ones used last. What an event told meanwhile is newer.
+  // opened and wherever it stands in that list. What an event told meanwhile is newer.
   async function loadClosed(stream: string) {
     // An external session is shown no closed conversation of the lobby (HYPER-32).
     if (state.external && stream === lobbyStream) return;
     const current = generation;
     const before = state.places[stream]?.records ?? {};
     try {
-      const list = readConversationList(await transport.get(pastPath(stream)));
+      const list = readConversationList(await transport.get(closedPath(stream)));
       if (current !== generation) return;
       changePlace(stream, ({ records }) => ({ records: { ...records, ...Object.fromEntries((list?.conversations ?? [])
         .filter(({ id, open }) => !open && records[id] === before[id]).map((record) => [record.id, record])) } }));
@@ -2872,6 +3010,33 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  function navigate(next: View | null) {
+    // A history entry can name a screen that is gone.
+    const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
+    if (state.sheet && splitKey(state.sheet.stream).stream !== view?.stream) closeSheet();
+    // A sheet that a refusal opened waits for its room.
+    for (const [stream, { choices }] of Object.entries(state.yammy)) {
+      if (splitKey(stream).stream !== view?.stream && !choices) closeYammy(stream);
+    }
+    if (view && !view.screen) {
+      markRead(view.stream);
+      if (single) opened.add(view.stream);
+      if (view.id) void loadRights(view.id);
+      // A held room can have an install or update under way, or one that failed.
+      if (heldKit(state.rooms.find(({ id }) => id === view.id))) void loadKit(view.id!);
+    }
+    set({ view, sendError: false });
+    updateUnread();
+    if (view && !view.screen && !single) {
+      enter(view.stream);
+      backToTab(view.stream);
+      present(view.stream);
+    }
+    if (view?.stream === lobbyStream) {
+      void loadVersion();
+    } else void refreshRunStatus();
+  }
+
   return {
     start, pair, enterExternal, logout, loadReport, progress, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
     // A screen names a place or a conversation. A place means the conversation it shows.
@@ -2915,31 +3080,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     },
     getState: () => state,
     subscribe,
-    navigate(next: View | null) {
-      // A history entry can name a screen that is gone.
-      const view = next?.screen === 'owner' && !state.ownerScreens.some(({ id }) => id === next.screenId) ? null : next;
-      if (state.sheet && splitKey(state.sheet.stream).stream !== view?.stream) closeSheet();
-      // A sheet that a refusal opened waits for its room.
-      for (const [stream, { choices }] of Object.entries(state.yammy)) {
-        if (splitKey(stream).stream !== view?.stream && !choices) closeYammy(stream);
-      }
-      if (view && !view.screen) {
-        markRead(view.stream);
-        if (single) opened.add(view.stream);
-        if (view.id) void loadRights(view.id);
-        // A held room can have an install or update under way, or one that failed.
-        if (heldKit(state.rooms.find(({ id }) => id === view.id))) void loadKit(view.id!);
-      }
-      set({ view, sendError: false });
-      updateUnread();
-      if (view && !view.screen && !single) {
-        enter(view.stream);
-        backToTab(view.stream);
-        present(view.stream);
-      }
-      if (view?.stream === lobbyStream) {
-        void loadVersion();
-      } else void refreshRunStatus();
-    },
+    navigate,
   };
 }

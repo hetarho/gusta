@@ -28,8 +28,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 31 | 31 | - | 0 |
-| HYPER | 28 | 28 | - | 0 |
+| ARCH | 32 | 32 | - | 0 |
+| HYPER | 30 | 30 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -44,8 +44,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T370 | New conversation button in a room's header, no photograph in the lobby's top or an empty conversation | HYPER | - | todo |
-| T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
+| T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,5 +58,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T370 T371
+- gusta-implement-task T384
 - gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
