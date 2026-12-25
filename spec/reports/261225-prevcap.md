@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-prevcap
-> mode:autopilot | host:srv2304254 | from:2026-12-25T18:55:36.202Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T18:55:36.202Z | to:2026-12-25T19:05:34.098Z | push:-
 
 ## done
 - planning T432 T433: completed · claude[default]/opus@high (5cd49a84cdbd)
@@ -378,6 +378,10 @@ gusta-kind: report
 ## checks
 - review T432 (unit 2): approved by codex/gpt-6.1-terra@high
 - review T433 (unit 3): approved by codex/gpt-6-luna@max
+- time: 10m — planning 3m/1 (model 3m, task checks 0m), implementation 3m/2 (model 3m, task checks 0m), gate 0m, CI 0m, host 4m; slowest T432 T433 3m; input 2.9M tokens, cache read 92%
+- task checks: 3 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-prevcap-f4dcb8a0 at c365fe98ffa74efcd5be1faf268e102f51c51408
