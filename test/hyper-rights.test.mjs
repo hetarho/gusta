@@ -208,8 +208,8 @@ async function live(t, { fs = memoryFs(), journal = memoryJournal(), saved = new
   for (const folder of [root, work]) {
     mkdirSync(path.join(folder, '.claude/skills/gusta'), { recursive: true })
     writeFileSync(path.join(folder, '.claude/skills/gusta/SKILL.md'), '')
+    lockKit(folder)
   }
-  lockKit(root)
   const project = { id: 'a', name: 'app-a', root }, engines = new Map(), gates = []
   const context = {
     env: { XDG_STATE_HOME: STATE }, root: '/srv', settings: {}, clock: Date.now, journal, controlUrl: 'http://127.0.0.1:1',

@@ -19,6 +19,7 @@ import { projectAccess } from '../src/hyper-users.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
+import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { limitsRuntime, recordLimit } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
@@ -35,7 +36,7 @@ const plainFolders = {
   findWorkspace: async (root, conversation) => existsSync(plainFolders.at(root, conversation)) ? { folder: plainFolders.at(root, conversation) } : null,
   async openWorkspace(root, conversation) {
     const folder = plainFolders.at(root, conversation)
-    cpSync(path.join(root, '.claude'), path.join(folder, '.claude'), { recursive: true })
+    for (const name of ['.claude', '.agents', '.gusta-lock.json']) if (existsSync(path.join(root, name))) cpSync(path.join(root, name), path.join(folder, name), { recursive: true })
     return { folder, problem: null }
   },
 }
@@ -458,13 +459,15 @@ test('a room whose project has no GUSTA or an older one starts nothing new and i
     const { id, root, rooms, received, engines, listed, last } = setup(t, { skills: Boolean(kit), kit })
     const refused = { statusCode: 409, message: reason, data: { state: 'idle', status: '' } }
     await rooms.receive(id, { type: 'runStatus' })
+    await rooms.receive(id, { type: 'language', language: 'ko' })
+    for (const type of ['models', 'setup', 'saveSetup']) await assert.rejects(rooms.receive(id, { type }), refused)
     const { id: fresh } = await rooms.newConversation(id)
     for (const frame of [{ type: 'send', text: 'hi' }, { type: 'send', text: '/gusta-yammy 2h' }, { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }]) {
       for (const conversation of [undefined, fresh]) await assert.rejects(rooms.receive(id, { ...frame, conversation }), refused)
       await assert.rejects(rooms.receive(id, frame, { external: true }), refused)
     }
     await assert.rejects(rooms.send(id, 'from the lobby'), refused)
-    assert.deepEqual([received, engines.length, last()], [[{ type: 'runStatus' }], 1, fresh])
+    assert.deepEqual([received, engines.length, last()], [[], 0, fresh], 'no engine opens')
     assert.ok(!existsSync(path.join(root, '.gusta-lock.json')) || kit, 'nothing is installed')
     const now = { state, installed: kit, server: SERVER_VERSION }
     assert.deepEqual([await rooms.list(), listed()], [[{ id, name: 'app', state: 'idle', status: '', kit: now }], [{ id, name: 'app', state: 'idle', status: '', kit: now }]])
@@ -477,9 +480,56 @@ test('a room whose project has no GUSTA or an older one starts nothing new and i
   }
 })
 
+test('a held room refuses with the reason also while its conversation shows an older status', async t => {
+  const { id, root, context, rooms, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  emit({ type: 'answer', text: 'it failed', error: true })
+  lockKit(root, '0.0.1')
+  await rooms.kit(id)
+  const [, post] = routes(context, rooms)
+  await assert.rejects(post.handler({ params: { id }, body: { type: 'send', text: 'two' } }), { statusCode: 409, message: /is older than the server's/, data: { state: 'idle', status: 'it failed' } })
+})
+
+test('a held room takes no approval that starts work, and still stops and cancels', async t => {
+  const { id, root, rooms, received, emit } = setup(t)
+  const propose = action => emit({ type: 'answer', text: 'plan', approval: { id: 'p1', action } })
+  const decide = approve => rooms.receive(id, { type: 'decision', id: 'p1', approve })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  propose('start')
+  lockKit(root, '0.0.1')
+  await rooms.kit(id)
+  await assert.rejects(decide(true), { statusCode: 409, message: /is older than the server's/, data: { state: 'question', status: '' } })
+  await assert.rejects(rooms.receive(id, { type: 'decision', id: 'p1', approve: true }, { external: true }), { statusCode: 409 })
+  await decide(false)
+  propose('stop')
+  await decide(true)
+  assert.deepEqual(received.slice(1).map(({ approve }) => approve), [false, true])
+  propose('start')
+  lockKit(root)
+  await decide(true)
+  assert.equal(received.length, 4)
+})
+
+test('a held room opens an engine for a stored run alone, to watch and stop it', async t => {
+  const { id, rooms, context, received, engines, last } = setup(t, { kit: '0.0.1' })
+  const { id: other } = await rooms.newConversation(id)
+  let running = null
+  context.deps.openConversation = async () => ({ runs: async conversation => conversation === running ? { tag: 'x', works: [] } : null })
+  for (const type of ['runStatus', 'stopRun', 'dismissRun', 'interrupt']) assert.deepEqual(await rooms.receive(id, { type }), { state: 'idle', status: '' })
+  assert.equal(engines.length, 0)
+  running = other
+  await rooms.receive(id, { type: 'interrupt' })
+  assert.equal(engines.length, 0)
+  for (const type of ['runStatus', 'stopRun']) await rooms.receive(id, { type })
+  assert.deepEqual([received.map(({ type }) => type), engines.map(({ conversation }) => conversation)], [['runStatus', 'stopRun'], [last()]])
+})
+
 test('an engine that opened without GUSTA opens again for the first message after the install', async t => {
   const { id, root, rooms, engines } = setup(t, { skills: false, kit: null })
+  // The lock could not be read then, so the room was not held.
+  writeFileSync(path.join(root, '.gusta-lock.json'), '<<<<<<<')
   await rooms.receive(id, { type: 'models' })
+  rmSync(path.join(root, '.gusta-lock.json'))
   await assert.rejects(rooms.receive(id, { type: 'send', text: 'hi' }), { message: MISSING })
   mkdirSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
   writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
@@ -529,17 +579,32 @@ test('a start reads the GUSTA of every project, and one that was added later is 
   assert.deepEqual((await again.list()).map(({ name, kit }) => [name, kit?.state]), [['app', 'current'], ['late', undefined]])
   await settled('missing')
   assert.deepEqual([listed().at(-1).id, engines.length], [projectId(added), 0])
-  // Opening a room asks for its model, which reads the state again.
-  lockKit(root, '999.0.0')
-  await again.model(id)
-  await settled('newer')
+  // Every client asks for the rights requests of a room it opens, an external one too. That reads the state again.
+  context.services.rooms = again
+  const { handler } = rightsModule.routes(context, { list: async () => ({ requests: [] }) }).find(({ method, path }) => method === 'GET' && path === '/api/rooms/:id/rights')
+  await again.receive(id, { type: 'send', text: 'hi' })
+  lockKit(root, '0.0.2')
+  assert.deepEqual(await handler({ params: { id } }), { requests: [] })
+  // The message waits for that read, although an engine is open and the state known before was current.
+  await assert.rejects(again.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /GUSTA 0\.0\.2 is older/ })
+  assert.equal(listed().at(-1).kit.state, 'older')
 })
 
-test('a project without GUSTA for the tool of the conversation is not held, and the conversation says so', async t => {
-  const { id, rooms, frames, received } = setup(t, { orchestrator: 'off' })
-  await rooms.receive(id, { type: 'send', text: 'hi' })
-  assert.deepEqual(received.map(({ text }) => text), ['hi'])
-  assert.match(frames()[0].text, /^GUSTA is not installed for codex in the folder of this conversation.*gusta install --agent codex/)
+test('a message for a tool the project has no GUSTA for is refused, and an external session reads no tool of it', async t => {
+  const { id, root, rooms, frames, received, listed, records } = setup(t, { orchestrator: 'off' })
+  const send = external => rooms.receive(id, { type: 'send', text: 'hi' }, { external })
+  const data = { state: 'idle', status: '' }
+  await assert.rejects(send(false), { statusCode: 409, data, message: /^GUSTA is not installed for codex in this project\. .*gusta install --agent codex/ })
+  await assert.rejects(send(true), { statusCode: 409, data, message: /^GUSTA is not ready in the folder of this conversation\. / })
+  // The same with an engine that opened to show something.
+  await rooms.receive(id, { type: 'models' })
+  await assert.rejects(send(false), { statusCode: 409, data, message: /for codex/ })
+  await assert.rejects(send(true), { statusCode: 409, data, message: /^GUSTA is not ready/ })
+  assert.deepEqual([received.map(({ type }) => type), listed().at(-1).kit.state, (await records())[0].state], [['models'], 'current', 'idle'])
+  assert.deepEqual(frames().map(({ type }) => type), ['ready'], 'nothing is written into the conversation')
+  mkdirSync(path.join(root, '.agents/skills/gusta'), { recursive: true })
+  writeFileSync(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
+  assert.equal((await send(false)).state, 'working')
 })
 
 test('a failed start or a failing engine stops the room and the next frame opens it again', async t => {
@@ -1382,6 +1447,31 @@ for (const usable of [true, false]) {
     assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
   })
 }
+
+test('what still waits is kept with the reason when the project has no GUSTA for the chosen tool, and only a trusted device reads the tool', async t => {
+  const { id, root, context, engines, emit, frames, last, say, choose } = twoTools(t, { onReceive: (frame, emit) => {
+    if (frame.type === 'withdraw') emit({ type: 'waiting', id: frame.id, withdrawn: true })
+    if (frame.type === 'send') emit(frame.text === 'later' ? { type: 'waiting', id: 'w', text: frame.text } : { type: 'start', text: frame.text })
+  } })
+  execFileSync('git', ['init', '-q', root])
+  await say('one')
+  await say('later')
+  await choose('codex')
+  rmSync(path.join(root, '.agents'), { recursive: true })
+  emit({ type: 'answer', text: 'done' })
+  for (let n = 0; frames().filter(({ type }) => type === 'answer').length < 2; n++) {
+    assert.ok(n < 200, JSON.stringify(frames()))
+    await settled()
+  }
+  await settled()
+  assert.equal(engines.length, 1)
+  assert.match(frames().at(-2).text, /gusta install --agent codex/)
+  const grant = { id: 's', projects: new Set([id]), lobby: false }
+  const outside = context.journal.since(0, [`room:${id}`]).map(event => filterEvent(event, grant)).filter(event => event?.kind === 'frame').map(({ data }) => data)
+  assert.doesNotMatch(JSON.stringify(outside), /codex|gusta install/)
+  assert.deepEqual(outside.slice(-2).map(({ type, text }) => [type, text.slice(0, 18)]), [['start', 'later'], ['answer', 'GUSTA is not ready']])
+  assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
+})
 
 test('a chosen tool at its limit or signed out refuses the message with the reason, and no other tool runs', async t => {
   const { id, root, rooms, received, engines, signedIn, frames, emit, say, choose } = twoTools(t)

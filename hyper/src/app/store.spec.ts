@@ -1505,6 +1505,16 @@ it('serializes messages per conversation while other conversations and Stop can 
   expect(store.getState().conversations[first.stream].messages.map(({ text }) => text)).toEqual(['One', 'Two']);
 });
 
+it('shows why a message was refused, and not the older status of its conversation', async () => {
+  const { store, first, send, holdPost } = await outboxStore();
+  const request = holdPost();
+  const one = send('First');
+  request.reject(new HttpError(409, { state: 'idle', status: 'An earlier turn failed', error: 'Update GUSTA first.' }));
+  expect(await one).toBe(false);
+  expect(store.getState().messageErrors).toEqual({ [first.stream]: 'Update GUSTA first.' });
+  expect(store.getState().rooms.find(({ id }) => id === first.id)?.status).toBe('An earlier turn failed');
+});
+
 it('returns a refused message and the unsent tail with photos ahead of newer edits', async () => {
   const { store, first, photo, send, holdPost, post } = await outboxStore();
   await store.addImages(first.stream, [new Blob(['first'])]);

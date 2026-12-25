@@ -188,7 +188,7 @@ test('a conversation with a workspace stays there when it counts as the first of
   assert.equal(await room.send(b), folder)
 })
 
-test('with the two users the project user makes the workspace, and nothing is installed there', async t => {
+test('with the two users the project user makes, reads and moves the workspace, and nothing is installed there', async t => {
   const invoked = []
   const users = {
     project: { uid: 4242, home: '/home/project' }, path: async () => '/usr/bin', copy: '/opt/copy',
@@ -198,18 +198,50 @@ test('with the two users the project user makes the workspace, and nothing is in
       return JSON.parse(JSON.stringify(await { './hyper-workspaces.mjs': workspacesModule, './hyper-kit.mjs': kitModule }[module][name](...args)))
     },
   }
-  const { root, send, another, frames } = await setup(t, { skills: false, deps: {
-    projectAccess: async () => users, workspaces: { openWorkspace: () => assert.fail('the server makes nothing itself') },
+  const fail = () => assert.fail('the server does nothing itself')
+  const { base, root, write, send, another } = await setup(t, { skills: false, deps: {
+    projectAccess: async () => users, workspaces: { openWorkspace: fail, followLand: fail },
   } })
+  await write(SKILL, '')
   await send()
-  const b = await another(), folder = await send(b)
+  const b = await another(), folder = path.join(base, '.gusta-worktrees')
+  await assert.rejects(send(b), { statusCode: 409, message: /^The workspace of this conversation has no GUSTA for claude\./ })
+  const place = invoked.at(-2).at(-1)
+  assert.ok(place.startsWith(folder))
   assert.deepEqual(invoked, [
     ['./hyper-kit.mjs', 'installedVersion', root], ['./hyper-kit.mjs', 'installedVersion', root],
-    ['./hyper-workspaces.mjs', 'openWorkspace', root, b],
+    ['./hyper-workspaces.mjs', 'openWorkspace', root, b], ['./hyper-kit.mjs', 'installedVersion', place],
+    ['./hyper-workspaces.mjs', 'followLand', root, b],
   ])
-  // The project is not held, so the conversation works. It says that its folder has no GUSTA.
-  assert.notEqual(folder, root)
-  assert.match(frames(b).find(({ type }) => type === 'notice').text, /^GUSTA is not installed for claude in the folder of this conversation/)
+  assert.equal(await git(place, 'status', '--porcelain'), '')
+})
+
+test('a workspace with an older GUSTA follows the land branch when its work has landed, and is refused with the reason when not', async t => {
+  const room = await setup(t)
+  const { root, engines, frames, write, send, another } = room
+  await send()
+  const landed = await another(), folder = await send(landed), own = await another(), other = await send(own)
+  await write('b.txt', 'mine\n', other)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', 'not landed')
+  // Both workspaces hold the files of the time before the project's update.
+  lockKit(folder, '0.0.1')
+  await git(folder, 'commit', '-qam', 'older')
+  const older = await git(folder, 'rev-parse', 'HEAD')
+  await git(other, 'merge', '-q', '--no-edit', older)
+  await git(root, 'merge', '-q', '--ff-only', older)
+  lockKit(root)
+  await git(root, 'commit', '-qam', 'update')
+  await write('note.txt', 'kept\n', folder)
+  await room.restart()
+
+  assert.equal(await send(landed), folder)
+  assert.deepEqual([await git(folder, 'rev-parse', 'HEAD'), await readFile(path.join(folder, 'note.txt'), 'utf8')], [await git(root, 'rev-parse', 'main'), 'kept\n'])
+  const before = [await git(other, 'rev-parse', 'HEAD'), engines.length, frames(own).length]
+  await assert.rejects(send(own), { statusCode: 409, message: /has GUSTA 0\.0\.1, which is older than the server's .* merge that branch/, data: { state: 'idle', status: '' } })
+  assert.deepEqual([await git(other, 'rev-parse', 'HEAD'), engines.length, frames(own).length], before)
+  await git(other, 'merge', '-q', '--no-edit', 'main')
+  assert.equal(await send(own), other)
 })
 
 test('without a commit a message into a further conversation is refused with the reason, and the first one works', async t => {

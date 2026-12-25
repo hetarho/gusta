@@ -522,7 +522,12 @@ export function routes(context, service) {
   // Only the server's own user can read the local token, so no project ends a request itself (ARCH-18).
   const local = { path: CONTRACT.localRoutes.rights, local: true }
   return [
-    { ...rights, handler: ({ params }) => service.list(params.id) },
+    // Every client asks for it whenever it opens a room, an external one too. So the project's GUSTA is read again (HYPER-46).
+    // That state comes as an event.
+    { ...rights, handler: ({ params }) => {
+      context.services.rooms?.kit?.(params.id).catch(() => { /* There is no such room. */ })
+      return service.list(params.id)
+    } },
     { ...answerRights, handler: ({ params, body }) => service.answer(params.id, params.request, { answer: body?.answer, words: body?.words }) },
     { ...withdrawRights, handler: ({ params }) => service.withdraw(params.id, params.kind) },
     { ...channel, method: 'POST', handler: ({ project, body }) => body?.received === undefined

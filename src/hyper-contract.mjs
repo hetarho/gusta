@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url'
  * @property {string | null} installed the project's version, null when it is missing
  * @property {string} server the version the server runs
  *   A room carries it as `kit` in the list and in its `rooms` event, null while it is not known. A `rooms` event follows
- *   each change. It is read at the server's start, when a client opens a room (it asks for the model then) and before a
+ *   each change. It is read at the server's start, when a client opens a room (it asks for `rights` then) and before a
  *   message that opens an engine or comes into a held room.
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the

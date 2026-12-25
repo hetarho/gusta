@@ -57,3 +57,16 @@ export async function openWorkspace(root, conversation) {
   const prepared = await prepareWorkspace(place, undefined, { timeoutMs: PREPARE_MS })
   return { folder: place, problem: prepared.steps.find(step => !step.ok)?.error ?? null }
 }
+
+// Moves a workspace whose own work has all landed on to the land branch, so that it gets what was committed there since.
+// Answers whether it moved. Nothing else changes it: Git refuses when the branch has work of its own, or when a changed
+// file is in the way.
+export async function followLand(root, conversation) {
+  const found = await look(root, conversation)
+  if (!found?.registered || !found.folder || !found.tip) return false
+  // The conversation can have switched the folder to another branch.
+  if ((await git(found.folder, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1]))?.trim() !== found.branch) return false
+  const commit = await landCommit(root, found.workspace.git.worktrees)
+  if (!commit || commit === found.tip) return false
+  return await git(found.folder, ['merge', '--quiet', '--ff-only', commit], [1, 128]) !== null
+}

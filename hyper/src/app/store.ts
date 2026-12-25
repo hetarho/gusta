@@ -1721,7 +1721,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       set({ rooms: state.rooms.map((room) => room === currentRoom
         ? { ...room, state: conflict.state!, status: conflict.status ?? '' } : room) });
     }
-    return conflict?.status || refusalText(error) || true;
+    // The status is of the conversation and can be an old one. The reason of this refusal comes first.
+    return refusalText(error) || conflict?.status || true;
   }
 
   function messageRefusal(view: View, entry: Pick<Outgoing, 'text' | 'photos' | 'origin'>) {
