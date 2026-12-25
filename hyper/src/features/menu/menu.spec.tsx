@@ -75,16 +75,15 @@ it('lists only what an external session may do', async () => {
   expect(rows()).toEqual(['Start Yammy', 'New conversation', 'Past conversations']);
 });
 
-it.each(['Inbox'])('opens a sheet that says %s is not available yet', async (name) => {
+it('opens the inbox in a sheet of its own and returns the focus', async () => {
   await open();
   menuButton()!.focus();
   await openMenu();
   expect(document.activeElement).toBe(dialog());
-  await press(row(name));
+  await press(row('Inbox'));
   expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-  expect(title()).toBe(name);
+  expect(title()).toBe('Inbox');
   expect(document.activeElement).toBe(dialog());
-  expect(dialog()!.textContent).toContain('This is not available yet.');
   await press(inDialog('Close'));
   expect(dialog()).toBeNull();
   expect(document.activeElement).toBe(menuButton());
@@ -185,5 +184,7 @@ it('speaks Korean', async () => {
   expect(title()).toBe('작업방 메뉴');
   expect(rows()).toEqual(['프로젝트 설정', 'Inbox', 'Yammy 맡기기', '새 대화', '지난 대화']);
   await press(row('Inbox'));
-  expect(dialog()!.textContent).toContain('아직 사용할 수 없습니다.');
+  expect(title()).toBe('Inbox');
+  expect([...dialog()!.querySelectorAll('[aria-pressed]')].map((button) => button.textContent))
+    .toEqual(['전체', '답 대기', '보류', '결정', '제안']);
 });

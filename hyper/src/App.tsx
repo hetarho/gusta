@@ -193,6 +193,11 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     showChat(view);
     void store.openSetting(chat, key);
   }
+  // What the inbox puts into the input box of the room's open conversation (HYPER-45). The owner sends it.
+  function quoteInRoom(view: View, chat: View, text: string) {
+    showChat(view);
+    store.quoteInDraft(chat.stream, text);
+  }
   function openLobbySetting(key: string) {
     openView({ stream: lobbyStream });
     void store.openSetting({ stream: lobbyStream }, key);
@@ -276,6 +281,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       <RoomMenu lang={lang} external={Boolean(external)}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
+                        inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
+                          waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
+                          quote: (text) => quoteInRoom(view, chatView, text) }}
                         newReason={reasonNotToStart} startNew={() => startInRoom(view, room.id)}
                         yammyReason={yammyReason(lang, state.dev, yammyWorking)} openYammy={() => openYammy(view, chatView)}
                         past={pastOf(view.stream, () => showChat(view))} />
