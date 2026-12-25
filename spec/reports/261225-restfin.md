@@ -378,14 +378,14 @@ gusta-kind: report
 - review T394 (unit 5): approved by codex/gpt-6.1-terra@ultra, 1 findings
 - review T395 (unit 6): approved by codex/gpt-6.1-terra@ultra
 - review T396 (unit 7): approved by codex/gpt-6.1-terra@high
-- shared integration: held (-); full verification is not repeated automatically.
 - review T402 (unit 2): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T404
 - review T404 (unit 3): approved by codex/gpt-6.1-terra@ultra
 - review T403 (unit 4): approved by codex/gpt-6.1-terra@high
-- time: 50m — planning 3m/1 (model 3m, task checks 0m), implementation 42m/3 (model 41m, task checks 0m), gate 0m, CI 0m, host 5m; slowest T403 21m; input 2.5M tokens, cache read 91%
+- shared integration: landed (07ebc57b3bfaf2cf786df7ba6bcccbaedb876956); full verification is not repeated automatically.
+- time: 56m — planning 3m/1 (model 3m, task checks 0m), implementation 42m/3 (model 41m, task checks 0m), gate 0m, CI 0m, host 11m; slowest T403 21m; input 2.5M tokens, cache read 91%
 - task checks: 6 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-restfin-6f6bfba4 at b136daa90be7e2c2447c2ce46ab52539cf2d8337
+- session branch on origin: gusta-session-start-restfin-6f6bfba4 at 0c876bc906677ff99935db438a6d6c4ec094bd58
