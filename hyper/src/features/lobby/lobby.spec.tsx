@@ -221,10 +221,9 @@ it('shows the Chat view of a room from its other views, also when the room was o
   for (const from of ['Progress', 'Previews', 'Progress']) {
     await app!.press(tab(from));
     expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
-    // There the plus is in the room's menu.
-    expect(app!.button()).toBeNull();
-    await app!.press(app!.header().querySelector<HTMLButtonElement>('[aria-label^="Room menu"]')!);
-    await app!.press(app!.dialog()!.querySelector<HTMLButtonElement>('.menu-row')!);
+    // There the plus is in the header.
+    expect(app!.header().contains(app!.button())).toBe(true);
+    await app!.press(app!.button()!);
     expect(tab('Chat').getAttribute('aria-pressed')).toBe('true');
     expect(app!.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('New conversation');
   }

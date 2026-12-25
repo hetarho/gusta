@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T446 | A new conversation is one press away in every view, and Live wears the same system | HYPER | T445 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,4 +59,3 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T408
-- gusta-implement-task T446

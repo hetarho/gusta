@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.26.0
+
+Released: 2026-12-26.
+
+- A Hyper room hosts the project's product on the server itself, in a fourth view, Live. One commit of the release branch is built and started beside the running version, and it takes over the address only after it answers. A version that fails to build or does not answer leaves the running one in place, and the view says why.
+- Live shows the product's card, the publish button with the count of commits ahead, and rows that open sheets for host names, environment values, earlier versions and build records. The last five published versions are kept and the owner returns to one of them. Stop and start are in the view.
+- Only the owner's press publishes. A project session asks with `gusta hyper live publish`, and the conversation shows a card with the commit, the count ahead and the commands when they change. The card has two answers, publish and not now. `gusta hyper live status` reads the state.
+- A product answers under `live--<project>` of the preview domain and under host names of the owner's inside the zone of the saved DNS token. The server makes the DNS record and the certificate, and a name that fails to connect is not opened. Disconnecting the preview domain closes the product's names too.
+- Environment values are entered in Live and kept on the server only. The client lists their names and never shows a value again. Build records and the product's output are shown with saved values masked. A session working in a project on the same server could read the values from the running product, and the sheet says so.
+- A request reaches a product only over a connection that the product's own service unit holds. The server needs `ss` with cgroup support for that check, and `gusta hyper doctor` reports it as `port-owner`.
+- Removing a project stops its product and removes its host names, kept versions and saved values.
+- The web client wears smoked glass in all four themes: one type scale, tabs like browser tabs, the status and the plan in a pill outside the conversation, and notices as toasts. The owner's messages stand at the right and the answers at the left. Previews and Progress have a new-conversation button in the header, and the header takes a second line where larger text leaves no room.
+- The conversation tabs and the Yammy line stay in sight on a phone, and the mark of a working conversation turns while it works.
+- The server has no limit of open previews. The `hyper-preview-limit` setting is gone, and a line left in a settings file is ignored.
+- Known limits: hosting was checked by unit tests only. Real service units, real DNS, proxy and certificates were not run. Live does not wear the smoked glass yet apart from its text sizes. The Live button publishes the tip of the release branch at the press, which can hold commits that arrived after the count was read. A publish notice sends no push notification. In rare orders of events, the line that tells a publishing's end stands one turn off when a conversation is reopened, and a card can lose its outcome-unknown note after a lost answer.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone.
+
 ## 0.25.15
 
 Released: 2026-12-25.

@@ -255,7 +255,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       },
     };
   }
-  // The plus after the tabs. An older server has one conversation for each place and no tabs: there it stands in the header.
+  // The plus after the tabs. Where no tabs are it stands in the header: in a room's other views, and with an older server, which has one
+  // conversation for each place.
   function newConversation(view: View) {
     if (view.stream === lobbyStream) {
       return !external && <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />;
@@ -317,21 +318,22 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   {/* While the owner reads on it is out of the way. The keyboard brings it back. */}
                   <header className="conversation-heading" onFocus={({ currentTarget }) => currentTarget.parentElement?.removeAttribute('data-reading')}>
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
-                    {/* The title takes the free width: a long name shortens, and the header's buttons stay in place. */}
+                    {/* The title takes the free width: a long name shortens down to its least width, then the switch scrolls.
+                        On larger text the switch has a line of its own. */}
                     <div className={room || view.stream === lobbyStream
-                      ? 'relative flex min-h-(--size-target) min-w-0 flex-1 items-center gap-1' : undefined}>
+                      ? 'heading-name' : undefined}>
                       <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {(room || view.stream === lobbyStream) && titleLine(view.stream)}
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
-                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 type-secondary font-medium" onClick={() => void store.startUpgrade()}
+                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="heading-update w-auto px-2 type-secondary font-medium" onClick={() => void store.startUpgrade()}
                         disabled={state.upgradeStarting || state.connection !== 'online'}>
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
                       </PendingButton>
                     )}
-                    {!view.screen && !state.places[view.stream] && newConversation(view)}
-                    {view.id && <div className="flex shrink-0" ref={(place) => { if (place) setSwitchPlace(place); }} />}
+                    {view.stream === lobbyStream && !state.places[lobbyStream] && newConversation(view)}
+                    {view.id && <div className="heading-views flex min-w-0" ref={(place) => { if (place) setSwitchPlace(place); }} />}
                     {room && chatView && (
                       <RoomMenu lang={lang} external={Boolean(external)}
                         newReason={newReason} startNew={() => startInRoom(view, room.id)}
@@ -378,7 +380,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
                       online={state.connection === 'online'} load={store.loadAccounts} actions={store.accountActions} />
                   ) : view.id && chatView ? (
-                    <Room key={`${view.stream}#${toChat}`} switchPlace={switchPlace} lang={lang} roomId={view.id} roomState={room?.state}
+                    <Room key={`${view.stream}#${toChat}`} switchPlace={switchPlace} newConversation={newConversation(view)}
+                      tabbed={Boolean(state.places[view.stream])} lang={lang} roomId={view.id} roomState={room?.state}
                       requestedReport={toChat ? undefined : view.report} loadReport={store.loadReport}
                       progress={store.progress} picks={progressPicks(view, chatView, view.id)} openConversation={(id) => void store.openLinked(view.stream, id)}
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}

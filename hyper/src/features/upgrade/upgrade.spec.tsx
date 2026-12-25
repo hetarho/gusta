@@ -56,6 +56,8 @@ it('shows a notice with an update button only while a newer version is known', a
   expect(cardButton()!.textContent).toBe('Update');
   expect(heading().textContent).toContain('GUSTA 1.9.0');
   expect(headerButton()!.textContent).toBe('Update to 1.10.0');
+  // On larger text it has a line of its own.
+  expect(headerButton()!.classList.contains('heading-update')).toBe(true);
 });
 
 it('keeps a closed notice closed for that version on the device and shows a still newer one', async () => {

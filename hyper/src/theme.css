@@ -299,6 +299,7 @@
 @layer components {
   .shell {
     @apply relative isolate mx-auto flex h-dvh max-w-(--shell-max) flex-col overflow-hidden bg-panel;
+    container: shell / inline-size;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .navigation { @apply relative flex min-h-0 flex-1 flex-col; }
@@ -328,9 +329,12 @@
   .error span { @apply block; }
   .conversation { @apply relative z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
   .conversation-heading { @apply flex items-center shrink-0 px-1; min-height: var(--size-header); }
-  .conversation-heading button { @apply w-(--size-target) rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
+  .conversation-heading button { @apply w-(--size-target) shrink-0 rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
   .conversation-heading h1 { @apply type-heading-2; font-family: var(--font-sans); }
   .conversation-heading p { @apply min-w-0 truncate type-caption text-muted; }
+  /* The name of a room and the mark beside it. The name keeps room for its first letters, and what else the header holds gives way. */
+  .heading-name { @apply relative flex min-h-(--size-target) min-w-0 items-center gap-1; flex: 1 0 calc(var(--name-least) + var(--spacing) * 5); }
+  .heading-name > p { flex-shrink: 999; }
   /* The mark that the title can be pressed. */
   .conversation-heading .title-more { @apply grid w-auto place-items-center text-accent hover:bg-transparent; min-height: 0; }
   .title-more .icon { @apply size-4; }
@@ -495,7 +499,7 @@
   .switch[aria-checked="true"] .switch-track { @apply border-accent bg-accent; }
   .switch[aria-checked="true"] .switch-track::after { @apply bg-canvas; transform: translateX(calc(var(--spacing) * 4)); }
   .chat-actions .setting-back { @apply px-2 text-accent underline; }
-  .setting-confirm { @apply space-y-2 rounded-lg border border-accent p-3; }
+  .setting-confirm { @apply space-y-2 border border-edge p-3; border-radius: var(--radius-well); background-color: var(--fill-well); }
   /* A row of the room's menu. A dimmed one keeps its reason readable. */
   .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-raised; outline-offset: -2px; }
   .menu-row .icon { @apply shrink-0 text-accent; }
@@ -857,6 +861,8 @@
     --size-touch: max(2.75rem, var(--size-target));
     --size-control: 2.25rem;
     --size-small: 1.875rem;
+    /* What the name of a room keeps in the header (HYPER-10). */
+    --name-least: 4.5rem;
   }
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     :root {
@@ -1100,11 +1106,23 @@
   .composer .tool:not(.tool-send, [aria-pressed="true"]) { background-color: transparent; }
 
   /* The views of a room: a switch in the header, no tabs. One low groove, a word for each view, and gold on the chosen one. */
-  .room-tabs { @apply relative isolate flex min-w-0 px-0.5; }
+  .room-tabs { @apply relative isolate flex min-w-0; }
   .room-tabs::before { content: ""; @apply absolute inset-x-0 -z-1 rounded-full border; inset-block: calc((100% - var(--size-small)) / 2); border-color: var(--edge-thin); background-color: var(--fill-well); }
-  .conversation-heading .room-tabs button { @apply relative isolate flex w-auto min-w-(--size-target) items-center justify-center rounded-full px-2 type-secondary font-medium text-muted hover:bg-transparent; }
+  /* The groove stays, and the views scroll sideways in it where the header is too narrow for them. */
+  .room-tabs-line { @apply relative flex min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-full px-0.5; touch-action: pan-x; scrollbar-width: none; }
+  .conversation-heading .room-tabs button { @apply relative isolate flex w-auto min-w-(--size-target) items-center justify-center rounded-full px-2 type-secondary font-medium whitespace-nowrap text-muted -outline-offset-2 hover:bg-transparent; }
   .conversation-heading .room-tabs button[aria-pressed="true"] { @apply font-semibold text-accent; }
   .room-tabs button[aria-pressed="true"]::before { content: ""; @apply absolute inset-x-0 -z-1 rounded-full border; inset-block: calc((100% - var(--size-small)) / 2 + 2px); border-color: var(--edge-gold); background-color: var(--glass-gold); }
+  /* A line of its own for the switch and the button after it, or for the lobby's update button, where larger text leaves less beside the name
+     than the word of one view (HYPER-10). The name then takes what the buttons of the first line leave, so that no third line is needed. */
+  @container shell (width < 20rem) {
+    .conversation:has(.room-tabs, .heading-update) { --size-header: calc(var(--size-target) * 2); }
+    .conversation-heading { flex-wrap: wrap; }
+    .heading-name { flex: 1 1 0; }
+    .conversation-heading > :is(.heading-views, .heading-update) { order: 1; flex: 1 0 100%; }
+    .room-tabs, .room-tabs-line { flex: 1; }
+    .conversation-heading .room-tabs button { flex-grow: 1; }
+  }
   .tab-new .tool, .tab-end .tool { background-color: transparent; }
 
   /* A row of Previews and of Progress: a title, what stands beside it, and its one button at the right. */
@@ -1133,7 +1151,7 @@
   .chat-actions .open-link { @apply gap-1 border px-3 font-medium no-underline; border-color: var(--edge-gold); border-radius: var(--radius-control); background-color: var(--fill-button); }
   .open-link .icon { @apply size-4; }
   /* It stands on the wall itself. */
-  .progress-read { @apply mx-3 mt-2 type-caption; color: var(--tone-quiet); }
+  .progress-read { @apply mx-3 mt-2 type-secondary; color: var(--tone-quiet); }
   /* The four counts are one pane, and the chosen one has the light, as a chosen view has. */
   .chat-actions.progress-summary { @apply mx-2 mt-2 gap-0.5 border p-0.5; border-color: var(--edge-mid); border-radius: var(--radius-glass); background-color: var(--glass-mid); box-shadow: var(--depth-thin); max-width: var(--measure); }
   .chat-actions.progress-summary button { @apply min-h-(--size-target) border-transparent bg-transparent py-0.5 type-secondary font-medium text-muted; border-radius: calc(var(--radius-glass) - 3px); }

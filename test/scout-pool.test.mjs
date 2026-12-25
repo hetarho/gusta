@@ -18,7 +18,8 @@ async function setup(t) {
   const promptFile = path.join(temporary, 'request')
   await writeFile(promptFile, 'Inspect only the requested area')
   const options = { targetRoot: root, promptFile, providers: 'codex,claude,codex', parallel: 2 }
-  let probes = 0, calls = 0, active = 0, peak = 0
+  let probes = 0, calls = 0, active = 0, peak = 0, second
+  const overlap = new Promise(resolve => { second = resolve })
   const deps = {
     flags: async () => [], catalog,
     inspect: async () => {
@@ -31,7 +32,11 @@ async function setup(t) {
       // The slot comes from its own question: slots reach here in no fixed order.
       const slot = job.prompt.match(/slot (\d)/)?.[1] ?? '0'
       peak = Math.max(peak, ++active)
-      await new Promise(resolve => setTimeout(resolve, slot === '1' ? 35 : 1))
+      if (active > 1) second()
+      // Slot 1 stays open until another slot runs beside it, so the peak does not depend on how
+      // fast the host starts the next one. A pool that ran one at a time leaves it at the time limit.
+      if (slot === '1') await Promise.race([overlap, new Promise(resolve => setTimeout(resolve, 2000))])
+      await new Promise(resolve => setTimeout(resolve, 1))
       active--
       if (provider === 'claude') throw new Error('one stopped')
       return { summary: slot, proposals: [] }

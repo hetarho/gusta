@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-glasslk
-> mode:autopilot | host:srv2304254 | from:2026-12-25T21:44:38.980Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T21:44:38.980Z | to:2026-12-25T22:22:46.174Z | push:-
 
 ## done
 - fix -: completed · claude[default]/opus@high (c01659f38aed)
@@ -10,6 +10,9 @@ gusta-kind: report
 - task T444: completed · claude[default]/opus@medium (ea98d3165a42)
 - task T448: completed · claude[default]/opus@high (b86150c8cf76)
 - task T445: completed · claude[default]/sonnet@high (4c28efd3f917)
+- task T446: completed · claude[default]/opus@medium (fdc7d629020c)
+- task T449: completed · claude[default]/opus@high (e21bbbc0ca8a)
+- fix -: completed · claude[default]/opus@high (11bb9efc3a4a)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -352,6 +355,7 @@ gusta-kind: report
 - 261225 decided HYPER-15 T446: 새 모습의 범위는? → 대화뿐 아니라 로비·Previews·Progress·Live·시트까지 한 체계. 대안: 대화 뷰만. Live 태스크(T421~T423)는 다른 세션이 옛 모습으로 끝냈으므로 건드리지 않고, Live가 통합 브랜치에 들어와 있으면 T446이 맞춘다
 - 261225 decided HYPER-36 T444: 프로토타입 반영을 태스크 하나(T444)로 묶을까? → 그렇다. 스타일과 마크업이 서로의 클래스를 이름으로 써서 나누면 중간 커밋이 깨진다. 대안: 모듈별 분할. 작업 표시(상태 알약·실행 줄·계획)는 동작 줄이기에서도 돌고, 탭 표시는 T425대로 멈춘다(대안: 모두 멈춤)
 - 261225 decided T445: 답변 오른쪽 24px 여백을 어디서부터 재나 → 메시지 열의 오른쪽 끝(사용자 메시지가 서는 선)에서 24px로 두어 360px 화면의 답변 폭은 320px, 화면 가장자리까지는 32px. 묻는 카드뿐 아니라 메시지 뒤의 실행 요약·설정 제안·권한 읽기 실패 카드도 같은 선에 맞춘다 (alt: 화면 가장자리에서 24px | 묻는 카드만 좁히기)
+- 261225 decided HYPER-10: 글자를 크게 하면 방 머리줄의 뷰 전환이 사라지는 문제를 어떻게 고칠까? → 폭이 20rem보다 좁으면 머리줄을 두 줄로 하고 뷰 전환과 새 대화 버튼을 둘째 줄에 둔다(HYPER r42, T449) (alt: 한 줄을 지키고 버튼을 44px로 고정 — 큰 글자에서 여전히 모자람 / 뷰 전환을 메뉴 안으로)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -395,11 +399,20 @@ gusta-kind: report
 - 261225 parked HYPER-48: T423 반영 뒤 소유자 확인: 휴대폰에서 배포 요청 카드의 커밋·명령이 잘리지 않는지, 배포를 누르면 바로 배포 중으로 바뀌는지, 끝난 카드가 대화 중간 제자리에 서는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked T423: T423: review findings remain after 2 fix rounds (P2 hyper/src/features/live/PublishCard.tsx:59); decide how to proceed
 - 261225 parked T444: T444 반영 뒤 소유자 확인: 휴대폰에서 네 테마의 유리와 벽, 긴 대화의 스크롤, 키보드가 열릴 때 탭 줄과 입력 상자, 상태 알약과 토스트가 어색하지 않은지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 parked HYPER-15: T446 반영 뒤 소유자 확인: 휴대폰에서 (1) 대화 탭 줄이 옆으로 잘 밀리는지, (2) iOS와 Android에서 키보드가 열렸을 때 입력 상자와 대화가 가려지지 않는지, (3) 네 테마 모두 글이 잘 읽히는지, (4) 작업 중 표시가 끊김 없이 도는지, (5) 뷰가 네 개일 때(Live가 들어온 뒤) 머리줄에서 방 이름의 첫 글자들과 고른 뷰가 보이고 뷰 전환이 옆으로 밀리는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T444 (unit 3): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T448
 - review T448 (unit 4): approved by codex/gpt-6.1-terra@ultra
 - review T445 (unit 5): approved by codex/gpt-6.1-terra@high
+- review T446 (unit 6): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T449
+- review T449 (unit 7): approved by codex/gpt-6.1-terra@ultra
+- shared integration: landed (b8539da30b27b5ebc780e0f3f4d7260140f61c92); full verification is not repeated automatically.
+- time: 44m — implementation 14m/7 (model 13m, task checks 1m), planning 6m/1 (model 6m, task checks 0m), gate 0m, CI 0m, host 24m; slowest T444 T445 T446 6m; input 10.3M tokens, cache read 92%
+- task checks: 8 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-glasslk-8e2bfc37 at b8539da30b27b5ebc780e0f3f4d7260140f61c92

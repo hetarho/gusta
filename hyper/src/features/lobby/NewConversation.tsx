@@ -1,4 +1,5 @@
-// The button for a new conversation in the lobby or a room (HYPER-24, HYPER-27): the plus right after the tabs.
+// The button for a new conversation in the lobby or a room (HYPER-24, HYPER-27): the plus right after the tabs, or in the
+// header of a view without them.
 import { useId } from 'react';
 import { NewConversationIcon } from '../../chat/icons';
 import { t, type Language } from '../../i18n/strings';
