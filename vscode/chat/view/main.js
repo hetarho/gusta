@@ -404,7 +404,8 @@ function setComposerMode(next) {
 // Give back a request that was never sent, ahead of anything typed since.
 function restoreDraft(text) {
   mode = yammyEntry.test(text) ? 'yammy' : 'chat'
-  const body = text.replace(yammyEntry, '').trim()
+  // The first line of a message keeps its indent, as when it was sent.
+  const body = mode === 'yammy' ? text.replace(yammyEntry, '').trim() : text
   // A request given back twice stays there once.
   if (input.value !== body && !input.value.startsWith(body + '\n')) input.value = [body, input.value].filter(Boolean).join('\n')
   updateComposer()

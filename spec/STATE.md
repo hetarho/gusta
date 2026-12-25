@@ -48,7 +48,7 @@ gusta-registered: true
 | T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
 | T372 | A failed or unanswered read of a conversation is tried again | HYPER | - | todo |
 | T373 | On entering, the client asks for no event older than what it shows | HYPER | T372 | todo |
-| T375 | Fix review findings of T374 | ARCH | - | todo |
+| T375 | Fix review findings of T374 | ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

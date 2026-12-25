@@ -219,3 +219,13 @@ test('images wait during a turn where the CLI keeps them, and a withdrawn messag
   enter()
   assert.deepEqual(requests().at(-1).images.map(({ data }) => data), ['b25l', 'dHdv'])
 })
+
+test('a withdrawn message with images keeps the indent of its first line', async () => {
+  const { input, enter, render, restore, requests } = composer(), code = '    if (ready) {\n      run()\n    }'
+  const images = [{ mediaType: 'image/png', data: 'b25l' }]
+  render()
+  restore(code, images)
+  assert.equal(input.value, code)
+  enter()
+  assert.deepEqual([requests()[0].text, requests()[0].images], [code, images])
+})

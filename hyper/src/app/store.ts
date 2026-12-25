@@ -1709,6 +1709,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!canPost() || state.pressed[stream]?.includes(key)) return false;
     const current = generation;
     forgetPresses(stream, (other) => other === key);
+    const refuse = (reason: true | string) =>
+      set({ pressErrors: { ...state.pressErrors, [stream]: { ...state.pressErrors[stream], [key]: reason } } });
+    if (frame.type === 'withdraw' && photosOutOfReach(stream, frame.id)) {
+      refuse(t(state.lang, 'photosNotHere'));
+      return false;
+    }
     set({ pressed: { ...state.pressed, [stream]: [...state.pressed[stream] ?? [], key] }, sendError: false });
     try {
       if (frame.type === 'withdraw') {
@@ -1727,7 +1733,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         const reason = error instanceof HttpError ? postRefusal(view, error) : true;
         if (error instanceof HttpError && frame.type === 'withdraw') takenBackHere.delete(frame.id);
         forgetPresses(stream, (other) => other === key);
-        set({ pressErrors: { ...state.pressErrors, [stream]: { ...state.pressErrors[stream], [key]: reason } } });
+        refuse(reason);
       }
       return false;
     }
@@ -1858,11 +1864,20 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return { ...conversation, waiting: conversation.waiting.map((message) => ({ ...message, ...waitingPhotos.get(message.id) })) };
   }
 
-  // Another page sent it, or this one was loaded again since (ARCH-13). An external session may not read them, and gets no
-  // count of them (HYPER-32).
+  const waitingMessage = (key: string, id: string) => state.conversations[key]?.waiting?.find((entry) => entry.id === id);
+
+  // Another page sent it, or this one was loaded again since (ARCH-13).
   function lacksPhotos(key: string, id: string) {
-    const message = state.conversations[key]?.waiting?.find((entry) => entry.id === id);
+    const message = waitingMessage(key, id);
     return Boolean(message?.images && !message.photos && splitKey(key).id);
+  }
+
+  // Taken back here, its photos would be lost. An external session may not read them and gets no count of them (HYPER-32):
+  // there only the labels behind the text tell.
+  function photosOutOfReach(key: string, id: string) {
+    const message = waitingMessage(key, id);
+    if (!message || message.photos) return false;
+    return message.images ? !splitKey(key).id : Boolean(state.external) && PHOTO_LABELS.test(message.text);
   }
 
   function readPhotos(key: string, id: string) {
@@ -1886,9 +1901,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function takeBackHere(stream: string, id: string) {
-    const message = state.conversations[stream]?.waiting?.find((entry) => entry.id === id);
-    if (!message || (!message.photos && !PHOTO_LABELS.test(message.text))) return;
-    takenBackHere.set(id, { stream, text: message.text.replace(message.photos ? '' : PHOTO_LABELS, ''), photos: message.photos ?? [] });
+    const message = waitingMessage(stream, id);
+    if (message?.photos) takenBackHere.set(id, { stream, text: message.text, photos: message.photos });
   }
 
   // A message with photos that was taken back returns to the input box, ahead of what was typed since (HYPER-35).
@@ -1899,11 +1913,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     waitingPhotos.delete(id);
     const { stream, text, photos } = message;
     const draft = draftOf(stream);
-    set({
-      ...draftPatch(stream, { text: [text, draft.text].filter(Boolean).join('\n'), photos: [...photos, ...draft.photos] }),
-      // An external session, or a server that does not count them.
-      ...(photos.length ? {} : { messageErrors: { ...state.messageErrors, [stream]: t(state.lang, 'photosNotHere') } }),
-    });
+    set(draftPatch(stream, { text: [text, draft.text].filter(Boolean).join('\n'), photos: [...photos, ...draft.photos] }));
   }
 
   function receiveMessage(stream: string, frame: ChatFrame, conversation: Conversation) {
