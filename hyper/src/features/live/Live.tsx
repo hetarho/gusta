@@ -9,7 +9,7 @@ import { dayLabel, timeLabel } from '../notices/day';
 const stateNames = {
   running: 'liveRunning', publishing: 'livePublishing', failed: 'liveFailed', stopped: 'liveStopped', 'not set up': 'liveNotSetUp',
 } as const satisfies Record<LiveState['state'], Key>;
-const stepNames = { prepare: 'liveStepPrepare', build: 'liveStepBuild', start: 'liveStepStart' } as const satisfies Record<LiveStep, Key>;
+export const stepNames = { prepare: 'liveStepPrepare', build: 'liveStepBuild', start: 'liveStepStart' } as const satisfies Record<LiveStep, Key>;
 
 function publishedAt(lang: Language, at: string) {
   const day = dayLabel(lang, at, new Date());

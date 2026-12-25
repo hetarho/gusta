@@ -50,7 +50,7 @@ gusta-registered: true
 | T416 | The owner adds and removes host names of a product | HYPER ARCH | T413 T414 T415 | todo |
 | T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
-| T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
+| T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | doing@261225.live |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
 
 ## work

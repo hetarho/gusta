@@ -544,6 +544,19 @@ const en = {
   liveOpen: 'Open',
   liveStop: 'Stop',
   liveStart: 'Start',
+  publishRequest: 'Request to publish',
+  publishError: 'Could not load the requests to publish.',
+  publishAhead: '{n} commits ahead of what is published',
+  publishAheadOne: '1 commit ahead of what is published',
+  publishAheadUnknown: 'No count of commits ahead: nothing is published yet, or the count could not be read.',
+  publishCommands: 'Publishing also changes the kept commands to these:',
+  publishBuild: 'Build',
+  publishServe: 'Serve',
+  publishNotNow: 'Not now',
+  publishDone: 'Published.',
+  publishFailed: 'The publishing failed.',
+  publishDeclined: 'Declined. Nothing was published.',
+  publishOvertaken: 'Overtaken. This request published nothing.',
 };
 
 export type Key = keyof typeof en;
@@ -1090,6 +1103,19 @@ const ko: Record<Key, string> = {
   liveOpen: '열기',
   liveStop: '중지',
   liveStart: '시작',
+  publishRequest: '배포 요청',
+  publishError: '배포 요청을 불러오지 못했습니다.',
+  publishAhead: '배포된 버전보다 {n}커밋 앞섬',
+  publishAheadOne: '배포된 버전보다 1커밋 앞섬',
+  publishAheadUnknown: '앞선 커밋 수 없음: 아직 배포한 적이 없거나 수를 읽지 못했습니다.',
+  publishCommands: '배포하면 저장된 명령도 다음으로 바뀝니다:',
+  publishBuild: '빌드',
+  publishServe: '실행',
+  publishNotNow: '나중에',
+  publishDone: '배포했습니다.',
+  publishFailed: '배포가 실패했습니다.',
+  publishDeclined: '배포하지 않기로 했습니다.',
+  publishOvertaken: '다른 배포나 요청이 먼저여서 이 요청은 배포하지 않고 끝났습니다.',
 };
 
 export type Language = 'ko' | 'en';

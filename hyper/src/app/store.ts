@@ -26,6 +26,7 @@ import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedE
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
+import { answerPublishPath, publishesPath, readPublishes, type PublishAnswer, type RoomPublishes } from '../api/publish';
 import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
@@ -150,6 +151,8 @@ export type State = {
   rightsErrors: Record<string, boolean>;
   /** By project id, the hosted products of the rooms whose Live view was opened. */
   live: Record<string, LiveRoom>;
+  /** By project id, the requests to publish of the rooms this page opened. */
+  publishes: Record<string, RoomPublishes>;
   /** By project id, how many inbox entries wait for an answer, as last read. */
   inboxWaiting: Record<string, number>;
   /** By project id, the confirmations that were not saved and that the owner did not put away. */
@@ -396,7 +399,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, inboxWaiting: {}, inboxUnsaved: {},
+    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -469,6 +472,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
   const liveLoads = new Map<string, symbol>();
+  const publishLoads = new Map<string, symbol>();
   // By project id, when its product was last heard of with the timer that marks it as old, and the press that waits for an
   // answer. `cut`: the connection was lost since, so the answer may never come.
   const liveHeard = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>();
@@ -697,7 +701,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, inboxWaiting: {}, inboxUnsaved: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -719,6 +723,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const id = (event as { data?: { id?: unknown } }).data?.id;
       if (typeof id === 'string') void loadKit(id);
     }
+    // Nor this one, for the same reason.
+    if ((event.kind as string) === 'publish') onPublish(event.stream);
     if (event.kind === 'domain') onDomain(event.data);
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
@@ -970,7 +976,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void loadBuild();
           void loadUpgrade();
           void loadMove();
-          if (state.view?.id) void loadRights(state.view.id);
+          if (state.view?.id) {
+            void loadRights(state.view.id);
+            void loadPublishes(state.view.id);
+          }
           for (const id of new Set([...kitWatched, ...Object.keys(state.kits)])) void loadKit(id);
           if (state.view && !state.view.screen) loadModel(shownKey(state, state.view.stream));
         }
@@ -2781,7 +2790,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function forgetLive() {
     for (const { timer } of liveHeard.values()) clearTimeout(timer);
-    for (const collection of [liveLoads, liveHeard, livePresses]) collection.clear();
+    for (const collection of [liveLoads, liveHeard, livePresses, publishLoads]) collection.clear();
   }
 
   function showLive(project: string, shown: LiveState, patch?: LiveRoom) {
@@ -2845,6 +2854,40 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (current !== generation || livePresses.get(project) !== press) return;
     livePresses.delete(project);
     setLive(project, { changing: undefined });
+  }
+
+  async function loadPublishes(project: string) {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = Symbol();
+    publishLoads.set(project, request);
+    const latest = () => current === generation && publishLoads.get(project) === request;
+    const show = (patch: Partial<RoomPublishes>) => set({ publishes: { ...state.publishes,
+      [project]: { ...state.publishes[project] ?? { requests: [], failed: false }, ...patch } } });
+    try {
+      const requests = readPublishes(await transport.get(publishesPath(project)));
+      if (!latest()) return;
+      show(requests ? { requests, failed: false } : { failed: true });
+      // Its card tells the step, which the product's state holds. The `live` events keep that state fresh from here.
+      if (requests?.some(({ state }) => state === 'publishing')) void loadLive(project);
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      // A server without the route has no request to show.
+      else show({ failed: !(error instanceof HttpError && error.status === 404) });
+    }
+  }
+
+  // The journal replays old changes here too. Only a room that was opened is read.
+  function onPublish(stream: string) {
+    for (const project of publishLoads.keys()) if (roomStream(project) === stream) void loadPublishes(project);
+  }
+
+  async function answerPublish(project: string, request: string, answer: PublishAnswer) {
+    const reply = await ask(() => transport.post(answerPublishPath(project, request), { answer }));
+    // Also after a refusal: the request can have been answered elsewhere.
+    await loadPublishes(project);
+    return reply;
   }
 
   const live: LiveSource = {
@@ -3201,7 +3244,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (view && !view.screen) {
       markRead(view.stream);
       if (single) opened.add(view.stream);
-      if (view.id) void loadRights(view.id);
+      if (view.id) {
+        void loadRights(view.id);
+        void loadPublishes(view.id);
+      }
       // A held room can have an install or update under way, or one that failed.
       if (heldKit(state.rooms.find(({ id }) => id === view.id))) void loadKit(view.id!);
     }
@@ -3238,7 +3284,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
     changeKit, dismissKitResult,
-    loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
+    loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),

@@ -17,6 +17,7 @@ afterEach(async () => {
 const rights = `/api/rooms/${project.id}/rights`;
 const report = `/api/rooms/${project.id}/reports/261223-a.md`;
 const previews = `/api/previews?project=${project.id}`;
+const publishes = `/api/rooms/${project.id}/live/requests`;
 const progress = `/api/rooms/${project.id}/progress`;
 const reports = `/api/rooms/${project.id}/reports`;
 
@@ -169,12 +170,12 @@ it('keeps a room in scope with its commands and no setting', async () => {
   expect(text()).toContain('All checks passed.');
 });
 
-it('has no Live view, and asks nothing about a hosted product', async () => {
+it('has no Live view, and asks about a hosted product only for its publish cards', async () => {
   const app = await openPage();
   await app.open(roomView);
   expect([...app.host.querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Previews', 'Progress']);
   await app.emit({ stream: roomView.stream, kind: 'live' as never, data: { change: 'published' } });
-  expect(app.get.mock.calls.filter(([path]) => path.includes('/live'))).toEqual([]);
+  expect(app.get.mock.calls.filter(([path]) => path.includes('/live'))).toEqual([[publishes]]);
 });
 
 it('shows the progress of a room in scope, and a question leads to its closed conversation', async () => {
@@ -305,7 +306,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.click('Log out');
 
   const allowed = [
-    ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights],
+    ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights], ['get', publishes],
     ['get', routes.theme.path], ['get', report], ['get', previews], ['get', progress], ['get', reports], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
   ].map((entry) => entry.join(' '));

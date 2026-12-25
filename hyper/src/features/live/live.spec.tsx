@@ -305,3 +305,127 @@ it('has no English left in Korean', async () => {
   expect(label()).toBe('배포 · 4커밋 앞섬');
   expect(view().textContent).not.toMatch(/[A-Za-z]{2,}/);
 });
+
+// A publish card in the conversation (HYPER-48).
+const REQUESTS = `${LIVE}/requests`;
+const asked = {
+  id: 'p1', project: project.id, conversation: null, commit: '8b10c2e4d5f6a7', subject: 'Add a search', ahead: 3,
+  commands: null, at: '2026-01-06T00:00:00.000Z', state: 'waiting', reason: null,
+};
+const endLine = (id: string, state: string) => `Publish request ${id} (8b10c2e4d5f6): ${state}`;
+const cards = () => [...host().querySelectorAll<HTMLElement>('.publish-card')];
+const status = () => cards()[0]?.querySelector('[role="status"]')?.textContent;
+const cardButtons = () => [...cards()[0]!.querySelectorAll('button')].map(({ textContent }) => textContent);
+const session = { plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 30 };
+
+async function openRequests(requests: object[], extra: Record<string, unknown> = {}, language = 'en') {
+  const answers: Record<string, unknown> = { [REQUESTS]: { requests }, ...extra };
+  app = await mount({ answers, language });
+  await app.open(roomView);
+  /** The server changes the requests and says so. */
+  return (...next: object[]) => {
+    answers[REQUESTS] = { requests: next };
+    return app!.emit({ stream: roomView.stream, kind: 'publish' as never, data: next.at(-1) });
+  };
+}
+const pressCard = (name: string) => act(async () => [...cards()[0]!.querySelectorAll('button')]
+  .find(({ textContent }) => textContent === name)!.click());
+
+it('names in a waiting card what would go public and offers two answers', async () => {
+  const change = await openRequests([asked]);
+  expect(cards()).toHaveLength(1);
+  for (const words of ['8b10c2e', 'Add a search', '3 commits ahead']) expect(cards()[0]!.textContent).toContain(words);
+  expect(cards()[0]!.textContent).not.toContain('commands');
+  expect(cardButtons()).toEqual(['Publish', 'Not now']);
+  await change({ ...asked, ahead: null, commands: { build: 'npm run <b>build</b>', serve: 'node serve.mjs' } });
+  expect([...cards()[0]!.querySelectorAll('.approval-preview')].map(({ textContent }) => textContent))
+    .toEqual(['npm run <b>build</b>', 'node serve.mjs']);
+  expect(cards()[0]!.textContent).toContain('No count of commits ahead');
+  expect(app!.post).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['published', null, 'Published.'],
+  ['failed', 'Two type errors.', 'The publishing failed.'],
+])('shows a press on publish at once and its end when the server says so: %s', async (state, reason, words) => {
+  const change = await openRequests([asked], { [LIVE]: publishing });
+  const answer = holdPost();
+  await pressCard('Publish');
+  expect(app!.post.mock.calls).toEqual([[`${REQUESTS}/p1`, { answer: 'publish' }]]);
+  expect([status(), cardButtons()]).toEqual(['Publishing', []]);
+  await change({ ...asked, state: 'publishing' });
+  await answer.resolve({ ...asked, state: 'publishing' });
+  expect(status()).toBe('Publishing · building');
+  await change({ ...asked, state, reason });
+  await app!.frame({ type: 'notice', text: endLine('p1', state) });
+  expect(status()).toBe(words);
+  if (reason) expect(cards()[0]!.textContent).toContain(reason);
+  expect(cardButtons()).toEqual([]);
+});
+
+it('shows a card as declined after not now', async () => {
+  const change = await openRequests([asked]);
+  const answer = holdPost();
+  await pressCard('Not now');
+  expect(app!.post.mock.calls).toEqual([[`${REQUESTS}/p1`, { answer: 'not-now' }]]);
+  expect([...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled)).toEqual([true, true]);
+  await change({ ...asked, state: 'not-now' });
+  await answer.resolve({});
+  await app!.frame({ type: 'notice', text: endLine('p1', 'not now') });
+  expect([status(), cardButtons()]).toEqual(['Declined. Nothing was published.', []]);
+});
+
+it('says why a press was refused and gives the buttons back', async () => {
+  await openRequests([asked]);
+  app!.post.mockRejectedValueOnce(new HttpError(409, { error: 'A publishing runs now.' }));
+  await pressCard('Publish');
+  expect(cards()[0]!.querySelector('[role="alert"]')!.textContent).toBe('A publishing runs now.');
+  expect(cardButtons()).toEqual(['Publish', 'Not now']);
+});
+
+it('lets the server decide after a connection was lost during a press', async () => {
+  await openRequests([asked]);
+  holdPost();
+  await pressCard('Publish');
+  await app!.connect('lost');
+  expect([...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled)).toEqual([true, true]);
+  await app!.connect('online');
+  expect([...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled)).toEqual([false, false]);
+});
+
+it.each([
+  ['overtaken', 'A newer request of the project replaced it.', ['Overtaken', 'A newer request of the project replaced it.']],
+  ['overtaken', 'A publishing started from Live came first.', ['Overtaken', 'A publishing started from Live came first.']],
+  ['interrupted', 'Cut.', ['The outcome is not known.']],
+])('says without buttons that a card is %s: %s', async (state, reason, words) => {
+  await openRequests([{ ...asked, state, reason }]);
+  await app!.frame({ type: 'notice', text: endLine('p1', `${state} — ${reason}`) });
+  for (const said of words) expect(cards()[0]!.textContent).toContain(said);
+  expect(cardButtons()).toEqual([]);
+});
+
+it('shows an external session the card without buttons and without commands', async () => {
+  // Even commands the server should not send are not shown.
+  await openRequests([{ ...asked, commands: { build: 'npm run build', serve: 'node serve.mjs' } }], { '/api/session': session });
+  expect(cards()[0]!.textContent).toContain('Add a search');
+  expect(cards()[0]!.textContent).not.toContain('npm run build');
+  expect([status(), cardButtons()]).toEqual(['Waiting for an answer on a trusted device.', []]);
+});
+
+it('says that the requests could not be read and reads them again', async () => {
+  const answers: Record<string, unknown> = { [REQUESTS]: null };
+  app = await mount({ answers });
+  await app.open(roomView);
+  expect(host().textContent).toContain('Could not load the requests to publish.');
+  answers[REQUESTS] = { requests: [asked] };
+  await act(async () => [...host().querySelectorAll('.chat-scroll button')]
+    .find(({ textContent }) => textContent === 'Try again' || textContent === 'Retry')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(host().textContent).not.toContain('Could not load the requests to publish.');
+  expect(cards()).toHaveLength(1);
+});
+
+it('has a card without English in Korean', async () => {
+  await openRequests([{ ...asked, commit: '1234567', subject: '검색', commands: { build: '1', serve: '2' } }], {}, 'ko');
+  expect(cardButtons()).toEqual(['배포', '나중에']);
+  expect(cards()[0]!.textContent).not.toMatch(/[A-Za-z]{2,}/);
+});

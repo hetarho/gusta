@@ -16,12 +16,15 @@ const unfinished = ({ state }: RightsRequest) => state === 'waiting' || state ==
 // The room hears an end as `Rights request <id> (<kind>): <state>` (src/hyper-request-cli.mjs). Only the id is read.
 const END = /^Rights request (\S+) \(/;
 
-/** The finished requests whose end a shown message tells, by the place of the first message that tells it. */
-export function toldEnds(messages: Message[], finished: RightsRequest[]) {
+const rightsEnd = ({ who, text }: Message) => who === 'user' ? END.exec(text)?.[1] : undefined;
+
+/** The finished requests whose end a shown message tells, by the place of the first message that tells it. `endOf`: the id
+ * of the request whose end a message tells. */
+export function toldEnds<Request extends { id: string }>(messages: Message[], finished: Request[], endOf = rightsEnd) {
   const left = new Map(finished.map((request) => [request.id, request]));
-  const ends = new Map<number, RightsRequest>();
-  messages.forEach(({ who, text }, index) => {
-    const id = who === 'user' ? END.exec(text)?.[1] : undefined;
+  const ends = new Map<number, Request>();
+  messages.forEach((message, index) => {
+    const id = endOf(message);
     const request = id === undefined ? undefined : left.get(id);
     if (request && left.delete(request.id)) ends.set(index, request);
   });
@@ -29,7 +32,7 @@ export function toldEnds(messages: Message[], finished: RightsRequest[]) {
 }
 
 /** The requests whose card stands in this conversation. Without an id a room has one conversation. */
-export const requestsOf = (requests: RightsRequest[], conversation: string | undefined) =>
+export const requestsOf = <Request extends { conversation: string | null }>(requests: Request[], conversation: string | undefined) =>
   requests.filter((request) => !conversation || !request.conversation || request.conversation === conversation);
 
 /** The finished requests the owner was asked about. Their cards stand in the conversation. */
