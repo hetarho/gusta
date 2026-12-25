@@ -3,9 +3,10 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs/promises'
 import path from 'node:path'
-import { promisify } from 'node:util'
+import { isDeepStrictEqual, promisify } from 'node:util'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { openOwner } from './hyper-owner.mjs'
+import { PROMOTE, transactionFile } from './hyper-promote.mjs'
 import { printable } from './hyper-screens.mjs'
 import { getPackageInfo } from './package-info.mjs'
 
@@ -50,7 +51,95 @@ export async function create(context) {
     return next
   }
 
+  // The move that asks now (HYPER-20): a MoveState.
+  let move = { state: 'idle' }, named = { ids: '', conversations: [] }
+  // Set while no turn may start, because a restart would cut it: from the go for a move on (`restarts`), and on the next
+  // server until the start check is over. The lobby and the rooms ask `paused`, and what is sent meanwhile waits.
+  let hold = context.instance === 'prod' && await fs.access(transactionFile(context.env)).then(() => true, () => false) ? { restarts: false } : null
+  // `begins` resolves when no turn may start, for what is under way then.
+  let begin, begins
+  const listen = () => { begins = new Promise(resolve => { begin = resolve }) }
+  listen()
+  if (hold) begin()
+  // Resolves when no move is at work. A new version that fails its start check goes back with another restart, which
+  // would cut the turns that begin before it. A move that is stuck holds nothing longer than two start checks.
+  async function moveOver() {
+    const mine = hold
+    const { sleep = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) } = context.deps ?? {}
+    for (let left = 2 * PROMOTE.startCheckMs; left > 0; left -= PROMOTE.pollMs) {
+      try { await fs.access(transactionFile(context.env)) } catch { break }
+      await sleep(PROMOTE.pollMs)
+    }
+    // The go for a move can have come meanwhile, with a hold of its own.
+    if (hold && hold === mine) {
+      hold = null
+      listen()
+    }
+  }
+  // In one step with the last look at the open answers, so that no turn begins between it and the restart.
+  function letRestart() {
+    if (hold?.restarts) return
+    hold = { restarts: true }
+    begin()
+    // Only a move that stopped without a restart gets here.
+    moveOver().then(async () => {
+      if (hold) return
+      tellMove({ state: 'idle' })
+      const { rooms, lobby } = context.services ?? {}
+      await Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()])
+    }).catch(error => process.emitWarning(`What waited for a restart is not delivered yet: ${error.code ?? error.name}`))
+  }
+  function tellMove(next) {
+    if (!isDeepStrictEqual(move, next)) context.journal.append('system', 'move', next)
+    return move = next
+  }
+  // The server that an earlier move ended could not say so.
+  if (context.instance === 'prod') {
+    const told = context.journal.since(0, ['system']).findLast(({ kind }) => kind === 'move')
+    if (told && told.data.state !== 'idle') context.journal.append('system', 'move', move)
+  }
+
+  // [{ project: { id, name }, conversation: id }] of the conversations that answer a message. `project` is null for the lobby.
+  function openAnswers() {
+    const { lobby, rooms } = context.services ?? {}
+    return [...(lobby?.answering() ?? []).map(conversation => ({ project: null, conversation })), ...rooms?.answering() ?? []]
+  }
+  // Read again only when others answer: the watcher asks every second.
+  async function withTitles(open) {
+    const ids = JSON.stringify(open)
+    if (ids !== named.ids || named.conversations.some(({ conversation }) => !conversation.title)) {
+      named = { ids, conversations: await Promise.all(open.map(async ({ project, conversation: id }) => {
+        const list = await context.services.conversations?.list(project ? `room:${project.id}` : 'lobby', { limit: Infinity }).catch(() => null)
+        return { project, conversation: { id, title: list?.conversations.find(entry => entry.id === id)?.title ?? '' } }
+      })) }
+    }
+    return named.conversations
+  }
+
   return {
+    // What the clients are told of a move, and the owner's word that it cuts what is open.
+    move: () => move,
+    moveNow() {
+      if (move.state === 'idle') throw Object.assign(new Error('No move waits.'), { statusCode: 409, data: move })
+      letRestart()
+      return tellMove({ ...move, state: 'starting' })
+    },
+    moveOver,
+    paused: () => Boolean(hold),
+    pausing: () => begins,
+    // Whether a move has to wait. `asking`: what its watcher says of it, { from, to, undo }. Without it nobody is told.
+    // `rooms` says that the answer counts the rooms too: an earlier version asked the lobby alone.
+    async answering(asking) {
+      const open = openAnswers()
+      if (!asking) return { answering: open.length > 0, rooms: true }
+      const conversations = await withTitles(open)
+      const { from = null, to = null, undo = false } = asking
+      // Looked at again: a turn can have begun and the owner can have pressed meanwhile. A go is not taken back.
+      const answering = !hold?.restarts && openAnswers().length > 0
+      if (!answering) letRestart()
+      tellMove({ state: answering ? 'waiting' : 'starting', from, to, undo, conversations })
+      return { answering, rooms: true }
+    },
     async theme() {
       // `read` gives only values that passed validateTheme, else null.
       const lines = Object.entries((await read()).theme ?? {}).map(([name, value]) => `  --${name}: ${value};\n`)
@@ -84,10 +173,12 @@ export function routes(context, service) {
     { method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: async () => ({ type: 'text/css; charset=utf-8', body: await service.theme() }) },
     { ...CONTRACT.routes.ownerScreens, handler: () => service.screens() },
     { ...CONTRACT.routes.additions, handler: () => service.additions() },
+    { ...CONTRACT.routes.move, handler: () => service.move() },
+    { ...CONTRACT.routes.startMove, handler: () => service.moveNow() },
     {
       method: 'POST', path: CONTRACT.localRoutes.owner, local: true,
       handler: async ({ body }) => {
-        if (body?.answering === true) return { answering: context.services?.lobby?.answering() === true }
+        if (body?.answering === true) return service.answering(body.move)
         if (body?.changed === true) await service.changed()
         if (body?.check === true) return service.status(body.version === true)
         if (typeof body?.returned === 'string') service.returned(body.returned)

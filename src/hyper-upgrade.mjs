@@ -50,7 +50,7 @@ const STATES = ['idle', 'running', 'waiting', 'moving', 'done', 'failed']
 function publicState(record) {
   if (!STATES.includes(record?.state)) return { state: 'idle', from: null, to: null, step: null }
   const { state, from = null, to = null, step = null } = record
-  // `waits: 'answer'`: the move starts when the lobby's answer ends (HYPER-20). It means nothing in another state.
+  // `waits: 'answer'`: the move starts when the open answers end (HYPER-20). It means nothing in another state.
   const extra = ['reason', 'report', 'address', ...(state === 'moving' ? ['waits'] : [])].filter(key => record[key] !== undefined).map(key => [key, record[key]])
   return { state, from, to, step, ...Object.fromEntries(extra) }
 }

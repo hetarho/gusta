@@ -172,12 +172,12 @@ it('keeps a pending removal visible and restores it after refusal', async () => 
   await app.click('Remove Claude work');
   await app.answer('Remove');
   const row = app.host.querySelector('li')!;
-  expect(row.classList.contains('opacity-50')).toBe(true);
+  expect(row.classList.contains('text-muted')).toBe(true);
   const pending = app.dialog()!.querySelector<HTMLButtonElement>('[aria-busy="true"]')!;
   expect(pending.disabled).toBe(true);
   expect(pending.textContent).toContain('In progress');
   await act(async () => reject(new HttpError(409, { error: 'Account is in use.' })));
-  expect(row.classList.contains('opacity-50')).toBe(false);
+  expect(row.classList.contains('text-muted')).toBe(false);
   expect(app.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Account is in use.');
 });
 

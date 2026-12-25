@@ -173,6 +173,11 @@ export type State = {
   upgradeRefusal: string | null;
   /** The version whose upgrade notice the owner closed on this device. */
   upgradeClosed: string;
+  move: MoveState | null;
+  /** The press to move now is under way. */
+  moveStarting: boolean;
+  /** Why the last press to move now was not taken. '' when the server gave no reason. */
+  moveRefusal: string | null;
 };
 /** `latest` is null when the server does not know it. */
 export type Version = { running: string; latest: string | null };
@@ -238,6 +243,27 @@ export function readUpgrade(data: unknown): UpgradeState | undefined {
 }
 
 export const upgrading = (upgrade: UpgradeState | null) => upgrade?.state === 'running' || upgrade?.state === 'moving';
+
+const moveStates = ['idle', 'waiting', 'starting'] as const;
+/** A move that restarts prod (HYPER-20). `project` is null for the lobby, an empty `title` is not known yet. */
+export type MoveState = {
+  state: typeof moveStates[number]; to: string;
+  conversations: { project: string | null; title: string }[];
+};
+
+const readAnswering = ({ project, conversation }: Record<string, unknown>) => ({
+  project: project ? textOf((project as { name?: unknown }).name) : null,
+  title: textOf((conversation as { title?: unknown } | null | undefined)?.title),
+});
+
+export function readMove(data: unknown): MoveState | undefined {
+  const { state, to } = (data ?? {}) as Record<string, unknown>;
+  const known = moveStates.find((entry) => entry === state);
+  return known ? {
+    state: known, to: textOf(to),
+    conversations: readList(data, 'conversations', readAnswering) ?? [],
+  } : undefined;
+}
 
 type NoticeEvent = Extract<HyperEvent, { kind: 'notice' }>;
 type NoticeItem = Notice | NoticeEvent;
@@ -374,6 +400,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     ownerScreens: [], additions: null, additionsError: false,
     memory: null, memoryError: null, dev: false, version: null,
     upgrade: null, upgradeStarting: false, upgradeRefusal: null, upgradeClosed: readUpgradeClosed(),
+    move: null, moveStarting: false, moveRefusal: null,
   };
   const listeners = new Set<() => void>();
   const results = new Map<string, number>();
@@ -456,7 +483,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let tooLarge: State['attachments'] | undefined;
   // The reload was asked for. The page shows on until the new one comes, when it can hand over what is typed.
   let leaving = false;
-  let upgradeRefresh: { generation: number; pending: boolean } | undefined;
   let lastRequest = 0;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let touchedAt = -Infinity;
@@ -666,7 +692,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
-      upgrade: null, upgradeStarting: false, upgradeRefusal: null,
+      upgrade: null, upgradeStarting: false, upgradeRefusal: null, move: null, moveStarting: false, moveRefusal: null,
       theme: serverTheme, themePending: false, themeError: null });
   }
 
@@ -698,6 +724,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     // The transport's event type does not name this kind of the contract.
     if ((event.kind as string) === 'upgrade') onUpgrade(event.data);
+    if ((event.kind as string) === 'move') onMove((event as { data?: unknown }).data);
     if (event.kind === 'conversations') onConversation(event.stream, event.data);
     if (event.kind === 'frame' && event.data) {
       if (single) takeFrame(event.stream, event, true);
@@ -930,6 +957,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void loadVersion();
           void loadBuild();
           void loadUpgrade();
+          void loadMove();
           if (state.view?.id) void loadRights(state.view.id);
           for (const id of new Set([...kitWatched, ...Object.keys(state.kits)])) void loadKit(id);
           if (state.view && !state.view.screen) loadModel(shownKey(state, state.view.stream));
@@ -999,6 +1027,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       void loadTheme();
       void loadVersion();
       void loadUpgrade();
+      void loadMove();
       // An install or update that works now: its room says what changed when it ends.
       for (const room of rooms) if (heldKit(room)) void loadKit(room.id);
     } catch (error) {
@@ -2915,35 +2944,42 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (ended) void loadVersion();
   }
 
-  // Events that arrive during a read, replayed ones too, share one more read: the last word is the server's.
-  async function loadUpgrade() {
-    if (state.phase !== 'home' || state.external) return;
-    if (upgradeRefresh?.generation === generation) {
-      upgradeRefresh.pending = true;
-      return;
-    }
-    const refresh = { generation, pending: false };
-    upgradeRefresh = refresh;
-    try {
-      do {
-        refresh.pending = false;
-        const upgrade = readUpgrade(await transport.get(routes.upgrade.path));
-        if (refresh.generation !== generation) return;
-        if (refresh.pending || !upgrade) continue;
-        // An upgrade that runs now, however it was started, shows its result even for a closed version.
-        // Only a read says so: a replayed event can be of an upgrade long over.
-        if (upgrading(upgrade) && state.upgradeClosed) closeUpgrade('');
-        setUpgrade(upgrade);
-      } while (refresh.pending && refresh.generation === generation);
-    } catch (error) {
-      // A lost connection keeps the last state: the server restarts during a move.
-      if (refresh.generation !== generation || !(error instanceof HttpError)) return;
-      if (error.status === 401) unpair();
-      else if (error.status === 404) setUpgrade(null);
-    } finally {
-      if (upgradeRefresh === refresh) upgradeRefresh = undefined;
-    }
+  // Reads a record that system events change. Events that arrive during a read, replayed ones too, share one more
+  // read: the last word is the server's. `none`: the server has no such route.
+  function followed<T>(path: string, read: (data: unknown) => T | undefined, take: (record: T) => void, none: () => void) {
+    let running: { generation: number; pending: boolean } | undefined;
+    return async () => {
+      if (state.phase !== 'home' || state.external) return;
+      if (running?.generation === generation) {
+        running.pending = true;
+        return;
+      }
+      const refresh = { generation, pending: false };
+      running = refresh;
+      try {
+        do {
+          refresh.pending = false;
+          const record = read(await transport.get(path));
+          if (refresh.generation !== generation) return;
+          if (!refresh.pending && record) take(record);
+        } while (refresh.pending && refresh.generation === generation);
+      } catch (error) {
+        // A lost connection keeps the last state: the server restarts during a move.
+        if (refresh.generation !== generation || !(error instanceof HttpError)) return;
+        if (error.status === 401) unpair();
+        else if (error.status === 404) none();
+      } finally {
+        if (running === refresh) running = undefined;
+      }
+    };
   }
+
+  const loadUpgrade = followed(routes.upgrade.path, readUpgrade, (upgrade) => {
+    // An upgrade that runs now, however it was started, shows its result even for a closed version.
+    // Only a read says so: a replayed event can be of an upgrade long over.
+    if (upgrading(upgrade) && state.upgradeClosed) closeUpgrade('');
+    setUpgrade(upgrade);
+  }, () => setUpgrade(null));
 
   function onUpgrade(data: unknown) {
     const upgrade = readUpgrade(data);
@@ -2965,6 +3001,32 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (upgrade) setUpgrade(upgrade);
     }
     void loadUpgrade();
+  }
+
+  function setMove(move: MoveState | null) {
+    set({ move, ...(move?.state === 'waiting' ? {} : { moveRefusal: null }) });
+  }
+
+  const loadMove = followed(routes.move.path, readMove, setMove, () => setMove(null));
+
+  function onMove(data: unknown) {
+    const move = readMove(data);
+    if (!move || state.external) return;
+    setMove(move);
+    void loadMove();
+  }
+
+  async function moveNow() {
+    if (state.phase !== 'home' || state.external || state.moveStarting) return;
+    const current = generation;
+    set({ moveStarting: true, moveRefusal: null });
+    const answer = await ask(() => transport.post(routes.startMove.path, {}));
+    if (current !== generation) return;
+    set({ moveStarting: false, moveRefusal: answer.ok ? null : answer.refusal });
+    const move = answer.ok ? readMove(answer.data) : undefined;
+    if (move) setMove(move);
+    // A refusal can mean that no move waits any more.
+    void loadMove();
   }
 
   // No line for a server without the route, or one that cannot answer.
@@ -3074,7 +3136,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
     changeKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
-    startUpgrade, closeUpgrade, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
+    startUpgrade, closeUpgrade, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
     newLobbyConversation: () => newConversation(lobbyStream),

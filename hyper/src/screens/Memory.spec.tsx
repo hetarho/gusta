@@ -84,12 +84,12 @@ it('dims the entry and keeps it until deletion is confirmed or refused', async (
   await view.click('Delete');
   await view.answer('Delete');
   const row = group('Memory').querySelector('li')!;
-  expect(row.classList.contains('opacity-50')).toBe(true);
+  expect(row.classList.contains('text-muted')).toBe(true);
   expect(titles('Memory')).toEqual(['Server name']);
   const pending = view.dialog()!.querySelector<HTMLButtonElement>('[aria-busy="true"]')!;
   expect(pending.disabled).toBe(true);
   expect(pending.textContent).toContain('In progress');
   await act(async () => reject(new HttpError(500, { error: 'Entry is locked.' })));
-  expect(row.classList.contains('opacity-50')).toBe(false);
+  expect(row.classList.contains('text-muted')).toBe(false);
   expect(view.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Entry is locked.');
 });

@@ -14,7 +14,9 @@ import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provide
 import { readSetup } from '../src/chat-setup.mjs'
 import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
+import { waitingFrame } from '../src/editor-chat.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import { leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { create as createLobby, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
@@ -67,9 +69,9 @@ async function lobby(t, deps = {}) {
       await rm(temporary, { recursive: true, force: true })
     }
   })
-  function start(env = process.env) {
+  function start(env = process.env, others) {
     const conversations = conversationsModule.create({ ...context, env, services: {} })
-    const service = createLobby({ ...context, env, services: { conversations } })
+    const service = createLobby({ ...context, env, services: { conversations, ...others } })
     stops.push(() => stop(service, conversations))
     const mounted = name => {
       const { method, path } = CONTRACT.routes[name]
@@ -257,30 +259,177 @@ test('the lobby is answering from the arrival of a message to its answer', async
   } })
   const { service, post } = start()
   const answer = () => emit({ type: 'answer', text: 'done' })
-  assert.equal(service.answering(), false)
+  assert.deepEqual(service.answering(), [])
   const models = post({ type: 'models' })
   await delay(0)
-  assert.equal(service.answering(), false)
+  assert.deepEqual(service.answering(), [])
   const sent = post({ type: 'send', text: 'hello' })
   await delay(0)
-  assert.equal(service.answering(), true, 'the engine opens')
+  assert.equal(service.answering().length, 1, 'the engine opens')
   open()
   await Promise.all([models, sent])
-  assert.equal(service.answering(), true, 'the engine has the message')
+  assert.equal(service.answering().length, 1, 'the engine has the message')
   await delay(30)
-  assert.equal(service.answering(), true, 'the turn runs')
+  assert.equal(service.answering().length, 1, 'the turn runs')
   answer()
-  assert.equal(service.answering(), false)
+  assert.deepEqual(service.answering(), [])
   // A message the engine drops starts no turn.
   takes = false
   await post({ type: 'send', text: 'dropped' })
   await delay(0)
-  assert.equal(service.answering(), false)
+  assert.deepEqual(service.answering(), [])
   takes = true
   assert.equal(await service.administer('Approved rights request'), true)
-  assert.equal(service.answering(), true)
+  assert.equal(service.answering().length, 1)
   answer()
-  assert.equal(service.answering(), false)
+  assert.deepEqual(service.answering(), [])
+})
+
+test('what waits in the lobby when the server stops is the next turn of its conversation after the restart, as the owner\'s own', async t => {
+  const turns = []
+  const { frames, start } = await lobby(t, { editorChat: async ({ emit, conversation }) => {
+    let works = false, waiting = []
+    const begin = entries => { works = true; turns.push([conversation, entries.map(({ text, images }) => [text, images.length])]); emit({ type: 'start', text: 'x', speaker: 'claude' }) }
+    emit({ type: 'ready', conversation })
+    return { dispose() {}, waits: () => undefined, park: () => waiting.splice(0),
+      async receive({ type, text }) {
+        if (type !== 'send') return
+        const entry = { id: `w-${text}`, text, images: text === 'look' ? [{ mediaType: 'image/png', bytes: Buffer.from('photo') }] : [] }
+        if (!works) return begin([entry])
+        waiting.push(entry)
+        emit(waitingFrame(entry))
+      },
+      async carry({ entries }) {
+        for (const { id } of entries) emit({ type: 'waiting', id, delivered: true })
+        begin(entries)
+      } }
+  } })
+  const first = start(), file = waitingFile(process.env, 'lobby')
+  for (const text of ['one', 'look', 'and this']) await first.post({ type: 'send', text })
+  const id = first.conversations.last('lobby')
+  await stop(first.service, first.conversations)
+  const from = frames.length, next = start()
+  assert.deepEqual(frames.slice(from).filter(({ data }) => data.type === 'waiting').map(({ data, conversation }) => [conversation, data.id, data.text]),
+    [[id, 'w-look', 'look\n[Image 1]'], [id, 'w-and this', 'and this']])
+  assert.deepEqual(await next.waiting(id, 'w-look'), { text: 'look', photos: [{ mediaType: 'image/png', data: Buffer.from('photo').toString('base64') }] })
+  assert.equal(turns.length, 1)
+  await next.service.deliverKept()
+  assert.deepEqual(turns.slice(1), [[id, [['look', 1], ['and this', 0]]]])
+  assert.ok(next.turn(), 'it is the owner\'s turn')
+  assert.deepEqual(next.service.answering(), [id])
+  await assert.rejects(readFile(file), { code: 'ENOENT' })
+})
+
+test('before a restart the lobby starts no turn, opens no engine and keeps what is sent for the next server', async t => {
+  const { opened, editorChat: open } = fakeEngine(), carried = [], owner = { on: true, paused: () => owner.on }
+  const editorChat = async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => { carried.push(entries.map(({ text }) => text)) } })
+  const { frames, start } = await lobby(t, { editorChat })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: 'one', key: 7 })
+  await first.post({ type: 'send', text: 'two' })
+  assert.equal(await first.service.administer('work'), false)
+  assert.equal(opened.length, 0)
+  const shown = frames.filter(({ data }) => data.type === 'waiting')
+  assert.deepEqual(shown.map(({ data: { id, ...rest } }) => rest), [{ type: 'waiting', text: 'one', key: 7 }, { type: 'waiting', text: 'two' }])
+  assert.deepEqual(first.service.answering(), [], 'what waits holds no move')
+  const id = first.conversations.last('lobby')
+  await stop(first.service, first.conversations)
+
+  // Taken back on the next server, while its start check still runs.
+  const next = start(process.env, { owner })
+  await next.post({ type: 'withdraw', id: shown[0].data.id, conversation: id })
+  assert.deepEqual(frames.at(-1).data, { type: 'waiting', id: shown[0].data.id, withdrawn: true })
+  assert.equal(opened.length, 0)
+  await assert.rejects(next.waiting(id, shown[0].data.id), { statusCode: 404 })
+  // Any other way to open the engine leaves the rest with the same check.
+  await next.post({ type: 'models', conversation: id })
+  assert.equal(opened.length, 1)
+  assert.deepEqual([opened[0].paused(), carried], [true, [['two']]])
+  owner.on = false
+  assert.equal(opened[0].paused(), false)
+  await stop(next.service, next.conversations)
+})
+
+test('the lobby keeps a message with photos that meets the start of a move while its engine opens, and hands it to that engine', async t => {
+  const { opened, editorChat: open } = fakeEngine(), carried = []
+  let finish, begin
+  const begins = new Promise(resolve => { begin = resolve }), owner = { on: false, paused: () => owner.on, pausing: () => begins }
+  const { frames, start } = await lobby(t, { editorChat: async options => {
+    await new Promise(resolve => { finish = resolve })
+    return { ...await open(options), carry: async ({ entries = [], images = [] } = {}) => { carried.push([entries.map(({ text, images }) => [text, images.length]), images.length]) } }
+  } })
+  const { service, post, waiting, conversations } = start(process.env, { owner })
+  const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('a photo')])
+  const photo = { type: 'attach', mediaType: 'image/png', data: bytes.toString('base64') }
+  const first = post({ ...photo, index: 0 })
+  for (let n = 0; !finish; n++) { assert.ok(n < 200); await delay(5) }
+  owner.on = true
+  begin()
+  await first
+  await post({ type: 'send', text: 'look', images: 1 })
+  const { data: { id, images } } = frames.findLast(({ data }) => data.type === 'waiting')
+  assert.deepEqual([images, opened.length, service.answering()], [1, 0, []])
+  assert.deepEqual((await waiting(conversations.last('lobby'), id)).photos, [{ mediaType: 'image/png', data: photo.data }])
+  // The photo of a message that is still to come goes along.
+  await post({ ...photo, index: 0 })
+  finish()
+  for (let n = 0; !carried.length; n++) { assert.ok(n < 200); await delay(5) }
+  assert.deepEqual(carried, [[[['look', 1]], 1]])
+})
+
+test('the lobby shows what an earlier version left as cut, gives it to no engine and lets the owner take it back beside one', async t => {
+  const { opened, editorChat: open } = fakeEngine(), carried = [], owner = { on: true, paused: () => owner.on }
+  const { frames, start } = await lobby(t, { editorChat: async options => ({ ...await open(options), carry: async given => { carried.push(given) } }) })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: 'one' })
+  const conversation = first.conversations.last('lobby')
+  await stop(first.service, first.conversations)
+  leaveAsCut({ env: process.env })
+  owner.on = false
+  const next = start(process.env, { owner }), { id } = frames.findLast(({ data }) => data.type === 'waiting').data
+  assert.match(frames.findLast(({ data }) => data.type === 'notice').data.text, /not sent by themselves/)
+  await next.service.deliverKept()
+  assert.equal(opened.length, 0)
+  await next.post({ type: 'models', conversation })
+  assert.deepEqual([opened.length, carried], [1, []])
+  assert.equal((await next.waiting(conversation, id)).text, 'one')
+  await next.post({ type: 'withdraw', id, conversation })
+  assert.deepEqual(frames.at(-1).data, { type: 'waiting', id, withdrawn: true })
+  await assert.rejects(readFile(waitingFile(process.env, 'lobby')), { code: 'ENOENT' })
+})
+
+test('an engine that opens leaves what an earlier version left in the client\'s waiting list', { skip: !process.features.typescript }, async t => {
+  const { reduceConversation } = await import('../hyper/src/chat/reduce.ts')
+  const { opened, editorChat: open } = fakeEngine(), carried = [], owner = { on: true, paused: () => owner.on }
+  const { frames, start } = await lobby(t, { editorChat: async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => {
+    carried.push(entries.map(({ text }) => text))
+    for (const { id } of entries) options.emit({ type: 'waiting', id, delivered: true })
+  } }) })
+  const first = start(process.env, { owner })
+  const data = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('a photo')]).toString('base64')
+  await first.post({ type: 'attach', index: 0, mediaType: 'image/png', data })
+  await first.post({ type: 'send', text: 'one', images: 1 })
+  const conversation = first.conversations.last('lobby')
+  await stop(first.service, first.conversations)
+  leaveAsCut({ env: process.env })
+  const next = start(process.env, { owner })
+  // This one is kept for the engine, which takes it as it opens.
+  await next.post({ type: 'send', text: 'two', conversation })
+  owner.on = false
+  const shown = () => frames.filter(frame => frame.kind === 'frame' && frame.conversation === conversation)
+    .reduce((state, { data }) => reduceConversation(state, data), { messages: [], active: false, partial: '' })
+  const waiting = () => (shown().waiting ?? []).map(({ text }) => text)
+  await next.post({ type: 'models', conversation })
+  assert.deepEqual([opened.length, carried], [1, [['two']]])
+  assert.deepEqual(waiting(), ['one\n[Image 1]'])
+  assert.ok(shown().messages.filter(({ text }) => /not sent by themselves/.test(text)).length <= 1)
+  opened[0].emit({ type: 'ready', waiting: true, conversation })
+  assert.deepEqual(waiting(), ['one\n[Image 1]'])
+  const [{ id }] = shown().waiting
+  assert.deepEqual(await next.waiting(conversation, id), { text: 'one', photos: [{ mediaType: 'image/png', data }] })
+  await next.post({ type: 'withdraw', id, conversation })
+  assert.deepEqual(waiting(), [])
+  await assert.rejects(readFile(waitingFile(process.env, 'lobby')), { code: 'ENOENT' })
 })
 
 test('a turn that starts with waiting messages is the owner\'s own', async t => {
@@ -388,9 +537,9 @@ test('while one conversation answers a new one starts, and each keeps its frames
   assert.ok(turns[0].id < turns[1].id)
 
   engine.answer(second, { approval: { id: 'p1', action: 'work' } })
-  assert.deepEqual([service.turn(first), service.turn(second), service.answering()], [turns[0], null, true])
+  assert.deepEqual([service.turn(first), service.turn(second), service.answering()], [turns[0], null, [first]])
   await post({ type: 'interrupt', conversation: first })
-  assert.deepEqual([service.answering(), engine.disposals()], [false, 0])
+  assert.deepEqual([service.answering(), engine.disposals()], [[], 0])
   const seen = id => frames.filter(({ kind, conversation, data }) => kind === 'frame' && conversation === id && !['ready', 'history'].includes(data.type))
     .map(({ data: { type, text, approval } }) => [type, text, approval?.id])
   assert.deepEqual(seen(first), [['start', 'one', undefined], ['waiting', 'later', undefined], ['answer', 'stopped', undefined]])
@@ -412,7 +561,7 @@ test('closing a tab ends no session and no turn, and a message opens the tab aga
   await conversations.setOpen('lobby', first, false)
   assert.deepEqual(await tabs(), [second])
   assert.ok(service.turn(first))
-  assert.deepEqual([service.answering(), engine.disposals()], [true, 0])
+  assert.deepEqual([service.answering().length, engine.disposals()], [1, 0])
   await post({ type: 'send', text: 'more', conversation: first })
   assert.deepEqual([await tabs(), conversations.last('lobby')], [[second, first], first])
   assert.equal(engine.opened.length, 1, 'the same session')
@@ -591,7 +740,7 @@ test('a restart shows every open turn as cut in its own conversation and saves i
   // The turn that read two messages without writing keeps them apart.
   const parts = [{ messages: ['one', 'and this'] }]
   assert.deepEqual(new Map(frames.filter(({ data }) => data.cut).map(({ conversation, data }) => [conversation, data.parts])), new Map([[one, parts], [two, undefined]]))
-  assert.equal(second.service.answering(), false)
+  assert.deepEqual(second.service.answering(), [])
   await second.service.dispose()
   const { turns, frames: later } = await second.conversations.read('lobby', one)
   const at = journal.since(0, ['lobby']).find(({ conversation, data }) => conversation === one && data.type === 'start').at
@@ -1000,7 +1149,7 @@ test('the lobby\'s model choice opens no engine, reaches every device and holds 
   const turn = opened[0].modelChoice()
   await service.chooseModel({ tool: 'claude', model: 'sonnet' })
   assert.deepEqual([await turn, await opened[0].modelChoice()], [{ claude: 'opus' }, { claude: 'sonnet' }])
-  assert.equal(service.answering(), true)
+  assert.equal(service.answering().length, 1)
   engine.answer()
   await startOver()
   assert.equal((await service.model()).model, 'sonnet')

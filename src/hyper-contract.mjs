@@ -51,6 +51,21 @@ import { fileURLToPath } from 'node:url'
  * nothing and gets the same answer. A refusal carries `reason` and `files`: 424 for `failed`, else 409. `not-held` and
  * `working` are refused before anything starts and leave the KitChange as it was.
  *
+ * @typedef {object} MoveState a move that restarts prod, an upgrade as well as a move back (HYPER-20): `GET /api/move`, and
+ *   a `move` event on the `system` stream when it changes
+ * @property {string} state one of CONTRACT.moveStates. `idle`, without another field: none. `waiting`: it starts when
+ *   `conversations` have answered. `starting`: nothing holds it any more, and the server restarts within seconds. No turn
+ *   starts from then on: what is sent waits, and is delivered after the restart. After the restart it is `idle`, also when a
+ *   move stopped without one.
+ * @property {string | null} from the version prod runs
+ * @property {string | null} to
+ * @property {boolean} undo it goes back
+ * @property {{project: {id: string, name: string} | null, conversation: {id: string | null, title: string}}[]} conversations
+ *   the ones that answer a message now. `project` is null for the lobby. An empty `title` is not known yet.
+ *
+ * `POST /api/move` takes no body: a waiting move starts now and cuts the answers of `conversations`. It answers the MoveState,
+ * or 409 with it when none waits. An external session reaches neither route and gets no event (HYPER-32).
+ *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
  * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null}[]>} list
@@ -73,6 +88,11 @@ import { fileURLToPath } from 'node:url'
  *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
  * @property {Promise<void>} cutShown the turns the last stop cut have their ends. The lobby has it too. The server waits for
  *   it before it creates the next service.
+ * @property {() => {project: {id: string, name: string}, conversation: string}[]} answering the conversations that answer a
+ *   message or are about to. A run is not one. The lobby's gives ids alone.
+ * @property {() => Promise<void>} deliverKept starts the turns of the messages that waited when the server stopped. The lobby
+ *   has it too. The server calls it once no move is at work. Until then `paused()` of the owner service is true, and no
+ *   turn starts in the lobby or a room.
  * @property {() => Promise<void>} resume reads every project's GUSTA and opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close
@@ -118,7 +138,8 @@ import { fileURLToPath } from 'node:url'
  *
  * @typedef {{text: string, photos: {mediaType: string, data: string}[]}} WaitingMessage
  *   `GET …/conversations/:conversation/waiting/:waiting`: a message that waits in the open engine, as its writer sent it, by the
- *   `id` of its `waiting` frame. `data` is base64. 404 when it does not wait there. No journal and no file holds the photos.
+ *   `id` of its `waiting` frame. `data` is base64. 404 when it does not wait there. No journal holds the photos, and
+ *   a file only from a move or a stop of the server until the message is delivered or withdrawn (src/hyper-waiting.mjs).
  *
  * `POST …/conversations/:conversation` takes `{open: boolean}` and answers the ConversationRecord.
  * `POST …/conversation` begins a new conversation, or goes to the open empty one, and answers its ConversationRecord.

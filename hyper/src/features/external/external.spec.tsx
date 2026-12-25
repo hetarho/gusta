@@ -248,11 +248,11 @@ it('keeps a session dimmed until its end is refused', async () => {
   view.del.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
   await view.click('End');
   const row = view.section().querySelector('li')!;
-  expect(row.style.opacity).toBe('0.5');
+  expect(row.classList.contains('text-muted')).toBe(true);
   const pending = row.querySelector<HTMLButtonElement>('[aria-busy="true"]')!;
   expect(pending.disabled).toBe(true);
   expect(pending.textContent).toContain('In progress');
   await act(async () => reject(new HttpError(409, { error: 'Still active.' })));
   expect(view.section().querySelector('[role="alert"]')!.textContent).toBe('Still active.');
-  expect(row.style.opacity).toBe('');
+  expect(row.classList.contains('text-muted')).toBe(false);
 });

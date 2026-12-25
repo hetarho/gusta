@@ -439,7 +439,12 @@ export async function createHyperServer({ env = process.env, root, settings, ins
       pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['hyper-preview-port']) }, localToken } : { instance, serverId: identity }),
       startedAt: new Date(clock()).toISOString(),
     }, fs, t)
-    context.services.rooms?.resume?.().catch(error => log(`The rooms with a working run did not open: ${error?.name} ${error?.code ?? ''}\n`))
+    const { rooms, lobby, owner } = context.services
+    const told = what => error => log(`${what}: ${error?.name} ${error?.code ?? ''}\n`)
+    rooms?.resume?.().catch(told('The rooms with a working run did not open'))
+    // They start turns, which a move that still can go back would cut (HYPER-20).
+    Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()]))
+      .catch(told('What waited over the restart is not delivered yet'))
     return { context, control, close }
   } catch (error) {
     await close()

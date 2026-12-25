@@ -10,12 +10,19 @@ import { languageFile, translator } from './ui-language.mjs'
 // What a session finds in its environment: the id of its conversation. It names a place and gives no right.
 export const CONVERSATION_ENV = PROJECT_ENV.conversation
 
+// The translator for a start that cannot wait for a read.
+export function translatorNow() {
+  let language
+  try { language = readFileSync(languageFile(), 'utf8').trim() } catch { /* English. */ }
+  return translator(language)
+}
+
 // The turns that no frame ended, in the streams that `belongs` picks. Each conversation of a stream can have one. An
 // event of an earlier version names none, and its `conversation` stays undefined here.
 // `messages`: the owner's message with the passed ones its session had read. `request`: those joined, or null for a local
 // command. `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined.
-function openTurns(journal, belongs) {
+export function openTurns(journal, belongs) {
   const open = new Map()
   for (const { stream, kind, at, data, conversation } of journal.since(0)) {
     if (kind !== 'frame' || !belongs(stream)) continue
@@ -53,9 +60,7 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
   const turns = openTurns(journal, belongs)
   const streams = new Set(turns.map(({ stream }) => stream))
   if (!turns.length) return { streams, shown: Promise.resolve(), saved: Promise.resolve() }
-  let language
-  try { language = readFileSync(languageFile(), 'utf8').trim() } catch { /* English. */ }
-  const text = translator(language)('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
+  const text = translatorNow()('This turn was cut because the server restarted. Send a message to go on.', '서버가 재시작되어 이 턴이 끊겼습니다. 이어 가려면 메시지를 보내세요.')
   const warned = done => done.catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))
   const shown = [], saved = []
   for (const turn of turns) {
