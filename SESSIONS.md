@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lookmenu | srv2304254 | autopilot | 2026-12-24T22:39Z | 2026-12-25T00:59Z | T360 | gusta-session-start-lookmenu-5f74bff1 | 5a2db0208988 | b59350b3d664b55f12383a7b |
+| lookmenu | srv2304254 | autopilot | 2026-12-24T22:39Z | 2026-12-25T01:16Z | - | gusta-session-start-lookmenu-5f74bff1 | 7155e7c75495 | b59350b3d664b55f12383a7b |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -423,8 +423,10 @@ gusta-kind: sessions
 | T358 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 6de23d0c9b19 | 2026-12-25T00:37Z |
 | T359 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 4072d459c98b | 2026-12-25T00:39Z |
 | T346 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 683f03b41d85 | 2026-12-25T00:50Z |
+| T360 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 7155e7c75495 | 2026-12-25T01:16Z |
 
 ## log
+- 261225 T360 done
 - 261225 gusta-update-ssot HYPER start (T360: GUSTA of a workspace)
 - 261225 T346 done
 - 261225 T359 done
@@ -444,4 +446,3 @@ gusta-kind: sessions
 - 261224 T340 done
 - 261224 T339 done
 - 261224 T350 done
-- 261224 T338 done
