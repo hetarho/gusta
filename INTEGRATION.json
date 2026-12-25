@@ -766,18 +766,101 @@
       "host": "srv2304254",
       "pid": 2145463
     },
-    "phase": "checking",
-    "signal": "2026-12-25T07:02:21.212Z",
+    "phase": "failed",
+    "signal": "2026-12-25T07:06:56.412Z",
     "cohort": [],
     "candidate": "9fcfe4908f6cc12ef783a53e258cfc147db2de84",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": true,
+        "stale": false,
+        "ms": 272510,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "a7dd4a13fbb3be67fac0c2a72051465bbc801c70",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "9fcfe4908f6cc12ef783a53e258cfc147db2de84",
+        "tree": "1d12464dc336e792bcc2305a5258adbc704cc277",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-16997ba7-915d-4d65-9f02-c08c88a9d0a7.log",
+        "tail": [
+          "",
+          "test at test/workspace-owner.test.mjs:1:1",
+          "✖ test/workspace-owner.test.mjs",
+          "  'Promise resolution is still pending but the event loop has already resolved'",
+          "",
+          "test at test/workspace.test.mjs:1:1",
+          "✖ test/workspace.test.mjs",
+          "  'Promise resolution is still pending but the event loop has already resolved'"
+        ],
+        "failedTests": [],
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": true,
+          "escalated": true
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "9fcfe4908f6cc12ef783a53e258cfc147db2de84",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": true,
+            "stale": false,
+            "ms": 272510,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "a7dd4a13fbb3be67fac0c2a72051465bbc801c70",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "9fcfe4908f6cc12ef783a53e258cfc147db2de84",
+            "tree": "1d12464dc336e792bcc2305a5258adbc704cc277",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-16997ba7-915d-4d65-9f02-c08c88a9d0a7.log",
+            "tail": [
+              "",
+              "test at test/workspace-owner.test.mjs:1:1",
+              "✖ test/workspace-owner.test.mjs",
+              "  'Promise resolution is still pending but the event loop has already resolved'",
+              "",
+              "test at test/workspace.test.mjs:1:1",
+              "✖ test/workspace.test.mjs",
+              "  'Promise resolution is still pending but the event loop has already resolved'"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": true,
+              "escalated": true
+            }
+          }
+        ],
+        "at": "2026-12-25T07:06:56.412Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-9dddeaa8-bf60-43e0-b3b3-d37ccab603b3",
     "branch": "integration/9dddeaa8-bf60-43e0-b3b3-d37ccab603b3",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
