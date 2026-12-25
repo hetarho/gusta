@@ -461,6 +461,7 @@ gusta-kind: sessions
 - 261225 decided HYPER-42 T407: T407: 결정함 시트를 고른 종류로 여는 일과 방 화면 연결에 필요한 파일(hyper/src/App.tsx, RoomMenu.tsx, Inbox.tsx, progress.spec.tsx)이 touches에 없었다 → 같은 태스크에 더해 고쳤다 (alt: 후속 태스크로 분리). 연결이 끊겼거나 dev일 때는 새 대화 버튼처럼 시작과 제안 고르기 버튼을 보이지 않는다 (alt: 흐리게 보이기). 빈 대화가 이미 열려 있으면 새 대화 버튼처럼 그 대화를 쓰고, 입력칸에 있던 글 뒤에 요청을 붙인다
 
 ## log
+- 261225 ideation room-live-hosting converted
 - 261225 sketch room-live-hosting resume stage 4
 - 261225 T407 done
 - 261225 T406 done
@@ -480,4 +481,3 @@ gusta-kind: sessions
 - 261225 T404 done
 - 261225 T402 done
 - 261225 gusta-create-task T402 T403 (HYPER-20 kept as is, two findings of the last T391 review)
-- 261225 gusta-create-task HYPER start (review of T401)
