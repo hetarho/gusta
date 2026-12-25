@@ -48,6 +48,7 @@ gusta-registered: true
 | T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
 | T372 | A failed or unanswered read of a conversation is tried again | HYPER | - | todo |
 | T373 | On entering, the client asks for no event older than what it shows | HYPER | T372 | todo |
+| T374 | Fix review findings of T369 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +62,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T374
 - gusta-implement-task T372
 - gusta-implement-task T370 T371
 - gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
