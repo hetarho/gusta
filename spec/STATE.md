@@ -22,14 +22,14 @@ gusta-registered: true
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
-| chat-tables-photo-wait | open@261225 |
+| chat-tables-photo-wait | ready@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 30 | 30 | - | 0 |
-| HYPER | 27 | 27 | - | 0 |
+| ARCH | 31 | 31 | - | 0 |
+| HYPER | 28 | 28 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -44,6 +44,12 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T368 | Draw an answer's table as a table | ARCH HYPER | - | todo |
+| T369 | A message with photos waits while a turn works | ARCH HYPER | - | todo |
+| T370 | New conversation button in a room's header, no photograph in the lobby's top or an empty conversation | HYPER | - | todo |
+| T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
+| T372 | A failed or unanswered read of a conversation is tried again | HYPER | - | todo |
+| T373 | On entering, the client asks for no event older than what it shows | HYPER | T372 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -57,4 +63,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- no runnable task: plan next with gusta-sketch
+- gusta-implement-task T368
+- gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer

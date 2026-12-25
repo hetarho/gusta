@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r27 | One always-on server commands every project and administers itself from the owner's phone.
+> r28 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -106,7 +106,7 @@ gusta-first: [1, 2, 5]
   - Colours take the site's roles: its base and wall tones for surfaces, its cream for text, its muted cream for secondary text, its gold for the accent, its ink for text on gold and its gold rule for lines. The values are those of that wallpaper in `site/assets/style.css`.
   - The pairing page shows the chosen theme, also on a device that is not paired yet. ← it is on the private network, and the theme's name tells nothing of the owner's work
   - The external page shows walnut whenever no session is active, also when another theme is chosen →=HYPER-31. ← it is public and shows nothing of the server before a session starts
-  - The site's photographs, in the wallpaper of the theme that is shown, dress the pairing page, the external page, the top of the lobby and the empty state of a list or a conversation. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
+  - The site's photographs, in the wallpaper of the theme that is shown, dress the pairing page, the external page and the empty state of a list. The top of the lobby and an empty conversation show none. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
   - The photographs are bundled with the client →=ARCH-17 in sizes made for a phone. A photograph that has not loaded leaves the theme's surface colour.
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
   - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
@@ -203,7 +203,7 @@ gusta-first: [1, 2, 5]
   - On a signed-out account the sign-in action is the emphasized control of its row.
   - The accounts view →~HYPER-10 and every other place that shows an account's sign-in state use the same mark.
 - HYPER-27 [o] The owner starts a new conversation in a room from the room's header, at any time.
-  - The button, its place at the right end of the header, its sizes and what a press does are those of the lobby →=HYPER-24. It is there in each of the room's three views →~HYPER-10, and a press shows the Chat view.
+  - The button, its sizes and what a press does are those of the lobby →=HYPER-24. It stands in the header left of the menu button →~HYPER-43, always in sight. It is there in each of the room's three views →~HYPER-10, and a press shows the Chat view.
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
   - Starting one calls no model →~HYPER-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
@@ -400,9 +400,9 @@ gusta-first: [1, 2, 5]
   - Progress is of one room. No view gathers the progress of every project.
   - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32.
 - HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
-  - The sheet lists project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28, a new conversation →=HYPER-27 and past conversations →=HYPER-40, in this order.
+  - The sheet lists project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
-  - The header keeps no button of its own for what the sheet lists. The button at the end of the tab line →~HYPER-40 and the Yammy button above the input box →~HYPER-28 stay.
+  - The header has one more button, for a new conversation →=HYPER-27. It keeps no button of its own for what the sheet lists. The button at the end of the tab line →~HYPER-40 and the Yammy button above the input box →~HYPER-28 stay.
   - An action that cannot run now is shown dimmed with its reason, as on its own button.
   - An external session's sheet lists only what its allow-list names →=HYPER-32.
   - The lobby has no menu button. Its Settings holds what belongs to every project →=HYPER-44.
@@ -445,6 +445,15 @@ gusta-first: [1, 2, 5]
   - Home shows a held room with a mark that names install or update →~HYPER-10. Its other state is kept.
   - An external session sees the card without its button and sends nothing →=HYPER-32.
   - The lobby is never held. ← it administers the server and works in no project
+- HYPER-47 [o] A device shows the running server's own client, and a conversation opens on its newest messages.
+  - A client whose build differs from the running server's reloads itself when it learns the server's version, at most once per server version. ← a reload that changes nothing must not repeat
+    - The text being typed and its photos are there after the reload.
+    - An external session's client does the same.
+  - The browser never stores the client's first page. Files named after their content stay cached for good.
+  - Entering a conversation of the lobby or of a room shows its newest turns first. Earlier turns are read when the owner scrolls back, and the reading place is kept when they join.
+  - On entering, the client asks the server for no event older than the turns it shows. ← a long history must not be fetched from its first message
+  - A read of the conversation that fails, or that has no answer within the limit, is tried again by itself, without waiting for a new event. While it fails the conversation says that it may be behind, and what was shown stays.
+  - None of this calls a model →~HYPER-4.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -468,6 +477,8 @@ gusta-first: [1, 2, 5]
 - external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device closes the marked conversations and starts a new one ⇒ mark ends
 - orchestrator choice: owner(line under the title) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
+- entering a conversation: owner(opens | reloads) → newest turns(read fails | no answer ⇒ tried again, says it may be behind) → scrolls back ⇒ earlier turns join above
+- client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
 - progress: owner(room → Progress) → waiting for the owner | running now | tasks | landing | reports → row(question ⇒ its conversation | report ⇒ whole report)
 - room menu: owner(menu button) → sheet(project settings | inbox | Yammy | new conversation | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
@@ -491,6 +502,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r28 261225 HYPER-15✎ HYPER-27✎ HYPER-43✎ HYPER-47+ Photographs at the top of the lobby and in an empty conversation → none there. A room's new conversation inside the menu sheet → a button in the header. Added: a client of another build reloads itself, the first page is never stored, a conversation opens on its newest turns and a failed read is tried again.
 - r27 261225 HYPER-46✎ The conversation's folder checked once per session → before every turn and approved proposal. A waiting message began the next turn unchecked → checked first, and kept with the reason when refused.
 - r26 261225 HYPER-46✎ GUSTA checked in the project's folder only → in the folder of the conversation too, where a landed workspace follows the land branch and another one refuses the message.
 - r25 261224 HYPER-44✎ A new workspace took only committed settings → the saved ones. Values for every project read from the second user's own file → from the server. The external host name and the preview base as fields → turned off only. A yes for the coordination record: unstated → needed.
