@@ -25,7 +25,7 @@ const REFUSED = [
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
   'openLobbyConversation', 'openRoomConversation', 'chooseTheme',
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting',
-  'roomInbox', 'confirmInboxEntry',
+  'roomInbox', 'confirmInboxEntry', 'roomKit', 'changeRoomKit',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
@@ -134,6 +134,9 @@ const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-ret
 test('each allowed answer is reduced to the scope', () => {
   const room = id => ({ id, name: id, state: 'idle', status: '' })
   assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), root: '/secret' }, room('b')], GRANT), [room('a')])
+  // The state of the project's GUSTA and nothing else of it (HYPER-46).
+  const kit = { state: 'older', installed: '1.0.0', server: '1.1.0' }
+  assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), kit: { ...kit, root: '/secret' } }, { ...room('a'), kit: null }], GRANT), [{ ...room('a'), kit }, { ...room('a'), kit: null }])
   const preview = project => ({ id: 'p', project, kind: 'branch', name: 'n', url: 'u', openedAt: 'T', lastSeenAt: 'T' })
   assert.deepEqual(filterAnswer('previews', [{ ...preview('a'), port: 5000 }, preview('b')], GRANT), [preview('a')])
   const rights = { requests: [{ ...request('a', 'waiting'), ...secret }, request('a', 'done'), request('b', 'waiting')], always: ['other'], external: true }
@@ -159,7 +162,7 @@ const KINDS = {
   rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
-  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null,
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null,
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },
   theme: { stream: 'system', data: { theme: 'ebony', root: '/secret' }, shown: { theme: 'ebony' } },
 }

@@ -12,6 +12,7 @@ import * as lobbyModule from '../src/hyper-lobby.mjs'
 import { create, routes } from '../src/hyper-notices.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { resetLabel } from '../src/provider-limits.mjs'
+import { CURRENT_KIT, lockKit } from './helpers/kit.mjs'
 
 test('journal frames and service events produce notices without spawning', async () => {
   const events = [], listeners = new Set()
@@ -317,6 +318,7 @@ function composed(t, { editorChat, resetsAt } = {}) {
   const root = path.join(base, 'app'), bin = path.join(base, 'bin')
   for (const dir of [bin, path.join(root, 'spec'), path.join(root, '.claude/skills/gusta')]) mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
+  lockKit(root)
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
   execFileSync('git', ['init', '-q', root])
   writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
@@ -373,7 +375,7 @@ test('a usage limit on every allowed tool shows its reset time in the room', { t
   const { text, failure } = await turn.answer('room:a', () => turn.rooms.send('a', 'limited'))
   assert.equal(text, `claude could not finish. Usage limit until ${until}.`)
   assert.deepEqual(failure, { kind: 'usage-limit', tool: 'claude', account: 'default', resetAt })
-  assert.deepEqual(await turn.rooms.list(), [{ id: 'a', name: 'app', state: 'idle', status: text }])
+  assert.deepEqual(await turn.rooms.list(), [{ id: 'a', name: 'app', state: 'idle', status: text, kit: CURRENT_KIT }])
   assert.deepEqual((await turn.notices.list()).map(({ data }) => [data.kind, data.summary]), [['stopped', text]])
 })
 

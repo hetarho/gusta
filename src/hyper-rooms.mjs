@@ -4,22 +4,24 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
+import { heldReason, isHeld, readKit, unfitOutside, unfitReason } from './hyper-kit.mjs'
 import { closedToProjects, projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { findWorkspace, openWorkspace } from './hyper-workspaces.mjs'
-import { installSkills } from './installer.mjs'
+import { findWorkspace, followLand, openWorkspace } from './hyper-workspaces.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
+import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
 import { activeLimits, limitsRuntime, limitTimes, readLimits } from './provider-limits.mjs'
-import { AGENT_TOOLS, PROVIDERS } from './providers.mjs'
+import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -28,6 +30,9 @@ const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopR
 const MESSAGE_FRAMES = ['attach', 'send']
 // What puts something into the conversation.
 const COMMAND_FRAMES = [...MESSAGE_FRAMES, 'decision']
+// What a held room without an open engine still does: it opens one for a run that works, and answers no setting sheet.
+const RUN_FRAMES = ['runStatus', 'stopRun', 'dismissRun']
+const SHEET_FRAMES = ['setup', 'saveSetup', 'models']
 // The most urgent first (HYPER-10). `locked`: a run works.
 const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
@@ -98,15 +103,26 @@ export function create(context) {
   const { env, journal, deps, clock = Date.now } = context
   const { conversations } = context.services
   const openChat = deps.editorChat ?? editorChat
-  const install = deps.installSkills ?? installSkills
   const fs = deps.fs ?? nodeFs
-  const workspaces = { findWorkspace, openWorkspace, ...deps.workspaces }
+  const workspaces = { findWorkspace, followLand, openWorkspace, ...deps.workspaces }
   // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
   // Project id → the conversations with something waiting outside their engine. It outlasts the engines and the room.
   // The key is the conversation the caller named, or null. The value is the one it stands in, null while the room has none.
   const flags = { rights: new Map() }
+  // Project id → the state of its GUSTA as read last (HYPER-46), null while it is not known. It outlasts the room too.
+  const kits = new Map()
+  // The version whose code runs. The file on disk can be another one after an update that waits for a restart.
+  const serverVersion = Promise.resolve().then(deps.getPackageInfo ?? getPackageInfo).then(({ version }) => version)
+  serverVersion.catch(() => { /* Each read of a project's GUSTA fails with it. */ })
+  // Project id → the number of the read it came from, so that a slow earlier one does not replace it.
+  const kitRead = new Map()
+  let kitReads = 0
+  // Project id → its latest read while that is on its way.
+  const kitReading = new Map()
+  // The projects whose GUSTA is being installed or updated. Until that has ended their state stays as it was.
+  const kitChanging = new Set()
   let disposed = false
   const frames = openFrames()
   const swept = closeCut()
@@ -143,7 +159,7 @@ export function create(context) {
     const shown = new Map(journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => [data.id, data]))
     for (const id of new Set(cut.map(({ id }) => id))) {
       const last = shown.get(id)
-      if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '' })
+      if (last && last.state !== 'idle') journal.append('lobby', 'rooms', { ...last, state: 'idle', status: '', kit: null })
     }
     return Promise.all([
       // A server that was killed stopped no unit. Stopping one ends its coordinator only: detached project work goes on.
@@ -214,7 +230,7 @@ export function create(context) {
     // native session is the context of the conversation.
     // `ready`: what an engine said it can do, for the frames of a new conversation.
     // `unknown`: run of an unknown conversation → the conversation its question was put in.
-    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), installing: Promise.resolve() }
+    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve() }
     rooms.set(id, room)
     settle(room)
     return room
@@ -243,8 +259,12 @@ export function create(context) {
   }
 
   // The conversation an id from outside names, or the one used last. A room without one gets one.
-  const target = (room, asked) => inOrder(room, async () => room.talks.get(asked) ??
-    talkOf(room, await conversations.resolve(room.place, asked) ?? (await conversations.create(room.place)).id))
+  // `admit(talk)` belongs to the same step: what comes later sees the conversation as it leaves it.
+  const target = (room, asked, admit) => inOrder(room, async () => {
+    const talk = room.talks.get(asked) ?? talkOf(room, await conversations.resolve(room.place, asked) ?? (await conversations.create(room.place)).id)
+    await admit?.(talk)
+    return talk
+  })
 
   const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
 
@@ -275,7 +295,62 @@ export function create(context) {
     const { id, name } = room.project, { state, status } = roomView(id)
     if (state === room.state) return
     room.state = state
-    journal.append('lobby', 'rooms', { id, name, state, status })
+    journal.append('lobby', 'rooms', { id, name, state, status, kit: kits.get(id) ?? null })
+  }
+
+  // Reads the state of a project's GUSTA and tells every client when it changed. A read that fails leaves what was known:
+  // what is wrong shows when the room opens.
+  function refreshKit(project) {
+    const reading = readKitOf(project).finally(() => { if (kitReading.get(project.id) === reading) kitReading.delete(project.id) })
+    kitReading.set(project.id, reading)
+    return reading
+  }
+
+  async function readKitOf({ id, name, root }) {
+    if (!kits.has(id)) kits.set(id, null)
+    const read = ++kitReads
+    try {
+      const kit = await readKit({ root, users: await access(), server: await serverVersion })
+      // The project was removed meanwhile, or a later read was faster, or the files are being changed.
+      if (disposed || !kits.has(id) || kitRead.get(id) > read || kitChanging.has(id)) return kits.get(id) ?? null
+      const changed = !isDeepStrictEqual(kits.get(id), kit)
+      kitRead.set(id, read)
+      kits.set(id, kit)
+      if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit })
+    } catch { /* As above. */ }
+    return kits.get(id) ?? null
+  }
+
+  // The state that counts for what comes in now. While a room is held it is read again, because the owner can have updated
+  // the project elsewhere. `keeps`: a known state that does not hold it is enough, unless the room was just opened.
+  function kitNow({ project }, keeps) {
+    const known = kits.get(project.id)
+    return kitReading.get(project.id) ?? (keeps && known && !isHeld(known) ? known : refreshKit(project))
+  }
+
+  const refuseHeld = async (room, talk, kit) => { throw refuse(409, heldReason(translator(await readUiLanguage()), kit), view(room, talk)) }
+
+  // A held room takes no message, from whoever it comes (HYPER-46). A turn can have changed the project's folder, so each
+  // new one needs another read. `goes`: the message goes on with what an open engine began.
+  async function checkKit(room, talk, goes = false) {
+    const kit = await kitNow(room, Boolean(talk.session) && (goes || talk.turn))
+    if (isHeld(kit)) await refuseHeld(room, talk, kit)
+  }
+
+  // Whether a run of the conversation is stored. It works on without an engine.
+  const hasRun = async (room, talk) => Boolean(await (await (deps.openConversation ?? openConversation)(room.project.root)).runs(talk.id))
+
+  // Whether a frame starts something. The stop of a run is a proposal too: what works can always be stopped and cancelled.
+  const starts = (talk, frame) => MESSAGE_FRAMES.includes(frame.type) || frame.type === 'decision' && frame.approve === true && talk.approval?.action !== 'stop'
+
+  // Whether a held room answers a frame that starts nothing without an engine, because it would only open one. A stored
+  // run gets its engine, so that it is watched and stopped.
+  async function restsHeld(room, talk, { type }) {
+    if (talk.session) return false
+    const kit = await kitNow(room, true)
+    if (!isHeld(kit)) return false
+    if (SHEET_FRAMES.includes(type)) await refuseHeld(room, talk, kit)
+    return !(RUN_FRAMES.includes(type) && await hasRun(room, talk))
   }
 
   // Every engine reports the questions of all work runs of the project. Each stands once, in the conversation that
@@ -348,7 +423,7 @@ export function create(context) {
         break
       case 'answer':
         talk.turn = false
-        talk.approval = Boolean(frame.approval)
+        talk.approval = frame.approval || false
         talk.seen = false
         // Now, before the engine starts its next turn with what waits.
         carryWaiting(room, talk, session)
@@ -421,8 +496,8 @@ export function create(context) {
     return false
   }
 
-  // What the engine works on or keeps for itself: a turn, a run, a message on its way or an open proposal.
-  const inUse = talk => busy(talk) || talk.approval
+  // What the engine works on or keeps for itself: a turn, a run, a message on its way or waiting, or an open proposal.
+  const inUse = talk => busy(talk) || talk.approval || Boolean(talk.session?.waiting.size)
 
   // Whether the conversation goes on in a new engine, with the tool chosen since. Nothing that works is stopped.
   async function leaves(room, talk, session) {
@@ -461,17 +536,42 @@ export function create(context) {
   function carryWaiting(room, talk, session) {
     // During a run and before an open proposal the engine goes on, and what waits stays with it.
     if (!session.waiting.size || talk.locked || talk.approval || session.chosen === ownerModels.chosen(talk.key)) return
+    const text = takeWaiting(room, talk, session)
+    checkKit(room, talk).then(() => arrive(room, talk)).then(next => forward(room, talk, next, { type: 'send', text }))
+      .catch(error => keepRefused(room, talk, text, error))
+  }
+
+  function takeWaiting(room, talk, session) {
     const text = [...session.waiting.values()].join('\n\n')
     for (const id of [...session.waiting.keys()]) forward(room, talk, session, { type: 'withdraw', id })
-    arrive(room, talk).then(next => forward(room, talk, next, { type: 'send', text })).catch(error => {
-      if (!alive(room)) return
-      // The message was taken before, so it stays in the conversation with the reason.
-      const at = new Date(clock()).toISOString()
-      for (const frame of [{ type: 'start', text, speaker: null }, { type: 'answer', text: error.message, error: true, approval: null, canShare: false }]) {
-        journal.append(room.place, 'frame', frame, talk.id)
-      }
-      return saveCutTurn(room.project.root, env, { conversation: talk.id, at, request: text })
-    }).catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
+    return text
+  }
+
+  // The message was taken before, so it stays in the conversation with the reason.
+  async function keepRefused(room, talk, text, error) {
+    if (!alive(room)) return
+    const at = new Date(clock()).toISOString()
+    for (const frame of [{ type: 'start', text, speaker: null }, ...(error.outside ? [{ type: 'notice', text: error.message, private: true }] : []),
+      { type: 'answer', text: error.outside ?? error.message, error: true, approval: null, canShare: false }]) {
+      journal.append(room.place, 'frame', frame, talk.id)
+    }
+    await saveCutTurn(room.project.root, env, { conversation: talk.id, at, request: text })
+      .catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
+  }
+
+  // The engine asks before it starts a turn with what waited. Such a turn is checked like one of a new message (HYPER-46).
+  async function mayDeliver(room, talk, session) {
+    try {
+      await checkKit(room, talk)
+      await fit(room, talk, session, await access())
+    } catch (error) {
+      if (talk.session === session && session.waiting.size) await keepRefused(room, talk, takeWaiting(room, talk, session), error)
+      return false
+    }
+    if (talk.session !== session) return false
+    // The tool can have been chosen meanwhile.
+    carryWaiting(room, talk, session)
+    return session.waiting.size > 0
   }
 
   // The live session for a message that starts something new.
@@ -515,15 +615,28 @@ export function create(context) {
     return fs.promises.stat(folder).then(() => false, error => error.code === 'ENOENT')
   }
 
-  // One at a time: conversations that open together share the project folder.
-  function ensureSkills(room, root, provider, users) {
-    const done = room.installing.then(async () => {
-      if ((await coordinatorSkill(root, provider)).skill) return
-      const options = { targetRoot: root, agents: [PROVIDERS[provider].layout ?? provider] }
-      await (users ? users.invoke('./installer.mjs', 'installSkills', options) : install(options))
-    })
-    room.installing = done.catch(() => {})
-    return done
+  const hasSkill = async ({ folder, provider }) => Boolean((await coordinatorSkill(folder, provider)).skill)
+
+  // Throws unless the folder of the conversation has GUSTA for its tool, and one that is not older than the server's
+  // (HYPER-46). The project's folder can be current while a workspace holds the files of an earlier commit. The server
+  // installs nothing: a workspace gets them from the land branch, or the message returns to its writer.
+  // `outside` of the error is what an external session reads: it names no tool and no command.
+  async function fit(room, talk, session, users) {
+    const { folder, provider } = session, { root } = room.project, shared = folder === root
+    // The state of the project's folder was read just before.
+    const look = async () => {
+      const kit = shared ? null : await readKit({ root: folder, users, server: await serverVersion }).catch(() => null)
+      return { kit, fits: !isHeld(kit) && await hasSkill(session) }
+    }
+    let now = await look()
+    // A run in the workspace keeps the files it began with.
+    if (!now.fits && !shared && !await hasRun(room, talk)) {
+      const moved = await (users ? users.invoke('./hyper-workspaces.mjs', 'followLand', root, talk.id) : workspaces.followLand(root, talk.id)).catch(() => false)
+      if (moved) now = await look()
+    }
+    if (now.fits) return
+    const t = translator(await readUiLanguage())
+    throw Object.assign(new Error(unfitReason(t, { kit: now.kit, provider, shared })), { outside: unfitOutside(t) })
   }
 
   async function start(room, talk, session, works) {
@@ -535,7 +648,15 @@ export function create(context) {
     session.provider = provider
     // With another choice since, the devices already know the tool of the next turn.
     if (talk.session === session && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
-    await ensureSkills(room, session.folder, provider, users)
+    if (works) {
+      try { await fit(room, talk, session, users) } catch (error) {
+        // As without a commit: the conversation stays as it was.
+        session.refused = true
+        throw error
+      }
+      session.fits = true
+    }
+    session.bare = !await hasSkill(session)
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
@@ -552,7 +673,7 @@ export function create(context) {
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
       // The room places the questions of work runs (HYPER-39).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model', 'runs'],
-      modelChoice: () => ownerModels.turn(talk.key), emit: frame => onFrame(room, talk, session, frame),
+      modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
@@ -564,9 +685,18 @@ export function create(context) {
     else settle(room, talk)
   }
 
+  const refused = (room, talk, error) => Object.assign(refuse(409, error.message, view(room, talk)), { outside: error.outside })
+
+  // Looks at the folder of an open engine before something new starts in it.
+  async function refit(room, talk, session) {
+    try { await fit(room, talk, session, await access()) } catch (error) { throw refused(room, talk, error) }
+  }
+
   // Resolves to the conversation's live session. Callers that arrive during the start share it.
   // `works`: a message is there. An engine that stands in the wrong place for it is opened again in the right one.
-  // `follows`: the message is the first part of a new one, so an engine of another tool than the chosen one ends too.
+  // So is one that opened before GUSTA was there: it would work without the entry skill.
+  // `follows`: the message is the first part of a new one, so an engine of another tool than the chosen one ends too, and
+  // the folder is looked at again. The turn before can have changed it.
   async function open(room, talk, works = false, follows = false) {
     for (;;) {
       const opened = !talk.session
@@ -584,11 +714,20 @@ export function create(context) {
         })
       }
       const { session } = talk
-      try { await session.ready } catch (error) { throw refuse(409, error.message, view(room, talk)) }
-      if (works && !opened && (!talk.turn && await misplaced(room, talk, session) || follows && await leaves(room, talk, session))) {
-        // Another message can have opened it again meanwhile.
-        if (talk.session === session) drop(talk)
-        continue
+      try { await session.ready } catch (error) { throw refused(room, talk, error) }
+      if (works && !opened) {
+        let ends = !talk.turn && await misplaced(room, talk, session) || follows && await leaves(room, talk, session)
+        // Without `fits` it opened without a message, so nobody has looked yet. A turn that works takes the message as it is.
+        if (!ends && (!session.fits || follows && !talk.turn)) {
+          await refit(room, talk, session)
+          if (session.bare) ends = !inUse(talk)
+          else session.fits = true
+        }
+        if (ends) {
+          // Another message can have opened it again meanwhile.
+          if (talk.session === session) drop(talk)
+          continue
+        }
       }
       if (talk.session !== session) throw refuse(409, 'The room was closed.', view(room, talk))
       return session
@@ -630,6 +769,17 @@ export function create(context) {
     else rights?.remark(room.project.id, talk.id)
   }
 
+  // Whether a turn or a run works in any conversation of the room, with or without an engine.
+  async function worksIn(room) {
+    const talks = [...room.talks.values()]
+    if (talks.some(busy)) return true
+    const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
+    const store = await (deps.openConversation ?? openConversation)(room.project.root)
+    // A run that ended stays stored until the coordinator has heard of it.
+    for (const { id } of all) if (room.talks.get(id)?.session?.run !== 'ended' && await store.runs(id)) return true
+    return false
+  }
+
   // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
   // something in it works.
   async function endMark(room) {
@@ -649,16 +799,40 @@ export function create(context) {
 
   return {
     async list() {
-      return (await projects()).map(({ id, name }) => ({ id, name, ...roomView(id) }))
+      const all = await projects()
+      // One that was added since the start. Its state follows as an event.
+      for (const project of all) if (!kits.has(project.id)) refreshKit(project)
+      return all.map(({ id, name }) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null }))
+    },
+    async kit(id) { return refreshKit(await projectOf(id)) },
+    // A held room starts nothing, so what does not work now does not begin to before `change` has ended.
+    async changeKit(id, change) {
+      const room = await roomOf(id), refused = reason => Object.assign(new Error(`The GUSTA of the project is not changed: ${reason}`), { refused: reason })
+      const kit = await refreshKit(room.project)
+      if (!isHeld(kit)) throw refused('not-held')
+      kitChanging.add(id)
+      try {
+        if (await worksIn(room)) throw refused('working')
+        return await change(kit)
+      } finally {
+        kitChanging.delete(id)
+        await refreshKit(room.project)
+      }
     },
     state: id => roomView(id).state,
     // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
     async send(id, text, conversation) {
-      const room = await roomOf(id), talk = await target(room, conversation)
-      const free = () => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
+      const room = await roomOf(id), isFree = talk => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
+      let admitted = false
+      const talk = await target(room, conversation, async talk => {
+        if (!isFree(talk)) return
+        await checkKit(room, talk)
+        markFor(room, talk)
+        conversations.used(room.place, talk.id)
+        admitted = true
+      })
+      const free = () => admitted && isFree(talk)
       if (!free()) return { ok: false, ...view(room, talk) }
-      markFor(room, talk)
-      conversations.used(room.place, talk.id)
       const session = await arrive(room, talk)
       // Opening can show a question. A run that still works shows when the engine refuses.
       if (!free()) return { ok: false, ...view(room, talk) }
@@ -668,21 +842,36 @@ export function create(context) {
     async receive(id, body, { external = false } = {}) {
       const { conversation, ...frame } = body ?? {}
       if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
-      const room = await roomOf(id), talk = await target(room, conversation)
-      // A closed conversation is a tab again before its engine opens.
-      const works = MESSAGE_FRAMES.includes(frame.type)
-      const mark = () => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
-      mark()
-      if (works) conversations.used(room.place, talk.id)
+      const room = await roomOf(id), works = MESSAGE_FRAMES.includes(frame.type)
+      const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
       // Images stay in the engine that got the first of them, and so does their message.
       const begins = frame.type === 'send' ? !(frame.images > 0) : frame.type === 'attach' && frame.index === 0
-      const session = await (begins ? arrive(room, talk) : open(room, talk, works))
+      let begun = false
+      const talk = await target(room, conversation, async talk => {
+        begun = starts(talk, frame)
+        if (begun) await checkKit(room, talk, works && !begins)
+        mark(talk)
+        // A closed conversation is a tab again before its engine opens.
+        if (works) conversations.used(room.place, talk.id)
+      })
+      // Not in the step above: the removal of a project waits for that one, and a slow read must not hold it.
+      if (!begun && await restsHeld(room, talk, frame)) return view(room, talk)
+      const ready = async () => {
+        if (begins) return arrive(room, talk)
+        const session = await open(room, talk, works)
+        // An approval starts work in the folder too.
+        if (begun && !works) await refit(room, talk, session)
+        return session
+      }
+      const session = await ready().catch(error => {
+        throw external && error.outside ? refuse(409, error.outside, error.data) : error
+      })
       // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
-      mark()
+      mark(talk)
       // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
       if (frame.type === 'send' && !busy(talk)) {
         const { ok, ...now } = await deliver(room, talk, session, frame)
-        if (!ok) throw refuse(409, 'The room did not take the message.', now)
+        if (!ok) throw refuse(409, now.status || 'The room did not take the message.', now)
         return now
       }
       if (talk.turn && ['interrupt', 'stopRun'].includes(frame.type)) talk.interrupted = true
@@ -772,7 +961,9 @@ export function create(context) {
     // An engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
     // It stores the run while the turn still works. The frames show a run only after the turn.
     async resume() {
-      await Promise.all((await projects()).map(async ({ id, root }) => {
+      const all = await projects()
+      for (const project of all) refreshKit(project)
+      await Promise.all(all.map(async ({ id, root }) => {
         const { conversations: all } = await conversations.list(placeOf(id), { limit: Infinity })
         if (!all.length) return
         const store = await openConversation(root), running = []
@@ -796,6 +987,7 @@ export function create(context) {
       await room?.finding
       endTokens(id)
       ownerModels.forget(id)
+      for (const known of [kits, kitRead]) known.delete(id)
       await context.services.rights?.forget(id)
       // Ending a waiting request looks the still listed project up again.
       rooms.delete(id)

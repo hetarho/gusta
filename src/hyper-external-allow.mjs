@@ -79,7 +79,10 @@ const named = (table, name) => typeof name === 'string' && Object.hasOwn(table, 
 const inScope = (grant, id) => typeof id === 'string' && grant.projects.has(id)
 const pick = (value, fields) => Object.fromEntries(fields.filter(field => value?.[field] !== undefined).map(field => [field, value[field]]))
 
-const room = value => pick(value, ['id', 'name', 'state', 'status'])
+const room = value => ({
+  ...pick(value, ['id', 'name', 'state', 'status']),
+  ...(value?.kit !== undefined && { kit: value.kit && pick(value.kit, ['state', 'installed', 'server']) }),
+})
 const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'openedAt', 'lastSeenAt'])
 // Without the owner's answer, their words and the administrator's result.
 const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', 'at', 'state', 'conversation'])

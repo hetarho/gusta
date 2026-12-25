@@ -26,6 +26,7 @@ import { startWork } from '../src/work-groups.mjs'
 import { runWork } from '../src/work-runner.mjs'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { archiveTask, fixture as loopFixture, git } from './helpers/vibe-fixture.mjs'
+import { lockKit } from './helpers/kit.mjs'
 import { checks, fixture as workFixture, providerStubs } from './helpers/work-fixture.mjs'
 
 const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -48,10 +49,14 @@ function machine(t) {
   mkdirSync(path.join(app, '.claude/skills/gusta'), { recursive: true })
   mkdirSync(path.join(app, 'spec'))
   writeFileSync(path.join(app, '.claude/skills/gusta/SKILL.md'), '')
+  lockKit(app)
   writeFileSync(path.join(app, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
   execFileSync('git', ['init', '-q', app])
   return { base, root }
 }
+
+// The state of the project's GUSTA is read after the start, so a list can come before it.
+const withoutKit = rooms => rooms.map(({ kit, ...room }) => room)
 
 // A Chat engine without a model. It answers each message, and `run` starts a run that outlives it.
 // It keeps the run where the real engine does.
@@ -140,7 +145,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   assert.equal((await first.call('GET', '/api/rooms')).status, 401)
   const cookie = await first.pair()
   const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })
-  assert.deepEqual((await first.call('GET', '/api/rooms')).body, [{ id, name: 'app', state: 'idle', status: '' }])
+  assert.deepEqual(withoutKit((await first.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'idle', status: '' }])
 
   const stream = `room:${id}`
   const { seen, until } = await first.follow(0)
@@ -181,7 +186,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   // The run is shown, and its end is noticed, although nobody has opened the room.
   await resumed.until(frame(stream, 'run'))
   assert.equal(resumed.seen[0].id, last + 1)
-  assert.deepEqual((await second.call('GET', '/api/rooms')).body, [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
+  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
   assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
@@ -219,7 +224,7 @@ setInterval(() => {}, 1000)
   const second = await serve(t, { root, env, deps, cookie })
   const resumed = await second.follow(last)
   await resumed.until(frame(stream, 'run'))
-  assert.deepEqual((await second.call('GET', '/api/rooms')).body, [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
+  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
   working = false
   const { data: { project } } = await resumed.until(notice('done', 'Saved: 0. Held: 0.'))
   assert.deepEqual(project, { id, name: 'app' })
@@ -370,6 +375,7 @@ test('a rejected sign-in is one notice for its account, wherever it is met, unti
   assert.equal(path.dirname(work.temporary), root)
   mkdirSync(path.join(loop.root, '.claude/skills/gusta'), { recursive: true })
   writeFileSync(path.join(loop.root, '.claude/skills/gusta/SKILL.md'), '')
+  lockKit(loop.root)
   writeFileSync(path.join(loop.root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n- orchestrator: claude\n')
   await git(loop.root, 'add', '-A'); await git(loop.root, 'commit', '-q', '-m', 'settings')
   for (const targetRoot of [loop.root, work.root]) await registerProject({ targetRoot, exact: true, mark: false })
@@ -452,7 +458,7 @@ test('a session that works after a rejection ends its notice, so the next reject
   } })
   const codex = async () => buildCatalog({ codex: { installed: true, loggedIn: true, models: [], accounts: [{ label: 'default', loggedIn: true }] } }, ['codex'])
   const readSetup = async () => ({ policy: { tools: ['codex'], switchAt: null }, tools: [{ tool: 'codex', available: true, usage: null }] })
-  const { server, call, pair } = await serve(t, { root: path.dirname(loop.temporary), deps: { editorChat, readSetup, installSkills: async () => {}, agentCatalog: codex, accountSignIn: async () => true } })
+  const { server, call, pair } = await serve(t, { root: path.dirname(loop.temporary), deps: { editorChat, readSetup, agentCatalog: codex, accountSignIn: async () => true } })
   await pair()
   const { services, journal } = server.context
   const signIns = async () => (await services.notices.list()).filter(({ data }) => data.kind === 'sign-in').length

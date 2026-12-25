@@ -7,12 +7,14 @@ import test from 'node:test'
 import { projectId } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import * as kitModule from '../src/hyper-kit.mjs'
 import * as progressModule from '../src/hyper-progress.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import * as workspacesModule from '../src/hyper-workspaces.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
+import { lockKit } from './helpers/kit.mjs'
 
 const SKILL = '.claude/skills/gusta/SKILL.md'
 
@@ -35,6 +37,7 @@ async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
   await write('spec/SETTINGS.md', '# SETTINGS\n\n- orchestrator: claude\n- land: main\n')
   await write('a.txt', 'one\n')
   if (skills) await write(SKILL, '')
+  lockKit(root)
   if (arch) await write('spec/ssot/ARCH.md', arch)
   await git(root, 'init', '-q', '-b', 'main')
   for (const [key, value] of [['user.name', 'T'], ['user.email', 't@example.test']]) await git(root, 'config', key, value)
@@ -42,13 +45,13 @@ async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
     await git(root, 'add', '.')
     await git(root, 'commit', '-qm', 'first')
   }
-  const id = projectId(root), project = { id, name: 'app', root }, engines = [], installed = []
+  const id = projectId(root), project = { id, name: 'app', root }, engines = []
   const journal = createJournal({ dir: path.join(base, 'events') })
   const context = {
     root: base, journal, settings: {}, clock: Date.now, controlUrl: 'http://127.0.0.1:4600', env: { XDG_STATE_HOME: path.join(base, 'state') },
     services: { projects: { list: async () => [project], find: async key => key === id ? project : undefined } },
     deps: {
-      projectAccess: async () => null, installSkills: async options => { installed.push(options.targetRoot) },
+      projectAccess: async () => null,
       editorChat: async options => {
         const engine = { conversation: options.conversation, folder: options.targetRoot, project: options.project, received: [], disposed: false }
         engines.push(engine)
@@ -64,7 +67,7 @@ async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
       }, ...deps,
     },
   }
-  const room = { base, root, id, context, engines, installed, write,
+  const room = { base, root, id, context, engines, write,
     start() {
       room.conversations = context.services.conversations = conversationsModule.create(context)
       room.rooms = roomsModule.create(context)
@@ -185,27 +188,104 @@ test('a conversation with a workspace stays there when it counts as the first of
   assert.equal(await room.send(b), folder)
 })
 
-test('with the two users the project user makes the workspace and installs what is missing there', async t => {
+test('with the two users the project user makes, reads and moves the workspace, and nothing is installed there', async t => {
   const invoked = []
   const users = {
     project: { uid: 4242, home: '/home/project' }, path: async () => '/usr/bin', copy: '/opt/copy',
     admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
     async invoke(module, name, ...args) {
       invoked.push([module, name, ...args])
-      return module === './hyper-workspaces.mjs' ? JSON.parse(JSON.stringify(await workspacesModule[name](...args))) : undefined
+      return JSON.parse(JSON.stringify(await { './hyper-workspaces.mjs': workspacesModule, './hyper-kit.mjs': kitModule }[module][name](...args)))
     },
   }
-  const { root, installed, send, another } = await setup(t, { skills: false, deps: {
-    projectAccess: async () => users, workspaces: { openWorkspace: () => assert.fail('the server makes nothing itself') },
+  const fail = () => assert.fail('the server does nothing itself')
+  const { base, root, write, send, another } = await setup(t, { skills: false, deps: {
+    projectAccess: async () => users, workspaces: { openWorkspace: fail, followLand: fail },
   } })
+  await write(SKILL, '')
   await send()
-  const b = await another(), folder = await send(b)
+  const b = await another(), folder = path.join(base, '.gusta-worktrees')
+  await assert.rejects(send(b), { statusCode: 409, message: /^The workspace of this conversation has no GUSTA for claude\./ })
+  const place = invoked.at(-2).at(-1)
+  assert.ok(place.startsWith(folder))
   assert.deepEqual(invoked, [
-    ['./installer.mjs', 'installSkills', { targetRoot: root, agents: ['claude'] }],
-    ['./hyper-workspaces.mjs', 'openWorkspace', root, b],
-    ['./installer.mjs', 'installSkills', { targetRoot: folder, agents: ['claude'] }],
+    ['./hyper-kit.mjs', 'installedVersion', root], ['./hyper-kit.mjs', 'installedVersion', root],
+    ['./hyper-workspaces.mjs', 'openWorkspace', root, b], ['./hyper-kit.mjs', 'installedVersion', place],
+    ['./hyper-workspaces.mjs', 'followLand', root, b],
   ])
-  assert.deepEqual(installed, [])
+  assert.equal(await git(place, 'status', '--porcelain'), '')
+})
+
+test('a workspace with an older GUSTA follows the land branch when its work has landed, and is refused with the reason when not', async t => {
+  const room = await setup(t)
+  const { root, engines, frames, write, send, another } = room
+  await send()
+  const landed = await another(), folder = await send(landed), own = await another(), other = await send(own)
+  await write('b.txt', 'mine\n', other)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', 'not landed')
+  // Both workspaces hold the files of the time before the project's update.
+  lockKit(folder, '0.0.1')
+  await git(folder, 'commit', '-qam', 'older')
+  const older = await git(folder, 'rev-parse', 'HEAD')
+  await git(other, 'merge', '-q', '--no-edit', older)
+  await git(root, 'merge', '-q', '--ff-only', older)
+  lockKit(root)
+  await git(root, 'commit', '-qam', 'update')
+  await write('note.txt', 'kept\n', folder)
+  await room.restart()
+
+  assert.equal(await send(landed), folder)
+  assert.deepEqual([await git(folder, 'rev-parse', 'HEAD'), await readFile(path.join(folder, 'note.txt'), 'utf8')], [await git(root, 'rev-parse', 'main'), 'kept\n'])
+  const before = [await git(other, 'rev-parse', 'HEAD'), engines.length, frames(own).length]
+  await assert.rejects(send(own), { statusCode: 409, message: /has GUSTA 0\.0\.1, which is older than the server's .* merge that branch/, data: { state: 'idle', status: '' } })
+  assert.deepEqual([await git(other, 'rev-parse', 'HEAD'), engines.length, frames(own).length], before)
+  await git(other, 'merge', '-q', '--no-edit', 'main')
+  assert.equal(await send(own), other)
+})
+
+test('a workspace is checked again before each new turn and approval, also in a session that passed before', async t => {
+  const engines = [], room = await setup(t, { deps: { editorChat: async options => {
+    const engine = { ...options, folder: options.targetRoot, received: [] }
+    engines.push(engine)
+    return { dispose() {}, receive: async frame => {
+      engine.received.push(frame.type === 'send' ? frame.text : frame.type)
+      if (frame.type === 'withdraw') options.emit({ type: 'waiting', id: frame.id, withdrawn: true })
+      if (frame.text === 'later') options.emit({ type: 'waiting', id: 'w', text: frame.text })
+      else if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
+    } }
+  } } })
+  const { id, rooms, frames, another } = room
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const b = await another(), say = text => rooms.receive(id, { type: 'send', text, conversation: b })
+  await say('first')
+  const engine = engines.at(-1), { folder, emit } = engine
+  const old = { statusCode: 409, message: /^The workspace of this conversation has GUSTA 0\.0\.1/ }
+  // The turn switches the branch of its folder to one with an earlier GUSTA. A message into the turn is still passed on.
+  await git(folder, 'checkout', '-q', '-b', 'earlier')
+  lockKit(folder, '0.0.1')
+  await git(folder, 'commit', '-qam', 'older')
+  await say('into the turn')
+  await say('later')
+  emit({ type: 'answer', text: 'done' })
+  assert.equal(await engine.mayDeliver(), false)
+  assert.match(frames(b).at(-1).text, /^GUSTA is not ready in the folder/)
+  assert.match(frames(b).at(-2).text, old.message)
+  await assert.rejects(say('next'), old)
+  emit({ type: 'answer', text: 'plan', approval: { id: 'p', action: 'start' } })
+  const decide = approve => rooms.receive(id, { type: 'decision', id: 'p', approve, conversation: b })
+  await assert.rejects(decide(true), old)
+  await decide(false)
+  assert.deepEqual(engine.received, ['first', 'into the turn', 'later', 'withdraw', 'decision'])
+  // Back on its branch the same session takes messages again.
+  emit({ type: 'answer', text: 'cancelled', approval: null })
+  await git(folder, 'checkout', '-q', '-')
+  await say('next')
+  assert.deepEqual([engine.received.at(-1), engines.length], ['next', 2])
+  // The entry skill of the tool is looked for again too.
+  emit({ type: 'answer', text: 'done' })
+  await rm(path.join(folder, SKILL))
+  await assert.rejects(say('without the skill'), { statusCode: 409, message: /has no GUSTA for claude/ })
 })
 
 test('without a commit a message into a further conversation is refused with the reason, and the first one works', async t => {

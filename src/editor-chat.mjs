@@ -60,13 +60,15 @@ export async function checkChatFolder(requested, cwd) {
 // `model`: the model a turn ran, in its `answer` frame when it is known (HYPER-38).
 // `runs`: the client places the questions of work runs itself (HYPER-39): the `questions` frame has `runs`.
 // `modelChoice()`: see src/embedded-chat.mjs.
+// `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
+// The caller then withdraws them.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
 // `keepId`: see openConversation in src/conversations.mjs.
 // `whole`: nothing is cut (HYPER-25). The `answer` frame has the whole text. The `history` frame has the newest turns
 // whole, and with earlier ones `more: true` and `before`, the cursor for `read()` of the store. A turn that failed or
 // was stopped is saved too: its message has `ended`. A turn that `dispose()` ends is left to the caller: it was cut.
-export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -380,8 +382,16 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     passWaiting()
   }
   // An open proposal refuses every message, so they wait for its decision too.
+  let asking = false
   async function deliver() {
-    if (disposed || active || chat.pending || !waiting.length) return
+    const ready = () => !disposed && !active && !chat.pending && waiting.length > 0
+    if (asking || !ready()) return
+    if (mayDeliver) {
+      // What is sent meanwhile waits behind the others. A command can run, so the state is read again.
+      asking = true
+      try { if (!await mayDeliver()) return } finally { asking = false }
+      if (!ready()) return
+    }
     const delivered = waiting
     waiting = []
     await turn(joined(delivered), { delivered })

@@ -19,7 +19,9 @@ import { projectAccess } from '../src/hyper-users.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
+import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { limitsRuntime, recordLimit } from '../src/provider-limits.mjs'
+import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
 
 // The tools of the fixture's lists can run. agy is on no machine here.
@@ -34,14 +36,14 @@ const plainFolders = {
   findWorkspace: async (root, conversation) => existsSync(plainFolders.at(root, conversation)) ? { folder: plainFolders.at(root, conversation) } : null,
   async openWorkspace(root, conversation) {
     const folder = plainFolders.at(root, conversation)
-    cpSync(path.join(root, '.claude'), path.join(folder, '.claude'), { recursive: true })
+    for (const name of ['.claude', '.agents', '.gusta-lock.json']) if (existsSync(path.join(root, name))) cpSync(path.join(root, name), path.join(folder, name), { recursive: true })
     return { folder, problem: null }
   },
 }
 
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 // The rooms run under this account, as in a declared development run. `projectAccess` replaces that.
-function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine, accountSignIn = async () => false, agentCatalog = async () => assert.fail('no list is read without a choice') } = {}) {
+function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine, accountSignIn = async () => false, agentCatalog = async () => assert.fail('no list is read without a choice') } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
   const services = []
   t.after(async () => {
@@ -55,6 +57,7 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
     mkdirSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
     writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
   }
+  if (kit) lockKit(root, kit)
   const id = projectId(root)
   const journal = createJournal({ dir: path.join(base, 'events') })
   const log = [], received = [], engines = []
@@ -69,7 +72,6 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
     services: { projects: { list: async () => [project], find: async key => [id, 'app'].includes(key) ? project : undefined } },
     deps: {
       projectAccess, sharedSignIns, agentCatalog, accountSignIn, workspaces: plainFolders,
-      installSkills: async options => { log.push(['install', options]) },
       editorChat: engine ?? (async options => {
         log.push(['open', options])
         const engine = { emit: options.emit, disposed: false, conversation: options.conversation }
@@ -108,14 +110,16 @@ function setup(t, { skills = true, onReceive, onOpen, orchestrator = 'claude', p
   const last = () => context.services.conversations.last(`room:${id}`)
   // The record of each conversation, as the routes answer it.
   const records = async () => (await context.services.conversations.list(`room:${id}`)).conversations
-  const states = () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').map(({ data }) => data.state)
-  return { id, root, context, rooms, restart, last, records, log, received, engines, frames, states, emit: frame => engines.at(-1).emit(frame) }
+  const listed = () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'rooms').map(({ data }) => data)
+  // Without the events that tell a change of the project's GUSTA alone.
+  const states = () => listed().filter(({ state, kit }, index, all) => state !== (all[index - 1]?.state ?? 'idle') || kit?.state === all[index - 1]?.kit?.state).map(({ state }) => state)
+  return { id, root, context, rooms, restart, last, records, log, received, engines, frames, listed, states, emit: frame => engines.at(-1).emit(frame) }
 }
 
 test('a posted frame reaches the engine and its frames reach the stream unchanged and in order', async t => {
   const { id, root, context, rooms, log, received, frames, emit } = setup(t)
   const [list, post] = routes(context, rooms)
-  assert.deepEqual(await list.handler({}), [{ id, name: 'app', state: 'idle', status: '' }])
+  assert.deepEqual(await list.handler({}), [{ id, name: 'app', state: 'idle', status: '', kit: null }])
   const image = { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }
   const message = { type: 'send', text: 'hi', images: 1 }
   await post.handler({ params: { id }, body: image })
@@ -125,7 +129,7 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
   emit({ type: 'progress', text: 'one\ntwo\n' })
   emit(answer)
   assert.deepEqual(frames(), [{ type: 'ready', conversation: 'c1' }, { type: 'start', text: 'hi' }, { type: 'progress', text: 'one\ntwo\n' }, answer])
-  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two' }])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two', kit: CURRENT_KIT }])
 
   assert.equal(log.length, 1)
   const { targetRoot, project, provider, access, accepts, env } = log[0][1]
@@ -267,7 +271,7 @@ test('an approval still waits after the questions beside it are answered', async
 test('a waiting rights request needs an answer in every state of the room and gives that state back', async t => {
   const { id, rooms, received, log, states, emit } = setup(t)
   await rooms.flag(id, 'rights', true)
-  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '' }])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '', kit: null }])
   assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'question', status: '' })
   assert.deepEqual([received, log], [[], []])
   // The owner can still write, and seeing the room answers nothing.
@@ -352,9 +356,9 @@ test('a project keeps its tokens over restarts until it is removed, and only dig
 })
 
 test('a room that is closed before its engine opens gets no token', async t => {
-  const { id, rooms, context, log } = setup(t, { skills: false })
+  const { id, context, log } = setup(t)
   let release
-  context.deps.installSkills = () => new Promise(resolve => { release = resolve })
+  context.deps.projectAccess = () => new Promise(resolve => { release = () => resolve(null) })
   const service = create(context)
   t.after(() => service.dispose())
   const pending = service.receive(id, { type: 'models' })
@@ -448,15 +452,208 @@ test('only a turn the owner stopped is marked as stopped', async t => {
   assert.deepEqual(frames().filter(({ type }) => type === 'answer').map(({ stopped }) => stopped), [true, undefined, true, undefined])
 })
 
-test('missing coordinator skills are installed before the engine opens', async t => {
-  const { id, root, rooms, log } = setup(t, { skills: false })
+const MISSING = /^GUSTA is not installed in this project\. Install it first, then send the message again\.$/
+
+test('a room whose project has no GUSTA or an older one starts nothing new and is read as always', async t => {
+  for (const [kit, state, reason] of [[null, 'missing', MISSING], ['0.0.1', 'older', new RegExp(`^This project's GUSTA 0\\.0\\.1 is older than the server's ${SERVER_VERSION}\\. Update it first`)]]) {
+    const { id, root, rooms, received, engines, listed, last } = setup(t, { skills: Boolean(kit), kit })
+    const refused = { statusCode: 409, message: reason, data: { state: 'idle', status: '' } }
+    await rooms.receive(id, { type: 'runStatus' })
+    await rooms.receive(id, { type: 'language', language: 'ko' })
+    for (const type of ['models', 'setup', 'saveSetup']) await assert.rejects(rooms.receive(id, { type }), refused)
+    const { id: fresh } = await rooms.newConversation(id)
+    for (const frame of [{ type: 'send', text: 'hi' }, { type: 'send', text: '/gusta-yammy 2h' }, { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }]) {
+      for (const conversation of [undefined, fresh]) await assert.rejects(rooms.receive(id, { ...frame, conversation }), refused)
+      await assert.rejects(rooms.receive(id, frame, { external: true }), refused)
+    }
+    await assert.rejects(rooms.send(id, 'from the lobby'), refused)
+    assert.deepEqual([received, engines.length, last()], [[], 0, fresh], 'no engine opens')
+    assert.ok(!existsSync(path.join(root, '.gusta-lock.json')) || kit, 'nothing is installed')
+    const now = { state, installed: kit, server: SERVER_VERSION }
+    assert.deepEqual([await rooms.list(), listed()], [[{ id, name: 'app', state: 'idle', status: '', kit: now }], [{ id, name: 'app', state: 'idle', status: '', kit: now }]])
+    // Installed or updated from elsewhere: the next message is taken, and every client hears of it once.
+    mkdirSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
+    writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
+    lockKit(root)
+    assert.equal((await rooms.receive(id, { type: 'send', text: 'hi' })).state, 'working')
+    assert.deepEqual(listed().slice(1).map(({ kit, state }) => [kit.state, state]), [['current', 'idle'], ['current', 'working']])
+  }
+})
+
+test('a held room refuses with the reason also while its conversation shows an older status', async t => {
+  const { id, root, context, rooms, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  emit({ type: 'answer', text: 'it failed', error: true })
+  lockKit(root, '0.0.1')
+  await rooms.kit(id)
+  const [, post] = routes(context, rooms)
+  await assert.rejects(post.handler({ params: { id }, body: { type: 'send', text: 'two' } }), { statusCode: 409, message: /is older than the server's/, data: { state: 'idle', status: 'it failed' } })
+})
+
+test('a held room takes no approval that starts work, and still stops and cancels', async t => {
+  const { id, root, rooms, received, emit } = setup(t)
+  const propose = action => emit({ type: 'answer', text: 'plan', approval: { id: 'p1', action } })
+  const decide = approve => rooms.receive(id, { type: 'decision', id: 'p1', approve })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  propose('start')
+  lockKit(root, '0.0.1')
+  await rooms.kit(id)
+  await assert.rejects(decide(true), { statusCode: 409, message: /is older than the server's/, data: { state: 'question', status: '' } })
+  await assert.rejects(rooms.receive(id, { type: 'decision', id: 'p1', approve: true }, { external: true }), { statusCode: 409 })
+  await decide(false)
+  propose('stop')
+  await decide(true)
+  assert.deepEqual(received.slice(1).map(({ approve }) => approve), [false, true])
+  propose('start')
+  lockKit(root)
+  await decide(true)
+  assert.equal(received.length, 4)
+})
+
+test('a held room opens an engine for a stored run alone, to watch and stop it', async t => {
+  const { id, rooms, context, received, engines, last } = setup(t, { kit: '0.0.1' })
+  const { id: other } = await rooms.newConversation(id)
+  let running = null
+  context.deps.openConversation = async () => ({ runs: async conversation => conversation === running ? { tag: 'x', works: [] } : null })
+  for (const type of ['runStatus', 'stopRun', 'dismissRun', 'interrupt']) assert.deepEqual(await rooms.receive(id, { type }), { state: 'idle', status: '' })
+  assert.equal(engines.length, 0)
+  running = other
+  await rooms.receive(id, { type: 'interrupt' })
+  assert.equal(engines.length, 0)
+  for (const type of ['runStatus', 'stopRun']) await rooms.receive(id, { type })
+  assert.deepEqual([received.map(({ type }) => type), engines.map(({ conversation }) => conversation)], [['runStatus', 'stopRun'], [last()]])
+})
+
+test('an engine that opened without GUSTA opens again for the first message after the install', async t => {
+  const { id, root, rooms, engines } = setup(t, { skills: false, kit: null })
+  // The lock could not be read then, so the room was not held.
+  writeFileSync(path.join(root, '.gusta-lock.json'), '<<<<<<<')
   await rooms.receive(id, { type: 'models' })
-  assert.deepEqual(log.map(([step]) => step), ['install', 'open'])
-  assert.deepEqual(log[0][1], { targetRoot: root, agents: ['claude'] })
-  // Without a coordinator setting, the agents policy names the tool.
-  const other = setup(t, { orchestrator: 'off' })
-  await other.rooms.receive(other.id, { type: 'models' })
-  assert.deepEqual([other.log[0][1].agents, other.log[1][1].provider], [['codex'], 'codex'])
+  rmSync(path.join(root, '.gusta-lock.json'))
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'hi' }), { message: MISSING })
+  mkdirSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
+  writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
+  lockKit(root)
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  assert.deepEqual(engines.map(({ disposed }) => disposed), [true, false])
+})
+
+test('a turn and a run that work go on while the room becomes held', async t => {
+  const { id, root, rooms, received, engines, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  lockKit(root, '0.0.1')
+  assert.equal((await rooms.kit(id)).state, 'older')
+  assert.deepEqual([rooms.state(id), engines[0].disposed], ['working', false])
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, data: { state: 'working', status: '' } })
+  emit({ type: 'answer', text: 'done' })
+  emit({ type: 'run', state: 'working', status: { step: '#1', saved: 0, held: 0 } })
+  assert.equal((await rooms.receive(id, { type: 'stopRun' })).state, 'locked')
+  emit({ type: 'run', state: 'ended', summary: { saved: [], held: [] } })
+  assert.deepEqual([received.map(({ type }) => type), engines[0].disposed, rooms.state(id)], [['send', 'stopRun'], false, 'idle'])
+})
+
+// An engine whose turn is open until `answer` keeps a message waiting, and asks the room before it starts a turn with it.
+function waitingRoom(t) {
+  const room = setup(t, { onReceive: (frame, emit) => {
+    if (frame.type === 'withdraw') emit({ type: 'waiting', id: frame.id, withdrawn: true })
+    if (frame.type === 'send') emit(room.rooms.state(room.id) === 'working' ? { type: 'waiting', id: frame.text, text: frame.text } : { type: 'start', text: frame.text })
+  } })
+  execFileSync('git', ['init', '-q', room.root])
+  return { ...room, say: text => room.rooms.receive(room.id, { type: 'send', text }),
+    asks: () => room.log.at(-1)[1].mayDeliver() }
+}
+
+test('a message that waits while the room becomes held starts no turn and stays in the conversation with the reason', async t => {
+  for (const known of [true, false]) {
+    const { id, root, rooms, received, frames, last, engines, emit, say, asks } = waitingRoom(t)
+    await say('one')
+    await say('later')
+    await say('and this')
+    lockKit(root, '0.0.1')
+    if (known) await rooms.kit(id)
+    emit({ type: 'answer', text: 'done' })
+    assert.equal(await asks(), false)
+    assert.deepEqual(received.map(({ type, id }) => [type, id]), [['send', undefined], ['send', undefined], ['send', undefined], ['withdraw', 'later'], ['withdraw', 'and this']])
+    const [start, answer] = frames().slice(-2)
+    assert.deepEqual([start.type, start.text, answer.type, answer.error], ['start', 'later\n\nand this', 'answer', true])
+    assert.match(answer.text, /GUSTA 0\.0\.1 is older than the server's/)
+    assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later\n\nand this')
+    assert.deepEqual([rooms.state(id), engines.length, engines[0].disposed], ['idle', 1, false])
+  }
+})
+
+test('a message that waits in a room that is not held goes on in its engine', async t => {
+  const { received, frames, emit, say, asks } = waitingRoom(t)
+  await say('one')
+  await say('later')
+  emit({ type: 'answer', text: 'done' })
+  assert.equal(await asks(), true)
+  assert.deepEqual([received.map(({ type }) => type), frames().at(-1).type], [['send', 'send'], 'answer'])
+})
+
+test('a project folder that a turn moved to an older GUSTA takes no next message, although nobody read its state', async t => {
+  const { id, root, rooms, received, listed, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  lockKit(root, '0.0.1')
+  await rooms.receive(id, { type: 'send', text: 'into the turn' })
+  emit({ type: 'answer', text: 'done' })
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /GUSTA 0\.0\.1 is older/ })
+  assert.deepEqual([received.length, listed().at(-1).kit.state], [2, 'older'])
+})
+
+test('a newer project is not held, and one whose lock cannot be read is not either', async t => {
+  const newer = setup(t, { kit: '999.0.0' })
+  assert.equal((await newer.rooms.receive(newer.id, { type: 'send', text: 'hi' })).state, 'working')
+  assert.equal((await newer.rooms.list())[0].kit.state, 'newer')
+  const damaged = setup(t)
+  writeFileSync(path.join(damaged.root, '.gusta-lock.json'), '<<<<<<<')
+  assert.equal((await damaged.rooms.receive(damaged.id, { type: 'send', text: 'hi' })).state, 'working')
+  assert.equal((await damaged.rooms.list())[0].kit, null)
+})
+
+test('a start reads the GUSTA of every project, and one that was added later is read with the list', async t => {
+  const { id, root, context, rooms, restart, engines, listed } = setup(t, { kit: '0.0.1' })
+  const settled = async state => { for (let n = 0; listed().at(-1)?.kit?.state !== state; n++) { assert.ok(n < 200, JSON.stringify(listed())); await new Promise(resolve => setTimeout(resolve, 5)) } }
+  await rooms.resume()
+  await settled('older')
+  await rooms.dispose()
+  lockKit(root)
+  const again = await restart()
+  await again.resume()
+  await settled('current')
+  const added = path.join(context.root, 'late')
+  mkdirSync(added)
+  const list = context.services.projects.list
+  context.services.projects.list = async () => [...await list(), { id: projectId(added), name: 'late', root: added }]
+  assert.deepEqual((await again.list()).map(({ name, kit }) => [name, kit?.state]), [['app', 'current'], ['late', undefined]])
+  await settled('missing')
+  assert.deepEqual([listed().at(-1).id, engines.length], [projectId(added), 0])
+  // Every client asks for the rights requests of a room it opens, an external one too. That reads the state again.
+  context.services.rooms = again
+  const { handler } = rightsModule.routes(context, { list: async () => ({ requests: [] }) }).find(({ method, path }) => method === 'GET' && path === '/api/rooms/:id/rights')
+  await again.receive(id, { type: 'send', text: 'hi' })
+  lockKit(root, '0.0.2')
+  assert.deepEqual(await handler({ params: { id } }), { requests: [] })
+  // The message waits for that read, although an engine is open and the state known before was current.
+  await assert.rejects(again.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /GUSTA 0\.0\.2 is older/ })
+  assert.equal(listed().at(-1).kit.state, 'older')
+})
+
+test('a message for a tool the project has no GUSTA for is refused, and an external session reads no tool of it', async t => {
+  const { id, root, rooms, frames, received, listed, records } = setup(t, { orchestrator: 'off' })
+  const send = external => rooms.receive(id, { type: 'send', text: 'hi' }, { external })
+  const data = { state: 'idle', status: '' }
+  await assert.rejects(send(false), { statusCode: 409, data, message: /^GUSTA is not installed for codex in this project\. .*gusta install --agent codex/ })
+  await assert.rejects(send(true), { statusCode: 409, data, message: /^GUSTA is not ready in the folder of this conversation\. / })
+  // The same with an engine that opened to show something.
+  await rooms.receive(id, { type: 'models' })
+  await assert.rejects(send(false), { statusCode: 409, data, message: /for codex/ })
+  await assert.rejects(send(true), { statusCode: 409, data, message: /^GUSTA is not ready/ })
+  assert.deepEqual([received.map(({ type }) => type), listed().at(-1).kit.state, (await records())[0].state], [['models'], 'current', 'idle'])
+  assert.deepEqual(frames().map(({ type }) => type), ['ready'], 'nothing is written into the conversation')
+  mkdirSync(path.join(root, '.agents/skills/gusta'), { recursive: true })
+  writeFileSync(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
+  assert.equal((await send(false)).state, 'working')
 })
 
 test('a failed start or a failing engine stops the room and the next frame opens it again', async t => {
@@ -552,7 +749,7 @@ function projectUser(t, answers = {}) {
     invoke: async (module, name, ...args) => {
       if (module === './hyper-workspaces.mjs') return plainFolders[name](...args)
       invoked.push([module, name, ...args])
-      return answers[name]
+      return name === 'installedVersion' ? SERVER_VERSION : answers[name]
     },
   }
   return { invoked, options: { projectAccess: async () => users, sharedSignIns: { base: shared } } }
@@ -560,10 +757,10 @@ function projectUser(t, answers = {}) {
 
 test('with the two users a room starts its coordinator as the project user and works in the project through it', { skip: process.platform === 'win32' }, async t => {
   const { invoked, options } = projectUser(t, { runState: { working: false } })
-  const { id, root, rooms, log } = setup(t, { skills: false, ...options })
+  const { id, root, rooms, log } = setup(t, options)
+  assert.equal((await rooms.kit(id)).state, 'current')
   await rooms.receive(id, { type: 'models' })
-  assert.deepEqual(invoked, [['./installer.mjs', 'installSkills', { targetRoot: root, agents: ['claude'] }]])
-  assert.equal(log.length, 1, 'the server installs nothing itself')
+  assert.deepEqual(invoked, [['./hyper-kit.mjs', 'installedVersion', root]])
   const { launcher, env, deps, limitsDirectory } = log[0][1]
   assert.ok(!limitsDirectory.startsWith(root + path.sep))
 
@@ -699,7 +896,7 @@ test('the room shows the most urgent state of all its conversations, closed ones
   a.emit({ type: 'start', text: 'on' })
   assert.equal(rooms.state(id), 'stopped')
   await rooms.receive(id, { type: 'models', conversation: ids[2] })
-  assert.deepEqual((await rooms.list())[0], { id, name: 'app', state: 'locked', status: '#2 · saved 0 · held 0' })
+  assert.deepEqual((await rooms.list())[0], { id, name: 'app', state: 'locked', status: '#2 · saved 0 · held 0', kit: CURRENT_KIT })
   b.emit({ type: 'run', state: 'ended', summary: {} })
   assert.equal(rooms.state(id), 'working')
   b.emit({ type: 'answer', text: 'done' })
@@ -1002,7 +1199,7 @@ test('every room turn a stop cut ends once at the next start in its own conversa
   const again = await restart()
   assert.deepEqual([a, b, idle].map(conversation => frames(conversation)), [[...left[0], CUT], [...left[1], CUT], left[2]])
   assert.deepEqual(states(), ['working', 'idle'], 'an open list reads the room again')
-  assert.deepEqual(await again.list(), [{ id, name: 'app', state: 'idle', status: '' }])
+  assert.deepEqual(await again.list(), [{ id, name: 'app', state: 'idle', status: '', kit: null }])
   await again.resume()
   assert.equal(engines.length, 2, 'no engine opens for it')
   assert.deepEqual(await again.receive(id, { type: 'send', text: 'three', conversation: a }), { state: 'working', status: '' })
@@ -1128,7 +1325,7 @@ test('a room keeps the owner\'s model on the server, for the next turn and over 
   const again = await restart()
   assert.deepEqual([(await again.model(id)).model, (await again.model(id, first)).model], ['opus', null])
   assert.equal(readFileSync(path.join(root, 'spec/SETTINGS.md'), 'utf8'), settings)
-  assert.deepEqual(readdirSync(root).sort(), ['.claude', 'spec'])
+  assert.deepEqual(readdirSync(root).sort(), ['.claude', '.gusta-lock.json', 'spec'])
   await again.close(id)
   assert.equal((await again.model(id)).model, null)
   assert.equal(readFileSync(path.join(context.env.XDG_STATE_HOME, 'gusta/hyper/models.json'), 'utf8'), '{}\n')
@@ -1299,6 +1496,31 @@ for (const usable of [true, false]) {
     assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
   })
 }
+
+test('what still waits is kept with the reason when the project has no GUSTA for the chosen tool, and only a trusted device reads the tool', async t => {
+  const { id, root, context, engines, emit, frames, last, say, choose } = twoTools(t, { onReceive: (frame, emit) => {
+    if (frame.type === 'withdraw') emit({ type: 'waiting', id: frame.id, withdrawn: true })
+    if (frame.type === 'send') emit(frame.text === 'later' ? { type: 'waiting', id: 'w', text: frame.text } : { type: 'start', text: frame.text })
+  } })
+  execFileSync('git', ['init', '-q', root])
+  await say('one')
+  await say('later')
+  await choose('codex')
+  rmSync(path.join(root, '.agents'), { recursive: true })
+  emit({ type: 'answer', text: 'done' })
+  for (let n = 0; frames().filter(({ type }) => type === 'answer').length < 2; n++) {
+    assert.ok(n < 200, JSON.stringify(frames()))
+    await settled()
+  }
+  await settled()
+  assert.equal(engines.length, 1)
+  assert.match(frames().at(-2).text, /gusta install --agent codex/)
+  const grant = { id: 's', projects: new Set([id]), lobby: false }
+  const outside = context.journal.since(0, [`room:${id}`]).map(event => filterEvent(event, grant)).filter(event => event?.kind === 'frame').map(({ data }) => data)
+  assert.doesNotMatch(JSON.stringify(outside), /codex|gusta install/)
+  assert.deepEqual(outside.slice(-2).map(({ type, text }) => [type, text.slice(0, 18)]), [['start', 'later'], ['answer', 'GUSTA is not ready']])
+  assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
+})
 
 test('a chosen tool at its limit or signed out refuses the message with the reason, and no other tool runs', async t => {
   const { id, root, rooms, received, engines, signedIn, frames, emit, say, choose } = twoTools(t)

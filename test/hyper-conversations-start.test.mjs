@@ -15,6 +15,7 @@ import { createHyperServer } from '../src/hyper-server.mjs'
 import { registerProject } from '../src/project-registry.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelState } from './helpers/model-state.mjs'
+import { CURRENT_KIT, lockKit } from './helpers/kit.mjs'
 
 const SETTINGS = {
   'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-',
@@ -42,6 +43,7 @@ async function machine(t) {
     mkdirSync(path.join(folder, '.claude/skills/gusta'), { recursive: true })
     mkdirSync(path.join(folder, 'spec'))
     writeFileSync(path.join(folder, '.claude/skills/gusta/SKILL.md'), '')
+    lockKit(folder)
     writeFileSync(path.join(folder, 'spec/SETTINGS.md'), PROJECT_SETTINGS)
     execFileSync('git', ['init', '-q', folder])
     await registerProject({ targetRoot: folder, exact: true, mark: false })
@@ -191,8 +193,8 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   await until(event => event.stream === `room:${old.web}` && event.id > old.last && event.data?.type === 'run')
   assert.deepEqual(opened, [old.places.web.current.id])
   assert.deepEqual(await get('/api/rooms'), [
-    { id: old.app, name: 'app', state: 'idle', status: '' },
-    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0' },
+    { id: old.app, name: 'app', state: 'idle', status: '', kit: CURRENT_KIT },
+    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT },
   ])
 
   for (const [name, place] of Object.entries(base(old))) {
