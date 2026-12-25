@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-restfin
-> mode:autopilot | host:srv2304254 | from:2026-12-25T12:17:28.548Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T12:17:28.548Z | to:2026-12-25T13:29:24.349Z | push:-
 
 ## done
 - task T391: completed · claude[default]/opus@xhigh (b1ce6f51e12c)
@@ -370,6 +370,10 @@ gusta-kind: report
 - review T394 (unit 5): approved by codex/gpt-6.1-terra@ultra, 1 findings
 - review T395 (unit 6): approved by codex/gpt-6.1-terra@ultra
 - review T396 (unit 7): approved by codex/gpt-6.1-terra@high
+- time: 1h12m — implementation 1h02m/7 (model 1h00m, task checks 3m), gate 0m, CI 0m, host 10m; slowest T401 16m; input 22.4M tokens, cache read 94%
+- task checks: 8 runs, 3m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-restfin-6f6bfba4 at bacca980ae2ac54a7122c3a18603897588e5d239
