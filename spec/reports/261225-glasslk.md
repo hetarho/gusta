@@ -9,6 +9,7 @@ gusta-kind: report
 - planning T444 T445 T446: completed · claude[default]/opus@high (bc9d401e7c26)
 - task T444: completed · claude[default]/opus@medium (ea98d3165a42)
 - task T448: completed · claude[default]/opus@high (b86150c8cf76)
+- task T445: completed · claude[default]/sonnet@high (4c28efd3f917)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -350,6 +351,7 @@ gusta-kind: report
 - 261225 decided HYPER-10 HYPER-27 T446: 헤더에 뷰 네 개와 새 대화 버튼이 함께 들어가지 않는다(360px에서 이름 자리 약 10px, 계산값) → 방 이름은 최소 4.5rem을 지키고 뷰 전환이 그 안에서 옆으로 스크롤된다. 새 대화는 탭 줄이 없는 뷰의 헤더에서 한 번에 열리고 메뉴 항목도 남긴다. 대안: 뷰 전환을 둘째 줄로, 새 대화를 메뉴에만
 - 261225 decided HYPER-15 T446: 새 모습의 범위는? → 대화뿐 아니라 로비·Previews·Progress·Live·시트까지 한 체계. 대안: 대화 뷰만. Live 태스크(T421~T423)는 다른 세션이 옛 모습으로 끝냈으므로 건드리지 않고, Live가 통합 브랜치에 들어와 있으면 T446이 맞춘다
 - 261225 decided HYPER-36 T444: 프로토타입 반영을 태스크 하나(T444)로 묶을까? → 그렇다. 스타일과 마크업이 서로의 클래스를 이름으로 써서 나누면 중간 커밋이 깨진다. 대안: 모듈별 분할. 작업 표시(상태 알약·실행 줄·계획)는 동작 줄이기에서도 돌고, 탭 표시는 T425대로 멈춘다(대안: 모두 멈춤)
+- 261225 decided T445: 답변 오른쪽 24px 여백을 어디서부터 재나 → 메시지 열의 오른쪽 끝(사용자 메시지가 서는 선)에서 24px로 두어 360px 화면의 답변 폭은 320px, 화면 가장자리까지는 32px. 묻는 카드뿐 아니라 메시지 뒤의 실행 요약·설정 제안·권한 읽기 실패 카드도 같은 선에 맞춘다 (alt: 화면 가장자리에서 24px | 묻는 카드만 좁히기)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -397,6 +399,7 @@ gusta-kind: report
 ## checks
 - review T444 (unit 3): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T448
 - review T448 (unit 4): approved by codex/gpt-6.1-terra@ultra
+- review T445 (unit 5): approved by codex/gpt-6.1-terra@high
 
 ## next
 - continue remaining work
