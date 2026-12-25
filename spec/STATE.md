@@ -44,7 +44,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T389 | An unfinished secret is held back across a read of a passed message | ARCH HYPER | - | todo |
+| T389 | An unfinished secret is held back across a read of a passed message | ARCH HYPER | - | doing@261225.chatread |
 | T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | todo |
 
 ## work

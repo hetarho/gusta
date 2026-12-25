@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, stat, writeFile, realpath } from 'node:fs
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { secretsHome, projectKey, secretsFile, parseEnv, storedSecrets, writeKitSecrets, removeKitSecrets, readKitSecrets, findSecretLeaks, redactSecrets, settledText, spendStatus, SECRET_MIN_LENGTH } from '../src/toolkit-secrets.mjs'
+import { secretsHome, projectKey, secretsFile, parseEnv, storedSecrets, writeKitSecrets, removeKitSecrets, readKitSecrets, findSecretLeaks, redactSecrets, secretSpans, settledText, spendStatus, SECRET_MIN_LENGTH } from '../src/toolkit-secrets.mjs'
 import { renderIntake, renderKit } from '../src/toolkit-doc.mjs'
 import { git, machines, fixture } from './helpers/vibe-fixture.mjs'
 
@@ -180,4 +180,15 @@ test('text still being written goes on without a value that began at its end', (
   // Too little to tell from ordinary text, a beginning that went on otherwise, and a whole value, which the check itself finds.
   for (const text of ['', 'It is sample', 'It is sample-value-x', 'It is ' + value]) assert.equal(settledText(text, secrets), text)
   assert.equal(settledText('It is ' + value, []), 'It is ' + value)
+})
+
+test('whole values are found where they are, also in a text without its blanks', () => {
+  const value = 'sample value 0123', secrets = [{ id: 'one', value }], bare = (text) => text.replaceAll(' ', '')
+  assert.deepEqual(secretSpans(`${value}, ${value}`, secrets), [[0, 17], [19, 36]])
+  assert.deepEqual(secretSpans(bare('It is ' + value), secrets), [])
+  assert.deepEqual(secretSpans(bare('It is ' + value), secrets, bare), [[4, 19]])
+  // As many letters count as the beginning as the text with blanks has in it.
+  assert.equal(settledText('Itissampleva', secrets, bare), 'Itis')
+  assert.equal(settledText('Itissamplev', secrets, bare), 'Itis')
+  assert.equal(settledText('Itissample', secrets, bare), 'Itissample')
 })

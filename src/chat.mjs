@@ -50,34 +50,66 @@ export function guardText(text, guard) {
 }
 // A terminal sequence at the end of a text that is still being written. Its rest would else show as text for a moment.
 const openSequence = /[\x1b\x9b](?:[[\]()#;?\d]*|\][^\x07\x1b\x9c\n]*\x1b?)$/u
-// Text that may still go on, as the views show it: '' when it holds a secret, and without one that may have begun at its
-// end. That beginning is looked for in the text as written and as shown, with and without tabs and blanks at the end.
-function unfinishedText(text, guard) {
-  try { guardText(text, guard) } catch { return '' }
-  const shown = guard.settled(spoken(guard.settled(text.replace(openSequence, ''))))
-  const bare = clean(shown).trimEnd()
-  let left = guard.settled(bare).length, end = 0
-  if (left === bare.length) return shown
-  while (left) if (shown[end++] !== '\t') left--
-  return shown.slice(0, end)
+const closed = text => text.replace(openSequence, '')
+const openShown = text => spoken(closed(text))
+// What a secret is looked for in: a text as written and as shown, both without blanks. Blank lines join the texts of a turn,
+// and blanks or tabs can stand between any letters.
+const unspaced = text => closed(text).replace(/\s/gu, '')
+const letters = text => unspaced(openShown(text))
+// Where the texts that a session wrote in a turn hold letters of a secret. `texts` are in the order written and are read as
+// one text, so a secret is found wherever a read message split it. Each count is a pair: letters as written, and as shown.
+// `held`: how many at the end of each text may be of a secret, Infinity for a text with a letter of a whole one. What may
+// have begun where a text ends is held for good, as it was when the text was told with a read.
+// `tail`: how many at the end of them all may be the beginning of a secret.
+// `split`: whether a whole secret goes over the end of a text.
+function findSecrets(texts, guard) {
+  const held = texts.map(text => { try { guardText(text, guard); return [0, 0] } catch { return [Infinity, Infinity] } }), tail = [0, 0]
+  let raw = '', apart = '', split = false
+  const joined = texts.map(text => raw += text)
+  // Each reading: the index of its count, the text up to the end of each one, and what a secret goes through to be found.
+  const readings = [[0, joined.map(unspaced), unspaced], [1, texts.map(text => apart += letters(text)), letters]]
+  // A terminal sequence that a text leaves open takes its end from the next one, or was never one. Both can show a secret.
+  if (texts.slice(0, -1).some(text => openSequence.test(text))) readings.push([1, joined.map(letters), letters])
+  for (const [kind, streams, view] of texts.length ? readings : []) {
+    const found = streams.map(stream => guard.find(stream, view)), { whole, begun } = found.at(-1)
+    tail[kind] = Math.max(tail[kind], streams.at(-1).length - begun)
+    split ||= whole.some(([from, to]) => streams.some(({ length }) => from < length && length < to))
+    streams.forEach(({ length: end }, index) => {
+      const start = streams[index - 1]?.length ?? 0, first = Math.min(...found.slice(index).map(({ begun }) => begun))
+      if (whole.some(([from, to]) => from < end && to > start)) held[index] = [Infinity, Infinity]
+      held[index][kind] = Math.max(held[index][kind], end - Math.min(end, Math.max(start, first)))
+    })
+  }
+  return { held, tail, split }
 }
-// The text of a finished answer, as it may be kept and sent. None when it holds a secret.
-function answerText(text, guard) {
-  try { guardText(text, guard) } catch { return undefined }
-  return framed(spoken(text)) || undefined
+// A text as the views show it, without the letters at its end that `count` gives as written and as shown.
+function withoutLetters(text, [written, seen]) {
+  const cut = (value, count) => {
+    let end = value.length
+    while (count && end) if (/\S/u.test(value[--end])) count--
+    return value.slice(0, end)
+  }
+  const [one, other] = [spoken(cut(closed(text), written)), cut(openShown(text), seen)]
+  return one.length < other.length ? one : other
 }
-// The same for text written in a turn that has no whole answer, or not yet. It can end in the middle of a secret.
-export const keptText = (text, guard) => framed(unfinishedText(text ?? '', guard)) || undefined
-// The messages of a turn as its session read them: [{ messages, text }], those read together and what it wrote next, as it
-// may be kept and sent (ARCH-13). None for a turn of one message. Without any text the parts still tell the messages apart.
-// `parts`: how many messages each has, and its text. `kept`: what may be kept of a text.
-export function turnParts(messages, parts, guard, kept = keptText) {
+// The messages of a turn as its session read them: [{ messages, text }], those read together and what it wrote next (ARCH-13).
+// None for a turn of one message. Without any text the parts still tell the messages apart.
+// `parts`: how many messages each has, and its checked text.
+function turnParts(messages, parts) {
   if (messages.length < 2) return undefined
   let from = 0
-  return parts.map(({ messages: count, text }) => {
-    const said = text && kept(text, guard)
-    return { messages: messages.slice(from, from += count), ...(said ? { text: said } : {}) }
-  })
+  return parts.map(({ messages: count, text }) => ({ messages: messages.slice(from, from += count), ...(text ? { text } : {}) }))
+}
+// The parts of a turn without a whole answer, or without one yet, with what may be kept and sent of their texts. The last
+// one can end in the middle of a secret. `whole`: whether one of them had a letter of a whole secret.
+function checkedParts(parts, guard) {
+  const { held } = findSecrets(parts.map(({ text }) => text), guard)
+  return { checked: parts.map(({ messages, text }, index) => ({ messages, text: framed(withoutLetters(text, held[index])) })), whole: held.flat().includes(Infinity) }
+}
+// What to keep of such a turn: its parts, and as `written` their texts joined, unless there is none or one held a secret.
+export function keptTurn(messages, parts, guard) {
+  const { checked, whole } = checkedParts(parts, guard)
+  return { written: !whole && checked.map(({ text }) => text).filter(Boolean).join('\n\n') || undefined, parts: turnParts(messages, checked) }
 }
 const visible = (value, t) => {
   const text = spoken(value)
@@ -146,7 +178,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     }
     if (running) sent += '\n\n' + runningNote(running, guard)
     const read = taking?.read ?? []
-    const split = kept => turnParts([saved(request), ...read], coordinator.parts ?? [], guard, kept)
+    const messages = () => [saved(request), ...read]
     let text
     try {
       const answering = yammy ? coordinator.askYammy(sent, signal, history) : coordinator.ask(sent, shared, signal, history, images)
@@ -156,12 +188,10 @@ export function createChat({ root, project = root, whole = false, provider, env,
       }
       text = await answering
       guardText(text, guard)
-      parts = split(answerText)
+      if (findSecrets(writtenTexts(), guard).split) guard.refuse()
+      parts = turnParts(messages(), (coordinator.answers ?? []).map(({ messages, text }) => ({ messages, text: framed(spoken(text)) })))
     } catch (error) {
-      parts = split()
-      written = keptText(coordinator.written, guard)
-      // Each part can end in the middle of a secret, so the joined text is made of the checked parts.
-      if (written && parts?.length) written = parts.map(({ text }) => text).filter(Boolean).join('\n\n') || undefined
+      ({ written, parts } = keptTurn(messages(), coordinator.parts ?? [], guard))
       coordinator.clear?.()
       throw error
     }
@@ -195,12 +225,25 @@ export function createChat({ root, project = root, whole = false, provider, env,
     guardText(message, turn.guard)
     return coordinator.pass?.(message, before => {
       turn.read.push(saved(message))
-      onRead?.(keptText(before, turn.guard))
+      // The text that ended here is the last but one: the next one has begun.
+      onRead?.(before && checkedParts(coordinator.parts, turn.guard).checked.at(-2).text || undefined)
     }) ?? false
   }
 
-  // Text of the working turn as it may be sent while the session writes it.
-  const openText = text => checked ? unfinishedText(text, checked) : ''
+  // All that the session wrote in this turn so far, unchecked. The coordinator holds it (src/tui-coordinator.mjs).
+  const writtenTexts = () => (coordinator?.parts ?? []).map(({ text }) => text)
+  // What a view shows of the working turn while the session writes it, as it may be sent. `text` is all of it, or `open`,
+  // its end after the last read message.
+  function openText(text, open = text) {
+    if (!checked) return ''
+    // A view of agy or Codex has only the end of what was written: the rest of that text stands before it.
+    const before = writtenTexts(), last = before.pop() ?? '', end = open.trimEnd()
+    if (end && last.endsWith(end)) before.push(last.slice(0, -end.length))
+    const { held, tail } = findSecrets([...before, open], checked)
+    if (text === open) return withoutLetters(text, held.at(-1))
+    const [own] = findSecrets([text], checked).held
+    return withoutLetters(text, own.map((count, kind) => held.flat().includes(Infinity) ? Infinity : Math.max(tail[kind], count)))
+  }
 
   // Images go only with a message to the coordinator, never with a command.
   // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.

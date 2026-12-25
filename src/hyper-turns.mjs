@@ -1,7 +1,7 @@
 // The turns a stop or a restart of the hyper server cuts (HYPER-9): their agents end with the server, and the next
 // start shows them as cut.
 import { readFileSync } from 'node:fs'
-import { guardText, keptText, turnParts } from './chat.mjs'
+import { guardText, keptTurn } from './chat.mjs'
 import { openConversation, WRITTEN } from './conversations.mjs'
 import { PROJECT_ENV } from './hyper-contract.mjs'
 import { agentGuard } from './secret-guard.mjs'
@@ -13,7 +13,7 @@ export const CONVERSATION_ENV = PROJECT_ENV.conversation
 // The turns that no frame ended, in the streams that `belongs` picks. Each conversation of a stream can have one. An
 // event of an earlier version names none, and its `conversation` stays undefined here.
 // `messages`: the owner's message with the passed ones its session had read. `request`: those joined, or null for a local
-// command. `parts`: as `turnParts` takes them, from the text of each read and the last progress text after it. That one ends
+// command. `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined.
 function openTurns(journal, belongs) {
   const open = new Map()
@@ -82,14 +82,14 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
 }
 
 // The turn as it may be kept, or null. The engine may not have come to refuse a message that holds a secret.
-async function checkedTurn(folders, env, { conversation, at, request, [WRITTEN]: written, messages = [request], parts = [] }) {
+async function checkedTurn(folders, env, { conversation, at, request, messages = [request], parts = [] }) {
   if (request === null) return null
   let guard
   try {
     guard = await agentGuard(folders, env)
     guardText(request, guard)
   } catch { return null }
-  return { conversation, at, request, [WRITTEN]: keptText(written, guard), parts: turnParts(messages, parts, guard) }
+  return { conversation, at, request, ...keptTurn(messages, parts, guard) }
 }
 
 // The engine leaves a turn that ended with its server to the next one (HYPER-25).

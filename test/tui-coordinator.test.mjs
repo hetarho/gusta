@@ -649,6 +649,143 @@ test('a secret that is still being written is neither told with a read nor kept,
   assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'It begins with gemini-test' }, { messages: ['two'], text: 'Done.' }])
 })
 
+// The progress of a played turn as the two kinds of client are sent it: the text after the last read, and all of it.
+async function watched(t, options) {
+  const frames = []
+  const { chat, start } = await played(t, { ...options, progress: (text, activity, open) => frames.push([chat.openText(open, open), chat.openText(text, open)]) })
+  return { chat, start, frames }
+}
+
+test('a secret that a read splits is sent and kept nowhere, however it is written (ARCH-13, HYPER-25)', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef', lead = 'The key is '
+  const { chat, start, frames } = await watched(t, { env: { GEMINI_API_KEY: secret } })
+  const plain = text => [...text], coloured = text => [...text].map(letter => `\x1b[1m${letter}\x1b[0m`)
+  // Each case: what is written before, between and after the reads.
+  const cases = [
+    ...[3, 7, 8, 20, 33].map(at => [plain(secret.slice(0, at)), plain(secret.slice(at))]),
+    [coloured(secret.slice(0, 8)), coloured(secret.slice(8))],
+    [plain([...secret.slice(0, 8)].join('\t') + '\t'), plain([...secret.slice(8)].join('\t'))],
+    // The read comes in the middle of a terminal code, and in the middle of one that takes the next letter as its end.
+    [[...plain(secret.slice(0, 8)), '\x1b[3'], ['1m', ...plain(secret.slice(8))]],
+    [[...plain(secret.slice(0, 11)), '\x1b[3'], plain(secret.slice(11))],
+    // A code that takes the first letter of the secret as its end.
+    [['\x1b[3' + secret.slice(0, 9)], plain(secret.slice(9))],
+    [plain(secret.slice(0, 5)), plain(secret.slice(5, 9)), plain(secret.slice(9, 20)), plain(secret.slice(20))],
+  ]
+  for (const pieces of cases) {
+    const name = JSON.stringify(pieces.map(piece => piece.join('')))
+    frames.length = 0
+    const { turn, answer } = await start('one'), told = []
+    await turn.read(turn.written[0])
+    await turn.send(writes(lead))
+    for (const [index, piece] of pieces.entries()) {
+      if (index) {
+        await chat.pass('more ' + index, before => told.push(before))
+        await turn.read('User: more ' + index)
+      }
+      for (const text of piece) await turn.send(writes(text))
+    }
+    turn.end(1)
+    await assert.rejects(answer)
+    // As in a turn without a read, no text ever has more than the seven letters that cannot be told from a word. Next to them
+    // stand only the words before the secret and the rest of a split terminal code.
+    const letters = text => text.replace(lead.trim(), '').replace('1m', '').replace(/\s/g, '')
+    for (const text of [...frames.flat(), ...told.filter(Boolean)]) assert.ok(secret.slice(0, 7).includes(letters(text)), name + ': ' + JSON.stringify(text))
+    assert.ok(told.map(text => letters(text ?? '')).join('').length <= 7, name)
+    assert.equal(frames.at(-1).join(''), '', name)
+    assert.ok(chat.parts.every(part => !part.text), name)
+    assert.equal(chat.written, undefined, name)
+  }
+})
+
+test('a secret that is still being written across reads is held from its first letter, and what a read told stays', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const { chat, start, frames } = await watched(t, { env: { GEMINI_API_KEY: secret } })
+  const run = async (...pieces) => {
+    const { turn, answer } = await start('one'), told = []
+    await turn.read(turn.written[0])
+    for (const [index, piece] of pieces.entries()) {
+      if (index) {
+        await chat.pass('more ' + index, before => told.push(before))
+        await turn.read('User: more ' + index)
+      }
+      await turn.send(writes(piece))
+    }
+    turn.end(1)
+    await assert.rejects(answer)
+    return { told, texts: chat.parts.map(({ text }) => text), last: frames.at(-1) }
+  }
+  assert.deepEqual(await run('It is ' + secret.slice(0, 5), secret.slice(5, 9), secret.slice(9, 30)), { told: ['It is gemin', undefined], texts: ['It is', undefined, undefined], last: ['', 'It is '] })
+  assert.equal(chat.written, 'It is')
+  // What goes on as other text is shown again. The letters that were held when the message was read are not.
+  assert.deepEqual(await run('It is ' + secret.slice(0, 12), 'and more'), { told: ['It is'], texts: ['It is', 'and more'], last: ['and more', 'It is gemini-test-and more'] })
+  // A value that a tool call splits is one value too, in the kept text as on the screen.
+  const { turn, answer } = await start('one')
+  for (const event of [opens('text'), writes('It is ' + secret.slice(0, 15)), opens('tool_use'), opens('text'), writes(secret.slice(15))]) await turn.send(event)
+  turn.end(1)
+  await assert.rejects(answer)
+  assert.deepEqual([chat.written, frames.at(-1)], [undefined, ['', '']])
+})
+
+test('a finished turn fails on a whole secret that a read split, and on nothing less', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const { chat, start } = await watched(t, { env: { GEMINI_API_KEY: secret } })
+  const run = async (before, after) => {
+    const { turn, answer } = await start('one')
+    await turn.read(turn.written[0])
+    await chat.pass('two')
+    for (const event of before) await turn.send(event)
+    await turn.read('User: two')
+    await turn.result(after)
+    turn.end(0)
+    return answer
+  }
+  const result = text => ({ type: 'result', subtype: 'success', session_id: 's1', result: text })
+  // Both halves are answers, or the first one is text before a tool call that the answer leaves out.
+  for (const before of [[result('It is ' + secret.slice(0, 9))], [opens('text'), writes('It is ' + secret.slice(0, 9)), opens('tool_use')]]) {
+    await assert.rejects(run(before, secret.slice(9)))
+    assert.deepEqual([chat.written, chat.parts], [undefined, [{ messages: ['one'] }, { messages: ['two'] }]])
+  }
+  assert.equal(await run([result('It begins with ' + secret.slice(0, 12))], 'Done.'), `It begins with ${secret.slice(0, 12)}\n\nDone.`)
+  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'It begins with ' + secret.slice(0, 12) }, { messages: ['two'], text: 'Done.' }])
+})
+
+test('a private key block goes on after a read until its end line', async t => {
+  const { chat, start, frames } = await watched(t)
+  const { turn, answer } = await start('one'), told = []
+  await turn.read(turn.written[0])
+  for (const text of ['two', 'three']) await chat.pass(text, before => told.push(before))
+  await turn.send(writes('-----BEGIN PRIVATE KEY-----\nMIIEsample'))
+  await turn.read('User: two')
+  await turn.send(writes('0123456789'))
+  assert.deepEqual(frames.at(-1), ['', ''])
+  await turn.send(writes('\n-----END PRIVATE KEY-----'))
+  await turn.read('User: three')
+  await turn.send(writes('Done'))
+  assert.deepEqual(frames.at(-1), ['Done', ''])
+  turn.end(1)
+  await assert.rejects(answer)
+  assert.deepEqual([told, chat.parts], [[undefined, undefined], [{ messages: ['one'] }, { messages: ['two'] }, { messages: ['three'], text: 'Done' }]])
+})
+
+test('the end of a secret stays out of the progress of agy and Codex, which have only the end of the text', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef', env = { GEMINI_API_KEY: secret }
+  const agy = await watched(t, { provider: 'agy', env }), first = await agy.start('one')
+  const add = text => first.turn.send({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: text } })
+  await add('It is ' + secret)
+  await add('a'.repeat(12000 - 10))
+  assert.deepEqual(agy.frames.at(-1), ['', ''])
+  await add('a'.repeat(10))
+  assert.deepEqual(agy.frames.at(-1), Array(2).fill('a'.repeat(12000)))
+  first.turn.end(1)
+  await assert.rejects(first.answer)
+  const codex = await watched(t, { provider: 'codex', env }), second = await codex.start('one')
+  for (const text of ['It is ' + secret.slice(0, 9), secret.slice(9), 'Done']) await second.turn.send({ type: 'item.completed', item: { type: 'agent_message', text } })
+  assert.deepEqual(codex.frames.map(([open]) => open), ['It is ', '', 'Done'])
+  second.turn.end(1)
+  await assert.rejects(second.answer)
+})
+
 // A chat that plays every process: `reply(args)` gives the events of each start. A read of the own model is a start too.
 async function switching(t, provider, reply) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))

@@ -141,7 +141,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     if (!active || active.signal.aborted || activity === shown && Date.now() - painted < 75) return
     painted = Date.now()
     shown = activity
-    send({ type: 'progress', text: hideChoices(plain(chat.openText(whole ? open : text))).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
+    send({ type: 'progress', text: hideChoices(plain(chat.openText(whole ? open : text, open))).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(home, requested, { keepId })
   // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).

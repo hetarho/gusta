@@ -113,12 +113,25 @@ export function findSecretLeaks(text, secrets) {
   return [...new Set(guarded(secrets).filter(({ form }) => String(text).includes(form)).map(({ id }) => id))]
 }
 
+// The forms to look for in a text that went through `view`, and how much of each tells it from ordinary text.
+const viewed = (secrets, view) => guarded(secrets).map(({ form }) => ({ form: view(form), least: view(form.slice(0, SECRET_MIN_LENGTH)).length }))
+  .filter(({ form }) => form.length >= SECRET_MIN_LENGTH)
+
+// Where whole values are in a text: [from, to) of each.
+export function secretSpans(text, secrets, view = (value) => value) {
+  const spans = []
+  for (const { form } of viewed(secrets, view)) {
+    for (let at = text.indexOf(form); at >= 0; at = text.indexOf(form, at + 1)) spans.push([at, at + form.length])
+  }
+  return spans
+}
+
 // Text that is still being written, without the beginning of a value at its end: the next piece can complete that value.
-export function settledText(text, secrets) {
-  const begun = guarded(secrets).map(({ form }) => {
+export function settledText(text, secrets, view = (value) => value) {
+  const begun = viewed(secrets, view).map(({ form, least }) => {
     let length = Math.min(form.length - 1, text.length)
-    while (length >= SECRET_MIN_LENGTH && !text.endsWith(form.slice(0, length))) length--
-    return length >= SECRET_MIN_LENGTH ? length : 0
+    while (length >= least && !text.endsWith(form.slice(0, length))) length--
+    return length >= least ? length : 0
   })
   return text.slice(0, text.length - Math.max(0, ...begun))
 }

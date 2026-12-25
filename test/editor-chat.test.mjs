@@ -1972,6 +1972,48 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   assert.equal(frames('answer').at(-1).parts[0].text, 'The key is')
 })
 
+test('no frame and no saved turn holds a secret that a read message split, for either kind of client', async t => {
+  const { root, events, open, until } = await reportingChat(t)
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const bin = path.join(root, '../splitting-bin')
+  await mkdir(bin)
+  // Each line it gets is read in the middle of the secret. The pieces come further apart than the throttle.
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const send = event => console.log(JSON.stringify(event))
+const pieces = [['The key is ', '${secret.slice(0, 6)}', '${secret.slice(6, 8)}'], ['${secret.slice(8, 20)}', '${secret.slice(20)}', ' and more']]
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  send({ type: 'user', isReplay: true, message: JSON.parse(line).message })
+  pieces.shift().forEach((text, index) => setTimeout(() => send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } }), (index + 1) * 100))
+})
+`, { mode: 0o755 })
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GEMINI_API_KEY: secret, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' }
+  for (const whole of [true, false]) {
+    const from = events.length, frames = type => events.slice(from).filter(event => event.type === type)
+    const session = await open('new', { ...PASSING, whole, env })
+    const turn = session.send('one')
+    await until(() => frames('progress').some(event => event.text === 'The key is gemini'))
+    await until(() => frames('progress').at(-1).text === 'The key is ')
+    await session.send('two')
+    await until(() => frames('passed').some(event => event.read))
+    const read = events.length
+    await until(() => events.slice(read).filter(event => event.type === 'progress').length > 2)
+    await session.receive({ type: 'interrupt' })
+    await turn
+    const said = events.slice(from).filter(event => ['progress', 'passed', 'answer'].includes(event.type)).flatMap(({ text, written, parts = [] }) => [text, written, ...parts.map(part => part.text)])
+    for (const text of said.filter(Boolean)) {
+      for (let at = 0; at + 7 <= secret.length; at++) assert.ok(!text.includes(secret.slice(at, at + 7)), text)
+    }
+    assert.ok(events.slice(read).filter(event => event.type === 'progress').every(event => ['', 'The key is '].includes(event.text)))
+    if (whole) {
+      const { conversation } = frames('ready')[0]
+      assert.equal(frames('passed').find(event => event.read).written, 'The key is')
+      assert.deepEqual((await turnsOf(root, conversation)).map(({ written, parts }) => [written, parts]), [[undefined, [{ messages: ['one'] }, { messages: ['two'] }]]])
+    }
+    session.dispose()
+  }
+})
+
 test('a conversation of a project runs its coordinator in another folder', async t => {
   const { root, events, run, open, until, prompts } = await reportingChat(t)
   await vibeSettings({ root, set: ['yammy-level=quality'] })

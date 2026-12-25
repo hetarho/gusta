@@ -208,9 +208,9 @@ function writtenText() {
       const last = settled.findLast(({ text }) => text)
       if (last) last.text = noted(last.text)
     },
-    get text() { return joined(parts.map(written)) },
     // [{ messages, text }]: how many messages were read together, the turn's first one included, and what was written next.
-    get parts() { return settled ?? grouped(written) },
+    get parts() { return grouped(written) },
+    get answers() { return settled },
   }
 }
 
@@ -486,8 +486,10 @@ export function cliCoordinator({ root, project = root, provider, model, account,
       const before = written.read()
       onRead?.(before)
     }) ?? false,
-    get written() { return written.text },
+    // All text of the turn in the order written, unchecked: src/chat.mjs looks for secrets in it as one text (HYPER-25).
     get parts() { return written.parts },
+    // The same parts with the finished answers alone, once the turn has its answer.
+    get answers() { return written.answers },
     // The owner's choice for the next turns, or nothing for the tool's own setting. The native session goes on.
     use(model) {
       if (model) warned = false
