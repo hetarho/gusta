@@ -469,6 +469,7 @@ gusta-kind: sessions
 | T396 | restfin | gusta-session-start-restfin-6f6bfba4 | 98f803f7f484 | 2026-12-25T13:28Z |
 
 ## log
+- 261225 gusta-create-task HYPER start (review of T401)
 - 261225 T391 review findings P1 hyper-promote.mjs:55 and P2 hyper-lobby.mjs:319: the owner chose one more fix round for both
 - 261225 T396 done
 - 261225 T395 done
@@ -488,4 +489,3 @@ gusta-kind: sessions
 - 261225 T383 review P1 fixed by T389 and T393, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T372 review P1 fixed by T390, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T390 done
-- 261225 T393 done
