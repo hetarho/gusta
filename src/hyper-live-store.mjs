@@ -70,6 +70,25 @@ const valuesOf = text => text.split('\n').flatMap(entry => {
   return quoted ? [quoted[1].replace(/\\([\\"])/g, '$1')] : []
 })
 
+// `text` with one MASK for each stretch that the occurrences of `saved` cover. Occurrences that overlap are one
+// stretch, so no end of either stays. A plain search: a pattern of the values has a size limit and an error that quotes them.
+function maskSpans(text, saved) {
+  const spans = []
+  for (const value of saved) {
+    for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) spans.push([at, at + value.length])
+  }
+  spans.sort(([a], [b]) => a - b)
+  let masked = '', done = 0
+  for (let i = 0; i < spans.length;) {
+    const start = spans[i][0]
+    let end = spans[i][1]
+    for (i += 1; i < spans.length && spans[i][0] < end; i += 1) end = Math.max(end, spans[i][1])
+    masked += text.slice(done, start) + MASK
+    done = end
+  }
+  return masked + text.slice(done)
+}
+
 /**
  * `deps.fs` is node:fs or a stand-in for it, `deps.dir` the folder that holds one subfolder per project.
  * Every function is synchronous and reads the files anew, so two holders of one folder see the same state.
@@ -195,10 +214,7 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
     mask(project, text) {
       const saved = new Set([...values(project).values(), ...copyTexts(project).flatMap(valuesOf)])
       saved.delete('')
-      if (!saved.size) return text
-      // The longest first: a value that holds another one is replaced whole.
-      const pattern = [...saved].sort((a, b) => b.length - a.length).map(value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-      return text.replace(new RegExp(pattern, 'g'), () => MASK)
+      return maskSpans(text, saved)
     },
 
     // The record, the values, every copy and whatever else the project's folder holds.

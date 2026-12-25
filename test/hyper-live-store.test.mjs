@@ -199,6 +199,29 @@ test('the mask replaces every saved value whatever its length', () => {
   assert.equal(store.mask(PROJECT, 'abc mask'), `${MASK} ${MASK}`)
 })
 
+test('the mask leaves no part of saved values that overlap in the text', () => {
+  const { store } = setUp()
+  store.setValue(PROJECT, 'ORIGIN', 'https://example.test')
+  store.setValue(PROJECT, 'ENDPOINT', 'example.test/api/fake-credential')
+  assert.equal(store.mask(PROJECT, 'at https://example.test/api/fake-credential now'), `at ${MASK} now`)
+  assert.equal(store.mask(PROJECT, 'https://example.test, example.test/api/fake-credential'), `${MASK}, ${MASK}`)
+  // A chain of three, one inside another, and one that overlaps itself.
+  for (const [name, value] of [['A', 'one-two'], ['B', 'two-three'], ['C', 'three-four'], ['D', 'wo'], ['E', 'xyx']]) store.setValue(PROJECT, name, value)
+  assert.equal(store.mask(PROJECT, '<one-two-three-four> <xyxyx>'), `<${MASK}> <${MASK}>`)
+  // Values that only touch are masked one by one.
+  assert.equal(store.mask(PROJECT, 'one-twoxyx'), MASK + MASK)
+})
+
+test('the mask takes a very large value beside a short one', () => {
+  const { store } = setUp()
+  const large = 'setting-(['.repeat(26_215)
+  assert.ok(large.length > 262_144)
+  store.setValue(PROJECT, 'LARGE', large)
+  store.setValue(PROJECT, 'TOKEN', 'tk1')
+  assert.equal(store.mask(PROJECT, 'unrelated text'), 'unrelated text')
+  assert.equal(store.mask(PROJECT, `a ${large} b tk1 c`), `a ${MASK} b ${MASK} c`)
+})
+
 test('the mask covers a value that only the copy of a kept version still holds', () => {
   const { store } = setUp()
   store.setValue(PROJECT, 'TOKEN', 'old "quoted" \\ value')
