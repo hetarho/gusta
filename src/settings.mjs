@@ -354,12 +354,14 @@ async function ownFiles(root, stateText, counts = () => true) {
 // Hands the saved settings of `folder` to the new worktree `target`, committed there or not. With `base`, the values both
 // started from, only what `folder` chose itself and `target` still has as it was. A line of `folder` that is hidden by a
 // value it took over is not such a choice.
+// Without `base`, a legacy cfg key that `target` already hides stays hidden, whatever `folder` says.
 export async function carrySettings(target, folder, { base } = {}) {
   const [raw, there, theirs, chosen] = await Promise.all([rawFiles(target), ownFiles(target), ownFiles(folder), ownFiles(folder, undefined, entry => entry.own)])
   const before = await readCarried(target, raw.state), values = { ...before?.values }
   const [mine, now, saved, own] = [raw, there, theirs, chosen].map(lineValues)
   for (const key of new Set([...saved.keys(), ...now.keys()])) {
     if (saved.get(key) === now.get(key) || (base && (own.get(key) !== saved.get(key) || saved.get(key) === base.get(key) || now.get(key) !== base.get(key)))) continue
+    if (!base && key.startsWith(CFG) && mine.has(key) && !now.has(key)) continue
     const from = mine.get(key) ?? null, to = saved.get(key) ?? null
     if (from === to) delete values[key]
     else values[key] = { from, to, ...(base && { own: true }) }

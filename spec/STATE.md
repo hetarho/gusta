@@ -45,7 +45,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | todo |
 | T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
-| T366 | Fix review findings of T363 | ARCH | - | todo |
+| T366 | Fix review findings of T363 | ARCH | - | doing@261225.lookmenu |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

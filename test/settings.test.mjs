@@ -479,6 +479,19 @@ test('a workspace opened in the earlier format of the carried settings keeps its
     assert.doesNotMatch(await readFile(await file(folder), 'utf8'), /observe|legacy/)
   }
 
+  // The project's folder still says what the workspace hides, or another branch: another key brings neither back.
+  for (const state of [legacy, cfg('- push: other', '- plan: drafts')]) {
+    await writeFile(path.join(root, name), state)
+    const folder = await earlier(flagged)
+    for (const observe of [true, false]) {
+      await vibeSettings({ root, set: [`observe=${observe}`] })
+      await carrySettings(folder, root)
+      assert.deepEqual(await read(folder), ['?', false, '?', observe])
+    }
+  }
+  await writeFile(path.join(root, name), cfg())
+  await vibeSettings({ root, set: ['observe=true'] })
+
   // Entries stay, and a cfg that still counted goes on counting.
   assert.deepEqual(await read(await earlier('{"values":{"observe":{"from":null,"to":"true"}},"legacy":true}\n')), ['trunk', true, 'planning', true])
   assert.deepEqual(await read(await earlier('{"values":{"cfg.push":{"from":"trunk","to":"other"}},"legacy":false}\n')), ['other', true, '?', false])
