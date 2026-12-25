@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T17:46Z | T410 | gusta-session-start-live-b7fb8955 | 12ff2d467314 | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T17:51Z | - | gusta-session-start-live-b7fb8955 | ef49d4c7ce00 | a41820ed606a6d44b5cd8511 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -465,7 +465,13 @@ gusta-kind: sessions
 - 261225 decided HYPER-42 T406: T406: 결정·제안만 있는 To choose도 열 때 행이 있는 부분으로 칠까 → 친다 (HYPER-42 문구 그대로, 첫 칩은 비어 있다고 말한다). 요약 수는 각 부분 첫 칩의 수다 (대안: 결정·제안은 열 부분을 고를 때 빼기 / Running 요약에 태스크·반영까지 합치기)
 - 261225 decided HYPER-42 T407: T407: 결정함 시트를 고른 종류로 여는 일과 방 화면 연결에 필요한 파일(hyper/src/App.tsx, RoomMenu.tsx, Inbox.tsx, progress.spec.tsx)이 touches에 없었다 → 같은 태스크에 더해 고쳤다 (alt: 후속 태스크로 분리). 연결이 끊겼거나 dev일 때는 새 대화 버튼처럼 시작과 제안 고르기 버튼을 보이지 않는다 (alt: 흐리게 보이기). 빈 대화가 이미 열려 있으면 새 대화 버튼처럼 그 대화를 쓰고, 입력칸에 있던 글 뒤에 요청을 붙인다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T410 | live | gusta-session-start-live-b7fb8955 | ef49d4c7ce00 | 2026-12-25T17:51Z |
+
 ## log
+- 261225 T410 done
 - 261225 gusta-sketch room-live-hosting: HYPER r38, ARCH r35, T410-T424
 - 261225 ideation room-live-hosting converted
 - 261225 sketch room-live-hosting resume stage 4
@@ -485,4 +491,3 @@ gusta-kind: sessions
 - 261225 sketch progress-dashboard start
 - 261225 T403 done
 - 261225 T404 done
-- 261225 T402 done
