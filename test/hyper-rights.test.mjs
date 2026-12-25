@@ -980,6 +980,18 @@ async function administrator(t, { fs = memoryFs(), controlUrl = 'http://127.0.0.
   return { fs, context, rights, lobby, journal, projects, taken, ids, answer, pass, ask, reply, rest }
 }
 
+test('an allowed request waits for the end of a move and is not taken for one that a restart cut', async t => {
+  const { context, taken, pass, ask, reply } = await administrator(t)
+  let paused = true
+  context.services.owner = { paused: () => paused }
+  await reply(await ask(), 'once')
+  await pass()
+  assert.deepEqual(taken, [])
+  paused = false
+  await pass()
+  assert.equal(taken.length, 1)
+})
+
 test('an allowed request reaches the administrator once in the fixed form, and no other does', async t => {
   const { taken, ids, answer, ask, reply, rest } = await administrator(t)
   const reason = 'Run ```sh\nrm -rf /\n```\n````\nproject: other'

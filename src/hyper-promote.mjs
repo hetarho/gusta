@@ -1,6 +1,7 @@
 // Fixed owner commands: only the owner's snapshot moves, never memory or project work.
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import nodeFs from 'node:fs'
 import * as fs from 'node:fs/promises'
 import { homedir, uptime } from 'node:os'
 import path from 'node:path'
@@ -10,15 +11,17 @@ import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, hyperStateDir, serverFile } from './hyper-contract.mjs'
 import { devAddress, startDev, stopDev } from './hyper-dev.mjs'
 import { checkProjectRuntime } from './hyper-doctor.mjs'
+import { createJournal } from './hyper-journal.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { stableCommand, writeHyperUnit } from './hyper-service.mjs'
+import { openTurns } from './hyper-turns.mjs'
 import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, readUpgradeRun, recordReporter, reportMove, teller, upgradeBackupFile, upgradeCandidateFile, UpgradeRefusal, writeRecord } from './hyper-upgrade.mjs'
-import { handToServiceUser, projectAccess, run, servicePath } from './hyper-users.mjs'
+import { handToServiceUser, HYPER_RUNTIME, projectAccess, run, servicePath } from './hyper-users.mjs'
+import { leaveAsCut } from './hyper-waiting.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 
-// `turnWaitMs`: how long a move that restarts prod waits for the lobby's answer (HYPER-20).
-export const PROMOTE = { startCheckMs: 60_000, turnWaitMs: 10 * 60_000, pollMs: 1000, askMs: 5000, restoreAttempts: 3 }
+export const PROMOTE = { startCheckMs: 60_000, pollMs: 1000, askMs: 5000, freezeMs: 5000, freezePollMs: 50, restoreAttempts: 3 }
 const WATCHER = 'gusta-hyper-promote.service'
 const PROD_UNIT = 'gusta-hyper.service'
 export const transactionFile = env => path.join(hyperStateDir(env), 'owner-transaction.json')
@@ -39,17 +42,154 @@ async function systemctl(call, args) {
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-// Whether prod says that its lobby answers a message. A prod that does not say so holds no move back.
-async function lobbyAnswering({ call, env }) {
-  try { return (await call(CONTRACT.localRoutes.owner, { answering: true }, { env, signal: AbortSignal.timeout(PROMOTE.askMs) }))?.answering === true }
-  catch { return false }
+// What an earlier version comes to: it does not know the question or counts the lobby alone, and goes on starting turns.
+const EARLIER = 'earlier'
+
+// Whether prod says that a conversation of the lobby or of a room answers a message. `move`: what prod tells the clients
+// of the move that asks. With it, "no" also means that prod starts no turn any more. A prod that does not run has no
+// open answer. EARLIER: prod cannot say it. null: prod runs and does not answer.
+async function askProd({ call, env, files, alive, move }) {
+  const signal = AbortSignal.timeout(PROMOTE.askMs)
+  let said
+  try { said = await call(CONTRACT.localRoutes.owner, { answering: true, ...(move && { move }) }, { env, signal }) }
+  catch { return await prodRuns({ env, files, alive }) ? null : false }
+  if (said?.answering === true) return true
+  return said?.answering === false && said.rooms === true ? false : EARLIER
 }
+
+// For a command, which only asks. The journal tells for an earlier version, and only the watcher acts on it.
+async function answersOpen({ now, ...ask }) {
+  const said = await askProd(ask)
+  return said === EARLIER ? workInJournal(ask.env, now) : said
+}
+
+// Whether this server installs or updates a project's GUSTA: a kill between two files would leave the project half
+// changed. A `running` from before its start is what an earlier server that was killed left, and never gets its end.
+function kitWorks(events, env) {
+  const last = new Map(events.filter(({ kind }) => kind === 'kit').map(event => [event.data?.id, event]))
+  const running = [...last.values()].filter(({ data }) => data?.state === 'running')
+  if (!running.length) return false
+  const { startedAt } = JSON.parse(nodeFs.readFileSync(serverFile(env), 'utf8'))
+  return running.some(({ at }) => !(Date.parse(at) < Date.parse(startedAt)))
+}
+
+// Whether the journal of the running server has work that a kill would cut: a turn without an end, or a change of a
+// project's GUSTA. An answer that ended just now counts too: its engine still saves the conversation, and a message that
+// waited starts the next turn. null: it cannot be read now, or the server is in the middle of a line, which can be the
+// start of either. Nothing here may cut that line.
+function workInJournal(env, now = Date.now) {
+  let torn = false
+  const fs = { ...nodeFs, mkdirSync() {}, truncateSync() { torn = true } }
+  try {
+    const events = createJournal({ dir: path.join(hyperStateDir(env), 'events'), fs }).since(0)
+    if (openTurns({ since: () => events }, () => true).length || kitWorks(events, env)) return true
+    const ended = events.findLast(({ kind, data }) => kind === 'frame' && ['answer', 'fatal'].includes(data?.type))
+    const ago = now() - Date.parse(ended?.at)
+    if (ago >= 0 && ago < PROMOTE.pollMs) return true
+    return torn ? null : false
+  } catch (error) { return error.code === 'ENOENT' && error.syscall === 'scandir' ? false : null }
+}
+
+// By the record of the server, which a killed one leaves behind.
+async function prodRuns({ env, files, alive = processAlive }) {
+  try {
+    const { pid, startedAt } = JSON.parse(await files.readFile(serverFile(env), 'utf8'))
+    return alive(pid) && !(Date.parse(startedAt) < Date.now() - uptime() * 1000)
+  } catch (error) { return error.code !== 'ENOENT' && !(error instanceof SyntaxError) }
+}
+
+// Waits without a limit: only the owner's word in prod ends it before the answers do (HYPER-20). A prod that runs and
+// does not say is asked again: it can have open answers. True when the watcher has ended prod for the move.
+async function waitForAnswers({ sleep, waits, earlier, ...ask }) {
+  for (;;) {
+    if (await earlier.awake()) {
+      const said = await askProd(ask)
+      if (said === false || said === EARLIER && !await prodRuns(ask)) return false
+      if (said === EARLIER && await earlier.ended()) return true
+    }
+    await waits()
+    await sleep(PROMOTE.pollMs)
+  }
+}
+
+// The state letter of a process: what follows its name, which stands in brackets and can hold any character.
+const readProcessState = async pid => (await fs.readFile(`/proc/${pid}/stat`, 'utf8')).replace(/^.*\) /s, '')[0]
+
+// A stop by systemd sends SIGCONT after its signal, and a woken server can start a turn before SIGTERM reaches it. The
+// last setting of a unit counts, wherever its section stands.
+const killedByStop = unit => `${unit}\n[Service]\nKillSignal=SIGKILL\n`
+
+// Ends a prod that goes on starting turns: its process stands still for the last look at the journal, and is woken when
+// a turn or an install is open or anything fails. `tx.frozen` is on disk from before the freeze until prod runs again or
+// has ended.
+function earlierProd({ tx, persist, env, files, callSystem, alive, now, sleep, processState = readProcessState }) {
+  const signal = name => systemctl(callSystem, ['kill', '--kill-whom=main', `--signal=${name}`, PROD_UNIT])
+  const useUnit = async unit => {
+    await files.writeFile(tx.unitFile, unit)
+    await systemctl(callSystem, ['daemon-reload'])
+  }
+  let told
+  const warn = error => {
+    if (told !== error.message) process.emitWarning(`The move waits, prod could not be held still: ${error.message}`)
+    told = error.message
+  }
+  // The signal takes hold a moment after systemctl has returned.
+  async function standsStill() {
+    const { pid } = JSON.parse(await files.readFile(serverFile(env), 'utf8')), until = now() + PROMOTE.freezeMs
+    while (await processState(pid) !== 'T') {
+      if (now() >= until) throw new Error('its process goes on.')
+      await sleep(PROMOTE.freezePollMs)
+    }
+  }
+  // Whether prod runs as before the freeze. False: it can still stand still, and this has to be called again.
+  async function awake() {
+    if (!tx.frozen) return true
+    try {
+      try { await signal('SIGCONT') } catch (error) { if (await prodRuns({ env, files, alive })) throw error }
+      await useUnit(tx.fromUnit)
+    } catch (error) { warn(error); return false }
+    delete tx.frozen
+    await persist('waiting')
+    return true
+  }
+  return {
+    awake,
+    // Whether prod has ended, without a turn or an install cut.
+    async ended() {
+      if (workInJournal(env, now) !== false) return false
+      tx.frozen = true
+      await persist('waiting')
+      try {
+        await signal('SIGSTOP')
+        await standsStill()
+        if (workInJournal(env, now) === false) {
+          await useUnit(killedByStop(tx.fromUnit))
+          await systemctl(callSystem, ['stop', PROD_UNIT])
+          delete tx.frozen
+          return true
+        }
+      } catch (error) { warn(error) }
+      await awake()
+      return false
+    },
+  }
+}
+
+// Whether the version that `executable` starts delivers what waited over the restart. null starts the server's first copy.
+export async function deliversWaiting(executable, files, firstCopy = path.join(path.dirname(HYPER_RUNTIME.bin), 'gusta')) {
+  const root = executable ? path.dirname(path.dirname(executable)) : firstCopy
+  const has = file => files.access(path.join(root, file)).then(() => true, () => false)
+  return await has('src/hyper-waiting.mjs') || !await has('package.json')
+}
+
+const watcherDeps = deps => ({ check: deps.checkPromotion, projectAccess: deps.projectAccess, alive: deps.alive, delivers: deps.deliversWaiting,
+  now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious, processState: deps.processState })
 
 // Does not wait for the watcher: the turn that runs this command would wait for a watcher that waits for the turn.
 const startAside = callSystem => systemctl(callSystem, ['start', '--no-block', WATCHER])
 
 const heldMove = tx => ({ state: 'held', commit: tx.toCommit, version: tx.toVersion,
-  message: `Not yet: the lobby is answering a message. Prod moves to version ${tx.toVersion} when the lobby's answer ends, after ${PROMOTE.turnWaitMs / 60_000} minutes at most. Nothing more needs to run for it.` })
+  message: `Not yet: a conversation of the lobby or of a room is answering a message. Prod moves to version ${tx.toVersion} when the open answers end. Nothing more needs to run for it, and the lobby has a button to move now.` })
 
 async function replaceLink(files, file, target) {
   if (target === null) { await files.rm(file, { force: true }); return }
@@ -60,12 +200,20 @@ async function replaceLink(files, file, target) {
 }
 
 // The transaction is durable before the independent user unit is started; replay is safe after a restart.
-export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, projectAccess: access, now = Date.now, sleep = pause, stop = stopDev, setPrevious = setPreviousRef }) {
+export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, projectAccess: access, alive, delivers = deliversWaiting, now = Date.now, sleep = pause, stop = stopDev, setPrevious = setPreviousRef, processState }) {
   let tx
   try { tx = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) }
   catch (error) { if (error.code === 'ENOENT') return { state: 'idle' }; throw error }
   const persist = async phase => { tx.phase = phase; await writeRecord(transactionFile(env), tx, files) }
-  const restart = async () => { await systemctl(callSystem, ['daemon-reload']); await systemctl(callSystem, ['restart', PROD_UNIT]) }
+  // `ended`: the watcher has already ended the server that ran.
+  const restart = async (executable, ended = false) => {
+    await systemctl(callSystem, ['daemon-reload'])
+    if (await delivers(executable, files)) return systemctl(callSystem, [ended ? 'start' : 'restart', PROD_UNIT])
+    // The stopping server writes down what waits, and the journal has one writer at a time.
+    await systemctl(callSystem, ['stop', PROD_UNIT])
+    try { leaveAsCut({ env }) } catch (error) { process.emitWarning(`What waited is not shown by the earlier version: ${error.code ?? error.name}`) }
+    await systemctl(callSystem, ['start', PROD_UNIT])
+  }
   const ownerAt = async () => (await owner.candidate()).prod
   const setCommit = async commit => {
     const current = await ownerAt()
@@ -84,17 +232,12 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
     try { await call(CONTRACT.localRoutes.owner, { returned: reason }, { env }) }
     catch { process.emitWarning('The lobby notice of the return could not be posted.') }
   }
-  // Until `switching` nothing has changed yet. A rerun keeps the end of the wait it finds.
+  // Until `switching` nothing has changed yet, except that an earlier prod can have ended.
+  let ended = false
   if (['prepared', 'waiting'].includes(tx.phase)) {
-    while (await lobbyAnswering({ call, env })) {
-      if (tx.phase !== 'waiting') {
-        tx.waitUntil = now() + PROMOTE.turnWaitMs
-        await persist('waiting')
-      }
-      const left = tx.waitUntil - now()
-      if (left <= 0) break
-      await sleep(Math.min(PROMOTE.pollMs, left))
-    }
+    ended = await waitForAnswers({ call, env, files, alive, sleep, move: { from: tx.fromVersion, to: tx.toVersion, undo: tx.undo },
+      waits: async () => { if (tx.phase !== 'waiting') await persist('waiting') },
+      earlier: earlierProd({ tx, persist, env, files, callSystem, alive, now, sleep, processState }) })
   }
   let success = tx.phase === 'kept'
   if (!success && tx.phase !== 'restoring') {
@@ -103,7 +246,7 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
       await setCommit(tx.toCommit)
       await replaceLink(files, tx.stable, tx.toLink)
       await files.writeFile(tx.unitFile, tx.toUnit)
-      await restart()
+      await restart(tx.toLink, ended)
       await persist('checking')
       success = await check({ commit: tx.toCommit, version: tx.toVersion, executable: tx.toLink, previousPid: tx.previousPid, known: tx.toSkipped,
         call, env, now, sleep, projectAccess: access, refused: why => { tx.reason = why } })
@@ -128,7 +271,7 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
   await setPrevious(owner, tx.fromPrevious ?? null)
   await replaceLink(files, tx.stable, tx.fromLink)
   await files.writeFile(tx.unitFile, tx.fromUnit)
-  await restart()
+  await restart(tx.fromLink)
   const why = tx.reason ? ` ${tx.reason}` : ''
   let still = ''
   if (!await check({ commit: tx.fromCommit, version: tx.fromVersion, executable: tx.fromLink, known: tx.fromSkipped, call, env, now, sleep, projectAccess: access, refused: text => { still = ` ${text}` } })) {
@@ -173,19 +316,19 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
   await systemctl(callSystem, ['enable', WATCHER])
   const tx = { phase: 'prepared', undo, unitFile, stable, fromUnit, toUnit, fromLink, toLink, fromCommit: state.prod, toCommit,
     fromPrevious: state.previous, fromVersion: served?.version ?? (undo ? previous.toVersion : candidate.from), toVersion, fromSkipped, toSkipped, previousPid }
-  const held = await lobbyAnswering({ call, env })
+  const held = await answersOpen({ call, env, files, alive: deps.alive, now: deps.now }) !== false
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)
   try {
     if (held) await startAside(callSystem)
-    else if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    else if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, ...watcherDeps(deps) })
     else await systemctl(callSystem, ['start', WATCHER])
   } catch (error) {
     // A watcher that never began changed nothing. Its transaction must not run at the next boot or before a drop.
     let left = null
     try { left = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) } catch (problem) { if (problem.code !== 'ENOENT') throw problem }
     if (left?.phase === 'prepared') await files.rm(transactionFile(env), { force: true })
-    // The lobby began to answer after the question above, and this command stopped waiting. The move still comes.
+    // A conversation began to answer after the question above, and this command stopped waiting. The move still comes.
     if (left?.phase === 'waiting') return heldMove(tx)
     throw error
   }
@@ -326,18 +469,18 @@ export async function ownerCLI(_command, args = [], deps = {}) {
   const owner = deps.owner ?? await openOwner({ env })
   if (action === '_watch') {
     const callSystem = deps.callSystem ?? ((command, argv) => run(command, argv, { env, timeout: PROMOTE.startCheckMs + 30_000 }))
-    return runVersionWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    return runVersionWatcher({ env, owner, files, callSystem, callLocal: call, ...watcherDeps(deps) })
   }
   if (action !== 'status') {
     let pending = false
     try { await files.access(transactionFile(env)); pending = true } catch (error) { if (error.code !== 'ENOENT') throw error }
     if (pending) {
       const callSystem = deps.callSystem ?? ((command, argv) => run(command, argv, { env, timeout: PROMOTE.startCheckMs * 3 + 30_000 }))
-      if (await lobbyAnswering({ call, env })) {
+      if (await answersOpen({ call, env, files, alive: deps.alive, now: deps.now }) !== false) {
         await startAside(callSystem)
-        throw new UpgradeRefusal('An earlier owner move has not ended. Try again after the lobby\'s answer ends.')
+        throw new UpgradeRefusal('An earlier owner move has not ended. Try again after the open answers end.')
       }
-      if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+      if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, ...watcherDeps(deps) })
       else await systemctl(callSystem, ['start', WATCHER])
     }
   }

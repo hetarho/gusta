@@ -8,11 +8,12 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
 import { readSetup } from './chat-setup.mjs'
-import { editorChat } from './editor-chat.mjs'
+import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
+import { keptMessages } from './hyper-waiting.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -72,8 +73,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // session is the context of the conversation.
   const talks = new Map()
   let disposed = false
-  // Messages that wait for their conversation or its engine.
-  let arriving = 0
+  // Whether a restart is about to cut what starts now (HYPER-20).
+  const paused = () => Boolean(services.owner?.paused?.())
+  // Messages that wait for their conversation or its engine, as { id } of the conversation, null while it is not known.
+  const arriving = new Set()
+  // What waited when the server stopped, by conversation, until its engine has delivered it.
+  const kept = keptMessages({ env, name: STREAM })
+  const showKept = id => { for (const frame of kept.frames(id)) journal.append(STREAM, 'frame', frame, id) }
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
@@ -120,6 +126,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       lastReady = frame
       talk.failed = false
     }
+    if (frame.type === 'waiting' && frame.text === undefined) kept.gone(talk.id, frame.id)
     // Waiting messages are the owner's, also one that was passed on and came back unread: the next turn is theirs.
     if (frame.type === 'waiting' && frame.delivered) talk.owned = true
     if (frame.type === 'start') {
@@ -133,6 +140,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       done?.(frame.type === 'answer' && !frame.error)
     }
     const id = journal.append(STREAM, 'frame', frame, talk.id)
+    // A `ready` empties the client's waiting list, and what waits outside the engine stays in it.
+    if (frame.type === 'ready') showKept(talk.id)
     // A turn the server starts for itself is not the owner's, whatever their message is doing (HYPER-22).
     if (frame.type === 'start') {
       talk.turn = talk.owned && !talk.began ? { id } : null
@@ -276,9 +285,12 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       },
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      conversation: talk.id, keepId: true, whole: true, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
+      conversation: talk.id, keepId: true, whole: true, lobby: true, paused, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
     if (disposed) opened.dispose()
-    return talk.engine = opened
+    talk.engine = opened
+    const entries = kept.due(talk.id), images = kept.release(talk.id)
+    if ((entries.length || images.length) && !disposed) work(talk, opened.carry({ entries, images }))
+    return opened
   }
   // A failed opening is tried again with the next message.
   const ready = talk => talk.opening ??= open(talk).catch(error => {
@@ -286,11 +298,27 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) })
     throw error
   })
-  function forward(talk, frame) {
-    const done = talk.engine.receive(frame).catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
+  const forward = (talk, frame) => work(talk, talk.engine.receive(frame))
+  function work(talk, working) {
+    const done = working.catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
     frames.add(done)
     return done
   }
+  // Keeps a message or its image for the next server when a restart is near and no engine is open: one that opens could
+  // outlast this server. Returns whether it did.
+  function keep(talk, frame) {
+    if (talk.engine || disposed || !paused()) return false
+    if (frame.type === 'attach') kept.attach(talk.id, frame)
+    else {
+      const entry = frame.type === 'send' && kept.take(talk.id, frame)
+      if (!entry) return false
+      journal.append(STREAM, 'frame', waitingFrame(entry), talk.id)
+    }
+    talk.attached = frame.type === 'attach'
+    return true
+  }
+  // The clients dropped them with the earlier server.
+  kept.keys().forEach(showKept)
 
   return {
     cutShown: cut.shown,
@@ -300,15 +328,28 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (!CLIENT_FRAMES.includes(frame.type)) refuse(400, 'The lobby does not take this frame.')
       // The root folder is not a project: it has no settings file of its own.
       if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
-      const message = frame.type === 'send' ? 1 : 0
+      const message = frame.type === 'send', way = { id: null }
       let talk
-      arriving += message
+      if (message) arriving.add(way)
       try {
         talk = await target(conversation)
+        way.id = talk.id
         // A closed conversation is a tab again before its engine opens.
         if (message) conversations.used(STREAM, talk.id)
+        // No engine has these, and none is opened for them.
+        const waits = frame.type === 'withdraw' && kept.find(talk.id, frame.id)
+        if (waits && !disposed && (waits.left || !talk.engine)) {
+          kept.gone(talk.id, frame.id)
+          return void journal.append(STREAM, 'frame', { type: 'waiting', id: frame.id, withdrawn: true }, talk.id)
+        }
+        if (keep(talk, frame)) return
+        // The move can begin while the engine opens.
+        if (message || frame.type === 'attach') {
+          await Promise.race([ready(talk), services.owner?.pausing?.() ?? ready(talk)])
+          if (keep(talk, frame)) return
+        }
         await ready(talk)
-      } finally { arriving -= message }
+      } finally { arriving.delete(way) }
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
       if (['send', 'attach'].includes(frame.type)) talk.attached = frame.type === 'attach'
       // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
@@ -319,7 +360,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // A WaitingMessage. It opens no engine.
     async waiting(conversation, id) {
-      return (await target(conversation)).engine?.waits(id) ?? refuse(404, 'This message does not wait any more.')
+      const talk = await target(conversation), entry = kept.find(talk.id, id)
+      return talk.engine?.waits(id) ?? (entry ? asSent(entry) : refuse(404, 'This message does not wait any more.'))
     },
     // The tool and the model the owner chose for the administrator in a conversation (HYPER-38): a ModelState.
     async model(conversation) {
@@ -336,15 +378,23 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // {id} while a turn the owner started is open in this conversation, else null.
     turn: conversation => talks.get(conversation)?.turn ?? null,
-    // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
-    answering: () => arriving > 0 || [...talks.values()].some(({ working, owned, began }) => working || owned || began),
+    // The conversations where a turn runs or a message for one is on its way: a move that restarts the server waits for
+    // them (HYPER-20).
+    answering: () => [...new Set([...arriving, ...[...talks.values()].filter(({ working, owned, began }) => working || owned || began)].map(({ id }) => id))],
+    // What waited when the server stopped becomes the next turn of its conversation. An engine that fails to open says why.
+    // So does what an engine got while no turn could start.
+    async deliverKept() {
+      if (disposed) return
+      for (const talk of talks.values()) if (talk.engine) work(talk, Promise.resolve(talk.engine.carry?.()))
+      await Promise.allSettled(kept.keys().filter(id => kept.due(id).length).map(id => ready(talkOf(id))))
+    },
     // Work the server hands to the administrator, in the conversation used last. It is not the owner's message.
     // Resolves to whether the lobby took it: false while that conversation answers another message, or the lobby stops.
     // `ended` then hears once whether that turn went through.
     async administer(text, ended) {
       if (disposed) return false
       const talk = await target()
-      const free = () => !disposed && !talk.working && !talk.attached
+      const free = () => !disposed && !paused() && !talk.working && !talk.attached
       if (!free()) return false
       await ready(talk)
       if (!free()) return false
@@ -368,6 +418,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       return record
     },
     async dispose() {
+      kept.stop([...talks.values()].map(({ id, engine }) => [id, engine?.park?.() ?? []]))
       disposed = true
       for (const { engine } of talks.values()) engine?.dispose()
       await Promise.all([frames.ended(STOP_MS), cut.saved])

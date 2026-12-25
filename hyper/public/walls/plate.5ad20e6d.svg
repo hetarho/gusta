@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sheen" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".34"/>
+      <stop offset=".46" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".46" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".12"/>
+    </linearGradient>
+  </defs>
+  <rect fill="url(#sheen)" width="120" height="120" rx="12"/>
+  <path fill="#fff" fill-opacity=".5" d="M12 0H108L111 3H9Z"/>
+  <rect fill="none" stroke="#000" stroke-opacity=".34" stroke-width="3" x="7.5" y="7.5" width="105" height="105" rx="6"/>
+</svg>

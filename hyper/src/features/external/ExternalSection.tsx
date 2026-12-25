@@ -189,7 +189,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
           {!external.sessions.length && <p>{t(lang, 'externalNoSessions')}</p>}
           <ul aria-label={t(lang, 'externalSessions')}>
             {external.sessions.map((session) => (
-              <li key={session.id} className="preview-row" style={{ opacity: busy === session.id || busy === 'all' ? 0.5 : undefined }}>
+              <li key={session.id} className={`preview-row${busy === session.id || busy === 'all' ? ' text-muted' : ''}`}>
                 <p>{session.device}</p>
                 <p>{scopeName(lang, session.projects, rooms)}</p>
                 <p>{lobbyName(lang, session.lobby)}</p>

@@ -1,7 +1,8 @@
 {
   "streams": ["lobby", "room:<projectId>", "system"],
-  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit", "move"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
+  "moveStates": ["idle", "waiting", "starting"],
   "kitStates": ["current", "missing", "older", "newer"],
   "kitChanges": ["idle", "running", "done", "failed"],
   "kitPublishing": ["published", "off", "apart"],
@@ -96,6 +97,8 @@
     "version": { "method": "GET", "path": "/api/version" },
     "upgrade": { "method": "GET", "path": "/api/upgrade" },
     "startUpgrade": { "method": "POST", "path": "/api/upgrade" },
+    "move": { "method": "GET", "path": "/api/move" },
+    "startMove": { "method": "POST", "path": "/api/move" },
     "memory": { "method": "GET", "path": "/api/memory" },
     "deleteMemory": { "method": "DELETE", "path": "/api/memory/:id" }
   },

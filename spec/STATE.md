@@ -44,13 +44,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T391 | A version move waits for every open answer and cuts none by itself | HYPER | - | todo |
-| T392 | The lobby shows a waiting move with a button to move now | HYPER | T391 | todo |
-| T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
-| T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
-| T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
-| T402 | An earlier prod starts no turn between the last look at its answers and the restart | HYPER | - | todo |
-| T403 | The lobby shows its kept messages again when an engine opens | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -64,6 +57,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T391
-- gusta-implement-task T394
-- gusta-implement-task T402
+- no runnable task: plan next with gusta-sketch

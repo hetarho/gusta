@@ -16,7 +16,7 @@ const badgeTones: Record<string, string> = { normal: 'text-ink', accent: 'text-a
 export const PARTS: Record<PartName, (part: PartProps) => ReactNode> = {
   column: ({ children }) => <div className="flex min-w-0 flex-col gap-3">{children}</div>,
   row: ({ children }) => <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>,
-  card: ({ children }) => <div className="min-w-0 space-y-3 rounded-xl border border-edge px-3 py-2">{children}</div>,
+  card: ({ children }) => <div className="screen-card">{children}</div>,
   heading: ({ props }) => <h2 className="min-w-0 text-title font-semibold wrap-anywhere">{props.text}</h2>,
   text: ({ props }) => (
     <p className={`max-w-(--measure) min-w-0 whitespace-pre-wrap wrap-anywhere ${props.tone === 'muted' ? 'text-muted' : ''}`}>{props.text}</p>
