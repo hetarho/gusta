@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-hdrmodel
-> mode:autopilot | host:srv2304254 | from:2026-12-25T12:17:32.845Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T12:17:32.845Z | to:2026-12-25T12:22:15.360Z | push:-
 
 ## done
 - planning T399: completed · claude[default]/opus@high (a7a1a368c68d)
@@ -343,6 +343,10 @@ gusta-kind: report
 
 ## checks
 - review T399 (unit 2): approved by codex/gpt-6-luna@high
+- time: 5m — planning 1m/1 (model 1m, task checks 0m), implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T399 2m; input 2.2M tokens, cache read 94%
+- task checks: 3 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-hdrmodel-ce13f972 at ca923884c2c5b12dcc02144f79eecc83ac2acd00
