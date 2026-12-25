@@ -511,6 +511,7 @@ gusta-kind: sessions
 - 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 
 ## log
+- 261225 gusta-create-task T450 T451 (CI-only failures, no SSOT change)
 - 261225 T449 done
 - 261225 T423 review findings accepted as notes by the owner (261226): one P2 on the unconfirmed warning after a lost answer and a refused retry; no further fix round
 - 261225 T419 review findings accepted as notes by the owner (261226): two P2 on where the end line stands when a conversation is reopened; no further fix round
@@ -530,4 +531,3 @@ gusta-kind: sessions
 - 261225 T416 done
 - 261225 ab chat-plain-ui-2: keep b as sketch/chat-plain-ui — Smoked glass panes over the lit wall: three glass densities for levels, Chrome-like conversation ta…
 - 261225 T441 done
-- 261225 T415 done
