@@ -477,6 +477,7 @@ gusta-kind: sessions
 | T403 | restfin | gusta-session-start-restfin-6f6bfba4 | 82b2ec1ed180 | 2026-12-25T15:17Z |
 
 ## log
+- 261225 sketch progress-dashboard start
 - 261225 T403 done
 - 261225 T404 done
 - 261225 T402 done
@@ -496,4 +497,3 @@ gusta-kind: sessions
 - 261225 gusta-update-ssot HYPER start
 - 261225 T398 done
 - 261225 T397 done
-- 261225 gusta-create-task ARCH r33: T397 T398 (cause reproduced: preferencePrompt in the server process)
