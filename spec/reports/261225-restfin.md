@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-restfin
-> mode:autopilot | host:srv2304254 | from:2026-12-25T12:17:28.548Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T12:17:28.548Z | to:2026-12-25T15:24:44.793Z | push:-
 
 ## done
 - task T391: completed · claude[default]/opus@xhigh (b1ce6f51e12c)
@@ -379,14 +379,13 @@ gusta-kind: report
 - review T395 (unit 6): approved by codex/gpt-6.1-terra@ultra
 - review T396 (unit 7): approved by codex/gpt-6.1-terra@high
 - shared integration: held (-); full verification is not repeated automatically.
-- time: 1h12m — implementation 1h02m/7 (model 1h00m, task checks 3m), gate 0m, CI 0m, host 10m; slowest T401 16m; input 22.4M tokens, cache read 94%
-- task checks: 8 runs, 3m
 - review T402 (unit 2): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T404
 - review T404 (unit 3): approved by codex/gpt-6.1-terra@ultra
 - review T403 (unit 4): approved by codex/gpt-6.1-terra@high
+- time: 50m — planning 3m/1 (model 3m, task checks 0m), implementation 42m/3 (model 41m, task checks 0m), gate 0m, CI 0m, host 5m; slowest T403 21m; input 2.5M tokens, cache read 91%
+- task checks: 6 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- landing waits: held — The owner decides on the review findings of T391 (the parked inbox line) first.
-- session branch on origin: gusta-session-start-restfin-6f6bfba4 at bc7f656c1dc074e94447c6cfd0d4cbb62b61f100
+- session branch on origin: gusta-session-start-restfin-6f6bfba4 at b136daa90be7e2c2447c2ce46ab52539cf2d8337
