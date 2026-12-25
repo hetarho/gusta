@@ -263,7 +263,7 @@ export function requireSession(service, { headers, setHeader }) {
 }
 
 // The external listener's own routes. Like the pairing routes, they get the request headers and `setHeader`.
-export function externalRoutes({ services, protocol }, service) {
+export function externalRoutes({ services, protocol, clientBuild }, service) {
   const { session, enter, logout, touch } = CONTRACT.externalRoutes
   // Names for the page: an id says nothing to the owner.
   const named = async scope => scope === 'all' ? 'all'
@@ -273,7 +273,9 @@ export function externalRoutes({ services, protocol }, service) {
       const token = externalToken(headers)
       const { scope, ...found } = service.state(token)
       if (token !== undefined && found.state === 'none') setHeader('set-cookie', CLEARED)
-      return { plane: 'external', ...found, ...(scope && { projects: await named(scope) }), language: await readUiLanguage(), protocol }
+      return { plane: 'external', ...found, ...(scope && { projects: await named(scope) }), language: await readUiLanguage(), protocol,
+        // Before a session the page is told nothing else of the server (HYPER-31).
+        ...(found.state === 'active' && await clientBuild()) }
     } },
     { ...enter, handler: ({ body }, { headers, setHeader }) => {
       const { token, ...shown } = service.enter(body?.code, headers)

@@ -393,8 +393,14 @@ test('client files are served without pairing, with the security headers and not
   assert.deepEqual([photo.text, photo.headers['content-type'], photo.headers['cache-control']],
     ['photo', 'image/webp', script.headers['cache-control']])
   assert.match(photo.headers['cache-control'], /immutable/)
-  // One that is not there answers with the page, which is never cached for good.
-  assert.equal((await call('GET', '/walls/gone.webp')).headers['cache-control'], 'no-cache')
+  // One that is not there answers with the page. The browser never stores that one, whatever path it answers (HYPER-47).
+  for (const target of ['/', '/index.html', '/rooms/x', '/walls/gone.webp', '/assets/gone.js']) {
+    const page = await call('GET', target)
+    assert.deepEqual([page.text, page.headers['cache-control']], ['index', 'no-store'], target)
+  }
+  assert.match(script.headers['cache-control'], /immutable/)
+  writeFileSync(path.join(dir, 'dist/sw.js'), 'worker')
+  assert.equal((await call('GET', '/sw.js')).headers['cache-control'], 'no-cache')
   for (const target of ['/', '/rooms/x', '/assets', '/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/%00', '/%zz', '//api/session']) {
     assert.equal((await call('GET', target)).text, 'index', target)
   }
@@ -405,6 +411,19 @@ test('client files are served without pairing, with the security headers and not
     assert.equal(response.headers['referrer-policy'], 'no-referrer')
     assert.equal(response.headers['access-control-allow-origin'], undefined)
   }
+})
+
+test('the session names the served client build to a paired device only', async t => {
+  const { call, dir, pair } = await start(t)
+  const headers = await pair()
+  const build = async sent => (await call('GET', CONTRACT.routes.session.path, { headers: sent })).json().build
+  mkdirSync(path.join(dir, 'dist'), { recursive: true })
+  assert.equal(await build(headers), undefined)
+  writeFileSync(path.join(dir, 'dist/build.json'), JSON.stringify({ build: 'gusta 1.2.0 aaaaaaaaaaaa' }))
+  assert.equal(await build(headers), 'gusta 1.2.0 aaaaaaaaaaaa')
+  assert.equal(await build({}), undefined)
+  writeFileSync(path.join(dir, 'dist/build.json'), 'not json')
+  assert.equal(await build(headers), undefined)
 })
 
 test('a raw route answers a client asset before pairing, with the host check and the security headers', async t => {

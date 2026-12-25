@@ -44,7 +44,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
+| T371 | A client of another build than the server reloads itself | HYPER ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

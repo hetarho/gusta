@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { CLIENT_DIST, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
+import { CLIENT_DIST, clientBuild, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
 import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
 import { createExternalListener } from './hyper-external-listener.mjs'
@@ -147,7 +147,8 @@ export async function sendStatic(res, pathname, dist, fs) {
   if (!bytes) return send(res, 503, NOT_BUILT, { 'content-type': 'text/plain; charset=utf-8' })
   // The names under assets/ (put by the build) and walls/ (the client's own) carry a hash of the content.
   const hashed = ['assets', 'walls'].some(folder => file.startsWith(path.join(dist, folder) + path.sep))
-  const cache = hashed ? 'public, max-age=31536000, immutable' : 'no-cache'
+  // The first page names those files: a stored one would open an earlier client (HYPER-47).
+  const cache = hashed ? 'public, max-age=31536000, immutable' : file === index ? 'no-store' : 'no-cache'
   send(res, 200, bytes, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': cache })
 }
 
@@ -287,7 +288,12 @@ export async function createHyperServer({ env = process.env, root, settings, ins
   if (instance === 'prod') await deps.renewRuntime?.()
 
   const journal = instance === 'prod' ? createJournal({ dir: path.join(hyperStateDir(env), 'events'), clock, fs }) : undefined
-  const context = { env, root, settings, journal, services: {}, clock, deps, instance, protocol: PROTOCOL }
+  const context = { env, root, settings, journal, services: {}, clock, deps, instance, protocol: PROTOCOL,
+    // Read when asked: the files are served from the disk too.
+    clientBuild: async () => {
+      const build = await clientBuild(path.resolve(clientDist), fs)
+      return build ? { build } : {}
+    } }
   const identity = random(32).toString('base64url')
   const localToken = instance === 'prod' ? identity : null
   const localDigest = localToken && digest(localToken)

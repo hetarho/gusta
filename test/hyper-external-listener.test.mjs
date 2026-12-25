@@ -18,6 +18,7 @@ const ORIGIN = `https://${HOST}`
 const MINUTE = 60_000
 const PHONE = { 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36' }
 const PROJECTS = [{ id: 'a', name: 'One' }, { id: 'b', name: 'Two' }]
+const BUILD = 'gusta 1.2.0 aaaaaaaaaaaa'
 const SECRET = 'hidden-value'
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const refusal = (statusCode, data) => Object.assign(new Error('refused'), { statusCode, data })
@@ -28,7 +29,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-external-listener-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   mkdirSync(path.join(dir, 'dist/assets'), { recursive: true })
-  for (const [name, text] of [['index.html', 'index'], ['assets/a.js', 'script'], ['manifest.webmanifest', 'manifest']]) writeFileSync(path.join(dir, 'dist', name), text)
+  for (const [name, text] of [['index.html', 'index'], ['assets/a.js', 'script'], ['manifest.webmanifest', 'manifest'], ['build.json', JSON.stringify({ build: BUILD })]]) writeFileSync(path.join(dir, 'dist', name), text)
   const env = { XDG_STATE_HOME: dir }
   const time = { now: Date.now() }, calls = [], logs = [], made = []
   const note = (name, answer) => (...args) => { calls.push([name, ...args]); return answer?.(...args) }
@@ -173,8 +174,10 @@ test('only the external host name and its own origin are accepted', async t => {
 
 test('before a session only the client files, the session state and the entry answer', async t => {
   const { call, calls, env } = await start(t)
-  assert.equal((await call('GET', '/')).text, 'index')
-  assert.equal((await call('GET', '/rooms/a')).text, 'index')
+  for (const target of ['/', '/rooms/a']) {
+    const page = await call('GET', target)
+    assert.deepEqual([page.text, page.headers['cache-control']], ['index', 'no-store'])
+  }
   const script = await call('GET', '/assets/a.js')
   assert.equal(script.text, 'script')
   assert.match(script.headers['content-security-policy'], /default-src 'self'/)
@@ -217,7 +220,8 @@ test('a right code waits with the confirmation number and becomes active on appr
   assert.deepEqual([early.status, early.headers['set-cookie']], [401, undefined])
   await approve()
   const active = await call('GET', '/api/session', { headers })
-  assert.deepEqual(active.json(), { ...shown, state: 'active' })
+  // The served client build is told with the session, and not before it (HYPER-47).
+  assert.deepEqual(active.json(), { ...shown, state: 'active', build: BUILD })
   assert.equal(active.headers['set-cookie'], undefined)
 
   const all = await enter({ projects: 'all' })

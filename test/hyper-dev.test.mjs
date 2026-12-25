@@ -61,8 +61,15 @@ async function fixture(t) {
 
 test('dev serves working-tree data, shares prod devices, forwards reads and refuses every other route', async t => {
   const f = await fixture(t), prodListeners = listeners(), devListeners = listeners()
+  // Each instance serves a client of its own, and names that one.
+  const dist = async name => {
+    const dir = path.join(f.root, name)
+    await mkdir(dir)
+    await writeFile(path.join(dir, 'build.json'), JSON.stringify({ build: `gusta 1.2.0 ${name}` }))
+    return dir
+  }
   const data = { rooms: [{ id: 'one', name: 'One', state: 'idle' }], report: { name: 'note', text: 'history' }, model: { tool: 'claude', model: 'opus', models: ['opus'] } }
-  const prod = await createHyperServer({ ...f, deps: { createServer: prodListeners.createServer, loadModule: async specifier => specifier === SERVICES.theme ? themeModule : specifier === SERVICES.rooms ? {
+  const prod = await createHyperServer({ ...f, deps: { clientDist: await dist('prod'), createServer: prodListeners.createServer, loadModule: async specifier => specifier === SERVICES.theme ? themeModule : specifier === SERVICES.rooms ? {
     create: () => ({}), routes: () => [
       { ...CONTRACT.routes.rooms, handler: () => data.rooms },
       { ...CONTRACT.routes.report, handler: () => data.report },
@@ -95,7 +102,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
     return request
   }
   const dev = await createHyperServer({ ...f, env: { ...f.env, GUSTA_HYPER_INSTANCE: 'dev' }, deps: {
-    createServer: devListeners.createServer, prodRequest, loadModule: async () => assert.fail('dev must not create a service'),
+    clientDist: await dist('dev'), createServer: devListeners.createServer, prodRequest, loadModule: async () => assert.fail('dev must not create a service'),
   } })
   t.after(() => dev.close())
   const call = devListeners.made[0].call
@@ -104,8 +111,8 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   assert.equal(dev.context.instance, 'dev')
   assert.equal(dev.context.journal, undefined)
   assert.deepEqual(Object.keys(DEV_SERVICES), Object.keys(SERVICES))
-  assert.deepEqual((await prodCall('GET', '/api/session', { headers: { cookie } })).json(), { plane: 'control', paired: true, language: 'en', instance: 'prod', protocol: PROTOCOL })
-  assert.deepEqual((await call('GET', '/api/session', { headers: { cookie } })).json(), { plane: 'control', paired: true, language: 'en', instance: 'dev', protocol: PROTOCOL })
+  assert.deepEqual((await prodCall('GET', '/api/session', { headers: { cookie } })).json(), { plane: 'control', paired: true, language: 'en', instance: 'prod', protocol: PROTOCOL, build: 'gusta 1.2.0 prod' })
+  assert.deepEqual((await call('GET', '/api/session', { headers: { cookie } })).json(), { plane: 'control', paired: true, language: 'en', instance: 'dev', protocol: PROTOCOL, build: 'gusta 1.2.0 dev' })
   assert.equal((await call('GET', '/api/session', { headers: { cookie } })).headers['set-cookie'], undefined)
   assert.equal((await call('GET', '/owner/theme.css')).text(), ':root {\n  --color-canvas: #123;\n}\n')
   const screens = (await call('GET', '/api/owner/screens', { headers: { cookie } })).json()

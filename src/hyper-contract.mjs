@@ -226,6 +226,7 @@ import { fileURLToPath } from 'node:url'
  * @property {() => number} clock milliseconds, like Date.now
  * @property {object} deps injected outside world
  * @property {'prod' | 'dev'} instance `prod` unless the server was started as dev
+ * @property {() => Promise<{build?: string}>} clientBuild the name of the client build served now, for a session answer
  * @property {() => string[]} pairedDevices the ids of the devices paired now
  *
  * @typedef {object} HyperRequest
@@ -267,6 +268,13 @@ export const INBOX_VIEW = CONTRACT.inboxView
 // The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).
 export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupted'])
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
+// The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.
+export async function clientBuild(dist, fs) {
+  try {
+    const { build } = JSON.parse(await fs.promises.readFile(path.join(dist, 'build.json'), 'utf8'))
+    return typeof build === 'string' && build ? build : undefined
+  } catch { return undefined }
+}
 export const LOCAL_TOKEN_HEADER = 'x-gusta-local'
 export const PROJECT_TOKEN_HEADER = 'x-gusta-project'
 // What a project session finds in its environment to reach its own project channel.

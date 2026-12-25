@@ -22,6 +22,7 @@ const report = JSON.parse(result.stdout)
 const packedFiles = new Set(report[0].files.map((file) => file.path))
 const requiredCoreFiles = [
   'hyper/dist/index.html',
+  'hyper/dist/build.json',
   'bin/gusta.mjs',
   'bin/gusta-maintain.mjs',
   'src/project-registry.mjs',
