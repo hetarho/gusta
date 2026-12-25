@@ -436,6 +436,7 @@ gusta-kind: sessions
 - 261225 decided ARCH-13: T389 touches에 src/secret-guard.mjs, src/tui-coordinator.mjs, src/hyper-turns.mjs를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: src/chat.mjs 안에서만 고치기. 이유: 턴의 글 전체를 순서대로 가진 기록이 조정자(tui-coordinator)에 있고, 비밀 값의 위치는 검사(secret-guard)만 알며, 서버 재시작으로 끊긴 턴도 같은 검사를 써야 새 우회로가 남지 않는다.
 - 261225 decided HYPER-25: T389 비밀 값 검사: 읽은 메시지를 사이에 두고 값 전체가 나뉘어 적힌 턴을 어떻게 끝내나 → 선택: 한 답에 값 전체가 있을 때처럼 턴을 실패로 끝내고, 값이 걸친 부분의 글은 남기지 않는다. 대안: 걸친 부분만 빼고 답을 보내기. 이유: 끝난 답은 값 전체가 있을 때만 실패한다는 지금 규칙과 같다.
 - 261225 parked HYPER-25: T389 CLI 터미널 채팅(src/tui-chat.mjs의 progress)은 작업 중인 글을 비밀 값 검사 없이 소유자 자신의 터미널에 그린다. 보내거나 저장하지는 않는다. chat.openText를 거치게 할지 소유자가 정한다. 추천: 거치게 하기
+- 261225 suggest ARCH-13: 대기 중인 메시지와 같은 글을 다시 보내는 중에 연결이 끊기면(HYPER-47, T390에서 남긴 경우), 앞선 대기 메시지가 시작한 턴의 start를 새 메시지의 확인으로 볼 수 있다. 그 뒤 POST가 거절되면 글이 입력칸으로 돌아오지 않는다. 메시지를 보낼 때 같은 글의 대기 메시지도 함께 세도록 hyper/src/app/store.ts를 고치는 것을 검토하기
 
 ## unlanded
 | id | tag | branch | commit | at |
