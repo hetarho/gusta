@@ -436,6 +436,7 @@ gusta-kind: sessions
 | T349 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 2bfa46a08613 | 2026-12-25T01:52Z |
 
 ## log
+- 261225 gusta-create-task review findings T341 T346 start
 - 261225 T349 done
 - 261225 T362 done
 - 261225 T348 done
@@ -455,4 +456,3 @@ gusta-kind: sessions
 - 261225 T342 done
 - 261224 T353 done
 - 261224 T354 done
-- 261224 T352 done
