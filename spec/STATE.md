@@ -54,6 +54,8 @@ gusta-registered: true
 | T382 | The web client shows the kept text of an ended turn | HYPER | T381 | todo |
 | T383 | A turn's answer is saved in parts, one after the messages it followed | ARCH HYPER | T381 | todo |
 | T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
+| T389 | An unfinished secret is held back across a read of a passed message | ARCH HYPER | - | todo |
+| T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
