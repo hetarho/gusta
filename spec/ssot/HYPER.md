@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r36 | One always-on server commands every project and administers itself from the owner's phone.
+> r39 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -61,7 +61,7 @@ gusta-first: [1, 2, 5]
   - Adding by Git URL, in the lobby or the terminal, clones the repository under the root folder and registers it in the machine's project registry. A Git repository already under the root is added by name.
   - Cloning, fetching and pushing use the Git credentials the owner set up for project work →=ARCH-18. A failed clone reports the reason and registers nothing.
   - A project needs no GUSTA spec to be added. Its coordinator starts it like any new project, with skills installed →=ARCH-7.
-  - Removing a project unregisters it and closes its room and previews. It never deletes the folder or the conversation history.
+  - Removing a project unregisters it and closes its room, its previews and its hosted product →=HYPER-48. It never deletes the folder or the conversation history.
 - HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
   - The signed-in agent then installs what is still missing: Git, the Git host's client →=ARCH-1, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
@@ -85,7 +85,7 @@ gusta-first: [1, 2, 5]
   - A turn that a stop or a restart ended is shown as cut after the next start, with that reason. It is never shown as working. The owner's next message there is taken as usual.
 - HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=HYPER-39 counts too.
-  - A room opens full-screen with three views: Chat, Previews and Progress →=HYPER-42.
+  - A room opens full-screen with four views: Chat, Previews, Progress →=HYPER-42 and Live →=HYPER-48.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
   - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
@@ -227,7 +227,7 @@ gusta-first: [1, 2, 5]
   - On a signed-out account the sign-in action is the emphasized control of its row.
   - The accounts view →~HYPER-10 and every other place that shows an account's sign-in state use the same mark.
 - HYPER-27 [o] The owner starts a new conversation in a room from the room's header, at any time.
-  - The button, its sizes and what a press does are those of the lobby →=HYPER-24. It stands in the header left of the menu button →~HYPER-43, always in sight. It is there in each of the room's three views →~HYPER-10, and a press shows the Chat view.
+  - The button, its sizes and what a press does are those of the lobby →=HYPER-24. It stands in the header left of the menu button →~HYPER-43, always in sight. It is there in each of the room's views →~HYPER-10, and a press shows the Chat view.
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
   - Starting one calls no model →~HYPER-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
@@ -235,7 +235,7 @@ gusta-first: [1, 2, 5]
   - Every paired device →=HYPER-5 may start one, as in the lobby. No other right is added.
 - HYPER-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
   - The button has a line of its own in the room's Chat view →~HYPER-10. It is filled in the accent colour and carries a mark and the name "Yammy" with a verb. One line of small text beside it says what a run does. ← a button in the header was hard to find on a phone
-  - While a run works the run band stands in the line's place. While the phone's keyboard is open the line folds away →~HYPER-23. ← the conversation needs that height
+  - While a run works the run band stands in the line's place. Otherwise the line is always in sight, also while the text field has the focus or the phone's keyboard is open →~HYPER-23. ← a line that returns only after a press elsewhere looks lost
   - Pressing it opens a sheet of the web client with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four. The run's deadline is that many hours after its start →=ARCH-13.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
@@ -364,7 +364,7 @@ gusta-first: [1, 2, 5]
   - The tool is automatic or one tool that can run in that place: installed, signed in, allowed by the `agents` policy →=ARCH-15 and, in a room, usable by a project session →=ARCH-18. Automatic is the default and means the tool that the `orchestrator` setting and the policy choose.
   - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
   - There is no choice of effort. The tool's own effort applies.
-  - The control is the line under the title in the header of the lobby and of a room, in each of the room's three views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
+  - The control is the line under the title in the header of the lobby and of a room, in each of the room's views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
   - The line names, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place.
   - With automatic the line says automatic in the model's place, together with the model of the last turn where the tool reports it.
   - Without space the line is shortened from its end, never wrapped. ← a long status must not push the tool and the model out of view
@@ -383,8 +383,9 @@ gusta-first: [1, 2, 5]
   - An external session neither sees the control nor changes the choice, and the server refuses its request →=HYPER-32.
 - HYPER-39 [o] The lobby and each room hold several conversations at once, and the open ones are tabs.
   - Every conversation runs by itself. While one answers or works, the owner starts another, sends into another and reads another. No number of conversations that work at once is refused.
-  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It folds away while the phone's keyboard is open, as the Yammy line does →~HYPER-28.
+  - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It is always in sight, also right after a new conversation is started and while the text field has the focus or the phone's keyboard is open, as the Yammy line is →~HYPER-28.
   - A tab carries the title of its conversation and its state: works, needs an answer, stopped or has an unread result. The states differ in colour and shape together, never in colour alone, and each has a text for a screen reader.
+  - The mark of a working conversation turns without a pause for as long as the conversation works. With reduced motion →~HYPER-10 it stands still. It is a state and not part of the staging →~HYPER-15. ← a mark that stands still reads as stuck
   - The title is the start of the first message, made without a model call →~HYPER-4. An empty conversation is called new conversation.
   - Tabs stand in the order they were opened, the newest last. The shown one is emphasised and scrolled into view.
   - Changing the tab stops nothing and sends nothing. The draft, its photos and the reading place stay with their conversation.
@@ -496,6 +497,48 @@ gusta-first: [1, 2, 5]
   - A read of the conversation that fails, or that has no answer within the limit, is tried again by itself, without waiting for a new event. While it fails the conversation says that it may be behind, and what was shown stays.
   - None of this calls a model →~HYPER-4.
 
+- HYPER-48 [o] A room hosts the project's product on the server itself, under host names of the owner's, in its Live view.
+  - Live is the room's fourth view, after Progress →=HYPER-10. Reading it calls no model →~HYPER-4.
+  - What is hosted is the project's release branch at one commit: the branch of the `deploy` setting, else the land branch.
+  - The product is one process without administrator rights →=ARCH-18. The project's coordinator supplies the command that builds it and the command that serves it, when the owner first asks to host, and they are kept for the project. A project without both has no hosted product and the view says how to ask for one.
+    - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
+    - Every path is answered, `/api/` and `/local/` included, and the product sees the host name and the address of the visitor. ← a product serves its own API, which a preview does not →~HYPER-6
+  - Putting a commit on the address is called publishing. A commit is published only by a press of the owner's on a trusted device: the button in Live, or a publish card in the room. Landing alone publishes nothing. ← the owner chooses what goes public
+    - The project's coordinator never publishes by itself. It asks, and the room shows a publish card in the conversation whose session asked, placed as an approval card is →=HYPER-18. The lobby gets a notice →=HYPER-4. ← the server cannot tell a request the owner made in the room from one a session made by itself
+    - The card names the commit with its subject, the count of commits ahead of what is published, and the build and serve commands when the request changes the kept ones. It has two answers: publish and not now. It has no answer that covers later requests.
+    - A press on publish publishes the commit the card names, whatever the release branch has become since. Changed commands are kept only by that press.
+    - A newer request of the project replaces a waiting card, and a publishing from Live ends one as overtaken. One publishing runs at a time for a project, and a press during one is refused with the reason.
+    - The card shows the progress and the end as Live does, and the coordinator is told the end.
+    - The button says how many commits the release branch is ahead of what is published. With a remote, the remote's branch is what counts.
+  - A new version is built and started beside the running one. It takes over the address only after it answers, and the old one stops then.
+    - A version that fails to build or does not answer never takes over. The running one keeps the address, the view says why with the build record in reach, and a notice is posted →=HYPER-4.
+    - A published version that ends by itself is started again. The view says so when it keeps ending.
+  - The five versions published last are kept. The owner returns to one of them in the view, and it takes over as a new version does.
+  - The owner stops the product in the view and starts it again. A stopped product's addresses say that it is stopped.
+  - The product is restored after the server restarts and stays up through a move →~HYPER-20. It does not count toward the limit of open previews and is never stopped for being idle →~HYPER-6. While the server itself restarts, the product does not answer.
+  - Anyone with an address opens the product without signing in.
+  - It has one address under the preview base →~HYPER-6 while a preview domain is connected, and any number of host names of the owner's.
+    - The owner adds a host name in Live on a trusted device. The name must lie inside the zone of the DNS API token saved for the preview domain →=ARCH-21, and the server makes its DNS record and certificate →=ARCH-32.
+    - Refused, with the reason: a name outside that zone, with the zone named. A name that is or lies under the preview base, the external host name →~HYPER-30 or the control address. A name another project holds. A preview base or an external host name that is, or lies above, a saved product name is refused the same way.
+    - Without a connected preview domain no name is added, and the sheet says to connect the domain first.
+    - A name that fails to connect is not kept, and the names and previews already open keep answering.
+    - Removing a name removes its DNS record and its certificate, and the name no longer answers.
+    - Disconnecting the preview domain closes the product to the public with the previews →~HYPER-6. Its names are kept and connect again with the domain.
+  - The owner enters the environment values the product needs in Live on a trusted device, each a name and a value.
+    - A value is kept on the server only. The web client lists the names and never shows a value again. The owner replaces or removes one.
+    - A changed value applies from the next publishing, and the view says so while what runs is older than the values.
+    - The build and the product's process get the values. No project session, prompt, report, notice or log gets them, and a build record shows a saved value masked.
+    - The product runs as the same user as project sessions →~ARCH-18, so a session working in a project on the same server could read the values from the running product. The values sheet says so. ← every project runs as one user without administrator rights
+  - The view shows, from the top:
+    - the product's card: the state (running, publishing, failed, stopped or not set up), the first address, the published commit with its subject and when it was published
+    - the publish button with the count of commits ahead
+    - rows that open sheets →~HYPER-24: host names, environment values, earlier versions and build records
+    - open and stop
+  - A press is shown at once as in progress and as done only after the server confirms →=HYPER-37.
+  - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=HYPER-32. It sees a publish card without its buttons and without the commands.
+  - Removing the project →~HYPER-7 stops its product and removes its host names' DNS records and certificates, its kept versions and its saved values.
+  - The first version has one product per project. It has no second environment, no publishing on landing, no host name in another zone, and no database or other service started beside the process.
+
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
@@ -509,6 +552,9 @@ gusta-first: [1, 2, 5]
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
 - move: move that restarts prod → a conversation of the lobby or a room answers(⇒ waits, shown in the lobby | owner presses move now ⇒ cut) | none answers → restart → waiting messages delivered → result in the lobby
+- live: owner(room → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
+- live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
+- live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 - new conversation: owner(header button of the lobby | a room) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)
@@ -533,7 +579,8 @@ gusta-first: [1, 2, 5]
 - An external session reaches only what its allow-list names. It never reaches pairing, a device's token or a rights answer.
 - An external code and an external session exist in the server's memory only.
 - The hyper orchestrator never edits a project and never reads a project's files.
-- A project session and a preview server never hold administrator rights.
+- A project session, a preview server and a hosted product never hold administrator rights.
+- A saved environment value never leaves the server and is never shown, logged or put in a prompt.
 - A screen definition never runs code.
 - No credential, pairing secret, external code, session token or audio is written to the spec, a report, a notice or a log.
 - No model is called while waiting.
@@ -543,6 +590,9 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r39 261225 HYPER-28✎ HYPER-39✎ The tab line and the Yammy line fold away while the phone's keyboard is open → always in sight. The mark of a working conversation: whether it keeps moving unstated → turns for as long as it works, still with reduced motion.
+- r38 261225 HYPER-48✎ A publish asked in the room: undecided → a publish card the owner presses on a trusted device. The coordinator never publishes by itself. A preview base or external host name over a saved product name is refused.
+- r37 261225 HYPER-48+ HYPER-10✎ HYPER-7✎ A room hosts the project's product in a fourth view, Live: published by the owner, under host names of the owner's, with environment values kept on the server. Three room views → four. Removing a project closes its product too.
 - r36 261225 HYPER-6✎ A preview open until its branch or comparison is closed or the owner closes it → closed by itself when the comparison's choice is recorded or dropped or the branch landed or is gone, with the room told, the unchosen variants removed and the same check at every start.
 - r35 261225 HYPER-42✎ Five parts down one page in the order of their sources, nothing picked from Progress → four counts that switch one part at a time with chips for kinds, tasks split into can start and blocked, and a pick that opens a conversation with the request prepared.
 - r34 261225 HYPER-20✎ A message sent while the server restarts for a move unstated → waits until the start check is over and is delivered behind the ones that waited.

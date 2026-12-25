@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r33 | Development and verification rules for the GUSTA kit.
+> r36 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -284,8 +284,39 @@ gusta-first: [1, 3, 5]
     - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
   - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
+- ARCH-32 [o] A hosted product →~HYPER-48 runs in service units of its own and is reached through the preview listener.
+  - One module holds one record per project in the server's state, written atomically: the build and serve commands, the kept versions each with its commit, worktree, port and serve command, which one is published, whether the owner stopped it, and the host names.
+    - A version always starts with the serve command it answered with, also when the owner returns to it or the server restarts. ← a release may change how it is served, and the newest command need not fit an earlier commit
+    - A swap is one write: the version, the published name, the commands and the stopped flag change together. ← a restart between two writes would pair a version with another's command
+  - Each version has a worktree of its own at its commit. Its build and its process run as the second user →=ARCH-18 in service units separate from the server's, each ended with its whole control group. The process's unit starts again when it ends by itself. ← a child of the server dies with the server, and a product must outlive a restart and a move →~ARCH-19
+  - Publishing builds in the new worktree, starts the process on a free loopback port and asks it for a page. Only after an answer does the record name the new version, and only then is the old unit stopped.
+  - With a remote, the count of commits ahead is taken after the remote was asked for its branch, seconds earlier at most. When the remote does not answer, the count is unknown. ← a count from the last fetch says 0 while another clone has pushed
+  - A version answers when a request for `/` on its port gets any status below 500 within the time the publishing waits. A unit that keeps ending is left stopped after a fixed number of starts inside a fixed time, and the record says so.
+  - At its start the server starts the unit of each published version that is not running and stops every product unit no record names as published. A product the owner stopped is not started. ← a restart in the middle of publishing must leave one version, the recorded one
+  - A server without the second user →=ARCH-18 hosts nothing, and the state it answers says so.
+  - Saved environment values are one file per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
+    - Each version gets a copy of the values taken when it is published, and its unit reads that copy. ← a unit that starts again must not pick up values changed after the publishing
+  - No route, event, log or build record returns a value. A build record replaces each saved value by a mask before it is written, whatever the value's length.
+    - One build record is kept per kept version, capped in size, in the server's state.
+    - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
+  - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=HYPER-6 is unchanged.
+    - No preview is named `live`. ← its label would be the product's
+    - The visitor's address is the one the proxy states. The proxy replaces what the visitor sent in that header.
+    - Under the preview base a product's cookie loses its Domain as a preview's does. Under a host name of the owner's it is passed as sent. ← a cookie for the whole base would reach every preview
+  - Each host name of the owner's is a site of the proxy →=ARCH-21 with a certificate of its own, issued through the saved DNS token, that forwards to the preview listener.
+    - Every rewrite of the proxy's configuration carries the preview site, the external site →~ARCH-22 and every product site.
+    - A configuration the proxy refuses is replaced by the one before it, and the name that caused it is not kept. ← one bad name must not close the previews and external access
+    - Disconnecting the preview domain removes the DNS record and the certificate of every product name before the token is forgotten, and the names stay in the record. With no token, removing a name or a project removes the saved name alone.
+    - After a domain is connected, a kept name inside its zone is connected again. One outside it stays unconnected, and the state says why.
+  - The coordinator asks for a publishing, with the commands when they are new or changed, and reads the state with `gusta hyper live` over the project's channel. The project is the token's, no step of it returns a value, and no step publishes or changes the kept commands →=HYPER-48.
+    - The asking step ends as a rights request's does →~HYPER-18: the session ends its turn, and the end of the publishing is told in its conversation.
+  - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
+
 
 ## chg
+- r36 261225 ARCH-32✎ One serve command per project for every version → each kept version has its own. A swap in one write and a count of commits ahead against the remote as asked, unknown when it does not answer, were unstated.
+- r35 261225 ARCH-32✎ A product's address under the preview base, the values a restarted unit reads, DNS cleanup at a disconnect, the visitor's address and the coordinator's step unstated → `live--<project>`, a copy of the values per version, records removed before the token is forgotten, the proxy's header, and a step that only asks.
+- r34 261225 ARCH-32+ A hosted product runs in service units of its own, with one record per project, values handed through an environment file, routes on the preview listener and one proxy site per host name.
 - r33 261225 ARCH-18✎ How the server opens a project's runtime files unstated → as the second user, as it changes the project's files. A conversation failed when its preferences could not be read → it runs without them.
 - r32 261225 ARCH-13✎ A turn's messages saved together with one joined answer → each message followed by what the session answered after reading it, live and saved.
 - r31 261225 ARCH-11✎ ARCH-13✎ A table shown as its written text → drawn as a table, scrolled sideways when wider than the conversation. A message with photos refused while a turn works → waits with its photos.
