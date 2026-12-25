@@ -181,7 +181,7 @@ it('shows the progress of a room in scope, and a question leads to its closed co
   } : path === reports ? { reports: [], next: null } : other(path));
   await app.open(roomView);
   await app.click('Progress');
-  expect(app.host.querySelectorAll('.progress-part')).toHaveLength(5);
+  expect(app.host.querySelector('.progress-part')!.getAttribute('aria-label')).toBe('To choose');
   await press(app.host.querySelector('.progress-part button'));
   expect(messages()).toContain('Long ago');
   // The session opens no tab (HYPER-32).
