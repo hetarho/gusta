@@ -742,8 +742,8 @@
       "branch": "gusta-session-start-chatread-0ff4a635",
       "head": "66f7dbf7e5f8186c1e46dffe27f186f45da7434d",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-25T09:43:56.252Z",
+      "status": "working",
+      "at": "2026-12-25T09:44:32.844Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
