@@ -57,7 +57,7 @@ function Waiting({ lang, mode: { confirm, projects, lobby, minutes } }: { lang: 
     <>
       <h1>{t(lang, 'externalWaiting')}</h1>
       <p>{t(lang, 'externalConfirmNumber')}</p>
-      <p className="font-mono text-heading tracking-widest" data-confirm>{confirm}</p>
+      <p className="type-number" data-confirm>{confirm}</p>
       <p role="status">{t(lang, 'externalApproveSame')}</p>
       {/* The session answer tells the scope and the length together. */}
       {minutes > 0 && (

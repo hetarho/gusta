@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 
 const TOKEN = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\n]+\))/g;
-const LIST = /^(?:([-*])|(\d+)\.)\s+(.+)$/;
+// The indent says how deep an item stands.
+const LIST = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(.+)$/;
 const FENCE = /^\s*```/;
+const QUOTE = /^\s*>\s?/;
 // The line under a table header: dashes, optionally aligned, split by pipes.
 const TABLE_RULE = /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?)?\s*$/;
 // An escaped character, an inline code span or a pipe: only a pipe on its own splits cells.
@@ -13,9 +15,12 @@ export type ChipActions = { copy?: (text: string) => void; fill?: (text: string)
 type Span = { kind: 'text' | 'code' | 'strong' | 'link'; text: string };
 type Align = 'left' | 'center' | 'right' | undefined;
 type Block =
-  | { kind: 'code' | 'heading' | 'paragraph'; text: string }
+  | { kind: 'code' | 'quote' | 'paragraph'; text: string }
+  | { kind: 'heading'; text: string; level: number }
   | { kind: 'table'; header: string[]; align: Align[]; rows: string[][] }
-  | { kind: 'list'; items: { number?: number; text: string }[] };
+  | List;
+type Item = { number?: number; text: string; lists?: List[] };
+type List = { kind: 'list'; items: Item[] };
 
 function spans(text: string): Span[] {
   return text.split(TOKEN).map((part) => {
@@ -28,6 +33,10 @@ function spans(text: string): Span[] {
 
 /** A line of a block as it reads on screen, without its inline markup. */
 export const plainText = (text: string) => spans(text).map((span) => span.text).join('');
+
+/** The items of a list in the order they are read, those of the lists inside it too. */
+export const listLines = ({ items }: List): string[] =>
+  items.flatMap(({ text, lists = [] }) => [plainText(text), ...lists.flatMap(listLines)]);
 
 function inline(text: string, actions?: ChipActions): ReactNode[] {
   return spans(text).map(({ kind, text: value }, key) => {
@@ -64,6 +73,31 @@ function table(head: string, rule: string, body: string[]): Block {
   return { kind: 'table', header, align, rows: rest };
 }
 
+type Mark = { depth: number; number?: number; text: string };
+/** How far a line is indented. A tab goes on to the next fourth column. */
+const depthOf = (indent: string) => indent.replaceAll('\t', '    ').length;
+const markOf = (line: string): Mark | undefined => {
+  const found = LIST.exec(line);
+  return found ? { depth: depthOf(found[1]), number: found[3] === undefined ? undefined : Number(found[3]), text: found[4] } : undefined;
+};
+
+/** The items at one depth as a list, or as several where the kind of the marks changes. What stands deeper belongs to the item before it. */
+function nest(marks: Mark[]): List[] {
+  const lists: List[] = [];
+  const { depth } = marks[0];
+  for (let at = 0; at < marks.length;) {
+    const { number, text } = marks[at++];
+    const deeper = [];
+    // One column alone is a slip of the hand and no level.
+    while (at < marks.length && marks[at].depth > depth + 1) deeper.push(marks[at++]);
+    const item: Item = { number, text, ...(deeper.length && { lists: nest(deeper) }) };
+    const last = lists.at(-1);
+    if (last && (last.items[0].number === undefined) === (number === undefined)) last.items.push(item);
+    else lists.push({ kind: 'list', items: [item] });
+  }
+  return lists;
+}
+
 export function parseText(text: string): Block[] {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const startsTable = (at: number) => lines[at].includes('|') && TABLE_RULE.test(lines[at + 1] ?? '');
@@ -71,8 +105,8 @@ export function parseText(text: string): Block[] {
   for (let index = 0; index < lines.length;) {
     const line = lines[index++];
     if (!line.trim()) continue;
-    const heading = /^#{1,6}\s+(.+)$/.exec(line);
-    const item = LIST.exec(line);
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+    const item = markOf(line);
     if (FENCE.test(line)) {
       const code = [];
       while (index < lines.length && !FENCE.test(lines[index])) code.push(lines[index++]);
@@ -84,22 +118,26 @@ export function parseText(text: string): Block[] {
       while (index < lines.length && lines[index].includes('|')) body.push(lines[index++]);
       blocks.push(table(line, rule, body));
     } else if (heading) {
-      blocks.push({ kind: 'heading', text: heading[1] });
+      blocks.push({ kind: 'heading', text: heading[2], level: heading[1].length });
+    } else if (QUOTE.test(line)) {
+      const quote = [line];
+      while (index < lines.length && QUOTE.test(lines[index])) quote.push(lines[index++]);
+      blocks.push({ kind: 'quote', text: quote.map((said) => said.replace(QUOTE, '')).join('\n').trim() });
     } else if (item) {
-      const items = [item];
+      const marks = [item];
       while (index < lines.length) {
-        const next = LIST.exec(lines[index]);
-        if (!next || Boolean(next[1]) !== Boolean(item[1])) break;
-        items.push(next);
-        index++;
+        // An empty line before a deeper item is only room between them.
+        const at = lines[index].trim() ? index : index + 1;
+        const next = markOf(lines[at] ?? '');
+        if (!next || (at > index && next.depth <= item.depth + 1)) break;
+        marks.push(next);
+        index = at + 1;
       }
-      blocks.push({ kind: 'list', items: items.map((entry) => ({
-        number: entry[2] === undefined ? undefined : Number(entry[2]), text: entry[3],
-      })) });
+      blocks.push(...nest(marks));
     } else {
       const paragraph = [line];
       while (index < lines.length && lines[index].trim() && !FENCE.test(lines[index]) && !/^#{1,6}\s/.test(lines[index]) &&
-        !LIST.test(lines[index]) && !startsTable(index)) paragraph.push(lines[index++]);
+        !LIST.test(lines[index]) && !QUOTE.test(lines[index]) && !startsTable(index)) paragraph.push(lines[index++]);
       blocks.push({ kind: 'paragraph', text: paragraph.join('\n') });
     }
   }
@@ -122,18 +160,30 @@ function drawTable({ header, align, rows }: Extract<Block, { kind: 'table' }>, k
   );
 }
 
+function drawList({ items }: List, key: number, actions?: ChipActions): ReactNode {
+  const start = items[0].number;
+  const Marks = start === undefined ? 'ul' : 'ol';
+  return <Marks key={key} start={start === 1 ? undefined : start}>{items.map(({ number, text, lists }, index) => {
+    const previous = items[index - 1]?.number;
+    const jump = index > 0 && number !== undefined && number !== previous && number !== previous! + 1;
+    return (
+      <li key={index} value={jump ? number : undefined}>
+        {inline(text, actions)}{lists?.map((list, at) => drawList(list, at, actions))}
+      </li>
+    );
+  })}</Marks>;
+}
+
 export function formatText(text: string, actions?: ChipActions): ReactNode[] {
   return parseText(text).map((block, key) => {
     if (block.kind === 'code') return <pre key={key}><code>{block.text}</code></pre>;
     if (block.kind === 'table') return drawTable(block, key, actions);
-    if (block.kind === 'heading') return <h3 key={key}>{inline(block.text, actions)}</h3>;
-    if (block.kind !== 'list') return <p key={key}>{inline(block.text, actions)}</p>;
-    const start = block.items[0].number;
-    const List = start === undefined ? 'ul' : 'ol';
-    return <List key={key} start={start === 1 ? undefined : start}>{block.items.map(({ number, text }, index) => {
-      const previous = block.items[index - 1]?.number;
-      const jump = index > 0 && number !== undefined && number !== previous && number !== previous! + 1;
-      return <li key={index} value={jump ? number : undefined}>{inline(text, actions)}</li>;
-    })}</List>;
+    if (block.kind === 'quote') return <blockquote key={key}>{inline(block.text, actions)}</blockquote>;
+    if (block.kind === 'heading') {
+      // The view has the levels above. A third step is the last that differs at this text size.
+      const Heading = block.level === 1 ? 'h3' : block.level === 2 ? 'h4' : 'h5';
+      return <Heading key={key}>{inline(block.text, actions)}</Heading>;
+    }
+    return block.kind === 'list' ? drawList(block, key, actions) : <p key={key}>{inline(block.text, actions)}</p>;
   });
 }

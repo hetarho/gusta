@@ -58,9 +58,9 @@ it('names the tool and the model, then the status or the version, in the lobby a
     await app.click(tab);
     expect(line()!.textContent, tab).toBe('claude · model-small · Idle');
   }
-  // The full text stays the name while the line is shortened to one row.
+  // It is the name of the mark beside the title, and the sheet shows it.
   expect(line()!.getAttribute('aria-label')).toBe('claude · model-small · Idle');
-  expect(line()!.querySelector('span')!.className).toContain('truncate');
+  expect(line()!.querySelector('span')!.className).toBe('sr-only');
   expect(app.host.querySelectorAll('.conversation-heading p')).toHaveLength(1);
 
   await app.open({ stream: 'accounts', screen: 'accounts' });
@@ -73,7 +73,8 @@ it('keeps the tool and the model at the start of the line when the room has a lo
   await app.open(roomView);
   expect(line()!.textContent).toBe(`claude · model-small · ${status}`);
   expect(line()!.getAttribute('aria-label')).toBe(`claude · model-small · ${status}`);
-  expect(line()!.querySelector('span')!.className).toContain('truncate');
+  await openSheet();
+  expect(dialog()!.querySelector('p')!.textContent).toBe(`claude · model-small · ${status}`);
 });
 
 it('offers automatic and the tool’s models and shows a pressed one before the server answers', async () => {

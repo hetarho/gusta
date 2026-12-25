@@ -22,12 +22,26 @@ it('lists previews with name, kind and state, groups a comparison and opens addr
     ['main', 'Branch · Open'], ['cart-a', 'Variant · Open'], ['cart-b', 'Variant · Open'], ['wire', 'Sketch · Open'],
   ]);
   const comparison = app.host.querySelector('[aria-label="Comparison cart"]')!;
-  expect([...comparison.querySelectorAll('strong')].map((element) => element.textContent))
+  expect([...comparison.querySelectorAll('h3, strong')].map((element) => element.textContent))
     .toEqual(['Comparison: cart', 'cart-a', 'cart-b']);
   const link = comparison.querySelector('a')!;
   expect(link.getAttribute('href')).toBe('https://cart-a--sample.preview.example/');
   expect(link.target).toBe('_blank');
+  // One word is drawn. A screen reader hears which one it opens.
+  expect([link.textContent, link.getAttribute('aria-label')]).toEqual(['Open', 'Open preview: cart-a']);
   expect(link.rel).toBe('noopener noreferrer');
+});
+
+it('puts what can be opened before what ended, whenever it opened', async () => {
+  const answers: Record<string, unknown> = { [path]: [preview('main', 'branch')] };
+  app = await mount({ answers });
+  await app.open();
+  await app.click('Previews');
+  answers[path] = [];
+  await system({ closed: { id: 'main', project: project.id, kind: 'branch', name: 'main', reason: 'limit' } });
+  answers[path] = [preview('wire', 'sketch')];
+  await system({ opened: preview('wire', 'sketch') });
+  expect(rows().map(([name]) => name)).toEqual(['wire', 'main']);
 });
 
 it('follows preview events and shows why one stopped or failed', async () => {

@@ -29,8 +29,8 @@ export function SettingCard({ lang, suggestion, keep, open }: {
       </p>
       <p>{why}</p>
       <div className="chat-actions">
-        <button type="button" onClick={keep}>{t(lang, 'keepSetting')}</button>
         <button type="button" className="primary" onClick={open}>{t(lang, 'changeAndRun')}</button>
+        <button type="button" onClick={keep}>{t(lang, 'keepSetting')}</button>
       </div>
     </section>
   );

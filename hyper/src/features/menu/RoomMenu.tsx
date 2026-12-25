@@ -2,7 +2,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { SparkIcon } from '../../chat/icons';
+import { NewConversationIcon, SparkIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 import { usePastSheet } from '../conversations/PastSheet';
@@ -47,10 +47,12 @@ function Row({ icon, name, reason, mark, press }: {
   );
 }
 
-export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYammy, past }: {
+export function RoomMenu({ lang, external, newReason, startNew, settings, inbox, yammyReason, openYammy, past }: {
   lang: Language;
   /** An external session changes no setting and reads no inbox (HYPER-32). */
   external: boolean;
+  /** As the plus after the tabs, in reach from the room's other views too. */
+  newReason?: string; startNew: () => void;
   /** The room's project settings. An external session never opens them. */
   settings: { project: string; online: boolean; actions: SettingActions; openSetting: (key: string) => void };
   /** The inbox of the room's project (HYPER-45). An external session never reads it. */
@@ -124,6 +126,7 @@ export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYam
       ) : open === 'menu' ? (
         <Sheet key="menu" title={t(lang, 'roomMenu')} close={close} dismissable>
           <ul className="space-y-1">
+            <Row name={t(lang, 'newConversation')} icon={<NewConversationIcon />} reason={newReason} press={leaveFor(startNew)} />
             {!external && (
               <>
                 <Row name={t(lang, 'projectSettings')} press={() => setOpen('projectSettings')}

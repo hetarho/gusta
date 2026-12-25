@@ -3,8 +3,8 @@ import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { YammySheet } from '../../app/store';
 import { fill, t, type Language } from '../../i18n/strings';
-import { SparkIcon } from '../../chat/icons';
 import { Sheet } from '../accounts/Sheet';
+import { Toast } from '../../chat/Toast';
 import { levelName } from '../setup/SettingCard';
 import { hourChoices, textLimit, type YammyChoices, type YammySetup } from './message';
 
@@ -73,6 +73,9 @@ export function YammyStart({ lang, sheet, working, held, online, dev, sending, o
 }) {
   const reasonId = useId();
   const reason = yammyReason(lang, dev, working, held);
+  // A press during other work tells the reason as a passing notice, and another press tells it again.
+  const busy = reason !== undefined && !dev && !held;
+  const [told, tell] = useState(0);
   const title = t(lang, 'yammy');
   const error = sheet?.error ? typeof sheet.error === 'string' ? t(lang, sheet.error) : sheet.error.text : null;
   const closeButton = (action: () => void) => (
@@ -85,13 +88,16 @@ export function YammyStart({ lang, sheet, working, held, online, dev, sending, o
     <>
       <div className="yammy-line">
         <button type="button" className="yammy-button" aria-disabled={reason ? true : undefined}
-          aria-describedby={reasonId} onClick={() => { if (!reason) open(); }}>
-          <SparkIcon />{t(lang, 'yammyAction')}
+          aria-describedby={reasonId} onClick={() => { if (!reason) open(); else if (busy) tell(told + 1); }}>
+          {t(lang, 'yammyAction')}
         </button>
-        <span id={reasonId}>{reason ?? t(lang, 'yammyDescription')}</span>
+        {/* What a run does is told in its sheet, and why a held room starts none on its card. */}
+        <span id={reasonId} className="sr-only">{reason ?? t(lang, 'yammyDescription')}</span>
       </div>
+      {busy && told > 0 && <Toast key={told} lang={lang} passing>{reason}</Toast>}
       {sheet ? createPortal(
         <Sheet title={title} close={close} dismissable>
+          <p className="type-secondary text-muted">{t(lang, 'yammyDescription')}</p>
           {sheet.info ? (
             <Form lang={lang} info={sheet.info} choices={sheet.choices} error={error} reason={reason}
               disabled={Boolean(reason) || !online || sending} start={start} close={close} />

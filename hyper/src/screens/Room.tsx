@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Preview } from '../api/previews';
 import type { ReportLoader } from '../chat/Report';
 import type { RunSummary } from '../chat/reduce';
@@ -9,8 +10,10 @@ import { t, type Language } from '../i18n/strings';
 
 const views = ['chat', 'previews', 'progress'] as const;
 
-export function Room({ lang, chat, summary, roomId, roomState, requestedReport, latestReport, loadReport,
+export function Room({ switchPlace, lang, chat, summary, roomId, roomState, requestedReport, latestReport, loadReport,
   previews, previewsFailed, online, loadPreviews, progress, picks, openConversation }: {
+  /** Where in the header the switch between the views stands. */
+  switchPlace: HTMLElement | null;
   lang: Language; chat: ReactNode; summary?: RunSummary; roomId: string; roomState?: string;
   requestedReport?: string; latestReport?: string; loadReport: ReportLoader;
   progress: ProgressReads; picks: ProgressPicks; openConversation: (id: string) => void;
@@ -20,11 +23,14 @@ export function Room({ lang, chat, summary, roomId, roomState, requestedReport, 
   const [report, openReport] = useState(requestedReport);
   return (
     <>
-      <nav className="room-tabs" aria-label={t(lang, 'roomViews')}>
-        {views.map((view) => <button key={view} aria-pressed={selected === view} onClick={() => select(view)}>
-          {t(lang, view)}
-        </button>)}
-      </nav>
+      {switchPlace && createPortal(
+        <nav className="room-tabs" aria-label={t(lang, 'roomViews')}>
+          {views.map((view) => (
+            <button key={view} type="button" aria-pressed={selected === view} onClick={() => select(view)}>
+              <span className="truncate">{t(lang, view)}</span>
+            </button>
+          ))}
+        </nav>, switchPlace)}
       {selected === 'chat' && chat}
       {selected === 'previews' && <Previews lang={lang} roomId={roomId} rows={previews} failed={previewsFailed}
         online={online} load={loadPreviews} />}

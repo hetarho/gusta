@@ -41,7 +41,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   });
   // The text being written answers what was read, so an unread message stays below it (ARCH-13).
   if (conversation.partial) {
-    list.splice(firstUnread(messages), 0, <article className="message" key="partial">{formatText(conversation.partial, actions)}</article>);
+    list.splice(firstUnread(messages), 0, <article className="message written-message" key="partial">{formatText(conversation.partial, actions)}</article>);
   }
   return (
     <div className="message-list">
@@ -80,13 +80,21 @@ function Photos({ lang, photos = [] }: { lang: Language; photos?: Attachment[] }
   </ul>;
 }
 
+// Hangul, kana, ideographs and full-width forms take twice the room of a Latin letter.
+const WIDE = /[\u1100-\u11ff\u3040-\u9fff\uac00-\ud7a3\uff00-\uff60]/g;
+/** As wide as half of a phone's answer holds in one line. */
+const HALF = 20;
+/** Short options stand in two columns, long ones one above the other. */
+export const choiceLayout = (options: string[]) =>
+  options.length > 1 && options.every((option) => option.length + (option.match(WIDE)?.length ?? 0) <= HALF) ? 'grid' : 'list';
+
 // The options of a question (ARCH-23). Once a message follows it, they only show which one the owner answered.
 function Choices({ lang, options, later, choose, held }: {
   lang: Language; options: string[]; later: Message[]; choose?: (option: string) => void; held?: boolean;
 }) {
   const answer = later.find(({ who }) => who === 'user')?.text.trim();
   return (
-    <div className="chat-actions choices">
+    <div className="chat-actions choices" data-layout={choiceLayout(options)}>
       {options.map((option, index) => {
         const chosen = option === answer;
         const className = chosen ? 'chosen' : undefined;

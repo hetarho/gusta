@@ -78,7 +78,7 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
               </ul>
               <fieldset>
                 <legend>{t(lang, 'yammyScope')}</legend>
-                <div className="chat-actions">
+                <div className="chat-actions setting-choices">
                   {info.levels.map((level) => (
                     <button type="button" key={level} aria-pressed={sheet.level === level} disabled={busy}
                       onClick={() => edit({ level })}>
@@ -90,7 +90,7 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
               {sheet.lobby ? <p>{t(lang, 'saveScope')}: {t(lang, 'allProjects')}</p> : (
                 <fieldset>
                   <legend>{t(lang, 'saveScope')}</legend>
-                  <div className="chat-actions">
+                  <div className="chat-actions setting-choices">
                     {([false, true] as const).map((global) => (
                       <button type="button" key={String(global)} aria-pressed={sheet.global === global} disabled={busy}
                         onClick={() => edit({ global })}>

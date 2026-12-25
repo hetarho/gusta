@@ -28,7 +28,7 @@ export function Additions({ lang, additions, failed, retry }: {
               </li>
             ))}
           </ul>
-          <p className="px-6 pt-3 text-small text-muted">{t(lang, 'additionsRemove')}</p>
+          <p className="px-6 pt-3 type-secondary text-muted">{t(lang, 'additionsRemove')}</p>
         </>
       )}
     </div>

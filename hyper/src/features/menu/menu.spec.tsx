@@ -5,7 +5,7 @@ import { conversationServer } from '../../api/conversations.fake';
 import { lobbyStream } from '../../api/transport';
 import { mount, roomView } from '../../test/harness';
 
-const ALL = ['Project settings', 'Inbox', 'Start Yammy', 'Past conversations'];
+const ALL = ['New conversation', 'Project settings', 'Inbox', 'Start Yammy', 'Past conversations'];
 const BUSY = 'The room is working. Start Yammy when it is done.';
 const EXTERNAL = { answers: { '/api/session':
   { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } };
@@ -54,7 +54,9 @@ it('keeps the menu button at the right end of a room header, a new conversation 
   for (const tab of ['Chat', 'Previews', 'Progress']) {
     await press(viewTab(tab));
     expect(header().lastElementChild).toBe(menuButton());
-    expect(menuButton()!.previousElementSibling).toBe(newButton());
+    // An older server has no tabs: the plus that follows them stands here.
+    expect(menuButton()!.previousElementSibling!.contains(viewTab(tab))).toBe(true);
+    expect(menuButton()!.previousElementSibling!.previousElementSibling).toBe(newButton());
     expect(newButton()!.classList.contains('tool')).toBe(true);
     // A long project name gives way to the buttons.
     expect(header().querySelector('h1')!.className).toContain('truncate');
@@ -78,7 +80,7 @@ it('lists only what an external session may do and keeps its button for a new co
   await open(EXTERNAL);
   expect(newButton()).not.toBeNull();
   await openMenu();
-  expect(rows()).toEqual(['Start Yammy', 'Past conversations']);
+  expect(rows()).toEqual(['New conversation', 'Start Yammy', 'Past conversations']);
 });
 
 it('opens the inbox in a sheet of its own and returns the focus', async () => {
@@ -172,9 +174,26 @@ it('dims Yammy with the reason of its own button while the room works', async ()
   for (const button of [newButton()!, row('Past conversations')]) expect(button.hasAttribute('aria-disabled')).toBe(false);
 });
 
+it.each(['Previews', 'Progress'])('starts a new conversation from the menu in the %s view and shows the chat', async (view) => {
+  await open({ answers: conversations() });
+  await press(viewTab(view));
+  // The tabs and their plus are in the Chat view.
+  expect(app!.host.querySelector('.tab-strip')).toBeNull();
+  expect(newButton()).toBeNull();
+  await openMenu();
+  await press(row('New conversation'));
+  expect(dialog()).toBeNull();
+  expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
+  expect(app!.post.mock.calls).toEqual([['/api/rooms/sample/conversation', {}]]);
+});
+
 it('dims a new conversation with the reason while the connection is lost', async () => {
   await open();
   await app!.connect('lost');
+  await openMenu();
+  expect(row('New conversation').getAttribute('aria-disabled')).toBe('true');
+  expect(reason(row('New conversation'))).toContain('Connection lost');
+  await press(inDialog('Close'));
   expect(newButton()!.getAttribute('aria-disabled')).toBe('true');
   expect(reason(newButton()!)).toContain('Connection lost');
   await press(newButton()!);
@@ -186,7 +205,7 @@ it('speaks Korean', async () => {
   await open({ language: 'ko' });
   await press(header().querySelector<HTMLButtonElement>('[aria-label="작업방 메뉴"]')!);
   expect(title()).toBe('작업방 메뉴');
-  expect(rows()).toEqual(['프로젝트 설정', 'Inbox', 'Yammy 맡기기', '지난 대화']);
+  expect(rows()).toEqual(['새 대화', '프로젝트 설정', 'Inbox', 'Yammy 맡기기', '지난 대화']);
   await press(row('Inbox'));
   expect(title()).toBe('Inbox');
   expect([...dialog()!.querySelectorAll('[aria-pressed]')].map((button) => button.textContent))

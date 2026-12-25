@@ -1,13 +1,16 @@
-// The open conversations of the lobby or of a room as one line of tabs, and the panel of the shown one (HYPER-39).
-import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type UIEvent } from 'react';
+// The open conversations of the lobby or of a room as the tabs of a browser, and the panel of the shown one (HYPER-39).
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type UIEvent } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { conversationKey, isTemporary, type ConversationRecord } from '../../api/conversations';
 import { REDUCED_FADE, SURFACE_EASE } from '../../app/motion';
 import { openTabs } from '../../app/places';
 import { isUnreadConversation, type State } from '../../app/store';
+import { CloseIcon, TalkIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 
 const MOVE = 0.18;
+/** How much of a neighbour stays in sight beside the shown tab, in CSS px: the line goes on there. */
+const PEEK = 24;
 const tabId = (id: string) => `conversation-tab-${id}`;
 const panelId = (stream: string) => `conversation-panel-${stream}`;
 /** Whether the chat of a place is on the screen. */
@@ -55,10 +58,15 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
     // A closed tab that still fades takes no press.
     <motion.div ref={ref} role="presentation" className="conversation-tab" data-shown={shown} inert={!useIsPresent()}
       layout={reduced ? false : 'position'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      transition={{ duration: reduced ? REDUCED_FADE : MOVE, ease: SURFACE_EASE }}>
+      transition={{ duration: reduced ? REDUCED_FADE : MOVE, ease: SURFACE_EASE }}
+      // The middle button of a mouse closes a tab, as in a browser. It would start to scroll the line.
+      onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }}
+      onAuxClick={(event) => { if (event.button === 1) close?.(); }}>
       <button type="button" role="tab" id={tabId(record.id)} aria-selected={shown} tabIndex={stop ? 0 : -1}
         aria-controls={shown ? panelId(stream) : undefined} aria-keyshortcuts={close ? 'Delete' : undefined} onClick={show}>
-        {mark && <span className="tab-mark" data-state={mark} aria-hidden="true">{mark === 'question' && '?'}</span>}
+        <span className="tab-slot" aria-hidden="true">
+          {mark ? <span className="tab-mark" data-state={mark} aria-hidden="true">{mark === 'question' && '?'}</span> : <TalkIcon />}
+        </span>
         <span className="tab-title">{title}</span>
         {mark && <span className="sr-only">, {t(lang, stateTexts[mark])}</span>}
       </button>
@@ -66,19 +74,21 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
         // The other tabs are closed with Delete, so the keyboard does not stop at every button.
         <button type="button" className="tab-close" aria-label={fill(t(lang, 'conversationClose'), { title })}
           tabIndex={stop ? 0 : -1} disabled={blocked || isTemporary(record.id)} onClick={close}>
-          <span aria-hidden="true">×</span>
+          <span aria-hidden="true"><CloseIcon /></span>
         </button>
       )}
     </motion.div>
   );
 }
 
-export function Tabs({ state, stream, show, close, dismissTab, dismissNew, end, readOnly }: {
+export function Tabs({ state, stream, show, close, dismissTab, dismissNew, add, end, readOnly }: {
   state: State; stream: string; show: (id: string) => void;
   /** None where a tab may not be closed. */
   close?: (id: string) => void;
   dismissTab: () => void; dismissNew: () => void;
-  /** Stays at the end of the line while the tabs scroll. */
+  /** Stands right after the last tab, and beside `end` when the tabs scroll. */
+  add?: ReactNode;
+  /** Stays at the end of the line. */
   end?: ReactNode;
   /** Nothing starts a conversation here: only the server's conversations are tabs. */
   readOnly?: boolean;
@@ -97,15 +107,37 @@ export function Tabs({ state, stream, show, close, dismissTab, dismissNew, end, 
   const order = tabs.map(({ id }) => id).join(' ');
 
   // Only the line scrolls: `scrollIntoView` would also move the view that slides in around it.
-  useLayoutEffect(() => {
+  function reveal() {
     const row = line.current;
     // By its id: a closed tab that still fades keeps its look.
     const tab = shown && document.getElementById(tabId(shown))?.parentElement;
-    if (!row || !tab) return;
-    const end = tab.offsetLeft + tab.offsetWidth;
-    if (tab.offsetLeft < row.scrollLeft) row.scrollLeft = tab.offsetLeft;
+    // A past conversation that is read has none.
+    if (!row || !tab) return ends();
+    const start = Math.max(0, tab.offsetLeft - PEEK);
+    const end = Math.min(row.scrollWidth || Infinity, tab.offsetLeft + tab.offsetWidth + PEEK);
+    if (start < row.scrollLeft) row.scrollLeft = start;
     else if (end > row.scrollLeft + row.clientWidth) row.scrollLeft = end - row.clientWidth;
-  }, [shown, order]);
+    ends();
+  }
+  // Which ends of the line have further tabs: the stylesheet draws them under the edge there.
+  function ends() {
+    const row = line.current;
+    if (!row) return;
+    row.parentElement!.toggleAttribute('data-before', row.scrollLeft > 1);
+    row.parentElement!.toggleAttribute('data-after', row.scrollWidth - row.clientWidth - row.scrollLeft > 1);
+  }
+  const latest = useRef(reveal);
+  latest.current = reveal;
+  useLayoutEffect(reveal, [shown, order]);
+  // The screen was turned or the window resized.
+  const lined = Boolean(place);
+  useEffect(() => {
+    const row = line.current;
+    if (!row || !('ResizeObserver' in window)) return;
+    const observer = new ResizeObserver(() => latest.current());
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [lined]);
 
   // A closed tab that had the focus gives it to the shown one.
   useLayoutEffect(() => {
@@ -145,18 +177,22 @@ export function Tabs({ state, stream, show, close, dismissTab, dismissNew, end, 
   return (
     <>
       {place && (
-        <div className="tab-fold">
-          <div className="flex min-w-0 overflow-hidden">
-            <motion.div ref={line} layoutScroll className="conversation-tabs flex-1" role="tablist"
-              aria-label={t(lang, 'conversationTabs')} aria-busy={!place.listed} onKeyDown={onKeyDown}>
-              <AnimatePresence initial={false} mode="popLayout">
-                {tabs.map((record) => (
-                  <Tab key={steadyKey(record.id)} lang={lang} stream={stream} record={record} mark={tabState(state, record)}
-                    shown={record.id === shown} stop={record === entry} blocked={blocked} reduced={reduced} show={() => show(record.id)}
-                    close={close && (() => closeTab(record.id))} />
-                ))}
-              </AnimatePresence>
-            </motion.div>
+        <div className="tab-strip">
+          <div className="tab-line">
+            <div className="tab-window">
+              <motion.div ref={line} layoutScroll className="conversation-tabs" role="tablist" onScroll={ends}
+                aria-label={t(lang, 'conversationTabs')} aria-busy={!place.listed} onKeyDown={onKeyDown}>
+                <AnimatePresence initial={false} mode="popLayout">
+                  {tabs.map((record) => (
+                    <Tab key={steadyKey(record.id)} lang={lang} stream={stream} record={record} mark={tabState(state, record)}
+                      shown={record.id === shown} stop={record === entry} blocked={blocked} reduced={reduced} show={() => show(record.id)}
+                      close={close && (() => closeTab(record.id))} />
+                  ))}
+                </AnimatePresence>
+              </motion.div>
+            </div>
+            {add && <div className="tab-new">{add}</div>}
+            <span className="tab-rest" aria-hidden="true" />
             {end}
           </div>
         </div>

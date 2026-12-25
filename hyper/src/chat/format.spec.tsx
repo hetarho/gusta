@@ -36,6 +36,22 @@ const html = (text: string) => renderToStaticMarkup(<>{formatText(text)}</>);
 const drawn = (text: string) => html(text)
   .replace(/^.*?<table>/, '').replace(/<\/table>.*$/, '').replace(/ scope="col"/g, '');
 
+it('nests a list by its indent, of either kind and also after an empty line', () => {
+  expect(html('- a\n  - b\n    1. c\n    2. d\n  - e\n- f')).toBe(
+    '<ul><li>a<ul><li>b<ol><li>c</li><li>d</li></ol></li><li>e</li></ul></li><li>f</li></ul>');
+  expect(html('1. One\n\n   - x\n   - y\n2. Two')).toBe('<ol><li>One<ul><li>x</li><li>y</li></ul></li><li>Two</li></ol>');
+  expect(html('- a\n\t- b\n\nAfter')).toBe('<ul><li>a<ul><li>b</li></ul></li></ul><p>After</p>');
+  // A change of the mark at one depth begins another list, and one column alone is no depth.
+  expect(html('- a\n1. b\n - c')).toBe('<ul><li>a</li></ul><ol><li>b</li></ol><ul><li>c</li></ul>');
+});
+
+it('steps the headings by their marks and keeps a quotation together, with its own inline marks', () => {
+  expect(html('# One\n## Two\n### Three\n##### Five')).toBe('<h3>One</h3><h4>Two</h4><h5>Three</h5><h5>Five</h5>');
+  expect(html('Said:\n> Keep the **wall**.\n>\n> Drop the rest.\n\nDone')).toBe(
+    '<p>Said:</p><blockquote>Keep the <strong>wall</strong>.\n\nDrop the rest.</blockquote><p>Done</p>');
+  expect(html('a > b')).toBe('<p>a &gt; b</p>');
+});
+
 it('draws a table as header and body cells, apart from the text around it and a plain dash line', () => {
   const output = html('Files:\n| Name |  Note  |\n|---|---|\n|  a  | **big** `x` |\n\nDone\n---');
   expect(output).toMatch(/^<p>Files:<\/p><div class="table-frame" role="group" aria-label="Name, Note" tabindex="0"><table>/);

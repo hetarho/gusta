@@ -34,7 +34,7 @@ function PairDevice({ lang, online, pairCode }: PairProps) {
       <strong>{t(lang, 'pairAnother')}</strong>
       {made && (
         <div role="status">
-          <p className="font-mono text-heading tracking-widest">{made.code}</p>
+          <p className="type-number">{made.code}</p>
           <Countdown key={made.expiresAt} expiresAt={made.expiresAt} text={t(lang, 'codeExpires')} over={() => setMade(null)} />
         </div>
       )}

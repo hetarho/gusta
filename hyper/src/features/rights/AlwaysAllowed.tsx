@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import type { Answer } from '../../api/accounts';
 import { fill, t, type Language } from '../../i18n/strings';
+import { Toast } from '../../chat/Toast';
 import { kindName } from './kinds';
 import { PendingButton } from '../../ui/PendingButton';
 
 export type WithdrawRights = (project: string, kind: string) => Promise<Answer>;
 
-/** The line of a room marked external (HYPER-33), then the list as one collapsed line while it has an entry. */
+/** The resting warning of a room marked external (HYPER-33), and the list as one collapsed line while it has an entry. */
 export function AlwaysAllowed({ lang, project, kinds, marked, online, withdraw }: {
   lang: Language; project: string; kinds: string[]; marked: boolean; online: boolean; withdraw: WithdrawRights;
 }) {
@@ -21,9 +22,9 @@ export function AlwaysAllowed({ lang, project, kinds, marked, online, withdraw }
   }
 
   const mark = marked && (
-    <p className="lobby-notices external-mark px-3 py-2 text-small" role="status">
-      {fill(t(lang, 'externalMark'), { button: t(lang, 'newConversation') })}
-    </p>
+    <Toast lang={lang} tone="caution" resting>
+      <span className="external-mark">{fill(t(lang, 'externalMark'), { button: t(lang, 'newConversation') })}</span>
+    </Toast>
   );
   const list = kinds.length > 0 && (
     <details className="lobby-notices always-allowed">

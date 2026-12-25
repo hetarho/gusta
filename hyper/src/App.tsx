@@ -5,6 +5,7 @@ import type { InboxKind } from './api/inbox';
 import { heldKit } from './api/kit';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
+import { fitAboveKeyboard } from './app/keyboard';
 import { conversationRoom, openTabs, shownKey } from './app/places';
 import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
@@ -51,6 +52,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const chatView = view && !view.screen ? { ...view, stream: shownKey(state, view.stream) } : null;
   const chatRoom = chatView ? conversationRoom(state, room, chatView.stream) : undefined;
   const [reading] = useState<ReadingPlaces>(() => new Map());
+  // The header's place for the switch of a room's views. A view that slides out must not take the next one's away.
+  const [switchPlace, setSwitchPlace] = useState<HTMLElement | null>(null);
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
   const [turned, turn] = useState<{ view: View; times: number } | null>(null);
   const toChat = turned && turned.view === view ? turned.times : 0;
@@ -65,6 +68,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     void store.start();
     return () => store.stop();
   }, [store]);
+
+  useEffect(() => fitAboveKeyboard(window), []);
 
   // The worker opens a new client at `?room=<id>&conversation=<id>`: read both once and take them out of the address.
   useEffect(() => {
@@ -164,7 +169,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const { version, upgrade } = state;
   const offered = offeredVersion(version, upgrade, state.dev);
 
-  // The line under the title of the lobby and of a room names the orchestrator's model (HYPER-38).
+  // The title of the lobby and of a room opens the orchestrator's model, the room's status and the version (HYPER-38).
   function titleLine(stream: string) {
     const status = room ? roomStatusLabel(lang, room)
       : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
@@ -187,6 +192,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // A held room starts nothing new, and what would start says why (HYPER-46).
   const kit = heldKit(room);
   const heldReason = kit && kitReason(lang, kit);
+  const newReason = state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart;
   // What leads into a conversation of a room turns it to its chat from its other views.
   function showChat(view: View) {
     if (!hasPanel(view.stream)) turn({ view, times: toChat + 1 });
@@ -249,13 +255,23 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       },
     };
   }
-  function tabLine(stream: string) {
+  // The plus after the tabs. An older server has one conversation for each place and no tabs: there it stands in the header.
+  function newConversation(view: View) {
+    if (view.stream === lobbyStream) {
+      return !external && <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />;
+    }
+    // An external session starts one too: its allow-list names it for every room it sees (HYPER-32).
+    return room && <NewConversation lang={lang} reason={newReason} start={() => startInRoom(view, room.id)} />;
+  }
+  function tabLine(view: View) {
+    const { stream } = view;
     // An external session closes no tab, and of the lobby it only reads the open ones (HYPER-32).
     const readOnly = Boolean(external) && stream === lobbyStream;
     return (
       <Tabs state={state} stream={stream} show={(id) => store.showConversation(stream, id)} readOnly={readOnly}
         close={external ? undefined : (id) => void store.closeConversation(stream, id)}
         dismissTab={() => store.dismissTabError(stream)} dismissNew={() => store.dismissConversationError(stream)}
+        add={newConversation(view)}
         end={readOnly ? undefined : <PastConversations {...pastOf(stream)} />} />
     );
   }
@@ -275,7 +291,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       )}
       {state.phase === 'home' && (
         <>
-          {state.connection !== 'online' && <p className="banner" role="status">{t(lang, state.connection)}</p>}
+          {state.connection !== 'online' && <p className="banner connection-banner" role="status">{t(lang, state.connection)}</p>}
           {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
           <UnsavedConfirmations lang={lang} rooms={state.rooms} unsaved={state.inboxUnsaved} openInbox={openInbox}
             dismiss={store.inboxActions.dismissFailures} />
@@ -283,6 +299,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (
                 <motion.section ref={conversation} key={view.stream} className="conversation"
+                  // The tabs take the place of a header that steps away. An older server has none, and its header stays.
+                  data-tabbed={state.places[view.stream] ? '' : undefined}
                   initial={reduceMotion ? false : { x: '100%' }}
                   animate={{ x: 0 }}
                   exit={reduceMotion ? undefined : { x: '100%' }}
@@ -296,29 +314,27 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     }
                   }}
                 >
-                  <header className="conversation-heading">
+                  {/* While the owner reads on it is out of the way. The keyboard brings it back. */}
+                  <header className="conversation-heading" onFocus={({ currentTarget }) => currentTarget.parentElement?.removeAttribute('data-reading')}>
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
-                    {/* The title takes the free width: a long line shortens, and the header's buttons stay in place. */}
+                    {/* The title takes the free width: a long name shortens, and the header's buttons stay in place. */}
                     <div className={room || view.stream === lobbyStream
-                      ? 'relative flex min-h-(--size-target) min-w-0 flex-1 flex-col justify-center' : undefined}>
+                      ? 'relative flex min-h-(--size-target) min-w-0 flex-1 items-center gap-1' : undefined}>
                       <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
                       {(room || view.stream === lobbyStream) && titleLine(view.stream)}
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
-                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 text-small" onClick={() => void store.startUpgrade()}
+                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 type-secondary font-medium" onClick={() => void store.startUpgrade()}
                         disabled={state.upgradeStarting || state.connection !== 'online'}>
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
                       </PendingButton>
                     )}
-                    {view.stream === lobbyStream && !external && (
-                      <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />
-                    )}
-                    {/* An external session starts one too: its allow-list names it for every room it sees (HYPER-32). */}
-                    {room && chatView && (<>
-                      <NewConversation lang={lang} reason={state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart}
-                        start={() => startInRoom(view, room.id)} />
+                    {!view.screen && !state.places[view.stream] && newConversation(view)}
+                    {view.id && <div className="flex shrink-0" ref={(place) => { if (place) setSwitchPlace(place); }} />}
+                    {room && chatView && (
                       <RoomMenu lang={lang} external={Boolean(external)}
+                        newReason={newReason} startNew={() => startInRoom(view, room.id)}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
@@ -327,7 +343,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           quote: (text) => quoteInRoom(view, chatView, text) }}
                         yammyReason={yammyReason(lang, state.dev, yammyWorking, heldReason)} openYammy={() => openYammy(view, chatView)}
                         past={pastOf(view.stream, () => showChat(view))} />
-                    </>)}
+                    )}
                   </header>
                   {view.screen === 'settings' ? (
                     <>
@@ -362,13 +378,13 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Accounts lang={lang} accounts={state.accounts} failed={state.accountsError}
                       online={state.connection === 'online'} load={store.loadAccounts} actions={store.accountActions} />
                   ) : view.id && chatView ? (
-                    <Room key={`${view.stream}#${toChat}`} lang={lang} roomId={view.id} roomState={room?.state}
+                    <Room key={`${view.stream}#${toChat}`} switchPlace={switchPlace} lang={lang} roomId={view.id} roomState={room?.state}
                       requestedReport={toChat ? undefined : view.report} loadReport={store.loadReport}
                       progress={store.progress} picks={progressPicks(view, chatView, view.id)} openConversation={(id) => void store.openLinked(view.stream, id)}
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
                       chat={<>
-                        {tabLine(view.stream)}
+                        {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
                           <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure}
                             reduceMotion={Boolean(reduceMotion)} yammy={room && (
@@ -383,7 +399,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
                     <>
-                      {(!external || external.lobby) && tabLine(lobbyStream)}
+                      {(!external || external.lobby) && tabLine(view)}
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
                       <Lobby lang={lang} notices={state.notices} unread={state.unreadNotices} read={store.readNotice}
                         open={openView} upgrade={external ? undefined : {

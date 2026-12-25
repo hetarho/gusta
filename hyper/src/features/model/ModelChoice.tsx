@@ -1,9 +1,10 @@
-// The line under the title of the lobby or a room, and its sheet for the orchestrator's tool and model (HYPER-38).
+// The mark beside the title of the lobby or a room, and its sheet for the orchestrator's tool and model (HYPER-38).
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Connection } from '../../api/transport';
 import type { Conversation } from '../../chat/reduce';
 import { fill, t, type Language } from '../../i18n/strings';
+import { DownIcon } from '../../chat/icons';
 import { Sheet } from '../accounts/Sheet';
 import type { ModelChoice } from './choice';
 
@@ -94,20 +95,23 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
   if (!text) return null;
   return (
     <>
-      <p>
-        {/* A line of text, not one of the header's square buttons. Its pressing area is the whole title block. */}
+      <p className="shrink-0">
+        {/* A mark, not one of the header's square buttons. Its pressing area is the whole title block. The tool, the model and the status
+            are its name, and the sheet shows them. */}
         <button ref={line} type="button" aria-label={text} aria-haspopup="dialog"
-          className="block min-h-0 w-full text-left text-small leading-tight text-muted hover:bg-transparent after:absolute after:inset-0 after:rounded-lg active:after:bg-ink/10"
+          className="title-more after:absolute after:inset-0 after:rounded-lg"
           onClick={() => {
             setPressed(true);
             if (!saved) load();
           }}>
-          <span className="block truncate">{text}</span>
+          <span className="sr-only">{text}</span>
+          <DownIcon />
         </button>
       </p>
       {/* Outside the header, whose rules for its buttons and lines would restyle the sheet. */}
       {open && createPortal(
         <Sheet title={t(lang, tools && !reason ? 'toolAndModel' : 'model')} close={close} dismissable>
+          <p className="type-secondary text-muted">{text}</p>
           {error !== undefined && <p className="error" role="alert">{error || t(lang, 'modelError')}</p>}
           {reason ? <p>{reason}</p> : (
             <>

@@ -125,15 +125,14 @@ function useProgress(reads: ProgressReads, roomId: string, roomState: string | u
   return { shown, listed, read, more };
 }
 
-const Rows = ({ children }: { children: ReactNode }) => <ul className="list-none space-y-1 pl-0">{children}</ul>;
-const rowStyle = 'progress-row rounded-lg px-2 py-1.5';
+const Rows = ({ children }: { children: ReactNode }) => <ul className="view-list">{children}</ul>;
 
 /** A row with its one button at the right. Without a pick it has none. */
 function Row({ action, press, children }: { action?: string; press?: () => void; children: ReactNode }) {
   const id = useId();
   return (
-    <li className={`${rowStyle} flex items-center gap-2`}>
-      <div id={id} className="min-w-0 flex-1">{children}</div>
+    <li className="view-row">
+      <div id={id} className="view-words">{children}</div>
       {press && (
         <div className="chat-actions shrink-0">
           <button type="button" aria-describedby={id} onClick={press}>{action}</button>
@@ -143,24 +142,25 @@ function Row({ action, press, children }: { action?: string; press?: () => void;
   );
 }
 
-const Muted = ({ children }: { children: ReactNode }) => children ? <span className="block text-muted">{children}</span> : null;
+const Muted = ({ children }: { children: ReactNode }) => children ? <span className="block type-secondary text-muted">{children}</span> : null;
+/** The title of a row. */
+const Name = ({ children }: { children: ReactNode }) => <strong>{children}</strong>;
 
 function Session({ lang, row }: { lang: Language; row: ProgressSession }) {
   const now = Date.now();
   const started = ageLabel(lang, row.startedAt ?? undefined, now), seen = ageLabel(lang, row.seenAt ?? undefined, now);
   return (
     <Row>
-      <span className="block font-semibold">{joined(t(lang, sessionKinds[row.kind]), row.tag)}</span>
+      <Name>{joined(t(lang, sessionKinds[row.kind]), row.tag)}</Name>
       <span className="block">{joined(row.task, row.question)}</span>
-      <Muted>{joined(row.tool, row.model)}</Muted>
-      <Muted>{joined(started && fill(t(lang, 'progressStarted'), { age: started }),
+      <Muted>{joined(row.tool, row.model, started && fill(t(lang, 'progressStarted'), { age: started }),
         seen && fill(t(lang, 'progressSeen'), { age: seen }))}</Muted>
     </Row>
   );
 }
 
 function TaskWords({ task }: { task: ProgressTask }) {
-  return <><span className="font-semibold">{task.id}</span> {task.title}</>;
+  return <Name>{task.title ? <><span className="task-id">{task.id}</span> {task.title}</> : task.id}</Name>;
 }
 
 /** A blocked task names what blocks it (HYPER-42): the tasks not landed, the entries, the session or its own mark. */
@@ -170,7 +170,7 @@ function Blocked({ lang, task, entries }: { lang: Language; task: BlockedTask; e
       <TaskWords task={task} />
       <Muted>{task.tasks.length > 0 && fill(t(lang, 'progressAfter'), { tasks: task.tasks.join(', ') })}</Muted>
       {task.entries.map((id) => (
-        <span key={id} className="line-clamp-2 text-muted">
+        <span key={id} className="line-clamp-2 type-secondary text-muted">
           {joined(t(lang, 'progressParked'), entries.find((entry) => entry.id === id)?.text ?? id)}
         </span>
       ))}
@@ -219,7 +219,7 @@ function kindRows(kind: Exclude<Kind, 'reports'>, { lang, data, picks, openConve
         ...questions.map((row) => (
           <Row key={`question/${row.conversation}`} action={t(lang, 'inboxAnswer')}
             press={() => openConversation(row.conversation)}>
-            <span className="block font-semibold">{row.title || t(lang, 'newConversation')}</span>
+            <Name>{row.title || t(lang, 'newConversation')}</Name>
             <Muted>{joined(fill(t(lang, 'progressQuestions'), { n: row.count }), row.work, dateTime(lang, row.at))}</Muted>
           </Row>
         )),
@@ -228,7 +228,7 @@ function kindRows(kind: Exclude<Kind, 'reports'>, { lang, data, picks, openConve
           return (
             <Row key={`rights/${row.id}`} action={t(lang, 'progressOpen')}
               press={conversation ? () => openConversation(conversation) : undefined}>
-              <span className="block font-semibold">{joined(t(lang, 'rightsRequest'), kindName(lang, row.kind))}</span>
+              <Name>{joined(t(lang, 'rightsRequest'), kindName(lang, row.kind))}</Name>
               <span className="block">{row.reason}</span>
               <Muted>{dateTime(lang, row.at)}</Muted>
             </Row>
@@ -238,7 +238,7 @@ function kindRows(kind: Exclude<Kind, 'reports'>, { lang, data, picks, openConve
         ...entries.map((row) => entryRow(row, 'progressAsks')),
         ...proposals.map((row) => (
           <Row key={`proposal/${row.id}`} action={t(lang, 'progressPick')} press={proposal && (() => proposal(row))}>
-            <span className="block font-semibold">{row.title}</span>
+            <Name>{row.title}</Name>
             <Muted>{t(lang, proposalKinds[row.kind])}</Muted>
           </Row>
         )),
@@ -275,8 +275,8 @@ function kindRows(kind: Exclude<Kind, 'reports'>, { lang, data, picks, openConve
       return listed(running.map((row, index) => <Session key={index} lang={lang} row={row} />));
     case 'atWork':
       return tasks.working.length + tasks.done.length ? taskGroups.map(([group, label]) => tasks[group].length > 0 && (
-        <div key={group}>
-          <h3 className="text-muted">{t(lang, label)} {tasks[group].length}</h3>
+        <div key={group} className="view-group">
+          <h3>{t(lang, label)} {tasks[group].length}</h3>
           <Rows>{tasks[group].map((row) => <Row key={row.id}><TaskWords task={row} /></Row>)}</Rows>
         </div>
       )) : null;
@@ -375,19 +375,17 @@ export function Progress({ lang, roomId, roomState, online, reads, report, openR
       {!settled && online && <p className="chat-card" role="status">{t(lang, 'progressLoading')}</p>}
       {progress && (
         <>
-          <p className="progress-read mx-3 mt-2 text-small text-muted">
-            {fill(t(lang, 'progressReadAt'), { time: readTime(lang, progress.at) })}
-          </p>
-          <div className="chat-actions progress-summary px-3 pt-2" role="group" aria-label={t(lang, 'progressSummary')}>
+          <div className="chat-actions progress-summary" role="group" aria-label={t(lang, 'progressSummary')}>
             {partNames.map((name) => (
               <button key={name} type="button" aria-pressed={name === part} onClick={() => choose({ part: name })}>
                 <span>{t(lang, parts[name].name)}</span>{' '}
-                <span className="progress-count font-semibold">{countOf(parts[name].kinds[0]) ?? '–'}</span>
+                <span className="progress-count">{countOf(parts[name].kinds[0]) ?? '–'}</span>
               </button>
             ))}
           </div>
-          {part && (
-            <div className="chat-actions setting-choices px-3 pt-2" role="group" aria-label={t(lang, 'progressKinds')}>
+          {/* A part of one kind has nothing to filter. */}
+          {part && parts[part].kinds.length > 1 && (
+            <div className="chat-actions setting-choices progress-kinds" role="group" aria-label={t(lang, 'progressKinds')}>
               {parts[part].kinds.map((which) => (
                 <button key={which} type="button" aria-pressed={which === kind} onClick={() => choose({ part, kind: which })}>
                   {[t(lang, kindNames[which]), countOf(which)].filter((word) => word !== undefined).join(' ')}
@@ -406,14 +404,17 @@ export function Progress({ lang, roomId, roomState, online, reads, report, openR
               <Rows>
                 {page?.reports.map((row) => (
                   <li key={row.name}>
-                    <button type="button" className={`${rowStyle} block w-full text-left -outline-offset-2 hover:bg-raised`}
+                    <button type="button" className="view-row"
                       onClick={() => {
                         choose({ part: 'finished' });
                         openReport(row.name);
                       }}>
-                      <span className="block font-semibold">{row.title}</span>
-                      <Muted>{dateTime(lang, row.at)}</Muted>
-                      <span className="line-clamp-3">{row.summary}</span>
+                      <span className="view-words">
+                        <Name>{row.title}</Name>
+                        <span className="line-clamp-2 type-secondary">{row.summary}</span>
+                        <Muted>{dateTime(lang, row.at)}</Muted>
+                      </span>
+                      <span className="chevron" aria-hidden="true">›</span>
                     </button>
                   </li>
                 ))}
@@ -433,6 +434,11 @@ export function Progress({ lang, roomId, roomState, online, reads, report, openR
         </section>
       )}
       {progress && !part && online && <p className="chat-card" role="status">{t(lang, 'reportLoading')}</p>}
+      {progress && (
+        <p className="progress-read">
+          {fill(t(lang, 'progressReadAt'), { time: readTime(lang, progress.at) })}
+        </p>
+      )}
     </div>
   );
 }

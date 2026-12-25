@@ -129,7 +129,8 @@ it('filters each part by its chips, each with its count, and opens a part at its
   expect(part().textContent).toContain('Waits for a session that still works · other');
 
   await choose('Summary', 'Finished');
-  expect(texts(group('Kinds'))).toEqual(['Reports 1']);
+  // One kind has nothing to filter. Its count is the summary's.
+  expect(host().querySelector('[aria-label="Kinds"]')).toBeNull();
   expect(part().textContent).toContain('Night run');
   expect(part().textContent).toContain('First lines of Night run');
 
@@ -229,12 +230,12 @@ it('opens a report from its row, leads back to the rows and reads more of them w
     [opened('b.md')]: { name: 'b.md', text: '## Findings\n\nAll of it.' },
   });
   expect(part().getAttribute('aria-label')).toBe('Finished');
-  expect(texts(group('Kinds'))).toEqual(['Reports 1+']);
+  expect(texts(group('Summary')).at(-1)).toBe('Finished 1+');
   const list = host().querySelector<HTMLElement>('.chat-scroll')!;
   Object.defineProperty(list, 'scrollTop', { value: 950, writable: true });
   await act(async () => list.dispatchEvent(new Event('scroll', { bubbles: true })));
-  expect(texts([...part().querySelectorAll('li button > span:first-child')])).toEqual(['Later', 'Earlier']);
-  expect(texts(group('Kinds'))).toEqual(['Reports 2']);
+  expect(texts([...part().querySelectorAll('li button strong')])).toEqual(['Later', 'Earlier']);
+  expect(texts(group('Summary')).at(-1)).toBe('Finished 2');
 
   await press(part().querySelector('li button'));
   expect(host().querySelector('article')!.textContent).toContain('All of it.');

@@ -79,7 +79,7 @@ it('shows chosen photos as thumbnails and sends them as attach frames before sen
   await start();
   expect(app.host.querySelector('.composer .attachments')).toBeNull();
   await pick([file('a.jpg', 20), file('b.png', 30, 'image/png')]);
-  expect(app.host.querySelector('.composer > .attachments')!.nextElementSibling!.tagName).toBe('TEXTAREA');
+  expect(app.host.querySelector('.composer > .attachments')!.nextElementSibling!.nextElementSibling!.className).toBe('tool-row');
   expect(thumbnails().map((image) => image.getAttribute('src'))).toEqual([
     'data:image/jpeg;base64,image/jpeg:20', 'data:image/png;base64,image/png:30',
   ]);

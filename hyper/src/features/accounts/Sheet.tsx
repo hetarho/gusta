@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import { useIsPresent } from 'motion/react';
 import { prefersReducedMotion, REDUCED_FADE, SURFACE_ENTER, SURFACE_LEAVE, surfaceTiming } from '../../app/motion';
 
@@ -77,6 +77,46 @@ function leavingCopy(backdrop: HTMLElement) {
   };
 }
 
+/** A push of this many CSS px, or one this fast (px per ms), closes the sheet. */
+const PUSH = 96;
+const FLICK = 0.6;
+
+/** The mark at the top of a sheet that can be pushed down. The close button and Escape do the same without a drag. */
+function Grip({ close }: { close: () => void }) {
+  const from = useRef<{ y: number; at: number } | null>(null);
+  const pushed = ({ clientY }: PointerEvent) => Math.max(0, clientY - (from.current?.y ?? clientY));
+  function release(event: PointerEvent<HTMLDivElement>) {
+    const { current } = from;
+    const panel = event.currentTarget.parentElement!;
+    const way = pushed(event);
+    from.current = null;
+    if (!current || !way) return;
+    const back = () => { panel.style.transform = ''; };
+    if (event.type === 'pointerup' && (way > PUSH || (way > PUSH / 4 && way / Math.max(1, event.timeStamp - current.at) > FLICK))) {
+      // It leaves from where the finger let it go. One that stays goes back to its place.
+      close();
+      setTimeout(back, SURFACE_LEAVE * 1000);
+      return;
+    }
+    back();
+    if (canAnimate() && !prefersReducedMotion()) {
+      panel.animate([{ transform: `translateY(${way}px)` }, { transform: 'none' }], { ...surfaceTiming(SURFACE_LEAVE), fill: 'backwards' });
+    }
+  }
+  return (
+    <div className="sheet-grip" aria-hidden="true"
+      onPointerDown={(event) => {
+        if (!event.isPrimary) return;
+        from.current = { y: event.clientY, at: event.timeStamp };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        if (from.current) event.currentTarget.parentElement!.style.transform = `translateY(${pushed(event)}px)`;
+      }}
+      onPointerUp={release} onPointerCancel={release} />
+  );
+}
+
 function OpenSheet({ title, close, dismissable = false, children }: SheetProps) {
   const root = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -114,6 +154,7 @@ function OpenSheet({ title, close, dismissable = false, children }: SheetProps) 
       <div className="sheet-scrim" />
       <div ref={dialog} className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
         onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
+        {dismissable && <Grip close={close} />}
         <h2>{title}</h2>
         {children}
       </div>
@@ -122,7 +163,7 @@ function OpenSheet({ title, close, dismissable = false, children }: SheetProps) 
 }
 
 /**
- * A panel over the client that rises from the bottom. `dismissable` also closes it on a tap outside.
+ * A panel over the client that rises from the bottom. `dismissable` also closes it on a tap outside or a push down.
  * It closes at once with the view it belongs to and does not wait for that view's own way out.
  */
 export function Sheet(props: SheetProps) {
