@@ -743,7 +743,7 @@
       "head": "a80f44db8535206e604253007d28bc4507ebafe0",
       "land": "main",
       "status": "working",
-      "at": "2026-12-25T07:36:35.085Z",
+      "at": "2026-12-25T07:39:49.102Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "unfinished"
@@ -767,7 +767,7 @@
       "pid": 2145463
     },
     "phase": "failed",
-    "signal": "2026-12-25T07:36:35.085Z",
+    "signal": "2026-12-25T07:39:49.102Z",
     "cohort": [],
     "candidate": "9fcfe4908f6cc12ef783a53e258cfc147db2de84",
     "checks": [
