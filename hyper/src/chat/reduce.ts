@@ -5,11 +5,15 @@ export type Message = {
   who: string; text: string; choices?: string[];
   /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
   passed?: { id: string; read?: boolean };
+  /** Written before the working turn read the message below it. The end of the turn tells what stays of it. */
+  interim?: true;
   /** How a turn without a whole answer ended (HYPER-25): on its kept text, or else on the owner's message. */
   ended?: 'failed' | 'stopped' | 'cut';
 };
 /** As the server tells it: the message of an ended turn carries the text written until then. */
 export type SavedMessage = Message & { written?: string };
+/** Of a turn whose session read several messages (ARCH-13): those read together, and what it wrote after reading them. */
+export type TurnPart = { messages: string[]; text?: string };
 export type Plan = {
   plan?: { steps: string[]; completed: number };
   work?: { total: number; completed: number };
@@ -63,8 +67,11 @@ export type ChatFrame =
   | { type: 'ready'; images?: ImageLimit; waiting?: boolean }
   /** With `text` a message starts to wait; then it is `withdrawn` or `delivered`. */
   | { type: 'waiting'; id: string; text?: string; images?: number; withdrawn?: boolean; delivered?: boolean }
-  /** With `text` a message is passed to the working turn; then it is `read` or `returned` to wait under its id. */
-  | { type: 'passed'; id: string; text?: string; read?: boolean; returned?: boolean }
+  /**
+   * With `text` a message is passed to the working turn; then it is `read` or `returned` to wait under its id.
+   * `written`: the text since the read before it. Later `progress` has only what follows.
+   */
+  | { type: 'passed'; id: string; text?: string; read?: boolean; written?: string; returned?: boolean }
   | { type: 'history'; messages: SavedMessage[]; updated?: boolean }
   | { type: 'start'; text: string; speaker?: string | null }
   | { type: 'notice' | 'fatal'; text: string }
@@ -72,7 +79,7 @@ export type ChatFrame =
   | { type: 'plan'; snapshot: Plan }
   /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
   | { type: 'answer'; text: string; choices?: string[]; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
-    approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; model?: string }
+    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; model?: string }
   | ({ type: 'setup' } & SetupReply)
   | { type: 'questions'; questions: Conversation['questions'] }
   | ({ type: 'run'; state: string; summary?: RunSummary } & Run);
@@ -109,7 +116,29 @@ function suggestionOf(setting: Omit<SettingSuggestion, 'request'> | undefined, r
 // The marks leave with the turn. With `drop` (its engine is gone) the unread passed messages leave with them.
 const unmarked = (messages: Message[], unread: 'keep' | 'drop') => messages
   .filter(({ passed }) => unread === 'keep' || !passed || passed.read)
-  .map(({ passed, ...message }) => message);
+  .map(({ passed, interim, ...message }) => message);
+
+/** The place of the first message the working turn has not read, or the end. What it writes now stands there. */
+export function firstUnread(messages: Message[]) {
+  const at = messages.findIndex(({ passed }) => passed && !passed.read);
+  return at < 0 ? messages.length : at;
+}
+
+export const answerMessage = (text = '', choices?: string[]): Message[] =>
+  text.trim() || choices?.length ? [{ who: 'assistant', text, choices: choices?.length ? choices : undefined }] : [];
+
+// The turn's messages with the text of each part but the last below them. Notices stay where they are. Undefined when
+// this page did not see every message of the turn.
+function withEarlierTexts(messages: Message[], parts: TurnPart[]): Message[] | undefined {
+  const start = messages.findLastIndex(({ who, passed }) => who === 'user' && !passed);
+  const own = messages.flatMap(({ who }, index) => who === 'user' && index >= start ? [index] : []);
+  // By the place among `own` of the message each text stands above.
+  const texts = new Map<number, string | undefined>();
+  let count = 0;
+  for (const part of parts) texts.set(count += part.messages.length, part.text);
+  if (start < 0 || own.length !== count) return undefined;
+  return messages.flatMap((message, index) => [...answerMessage(texts.get(own.indexOf(index))), message]);
+}
 
 // Without kept text the mark goes on the owner's last message of the turn, as the server tells it when read again.
 function endedWithoutText(messages: Message[], ended: Message['ended']): Message[] {
@@ -155,8 +184,16 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       if (frame.text !== undefined) {
         return { ...state, messages: [...state.messages, { who: 'user', text: frame.text, passed: { id: frame.id } }] };
       }
-      return { ...state, messages: state.messages.map((message) => frame.read && message.passed?.id === frame.id
-        ? { ...message, passed: { id: frame.id, read: true } } : message) };
+      if (frame.read) {
+        const message = state.messages.find(({ passed }) => passed?.id === frame.id);
+        if (!message || message.passed?.read) return state;
+        const { written } = frame;
+        return { ...state, partial: written ? '' : state.partial,
+          messages: state.messages.filter((other) => other !== message).toSpliced(firstUnread(state.messages), 0,
+            ...(written ? [{ who: 'assistant', text: written, interim: true as const }] : []),
+            { ...message, passed: { id: frame.id, read: true } }) };
+      }
+      return state;
     case 'progress':
       return { ...state, partial: frame.text,
         turn: state.turn && { ...state.turn, activity: frame.activity } };
@@ -166,13 +203,18 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       const finished = (state.finished ?? 0) + 1;
       const choices = frame.choices?.length ? frame.choices : undefined;
       const shown = Boolean(frame.text.trim() || choices) && !frame.error;
-      // The unread ones were returned before this frame.
-      let messages = unmarked(state.messages, 'keep');
-      // In place of the streamed text, which leaves with `partial`.
-      if (frame.error && frame.written) messages.push({ who: 'assistant', text: frame.written, ended: endOf(frame) });
+      // The unread ones were returned before this frame, except by a turn that was cut.
+      const unread = firstUnread(state.messages);
+      const turn = state.messages.slice(0, unread).filter(({ interim }) => !interim);
       // A page read from the server tells the end of its last turn once more: that turn is not active here.
-      else if (frame.error && state.active) messages = endedWithoutText(messages, endOf(frame));
-      if (shown) messages.push({ who: 'assistant', text: frame.text, choices });
+      const split = state.active && frame.parts?.length ? withEarlierTexts(turn, frame.parts) : undefined;
+      let messages = split ?? turn;
+      // In place of the streamed text, which leaves with `partial`. Without the parts it is the joined text.
+      const last = split ? frame.parts?.at(-1)?.text : frame.error ? frame.written : frame.text;
+      if (!frame.error) messages = [...messages, ...answerMessage(last, choices)];
+      else if (last) messages = [...messages, { who: 'assistant', text: last, ended: endOf(frame) }];
+      else if (state.active) messages = endedWithoutText(messages, endOf(frame));
+      messages = unmarked([...messages, ...state.messages.slice(unread)], 'keep');
       // What voice mode reads: the options follow the text as a list.
       const spoken = choices ? `${frame.text}\n\n${choices.map((option) => `- ${option}`).join('\n')}` : frame.text;
       return { ...state, partial: '', active: false, turn: undefined, approval: frame.approval,

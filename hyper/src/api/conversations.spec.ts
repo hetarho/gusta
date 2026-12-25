@@ -43,3 +43,40 @@ it('reads the history an engine tells as the pages are read', () => {
     { who: 'user', text: 'Second', ended: 'failed' },
   ]);
 });
+
+const parts = [{ messages: ['First', 'Second'], text: 'To both.' }, { messages: ['Third'], text: 'Which one?' }];
+const asked = [
+  { who: 'user', text: 'First' }, { who: 'user', text: 'Second' }, { who: 'assistant', text: 'To both.' }, { who: 'user', text: 'Third' },
+];
+
+it('shows a turn read again in the order of its saved parts', () => {
+  const answered = { id: 'a', request: 'First\n\nSecond\n\nThird', provider: 'claude', answer: 'To both.\n\nWhich one?', parts };
+  expect(turnMessages([answered])).toEqual([...asked, { who: 'claude', text: 'Which one?' }]
+    .map((message) => message.who === 'assistant' ? { ...message, who: 'claude' } : message));
+  const { answer: _answer, provider: _provider, ...ended } = answered;
+  expect(read([{ ...ended, ended: 'stopped', written: answered.answer }],
+    [{ id: 8, data: { type: 'answer', error: true, text: 'Request stopped.', stopped: true, written: answered.answer, parts } }]))
+    .toEqual([...asked, { who: 'assistant', text: 'Which one?', ended: 'stopped' }]);
+  expect(read([{ ...ended, ended: 'cut', parts: [parts[0], { messages: ['Third'] }] }]))
+    .toEqual([...asked.slice(0, -1), { who: 'user', text: 'Third', ended: 'cut' }]);
+});
+
+it('puts the buttons of the last answer under its last part and adds no second copy', () => {
+  const block = '\n\n```choices\nYes\nNo\n```';
+  const saved = { id: 'a', request: 'First\n\nSecond\n\nThird', answer: `To both.\n\nWhich one?${block}`,
+    parts: [parts[0], { messages: ['Third'], text: `Which one?${block}` }] };
+  const end = { id: 8, data: { type: 'answer', text: 'To both.\n\nWhich one?', choices: ['Yes', 'No'], parts } };
+  const earlier = { id: 'z', request: 'Before', answer: 'Done' };
+  expect(read([earlier, saved], [end])).toEqual([
+    { who: 'user', text: 'Before' }, { who: 'assistant', text: 'Done' },
+    ...asked, { who: 'assistant', text: 'Which one?', choices: ['Yes', 'No'] },
+  ]);
+});
+
+it('shows a turn without parts, or with parts it cannot read, as its messages and one answer', () => {
+  const turn = { id: 'a', request: 'First\n\nSecond', answer: 'To both.' };
+  for (const broken of [undefined, [], [{ messages: [] }], [parts[0], { messages: 'Third' }]]) {
+    expect(read([{ ...turn, parts: broken }], [{ id: 8, data: { type: 'answer', text: 'To both.' } }]))
+      .toEqual([{ who: 'user', text: 'First\n\nSecond' }, { who: 'assistant', text: 'To both.' }]);
+  }
+});

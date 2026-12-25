@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { emptyConversation, reduceConversation, type ChatFrame } from './reduce';
+import { emptyConversation, firstUnread, reduceConversation, type ChatFrame } from './reduce';
 
 it('preserves display-only messages when saved history arrives before the final answer', () => {
   const messages = [{ who: 'user', text: 'Request' }, { who: 'assistant', text: 'Result' }];
@@ -158,6 +158,75 @@ it('marks the last message the ended turn had read, not one it gave back', () =>
 it('marks no message for a failure told outside a turn', () => {
   const before = shown([{ type: 'start', text: 'Request' }, { type: 'answer', text: 'Done' }]);
   expect(told(shown([{ type: 'answer', error: true, text: 'The tool failed' }], before))).toEqual(told(before));
+});
+
+/** As drawn: the text being written stands above the messages the turn has not read. */
+const drawn = (state: typeof emptyConversation) =>
+  lines(state).toSpliced(firstUnread(state.messages), 0, ...(state.partial ? [`writing: ${state.partial}`] : []));
+const answering: ChatFrame[] = [
+  { type: 'progress', text: 'To the first' },
+  { type: 'passed', id: 'a', read: true, written: 'To the first.' },
+  { type: 'progress', text: 'To the sec' },
+];
+
+it('draws each answer under the message it followed while the turn works', () => {
+  expect(drawn(shown(answering.slice(0, 1), passing)))
+    .toEqual(['user: First', 'writing: To the first', 'user: Second (passed)', 'user: Third (passed)']);
+  expect(drawn(shown(answering.slice(0, 2), passing)))
+    .toEqual(['user: First', 'assistant: To the first.', 'user: Second (read)', 'user: Third (passed)']);
+  expect(drawn(shown(answering, passing)))
+    .toEqual(['user: First', 'assistant: To the first.', 'user: Second (read)', 'writing: To the sec', 'user: Third (passed)']);
+  // Read before any new text: the messages stand together, above what is written next.
+  const together = shown([{ type: 'passed', id: 'a', read: true }, { type: 'passed', id: 'b', read: true }, { type: 'progress', text: 'To all' }], passing);
+  expect(drawn(together)).toEqual(['user: First', 'user: Second (read)', 'user: Third (read)', 'writing: To all']);
+});
+
+const allRead = shown([...answering, { type: 'notice', text: 'Note' }, { type: 'passed', id: 'b', read: true, written: 'To the second.' },
+  { type: 'progress', text: 'To the th' }], passing);
+
+it('ends a turn with its answers in the order of the parts, and adds no joined answer', () => {
+  const ended = shown([{ type: 'answer', text: 'To the first.\n\nTo the second.\n\nTo the third.', choices: ['Yes', 'No'], parts: [
+    { messages: ['First'], text: 'To the first.' }, { messages: ['Second'], text: 'To the second.' }, { messages: ['Third'], text: 'To the third.' },
+  ] }], allRead);
+  expect(drawn(ended).filter((line) => line !== 'assistant: Note')).toEqual([
+    'user: First', 'assistant: To the first.', 'user: Second', 'assistant: To the second.', 'user: Third', 'assistant: To the third.',
+  ]);
+  expect(lines(ended)).toContain('assistant: Note');
+  expect(ended.messages.map(({ choices }) => choices).filter(Boolean)).toEqual([['Yes', 'No']]);
+  expect(ended.messages.at(-1)?.choices).toEqual(['Yes', 'No']);
+  expect(ended.messages.some((message) => 'interim' in message)).toBe(false);
+});
+
+it('drops the text before a tool call when the finished answer has it no more', () => {
+  const ended = shown([{ type: 'answer', text: 'To all.', parts: [{ messages: ['First', 'Second', 'Third'], text: 'To all.' }] }], allRead);
+  expect(lines(ended).filter((line) => line !== 'assistant: Note')).toEqual(['user: First', 'user: Second', 'user: Third', 'assistant: To all.']);
+});
+
+it('adds the joined answer once when the end tells no parts, or parts of messages this page has not seen', () => {
+  for (const parts of [undefined, [{ messages: ['First'], text: 'One.' }, { messages: ['Unknown'], text: 'Two.' }]]) {
+    expect(lines(shown([{ type: 'answer', text: 'One.\n\nTwo.', parts }], allRead)).filter((line) => line !== 'assistant: Note'))
+      .toEqual(['user: First', 'user: Second', 'user: Third', 'assistant: One.\n\nTwo.']);
+  }
+});
+
+it('ends a stopped turn with each finished answer, then the kept text, then how it ended', () => {
+  const read = shown(answering, passing);
+  const back: ChatFrame[] = [{ type: 'passed', id: 'b', returned: true }, { type: 'waiting', id: 'b', text: 'Third' }];
+  const stop = { type: 'answer', text: 'Request stopped.', error: true, stopped: true } as const;
+  const kept = shown([...back, { ...stop, written: 'To the first.\n\nTo the second, ha',
+    parts: [{ messages: ['First'], text: 'To the first.' }, { messages: ['Second'], text: 'To the second, ha' }] }], read);
+  expect(told(kept)).toEqual(['user: First', 'assistant: To the first.', 'user: Second', 'assistant: To the second, ha [stopped]']);
+  expect(kept.waiting?.map(({ text }) => text)).toEqual(['Third']);
+  // Nothing was written after the last read.
+  const bare = shown([...back, { ...stop, written: 'To the first.',
+    parts: [{ messages: ['First'], text: 'To the first.' }, { messages: ['Second'] }] }], read);
+  expect(told(bare)).toEqual(['user: First', 'assistant: To the first.', 'user: Second [stopped]']);
+});
+
+it('keeps a message that a cut turn had not read below how the turn ended', () => {
+  const cut = shown([{ type: 'answer', text: 'This turn was cut', error: true, cut: true, written: 'To the first.\n\nTo the sec',
+    parts: [{ messages: ['First'], text: 'To the first.' }, { messages: ['Second'], text: 'To the sec' }] }], shown(answering, passing));
+  expect(told(cut)).toEqual(['user: First', 'assistant: To the first.', 'user: Second', 'assistant: To the sec [cut]', 'user: Third']);
 });
 
 it('knows the texts the server ends a stopped turn with', () => {

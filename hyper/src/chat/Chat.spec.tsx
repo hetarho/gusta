@@ -699,6 +699,30 @@ it('shows a passed message at once with its mark and no withdraw button, and han
   }
 });
 
+it('draws the text being written above an unread message, and the buttons under the answer of the last part', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'start', text: 'First request' });
+    await app.frame({ type: 'passed', id: 'p1', text: 'Second request' });
+    await app.frame({ type: 'progress', text: 'To the first' });
+    expect(shownMessages(app.host)).toEqual(['First request', 'To the first', 'Second requestPassed on']);
+    await app.frame({ type: 'passed', id: 'p1', read: true, written: 'To the first.' });
+    await app.frame({ type: 'progress', text: 'Which' });
+    expect(shownMessages(app.host)).toEqual(['First request', 'To the first.', 'Second requestRead', 'Which']);
+    await app.frame({ type: 'answer', text: 'To the first.\n\nWhich one?', choices: options, parts: [
+      { messages: ['First request'], text: 'To the first.' }, { messages: ['Second request'], text: 'Which one?' },
+    ] });
+    expect(shownMessages(app.host)).toEqual(['First request', 'To the first.', 'Second request', 'Which one?Keep the draftStart over']);
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+    await app.click('Start over');
+    expect(app.frames()).toEqual([{ type: 'send', text: 'Start over' }]);
+  } finally {
+    await app.unmount();
+  }
+});
+
 it('closes a question once a passed message follows it', async () => {
   const app = await mount();
   try {

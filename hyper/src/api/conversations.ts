@@ -1,6 +1,9 @@
 // The conversations of the lobby and of each room (HYPER-39, HYPER-40): the server's records and pages, checked, and
 // the names this page keeps them under. A place is named by its stream.
-import { emptyConversation, reduceConversation, withKeptText, type ChatFrame, type Conversation, type Message } from '../chat/reduce';
+import {
+  answerMessage, emptyConversation, reduceConversation, withKeptText,
+  type ChatFrame, type Conversation, type Message, type TurnPart,
+} from '../chat/reduce';
 import type { Attachment } from '../features/attach/image';
 import { lobbyStream, roomStates, roomStream, routes, type RoomState } from './transport';
 
@@ -21,7 +24,11 @@ export type ConversationList = {
   /** The event id of this answer. null with a server that does not tell it. */
   at: number | null;
 };
-export type Turn = { id: string; request: string; provider?: string; answer?: string; ended?: Message['ended']; written?: string };
+export type Turn = {
+  id: string; request: string; provider?: string; answer?: string; ended?: Message['ended']; written?: string;
+  /** The same messages and texts one by one. The others are joined. */
+  parts?: TurnPart[];
+};
 export type FrameEvent = { id: number; at?: string; data: ChatFrame };
 export type ConversationPage = {
   conversation: ConversationRecord;
@@ -102,9 +109,19 @@ export function readConversationList(data: unknown): ConversationList | undefine
   };
 }
 
+// All or none: the joined texts take the place of parts that cannot be read.
+function readParts(data: unknown): TurnPart[] | undefined {
+  if (!Array.isArray(data) || !data.length) return undefined;
+  const parts = data.map(fields).flatMap(({ messages, text }) =>
+    Array.isArray(messages) && messages.length && messages.every((message) => typeof message === 'string')
+      ? [{ messages: messages as string[], ...(typeof text === 'string' ? { text } : {}) }] : []);
+  return parts.length === data.length ? parts : undefined;
+}
+
 const endings = ['failed', 'stopped', 'cut'] as const;
 function readTurn(data: unknown): Turn[] {
-  const { id, request, provider, answer, ended, written } = fields(data);
+  const { id, request, provider, answer, ended, written, parts: split } = fields(data);
+  const parts = readParts(split);
   if (typeof id !== 'string' || typeof request !== 'string') return [];
   return [{
     id, request,
@@ -112,6 +129,7 @@ function readTurn(data: unknown): Turn[] {
     ...(typeof answer === 'string' ? { answer } : {}),
     ...(endings.some((entry) => entry === ended) ? { ended: ended as Turn['ended'] } : {}),
     ...(typeof written === 'string' ? { written } : {}),
+    ...(parts ? { parts } : {}),
   }];
 }
 
@@ -134,10 +152,15 @@ export function readConversationPage(data: unknown): ConversationPage | undefine
   };
 }
 
-export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({ request, provider, answer, ended, written }) => [
-  ...withKeptText({ who: 'user', text: request, ...(ended ? { ended } : {}), written }),
-  ...(answer ? [{ who: provider ?? 'assistant', text: answer }] : []),
-]);
+export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
+  request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],
+}) => parts.flatMap(({ messages, text }, index) => {
+  const said = messages.map((message) => ({ who: 'user', text: message }));
+  // How it ended stands below the last text, or without one on the last message.
+  return ended && index === parts.length - 1
+    ? [...said.slice(0, -1), ...withKeptText({ ...said.at(-1)!, ended, written: text })]
+    : [...said, ...(text ? [{ who: provider, text }] : [])];
+}));
 
 /**
  * The conversation a page shows. `previous` is what was shown of it up to the event `seen`: only a turn that ended after
@@ -162,9 +185,18 @@ export function conversationOfPage(turns: Turn[], { standing, frames }: Pick<Con
     if (event.data.type === 'answer') {
       // It is the answer of the last turn once more, with its buttons and its proposal.
       const { text, choices, error } = event.data;
-      if (last?.answer && !error && (text.trim() || choices?.length)) shown = { ...shown, messages: shown.messages.slice(0, -1) };
+      const { messages } = shown;
       // The turn's record has the kept text and how it ended: the frame adds it no second time.
       take(error && last?.written ? { ...event, data: { ...event.data, written: undefined } } : event);
+      if (last?.answer && !error && (text.trim() || choices?.length)) {
+        // The record has the text of the options, the frame has them as buttons.
+        const parts = event.data.parts ?? [{ messages: [last.request], text }], end = parts.at(-1)!;
+        shown = { ...shown, messages: [
+          ...messages.slice(0, -turnMessages([last]).length),
+          ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages }] }]),
+          ...answerMessage(end.text, choices),
+        ] };
+      }
       // The summary of a run that ended before that turn left with it.
       shown = { ...shown, showRunSummary: false };
     } else {
