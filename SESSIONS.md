@@ -505,6 +505,7 @@ gusta-kind: sessions
 - 261225 suggest T444: mock 앱에 채워진 Previews·Progress, 진행 중 실행, 보고서, 권한 요청, 긴 답변 예시를 더하면 새 모습을 서버 없이 볼 수 있다. 이번 요청 범위에는 넣지 않았다
 - 261225 parked T444: T444 반영 뒤 소유자 확인: 휴대폰에서 네 테마의 유리와 벽, 긴 대화의 스크롤, 키보드가 열릴 때 탭 줄과 입력 상자, 상태 알약과 토스트가 어색하지 않은지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 decided T445: 답변 오른쪽 24px 여백을 어디서부터 재나 → 메시지 열의 오른쪽 끝(사용자 메시지가 서는 선)에서 24px로 두어 360px 화면의 답변 폭은 320px, 화면 가장자리까지는 32px. 묻는 카드뿐 아니라 메시지 뒤의 실행 요약·설정 제안·권한 읽기 실패 카드도 같은 선에 맞춘다 (alt: 화면 가장자리에서 24px | 묻는 카드만 좁히기)
+- 261225 suggest HYPER-48: T446: Live 화면이 아직 이 브랜치에 없어 새 모습으로 맞추지 못했다. Live가 통합 브랜치에 들어오면 새 태스크로 hyper/src/features/live/Live.tsx, Sheets.tsx, PublishCard.tsx, live.spec.tsx와 screens/Room.tsx(네 번째 뷰), theme.css, theme.spec.ts, chat/Messages.tsx, chat/Chat.tsx를 맞춘다. text-body·text-small은 type-heading-3·type-secondary로, 그림자 카드·mx-3 행·menu-row는 chat-card·view-list·view-row로 바꾸고, 채운 버튼은 주 동작 하나만 둔다. Room.tsx는 T446이 새 대화 버튼과 스크롤되는 뷰 전환으로 바꿨으므로 병합 때 views 목록에 live를 더하면 된다
 
 ## unlanded
 | id | tag | branch | commit | at |
