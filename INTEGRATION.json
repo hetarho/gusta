@@ -776,10 +776,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-hdrmodel-ce13f972",
-      "head": "e41ce28e9a96eaf53cb380e58a80db6b141f33ef",
+      "head": "eb086da145906b27a36830125e07609d7ed10351",
       "land": "main",
       "status": "working",
-      "at": "2026-12-25T12:19:35.997Z",
+      "at": "2026-12-25T12:22:15.906Z",
       "agentChecks": [],
       "verificationCommands": []
     },
