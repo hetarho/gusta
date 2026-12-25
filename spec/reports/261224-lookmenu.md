@@ -374,10 +374,12 @@ gusta-kind: report
 - review T362 (unit 24): approved by codex/gpt-6.1-terra@ultra
 - review T349 (unit 25): approved by claude[default]/haiku@max, 4 findings
 - phase gate 8 2bfa46a0: cancelled (-)
-- time: 3h18m — implementation 2h33m/25 (model 2h26m, task checks 7m), gate 0m, CI 0m, host 45m, phase gates 55m/8 (beside units); slowest T360 17m; input 47.0M tokens, cache read 94%
+- shared integration: land-checkout-dirty (e2e761854febc0e6af3f44c190e224f5971bcab5); full verification is not repeated automatically.
+- time: 3h23m — implementation 2h33m/25 (model 2h26m, task checks 7m), gate 0m, CI 0m, host 50m, phase gates 55m/8 (beside units); slowest T360 17m; input 47.0M tokens, cache read 94%
 - task checks: 35 runs, 7m
 
 ## next
-- loop stopped: scope-done
+- loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at 5298b182e2fa11ef81040ce1271e31148941653a
+- landing waits: land-checkout-dirty (gate 51b25895-674a-473c-b2af-980b5c9a5cba)
+- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at e2e761854febc0e6af3f44c190e224f5971bcab5
