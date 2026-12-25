@@ -794,10 +794,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-restfin-6f6bfba4",
-      "head": "087b05112533e258dea920518b5b2acdfad7dff8",
+      "head": "596670281b43b49e60b3d962adc3320f34ff473d",
       "land": "main",
       "status": "working",
-      "at": "2026-12-25T14:38:10.163Z",
+      "at": "2026-12-25T14:59:35.377Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
