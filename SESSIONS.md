@@ -458,6 +458,7 @@ gusta-kind: sessions
 - 261225 suggest HYPER-20: 엔진이 열리지 못하면 fatal 프레임이 화면의 대기 목록을 비운다(코드로 확인, T403 범위 밖). 서버에는 메시지가 남지만 다음에 열릴 때까지 철회할 수 없다. 이전 버전에서 온 메시지의 안내문도 엔진이 열리면 history 프레임에 지워진다. 둘 다 다시 보여 주기를 검토하기
 
 ## log
+- 261225 ideation progress-dashboard converted
 - 261225 gusta-update-ssot HYPER start
 - 261225 sketch progress-dashboard start
 - 261225 T403 done
@@ -477,4 +478,3 @@ gusta-kind: sessions
 - 261225 T399 done
 - 261225 gusta-create-task HYPER r33 → T399
 - 261225 gusta-update-ssot HYPER start
-- 261225 T398 done
