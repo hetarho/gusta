@@ -398,6 +398,40 @@ test('the lobby shows what an earlier version left as cut, gives it to no engine
   await assert.rejects(readFile(waitingFile(process.env, 'lobby')), { code: 'ENOENT' })
 })
 
+test('an engine that opens leaves what an earlier version left in the client\'s waiting list', { skip: !process.features.typescript }, async t => {
+  const { reduceConversation } = await import('../hyper/src/chat/reduce.ts')
+  const { opened, editorChat: open } = fakeEngine(), carried = [], owner = { on: true, paused: () => owner.on }
+  const { frames, start } = await lobby(t, { editorChat: async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => {
+    carried.push(entries.map(({ text }) => text))
+    for (const { id } of entries) options.emit({ type: 'waiting', id, delivered: true })
+  } }) })
+  const first = start(process.env, { owner })
+  const data = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('a photo')]).toString('base64')
+  await first.post({ type: 'attach', index: 0, mediaType: 'image/png', data })
+  await first.post({ type: 'send', text: 'one', images: 1 })
+  const conversation = first.conversations.last('lobby')
+  await stop(first.service, first.conversations)
+  leaveAsCut({ env: process.env })
+  const next = start(process.env, { owner })
+  // This one is kept for the engine, which takes it as it opens.
+  await next.post({ type: 'send', text: 'two', conversation })
+  owner.on = false
+  const shown = () => frames.filter(frame => frame.kind === 'frame' && frame.conversation === conversation)
+    .reduce((state, { data }) => reduceConversation(state, data), { messages: [], active: false, partial: '' })
+  const waiting = () => (shown().waiting ?? []).map(({ text }) => text)
+  await next.post({ type: 'models', conversation })
+  assert.deepEqual([opened.length, carried], [1, [['two']]])
+  assert.deepEqual(waiting(), ['one\n[Image 1]'])
+  assert.ok(shown().messages.filter(({ text }) => /not sent by themselves/.test(text)).length <= 1)
+  opened[0].emit({ type: 'ready', waiting: true, conversation })
+  assert.deepEqual(waiting(), ['one\n[Image 1]'])
+  const [{ id }] = shown().waiting
+  assert.deepEqual(await next.waiting(conversation, id), { text: 'one', photos: [{ mediaType: 'image/png', data }] })
+  await next.post({ type: 'withdraw', id, conversation })
+  assert.deepEqual(waiting(), [])
+  await assert.rejects(readFile(waitingFile(process.env, 'lobby')), { code: 'ENOENT' })
+})
+
 test('a turn that starts with waiting messages is the owner\'s own', async t => {
   let emit
   const { started, start } = await lobby(t, { editorChat: async options => {

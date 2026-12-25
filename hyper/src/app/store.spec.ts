@@ -2282,6 +2282,20 @@ it('keeps the photos of a waiting message that moves to another engine', async (
   expect(waiting()).toEqual([{ id: 'w', text: 'Look', photos: [photo] }]);
 });
 
+it('returns the text and photos of a waiting message that a ready made the server show again', async () => {
+  const { store, first, photo, send, frame } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  frame({ type: 'start', text: 'Work' });
+  await store.addImages(first.stream, [new Blob(['one'])]);
+  await send('Look');
+  frame({ type: 'waiting', id: 'w', text: 'Look\n[Image 1]' });
+  frame({ type: 'ready', waiting: true });
+  frame({ type: 'waiting', id: 'w', text: 'Look\n[Image 1]' });
+  expect(await store.postFrame(first, { type: 'withdraw', id: 'w' })).toBe(true);
+  frame({ type: 'waiting', id: 'w', withdrawn: true });
+  expect(store.getState()).toMatchObject({ drafts: { [first.stream]: 'Look' }, attachments: { [first.stream]: [photo] } });
+});
+
 it('takes back no message from an external session that would lose the photos another device sent with it', async () => {
   let id = '';
   const page = await conversing({ external: true, prepare: async () => ({ image: photo }) }, (server) => {

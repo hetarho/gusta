@@ -140,6 +140,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       done?.(frame.type === 'answer' && !frame.error)
     }
     const id = journal.append(STREAM, 'frame', frame, talk.id)
+    // A `ready` empties the client's waiting list, and what waits outside the engine stays in it.
+    if (frame.type === 'ready') showKept(talk.id)
     // A turn the server starts for itself is not the owner's, whatever their message is doing (HYPER-22).
     if (frame.type === 'start') {
       talk.turn = talk.owned && !talk.began ? { id } : null
