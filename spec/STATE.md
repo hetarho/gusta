@@ -46,7 +46,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T411 | A product's build and process run in service units of their own | HYPER ARCH | - | todo |
+| T411 | A product's build and process run in service units of their own | HYPER ARCH | - | doing@261225.live |
 | T412 | Publishing builds a version beside the running one and swaps only after it answers | HYPER ARCH | T410 T411 | todo |
 | T413 | The web client reads and commands a hosted product | HYPER ARCH | T412 | todo |
 | T414 | The preview listener answers a product under its label and its host names | HYPER ARCH | T412 | todo |
