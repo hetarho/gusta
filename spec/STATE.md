@@ -22,14 +22,13 @@ gusta-registered: true
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
-| chat-tables-photo-wait | ready@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 32 | 32 | - | 0 |
-| HYPER | 31 | 31 | - | 0 |
+| HYPER | 32 | 32 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -58,6 +57,9 @@ gusta-registered: true
 | T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | todo |
 | T391 | A version move waits for every open answer and cuts none by itself | HYPER | - | todo |
 | T392 | The lobby shows a waiting move with a button to move now | HYPER | T391 | todo |
+| T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
+| T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
+| T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -73,4 +75,5 @@ gusta-registered: true
 ## next
 - gusta-implement-task T368
 - gusta-implement-task T381
-- gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
+- gusta-implement-task T391
+- gusta-implement-task T394

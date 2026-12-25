@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r31 | One always-on server commands every project and administers itself from the owner's phone.
+> r32 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -109,13 +109,23 @@ gusta-first: [1, 2, 5]
   - The site's photographs, in the wallpaper of the theme that is shown, dress the pairing page, the external page and the empty state of a list. The top of the lobby and an empty conversation show none. They never lie under a conversation's text, a sheet or a setting. ← text over a photograph loses its contrast
   - The photographs are bundled with the client →=ARCH-17 in sizes made for a phone. A photograph that has not loaded leaves the theme's surface colour.
   - The site has no warning colour and no positive colour. The client keeps a warning tone and a positive tone of its own. The positive tone is a calm green that suits the warm surfaces.
-  - Text keeps a contrast of at least 4.5:1 (WCAG AA) against the surface under it. The label of a disabled control is exempt.
+  - Text keeps a contrast of at least 4.5:1 (WCAG AA) against what lies under it, measured at the lightest and the darkest spot of an image or a light under it. The label of a disabled control is exempt.
   - Type uses open-source typefaces bundled with the client →=ARCH-17: one for text that covers Korean and Latin, and one monospaced for code.
   - Text follows the text size setting of the device and the browser. At the default setting body text is 14 CSS px with a line height of 1.5, secondary text is 12 CSS px, and a header is 44 CSS px high with a 16 CSS px title. A bubble has 8 CSS px of padding above and below and 12 CSS px at its sides. Line length is capped for reading. ← a phone must show much more of the conversation than of the input
   - The site's serif display face is used only for titles of 20 CSS px and more: the lobby's title, the title of a sheet and of a full screen, and the line of an empty state. Messages, lists, controls and settings keep the text typeface. ← the display faces are drawn for display sizes
   - The site's capital display face is not used.
-  - The site's corner shapes are not used. The client keeps the rounded corners of its chat layout.
-  - The site's gallery staging is not used: wall texture and wallpapers, spotlight, frames, foil and brass gradients, and music. ← a chat screen at phone size must stay readable
+  - A framed surface has the corners of its frame. Every other surface keeps the rounded corners of the chat layout.
+  - The client takes the site's gallery staging as a night gallery: works hung in the dark, each under its own light. ← the owner wants the site's antique, immersive experience in the client
+    - Wall: a repeating tile cut from the theme's wallpaper lies on the screen background of every view. The tile is not a photograph of a scene.
+    - Light: a lit band behind the header and the tabs, and a still lamp over the top of the scrolling area, the same in the lobby and in every room. It takes no space of its own. It rises once on entering, within 0.6 seconds, and not with reduced motion. It does not change while an answer is written.
+    - Frames: an answer and a card hang in a slim dark frame with a lit top edge. The latest answer is told by light, not by more gold. The owner's messages are a plain raised surface. No frame lies inside a frame.
+    - Controls: the primary button is a brass plate. Choices and secondary buttons are hairline tickets with notched corners, the chosen one lit and the others quieter.
+    - Input box: recessed, with a gold line that lights it from below and is brighter on focus.
+    - Sheets and the notice panel: one gilt rail at the top, the title between fading gold rules. Gilt is used nowhere else.
+    - Answers, cards, sheets and the notice panel carry a paper grain. Code and tables lie on a flat surface without a frame and scroll sideways by themselves.
+    - Frames, plates and tickets are made from image pieces bundled with the client →=ARCH-17. A tile is under 40 KB and a frame piece under 4 KB. An image that has not loaded leaves the theme's surface colour and moves nothing.
+    - Nothing of the staging moves again and again, is fixed against the scroll or blurs what scrolls. ← a long conversation must scroll smoothly on a phone
+    - The site's music, scrolls, seals and ornaments are not used.
   - The client is dark only. No light theme.
 - HYPER-16 [o] The look is a default that the owner may change on their own server by asking in the lobby →=HYPER-19.
   - Every colour, typeface, text size, spacing and control size the client uses is a named token in one theme file. No screen or component states one of its own. ← one change restyles the whole client
@@ -330,7 +340,7 @@ gusta-first: [1, 2, 5]
   - When the connection is lost before the answer, the message keeps its mark. After reconnecting, the conversation from the server decides: it was taken, or it returns to the input box. ← sending again could start the same work twice
   - Shown at once as in progress, and as done only after the server confirms: an answer to a rights request →=HYPER-18 or to a proposal, and changes of an account, the preview domain, external access, memory or the GUSTA version. The control cannot be pressed again meanwhile. ← an answer about rights or access must not look given and then be taken back
 - HYPER-36 [o] The conversation shows a turn's progress and times so that they are read at a glance.
-  - The plan →=ARCH-8 has the number of finished steps and of all steps beside its title, and under it a thin rounded bar: the line colour for the track and the accent for the finished part. The finished part grows smoothly to its new length.
+  - The plan →=ARCH-8 has the number of finished steps and of all steps beside its title, and under it a thin bar: a recessed groove for the track and the accent for the finished part. The finished part grows smoothly to its new length.
   - Finished steps have a check mark, the current one is emphasised in the accent and the later ones are quieter. The browser's own progress bar is not used.
   - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
 - HYPER-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
@@ -338,7 +348,7 @@ gusta-first: [1, 2, 5]
   - A card that can be swiped follows the finger, tilts slightly and goes on in the direction of the swipe when released. Released short of the threshold it springs back. The cards behind it move up into its place.
   - A line, a mark or a number that comes or goes fades or slides within 0.2 seconds and does not make the conversation jump.
   - A pressed control answers visibly while it is pressed.
-  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Only the theme's colour roles are used, without gradients or texture. The one exception is the photographs of the chosen wallpaper where HYPER-15 places them →=HYPER-15.
+  - Layers are told apart by surface tone, a hairline and one soft shadow under what lies on top. Colours are the theme's colour roles. Texture, light, frames and photographs are those HYPER-15 names and no other →=HYPER-15.
   - Distances come from the 4 CSS px step. A panel, a sheet and a notice card have 16 CSS px of inner margin, and a name, a status, a time and a text differ in weight and tone, not only in place.
   - Movement never holds back a press. The focus goes into an opened panel or sheet and returns to what opened it.
   - With reduced motion →~HYPER-10 a surface appears by a short fade or at once, and nothing slides, tilts or springs.
@@ -510,6 +520,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r32 261225 HYPER-15✎ HYPER-36✎ HYPER-37✎ The site's gallery staging not used, surfaces without gradients or texture → a night gallery: wall tile, light in the lobby and every room, image frames, brass plate, tickets, one gilt rail. Contrast against the surface → against the lightest and darkest spot under the text.
 - r31 261225 HYPER-20✎ A move waited for the lobby's answer for 10 minutes at most and cut a room's turn → waits for every open answer of the lobby and of rooms without a limit, cuts a turn only on the owner's button, and delivers waiting messages after it.
 - r30 261225 HYPER-25✎ A failed, stopped or cut turn keeps the owner's message and how it ended → also the answer text written until then.
 - r29 261225 HYPER-47✎ An external session's typed text over the reload: unstated → never kept on the device, the reload waits. A server that names no build: unstated → another build.
