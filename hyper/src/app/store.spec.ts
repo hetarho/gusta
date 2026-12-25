@@ -1013,6 +1013,80 @@ it('does not take an earlier turn for a message whose connection was lost, once 
   expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: 'Q2' } });
 });
 
+it.each(['refused', 'accepted', 'lost'])(
+  'does not take an earlier turn for a message sent before anything was read, over a second lost connection, answer: %s', async (answer) => {
+    const page = await behind({ tabs: false });
+    const { server, id, key, state } = page;
+    await page.fail();
+    page.hold((method, path) => isFrame(method, path) || isTabs(method, path));
+    const sent = page.type('Q2');
+    await page.tick();
+    const post = page.held.findLast(({ path }) => isFrame('POST', path))!;
+    server.connect('lost');
+    server.connect('online', true);
+    await page.tick();
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2']);
+    expect(state().outbox[key]).toMatchObject([{ text: 'Q2', state: 'unsure' }]);
+    if (answer === 'accepted') {
+      post.settle();
+      await page.tick(OUTBOX.settleMs);
+      expect(await sent).toBe(true);
+      expect(state().outbox[key]).toMatchObject([{ text: 'Q2', state: 'taken' }]);
+    } else {
+      if (answer === 'refused') post.settle(new HttpError(409, { error: 'Busy' }));
+      await page.tick(answer === 'refused' ? 0 : OUTBOX.settleMs);
+      expect(await sent).toBe(false);
+      expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: 'Q2' } });
+      expect(state().messageErrors[key]).toBeTruthy();
+      if (answer === 'refused') return;
+    }
+    // Its own event still settles it, also after it went back to the input box.
+    server.say('lobby', id, { type: 'start', text: 'Q2', speaker: 'claude' });
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q2']);
+    expect(state().outbox[key]).toBeUndefined();
+    expect(state().drafts[key]).toBe('');
+    expect(page.sends()).toHaveLength(1);
+  });
+
+it('does not take a missed turn that was still running for a message of the same text, over a second lost connection', async () => {
+  const page = await behind();
+  const { server, id, key, state } = page;
+  server.connect('lost');
+  server.say('lobby', id, { type: 'start', text: 'Q3', speaker: 'claude' });
+  server.connect('online', true);
+  await page.tick();
+  page.hold((method, path) => isPage(method, path) || isFrame(method, path));
+  const sent = page.type('Q3');
+  await page.tick();
+  server.connect('lost');
+  server.say('lobby', id, { type: 'answer', text: 'A3' });
+  page.release();
+  server.connect('online', true);
+  await page.tick(OUTBOX.settleMs);
+  expect(page.texts()).toEqual(['Q2', 'A2', 'Q3', 'A3']);
+  expect(await sent).toBe(false);
+  expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: 'Q3' } });
+});
+
+it.each([[false, 'journal'], [true, 'page']])(
+  'settles a message sent before anything was read, over a second lost connection, accepted: %s, told by the %s', async (accepted, told) => {
+    const page = await behind({ tabs: false });
+    const { server, id, key, state } = page;
+    await page.fail();
+    page.hold((method, path) => isPage(method, path) || isTabs(method, path) || (!accepted && isFrame(method, path)));
+    const sent = page.type('Next');
+    await page.tick();
+    server.connect('lost');
+    server.say('lobby', id, { type: 'start', text: 'Next', speaker: 'claude' });
+    page.release();
+    server.connect('online', told === 'page');
+    await page.tick();
+    expect(await sent).toBe(true);
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Next']);
+    expect(state()).toMatchObject({ outbox: {}, drafts: { [key]: '' } });
+    expect(page.sends()).toHaveLength(1);
+  });
+
 it('settles a message by its own event when the page that is read has it first', async () => {
   const page = await behind();
   const { server, id, key, state } = page;

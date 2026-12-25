@@ -390,10 +390,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   /**
    * What was read of a conversation. `last`: the event it is shown up to. `request`: the read on its way. `buffer`: the
    * events since a page was asked for, kept until one is read. `early`: the events a page told before they came,
-   * and whether each settled a message then.
+   * and whether each settled a message then. `listed`: the list of the tabs told its last result since the connection came back.
    */
   type Loaded = {
-    turns: Turn[]; next: string | null; last: number; ready: boolean; stale: boolean;
+    turns: Turn[]; next: string | null; last: number; ready: boolean; stale: boolean; listed?: boolean;
     request?: symbol; buffer?: FrameEvent[]; early?: Map<number, boolean>;
   };
   const pages = new Map<string, Loaded>();
@@ -417,8 +417,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const settlement = new Map<string, ReturnType<typeof setTimeout>>();
   // By key, the last message the server took before a frame told what became of it.
   const unheard = new Map<string, Outgoing>();
-  // By message, the last event that was here when it was posted, and whether the connection was lost since.
-  const posted = new Map<number, { after: number; cut: boolean }>();
+  // By message, the last event that was here when it was posted, and whether the connection was lost since. `blind`: an
+  // earlier turn could end then that is unknown here, and the server did not say yet that it took the message.
+  const posted = new Map<number, { after: number; cut: boolean; blind: boolean }>();
   // By waiting id, the messages with photos as they were written: this page sent them, or read them from their engine.
   // The frames only count the photos.
   const waitingPhotos = new Map<string, Draft>();
@@ -1254,6 +1255,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function takeList(stream: string, list: ConversationList) {
     changePlace(stream, (place) => withList(place, list));
+    for (const { id } of list.conversations) {
+      const page = pages.get(conversationKey(stream, id));
+      if (page) page.listed = true;
+    }
     settleTemporary(stream);
     // The server's events bring a list often. They do not hurry a page that is tried again.
     if (failedReads.get(shownKey(state, stream))?.timer) markShown(stream);
@@ -1481,6 +1486,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     for (const [key, page] of pages) {
       page.request = undefined;
       page.stale = true;
+      page.listed = false;
       if ((page.ready && page.buffer) || isWanted(key)) reads.add(key);
       if (!page.ready) pages.delete(key);
     }
@@ -1976,13 +1982,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   // Whether an event can be about a message. One that was here before the message was posted is not.
   // `stream`: it came by itself. `page`: only a page told it. That says nothing about a message posted since the connection
-  // came back: the same text can be of an earlier turn, and the message's own event still comes by itself.
+  // came back: the same text can be of an earlier turn, and the message's own event still comes by itself. Nor about one
+  // posted blind, also when the connection was lost again: without its own event or an answer it goes back to the input box.
   // `again`: it came by itself after a page told it. It can be older than the message, so only its text counts.
   type Source = 'stream' | 'page' | 'again';
   function canSettle({ id: event, data }: FrameEvent, entry: Outgoing, source: Source) {
-    const { after = 0, cut = true } = posted.get(entry.id) ?? {};
+    const { after = 0, cut = true, blind = false } = posted.get(entry.id) ?? {};
     if (event <= after) return false;
-    return source === 'page' ? cut : source === 'stream' || matches(entry, frameText(data));
+    return source === 'page' ? cut && !blind : source === 'stream' || matches(entry, frameText(data));
   }
 
   /** The last event of a conversation that is known here, also when only its page or the list of the tabs told it. */
@@ -1990,6 +1997,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { stream, id } = splitKey(key);
     const result = id === undefined ? null : state.places[stream]?.records[id]?.result;
     return Math.max(cursor, pages.get(key)?.last ?? 0, result ?? 0);
+  }
+
+  /** Whether a page can still tell a turn that `lastKnown` does not cover: a missed one, or one that was running. */
+  function missesTurns(key: string) {
+    const { stream, id } = splitKey(key);
+    if (!isBehind(key)) return false;
+    return !pages.get(key)?.listed || state.places[stream]?.records[id!]?.state !== 'idle';
   }
 
   /** Whether the event settled a message. */
@@ -2110,10 +2124,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       const changed = messageRefusal(view, entry);
       if (changed) return failMessages(stream, entry, changed);
-      posted.set(id, { after: lastKnown(stream), cut: false });
+      const post = { after: lastKnown(stream), cut: false, blind: missesTurns(stream) };
+      posted.set(id, post);
       changeMessage(stream, id, 'posting');
       await postTo(stream, { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
       if (!active()) return;
+      post.blind = false;
       staged.delete(stream);
       // The notice was the engine's whole reply to a command, so no frame follows for it.
       if (noticed.delete(id)) set({ outbox: box(stream, state.outbox[stream]?.filter((message) => message.id !== id) ?? []) });
