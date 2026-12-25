@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-lookmenu
-> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:2026-12-25T03:31:49.570Z | push:-
 
 ## done
 - planning T363 T364 T365: parked · claude[default]/opus@high (f61dd314cd49)
@@ -324,4 +324,4 @@ gusta-kind: report
 ## next
 - loop stopped: scope-blocked
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at 723e2a04557068d8b75c9a61059d8c48ae34ce60
+- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at 249c1699b66a3a01966a34438ee95db9b439efa0
