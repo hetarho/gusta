@@ -27,7 +27,7 @@ Core value: the owner opens Previews and every row is something still to look at
 - -
 
 ## domains
-- [?] HYPER-6: when a preview closes by itself and what closing removes
+- [?] HYPER: HYPER-6 (when a preview closes by itself and what closing removes)
 
 ## open
 - Does a recorded choice close and delete as proposed, keeping only the chosen reference branch and the choice record?
