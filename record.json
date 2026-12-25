@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "tag": "live",
+  "branch": "gusta-session-start-live-b7fb8955",
+  "host": "srv2304254",
+  "report": "spec/reports/261225-live.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {
+    "T427": 1
+  },
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T450",
+    "T451"
+  ],
+  "request": {
+    "digest": "5c399a3e23953b6d",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
