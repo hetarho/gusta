@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "tag": "prevcap",
+  "branch": "gusta-session-start-prevcap-f4dcb8a0",
+  "host": "srv2304254",
+  "report": "spec/reports/261225-prevcap.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T432",
+    "T433"
+  ],
+  "request": {
+    "digest": "4a0d470ae696a5e0",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
