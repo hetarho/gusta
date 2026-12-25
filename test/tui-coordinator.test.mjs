@@ -40,7 +40,11 @@ test('a coordinator under the hyper orchestrator learns the preview command once
   const [plain] = await conversation(t)
   const rights = /^This server gives the project no administrator rights\..*`gusta hyper request --kind <containers\|system-package\|network-port\|other> --reason "<why>"`.*exit 75 end the turn\.\n/m
   assert.match(first.prompt, rights)
-  assert.equal(first.prompt.replace(line, '').replace(rights, ''), plain.prompt)
+  // HYPER-48: one line reads the hosted product, one asks for a publishing and says who publishes.
+  const status = /^`gusta hyper live status` prints .*\n/m
+  const publish = /^To ask for a publishing .*`gusta hyper live publish`.* it publishes nothing, the owner's press on the card in the room publishes\. On exit 75 end the turn\.\n/m
+  for (const told of [status, publish]) assert.match(first.prompt, told)
+  assert.equal([line, rights, status, publish].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
   assert.doesNotMatch(plain.prompt, /administrator|gusta hyper/)
 })
 

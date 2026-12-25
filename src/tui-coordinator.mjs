@@ -62,6 +62,8 @@ const editSettings = cli => `${settingRule} Run gusta as node ${JSON.stringify(c
 const hyperPreview = "This conversation runs under the hyper orchestrator. A preview's serve command runs in a new worktree with tracked files only, so it supplies the environment values and API the screen needs. The address is public HTTPS: the screen calls an API on its own origin or over HTTPS, never localhost. `/api/` and `/local/` paths are not answered. The server binds to 127.0.0.1 on `$PORT` only. To show a branch preview, run `gusta hyper preview start --branch <branch> --command '<serve command using $PORT>'` and give the owner the address it prints."
 // The project's sessions hold no administrator rights there (ARCH-18).
 const hyperRights = 'This server gives the project no administrator rights. When a step needs them, run `gusta hyper request --kind <containers|system-package|network-port|other> --reason "<why>"` and follow its output. On exit 75 end the turn.'
+// What the project hosts there (HYPER-48). A session asks, and only the owner publishes.
+const hyperLive = "`gusta hyper live status` prints the state of the product this server hosts for the project and the last publish request.\nTo ask for a publishing of the release branch run `gusta hyper live publish`, with `--build '<command>' --serve '<command that binds to 127.0.0.1 on $PORT>'` the first time or to change them, and follow its output: it publishes nothing, the owner's press on the card in the room publishes. On exit 75 end the turn."
 // A coordinator with its own role text hands work over with `gusta hyper` and runs nothing else.
 const roleCommands = cli => `Run gusta as node ${JSON.stringify(cli)}. If this access denies the command, say that this conversation needs the GUSTA setting permission-mode=bypass.`
 
@@ -280,7 +282,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     if (instructions) return instructions.trimEnd() + '\n\n' + roleCommands(cli) + '\n' + choiceInstruction + '\n'
     const context = await preferences({ interactive: true })
     const rules = bypass ? direct + '\n' + routing(cli) : writes ? direct + ' ' + editOnly + ' ' + editSettings(cli) : agy ? plan + ' ' + readOnlyNote : plan
-    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' : '')
+    return context + rules + ownPlace + (writes ? settingsPlace : '') + '\n' + guide + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (env.GUSTA_HYPER ? hyperPreview + '\n' + hyperRights + '\n' + hyperLive + '\n' : '')
   }
   async function ask(request, shared, signal, history = [], images = []) {
     // Set before anything is awaited: a message can come before the process runs.
