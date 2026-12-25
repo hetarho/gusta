@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-lookmenu
-> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:2026-12-25T04:10:36.109Z | push:-
 
 ## done
 - planning T363 T364 T365: parked · claude[default]/opus@high (f61dd314cd49)
@@ -325,14 +325,15 @@ gusta-kind: report
 - 261225 parked T363 T364 T365: 태스크 3개는 커밋했지만(f61dd314) 기획 브랜치에 올리지 못해 구현하지 않았다. plan-push가 integration-frozen으로 거절한다: 이 세션의 지난 관문 51b25895가 세 지적을 고치기 전 후보 e2e76185를 verified로 잡고 있다. 지난번에는 land-checkout-dirty로 반영되지 않았고, 지금은 main 폴더가 깨끗해 `vibe integration finish --token 51b25895-674a-473c-b2af-980b5c9a5cba`를 돌리면 고치기 전 후보가 로컬 main에 반영된다. abandon은 failed·conflict 관문만 받는다. 필요한 결정: 고치기 전 후보를 먼저 로컬 main에 반영하고 수정은 다음 반영에 싣기 | main이 앞으로 나간 뒤 finish로 관문을 풀고 수정부터 하기(CLI 안내문 기준, 실행해 보지 않음). 재개: 관문이 풀리면 이 작업 공간에서 `vibe plan-push`, 이어서 `vibe loop --tag lookmenu --tasks 'T363 T364 T365'`. T341·T346의 주차 항목은 수정 리뷰가 승인될 때까지 둔다
 
 ## checks
-- time: 0m — gate 0m, CI 0m, host 0m
 - review T363 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T366
 - review T366 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T364 (unit 3): approved by codex/gpt-6.2-sol@xhigh
 - review T365 (unit 4): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T367
 - review T367 (unit 5): approved by codex/gpt-6.1-terra@ultra
+- time: 38m — implementation 27m/5 (model 26m, task checks 1m), gate 0m, CI 0m, host 11m; slowest T365 8m; input 5.0M tokens, cache read 91%
+- task checks: 5 runs, 1m
 
 ## next
-- loop stopped: scope-blocked
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at 249c1699b66a3a01966a34438ee95db9b439efa0
+- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at c11dd5eb250b6333df17d9a456c45d894ad4c3c4
