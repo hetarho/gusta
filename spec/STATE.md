@@ -45,6 +45,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | todo |
+| T393 | Fix review findings of T389 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -58,5 +59,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T393
 - gusta-implement-task T390
 - gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
