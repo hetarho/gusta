@@ -25,7 +25,12 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - -
 
 ## prototype
-- -
+- [?] a: brass and paper from image pieces, status docked above the composer, plan in a bottom sheet (ab/chat-plain-ui/a)
+- [?] b: lamp light from image pieces, status strip under the tabs, plan as its drawer (ab/chat-plain-ui/b)
+- [?] c: tickets and labels from image pieces, status in the header subtitle, plan as a floating tag (ab/chat-plain-ui/c)
+- [?] d: quiet standard in CSS, answers without a bubble, status strip attached to the composer with a plan chip (ab/chat-plain-ui/d)
+- [?] e: smoked glass in CSS, floating status pill, plan in a bottom sheet (ab/chat-plain-ui/e)
+- [?] f: gilt hairline in CSS, status in the header, plan bar under the tabs (ab/chat-plain-ui/f)
 
 ## domains
 - [?] HYPER: the plain chat shape, the levels of chat content, toasts, and the place of status and plan; revises the night gallery's image frames on answers and cards
