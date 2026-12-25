@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T06:07Z | T375 | gusta-session-start-chatread-0ff4a635 | 5974bd623459 | bfcc9483a52a968705cc203a |
+| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T06:10Z | - | gusta-session-start-chatread-0ff4a635 | f00e22593f27 | bfcc9483a52a968705cc203a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -419,8 +419,10 @@ gusta-kind: sessions
 | T368 | chatread | gusta-session-start-chatread-0ff4a635 | 3decdffa5a9c | 2026-12-25T05:37Z |
 | T369 | chatread | gusta-session-start-chatread-0ff4a635 | 7614ca22ac04 | 2026-12-25T05:51Z |
 | T374 | chatread | gusta-session-start-chatread-0ff4a635 | 2202096734df | 2026-12-25T06:05Z |
+| T375 | chatread | gusta-session-start-chatread-0ff4a635 | f00e22593f27 | 2026-12-25T06:10Z |
 
 ## log
+- 261225 T375 done
 - 261225 T374 done
 - 261225 T369 done
 - 261225 T368 done
@@ -440,4 +442,3 @@ gusta-kind: sessions
 - 261225 T362 done
 - 261225 T348 done
 - 261225 T347 done
-- 261225 T361 done
