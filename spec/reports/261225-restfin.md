@@ -12,6 +12,7 @@ gusta-kind: report
 - task T394: completed · claude[default]/opus@high (60743c84aec5)
 - task T395: completed · claude[default]/opus@high (0a2b4e671d88)
 - task T396: completed · claude[default]/sonnet@high (c401a7c65315)
+- planning T402 T403: completed · claude[default]/opus@high (53985222f213)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -323,6 +324,7 @@ gusta-kind: report
 - 261225 decided HYPER-15: T395: 시안과 다르게 둔 것 → 놋쇠판 조각은 금색 대신 흑백 경사만 그려 테마의 강조색 위에 얹었다(소유자 테마의 버튼 글자 대비 유지). 보조 버튼은 시안의 밑줄이 아니라 HYPER-15대로 모두 표 모양이고, Yammy 버튼도 금색 채움에서 표 모양이 됐다. 로비 줄과 소유자 화면의 카드도 액자에 넣었고, 삭제 대기 줄은 반투명 대신 흐린 글자색으로 바꿨다 (alt: 시안의 금색 판 그대로 | Yammy 버튼을 놋쇠판으로)
 - 261225 decided HYPER-15: T395: 휴대폰 관찰 완료기준을 어떻게 닫나 → 관찰하지 않았으므로 소유자 인계 기준으로 고쳐 쓰고 확인할 일을 결정함에 남겼다 (alt: 소유자가 볼 때까지 태스크를 열어 둔다)
 - 261225 decided HYPER-15: T396: 테마 견본이 액자를 가지면 테마 카드 안의 액자가 되는 문제 → 견본만 액자에 넣고 테마 카드의 액자·종이 바탕을 뺐다. 선택한 견본은 강조색 테두리와 ✓로 알린다 (alt: 견본을 액자 없이 두기)
+- 261225 decided T402 HYPER-20: 이전 prod가 방의 응답과 새 턴 차단을 확인해 주지 않을 때 어떻게 멈출까? 선택: 저널에 열린 턴이 없으면 이전 서버를 잠시 얼리고(SIGSTOP) 저널을 다시 본 뒤, 열린 턴이 없을 때만 깨우지 않고 끝낸다(SIGKILL로 정지). 열린 턴이 있으면 다시 돌게 하고 기다린다. 얼리지 못하면 이동을 미룬다. 대안: 저널만 보고 재시작(지금, 턴이 끊길 수 있음), 확인되지 않으면 이동을 계속 막기(답이 없으면 바로 시작한다는 HYPER-20과 어긋남). 이유: 이전 서버의 코드를 바꾸지 않고 마지막 확인과 정지 사이에 새 턴이 시작되지 않게 하는 방법이다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -361,6 +363,7 @@ gusta-kind: report
 - 261225 parked HYPER-15: T394 반영 뒤 소유자 확인: 휴대폰에서 로비와 방의 위쪽 빛이 같은지, 긴 대화가 끊김 없이 넘어가는지, 벽 무늬가 입력 상자와 상태 막대 경계에서 이어지는지, 버튼을 누를 때 반응이 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-15: T395 반영 뒤 소유자 확인: 휴대폰에서 액자 테두리가 또렷한지, 짧은 답이 답답해 보이지 않는지, 게임 버튼처럼 보이는 것이 없는지, 시트와 알림 패널 위쪽 금박 띠와 제목이 잘 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-15: T396 반영 뒤 소유자 확인: 휴대폰에서 설정의 네 견본이 각각 다른 벽으로 보이는지, 페어링·외부 화면의 등과 액자 속 사진, 빈 방 목록의 사진이 어색하지 않은지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 parked HYPER-20: 이전 버전에서 시작한 업그레이드를 HYPER-20의 예외로 둘까? 이동을 지켜보는 watcher는 이동을 시킨 명령의 버전으로 돈다. 그래서 T391 이전 버전의 명령으로 업그레이드하면 그 버전의 watcher가 로비의 답만 최대 10분 기다린 뒤 재시작하고, 방에서 답하던 턴은 끊긴다. 새 버전의 코드로는 바꿀 수 없고 T402도 이 경우를 고치지 못한다. 추천: 이 경우만 예외로 HYPER-20에 적고, 그런 업그레이드는 로비와 모든 방의 답이 끝난 뒤 시작한다. 대안: 예외 없이 두고 틈만 알고 있기
 
 ## checks
 - review T391 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 5 findings → T400
