@@ -35,7 +35,7 @@ Core value: the owner sees the product running under their own name from the sam
 
 ## domains
 - [?] HYPER: a new decision for hosting a project's product, and HYPER-5 for where it listens
-- [?] ARCH-21: certificates and DNS records for a project's own host names with the saved token
+- [?] ARCH: ARCH-21 (certificates and DNS records for a project's own host names with the saved token)
 
 ## open
 - Does the first version follow the proposals above: named Live, deployed only by the owner, names inside the saved token's zone?
