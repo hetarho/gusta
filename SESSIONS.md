@@ -466,6 +466,7 @@ gusta-kind: sessions
 - 261225 decided HYPER-42 T406: T406: 결정·제안만 있는 To choose도 열 때 행이 있는 부분으로 칠까 → 친다 (HYPER-42 문구 그대로, 첫 칩은 비어 있다고 말한다). 요약 수는 각 부분 첫 칩의 수다 (대안: 결정·제안은 열 부분을 고를 때 빼기 / Running 요약에 태스크·반영까지 합치기)
 - 261225 decided HYPER-42 T407: T407: 결정함 시트를 고른 종류로 여는 일과 방 화면 연결에 필요한 파일(hyper/src/App.tsx, RoomMenu.tsx, Inbox.tsx, progress.spec.tsx)이 touches에 없었다 → 같은 태스크에 더해 고쳤다 (alt: 후속 태스크로 분리). 연결이 끊겼거나 dev일 때는 새 대화 버튼처럼 시작과 제안 고르기 버튼을 보이지 않는다 (alt: 흐리게 보이기). 빈 대화가 이미 열려 있으면 새 대화 버튼처럼 그 대화를 쓰고, 입력칸에 있던 글 뒤에 요청을 붙인다
 - 261225 decided T425 HYPER-28 HYPER-39: Do the tab line and the Yammy line also stay while the phone keyboard is really open → yes, always in sight, at the cost of two lines of conversation height (alt: fold only while a keyboard is measured open | fold the Yammy line only)
+- 261225 decided T425 HYPER-39: Which marks of work turn without a pause → the working mark of a tab and of a past conversation row (alt: also the mark on a pending button and the progress bar of unknown length, which still move once)
 
 ## unlanded
 | id | tag | branch | commit | at |
