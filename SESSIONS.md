@@ -420,7 +420,6 @@ gusta-kind: sessions
 - 261225 suggest HYPER-27: T370: docs/hyper-setup.md (영문·국문)는 아직 방 메뉴에 "새 대화"가 있다고 적는다. 지금은 방 머리줄 메뉴 버튼 왼쪽의 버튼이다. touches 밖이라 고치지 않았으니 문서 문장을 맞추는 작업이 남았다
 - 261225 decided T371: T371 HYPER-47: 클라이언트 빌드 이름과 다시 불러오기 방식 → 이름은 `gusta <버전> <해시>`로 두되 해시는 클라이언트 소스에서 만든다(서버가 찍는 해시는 번들 자신을 포함해 번들에 넣을 수 없다). 서버는 번들 옆 build.json에서 읽어 이미 있는 세션 답에 싣고, 연결된 기기와 승인된 외부 세션에만 준다(dev는 버전 경로가 prod로 넘어가 자기 빌드를 말할 수 없다). 입력 중인 글·사진과 보던 화면은 sessionStorage로 넘기고 새 페이지가 읽는 즉시 지운다. 외부 세션도 같다. 보내는 중인 메시지·새 대화·열린 시트가 있거나 기기가 사진을 담지 못하면 끝날 때까지 미룬다. 이를 위해 touches에 세션 답·클라이언트 빌드 파일을 더했다 (alt: 버전 경로에 싣는다 / 바로 다시 불러온다 / IndexedDB). 이유: 보내던 글과 사진을 잃지 않는다
 - 261225 decided T379: T379 HYPER-47 HYPER-31: 외부 세션과 빌드 이름이 없는 이전 서버에서 입력 중인 글·사진을 어떻게 지킬까 → 기기에 저장하지 않고, 보내거나 지울 때까지 다시 불러오기를 미룬다 (대안: 탭 저장소에 잠시 저장 / 초안을 버리고 바로 새로고침). 이유: HYPER-31의 저장 금지를 완화하지 않고, T371 이전 클라이언트는 넘겨받은 초안을 읽지 못한다. HYPER r29에 반영
-- 261225 parked T371: T371: review findings remain after 2 fix rounds (P2 spec/tasks/done/T380.review-t371.md:20); decide how to proceed
 - 261225 decided T381 HYPER-25: 중단·실패한 턴에 남기는 글의 형태 → 선택: 필드 이름은 written. 끝낸 답은 그 답 그대로, 쓰던 답은 화면에 흐른 글 전부. 저장 기록, answer 프레임, history 프레임의 소유자 메시지에 같은 이름으로 싣고 whole 클라이언트(하이퍼)에만 보낸다. 선택지 블록은 목록으로 바꾸고 쓰다 만 블록은 뺀다. 대안: VS Code에도 보내기, 도구의 오류 문구까지 남기기. 이유: 저장과 표시가 같아야 하고 VS Code 화면은 이 필드를 읽지 않는다.
 - 261225 suggest T382 HYPER-25: T382가 알아야 할 것: 서버 재시작으로 끊긴 턴의 cut 프레임에는 written이 없다(비밀 값 검사 전에 동기로 쓰기 때문). 저장된 기록에는 있다. 화면은 cut 프레임에서 이미 받은 partial을 남기거나 대화를 다시 읽어야 글이 사라지지 않는다. history 프레임에서는 소유자 메시지의 written으로 온다.
 - 261225 suggest HYPER-25: 외부 세션 허용 목록(src/hyper-external-allow.mjs)의 answer 프레임과 저장된 턴에 written이 없어, 외부 세션은 중단된 턴의 남은 글을 보지 못한다. 허용 목록과 src/hyper-contract.mjs의 ConversationTurn 설명에 written을 더하는 태스크를 검토하기
@@ -461,6 +460,7 @@ gusta-kind: sessions
 | T384 | chatread | gusta-session-start-chatread-0ff4a635 | 396c622354fc | 2026-12-25T08:39Z |
 
 ## log
+- 261225 T371 review P2 closed: the finding asked for the owner answer on HYPER-47 r29, given 261225
 - 261225 HYPER-47 r29 kept as built: the owner asked that work goes on after an update as if there had been none; the reload waits until the typed text is sent or removed and nothing is stored on the device
 - 261225 T384 done
 - 261225 T388 done
@@ -480,4 +480,3 @@ gusta-kind: sessions
 - 261225 T370 done
 - 261225 T378 done
 - 261225 T373 done
-- 261225 T377 done
