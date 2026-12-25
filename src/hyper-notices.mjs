@@ -22,6 +22,9 @@ function runText(value) {
 
 const signInText = ({ tool, account }) => `${tool}: ${label(account)} — sign in again from the accounts view`
 const rightsText = ({ kind, reason }) => summary(`${kind}: ${reason.trim().split(/[\r\n]/, 1)[0]}`)
+// Their texts come masked from the live service. The commands of a request are never put in a notice.
+const publishText = ({ commit, subject }) => summary(`Waits for your press: ${commit.slice(0, 12)} ${subject ?? ''}`)
+const failedText = (commit, reason) => summary(`Publishing ${commit ? `${commit.slice(0, 12)} ` : ''}failed: ${reason}`)
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 
@@ -57,6 +60,21 @@ export function create(context) {
     if (!states.has(key)) states.set(key, newState())
     return states.get(key)
   }
+  // Publish requests seen so far: a refused press lets one wait again, which is not told twice.
+  const asked = new Set()
+  // Project id → the request whose press is publishing now. A failure of that publishing belongs to its conversation.
+  const pressed = new Map()
+  // True when the event is the first of a request that waits.
+  function follow({ stream, data, conversation }) {
+    const { id, state } = data ?? {}
+    if (!id) return false
+    const project = stream.slice(5)
+    if (state === 'publishing') pressed.set(project, { id, conversation })
+    else if (pressed.get(project)?.id === id) pressed.delete(project)
+    const starts = state === 'waiting' && !asked.has(id)
+    asked.add(id)
+    return starts
+  }
   for (const event of journal.since(0)) {
     if (event.stream === 'system' && event.kind === 'accounts') {
       const { signIn, signedIn } = event.data ?? {}
@@ -75,6 +93,7 @@ export function create(context) {
     if (event.kind === 'notice' && event.data?.kind === 'sign-in') {
       for (const entry of rejected.values()) if (event.data.at === entry.at && event.data.summary === signInText(entry)) entry.told = true
     }
+    if (event.stream.startsWith('room:') && event.kind === 'publish') follow(event)
     if (event.stream.startsWith('room:') && event.kind === 'frame') {
       const state = stateOf(event)
       const frame = event.data ?? {}
@@ -132,6 +151,12 @@ export function create(context) {
     journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: summary(text), links, at, ...(alert && { alert }) })
   }
 
+  // A notice of what a room waits for or what its hosted product did: it links to the room alone.
+  async function postRoom(id, kind, text, at, { conversation, alert } = {}) {
+    const project = await services.projects?.find(id)
+    if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, ...await about(project, conversation), kind, summary: text, links: { room: roomLink(id) }, at, ...(alert && { alert }) })
+  }
+
   function endRejection({ tool, account, id }) {
     rejected.delete(accountOf({ tool, account }))
     journal.append('system', 'accounts', { signedIn: { tool, account, after: id } })
@@ -177,8 +202,19 @@ export function create(context) {
     if (event.kind === 'rights') {
       // An always-allowed request never waits.
       if (event.data?.state !== 'waiting') return
-      const project = await services.projects?.find(id)
-      if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, ...await about(project, event.conversation), kind: 'rights', summary: rightsText(event.data), links: { room: roomLink(id) }, at: event.at, alert: 'rights' })
+      await postRoom(id, 'rights', rightsText(event.data), event.at, { conversation: event.conversation, alert: 'rights' })
+      return
+    }
+    // The publish notices carry no alert: HYPER-34 names what a device is notified of.
+    if (event.kind === 'publish') {
+      if (follow(event)) await postRoom(id, 'publish-request', publishText(event.data), event.at, { conversation: event.conversation })
+      return
+    }
+    if (event.kind === 'live') {
+      const { change, commit, reason } = event.data ?? {}
+      // One started in Live, and a product that keeps ending, come from no conversation.
+      if (change === 'failed') await postRoom(id, 'publish-failed', failedText(commit, reason), event.at, { conversation: pressed.get(id)?.conversation })
+      else if (change === 'keeps-ending') await postRoom(id, 'keeps-ending', summary(reason), event.at)
       return
     }
     if (event.kind !== 'frame') return
