@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T20:45Z | T416 | gusta-session-start-live-b7fb8955 | 496cadeff17f | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T20:55Z | - | gusta-session-start-live-b7fb8955 | d25419e1e0c8 | a41820ed606a6d44b5cd8511 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -529,8 +529,10 @@ gusta-kind: sessions
 | T440 | live | gusta-session-start-live-b7fb8955 | ab07025715fe | 2026-12-25T20:38Z |
 | T415 | live | gusta-session-start-live-b7fb8955 | 96d3cefdbc81 | 2026-12-25T20:42Z |
 | T441 | live | gusta-session-start-live-b7fb8955 | 0b93aed2bdca | 2026-12-25T20:44Z |
+| T416 | live | gusta-session-start-live-b7fb8955 | d25419e1e0c8 | 2026-12-25T20:55Z |
 
 ## log
+- 261225 T416 done
 - 261225 ab chat-plain-ui-2: keep b as sketch/chat-plain-ui — Smoked glass panes over the lit wall: three glass densities for levels, Chrome-like conversation ta…
 - 261225 T441 done
 - 261225 T415 done
@@ -550,4 +552,3 @@ gusta-kind: sessions
 - 261225 T432 done
 - 261225 T431 done
 - 261225 gusta-update-ssot + gusta-create-task: HYPER r39..r40 (HYPER-6 HYPER-48, preview limit removed) -> T432 T433; T408 wording follows, not part of this request
-- 261225 T414 done
