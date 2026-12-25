@@ -30,7 +30,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 37 | 37 | - | 0 |
-| HYPER | 39 | 39 | - | 0 |
+| HYPER | 40 | 40 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -57,6 +57,8 @@ gusta-registered: true
 | T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
 | T431 | Fix review findings of T414 | ARCH | - | todo |
+| T432 | The server keeps any number of previews open and the limit setting is gone | HYPER | - | todo |
+| T433 | The web client no longer names a preview limit | HYPER | T432 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -74,3 +76,4 @@ gusta-registered: true
 - gusta-implement-task T418
 - gusta-implement-task T415
 - gusta-implement-task T408
+- gusta-implement-task T432
