@@ -495,6 +495,7 @@ gusta-kind: sessions
 - 261225 decided T440: 배포 카드에서 누른 답의 응답이 유실되고 재조회가 아직 대기 중이면 버튼을 잠글까, 돌려줄까? 결정: 실패로 표시하지 않고 결과 미확인을 유지한 채 버튼을 돌려준다. 이유: 서버는 요청 하나에 답 하나만 받으므로 다시 눌러도 두 번 배포되지 않고, 답이 정말 유실됐을 때 카드가 영영 잠기지 않는다. 대안: 서버가 상태를 바꿀 때까지 계속 잠그기
 - 261225 parked T423: T423: review findings remain after 2 fix rounds (P2 hyper/src/features/live/PublishCard.tsx:59); decide how to proceed
 - 261225 decided T415: T415에서 정한 것 셋. (1) 별도 함수를 더하지 않고 src/hyper-proxy.mjs의 configure가 직전 설정으로 되돌리는 단 하나의 적용 함수다 (alt: apply를 따로 추가). 이유: 외부 호스트·미리보기 연결도 거절되면 직전 설정으로 돌아간다. (2) 저장된 이름 중 연결된 토큰의 zone 안에 있는 것만 사이트가 된다 (alt: 모두). 이유: zone 밖 이름은 인증서를 받을 수 없다. (3) 미리보기 도메인을 끊거나 연결에 실패하면 제품 사이트도 함께 내린다. 이유: 같은 토큰을 쓴다
+- 261225 suggest -: 소유자 결정(261225): Live 배포 버튼이 화면에 보인 커밋만 올리게 하는 변경(0b383e88)은 호스팅 릴리스 뒤에 별도로 다룬다(HYPER-48 개정 필요).
 
 ## unlanded
 | id | tag | branch | commit | at |
