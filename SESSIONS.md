@@ -456,6 +456,7 @@ gusta-kind: sessions
 | T387 | chatread | gusta-session-start-chatread-0ff4a635 | 48ac4aab7efe | 2026-12-25T08:11Z |
 
 ## log
+- 261225 ab chat-texture: keep c as sketch/chat-texture — Wall tile on background and header with light from above, paper-grain panels
 - 261225 T387 done
 - 261225 T383 done
 - 261225 T386 done
@@ -475,4 +476,3 @@ gusta-kind: sessions
 - 261225 T376 done
 - 261225 T372 done
 - 261225 T375 done
-- 261225 T374 done
