@@ -6066,9 +6066,9 @@
   ],
   "lastPlanning": {
     "land": "main",
-    "base": "5b0f4c9f9f7a5249cb0b4cfc5872461ddf2d3f9f",
-    "candidate": "fe49a5a3fe9f8dc836e8843c3f77db1f1b5410f5",
-    "at": "2026-12-25T07:15:41.403Z"
+    "base": "fe49a5a3fe9f8dc836e8843c3f77db1f1b5410f5",
+    "candidate": "52f25dfd8242c9ef0bc8b6c18ad537dab922e6b7",
+    "at": "2026-12-25T07:16:09.172Z"
   },
   "branches": {
     "main-next": {
