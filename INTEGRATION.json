@@ -812,10 +812,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-progdash-e53c859b",
-      "head": "2f90e7d87f463f0a97877e5d35561696200aacbb",
+      "head": "75d85ebd67c81005f000866882282b9ead0c954f",
       "land": "main",
       "status": "working",
-      "at": "2026-12-25T15:51:46.910Z",
+      "at": "2026-12-25T15:53:33.126Z",
       "agentChecks": [],
       "verificationCommands": []
     }
