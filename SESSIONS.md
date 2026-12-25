@@ -439,12 +439,6 @@ gusta-kind: sessions
 - 261225 decided ARCH-18 T398: 같은 종류의 실패를 어디까지 고칠까? → 런타임 폴더에 더해 방의 설정 시트 저장도 포함한다: 서버 권한으로 spec/SETTINGS.md를 써서 같은 EACCES가 난다 (alt: 런타임 폴더만). 작업 기록 state.json 감시는 서버가 계속 직접 읽는다 — 그룹이 읽을 수 있게 쓰이고 몇 초마다 보므로 매번 프로세스를 띄우면 비싸다
 - 261225 parked ARCH-18: 런타임 폴더의 비공개 파일(coord.json, 미리보기 기록, 검사 로그 등)을 그룹이 읽을 수 있게 넓힐까? 누가 읽는지는 보안 정책이라 정하지 않았다. 추천: 넓히지 않는다 — T397·T398은 파일 권한을 바꾸지 않고 해결하므로 이 답을 기다리지 않는다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T397 | runperm | gusta-session-start-runperm-75e4b877 | 339fb39422f1 | 2026-12-25T11:21Z |
-| T398 | runperm | gusta-session-start-runperm-75e4b877 | aa8d7be2ca7c | 2026-12-25T11:46Z |
-
 ## log
 - 261225 T398 done
 - 261225 T397 done
