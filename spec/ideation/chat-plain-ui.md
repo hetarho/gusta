@@ -31,13 +31,15 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 
 ## prototype
 - [o] answer-first: smoked glass at a denser size, the conversation as the screen with one thin line above and below, gold only for what can be pressed or is chosen, Chrome-like conversation tabs, one type scale, all four themes → sketch/chat-answer-first
-- [x] smoked glass of the earlier round (sketch/chat-plain-ui) ← the owner: the elements were too big and the readability ambiguous
-- [x] last round: compact and calm, what needs me, free hand ← the owner chose the answer first
-- [x] round 1 (six variants: brass and paper, lamp light, tickets and labels, quiet standard, smoked glass, gilt hairline) ← the owner found only tickets and smoked glass acceptable and said every variant looked like a plain CSS version
-- [x] paper on the wall (tickets and labels raised) ← the owner chose smoked glass in the final round
-- [x] the lit exhibit (imagery by one model, refined by another) ← the owner chose smoked glass in the final round
-- [x] the curator's catalogue ← the owner dropped it after seeing the five previews
-- [x] free hand, the turn as a canvas painted as the Plan advances ← the owner chose smoked glass in the final round
+- [x] smoked-glass: the earlier, larger smoked glass kept as sketch/chat-plain-ui ← the owner found its elements too big and its readability ambiguous
+- [x] compact-calm: smoked glass at messenger size with status, Plan and Yammy on one line ← the owner chose the answer first
+- [x] what-needs-me: gold only for what waits for the owner, closed questions folded ← the owner chose the answer first
+- [x] free-hand-audit: the view switch inside the header after a designer's audit ← the owner chose the answer first
+- [x] round-one: brass and paper, lamp light, tickets and labels, quiet standard, gilt hairline ← the owner said every variant looked like a plain CSS version
+- [x] paper-on-wall: tickets and labels raised to a finished system ← the owner chose smoked glass
+- [x] lit-exhibit: imagery by one model refined by another ← the owner chose smoked glass
+- [x] curator-catalogue: a printed catalogue of paper, linen and brass ← the owner dropped it after seeing its preview
+- [x] painted-canvas: the turn as a canvas painted as the Plan advances ← the owner chose smoked glass
 
 ## domains
 - [o] HYPER: the smoked glass look of the web client. The kept prototype reports that it changes HYPER-15 (text sizes, glass instead of frames, plates and tickets), HYPER-24 and HYPER-27 (the new-conversation button moves to the tab row), HYPER-28 and HYPER-39 (the tab line and the Yammy line stay, the Yammy button is tinted), HYPER-36 (plan and times in the status pill and its sheet), HYPER-37 (materials) and HYPER-43 (the room menu gains New conversation)
