@@ -122,7 +122,7 @@ it('keeps a room in scope with its commands and no setting', async () => {
   const line = app.host.querySelector('.conversation-heading p')!;
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
-  for (const name of ['Start Yammy', 'New conversation', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
+  for (const name of ['Start Yammy', 'Room menu', 'Approve', 'Decline', 'The first', 'Attach photos', 'Stop', 'Send',
     'Chat', 'Previews', 'Progress']) expect(buttons(), name).toContain(name);
   expect(app.host.querySelector('textarea')).not.toBeNull();
   expect(app.host.querySelector('input[type="file"]')).not.toBeNull();
@@ -199,7 +199,7 @@ it('shows the tabs and the past conversations of a room in scope and starts a ne
   expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/frame', { type: 'send', text: 'Go on', conversation: old });
   expect(tabs()).toEqual(['First', 'Second', 'Old']);
 
-  await app.click('New conversation');
+  await app.fromMenu('New conversation');
   expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/conversation', {});
   expect(tabs()).toEqual(['First', 'Second', 'Old', 'New conversation']);
   expect(tab('New conversation')!.getAttribute('aria-selected')).toBe('true');
@@ -271,7 +271,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.click('Previews');
   await app.click('Progress');
   await app.click('Chat');
-  await app.click('New conversation');
+  await app.fromMenu('New conversation');
   await app.open(null);
   await app.click('Log out');
 

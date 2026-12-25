@@ -33,7 +33,7 @@ function Choices<T extends string | number>({ legend, options, value, name, pick
 
 // Mounted while the sheet is open, so each opening starts from the project's saved choices, or from those of a refused run.
 function Form({ lang, info, choices, error, reason, disabled, start, close }: {
-  lang: Language; info: YammySetup; choices?: YammyChoices; error: string | null; reason: string | null; disabled: boolean;
+  lang: Language; info: YammySetup; choices?: YammyChoices; error: string | null; reason?: string; disabled: boolean;
   start: (choices: YammyChoices) => void; close: () => void;
 }) {
   const [hours, setHours] = useState(choices?.hours ?? info.hours);
@@ -61,12 +61,16 @@ function Form({ lang, info, choices, error, reason, disabled, start, close }: {
   );
 }
 
+/** Why no run can start now, on the button above the input box and in the room's menu. */
+export const yammyReason = (lang: Language, dev: boolean, working: boolean) =>
+  dev ? t(lang, 'devBanner') : working ? t(lang, 'yammyBusy') : undefined;
+
 export function YammyStart({ lang, sheet, working, online, dev, sending, open, start, close }: {
   lang: Language; sheet: YammySheet | null; working: boolean; online: boolean; dev: boolean; sending: boolean;
   open: () => void; start: (choices: YammyChoices) => void; close: () => void;
 }) {
   const reasonId = useId();
-  const reason = dev ? t(lang, 'devBanner') : working ? t(lang, 'yammyBusy') : null;
+  const reason = yammyReason(lang, dev, working);
   const title = t(lang, 'yammy');
   const error = sheet?.error ? typeof sheet.error === 'string' ? t(lang, sheet.error) : sheet.error.text : null;
   const closeButton = (action: () => void) => (

@@ -368,6 +368,13 @@
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .sheet h2 { @apply font-display text-heading font-semibold; }
+  /* A row of the room's menu. A dimmed one keeps its reason readable. */
+  .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-body hover:bg-raised; outline-offset: -2px; }
+  .menu-row .icon { @apply shrink-0 text-accent; }
+  .menu-row[aria-disabled="true"] > :not(.menu-text), .menu-row[aria-disabled="true"] .menu-name { @apply opacity-45; }
+  .menu-text { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
+  .menu-text > span { @apply block; }
+  .menu-reason { @apply text-small text-muted; }
   /* The last row of buttons, not a row of choices in a fieldset. */
   .sheet > .chat-actions:last-child, .sheet > form > .chat-actions:last-child { @apply justify-end; }
   .sheet form, .sheet label, .interpretation, .setup-tools { @apply space-y-1; }

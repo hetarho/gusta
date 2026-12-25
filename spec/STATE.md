@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T342 | Open the room's actions from one menu button | HYPER | - | todo |
+| T342 | Open the room's actions from one menu button | HYPER | - | doing@261224.lookmenu |
 | T343 | Show and change GUSTA settings in a room and in the lobby | ARCH HYPER | T341 T342 | todo |
 | T344 | Read a project's inbox and confirm an entry through the server | ARCH HYPER | - | todo |
 | T345 | Show the inbox in a room and settle an entry there | HYPER | T344 T342 | todo |
