@@ -125,6 +125,8 @@ export function create(context) {
   // The projects whose GUSTA is being installed or updated. Until that has ended their state stays as it was.
   const kitChanging = new Set()
   let disposed = false
+  // Whether a restart is about to cut what starts now (HYPER-20).
+  const paused = () => Boolean(context.services.owner?.paused?.())
   // What waited when the server stopped, by the `key` of a conversation, until an engine has delivered it.
   const kept = keptMessages({ env, name: 'rooms', fs })
   // What is about to start something in a conversation: { room, talk, text }. `talk` is null while it is not known.
@@ -839,7 +841,7 @@ export function create(context) {
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
       // The room places the questions of work runs (HYPER-39).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model', 'runs'],
-      modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), emit: frame => onFrame(room, talk, session, frame),
+      modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary'), saveSettings },
@@ -1051,6 +1053,12 @@ export function create(context) {
       }
       // Not in the step above: the removal of a project waits for that one, and a slow read must not hold it.
       if (!begun && await restsHeld(room, talk, frame)) return view(room, talk)
+      // Opening an engine could outlast the server.
+      const entry = frame.type === 'send' && paused() && !disposed && !talk.session?.engine && kept.take(talk.key, frame)
+      if (entry) {
+        journal.append(room.place, 'frame', waitingFrame(entry), talk.id)
+        return view(room, talk)
+      }
       const ready = async () => {
         if (begins(talk)) return arrive(room, talk)
         const session = await open(room, talk, works)
@@ -1184,7 +1192,13 @@ export function create(context) {
     },
     // What waited when the server stopped becomes the next turn of its conversation. In a held room it waits for the update.
     async deliverKept() {
+      if (disposed) return
       delivering = true
+      // What an engine got while no turn could start.
+      for (const room of rooms.values()) for (const talk of room.talks.values()) {
+        const { session } = talk
+        if (session?.engine && session.waiting.size) track(room, talk, session, session.engine.carry(), true)
+      }
       await Promise.all([...new Set(kept.keys().map(key => key.split('/')[0]))].map(deliverKept))
     },
     // The id of the project whose session holds this token, or undefined.

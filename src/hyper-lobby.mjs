@@ -73,6 +73,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // session is the context of the conversation.
   const talks = new Map()
   let disposed = false
+  // Whether a restart is about to cut what starts now (HYPER-20).
+  const paused = () => Boolean(services.owner?.paused?.())
   // Messages that wait for their conversation or its engine, as { id } of the conversation, null while it is not known.
   const arriving = new Set()
   // What waited when the server stopped, by conversation, until its engine has delivered it.
@@ -281,7 +283,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       },
       // The administrator works with commands, and nobody can answer a permission prompt from the phone (HYPER-17).
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
-      conversation: talk.id, keepId: true, whole: true, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
+      conversation: talk.id, keepId: true, whole: true, lobby: true, paused, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
     if (disposed) opened.dispose()
     talk.engine = opened
     const entries = kept.of(talk.id)
@@ -319,6 +321,15 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         way.id = talk.id
         // A closed conversation is a tab again before its engine opens.
         if (message) conversations.used(STREAM, talk.id)
+        // No engine has these, and none is opened for them.
+        if (!talk.engine && !disposed) {
+          if (frame.type === 'withdraw' && kept.find(talk.id, frame.id)) {
+            kept.gone(talk.id, frame.id)
+            return void journal.append(STREAM, 'frame', { type: 'waiting', id: frame.id, withdrawn: true }, talk.id)
+          }
+          const entry = message && paused() && kept.take(talk.id, frame)
+          if (entry) return void journal.append(STREAM, 'frame', waitingFrame(entry), talk.id)
+        }
         await ready(talk)
       } finally { arriving.delete(way) }
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
@@ -353,7 +364,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     // them (HYPER-20).
     answering: () => [...new Set([...arriving, ...[...talks.values()].filter(({ working, owned, began }) => working || owned || began)].map(({ id }) => id))],
     // What waited when the server stopped becomes the next turn of its conversation. An engine that fails to open says why.
+    // So does what an engine got while no turn could start.
     async deliverKept() {
+      if (disposed) return
+      for (const talk of talks.values()) if (talk.engine) work(talk, Promise.resolve(talk.engine.carry?.()))
       await Promise.allSettled(kept.keys().map(id => ready(talkOf(id))))
     },
     // Work the server hands to the administrator, in the conversation used last. It is not the owner's message.
@@ -362,7 +376,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     async administer(text, ended) {
       if (disposed) return false
       const talk = await target()
-      const free = () => !disposed && !talk.working && !talk.attached
+      const free = () => !disposed && !paused() && !talk.working && !talk.attached
       if (!free()) return false
       await ready(talk)
       if (!free()) return false

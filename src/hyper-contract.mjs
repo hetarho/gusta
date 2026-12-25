@@ -54,8 +54,9 @@ import { fileURLToPath } from 'node:url'
  * @typedef {object} MoveState a move that restarts prod, an upgrade as well as a move back (HYPER-20): `GET /api/move`, and
  *   a `move` event on the `system` stream when it changes
  * @property {string} state one of CONTRACT.moveStates. `idle`, without another field: none. `waiting`: it starts when
- *   `conversations` have answered. `starting`: nothing holds it any more, and the server restarts within seconds. After the
- *   restart it is `idle`.
+ *   `conversations` have answered. `starting`: nothing holds it any more, and the server restarts within seconds. No turn
+ *   starts from then on: what is sent waits, and is delivered after the restart. After the restart it is `idle`, also when a
+ *   move stopped without one.
  * @property {string | null} from the version prod runs
  * @property {string | null} to
  * @property {boolean} undo it goes back
@@ -90,7 +91,8 @@ import { fileURLToPath } from 'node:url'
  * @property {() => {project: {id: string, name: string}, conversation: string}[]} answering the conversations that answer a
  *   message or are about to. A run is not one. The lobby's gives ids alone.
  * @property {() => Promise<void>} deliverKept starts the turns of the messages that waited when the server stopped. The lobby
- *   has it too. The server calls it once no move is at work.
+ *   has it too. The server calls it once no move is at work. Until then `paused()` of the owner service is true, and no
+ *   turn starts in the lobby or a room.
  * @property {() => Promise<void>} resume reads every project's GUSTA and opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close

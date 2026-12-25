@@ -329,6 +329,8 @@ export async function create(context) {
   // so the next one goes when its turn has ended.
   async function hand() {
     if (!queue.length || given || handing || disposed || !services.lobby) return
+    // The lobby takes nothing before a restart that comes (HYPER-20), and no end of a turn asks again.
+    if (services.owner?.paused?.()) return handOnceStarted()
     handing = true
     try {
       const request = find(queue[0])
@@ -385,6 +387,7 @@ export async function create(context) {
 
   // The administrator closes a request through the server, so none is handed over before it accepts requests.
   function handOnceStarted() {
+    clearTimeout(starting)
     starting = setTimeout(() => context.controlUrl ? hand() : handOnceStarted(), RIGHTS.startMs)
     starting.unref?.()
   }

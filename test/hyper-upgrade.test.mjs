@@ -162,7 +162,7 @@ async function promotionFixture(t) {
     callSystem: async (command, args) => { actions.push([command, ...args]); return { code: 0, stdout: '', stderr: '' } },
     callLocal: async (_route, body) => { if (body?.returned) notices.push(body.returned); return {} },
     startWatcher: options => runVersionWatcher(options),
-    checkPromotion: async () => true, stopDev: async () => { actions.push('stop-dev') },
+    checkPromotion: async () => true, alive: () => false, deliversWaiting: async () => true, stopDev: async () => { actions.push('stop-dev') },
     setPrevious: async (_owner, previous) => { state.previous = previous },
   }
   return { ...f, home, unitDir, unitFile, unit, state, actions, notices, owner, deps }
@@ -213,7 +213,7 @@ test('the independent watcher resumes an interrupted return from its transaction
     fromLink: null, toLink: '/candidate', fromCommit: 'old-commit', toCommit: 'candidate-commit', fromPrevious: null,
     fromVersion: '1.0.0', toVersion: '2.0.0', previousPid: 123 }))
   const result = await runVersionWatcher({ env: f.env, owner: f.owner, callSystem: f.deps.callSystem, callLocal: f.deps.callLocal,
-    check: f.deps.checkPromotion, stop: f.deps.stopDev, setPrevious: f.deps.setPrevious })
+    check: f.deps.checkPromotion, alive: f.deps.alive, delivers: f.deps.deliversWaiting, stop: f.deps.stopDev, setPrevious: f.deps.setPrevious })
   assert.equal(result.state, 'returned')
   assert.equal(f.state.prod, 'old-commit')
   assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
@@ -571,7 +571,7 @@ test('an upgrade started while a conversation answers returns before the move, a
     assert.deepEqual(server.events.at(-1)[2], { ...waiting, report })
     assert.equal(restarts(), 0)
     answering = false
-    await runVersionWatcher({ env: f.env, owner: f.owner, callSystem: deps.callSystem, callLocal, check: checkPromotion, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    await runVersionWatcher({ env: f.env, owner: f.owner, callSystem: deps.callSystem, callLocal, check: checkPromotion, alive: deps.alive, delivers: deps.deliversWaiting, stop: deps.stopDev, setPrevious: deps.setPrevious })
     assert.equal(restarts(), version === '2.0.0' ? 1 : 2)
     const { report: told, ...settled } = await (await serve(f, { version, alive: () => false })).get()
     assert.deepEqual(settled, { from: '1.0.0', to: '2.0.0', step: null, ...outcome })

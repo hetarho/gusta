@@ -69,9 +69,9 @@ async function lobby(t, deps = {}) {
       await rm(temporary, { recursive: true, force: true })
     }
   })
-  function start(env = process.env) {
+  function start(env = process.env, others) {
     const conversations = conversationsModule.create({ ...context, env, services: {} })
-    const service = createLobby({ ...context, env, services: { conversations } })
+    const service = createLobby({ ...context, env, services: { conversations, ...others } })
     stops.push(() => stop(service, conversations))
     const mounted = name => {
       const { method, path } = CONTRACT.routes[name]
@@ -318,6 +318,36 @@ test('what waits in the lobby when the server stops is the next turn of its conv
   assert.ok(next.turn(), 'it is the owner\'s turn')
   assert.deepEqual(next.service.answering(), [id])
   await assert.rejects(readFile(file), { code: 'ENOENT' })
+})
+
+test('before a restart the lobby starts no turn, opens no engine and keeps what is sent for the next server', async t => {
+  const { opened, editorChat: open } = fakeEngine(), carried = [], owner = { on: true, paused: () => owner.on }
+  const editorChat = async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => { carried.push(entries.map(({ text }) => text)) } })
+  const { frames, start } = await lobby(t, { editorChat })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: 'one', key: 7 })
+  await first.post({ type: 'send', text: 'two' })
+  assert.equal(await first.service.administer('work'), false)
+  assert.equal(opened.length, 0)
+  const shown = frames.filter(({ data }) => data.type === 'waiting')
+  assert.deepEqual(shown.map(({ data: { id, ...rest } }) => rest), [{ type: 'waiting', text: 'one', key: 7 }, { type: 'waiting', text: 'two' }])
+  assert.deepEqual(first.service.answering(), [], 'what waits holds no move')
+  const id = first.conversations.last('lobby')
+  await stop(first.service, first.conversations)
+
+  // Taken back on the next server, while its start check still runs.
+  const next = start(process.env, { owner })
+  await next.post({ type: 'withdraw', id: shown[0].data.id, conversation: id })
+  assert.deepEqual(frames.at(-1).data, { type: 'waiting', id: shown[0].data.id, withdrawn: true })
+  assert.equal(opened.length, 0)
+  await assert.rejects(next.waiting(id, shown[0].data.id), { statusCode: 404 })
+  // Any other way to open the engine leaves the rest with the same check.
+  await next.post({ type: 'models', conversation: id })
+  assert.equal(opened.length, 1)
+  assert.deepEqual([opened[0].paused(), carried], [true, [['two']]])
+  owner.on = false
+  assert.equal(opened[0].paused(), false)
+  await stop(next.service, next.conversations)
 })
 
 test('a turn that starts with waiting messages is the owner\'s own', async t => {

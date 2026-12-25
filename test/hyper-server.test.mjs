@@ -10,6 +10,7 @@ import { createConversations, routes as conversationRoutes } from '../src/hyper-
 import * as externalModule from '../src/hyper-external.mjs'
 import { pairingCLI } from '../src/hyper-pairing.mjs'
 import { createPreviewServer } from '../src/hyper-preview-server.mjs'
+import { transactionFile } from '../src/hyper-promote.mjs'
 import * as ownerView from '../src/hyper-owner-view.mjs'
 import { createHyperServer, SERVER } from '../src/hyper-server.mjs'
 import { PROTOCOL } from '../src/hyper-dev.mjs'
@@ -492,6 +493,7 @@ test('a move that waits is told to a paired device, and only its press starts it
   const versions = { from: '1.0.0', to: '2.0.0', undo: false }, asks = () => callLocal('/local/owner', { answering: true, move: versions }, { env })
   const trusted = { headers: await pair() }
   assert.equal((await call('POST', '/api/move', trusted)).status, 409)
+  writeFileSync(transactionFile(env), '{}')
   assert.deepEqual(await asks(), { answering: true })
   for (const method of ['GET', 'POST']) {
     assert.equal((await call(method, '/api/move')).status, 401)

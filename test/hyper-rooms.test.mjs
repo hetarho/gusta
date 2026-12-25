@@ -1537,7 +1537,7 @@ test('stopping the rooms waits until the coordinator of each turn has ended', as
 // An engine that keeps what comes during a turn, as the real one does. The images of a `send` stand in the frame here.
 function keepingEngine() {
   const turns = []
-  async function engine({ emit, conversation, mayDeliver }) {
+  async function engine({ emit, conversation, mayDeliver, paused }) {
     let waiting = [], works = false, disposed = false
     function begin(entries) {
       works = true
@@ -1545,7 +1545,7 @@ function keepingEngine() {
       emit({ type: 'start', text: entries.map(({ text }) => text).join('\n\n'), speaker: 'claude' })
     }
     async function deliver() {
-      if (works || !waiting.length || !await mayDeliver() || works || disposed) return
+      if (works || paused() || !waiting.length || !await mayDeliver() || works || disposed) return
       const given = waiting
       waiting = []
       for (const { id } of given) emit({ type: 'waiting', id, delivered: true })
@@ -1560,7 +1560,7 @@ function keepingEngine() {
       async receive(frame) {
         if (frame.type === 'send') {
           const entry = { id: randomUUID(), text: frame.text, images: (frame.photos ?? []).map(name => ({ mediaType: 'image/png', bytes: Buffer.from(name) })) }
-          if (!works && !waiting.length) return begin([entry])
+          if (!works && !paused() && !waiting.length) return begin([entry])
           hold(entry)
         }
         if (frame.type === 'withdraw' && waiting.some(({ id }) => id === frame.id)) {
@@ -1574,7 +1574,7 @@ function keepingEngine() {
         await deliver()
       },
       waits: () => undefined,
-      carry: ({ entries }) => { entries.forEach(hold); return deliver() },
+      carry: ({ entries = [] } = {}) => { entries.forEach(hold); return deliver() },
       park: () => waiting.splice(0),
       dispose() { disposed = true },
     }
@@ -1651,6 +1651,36 @@ test('what waited over an upgrade stays with the reason while its room is held, 
   }
   assert.deepEqual(turns[1], { conversation: last(), texts: ['look', 'and this'], photos: [] })
   assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
+})
+
+test('while no turn may start a room keeps a message without an engine, and an open engine is asked again after it', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, context, rooms, restart, frames, last } = setup(t, { engine })
+  let paused = false
+  context.services.owner = { paused: () => paused }
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.receive(id, { type: 'interrupt' })
+  const a = last(), { id: b } = await startOver(context, rooms, id)
+  paused = true
+  await rooms.receive(id, { type: 'send', text: 'to the engine', conversation: a })
+  await rooms.receive(id, { type: 'send', text: 'to nobody', conversation: b })
+  assert.deepEqual([turns.length, waits(frames(a)).length, waits(frames(b)).length, rooms.answering()], [1, 1, 1, []])
+  // The restart did not come.
+  paused = false
+  await rooms.deliverKept()
+  for (let n = 0; turns.length < 3; n++) { assert.ok(n < 100); await settled() }
+  assert.deepEqual(turns.slice(1).map(({ conversation, texts }) => [conversation, texts]), [[a, ['to the engine']], [b, ['to nobody']]])
+  // It came.
+  await startOver(context, rooms, id)
+  const c = last()
+  paused = true
+  await rooms.receive(id, { type: 'send', text: 'over it', conversation: c })
+  await rooms.dispose()
+  const again = await restart()
+  paused = false
+  await again.deliverKept()
+  for (let n = 0; turns.length < 4; n++) { assert.ok(n < 100); await settled() }
+  assert.deepEqual(turns[3], { conversation: c, texts: ['over it'], photos: [] })
 })
 
 test('a new message goes out behind what waited over the restart, and removing the project drops that', async t => {

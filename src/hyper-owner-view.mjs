@@ -51,8 +51,35 @@ export async function create(context) {
     return next
   }
 
-  // The move that asks now (HYPER-20): a MoveState. `now`: the owner lets it cut the open turns.
-  let move = { state: 'idle' }, now = false, named = { ids: '', conversations: [] }
+  // The move that asks now (HYPER-20): a MoveState.
+  let move = { state: 'idle' }, named = { ids: '', conversations: [] }
+  // Set while no turn may start, because a restart would cut it: from the go for a move on (`restarts`), and on the next
+  // server until the start check is over. The lobby and the rooms ask `paused`, and what is sent meanwhile waits.
+  let hold = context.instance === 'prod' && await fs.access(transactionFile(context.env)).then(() => true, () => false) ? { restarts: false } : null
+  // Resolves when no move is at work. A new version that fails its start check goes back with another restart, which
+  // would cut the turns that begin before it. A move that is stuck holds nothing longer than two start checks.
+  async function moveOver() {
+    const mine = hold
+    const { sleep = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) } = context.deps ?? {}
+    for (let left = 2 * PROMOTE.startCheckMs; left > 0; left -= PROMOTE.pollMs) {
+      try { await fs.access(transactionFile(context.env)) } catch { break }
+      await sleep(PROMOTE.pollMs)
+    }
+    // The go for a move can have come meanwhile, with a hold of its own.
+    if (hold === mine) hold = null
+  }
+  // In one step with the last look at the open answers, so that no turn begins between it and the restart.
+  function letRestart() {
+    if (hold?.restarts) return
+    hold = { restarts: true }
+    // Only a move that stopped without a restart gets here.
+    moveOver().then(async () => {
+      if (hold) return
+      tellMove({ state: 'idle' })
+      const { rooms, lobby } = context.services ?? {}
+      await Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()])
+    }).catch(error => process.emitWarning(`What waited for a restart is not delivered yet: ${error.code ?? error.name}`))
+  }
   function tellMove(next) {
     if (!isDeepStrictEqual(move, next)) context.journal.append('system', 'move', next)
     return move = next
@@ -85,27 +112,20 @@ export async function create(context) {
     move: () => move,
     moveNow() {
       if (move.state === 'idle') throw Object.assign(new Error('No move waits.'), { statusCode: 409, data: move })
-      now = true
+      letRestart()
       return tellMove({ ...move, state: 'starting' })
     },
-    // Resolves when no move is at work. A new version that fails its start check goes back with another restart, which
-    // would cut the turns that begin before it. A move that is stuck holds nothing longer than two start checks.
-    async moveOver() {
-      const { sleep = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) } = context.deps ?? {}
-      for (let left = 2 * PROMOTE.startCheckMs; left > 0; left -= PROMOTE.pollMs) {
-        try { await fs.access(transactionFile(context.env)) } catch { return }
-        await sleep(PROMOTE.pollMs)
-      }
-    },
+    moveOver,
+    paused: () => Boolean(hold),
     // Whether a move has to wait. `asking`: what its watcher says of it, { from, to, undo }. Without it nobody is told.
     async answering(asking) {
       const open = openAnswers()
       if (!asking) return { answering: open.length > 0 }
-      const waits = open.length > 0 && !now
       const conversations = await withTitles(open)
       const { from = null, to = null, undo = false } = asking
-      // The owner can have pressed meanwhile.
-      const answering = waits && !now
+      // Looked at again: a turn can have begun and the owner can have pressed meanwhile. A go is not taken back.
+      const answering = !hold?.restarts && openAnswers().length > 0
+      if (!answering) letRestart()
       tellMove({ state: answering ? 'waiting' : 'starting', from, to, undo, conversations })
       return { answering }
     },

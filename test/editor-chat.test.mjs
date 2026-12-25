@@ -1325,6 +1325,53 @@ test('an engine that ends while its turn works gives away all that waits, unread
   assert.deepEqual(next.park(), [])
 })
 
+test('a text that comes back unread stands where it was sent, also behind a message with photos', async t => {
+  for (const ends of ['park', 'stop']) {
+    const { events, open, until, prompts } = await reportingChat(t)
+    const session = await open(undefined, PASSING)
+    const turn = session.send('read on')
+    await until(async () => (await prompts()).length === 1)
+    await session.photos('look', 1)
+    await session.send('unseen')
+    await session.photos('and here', 2)
+    const sent = ['look', 'unseen', 'and here']
+    if (ends === 'park') {
+      assert.deepEqual(session.park().map(({ text }) => text), sent)
+      session.dispose()
+      await turn
+      continue
+    }
+    await session.receive({ type: 'interrupt' })
+    await turn
+    assert.equal(events.filter(event => event.type === 'start').at(1).text, 'look\n[Image 1]\n\nunseen\n\nand here\n[Image 2]')
+  }
+})
+
+test('while the caller lets no turn start, what is sent waits, commands are refused, and it goes out when asked for', async t => {
+  const { events, open, until, prompts, release } = await reportingChat(t)
+  let paused = false
+  const session = await open(undefined, { ...PASSING, paused: () => paused })
+  const starts = () => events.filter(event => event.type === 'start').map(({ text }) => text)
+  const turn = session.send('work until released')
+  await until(async () => (await prompts()).length === 1)
+  paused = true
+  await session.send('into the turn')
+  assert.deepEqual(moved(events).map(({ type, text }) => [type, text]), [['waiting', 'into the turn']], 'nothing goes to a turn that is about to be cut')
+  await release()
+  await turn
+  await session.send('after it')
+  await session.photos('look', 1)
+  await session.send('/status')
+  assert.match(events.at(-1).text, /about to restart/)
+  assert.deepEqual(starts(), ['work until released'])
+  await session.carry()
+  assert.equal(starts().length, 1)
+  paused = false
+  await session.carry()
+  assert.equal(starts().at(-1), 'into the turn\n\nafter it\n\nlook\n[Image 1]')
+  assert.equal(starts().length, 2)
+})
+
 test('the caller is asked before a turn starts with what waited, and a message sent meanwhile stays behind it', async t => {
   const { events, open, until, prompts, release } = await reportingChat(t)
   const answers = []

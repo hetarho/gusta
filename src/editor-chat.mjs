@@ -71,6 +71,8 @@ export async function checkChatFolder(requested, cwd) {
 // `modelChoice()`: see src/embedded-chat.mjs.
 // `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
 // The caller then withdraws them, or leaves them waiting: the next message or the end of the next turn asks again.
+// `paused()`: whether no turn may start now, because the server is about to stop (HYPER-20). What is sent then waits, also
+// for a turn that works. The caller asks for it with `carry()` when that is over.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
 // `keepId`: see openConversation in src/conversations.mjs.
@@ -81,7 +83,7 @@ export async function checkChatFolder(requested, cwd) {
 // Each answer goes with the messages it followed (ARCH-13). The `passed` frame that reports a read has `written`, the text
 // since the read before it, and later `progress` frames have only the text after it. The `answer` frame of a turn whose
 // session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
-export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -352,6 +354,10 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // The working turn's own message and those passed to its session, in the order sent.
   // Frames: `passed` { id, text }, then { id, read: true, written } or { id, returned: true }, which starts to wait under its id.
   let sent = []
+  // Each entry's place in the order sent: one that comes back unread can be older or newer than one with images that waits.
+  const places = new WeakMap()
+  let placed = 0
+  const place = entry => { places.set(entry, placed++) }
   const unread = () => sent.filter(entry => !entry.read)
   // A message with images waits for the next turn and holds no other one.
   const passable = () => waiting.filter(entry => !entry.images.length)
@@ -361,6 +367,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     // Joined with other messages, a command would no longer be one.
     if (text.startsWith('/')) return send({ type: 'notice', text: t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.') })
     const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}) }
+    place(entry)
     // Behind a message that waits to be passed it waits too: the session gets them in the order sent.
     if (images.length || passable().length || !pass(entry)) hold(entry)
     // Nothing works when the turn of the waiting ones was refused before: this message asks again.
@@ -378,7 +385,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // Returns false when the message has to wait. `leave` is called first when it does not.
   function pass(entry, leave) {
     // A turn stays within the length of one message.
-    if (!passes || !active || joined([...sent, entry]).length > MESSAGE_LIMIT) return false
+    if (!passes || !active || paused() || joined([...sent, entry]).length > MESSAGE_LIMIT) return false
     try {
       const taken = chat.pass(entry.text, before => {
         entry.read = true
@@ -405,11 +412,11 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   function passWaiting() {
     for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
   }
-  // Ends the exchange of the turn: what its session has not read waits, ahead of the messages that already wait.
+  // Ends the exchange of the turn: what its session has not read waits, in the order sent.
   function takeBack() {
     const returned = unread()
     sent = []
-    waiting = [...returned, ...waiting]
+    waiting = [...returned, ...waiting].sort((a, b) => places.get(a) - places.get(b))
     for (const entry of returned) {
       send({ type: 'passed', id: entry.id, returned: true })
       announce(entry)
@@ -444,6 +451,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // Takes what another engine released. Without it, what waits here is asked for again.
   async function carry({ entries = [], images = [] } = {}) {
     if (disposed) return
+    entries.forEach(place)
     waiting.push(...entries)
     staged.push(...images)
     entries.forEach(announce)
@@ -452,7 +460,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // An open proposal refuses every message, so they wait for its decision too.
   let asking = false
   async function deliver() {
-    const ready = () => !disposed && !active && !chat.pending && waiting.length > 0
+    const ready = () => !disposed && !paused() && !active && !chat.pending && waiting.length > 0
     if (asking || !ready()) return
     if (mayDeliver) {
       // What is sent meanwhile waits behind the others. A command can run, so the state is read again.
@@ -479,15 +487,20 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     const images = message.type === 'send' ? staged : []
     staged = []
     if (disposed) return
-    // Between turns a message waits only for the decision on an open proposal, behind those that already do (ARCH-13).
+    // Between turns a message waits only for the decision on an open proposal, behind those that already do (ARCH-13), or
+    // while the caller lets no turn start.
     // A command runs or is refused at once.
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
       return
     }
     if (message.type === 'send' && typeof message.text === 'string' &&
-      (active || (chat.pending || waiting.length) && !message.text.trim().startsWith('/'))) return take(message, images)
+      (active || (paused() || chat.pending || waiting.length) && !message.text.trim().startsWith('/'))) return take(message, images)
     if (active) return
+    if (paused()) {
+      send({ type: 'notice', text: t('The server is about to restart. Send this again after it.', '서버가 곧 재시작됩니다. 재시작이 끝난 뒤 다시 보내세요.') })
+      return
+    }
     let line = message.text
     if (message.type === 'decision') {
       if (!approval || message.id !== approval.id || typeof message.approve !== 'boolean') return

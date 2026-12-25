@@ -15,7 +15,7 @@ export const CONVERSATION_ENV = PROJECT_ENV.conversation
 // `messages`: the owner's message with the passed ones its session had read. `request`: those joined, or null for a local
 // command. `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined.
-function openTurns(journal, belongs) {
+export function openTurns(journal, belongs) {
   const open = new Map()
   for (const { stream, kind, at, data, conversation } of journal.since(0)) {
     if (kind !== 'frame' || !belongs(stream)) continue

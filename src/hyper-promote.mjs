@@ -13,7 +13,8 @@ import { checkProjectRuntime } from './hyper-doctor.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { stableCommand, writeHyperUnit } from './hyper-service.mjs'
 import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, readUpgradeRun, recordReporter, reportMove, teller, upgradeBackupFile, upgradeCandidateFile, UpgradeRefusal, writeRecord } from './hyper-upgrade.mjs'
-import { handToServiceUser, projectAccess, run, servicePath } from './hyper-users.mjs'
+import { handToServiceUser, HYPER_RUNTIME, projectAccess, run, servicePath } from './hyper-users.mjs'
+import { leaveAsCut } from './hyper-waiting.mjs'
 import { processAlive } from './loop-control.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 
@@ -39,25 +40,40 @@ async function systemctl(call, args) {
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // Whether prod says that a conversation of the lobby or of a room answers a message. `move`: what prod tells the clients
-// of the move that asks. A prod that does not run has no open answer. null: it runs and did not say in time.
-async function answersOpen({ call, env, move }) {
+// of the move that asks. With it, "no" also means that prod starts no turn any more. A prod that does not run has no
+// open answer. null: it runs and did not say.
+async function answersOpen({ call, env, files, alive, move }) {
   const signal = AbortSignal.timeout(PROMOTE.askMs)
   try { return (await call(CONTRACT.localRoutes.owner, { answering: true, ...(move && { move }) }, { env, signal }))?.answering === true }
-  catch { return signal.aborted ? null : false }
+  catch { return await prodRuns({ env, files, alive }) ? null : false }
 }
 
-// Waits without a limit: only the owner's word in prod ends it before the answers do (HYPER-20). A busy prod is asked
-// again. One that is silent as long as a start check may take serves nobody.
-async function waitForAnswers({ call, env, move, now, sleep, waits }) {
-  let silentSince = null
-  for (;;) {
-    const open = await answersOpen({ call, env, move })
-    silentSince = open === null ? silentSince ?? now() : null
-    if (open === false || silentSince !== null && now() - silentSince >= PROMOTE.startCheckMs) return
+// By the record of the server, which a killed one leaves behind.
+async function prodRuns({ env, files, alive = processAlive }) {
+  try {
+    const { pid, startedAt } = JSON.parse(await files.readFile(serverFile(env), 'utf8'))
+    return alive(pid) && !(Date.parse(startedAt) < Date.now() - uptime() * 1000)
+  } catch (error) { return error.code !== 'ENOENT' && !(error instanceof SyntaxError) }
+}
+
+// Waits without a limit: only the owner's word in prod ends it before the answers do (HYPER-20). A prod that runs and
+// does not say is asked again: it can have open answers.
+async function waitForAnswers({ sleep, waits, ...ask }) {
+  while (await answersOpen(ask) !== false) {
     await waits()
     await sleep(PROMOTE.pollMs)
   }
 }
+
+// Whether the version that `executable` starts delivers what waited over the restart. null starts the server's first copy.
+export async function deliversWaiting(executable, files, firstCopy = path.join(path.dirname(HYPER_RUNTIME.bin), 'gusta')) {
+  const root = executable ? path.dirname(path.dirname(executable)) : firstCopy
+  const has = file => files.access(path.join(root, file)).then(() => true, () => false)
+  return await has('src/hyper-waiting.mjs') || !await has('package.json')
+}
+
+const watcherDeps = deps => ({ check: deps.checkPromotion, projectAccess: deps.projectAccess, alive: deps.alive, delivers: deps.deliversWaiting,
+  now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
 
 // Does not wait for the watcher: the turn that runs this command would wait for a watcher that waits for the turn.
 const startAside = callSystem => systemctl(callSystem, ['start', '--no-block', WATCHER])
@@ -74,12 +90,19 @@ async function replaceLink(files, file, target) {
 }
 
 // The transaction is durable before the independent user unit is started; replay is safe after a restart.
-export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, projectAccess: access, now = Date.now, sleep = pause, stop = stopDev, setPrevious = setPreviousRef }) {
+export async function runVersionWatcher({ env, owner, files = fs, callSystem, callLocal: call, check = checkPromotion, projectAccess: access, alive, delivers = deliversWaiting, now = Date.now, sleep = pause, stop = stopDev, setPrevious = setPreviousRef }) {
   let tx
   try { tx = JSON.parse(await files.readFile(transactionFile(env), 'utf8')) }
   catch (error) { if (error.code === 'ENOENT') return { state: 'idle' }; throw error }
   const persist = async phase => { tx.phase = phase; await writeRecord(transactionFile(env), tx, files) }
-  const restart = async () => { await systemctl(callSystem, ['daemon-reload']); await systemctl(callSystem, ['restart', PROD_UNIT]) }
+  const restart = async executable => {
+    await systemctl(callSystem, ['daemon-reload'])
+    if (await delivers(executable, files)) return systemctl(callSystem, ['restart', PROD_UNIT])
+    // The stopping server writes down what waits, and the journal has one writer at a time.
+    await systemctl(callSystem, ['stop', PROD_UNIT])
+    try { leaveAsCut({ env }) } catch (error) { process.emitWarning(`What waited is not shown by the earlier version: ${error.code ?? error.name}`) }
+    await systemctl(callSystem, ['start', PROD_UNIT])
+  }
   const ownerAt = async () => (await owner.candidate()).prod
   const setCommit = async commit => {
     const current = await ownerAt()
@@ -100,7 +123,7 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
   }
   // Until `switching` nothing has changed yet.
   if (['prepared', 'waiting'].includes(tx.phase)) {
-    await waitForAnswers({ call, env, now, sleep, move: { from: tx.fromVersion, to: tx.toVersion, undo: tx.undo },
+    await waitForAnswers({ call, env, files, alive, sleep, move: { from: tx.fromVersion, to: tx.toVersion, undo: tx.undo },
       waits: async () => { if (tx.phase !== 'waiting') await persist('waiting') } })
   }
   let success = tx.phase === 'kept'
@@ -110,7 +133,7 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
       await setCommit(tx.toCommit)
       await replaceLink(files, tx.stable, tx.toLink)
       await files.writeFile(tx.unitFile, tx.toUnit)
-      await restart()
+      await restart(tx.toLink)
       await persist('checking')
       success = await check({ commit: tx.toCommit, version: tx.toVersion, executable: tx.toLink, previousPid: tx.previousPid, known: tx.toSkipped,
         call, env, now, sleep, projectAccess: access, refused: why => { tx.reason = why } })
@@ -135,7 +158,7 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
   await setPrevious(owner, tx.fromPrevious ?? null)
   await replaceLink(files, tx.stable, tx.fromLink)
   await files.writeFile(tx.unitFile, tx.fromUnit)
-  await restart()
+  await restart(tx.fromLink)
   const why = tx.reason ? ` ${tx.reason}` : ''
   let still = ''
   if (!await check({ commit: tx.fromCommit, version: tx.fromVersion, executable: tx.fromLink, known: tx.fromSkipped, call, env, now, sleep, projectAccess: access, refused: text => { still = ` ${text}` } })) {
@@ -180,12 +203,12 @@ async function versionMove({ candidate, previous, undo, owner, env, files, call,
   await systemctl(callSystem, ['enable', WATCHER])
   const tx = { phase: 'prepared', undo, unitFile, stable, fromUnit, toUnit, fromLink, toLink, fromCommit: state.prod, toCommit,
     fromPrevious: state.previous, fromVersion: served?.version ?? (undo ? previous.toVersion : candidate.from), toVersion, fromSkipped, toSkipped, previousPid }
-  const held = await answersOpen({ call, env }) !== false
+  const held = await answersOpen({ call, env, files, alive: deps.alive }) !== false
   await files.rm(resultFile(env), { force: true })
   await writeRecord(transactionFile(env), tx, files)
   try {
     if (held) await startAside(callSystem)
-    else if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    else if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, ...watcherDeps(deps) })
     else await systemctl(callSystem, ['start', WATCHER])
   } catch (error) {
     // A watcher that never began changed nothing. Its transaction must not run at the next boot or before a drop.
@@ -333,18 +356,18 @@ export async function ownerCLI(_command, args = [], deps = {}) {
   const owner = deps.owner ?? await openOwner({ env })
   if (action === '_watch') {
     const callSystem = deps.callSystem ?? ((command, argv) => run(command, argv, { env, timeout: PROMOTE.startCheckMs + 30_000 }))
-    return runVersionWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+    return runVersionWatcher({ env, owner, files, callSystem, callLocal: call, ...watcherDeps(deps) })
   }
   if (action !== 'status') {
     let pending = false
     try { await files.access(transactionFile(env)); pending = true } catch (error) { if (error.code !== 'ENOENT') throw error }
     if (pending) {
       const callSystem = deps.callSystem ?? ((command, argv) => run(command, argv, { env, timeout: PROMOTE.startCheckMs * 3 + 30_000 }))
-      if (await answersOpen({ call, env }) !== false) {
+      if (await answersOpen({ call, env, files, alive: deps.alive }) !== false) {
         await startAside(callSystem)
         throw new UpgradeRefusal('An earlier owner move has not ended. Try again after the open answers end.')
       }
-      if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, check: deps.checkPromotion, projectAccess: deps.projectAccess, now: deps.now, sleep: deps.sleep, stop: deps.stopDev, setPrevious: deps.setPrevious })
+      if (deps.startWatcher) await deps.startWatcher({ env, owner, files, callSystem, callLocal: call, ...watcherDeps(deps) })
       else await systemctl(callSystem, ['start', WATCHER])
     }
   }
