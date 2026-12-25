@@ -1,8 +1,8 @@
-// The room's one header button and the sheet that lists the room's actions (HYPER-43).
+// The room's menu button and the sheet that lists the room's actions (HYPER-43).
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { NewConversationIcon, SparkIcon } from '../../chat/icons';
+import { SparkIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 import { usePastSheet } from '../conversations/PastSheet';
@@ -47,7 +47,7 @@ function Row({ icon, name, reason, mark, press }: {
   );
 }
 
-export function RoomMenu({ lang, external, settings, inbox, newReason, startNew, yammyReason, openYammy, past }: {
+export function RoomMenu({ lang, external, settings, inbox, yammyReason, openYammy, past }: {
   lang: Language;
   /** An external session changes no setting and reads no inbox (HYPER-32). */
   external: boolean;
@@ -62,7 +62,6 @@ export function RoomMenu({ lang, external, settings, inbox, newReason, startNew,
     /** Puts words into the input box of the open conversation and shows it. */
     quote: (text: string) => void;
   };
-  newReason?: string; startNew: () => void;
   yammyReason?: string; openYammy: () => void;
   past: Parameters<typeof usePastSheet>[0];
 }) {
@@ -129,7 +128,6 @@ export function RoomMenu({ lang, external, settings, inbox, newReason, startNew,
               </>
             )}
             <Row name={t(lang, 'yammyAction')} icon={<SparkIcon />} reason={yammyReason} press={leaveFor(openYammy)} />
-            <Row name={t(lang, 'newConversation')} icon={<NewConversationIcon />} reason={newReason} press={leaveFor(startNew)} />
             <Row name={t(lang, 'pastConversations')} press={leaveFor(pastSheet.start)}
               icon={<Icon><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></Icon>} />
           </ul>

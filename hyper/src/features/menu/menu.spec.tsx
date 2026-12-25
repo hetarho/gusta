@@ -5,7 +5,7 @@ import { conversationServer } from '../../api/conversations.fake';
 import { lobbyStream } from '../../api/transport';
 import { mount, roomView } from '../../test/harness';
 
-const ALL = ['Project settings', 'Inbox', 'Start Yammy', 'New conversation', 'Past conversations'];
+const ALL = ['Project settings', 'Inbox', 'Start Yammy', 'Past conversations'];
 const BUSY = 'The room is working. Start Yammy when it is done.';
 const EXTERNAL = { answers: { '/api/session':
   { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } };
@@ -43,17 +43,21 @@ const row = (name: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>(
 const reason = (button: Element) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent;
 const press = (target: HTMLElement) => act(async () => target.click());
 const openMenu = () => press(menuButton()!);
+const newButton = () => header().querySelector<HTMLButtonElement>('button[aria-label="New conversation"]');
 const viewTab = (name: string) => [...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
   .find((button) => button.textContent === name)!;
 const inDialog = (name: string) => [...dialog()!.querySelectorAll('button')].find((button) => button.textContent === name)!;
 const yammyButton = () => app!.host.querySelector<HTMLButtonElement>('.yammy-button')!;
 
-it('keeps one square menu button at the right end of a room header and lists the actions in order', async () => {
+it('keeps the menu button at the right end of a room header, a new conversation left of it, and lists the actions in order', async () => {
   await open();
   for (const tab of ['Chat', 'Previews', 'Progress']) {
     await press(viewTab(tab));
     expect(header().lastElementChild).toBe(menuButton());
-    expect(header().querySelector('[aria-label="New conversation"]')).toBeNull();
+    expect(menuButton()!.previousElementSibling).toBe(newButton());
+    expect(newButton()!.classList.contains('tool')).toBe(true);
+    // A long project name gives way to the buttons.
+    expect(header().querySelector('h1')!.className).toContain('truncate');
   }
   expect(menuButton()!.className).toContain('tool ml-auto');
   expect(readFileSync('src/theme.css', 'utf8')).toMatch(/^ *\.tool \{ @apply [^;]*size-\(--size-target\)/m);
@@ -66,13 +70,15 @@ it('has no menu button in the lobby', async () => {
   await open();
   await app!.open({ stream: lobbyStream });
   expect(menuButton()).toBeNull();
-  expect(header().querySelector('[aria-label="New conversation"]')).not.toBeNull();
+  expect(newButton()).not.toBeNull();
 });
 
-it('lists only what an external session may do', async () => {
+// The server's allow-list names a new conversation of every room in scope (test/hyper-external-allow.test.mjs).
+it('lists only what an external session may do and keeps its button for a new conversation', async () => {
   await open(EXTERNAL);
+  expect(newButton()).not.toBeNull();
   await openMenu();
-  expect(rows()).toEqual(['Start Yammy', 'New conversation', 'Past conversations']);
+  expect(rows()).toEqual(['Start Yammy', 'Past conversations']);
 });
 
 it('opens the inbox in a sheet of its own and returns the focus', async () => {
@@ -128,11 +134,10 @@ it.each([
   expect(document.activeElement).toBe(menuButton());
 });
 
-it('starts a new conversation and shows the chat', async () => {
+it.each(['Chat', 'Previews', 'Progress'])('starts a new conversation from the header of the %s view and shows the chat', async (view) => {
   await open();
-  await press(viewTab('Progress'));
-  await openMenu();
-  await press(row('New conversation'));
+  await press(viewTab(view));
+  await press(newButton()!);
   expect(dialog()).toBeNull();
   expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
   expect(app!.post.mock.calls).toEqual([['/api/rooms/sample/conversation', {}]]);
@@ -164,17 +169,16 @@ it('dims Yammy with the reason of its own button while the room works', async ()
   expect(title()).toBe('Room menu');
   expect(app!.frames()).toEqual([]);
   // Work is no reason for a new conversation or the past ones.
-  for (const name of ['New conversation', 'Past conversations']) expect(row(name).hasAttribute('aria-disabled')).toBe(false);
+  for (const button of [newButton()!, row('Past conversations')]) expect(button.hasAttribute('aria-disabled')).toBe(false);
 });
 
 it('dims a new conversation with the reason while the connection is lost', async () => {
   await open();
   await app!.connect('lost');
-  await openMenu();
-  expect(row('New conversation').getAttribute('aria-disabled')).toBe('true');
-  expect(reason(row('New conversation'))).toContain('Connection lost');
-  await press(row('New conversation'));
-  expect(title()).toBe('Room menu');
+  expect(newButton()!.getAttribute('aria-disabled')).toBe('true');
+  expect(reason(newButton()!)).toContain('Connection lost');
+  await press(newButton()!);
+  expect(dialog()).toBeNull();
   expect(app!.post).not.toHaveBeenCalled();
 });
 
@@ -182,7 +186,7 @@ it('speaks Korean', async () => {
   await open({ language: 'ko' });
   await press(header().querySelector<HTMLButtonElement>('[aria-label="작업방 메뉴"]')!);
   expect(title()).toBe('작업방 메뉴');
-  expect(rows()).toEqual(['프로젝트 설정', 'Inbox', 'Yammy 맡기기', '새 대화', '지난 대화']);
+  expect(rows()).toEqual(['프로젝트 설정', 'Inbox', 'Yammy 맡기기', '지난 대화']);
   await press(row('Inbox'));
   expect(title()).toBe('Inbox');
   expect([...dialog()!.querySelectorAll('[aria-pressed]')].map((button) => button.textContent))

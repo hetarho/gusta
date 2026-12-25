@@ -199,7 +199,7 @@ it('shows the tabs and the past conversations of a room in scope and starts a ne
   expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/frame', { type: 'send', text: 'Go on', conversation: old });
   expect(tabs()).toEqual(['First', 'Second', 'Old']);
 
-  await app.fromMenu('New conversation');
+  await app.click('New conversation');
   expect(app.post).toHaveBeenLastCalledWith('/api/rooms/sample/conversation', {});
   expect(tabs()).toEqual(['First', 'Second', 'Old', 'New conversation']);
   expect(tab('New conversation')!.getAttribute('aria-selected')).toBe('true');
@@ -271,7 +271,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
   await app.click('Previews');
   await app.click('Progress');
   await app.click('Chat');
-  await app.fromMenu('New conversation');
+  await app.click('New conversation');
   await app.open(null);
   await app.click('Log out');
 

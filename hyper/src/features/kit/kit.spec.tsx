@@ -44,12 +44,6 @@ async function report(data: object) {
   answers[KIT] = data;
   await app!.emit({ stream: 'system', kind: 'kit' as 'owner', data: { id: 'sample', ...data } });
 }
-async function menuRow(name: string) {
-  await app!.click('Room menu');
-  const row = [...document.querySelectorAll('.menu-name')].find((element) => element.textContent === name)!;
-  return row.closest('button')!;
-}
-
 it.each([['older', older, OLDER, 'Update'], ['missing', missing, MISSING, 'Install']])(
   'puts a card with one button in the place of the input box of a room whose GUSTA is %s', async (_state, kit, reason, action) => {
     answers[ROOMS] = [roomWith(kit)];
@@ -68,14 +62,14 @@ it.each([['older', older, OLDER, 'Update'], ['missing', missing, MISSING, 'Insta
     }
   });
 
-it('dims the Yammy button and the menu’s new conversation with the same reason', async () => {
+it('dims the Yammy button and the header’s new conversation with the same reason', async () => {
   await open();
   expect(yammy().getAttribute('aria-disabled')).toBe('true');
   expect(described(yammy())).toBe(OLDER);
-  const row = await menuRow('New conversation');
-  expect(row.getAttribute('aria-disabled')).toBe('true');
-  expect(described(row)).toBe(OLDER);
-  await press(row);
+  const button = app!.button('New conversation')!;
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect(described(button)).toBe(OLDER);
+  await press(button);
   expect(app!.post).not.toHaveBeenCalled();
 });
 
@@ -167,7 +161,7 @@ it('says that the server is behind a newer GUSTA and holds nothing', async () =>
   expect(card()).toBeNull();
   expect(draft()).not.toBeNull();
   expect(yammy().getAttribute('aria-disabled')).toBeNull();
-  expect((await menuRow('New conversation')).getAttribute('aria-disabled')).toBeNull();
+  expect(app!.button('New conversation')!.getAttribute('aria-disabled')).toBeNull();
 });
 
 it('marks a held room on home beside its other state', async () => {

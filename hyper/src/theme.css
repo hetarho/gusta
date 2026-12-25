@@ -177,22 +177,18 @@
      An unknown theme draws walnut's, as its colours do. */
   :root {
     --photo-entry: url('/walls/hall-walnut.f585e1a0.webp');
-    --photo-lobby: url('/walls/gallery-walnut.b399c659.webp');
     --photo-empty: url('/walls/start-walnut.eacef69d.webp');
   }
   :root[data-theme="midnight"] {
     --photo-entry: url('/walls/hall-midnight.c85cacc9.webp');
-    --photo-lobby: url('/walls/gallery-midnight.e763bfbf.webp');
     --photo-empty: url('/walls/start-midnight.86c2ae6c.webp');
   }
   :root[data-theme="forest"] {
     --photo-entry: url('/walls/hall-forest.30914226.webp');
-    --photo-lobby: url('/walls/gallery-forest.68825bf4.webp');
     --photo-empty: url('/walls/start-forest.bf2c0f36.webp');
   }
   :root[data-theme="ebony"] {
     --photo-entry: url('/walls/hall-ebony.9c10be96.webp');
-    --photo-lobby: url('/walls/gallery-ebony.71a21353.webp');
     --photo-empty: url('/walls/start-ebony.28e1b9c5.webp');
   }
   html { color-scheme: dark; }
@@ -538,17 +534,12 @@
 @layer components {
   .photo { @apply shrink-0 bg-cover bg-center bg-no-repeat; }
   .photo-entry { @apply aspect-[3/2] w-full rounded-xl; background-image: var(--photo-entry); }
-  .photo-lobby { @apply h-20 w-full; background-image: var(--photo-lobby); }
-  .photo-empty { @apply my-3; }
-  /* The empty room list, and a conversation with nothing in it: no message and no card. */
-  .chat-scroll:has(> .message-list:empty:only-child) { @apply flex flex-col; justify-content: safe center; }
-  .chat-scroll:has(> .message-list:empty:only-child)::after { content: ""; }
-  .photo-empty, .chat-scroll:has(> .message-list:empty:only-child)::after {
-    @apply mx-auto w-[calc(100%-1.5rem)] max-w-sm shrink-0 rounded-xl bg-cover bg-center bg-no-repeat;
+  /* The empty room list. */
+  .photo-empty {
+    @apply mx-auto my-3 w-[calc(100%-1.5rem)] max-w-sm rounded-xl;
     aspect-ratio: 10 / 7;
     background-image: var(--photo-empty);
   }
-  /* On a low screen, and in the lobby while the keyboard is open, the form and the conversation keep the room. */
-  @media (height < 32rem) { .photo-entry, .photo-lobby { display: none; } }
-  @media (pointer: coarse) { .conversation:has(.composer textarea:focus) .photo-lobby { display: none; } }
+  /* On a low screen the form keeps the room. */
+  @media (height < 32rem) { .photo-entry { display: none; } }
 }
