@@ -1155,3 +1155,34 @@ it('marks an option immediately and makes the same options available after a ref
     await app.unmount();
   }
 });
+
+it.each([['en', 'This conversation may be behind. Trying again…'], ['ko', '이 대화는 최신이 아닐 수 있습니다. 다시 시도하는 중…']])(
+  'says in one quiet line that the conversation may be behind until it is read again: %s', async (language, line) => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const record = { id, title: 'Q1', state: 'idle', status: '', open: true, at: '2026-12-22T14:00:00Z', result: null };
+    const path = `/api/lobby/conversations/${id}`;
+    const answers: Record<string, unknown> = {
+      '/api/lobby/conversations?open=1': { conversations: [record], next: null, last: id },
+      [path]: { conversation: record, turns: [{ id: 't1', request: 'Q1', answer: 'A1' }], next: null, at: 1, standing: [], frames: [] },
+    };
+    const app = await mount({ answers, language });
+    const lines = () => [...app.host.querySelectorAll('.chat-scroll [role="status"]')].filter(({ textContent }) => textContent === line);
+    try {
+      await app.open({ stream: 'lobby' });
+      expect(app.host.querySelector('.chat-scroll')!.textContent).toContain('A1');
+      expect(lines()).toHaveLength(0);
+      const page = answers[path];
+      delete answers[path];
+      await app.connect('lost');
+      await app.connect('online');
+      expect(lines()).toHaveLength(1);
+      expect(app.host.querySelector('.chat-scroll')!.textContent).toContain('A1');
+      expect(app.host.querySelector('.chat-scroll [role="alert"]')).toBeNull();
+      answers[path] = page;
+      await app.connect('lost');
+      await app.connect('online');
+      expect(lines()).toHaveLength(0);
+    } finally {
+      await app.unmount();
+    }
+  });

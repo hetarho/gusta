@@ -58,10 +58,14 @@ export class HttpError extends Error {
   }
 }
 
+/** A read ends after `limitMs` without an answer. One that is tried again waits `firstMs`, then longer up to `mostMs`. */
+export const READ = { limitMs: 20_000, firstMs: 2000, mostMs: 30_000 };
+
 export function createTransport({
   request = globalThis.fetch.bind(globalThis),
   EventStream = globalThis.EventSource,
   retryMs = 1500,
+  readMs = READ.limitMs,
 } = {}): Transport {
   // The session answer says which listener this is.
   let external = false;
@@ -82,8 +86,20 @@ export function createTransport({
     return data;
   }
 
+  // Only a read: a request that changes something may have been taken, however late its answer is.
+  function read<T>(path: string): Promise<T> {
+    const control = new AbortController();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`No answer within ${readMs} ms`));
+        control.abort();
+      }, readMs);
+      json<T>(path, { signal: control.signal }).then(resolve, reject).finally(() => clearTimeout(timer));
+    });
+  }
+
   return {
-    get: json,
+    get: read,
     post: (path, body) => json(path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     }),
@@ -96,7 +112,7 @@ export function createTransport({
 
       async function retry() {
         try {
-          const session = await json<Session>(routes.session.path);
+          const session = await read<Session>(routes.session.path);
           if (disposed) return;
           if (session.plane === 'external' ? session.state !== 'active' : !session.paired) {
             onState('unpaired');

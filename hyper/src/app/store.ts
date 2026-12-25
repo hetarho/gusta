@@ -1,5 +1,5 @@
 import {
-  externalRoutes, HttpError, lobbyStream, roomStream, routes,
+  externalRoutes, HttpError, lobbyStream, READ, roomStream, routes,
   type Connection, type HyperEvent, type Notice, type PairResult, type Room, type Session, type Transport,
 } from '../api/transport';
 import {
@@ -72,6 +72,8 @@ export type Addition = { name: string; purpose: string; off: boolean };
 export type HistoryState = {
   page: 'loading' | 'ready' | 'failed';
   earlier: 'none' | 'more' | 'loading' | 'failed';
+  /** It was read before, and reading it again failed: what is shown may be behind. */
+  behind?: true;
 };
 /** The list of every conversation of a place, as far as it was read. */
 export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' };
@@ -385,9 +387,17 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let temporaries = 0;
   // By stream, the read of its tabs that is on its way.
   const tabLoads = new Map<string, { pending: boolean }>();
-  /** What was read of a conversation. `last`: the event it is shown up to. `buffer`: the events since a page was asked for. */
-  type Loaded = { turns: Turn[]; next: string | null; last: number; ready: boolean; stale: boolean; buffer?: FrameEvent[] };
+  /**
+   * What was read of a conversation. `last`: the event it is shown up to. `request`: the read on its way. `buffer`: the
+   * events since a page was asked for, kept until one is read. `settled`: the events a page told before they came.
+   */
+  type Loaded = {
+    turns: Turn[]; next: string | null; last: number; ready: boolean; stale: boolean;
+    request?: symbol; buffer?: FrameEvent[]; settled?: Set<number>;
+  };
   const pages = new Map<string, Loaded>();
+  // By key, the reads of a page that failed in a row, and the next one.
+  const failedReads = new Map<string, { count: number; timer?: ReturnType<typeof setTimeout> }>();
   /** The request of a new conversation. `back` is the one shown before it. */
   type Creation = { back?: string; request?: symbol; retry?: ReturnType<typeof setTimeout>; done: Promise<boolean>; resolve: (started: boolean) => void };
   const creations = new Map<string, Creation>();
@@ -406,6 +416,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const settlement = new Map<string, ReturnType<typeof setTimeout>>();
   // By key, the last message the server took before a frame told what became of it.
   const unheard = new Map<string, Outgoing>();
+  // By message, the last event that was here when it was posted, and whether the connection was lost since.
+  const posted = new Map<number, { after: number; cut: boolean }>();
   // By waiting id, the messages with photos as they were written: this page sent them, or read them from their engine.
   // The frames only count the photos.
   const waitingPhotos = new Map<string, Draft>();
@@ -676,10 +688,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // `shown`: it changes what is shown of the conversation. A page that was read holds the earlier ones.
-  function takeFrame(key: string, { data, at }: Pick<FrameEvent, 'data' | 'at'>, shown: boolean) {
+  // `settled`: its page told already what it means for the messages on their way.
+  function takeFrame(key: string, event: FrameEvent, shown: boolean, settled = false) {
+    const { data, at } = event;
     const before = state.conversations[key] ?? emptyConversation;
     const conversation = shown ? reduceConversation(before, data, Date.parse(at ?? '') || Date.now()) : before;
-    receiveMessage(key, data, conversation);
+    if (!settled) receiveMessage(key, event, conversation);
     forgetPresses(key, (press) => answersPress(data, press));
     // A new engine speaks the CLI's language again.
     if (data.type === 'ready') told.delete(key);
@@ -699,7 +713,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     page.last = Math.max(page.last, id);
     // An engine that opens tells the saved history. The page has it, and more.
     const known = data.type === 'history' && data.messages.length > 0;
-    takeFrame(key, event, newer && !known);
+    takeFrame(key, event, newer && !known, page.settled?.delete(id));
     if (!newer) return;
     if (data.type === 'ready') opened.add(key);
     if (data.type === 'history' && !data.messages.length && !state.conversations[key]?.messages.length) {
@@ -845,6 +859,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
         if (connection === 'lost') {
           statusRequests.clear();
+          // Nothing is read while the device is offline. After reconnecting every one is read at once.
+          forgetFailedReads();
+          for (const message of posted.values()) message.cut = true;
           if (state.themePending) {
             // The answer may never come: the server's theme is read after reconnecting.
             themeRequest++;
@@ -1078,6 +1095,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { view } = state;
     return Boolean(view && !view.screen && shownKey(state, view.stream) === key);
   };
+  // Its page is needed: it is on the screen, or a message waits for it.
+  const isWanted = (key: string) => isViewed(key) || Boolean(state.outbox[key]?.length);
+  const isBehind = (key: string) => Boolean(pages.get(key)?.buffer);
   const roomOf = (key: string) => {
     const { stream } = splitKey(key);
     return conversationRoom(state, state.rooms.find(({ id }) => roomStream(id) === stream), key);
@@ -1106,7 +1126,24 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     retries.add(timer);
   }
 
+  function forgetFailedReads() {
+    for (const { timer } of failedReads.values()) clearTimeout(timer);
+    failedReads.clear();
+  }
+
+  // Each try waits twice as long as the one before, up to a ceiling.
+  function readAgain(key: string) {
+    if (state.connection === 'lost') return;
+    const count = failedReads.get(key)?.count ?? 0;
+    const timer = setTimeout(() => {
+      failedReads.set(key, { count: count + 1 });
+      if (pages.get(key)?.ready || isWanted(key)) void loadPage(key);
+    }, Math.min(READ.firstMs * 2 ** count, READ.mostMs));
+    failedReads.set(key, { count, timer });
+  }
+
   function forgetConversations() {
+    forgetFailedReads();
     for (const timer of retries) clearTimeout(timer);
     for (const { retry, resolve } of creations.values()) {
       clearTimeout(retry);
@@ -1215,7 +1252,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function takeList(stream: string, list: ConversationList) {
     changePlace(stream, (place) => withList(place, list));
     settleTemporary(stream);
-    present(stream);
+    // The server's events bring a list often. They do not hurry a page that is tried again.
+    if (failedReads.get(shownKey(state, stream))?.timer) markShown(stream);
+    else present(stream);
   }
 
   // A temporary conversation that was not asked of the server gives way to a tab.
@@ -1265,7 +1304,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (id === undefined || isTemporary(id)) return;
     markShown(stream);
     const page = pages.get(key);
-    if ((isViewed(key) || state.outbox[key]?.length) && (!page?.ready || page.stale)) void loadPage(key);
+    if (isWanted(key) && (!page?.ready || page.stale)) void loadPage(key);
   }
 
   /** The key of a tab or of a past conversation. Showing one opens no session and no tab. */
@@ -1281,38 +1320,46 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function setHistory(key: string, change: Partial<HistoryState>) {
-    const { page = 'loading', earlier = 'none' } = state.histories[key] ?? {};
-    set({ histories: { ...state.histories, [key]: { page, earlier, ...change } } });
+    const { page = 'loading', earlier = 'none', behind } = state.histories[key] ?? {};
+    set({ histories: { ...state.histories, [key]: { page, earlier, behind, ...change } } });
   }
 
-  function flushPage(key: string, page: Loaded) {
-    const { buffer = [] } = page;
+  // Once a page is read, what came since is told in its order. `seen`: the event the conversation was shown up to before.
+  // The page also has what was missed while the connection was lost: the journal may no longer hold those frames.
+  function takeMeanwhile(key: string, page: Loaded, { turns, standing, frames }: ConversationPage, seen = Infinity) {
+    const buffer = page.buffer ?? [];
     page.buffer = undefined;
-    for (const event of buffer) showFrame(key, page, event);
-  }
-
-  // The page shows messages that were taken while the connection was lost. The journal may no longer hold their frames.
-  function settleByPage(key: string, { turns, standing, frames }: ConversationPage, seen: number) {
-    const told = (data: ChatFrame) => receiveMessage(key, data, state.conversations[key] ?? emptyConversation);
-    for (const { id, data } of [...standing, ...frames]) {
-      if (id <= seen) continue;
-      const request = data.type === 'answer' && standing.some((event) => event.id === id) ? turns.at(-1)?.request : undefined;
-      if (request) told({ type: 'start', text: request });
-      told(data);
+    const kept = new Set(buffer.map(({ id }) => id));
+    const missed = [...standing, ...frames].filter(({ id }) => id > seen && !kept.has(id));
+    page.settled = new Set(missed.map(({ id }) => id));
+    const events = [...buffer, ...missed].sort((a, b) => a.id - b.id);
+    const settle = (event: FrameEvent) => receiveMessage(key, event, state.conversations[key] ?? emptyConversation, true);
+    let started = false;
+    for (const event of events) {
+      const { id, at, data } = event;
+      // The answer of the last turn can be there without the start of that turn.
+      const request = data.type === 'answer' && !started && id > seen && standing.some((entry) => entry.id === id)
+        ? turns.at(-1)?.request : undefined;
+      if (request) settle({ id, at, data: { type: 'start', text: request } });
+      if (data.type === 'start' || data.type === 'answer') started = data.type === 'start';
+      if (kept.has(id)) showFrame(key, page, event);
+      else settle(event);
     }
   }
 
-  // The newest page. The events that arrive meanwhile wait, and those the page does not hold follow it.
+  // The newest page. The events that arrive until one is read wait, and those the page does not hold follow it.
   async function loadPage(key: string) {
     const { stream, id } = splitKey(key);
-    const before = pages.get(key);
-    if (single || !id || isTemporary(id) || before?.buffer) return;
+    if (single || !id || isTemporary(id) || pages.get(key)?.request) return;
     const current = generation;
-    const buffer: FrameEvent[] = [];
-    const page: Loaded = { turns: [], next: null, last: 0, ready: false, ...before, stale: false, buffer };
+    const page: Loaded = pages.get(key) ?? { turns: [], next: null, last: 0, ready: false, stale: false };
+    const request = page.request = Symbol();
+    page.stale = false;
+    page.buffer ??= [];
     pages.set(key, page);
+    clearTimeout(failedReads.get(key)?.timer);
     if (!page.ready) setHistory(key, { page: 'loading' });
-    const latest = () => current === generation && page.buffer === buffer;
+    const latest = () => current === generation && page.request === request;
     try {
       const answer = readConversationPage(await transport.get(pagePath(stream, id)));
       if (!latest()) return;
@@ -1323,30 +1370,35 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const seen = page.ready ? page.last : undefined;
       const conversation = conversationOfPage(turns, answer, state.conversations[key], seen);
       Object.assign(page, { turns, next: joint ? page.next : answer.next, last: Math.max(page.last, answer.at), ready: true });
+      page.request = undefined;
+      failedReads.delete(key);
       set({ conversations: { ...state.conversations, [key]: withPhotos(conversation) } });
-      setHistory(key, { page: 'ready', earlier: page.next ? 'more' : 'none' });
+      setHistory(key, { page: 'ready', earlier: page.next ? 'more' : 'none', behind: undefined });
       // A device without marks counts what is there as read.
       if (!state.conversationMarks) setMarks({ before: answer.at, seen: {} });
       keepRecord(stream, { ...answer.conversation, open: state.places[stream]?.records[id]?.open ?? answer.conversation.open });
-      if (seen !== undefined) settleByPage(key, answer, seen);
+      takeMeanwhile(key, page, answer, seen);
       // The turn it waited for ended while the connection was lost: whatever became of it, nothing is lost here.
       for (const [id, message] of takenBackHere) {
-        if (message.stream === key && !conversation.waiting?.some((entry) => entry.id === id)) returnTakenBack(id);
+        if (message.stream === key && !waitingMessage(key, id)) returnTakenBack(id);
       }
-      flushPage(key, page);
       readMissingPhotos(key);
       void postNextMessage(key);
       if (isViewed(key)) void refreshRunStatus();
     } catch (error) {
       if (!latest()) return;
       if (error instanceof HttpError && error.status === 401) return unpair();
+      page.request = undefined;
       page.stale = true;
-      if (page.ready) return flushPage(key, page);
-      pages.delete(key);
-      setHistory(key, { page: 'failed' });
-      const [first] = state.outbox[key] ?? [];
-      if (error instanceof HttpError && first) failMessages(key, first, refusalText(error) || true);
-      later(() => { if (!pages.has(key) && (isViewed(key) || state.outbox[key]?.length)) void loadPage(key); });
+      // What was shown stays as it is, and `last` with it: the next page tells everything after it.
+      if (page.ready) setHistory(key, { behind: true });
+      else {
+        pages.delete(key);
+        setHistory(key, { page: 'failed' });
+        const [first] = state.outbox[key] ?? [];
+        if (error instanceof HttpError && first) failMessages(key, first, refusalText(error) || true);
+      }
+      readAgain(key);
     }
   }
 
@@ -1420,13 +1472,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (single) return;
     // A request from before may never end.
     tabLoads.clear();
+    const reads = new Set<string>();
     for (const [key, page] of pages) {
+      page.request = undefined;
       page.stale = true;
-      if (page.ready) flushPage(key, page);
-      else {
-        page.buffer = undefined;
-        pages.delete(key);
-      }
+      if ((page.ready && page.buffer) || isWanted(key)) reads.add(key);
+      if (!page.ready) pages.delete(key);
     }
     set({
       histories: Object.fromEntries(Object.entries(state.histories)
@@ -1438,8 +1489,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       void loadTabs(stream);
       if (creations.has(stream)) void postCreation(stream);
       const key = shownKey(state, stream);
-      if (isViewed(key) && !isTemporary(splitKey(key).id)) void loadPage(key);
+      if (isViewed(key)) reads.add(key);
     }
+    for (const key of reads) void loadPage(key);
   }
 
   function takenBack(stream: string, id: string, error: unknown) {
@@ -1808,6 +1860,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     posting.clear();
     returned.clear();
     unheard.clear();
+    posted.clear();
     noticed.clear();
     waitingPhotos.clear();
     photoReads.clear();
@@ -1916,15 +1969,25 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set(draftPatch(stream, { text: [text, draft.text].filter(Boolean).join('\n'), photos: [...photos, ...draft.photos] }));
   }
 
-  function receiveMessage(stream: string, frame: ChatFrame, conversation: Conversation) {
+  // Whether an event can be about a message. One that was here before the message was posted is not. `missed`: it did
+  // not come by itself, so it is from before the connection came back: only its text can say more.
+  function canSettle({ id: event, data }: FrameEvent, entry: Outgoing, missed: boolean) {
+    const { after = 0, cut = true } = posted.get(entry.id) ?? {};
+    return event > after && (!missed || cut || matches(entry, frameText(data)));
+  }
+
+  function receiveMessage(stream: string, event: FrameEvent, conversation: Conversation, missed = false) {
+    const { data: frame } = event;
     // A passed message the turn gave back waits under its id. It left the outbox when it was passed.
     if (frame.type === 'waiting' && conversation.returned?.includes(frame.id)) {
       return set({ conversations: { ...state.conversations, [stream]: conversation } });
     }
     const entries = state.outbox[stream] ?? [];
     const previous = returned.get(stream);
-    const settled = reconcile(entries, frame);
-    const late = previous && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame));
+    const heard = entries.filter((entry) => canSettle(event, entry, missed));
+    const settled = reconcile(heard, frame);
+    const late = previous && canSettle(event, previous.entry, missed)
+      && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame));
     const own = settled ?? (late ? previous.entry : undefined);
     if (frame.type === 'waiting' && own?.photos.length && transcriptText(own) === frameText(frame)) {
       waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: own.photos });
@@ -1941,7 +2004,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // The run was taken after all.
       if (previous.entry.origin === 'yammy' && state.yammy[stream]?.choices) patch.yammy = without(state.yammy, stream);
     }
-    const command = frame.type === 'notice' && entries.find((entry) => entry.state === 'posting' && entry.text.startsWith('/'));
+    const command = frame.type === 'notice' && heard.find((entry) => entry.state === 'posting' && entry.text.startsWith('/'));
     if (command) noticed.add(command.id);
     set(patch);
     if (frame.type === 'waiting' && frame.withdrawn) returnTakenBack(frame.id);
@@ -1952,7 +2015,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     if (settled?.state === 'unsure') confirmMessage(stream, settled.id);
     const before = unheard.get(stream);
-    if (before && (matches(before, frameText(frame)) || frame.type === 'notice' || frame.type === 'fatal')) {
+    if (before && canSettle(event, before, missed)
+      && (matches(before, frameText(frame)) || frame.type === 'notice' || frame.type === 'fatal')) {
       unheard.delete(stream);
       void postNextMessage(stream);
     }
@@ -1963,11 +2027,19 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function holdBack(stream: string, entry: Outgoing) {
     if (!unheard.has(stream) || !entry.text.startsWith('/')) return false;
     const reason = entry.origin === 'yammy' ? 'yammyBusy' : 'waitCommand';
-    settlement.set(stream, setTimeout(() => {
+    settleLater(stream, () => {
       unheard.delete(stream);
       failMessages(stream, entry, t(state.lang, reason));
-    }, OUTBOX.settleMs));
+    });
     return true;
+  }
+
+  // The frame that decides can be among those that wait for a page, so nothing is decided before that is read.
+  function settleLater(stream: string, decide: () => void, ms = OUTBOX.settleMs) {
+    settlement.set(stream, setTimeout(() => {
+      if (isBehind(stream)) settleLater(stream, decide);
+      else decide();
+    }, ms));
   }
 
   function settleAfterReconnect(stream: string, id: number) {
@@ -1977,14 +2049,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const expire = () => {
       const remaining = deadline - clock();
       if (remaining > 0) {
-        settlement.set(stream, setTimeout(expire, remaining));
+        settleLater(stream, expire, remaining);
         return;
       }
       const entry = state.outbox[stream]?.find((message) => message.id === id);
       if (entry?.state !== 'unsure') return;
       failMessages(stream, entry, t(state.lang, 'sendUnconfirmed'), true);
     };
-    settlement.set(stream, setTimeout(expire, OUTBOX.settleMs));
+    settleLater(stream, expire);
   }
 
   async function postNextMessage(stream: string) {
@@ -2019,6 +2091,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       const changed = messageRefusal(view, entry);
       if (changed) return failMessages(stream, entry, changed);
+      posted.set(id, { after: cursor, cut: false });
       changeMessage(stream, id, 'posting');
       await postTo(stream, { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
       if (!active()) return;

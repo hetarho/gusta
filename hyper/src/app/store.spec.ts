@@ -4,7 +4,7 @@ import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView
 import { conversationRoom, openTabs } from './places';
 import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame } from '../chat/reduce';
-import { HttpError, type Room, type Transport } from '../api/transport';
+import { HttpError, READ, type Room, type Transport } from '../api/transport';
 import { OUTBOX } from './outbox';
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -664,7 +664,7 @@ async function conversing({ external, storage, streams = ['lobby', 'room:one'], 
     }) as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
     events: (_streams, _after, onEvent, onState) => { server.listen(onEvent, onState); return () => {}; },
-  }, storage, { prepare });
+  }, storage, { prepare, clock: () => Date.now() });
   await store.start();
   const state = store.getState;
   return {
@@ -827,6 +827,189 @@ it.each([false, true])('settles a message of a lost answer and keeps the earlier
   expect(await sent).toBe(true);
   expect(page.state()).toMatchObject({ outbox: {}, drafts: { [`lobby/${id}`]: '' } });
   expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q3', 'A3', 'Q4']);
+  expect(page.sends()).toHaveLength(1);
+});
+
+// The connection was lost for one turn that the journal no longer holds, and every read of the page is held since.
+async function behind({ dropped = true } = {}) {
+  let id = '';
+  const page = await conversing({}, (server) => { id = server.add('lobby', [['Q1', 'A1']]); });
+  const { server } = page;
+  await page.open();
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  server.connect('lost');
+  server.say('lobby', id, { type: 'start', text: 'Q2', speaker: 'claude' });
+  server.say('lobby', id, { type: 'answer', text: 'A2' });
+  page.hold(isPage);
+  server.connect('online', dropped);
+  const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  const reads = () => page.gets.filter((path) => isPage('GET', path)).length;
+  await tick();
+  return {
+    ...page, id, key: `lobby/${id}`, tick, reads,
+    async fail(error: Error = new TypeError('Failed to fetch')) {
+      page.held.at(-1)!.settle(error);
+      await tick();
+    },
+    line: () => page.state().histories[`lobby/${id}`]!.behind,
+  };
+}
+
+it('reads a shown conversation again by itself after a read that failed once', async () => {
+  const page = await behind();
+  await page.fail();
+  expect(page.texts()).toEqual(['Q1', 'A1']);
+  expect(page.line()).toBe(true);
+  page.release();
+  await page.tick(READ.firstMs);
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2']);
+  expect(page.line()).toBeUndefined();
+  const reads = page.reads();
+  await page.tick(READ.mostMs * 10);
+  expect(page.reads()).toBe(reads);
+});
+
+it.each([false, true])('applies the frames that came while reads failed once, after the one that succeeds, dropped: %s', async (dropped) => {
+  const page = await behind({ dropped });
+  const { server, id, state } = page;
+  server.say('lobby', id, { type: 'start', text: 'Q3', speaker: 'claude' });
+  await page.fail();
+  server.say('lobby', id, { type: 'progress', text: 'Half' });
+  expect(page.texts()).toEqual(['Q1', 'A1']);
+  await page.tick(READ.firstMs);
+  // The page is made here. The rest of the turn comes before its answer is here.
+  server.say('lobby', id, { type: 'answer', text: 'A3' });
+  server.say('lobby', id, { type: 'start', text: 'Q4', speaker: 'claude' });
+  page.held.at(-1)!.settle();
+  await page.tick();
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q3', 'A3', 'Q4']);
+  expect(shownConversation(state(), 'lobby')).toMatchObject({ active: true, partial: '' });
+  server.say('lobby', id, { type: 'answer', text: 'A4' });
+  expect(page.texts().slice(-2)).toEqual(['Q4', 'A4']);
+});
+
+it('keeps the frames that wait over another lost connection', async () => {
+  const page = await behind();
+  const { server, id } = page;
+  server.say('lobby', id, { type: 'start', text: 'Q3', speaker: 'claude' });
+  await page.fail();
+  server.connect('lost');
+  server.say('lobby', id, { type: 'answer', text: 'A3' });
+  page.release();
+  server.connect('online');
+  await page.tick();
+  // The newest page has two turns. The one before them is read when the owner scrolls back.
+  expect(page.texts()).toEqual(['Q2', 'A2', 'Q3', 'A3']);
+  expect(page.state().histories[page.key]).toEqual({ page: 'ready', earlier: 'more' });
+});
+
+it('waits longer after each failed read up to a ceiling, unhurried by events, and reads nothing while offline', async () => {
+  const page = await behind();
+  const { server, id } = page;
+  const waits: number[] = [];
+  for (let count = 0; count < 7; count++) {
+    await page.fail();
+    server.say('lobby', id, { type: 'start', text: `More ${count}`, speaker: 'claude' });
+    const reads = page.reads();
+    let waited = 0;
+    while (page.reads() === reads) {
+      await page.tick(1000);
+      waited += 1000;
+    }
+    waits.push(waited);
+  }
+  expect(waits).toEqual([2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000]);
+
+  await page.fail();
+  server.connect('lost');
+  const reads = page.reads();
+  await page.tick(READ.mostMs * 10);
+  expect(page.reads()).toBe(reads);
+  expect(page.texts()).toEqual(['Q1', 'A1']);
+  expect(page.line()).toBe(true);
+  // One that fails after the connection was lost brings no other one either.
+  server.connect('online');
+  await page.tick();
+  expect(page.reads()).toBe(reads + 1);
+  server.connect('lost');
+  await page.fail();
+  await page.tick(READ.mostMs * 10);
+  expect(page.reads()).toBe(reads + 1);
+  page.release();
+  server.connect('online');
+  await page.tick();
+  expect(page.line()).toBeUndefined();
+});
+
+it('goes on reading a conversation that is behind when another one is shown', async () => {
+  const page = await behind();
+  await page.fail();
+  page.release();
+  page.server.add('lobby', [['Other', 'one']]);
+  void page.store.newLobbyConversation();
+  await page.tick(READ.firstMs);
+  expect(page.shown()).not.toBe(page.id);
+  expect(page.state().conversations[page.key]!.messages.map(({ text }) => text)).toEqual(['Q1', 'A1', 'Q2', 'A2']);
+});
+
+it.each([[true, 'Next'], [false, 'Next'], [false, 'Q2']])(
+  'shows a message sent while the page is behind once, whatever the missed turn was, dropped: %s, text: %s', async (dropped, text) => {
+    const page = await behind({ dropped });
+    const { server, id, key, state } = page;
+    await page.fail();
+    const sent = page.type(text);
+    await page.tick();
+    expect(await sent).toBe(true);
+    page.release();
+    await page.tick(READ.firstMs);
+    // The page does not have it yet: the answer it shows is of the turn before.
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2']);
+    expect(state().outbox[key]).toMatchObject([{ text, state: 'taken' }]);
+    server.say('lobby', id, { type: 'start', text, speaker: 'claude' });
+    expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', text]);
+    expect(state().outbox[key]).toBeUndefined();
+    expect(page.sends()).toHaveLength(1);
+  });
+
+it('settles two messages of the same text one by one from the frames that waited', async () => {
+  const page = await behind();
+  const { server, id, key, state } = page;
+  await page.fail();
+  void page.type('Again');
+  await page.tick();
+  server.say('lobby', id, { type: 'start', text: 'Again', speaker: 'claude' });
+  void page.type('Again');
+  await page.tick();
+  expect(state().outbox[key]).toHaveLength(2);
+  page.release();
+  await page.tick(READ.firstMs);
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Again']);
+  expect(state().outbox[key]).toHaveLength(1);
+  server.say('lobby', id, { type: 'passed', id: 'p', text: 'Again' });
+  expect(page.texts().slice(-2)).toEqual(['Again', 'Again']);
+  expect(state().outbox[key]).toBeUndefined();
+});
+
+it.each([true, false])('decides about a message without an answer only once the page is read, taken: %s', async (taken) => {
+  const page = await behind();
+  const { server, id, key, state } = page;
+  await page.fail();
+  page.hold((method, path) => isPage(method, path) || isFrame(method, path));
+  const sent = page.type('Next');
+  await page.tick();
+  server.connect('lost');
+  if (taken) server.say('lobby', id, { type: 'start', text: 'Next', speaker: 'claude' });
+  server.connect('online', true);
+  await page.tick(OUTBOX.settleMs * 3);
+  expect(state().outbox[key]).toMatchObject([{ text: 'Next', state: 'unsure' }]);
+  expect(state().drafts[key]).toBe('');
+  page.held.at(-1)!.settle();
+  await page.tick(OUTBOX.settleMs);
+  expect(await sent).toBe(taken);
+  expect(state().outbox[key]).toBeUndefined();
+  expect(state().drafts[key]).toBe(taken ? '' : 'Next');
+  expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', ...(taken ? ['Next'] : [])]);
   expect(page.sends()).toHaveLength(1);
 });
 

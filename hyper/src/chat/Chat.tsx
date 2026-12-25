@@ -142,6 +142,12 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         if (drawn.current) drawn.current.height = currentTarget.scrollHeight;
         loadNearTop();
       }}>
+        {/* It stays in view and takes no height, so it moves no reading place. */}
+        {history?.behind && <div className="sticky top-0 z-10 h-0">
+          <p className="truncate border-b border-edge bg-panel px-3 py-1 text-small text-muted" role="status">
+            {t(lang, 'conversationBehind')}
+          </p>
+        </div>}
         {unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
         {unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}
         {above === 'loading' && <p className="chat-card animate-[notice-in_0.15s_ease-out]" role="status">

@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createEngine } from '../mock/engine';
 import { createMockTransport } from '../mock/transport';
-import { createTransport, HttpError, type Connection, type HyperEvent } from './transport';
+import { createTransport, HttpError, READ, type Connection, type HyperEvent } from './transport';
 
 class FakeSource {
   static opened: FakeSource[] = [];
@@ -71,6 +71,39 @@ it('deletes with the device cookie and no body, and reports a refusal', async ()
   expect(await transport.del('/api/memory/m1')).toBeUndefined();
   expect(request).toHaveBeenCalledWith('/api/memory/m1', { method: 'DELETE', credentials: 'same-origin', cache: 'no-store' });
   await expect(transport.del('/api/memory/gone')).rejects.toMatchObject({ status: 409, data: { error: 'refused' } });
+});
+
+it.each(['the answer', 'its body'])('ends a read without %s after the limit, and no request that changes something', async (missing) => {
+  vi.useFakeTimers();
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const request = vi.fn((_path: RequestInfo | URL, init?: RequestInit) => {
+    signals.push(init?.signal);
+    return missing === 'the answer' ? new Promise<Response>(() => {})
+      : Promise.resolve({ ok: true, status: 200, json: () => new Promise(() => {}) } as unknown as Response);
+  });
+  const transport = createTransport({ request, EventStream: FakeSource as unknown as typeof EventSource });
+  const ended = vi.fn();
+  transport.get('/api/lobby/conversations/a').catch(ended);
+  const changed = vi.fn();
+  transport.post('/api/lobby/frame', {}).then(changed, changed);
+  await vi.advanceTimersByTimeAsync(READ.limitMs - 1);
+  expect(ended).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(ended).toHaveBeenCalledOnce();
+  // Not an answer of the server, so nothing takes it for a refusal.
+  expect(ended.mock.calls[0]![0]).not.toBeInstanceOf(HttpError);
+  expect(signals[0]!.aborted).toBe(true);
+  await vi.advanceTimersByTimeAsync(READ.limitMs * 10);
+  expect(changed).not.toHaveBeenCalled();
+  expect(signals[1]).toBeUndefined();
+});
+
+it('leaves no timer behind a read that was answered', async () => {
+  vi.useFakeTimers();
+  const transport = createTransport({ request: async () => Response.json({ rooms: [] }), EventStream: FakeSource as unknown as typeof EventSource });
+  expect(await transport.get('/api/rooms')).toEqual({ rooms: [] });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('has del in the mock, which refuses it as an unknown route', async () => {

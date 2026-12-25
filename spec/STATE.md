@@ -46,7 +46,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T370 | New conversation button in a room's header, no photograph in the lobby's top or an empty conversation | HYPER | - | todo |
 | T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
-| T372 | A failed or unanswered read of a conversation is tried again | HYPER | - | todo |
+| T372 | A failed or unanswered read of a conversation is tried again | HYPER | - | doing@261225.chatread |
 | T373 | On entering, the client asks for no event older than what it shows | HYPER | T372 | todo |
 
 ## work
