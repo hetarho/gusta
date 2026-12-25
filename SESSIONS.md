@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T17:55Z | - | gusta-session-start-live-b7fb8955 | 679307edc5b0 | a41820ed606a6d44b5cd8511 |
-| uifix | srv2304254 | autopilot | 2026-12-25T17:52Z | 2026-12-25T17:54Z | T425 | gusta-session-start-uifix-7af01205 | 84986333fe2b | 1e08f52052819ced4ca41976 |
+| uifix | srv2304254 | autopilot | 2026-12-25T17:52Z | 2026-12-25T17:55Z | - | gusta-session-start-uifix-7af01205 | f4b24d5cc758 | 1e08f52052819ced4ca41976 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -473,8 +473,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T410 | live | gusta-session-start-live-b7fb8955 | ef49d4c7ce00 | 2026-12-25T17:51Z |
 | T426 | live | gusta-session-start-live-b7fb8955 | 679307edc5b0 | 2026-12-25T17:55Z |
+| T425 | uifix | gusta-session-start-uifix-7af01205 | f4b24d5cc758 | 2026-12-25T17:55Z |
 
 ## log
+- 261225 T425 done
 - 261225 T426 done
 - 261225 gusta-update-ssot HYPER start (tab line, Yammy line, working mark)
 - 261225 sketch chat-plain-ui start
@@ -494,4 +496,3 @@ gusta-kind: sessions
 - 261225 sketch room-previews-and-hosting start
 - 261225 sketch progress-dashboard: HYPER r35 (HYPER-42 dashboard) → T405 T406 T407
 - 261225 ideation progress-dashboard converted
-- 261225 gusta-update-ssot HYPER start
