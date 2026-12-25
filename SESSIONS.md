@@ -441,6 +441,7 @@ gusta-kind: sessions
 | T380 | chatread | gusta-session-start-chatread-0ff4a635 | 79285d0849b3 | 2026-12-25T07:00Z |
 
 ## log
+- 261225 sketch chat-tables-photo-wait: questions and answers stack like a chat, start
 - 261225 T380 done
 - 261225 T379 done
 - 261225 T371 done
@@ -460,4 +461,3 @@ gusta-kind: sessions
 - 261225 T341 findings fixed by T363 T364 T366, independent review approved; owner chose fix then land
 - 261225 T367 done
 - 261225 T365 done
-- 261225 T364 done
