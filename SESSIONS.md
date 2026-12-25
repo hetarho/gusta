@@ -414,6 +414,7 @@ gusta-kind: sessions
 - 261225 decided T375: 외부 세션에서 다른 기기가 보낸 사진 대기 메시지를 철회하면? 선택: 철회하지 않고 계속 대기시키며 신뢰 기기에서 철회하라고 알림(T374의 글만 돌려주는 방식을 대체). 대안: HYPER-32 허용 목록에 사진 조회 추가. 이유: 사진을 잃지 않으면서 외부 세션이 읽는 범위를 넓히지 않음. 조회를 열지는 소유자 몫
 - 261225 decided HYPER-47 T372: 대화 읽기 한도와 재시도 간격 → 응답 한도 20초, 재시도 2초에서 두 배씩 최대 30초, 연결이 끊긴 동안은 멈춤. 실패하는 동안 온 이벤트는 다음 성공한 읽기 뒤에 한 번씩 적용한다 (alt: 고정 10초 간격 / 실패 중에도 바로 표시). 이유: 놓친 턴 없이 새 이벤트만 보이거나 보낸 메시지가 옛 답으로 정리되는 것을 막는다
 - 261225 suggest T377: Hyper web client: a message with the same text as a turn that is running, sent while the page is up to date, is taken as delivered when the connection is lost before its answer and the running turn ends meanwhile: takeMeanwhile makes a start from the answer of the running turn. A message that never reached the server is then lost. Reproduced on the store with a scratch test, with and without a dropped journal. Recommended: a small task that makes no start for the answer of a turn whose start was shown here already.
+- 261225 parked T372: T372: review findings remain after 2 fix rounds (P1 T377 hyper/src/app/store.ts:2005); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
