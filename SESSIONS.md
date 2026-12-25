@@ -415,6 +415,7 @@ gusta-kind: sessions
 - 261225 decided HYPER-47 T372: 대화 읽기 한도와 재시도 간격 → 응답 한도 20초, 재시도 2초에서 두 배씩 최대 30초, 연결이 끊긴 동안은 멈춤. 실패하는 동안 온 이벤트는 다음 성공한 읽기 뒤에 한 번씩 적용한다 (alt: 고정 10초 간격 / 실패 중에도 바로 표시). 이유: 놓친 턴 없이 새 이벤트만 보이거나 보낸 메시지가 옛 답으로 정리되는 것을 막는다
 - 261225 suggest T377: Hyper web client: a message with the same text as a turn that is running, sent while the page is up to date, is taken as delivered when the connection is lost before its answer and the running turn ends meanwhile: takeMeanwhile makes a start from the answer of the running turn. A message that never reached the server is then lost. Reproduced on the store with a scratch test, with and without a dropped journal. Recommended: a small task that makes no start for the answer of a turn whose start was shown here already.
 - 261225 parked T372: T372: review findings remain after 2 fix rounds (P1 T377 hyper/src/app/store.ts:2005); decide how to proceed
+- 261225 decided T373 HYPER-47: 이벤트 스트림의 시작 자리를 어디서 받을까, 그리고 재생에만 있던 상태를 어떻게 줄까 → 탭 목록 답에 저널 id(at)를 싣고 클라이언트가 그 목록을 가장 먼저 읽는다. 재생에만 있던 것은 각각 읽기로 옮긴다(방의 새 알림 표시·닫은 대화의 표시·진행 중인 GUSTA 설치·도메인 연결 단계). 이를 위해 touches에 외부 허용 목록·도메인·계약·클라이언트 api 파일을 더했다 (alt: 스트림이 짧은 꼬리를 보낸다 | 스트림을 먼저 열고 읽는다). 이유: 자리보다 앞선 이벤트를 하나도 보내지 않고, 읽기와 스트림 사이에 빠지는 것이 없다
 
 ## unlanded
 | id | tag | branch | commit | at |
