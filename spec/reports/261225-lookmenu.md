@@ -10,6 +10,7 @@ gusta-kind: report
 - task T366: completed · claude[default]/opus@high (3078641c9c26)
 - task T364: completed · claude[default]/opus@xhigh (abb1772f2a08)
 - task T365: completed · claude[default]/opus@xhigh (aea386913e4e)
+- task T367: completed · claude[default]/opus@high (7942bac685a1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -288,6 +289,7 @@ gusta-kind: report
 - 261225 decided HYPER-46 T347: T347: 방에서 GUSTA를 설치·업데이트할 때의 세부를 정했다. (1) push가 켜져 있어도 폴더의 브랜치와 원격이 다른 커밋에서도 다르면 GUSTA 커밋을 로컬에만 두고 다음 반영 때 함께 올린다(대안: 다른 커밋까지 push, 또는 거절해 방을 계속 멈춤). 이유: GUSTA 파일만 공개한다는 규칙을 지키고, 원격보다 뒤처진 방이 풀리지 않는 일을 막는다. (2) push가 실패하면 로컬 커밋과 파일을 되돌리고 방을 멈춘 채로 둔다(대안: 커밋은 남기고 알림만). (3) 설치만 되고 커밋된 적 없는 GUSTA 파일은 설치된 내용 그대로면 소유자의 변경으로 보지 않고 함께 커밋한다(대안: 커밋하지 않은 변경으로 보고 거절). 이유: 서버가 프로젝트를 추가할 때 커밋 없이 설치하므로 거절하면 다음 서버 업데이트 뒤 방에서 풀 방법이 없다
 - 261225 decided T348: T348: 보류된 방에서 입력 상자를 카드로 바꾸면 진행 중인 턴의 중지 버튼도 사라진다. 어떻게 할까? 선택: 턴이 도는 동안에만 카드 아래에 중지 버튼을 따로 둔다. 대안: 입력 상자를 턴이 끝날 때까지 남긴다. 이유: HYPER-46은 입력 상자 자리에 카드를 두고, 작업을 멈추는 길은 남아야 한다
 - 261225 decided T363: 예전 형식 파일의 물려받은 값은 누가 골랐는지 기록이 없는데 어떻게 읽나 → 지금처럼 프로젝트 폴더에서 온 값으로 읽고 한계에 적는다 (대안: 그 대화가 고른 값으로 본다). 이유: 새 세션은 프로젝트 폴더에 저장된 설정으로 시작한다(HYPER-44)
+- 261225 decided T367: T367: 턴이 도는 중에 다른 기기가 방을 열어 프로젝트 상태를 읽기 시작하면, 그 턴에 보낸 메시지가 읽기를 기다릴지. 결정: 기다리지 않는다(마지막으로 확인한 상태가 정상일 때). 대안: T360처럼 기다린다. 이유: HYPER-46 r27은 도는 턴에 보낸 메시지를 폴더 확인으로 막지 않는다고 정했고, 새 턴을 시작하는 메시지는 이제 매번 새로 검사한다. T360의 테스트 하나를 이에 맞게 고쳤다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -328,6 +330,7 @@ gusta-kind: report
 - review T366 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T364 (unit 3): approved by codex/gpt-6.2-sol@xhigh
 - review T365 (unit 4): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T367
+- review T367 (unit 5): approved by codex/gpt-6.1-terra@ultra
 
 ## next
 - loop stopped: scope-blocked
