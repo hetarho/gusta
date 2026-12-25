@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-runperm
-> mode:autopilot | host:srv2304254 | from:2026-12-25T11:16:52.338Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T11:16:52.338Z | to:2026-12-25T11:54:31.094Z | push:-
 
 ## done
 - planning T397 T398: completed · claude[default]/opus@high (0f8bcb6a514c)
@@ -343,10 +343,10 @@ gusta-kind: report
 ## checks
 - review T397 (unit 2): approved by codex/gpt-6-luna@max, 1 findings
 - review T398 (unit 3): not-run by codex/gpt-6.1-terra@max (signal)
-- time: 35m — planning 3m/1, implementation 23m/2 (model 23m, task checks 0m), gate 0m, CI 0m, host 9m; slowest T398 22m; input 3.2M tokens, cache read 91%
 - task checks: 2 runs, 0m
+- time: 0m — gate 0m, CI 0m, host 0m
 
 ## next
-- loop stopped: signal
+- loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-runperm-75e4b877 at 43eded914071ede8597d25cf6d0974235b8d0cb2
+- session branch on origin: gusta-session-start-runperm-75e4b877 at 632e8072fe734255ed6ce5912ae4cffba52a6a17
