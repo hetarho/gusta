@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261224-lookmenu
-> mode:autopilot | host:srv2304254 | from:2026-12-24T22:39:32.995Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-24T22:39:32.995Z | to:2026-12-25T01:57:33.223Z | push:-
 
 ## done
 - task T338: completed · claude[default]/sonnet@high (83e8be242e20)
@@ -373,6 +373,11 @@ gusta-kind: report
 - phase gate 7 3942036f: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-78ce4801-953f-43c9-97d6-e8bb085655d2.log)
 - review T362 (unit 24): approved by codex/gpt-6.1-terra@ultra
 - review T349 (unit 25): approved by claude[default]/haiku@max, 4 findings
+- phase gate 8 2bfa46a0: cancelled (-)
+- time: 3h18m — implementation 2h33m/25 (model 2h26m, task checks 7m), gate 0m, CI 0m, host 45m, phase gates 55m/8 (beside units); slowest T360 17m; input 47.0M tokens, cache read 94%
+- task checks: 35 runs, 7m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-lookmenu-5f74bff1 at 5298b182e2fa11ef81040ce1271e31148941653a
