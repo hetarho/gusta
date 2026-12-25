@@ -56,6 +56,7 @@ gusta-registered: true
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
 | T445 | The owner's messages leave room at the left and the answers leave room at the right | HYPER | T444 | todo |
 | T446 | A new conversation is one press away in every view, and Live wears the same system | HYPER | T445 | todo |
+| T448 | Fix review findings of T444 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -69,6 +70,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T448
 - gusta-implement-task T421
 - gusta-implement-task T419
 - gusta-implement-task T415
