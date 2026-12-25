@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION progress-dashboard
-> st:open@261225 | stage:2 | A room's Progress view becomes a dashboard where the owner sees what to do next and picks it
+> st:converted@261225 | stage:2 | A room's Progress view becomes a dashboard where the owner sees what to do next and picks it
 
 ## vision
 The owner: "The Progress side is too hard to read: what must be done and what is left. It has to become a dashboard where I can pick whether there are tasks that can newly start, whether there are decisions, and so on."
@@ -31,7 +31,7 @@ Core value: the owner opens Progress and sees in one screen what waits for a cho
 - -
 
 ## domains
-- [?] HYPER: HYPER-42 (parts, their order and "nothing is changed from Progress"), HYPER-39 (a row leads to its conversation), HYPER-32 (what an external session reads)
+- [o] HYPER: HYPER-42 (the four counts, one part at a time, chips for kinds, tasks that can start and blocked ones, a pick that opens a conversation with the request prepared) →HYPER
 
 ## open
 - -

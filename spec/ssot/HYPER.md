@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r34 | One always-on server commands every project and administers itself from the owner's phone.
+> r35 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -404,20 +404,33 @@ gusta-first: [1, 2, 5]
   - A report is looked up in the workspace of its conversation first, then in the project's folder.
   - The server deletes no workspace. ← it can hold work that was not landed
   - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=HYPER-35.
-- HYPER-42 [o] A room's Progress view shows the project's work in progress at any time and holds its reports.
+- HYPER-42 [o] A room's Progress view is a dashboard: it shows what waits for the owner's choice, what can start, what runs and what is finished, and the owner picks from it.
   - It is read from the project's files and its coordination record, as the second user →=ARCH-18. Reading it calls no model →~HYPER-4, starts no session and changes nothing.
-  - Its parts stand in this order, each with its count, and an empty part says so in words:
-    - Waiting for the owner: open questions, rights requests →=HYPER-18 and parked entries.
-    - Running now: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life.
-    - Tasks: working, done but not landed, and left, each with its ID and title.
-    - Landing: the final check and the landing of finished work, with what holds it when it does not move.
-    - Reports: every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once.
-  - A report's row shows its title, its time and the first lines of its result. Pressing the row opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
+  - A summary of four counts stands at the top, in this order: to choose, can start, running, finished. Pressing a count shows its part, and one part is shown at a time. ← with hundreds of rows the screen stays short and the owner sees first whose turn it is
+  - The view opens on the first of the four parts that has a row. An empty part says so in words.
+  - Chips under the summary filter the shown part by kind, each with its count:
+    | Part | First kind | Further kinds |
+    |---|---|---|
+    | To choose | holding work | decided, suggested |
+    | Can start | can start | blocked |
+    | Running | sessions | tasks at work, landing |
+    | Finished | reports | - |
+  - Holding work is what stops something until the owner chooses: open questions, rights requests →=HYPER-18, parked entries, inbox entries waiting for an answer, and proposals without a choice (sketch drafts, comparison variants and Yammy candidates). The summary's count of To choose counts these only. ← decided and suggested entries are many and stop nothing
+  - A task can start when it is left, every task it depends on is landed and no session holds it. A blocked task's row names what blocks it: the tasks not landed or the parked entry.
+  - Running shows every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Tasks at work are the working ones and the ones done but not landed, each with its ID and title. Landing is the final check and the landing of finished work, with what holds it when it does not move.
+  - Finished lists every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
   - A link to a report →=HYPER-29 opens Progress with that report open.
-  - A question's row leads to its conversation →=HYPER-39. Nothing is answered, started, stopped or changed from Progress. Stop stays in the conversation →=ARCH-13.
+  - A pick leads to a conversation, and Progress itself answers, starts, stops and changes nothing. Stop stays in the conversation →=ARCH-13. ← starting work uses provider quota, and a wrong press must cost nothing
+    - A question or a rights request: its conversation →=HYPER-39.
+    - A task that can start: a new conversation →=HYPER-27 with a request that names the task in the input box. One further button prepares one request that names every task that can start.
+    - A proposal without a choice: a new conversation with a request to show it and choose.
+    - A parked entry or one waiting for an answer: the entry's text in the input box, as from the inbox →=HYPER-45.
+    - A decided or suggested entry: the inbox at that kind, where it is settled →=HYPER-45.
+    - Nothing is sent until the owner sends it. The owner may change the prepared text first.
+  - A held room →=HYPER-46 shows the view and offers no pick that starts work.
   - While the view is open it is read again when the room's state changes and at least once a minute. It shows when it was read. A failed read keeps what was shown and says why →=HYPER-13.
   - Progress is of one room. No view gathers the progress of every project.
-  - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32.
+  - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32. Its picks do what that session may do in the room, and none opens the inbox.
 - HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
   - The sheet lists project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
@@ -500,7 +513,7 @@ gusta-first: [1, 2, 5]
 - orchestrator choice: owner(line under the title) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
 - entering a conversation: owner(opens | reloads) → newest turns(read fails | no answer ⇒ tried again, says it may be behind) → scrolls back ⇒ earlier turns join above
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
-- progress: owner(room → Progress) → waiting for the owner | running now | tasks | landing | reports → row(question ⇒ its conversation | report ⇒ whole report)
+- progress: owner(room → Progress) → count(to choose | can start | running | finished) → chip(kind) → row(question ⇒ its conversation | task or proposal ⇒ new conversation with the request prepared | inbox entry ⇒ input box or inbox | report ⇒ whole report) → owner(sends)
 - room menu: owner(menu button) → sheet(project settings | inbox | Yammy | new conversation | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
@@ -523,6 +536,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r35 261225 HYPER-42✎ Five parts down one page in the order of their sources, nothing picked from Progress → four counts that switch one part at a time with chips for kinds, tasks split into can start and blocked, and a pick that opens a conversation with the request prepared.
 - r34 261225 HYPER-20✎ A message sent while the server restarts for a move unstated → waits until the start check is over and is delivered behind the ones that waited.
 - r33 261225 HYPER-38✎ The line under the title: status, tool, model → tool, model, status, shortened from its end. The lobby's version moves to the last place too.
 - r32 261225 HYPER-15✎ HYPER-36✎ HYPER-37✎ The site's gallery staging not used, surfaces without gradients or texture → a night gallery: wall tile, light in the lobby and every room, image frames, brass plate, tickets, one gilt rail. Contrast against the surface → against the lightest and darkest spot under the text.

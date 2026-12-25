@@ -22,14 +22,13 @@ gusta-registered: true
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
-| progress-dashboard | open@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 33 | 33 | - | 0 |
-| HYPER | 34 | 34 | - | 0 |
+| HYPER | 35 | 35 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -44,6 +43,9 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T405 | Progress read tells what can start, what blocks and what waits for a choice | HYPER ARCH | - | todo |
+| T406 | Progress shows four counts, one part at a time and chips for kinds | HYPER ARCH | T405 | todo |
+| T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -57,4 +59,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- no runnable task: plan next with gusta-sketch
+- gusta-implement-task T405
