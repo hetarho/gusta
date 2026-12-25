@@ -22,7 +22,7 @@ import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
 import { activeLimits, limitsRuntime, limitTimes, readLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
-import { readSettings } from './settings.mjs'
+import { readSettings, vibeSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
@@ -777,6 +777,8 @@ export function create(context) {
     await launcher?.ensure(provider)
     // The records and processes of a run are the project user's. Its environment holds the token and stays here.
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)
+    // So are its files. The settings for every project are the server's own.
+    const saveSettings = options => options.global ? vibeSettings(options) : users.invoke('./settings.mjs', 'vibeSettings', options)
     session.engine = await openChat({
       targetRoot: session.folder, project: root, env: roomEnv, provider, access: values['permission-mode'],
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
@@ -785,7 +787,7 @@ export function create(context) {
       modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,
-        deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
+        deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary'), saveSettings },
         limitsDirectory,
       }),
     })
