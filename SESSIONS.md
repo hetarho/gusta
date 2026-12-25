@@ -387,7 +387,6 @@ gusta-kind: sessions
 - 261224 suggest HYPER-44: T341: hyper-bind·hyper-hosts·hyper-external-host·hyper-preview-base도 서버를 밖에 열거나 접속을 끊을 수 있지만 HYPER-44의 확인 목록에 없어 확인 없이 저장된다. 추천: 이 네 키도 소유자의 확인을 받게 HYPER-44에 더한다
 - 261224 decided HYPER-44: 웹 설정에서 외부 호스트 이름과 미리보기 기준 이름은 끄기만 가능(연결을 즉시 종료), 이름 지정은 연결 화면에서. 대안: 이름도 저장하고 재시작 때 적용. 이유: 저장값과 실제 접근 상태가 어긋나지 않게
 - 261224 decided ARCH-14: 두 사용자 서버의 프로젝트 방 대화는 모든 프로젝트 설정(agents 정책 포함)을 저장하지 않고 로비로 안내. 대안: 프로젝트 사용자 파일에 계속 저장. 이유: 서버 값과 갈라지고 프로젝트 세션이 서버 설정을 바꾸면 안 됨
-- 261224 parked T341: T341: review findings remain after 2 fix rounds (P1 src/settings.mjs:330, P1 src/settings.mjs:529); decide how to proceed
 - 261225 suggest HYPER-27: T342: HYPER-27 still says the new-conversation button stands at the right end of the room header, while HYPER-43 moves it into the room menu. T342 follows HYPER-43. Suggested: update the HYPER-27 sub-item with gusta-update-ssot.
 - 261225 decided HYPER-44: T343: 로비 Settings의 agents·Yammy 범위 행은 어디서 시트를 열까? → 로비 대화로 옮겨 그 위에 연다. 다시 실행할 요청은 없다 (대안: 설정 화면 위에 연다). 이유: ARCH-9의 시트는 Chat 시트이고, 바꾼 정책을 조정자에게 보내는 메시지와 해석 답이 그 대화에 보인다
 - 261225 decided T345: T345 touches에 없는 파일을 고쳐야 하나? → hyper/src/App.tsx(메뉴에 inbox 동작·입력창 연결)와 menu.spec.tsx(미구현 안내 검사 교체)를 touches에 추가 (alt: store를 우회 연결해 touches 유지). 이유: 완료기준에 필요하고 단일 세션이라 겹치는 작업이 없다
@@ -415,6 +414,7 @@ gusta-kind: sessions
 | T367 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 8d7b00b076fc | 2026-12-25T04:09Z |
 
 ## log
+- 261225 T341 findings fixed by T363 T364 T366, independent review approved; owner chose fix then land
 - 261225 T367 done
 - 261225 T365 done
 - 261225 T364 done
@@ -434,4 +434,3 @@ gusta-kind: sessions
 - 261225 T359 done
 - 261225 T358 done
 - 261225 T345 done
-- 261225 T357 done
