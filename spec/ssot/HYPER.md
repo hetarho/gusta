@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r26 | One always-on server commands every project and administers itself from the owner's phone.
+> r27 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -436,6 +436,8 @@ gusta-first: [1, 2, 5]
   - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
   - A room that is not held still takes a message only when the folder of its conversation →=HYPER-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
   - A workspace that lacks it first moves on to the latest commit of the land branch, when all its own work has landed and no run works in it. Otherwise it stays unchanged, and the message is refused with what to commit or merge. An external session reads only that the folder is not ready →=HYPER-32.
+  - Both checks, of the project and of the conversation's folder, are made anew each time a turn or an approved proposal is about to begin, also in a session that passed them before. A message into a turn that works is not held up by the folder. ← a turn can switch the branch or the files of its folder
+  - A message that waited for the end of a turn is checked then, before the next turn begins with it. When refused it starts nothing and stays in the conversation with the reason.
   - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, and the card shows that it runs and then what changed. On success the input box returns.
   - It changes only GUSTA's own files in the project, commits them alone on the branch the folder is on, and publishes them only as the project's push setting says. It deletes nothing the owner wrote.
   - When one of those files has an uncommitted change, nothing is touched and the card says which file. A failure leaves the room held, shows the reason and keeps the button.
@@ -489,6 +491,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r27 261225 HYPER-46✎ The conversation's folder checked once per session → before every turn and approved proposal. A waiting message began the next turn unchecked → checked first, and kept with the reason when refused.
 - r26 261225 HYPER-46✎ GUSTA checked in the project's folder only → in the folder of the conversation too, where a landed workspace follows the land branch and another one refuses the message.
 - r25 261224 HYPER-44✎ A new workspace took only committed settings → the saved ones. Values for every project read from the second user's own file → from the server. The external host name and the preview base as fields → turned off only. A yes for the coordination record: unstated → needed.
 - r24 261224 HYPER-15✎ Entry pages in the chosen theme → the pairing page in the chosen theme before pairing too, the external page in walnut whenever no session is active.
