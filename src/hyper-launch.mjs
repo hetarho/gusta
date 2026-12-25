@@ -65,6 +65,8 @@ export function projectLauncher({ users, env, shared }) {
       const { code, stderr } = await installing.get(tool)
       if (code !== 0 || !await present()) throw new SkillPackageError(`${tool} could not be installed for project sessions: ${stderr?.trim().slice(-500) || `exit code ${code}`}`)
     },
+    // The preference context of `root` (src/taste.mjs), whose private files the server may not open.
+    preferences: (root, options) => users.invoke('./taste.mjs', 'preferencePrompt', root, options),
     // The command that runs `tool` in `cwd`. `values` are the variables of this turn. The caller spawns it with
     // pipes, calls `stop` to end the tool and `release` when it has ended.
     async prepare({ tool, account = DEFAULT_ACCOUNT, args, cwd, values }) {

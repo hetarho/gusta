@@ -104,6 +104,48 @@ test('under a launcher every CLI path is the copy the project user reads, not th
   assert.deepEqual(paths(role.args[role.args.indexOf('--allowedTools') + 1]), [`node "${cli}"`])
 })
 
+// ARCH-18: the server may not open the files of a project's runtime folder.
+const unreadable = { skip: process.platform === 'win32' || process.getuid?.() === 0 }
+async function launched(t, preferences, options = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  git(root, 'init', '-q')
+  await mkdir(path.join(root, '.git/gusta/v1'), { recursive: true })
+  await writeFile(path.join(root, '.git/gusta/v1/CHOICES.md'), 'private\n', { mode: 0o000 })
+  await mkdir(path.join(root, '.claude/skills/gusta-yammy'), { recursive: true })
+  await writeFile(path.join(root, '.claude/skills/gusta-yammy/SKILL.md'), '---\nname: gusta-yammy\ndescription: test\n---\n')
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  delete env.GUSTA_HYPER
+  const asked = []
+  const launcher = { cli: '/copy/gusta.mjs',
+    prepare: async ({ tool, args }) => ({ command: tool, args, env, release() {} }),
+    preferences: async (...given) => { asked.push(given); return preferences() } }
+  const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env, launcher, ...options })
+  return { root, asked, coordinator, calls, signal: new AbortController().signal }
+}
+
+test('under a launcher the project user reads the preferences of a conversation and of a Yammy turn', unreadable, async t => {
+  for (const [send, options] of [[c => c.coordinator.ask('one', undefined, c.signal), { interactive: true }],
+    [c => c.coordinator.askYammy('/gusta-yammy', c.signal), { planning: true }]]) {
+    const run = await launched(t, () => 'GUSTA context from the project user\n')
+    await send(run)
+    assert.ok((await run.calls())[0].prompt.startsWith('GUSTA context from the project user\n'))
+    assert.deepEqual(run.asked, [[run.root, options]])
+  }
+})
+
+test('a turn runs without preferences that cannot be read, and the owner gets one line without a path', unreadable, async t => {
+  const warned = t.mock.method(process, 'emitWarning', () => {})
+  for (const [language, line] of [['en', 'Your preferences could not be read. This answer goes on without them.'], ['ko', '취향 정보를 읽지 못했습니다. 이번 답변은 취향 정보 없이 진행합니다.']]) {
+    const lines = []
+    const run = await launched(t, async () => { throw new Error("EACCES: permission denied, open '/secret/CHOICES.md'") }, { language, notify: text => lines.push(text) })
+    await run.coordinator.ask('one', undefined, run.signal)
+    assert.doesNotMatch((await run.calls())[0].prompt, /GUSTA context|EACCES/)
+    assert.deepEqual(lines, [line])
+  }
+  assert.ok(warned.mock.calls.some(call => /EACCES/.test(call.arguments[0])))
+})
+
 test('a labeled agy account takes every chat turn under its own profile', async t => {
   const config = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-config-'))
   const previous = process.env.XDG_CONFIG_HOME

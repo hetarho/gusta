@@ -71,6 +71,13 @@ test('a session starts as the project user, and its environment travels in a pri
   assert.deepEqual(readdirSync(folder), [])
 })
 
+test('the preferences of a project are read by the project user', linux, async t => {
+  const { users, launcher } = machine(t), asked = []
+  users.invoke = async (...args) => { asked.push(args); return 'context' }
+  assert.equal(await launcher.preferences('/srv/gusta/app', { planning: true }), 'context')
+  assert.deepEqual(asked, [['./taste.mjs', 'preferencePrompt', '/srv/gusta/app', { planning: true }]])
+})
+
 test('the project user gets its own copy of a tool once, and a failed installation says why', linux, async t => {
   const { commands, users, launcher } = machine(t)
   let present = false, installs = { code: 0 }

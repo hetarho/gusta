@@ -507,6 +507,7 @@ What the code adds to this design (`src/hyper-launch.mjs`, `projectAccess` in `s
 - **Stop before the start.** Stop removes the environment file first, so a unit that has not started yet cannot start, and repeats `systemctl stop` until it succeeds or the client ends (5 s).
 - **One function as the project user.** `projectAccess().invoke` runs an exported function of this package in a Node.js process of the project user: the skill installation, a report the server may not open, a run's state, stop and summary, a branch's state and the removal of a preview worktree. Its arguments are visible to other users, so none is a secret.
 - **Images.** Files a tool opens (codex) are given to the project user as the progress folder is.
+- **Preferences.** A room's conversation gets its preference context through `projectLauncher().preferences`: the recent choices are private to the project user, whose global TASTE.md is the one read.
 - **Usage limits.** The server cannot write in a project, so a room records them beside the lobby's.
 - **No launcher, no session.** `cliCoordinator` refuses to start a session with a project token as the service user when it got no launcher.
 
