@@ -34,11 +34,10 @@ export function PublishCard({ lang, request, press, online, external, live, answ
   lang: Language; request: PublishRequest; press?: PublishPress; online: boolean; external: boolean; live?: LiveState; answer?: AnswerPublish; className?: string;
 }) {
   const { id, commit, subject, ahead, commands, reason } = request;
-  const state = request.state === 'waiting' && press?.answer === 'publish' && (press.state === 'sent' || press.state === 'taken')
-    ? 'publishing' : request.state;
+  const pending = press?.state === 'sent' || press?.state === 'taken';
+  const state = request.state === 'waiting' && press?.answer === 'publish' && pending ? 'publishing' : request.state;
   const step = request.state === 'publishing' && live?.state === 'publishing' ? live.step : null;
-  const open = press !== undefined && press.state !== 'refused';
-  const disabled = !online || open;
+  const disabled = !online || pending || press?.state === 'unsure';
 
   return (
     <section className={`chat-card publish-card animate-[notice-in_0.15s_ease-out] ${className}`}
@@ -59,9 +58,10 @@ export function PublishCard({ lang, request, press, online, external, live, answ
       </> : !answer ? <p role="status">{t(lang, 'rightsTrustedDevice')}</p> : <>
         {press?.state === 'refused' && <p className="error approval-preview" role="alert">{press.reason || t(lang, 'actionFailed')}</p>}
         {press?.state === 'unsure' && <p role="status">{t(lang, 'publishUnsure')}</p>}
+        {press?.state === 'unheard' && <p role="status">{t(lang, 'publishUnheard')}</p>}
         <div className="chat-actions">
           <button type="button" className="primary" disabled={disabled} onClick={() => void answer(id, 'publish')}>{t(lang, 'livePublish')}</button>
-          <PendingButton lang={lang} pending={open && press.state !== 'unsure' && press.answer === 'not-now'} type="button" disabled={disabled}
+          <PendingButton lang={lang} pending={pending && press.answer === 'not-now'} type="button" disabled={disabled}
             onClick={() => void answer(id, 'not-now')}>{t(lang, 'publishNotNow')}</PendingButton>
         </div>
       </>}

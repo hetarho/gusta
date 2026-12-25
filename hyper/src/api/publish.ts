@@ -21,8 +21,9 @@ export type PublishRequest = {
   reason: string;
 };
 /** A press on a card. `taken`: the server took it. `unsure`: no answer came, so only a read of the requests tells what became
- * of it. `refused`: nothing was done, with the server's reason or ''. */
-export type PublishPress = { key: symbol; answer: PublishAnswer } & ({ state: 'sent' | 'taken' | 'unsure' } | { state: 'refused'; reason: string });
+ * of it. `unheard`: such a read told that the request still waits. The press can still reach the server, so it is no refusal, but
+ * another one is safe: the server takes one answer to a request. `refused`: nothing was done, with the server's reason or ''. */
+export type PublishPress = { key: symbol; answer: PublishAnswer } & ({ state: 'sent' | 'taken' | 'unsure' | 'unheard' } | { state: 'refused'; reason: string });
 /** By request id. */
 export type PublishPresses = Record<string, PublishPress>;
 /** What this page knows of the requests of one room, oldest first. `failed`: the last read. */
@@ -49,15 +50,15 @@ export function readPublishes(data: unknown): PublishRequest[] | undefined {
   return Array.isArray(requests) ? requests.flatMap((item) => readRequest(item) ?? []) : undefined;
 }
 
-/** The presses that `requests` leaves open. Only a press that was `taken` or `unsure` when the read began (`before`) is settled
- * by a request that still waits: the server can get a sent one after it told that. */
+/** The presses that `requests` leaves open. A request that still waits refuses none of them: the server can get a press after it
+ * told that. It counts only for a press that was `taken` or `unsure` when the read began (`before`). */
 export function settlePresses(presses: PublishPresses, before: PublishPresses, requests: PublishRequest[]): PublishPresses {
   const waiting = new Set(requests.filter(({ state }) => state === 'waiting').map(({ id }) => id));
   return Object.fromEntries(Object.entries(presses).flatMap(([id, press]) => {
     if (!waiting.has(id)) return [];
     if (press !== before[id]) return [[id, press]];
     if (press.state === 'taken') return [];
-    return [[id, press.state === 'unsure' ? { ...press, state: 'refused', reason: '' } : press]];
+    return [[id, press.state === 'unsure' ? { ...press, state: 'unheard' } : press]];
   }));
 }
 

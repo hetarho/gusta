@@ -386,6 +386,7 @@ it('says why a press was refused and gives the buttons back', async () => {
 const cardAlert = () => cards()[0]!.querySelector('[role="alert"]')?.textContent;
 const locked = () => [...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled);
 const UNSURE = 'No answer came, so it is not known yet whether this was done. The card shows it once the server tells.';
+const UNHEARD = 'No answer came, and the request still waits on the server. Your press can still arrive there. You can press again: only the first answer to arrive counts.';
 /** Holds the next read of the requests. */
 function holdRead() {
   let settle!: { resolve: (value: unknown) => void; reject: (error: unknown) => void };
@@ -411,7 +412,8 @@ it('lets the server decide after a connection was lost during a press', async ()
   // Being online again tells nothing of the press.
   expect([status(), locked()]).toEqual([UNSURE, [true, true]]);
   await read.resolve(asked);
-  expect([cardAlert(), locked()]).toEqual(['Could not do that. Try again.', [false, false]]);
+  // The press can still arrive there, so it is not told as failed.
+  expect([status(), cardAlert(), locked()]).toEqual([UNHEARD, undefined, [false, false]]);
 });
 
 it('shows the publishing that began although the answer to the press was lost', async () => {
@@ -447,7 +449,40 @@ it.each([
   await app!.click('Chat');
   expect([status(), locked()]).toEqual([UNSURE, [true, true]]);
   await change(asked);
-  expect([cardAlert(), locked()]).toEqual(['Could not do that. Try again.', [false, false]]);
+  expect([status(), cardAlert(), locked()]).toEqual([UNHEARD, undefined, [false, false]]);
+});
+
+it('shows a publishing that begins when the press arrives after the read that followed the loss', async () => {
+  const change = await openRequests([asked], { [LIVE]: publishing });
+  const answer = holdPost();
+  await pressCard('Publish');
+  await app!.connect('lost');
+  await app!.connect('online');
+  expect([status(), cardAlert(), locked()]).toEqual([UNHEARD, undefined, [false, false]]);
+  // Neither another read that comes before it nor the lost answer refuses the press.
+  await change(asked);
+  await answer.reject(new TypeError('Failed to fetch'));
+  expect([status(), cardAlert(), locked()]).toEqual([UNHEARD, undefined, [false, false]]);
+  await change({ ...asked, state: 'publishing' });
+  expect([status(), cardAlert(), cardButtons()]).toEqual(['Publishing · building', undefined, []]);
+});
+
+it('takes another press while the first can still arrive', async () => {
+  const change = await openRequests([asked]);
+  const first = holdPost();
+  await pressCard('Publish');
+  await app!.connect('lost');
+  await app!.connect('online');
+  const second = holdPost();
+  await pressCard('Not now');
+  expect(app!.post.mock.calls.map(([, body]) => body)).toEqual([{ answer: 'publish' }, { answer: 'not-now' }]);
+  // The first came too late, which says nothing of the second.
+  await first.reject(new HttpError(409, { error: 'The request does not wait for an answer any more.' }));
+  expect([cardAlert(), locked()]).toEqual([undefined, [true, true]]);
+  await change({ ...asked, state: 'not-now' });
+  await second.resolve({});
+  await app!.frame({ type: 'notice', text: endLine('p1', 'not now') });
+  expect([status(), cardButtons()]).toEqual(['Declined. Nothing was published.', []]);
 });
 
 it('does not take a read from before the loss as the outcome of a press', async () => {
