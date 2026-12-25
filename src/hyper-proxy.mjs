@@ -1,12 +1,13 @@
 // The public reverse proxy in front of the preview and external listeners: install, configure, wait for a
 // certificate, remove. docs/design-notes.md ("Wildcard preview proxy exploration") records the choices.
-// It serves one or two sites: `preview: { base, port, tokenFile }`, a wildcard, and `external: { host, port, tokenFile }`,
-// one exact name. Every call names all sites that are to be served (src/hyper-sites.mjs reads the connected ones).
+// It serves `preview: { base, port, tokenFile }`, a wildcard, `external: { host, port, tokenFile }`, one exact name, and
+// `products: [{ host, port, tokenFile }]`, one exact name each with the preview's token file and listener.
+// Every call names all sites that are to be served (src/hyper-sites.mjs reads the connected ones).
 // A token file is an env file the caller writes, one line `<the site's token variable>=<token>`. Only the proxy reads it.
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { BlockList, isIP } from 'node:net'
 import { tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
@@ -27,6 +28,8 @@ const UNIT = `${NAME}.service`
 const UNIT_FILE = `/etc/systemd/system/${UNIT}`
 const CONFIG_DIR = `/etc/${NAME}`
 const CONFIG = `${CONFIG_DIR}/Caddyfile`
+// The proxy's certificate store, one folder per issuer with one per name in it.
+const CERTIFICATES = `/var/lib/${NAME}/caddy/certificates`
 const BINARY_DIR = `/usr/local/lib/${NAME}`
 const BINARY = `${BINARY_DIR}/caddy`
 // A binary the owner supplies stays apart from the downloaded one, so `remove` never deletes it.
@@ -56,7 +59,7 @@ function context(deps = {}) {
     const result = await run('sudo', ['-n', ...args])
     if (result.code !== 0) throw new Refusal(t(`This step failed: ${args.join(' ')}`, `이 단계가 실패했습니다: ${args.join(' ')}`))
   }
-  return { run, t, admin, fs: deps.fs ?? { access, mkdtemp, readFile, rm, writeFile } }
+  return { run, t, admin, fs: deps.fs ?? { access, mkdtemp, readdir, readFile, rm, writeFile } }
 }
 
 async function answered(work) {
@@ -185,18 +188,23 @@ export function listenAddresses({ interfaces, excluded }) {
   return [...new Set(['127.0.0.1', ...own])]
 }
 
+// A product trusts this header (src/hyper-preview-server.mjs), so what the visitor sent in it is replaced.
+const VISITOR_ADDRESS = ` {
+        header_up X-Forwarded-For {remote_host}
+    }`
+
 // No admin endpoint: any local user, the project user included, could load a configuration through it.
 // No redirect listener: the proxy's only entry is port 443.
 const configText = (sites, bind) => `{
     admin off
     auto_https disable_redirects${bind.length ? `\n    default_bind ${bind.map(address => isIP(address) === 6 ? `[${address}]` : address).join(' ')}` : ''}
 }
-${sites.map(({ address, variable, port }) => `
+${sites.map(({ address, variable, port, product }) => `
 ${address} {
     tls {
         dns cloudflare {env.${variable}}
     }
-    reverse_proxy 127.0.0.1:${port}
+    reverse_proxy 127.0.0.1:${port}${product ? VISITOR_ADDRESS : ''}
 }
 `).join('')}`
 
@@ -215,7 +223,8 @@ async function writtenText(fs) {
 const tokenCheck = ({ variable, tokenFile }) => ['-Eqsx', `${variable}=([A-Za-z0-9_-]{35,50}|cf(ut|at)_[A-Za-z0-9_-]{32,256})`, tokenFile]
 
 const quote = value => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('$', '$$$$')}"`
-const unitText = ({ binary, sites, user }) => `[Unit]
+// `tokens` is one site for each token file.
+const unitText = ({ binary, tokens, user }) => `[Unit]
 Description=GUSTA preview proxy
 Wants=network-online.target
 After=network-online.target
@@ -223,8 +232,8 @@ After=network-online.target
 [Service]
 Type=notify
 User=${user}
-${sites.map(site => `ExecStartPre=grep ${tokenCheck(site).map(quote).join(' ')}`).join('\n')}
-ExecStart=${binary} run ${sites.map(({ tokenFile }) => `--envfile ${quote(tokenFile)}`).join(' ')} --config ${CONFIG} --adapter caddyfile
+${tokens.map(site => `ExecStartPre=grep ${tokenCheck(site).map(quote).join(' ')}`).join('\n')}
+ExecStart=${binary} run ${tokens.map(({ tokenFile }) => `--envfile ${quote(tokenFile)}`).join(' ')} --config ${CONFIG} --adapter caddyfile
 StateDirectory=${NAME}
 StateDirectoryMode=0700
 Environment=XDG_DATA_HOME=/var/lib/${NAME} XDG_CONFIG_HOME=/var/lib/${NAME}
@@ -243,16 +252,21 @@ WantedBy=multi-user.target
 const hostName = base => String(base).toLowerCase().replace(/\.$/, '')
 const isHostName = name => name.length <= 251 && name.includes('.') && name.split('.').every(label => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
 
-// The sites in the order they are written.
-const siteList = ({ preview, external }) => [
+// The sites in the order they are written. That of the products does not depend on the caller's, so a refresh finds
+// the text unchanged.
+const siteList = ({ preview, external, products = [] }) => [
   ...(preview ? [{ name: hostName(preview.base), address: `*.${hostName(preview.base)}`, variable: TOKEN_VARIABLE, port: preview.port, tokenFile: preview.tokenFile }] : []),
   ...(external ? [{ name: hostName(external.host), address: hostName(external.host), variable: EXTERNAL_TOKEN_VARIABLE, port: external.port, tokenFile: external.tokenFile }] : []),
+  ...products.map(({ host, port, tokenFile }) => ({ name: hostName(host), address: hostName(host), variable: TOKEN_VARIABLE, port, tokenFile, product: true }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
 ]
 
-// `input` is the sites and `bind`, which comes from listenAddresses.
+// The one way to apply a change of the sites. `input` is the sites and `bind`, which comes from listenAddresses.
+// A configuration the proxy refuses is replaced by the one before it, so the sites that answered go on, and the
+// answer is the failure with its reason.
 export function configure(input, deps = {}) {
   const ctx = context(deps)
-  return answered(() => install(input, ctx, deps))
+  return answered(async () => install(input, ctx, deps, await writtenText(ctx.fs) ?? undefined))
 }
 
 // The written configuration again with the addresses worked out now. `bind` is a function, so a server
@@ -273,9 +287,9 @@ export function refresh({ bind, ...sites }, deps = {}) {
 }
 
 // `previous` is the text to go back to when the proxy does not start with the new one.
-async function install({ preview, external, bind = [] }, ctx, deps, previous) {
+async function install({ bind = [], ...named }, ctx, deps, previous) {
   const { run, t, admin } = ctx
-  const sites = siteList({ preview, external })
+  const sites = siteList(named)
   if (!sites.length) throw new Refusal(t('The proxy has no site to serve.', '프록시가 제공할 사이트가 없습니다.'))
   for (const { name, port, tokenFile } of sites) {
     if (!isHostName(name)) throw new Refusal(t('The name to serve is not a host name.', '제공할 이름이 호스트 이름이 아닙니다.'))
@@ -285,7 +299,8 @@ async function install({ preview, external, bind = [] }, ctx, deps, previous) {
   if (!bind.every(address => isIP(address))) throw new Refusal(t('A listening address is not an IP address.', '수신 주소가 IP 주소가 아닙니다.'))
   const binary = await findBinary(run)
   if (!binary) throw new Refusal(t('The proxy is not installed.', '프록시가 설치되어 있지 않습니다.'))
-  for (const site of sites) {
+  const tokens = sites.filter(({ tokenFile }, n) => sites.findIndex(site => site.tokenFile === tokenFile) === n)
+  for (const site of tokens) {
     if ((await run('grep', tokenCheck(site))).code !== 0) throw new Refusal(t(
       `The token file of ${site.name} does not hold a token in the form the proxy accepts.`,
       `${site.name}의 토큰 파일에 프록시가 받는 형식의 토큰이 없습니다.`,
@@ -296,7 +311,7 @@ async function install({ preview, external, bind = [] }, ctx, deps, previous) {
   try {
     // The unit first: refresh compares the configuration, so a run cut between the two is repeated at the next start.
     await place(ctx, [
-      { file: UNIT_FILE, content: unitText({ binary, sites, user: deps.user ?? userInfo().username }), mode: '0644' },
+      { file: UNIT_FILE, content: unitText({ binary, tokens, user: deps.user ?? userInfo().username }), mode: '0644' },
       configFile(configText(sites, bind)),
     ])
     await admin('systemctl', 'daemon-reload')
@@ -343,6 +358,19 @@ export async function waitCertificate({ name }, deps = {}) {
     await sleep(Math.min(PROXY.pollMs, left))
   }
   return proxyFailure(ctx, t('The certificate was not ready in time and the proxy logged no error.', '인증서가 제시간에 준비되지 않았고 프록시가 남긴 오류가 없습니다.'))
+}
+
+// Deletes the certificate of one name that is no site any more: a proxy that serves it would issue another.
+// The store belongs to the user the proxy runs as, which is the server's own.
+export function dropCertificate({ name }, deps = {}) {
+  const { t, fs } = context(deps)
+  return answered(async () => {
+    const host = hostName(name)
+    if (!isHostName(host)) throw new Refusal(t('The name to serve is not a host name.', '제공할 이름이 호스트 이름이 아닙니다.'))
+    const issuers = await fs.readdir(CERTIFICATES).catch(error => { if (error.code === 'ENOENT') return []; throw error })
+    for (const issuer of issuers) await fs.rm(path.join(CERTIFICATES, issuer, host), { recursive: true, force: true })
+    return { ok: true }
+  })
 }
 
 // The proxy's own certificate store stays: issuing again on every reconnect would meet the issuer's limits.

@@ -5,6 +5,7 @@ import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView
 import { conversationRoom, openTabs } from './places';
 import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame, Conversation } from '../chat/reduce';
+import { LIVE_VIEW } from '../api/live';
 import { HttpError, READ, type HyperEvent, type Room, type Transport } from '../api/transport';
 import { OUTBOX } from './outbox';
 
@@ -257,6 +258,81 @@ it('loads rights when a room opens and follows its events without going back', a
   connection('lost');
   connection('online');
   expect(reads()).toBe(before + 1);
+});
+
+it('reads a hosted product once it was asked for, and an older read never replaces a later one', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  const waiting: ((state: string) => void)[] = [];
+  const get = vi.fn((path: string): Promise<unknown> => path === '/api/rooms/sample/live'
+    ? new Promise((resolve) => waiting.push((state) => resolve({ hosting: true, state })))
+    : Promise.resolve(path === '/api/session' ? { paired: true } : []));
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+  });
+  let id = 0;
+  const told = (stream: string) => emit({ id: ++id, stream, kind: 'live', data: { change: 'publishing' } } as never);
+  const { live } = store.progress;
+  await store.start();
+  told('room:sample');
+  expect(waiting).toHaveLength(0);
+
+  live.load('sample');
+  told('room:other');
+  expect(waiting).toHaveLength(1);
+  told('room:sample');
+  expect(waiting).toHaveLength(2);
+  waiting[1]('publishing');
+  await settled();
+  waiting[0]('running');
+  await settled();
+  expect(live.room('sample')).toMatchObject({ shown: { state: 'publishing' }, failed: false });
+});
+
+it('marks a hosted product as old at its limit, also while a read waits for its answer', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let time = 0, answers = true;
+  const get = vi.fn((path: string): Promise<unknown> => path === '/api/rooms/sample/live'
+    ? answers ? Promise.resolve({ hosting: true, state: 'running', ahead: 2 }) : new Promise(() => {})
+    : Promise.resolve(path === '/api/session' ? { paired: true } : []));
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, _onEvent, onState) => { onState('online'); return () => {}; },
+  }, undefined, { clock: () => time });
+  const { live } = store.progress;
+  const stale = () => live.room('sample')?.stale;
+  const wait = async (ms: number) => { time += ms; await vi.advanceTimersByTimeAsync(ms); };
+  const read = async () => { live.load('sample'); await vi.advanceTimersByTimeAsync(0); };
+  await store.start();
+  await read();
+  await wait(LIVE_VIEW.refreshMs);
+  await read();
+  // The answer in between starts the limit again.
+  await wait(LIVE_VIEW.refreshMs);
+  expect(stale()).toBe(false);
+  answers = false;
+  await read();
+  await wait(LIVE_VIEW.staleMs - LIVE_VIEW.refreshMs - 1);
+  expect(stale()).toBe(false);
+  await wait(1);
+  expect(stale()).toBe(true);
+
+  answers = true;
+  await read();
+  expect(stale()).toBe(false);
+  // The page slept: its clock went on and its timers did not.
+  time += LIVE_VIEW.staleMs;
+  answers = false;
+  await read();
+  expect(stale()).toBe(true);
+
+  answers = true;
+  await read();
+  store.stop();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('keeps a DNS token neither in its state nor on the device', async () => {

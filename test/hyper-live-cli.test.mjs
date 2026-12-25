@@ -58,13 +58,61 @@ test('status says what is missing, unknown or failed', async () => {
   assert.match(unhosted.text, /^State: not set up — This server has no user for it\.\n/)
 })
 
+test('status names the request made last', async () => {
+  const { text } = await run({ ...PUBLISHED, request: { id: 'r1', commit: 'b'.repeat(40), state: 'not-now', reason: null } })
+  assert.match(text, /\nLast request: Publish request r1 \(b{12}\): not now\n$/)
+})
+
+// Runs `publish` against answers given in turn, the last one again and again. Each wait moves the clock.
+async function ask(answers, args = [], env = {}) {
+  const calls = [], out = [], codes = []
+  let time = 0
+  await liveCLI('live', ['publish', ...args], {
+    env: { [PROJECT_ENV.token]: 'secret-token', ...env }, clock: () => time, sleep: async ms => { time += ms },
+    write: text => out.push(text), exit: code => codes.push(code),
+    callProject: async (path, body) => {
+      calls.push([path, body])
+      const answer = answers.length > 1 ? answers.shift() : answers[0]
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+  })
+  return { calls, text: out.join(''), codes }
+}
+const request = { id: 'r1', commit: 'c'.repeat(40), subject: 'Add the cart', state: 'waiting', reason: null }
+
+test('publish asks for its own conversation and ends the turn with code 75 while the owner has not pressed', async () => {
+  const conversation = '0f8fad5b-d9cb-469f-a165-70867728950e'
+  const { calls, text, codes } = await ask([request], ['--build', 'npm run build', '--serve', 'npm start'], { [PROJECT_ENV.conversation]: conversation })
+  assert.deepEqual(calls[0], [route, { build: 'npm run build', serve: 'npm start', conversation }])
+  // The rest only reads that request.
+  assert.ok(calls.length > 1)
+  for (const call of calls.slice(1)) assert.deepEqual(call, [`${route}?request=r1`, undefined])
+  assert.deepEqual(codes, [75])
+  assert.match(text, /^Publish request r1 waits for the owner's press .* Nothing is published yet\..* End your turn now/)
+  assert.match((await ask([{ ...request, state: 'publishing' }])).text, /^Publish request r1 is being published\./)
+})
+
+test('publish prints an end that comes while it waits, and goes on over a server that restarts', async () => {
+  const lost = new Error('connect ECONNREFUSED')
+  const done = await ask([request, lost, { ...request, state: 'publishing' }, { ...request, state: 'published' }])
+  assert.deepEqual(done.calls[0], [route, {}])
+  assert.deepEqual([done.text, done.codes], [`Publish request r1 (${'c'.repeat(12)}): published\n`, [0]])
+  const failed = await ask([request, { ...request, state: 'failed', reason: 'The build ended.\n  exit code 1' }])
+  assert.deepEqual([failed.text, failed.codes], [`Publish request r1 (${'c'.repeat(12)}): failed — The build ended. exit code 1\n`, [1]])
+  assert.deepEqual((await ask([{ ...request, state: 'not-now' }])).codes, [1])
+  await assert.rejects(ask([Object.assign(new Error('Give both commands.'), { statusCode: 409 })]), /Give both/)
+  await assert.rejects(ask([request, Object.assign(new Error('There is no such publish request.'), { statusCode: 404 })]), /no such/)
+})
+
 test('--json prints the state as JSON', async () => {
   const { text } = await run(PUBLISHED, ['status', '--json'])
   assert.deepEqual(JSON.parse(text), PUBLISHED)
 })
 
 test('a project named in the arguments is refused, and so is any other step', async () => {
-  for (const args of [[], ['status', 'other'], ['status', '--project', 'other'], ['publish'], ['stop'], ['other']]) {
+  for (const args of [[], ['status', 'other'], ['status', '--project', 'other'], ['stop'], ['other'],
+    ['status', '--build', 'b', '--serve', 's'], ['publish', 'other'], ['publish', '--project', 'other'], ['publish', '--build', 'b'], ['publish', '--serve', 's'], ['publish', '--json']]) {
     const request = () => assert.fail('nothing is sent')
     await assert.rejects(liveCLI('live', args, { callProject: request }), /gusta hyper live status/)
   }
@@ -73,5 +121,5 @@ test('a project named in the arguments is refused, and so is any other step', as
 test('outside a project session the command refuses and says where it runs', async () => {
   const request = () => assert.fail('nothing is sent without a token')
   const call = (path, body, options) => callProject(path, body, { ...options, request })
-  await assert.rejects(liveCLI('live', ['status'], { env: {}, callProject: call }), /only in a project session/)
+  for (const step of ['status', 'publish']) await assert.rejects(liveCLI('live', [step], { env: {}, callProject: call }), /only in a project session/)
 })

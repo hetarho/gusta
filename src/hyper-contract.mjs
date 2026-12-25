@@ -82,7 +82,8 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string, options?: {external?: boolean}) => Promise<ConversationRecord>} newConversation
  * @property {(id: string, name: string, on: boolean, conversation?: string) => Promise<void>} flag something waits for the
  *   owner outside the engine
- * @property {(id: string, text: string, conversation?: string) => void} tell a notice from the server itself
+ * @property {(id: string, text: string, conversation?: string) => Promise<void>} tell a notice from the server itself. The history
+ *   keeps it, and the session of the conversation gets it with its next message. No model is called for it.
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
  * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
  *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
@@ -115,11 +116,13 @@ import { fileURLToPath } from 'node:url'
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
  * @property {string} [written] of an ended turn: the answer text written until then. Its `answer` frame has it too.
- * @property {{messages: string[], text?: string}[]} [parts] of a turn whose session read more than one message: the messages
+ * @property {{messages: string[], text?: string, told?: string[]}[]} [parts] of a turn whose session read more than one message: the messages
  *   it read together, then what it wrote after reading them, if anything (ARCH-13). The last `text` of an ended turn is
  *   the one it was still writing. `request`, `answer` and `written` stay joined. The `answer` frame of the turn has `parts` too. While the
  *   turn works, the `passed` frame with `read` has as `written` what was written since the read before it, and later
- *   `progress` frames have only the text after it.
+ *   `progress` frames have only the text after it. A saved turn of one message has them too when the server told a line while it
+ *   worked: `told` has the lines told after the messages of the part, shown between them and `text` (HYPER-48).
+ * @property {string[]} [told] the lines the server told between the turn before and this one, shown before it (HYPER-48)
  *
  * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
  *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`
@@ -130,6 +133,7 @@ import { fileURLToPath } from 'node:url'
  * @typedef {object} ConversationPage `GET …/conversations/:conversation?before=`
  * @property {ConversationRecord} conversation
  * @property {ConversationTurn[]} turns the newest page first, oldest first within it
+ * @property {string[]} [told] on the newest page: the lines the server told after the last turn that `frames` does not hold
  * @property {string | null} next the `before` of the page before this one
  * @property {number} at the journal id of this answer: take only later events after it
  * @property {HyperEvent[]} standing on the newest page: the frames from before `frames` that still hold (`ready`, `plan`,
@@ -268,6 +272,8 @@ import { fileURLToPath } from 'node:url'
  * @property {boolean} keepsEnding the published version was left stopped after too many starts
  * @property {{step: string, commit: string | null} | null} publishing while a version is published or returned to. `step` is
  *   one of CONTRACT.liveSteps.
+ * @property {'stop' | 'start' | null} changing the stop or start that runs. Until it has ended, `state` does not tell its outcome,
+ *   and after a stop that failed the product does not count as stopped.
  *
  * `POST …/live/publish`, `…/live/versions/:version` (return to a kept version), `…/live/stop` and `…/live/start` take no body
  * and answer the LiveState. Publishing answers once the build begins, and its end comes as an event. The others answer at
@@ -275,12 +281,22 @@ import { fileURLToPath } from 'node:url'
  * `GET …/live/values` answers `{names}`. `POST …/live/values` takes `{name, value}` and `DELETE …/live/values/:name` nothing,
  * and both answer `{names}` as they are then. `GET …/live/builds/:version` answers `{version, commit, ok, reason, at, output}`, and
  * `GET …/live/output` `{version, lines}` of the published version, `version` null without one. Both are masked.
+ * `GET …/live/hosts` answers the HostsState. `POST …/live/hosts` takes `{host}` and answers it once the connection begins, and
+ * `DELETE …/live/hosts/:host` answers it when the name is gone. A refusal is 409 with the reason.
  * `GET /project/live` answers a project session with the LiveState of its token's project, `hosts`, the owner's host
  * names, and `valueNames`, the names of its saved values.
  *
  * A `live` event on the project's `room:` stream tells a change, and a client reads the state again. Its data is
  * `{change, step?, commit?, version?, reason?}`, `change` one of CONTRACT.liveChanges. `publishing` comes at each step. It ends
- * with `published`, `failed` or `refused`, which changed nothing. `reason` is masked.
+ * with `published`, `failed` or `refused`, which changed nothing. `reason` is masked. `hosts` tells that the change of the
+ * name `host` ended, with the `reason` when it failed: a client reads the HostsState again.
+ *
+ * @typedef {object} HostsState the owner's host names of one product
+ * @property {string | null} zone the names must lie inside it. null: no preview domain is connected, so none can be added.
+ * @property {{host: string, state: string, reason?: string}[]} names `state` is one of CONTRACT.liveHostStates. `reason` says
+ *   why one is `unconnected`. Adding such a name again tries it again. A new name is `connecting` until it is kept.
+ * @property {{host: string, reason: string} | null} failed the last change since the server started that did not end well: a
+ *   name that was not connected, or what is left of a removed one. The next change of a name clears it.
  *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
@@ -341,7 +357,7 @@ export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupte
 // The LiveState of a server that hosts nothing.
 export const notHosting = reason => ({
   hosting: false, reason, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null,
-  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null,
+  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null, changing: null,
 })
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 // The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.

@@ -12,8 +12,9 @@ export type Message = {
 };
 /** As the server tells it: the message of an ended turn carries the text written until then. */
 export type SavedMessage = Message & { written?: string };
-/** Of a turn whose session read several messages (ARCH-13): those read together, and what it wrote after reading them. */
-export type TurnPart = { messages: string[]; text?: string };
+/** Of a turn whose session read several messages (ARCH-13): those read together, and what it wrote after reading them.
+ * `told`: the lines the server told in between, in a saved turn only. */
+export type TurnPart = { messages: string[]; text?: string; told?: string[] };
 export type Plan = {
   plan?: { steps: string[]; completed: number };
   work?: { total: number; completed: number };

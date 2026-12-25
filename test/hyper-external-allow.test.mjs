@@ -13,7 +13,7 @@ const ALLOWED = {
   events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
   roomProgress: QUIET, roomReports: QUIET,
-  report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET,
+  report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
 }
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
@@ -26,7 +26,8 @@ const REFUSED = [
   'openLobbyConversation', 'openRoomConversation', 'lobbyWaiting', 'roomWaiting', 'chooseTheme',
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting',
   'roomInbox', 'confirmInboxEntry', 'roomKit', 'changeRoomKit', 'move', 'startMove',
-  'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveBuild', 'liveOutput',
+  'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
+  'answerLiveRequest',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
@@ -137,7 +138,9 @@ const noticeData = (kind, id = 'a') => ({
 })
 const shownNotice = kind => ({ project: { id: 'a', name: 'a' }, kind, summary: 's', links: { room: '/rooms/a', previews: ['u'] }, at: 'T' })
 const event = (stream, kind, data, id = 1, conversation = undefined) => ({ id, at: 'T', stream, kind, data, ...(conversation && { conversation }) })
-const NOTICE_SHOWN = ['done', 'question', 'stopped', 'preview-failed', 'rights']
+const COMMANDS_ASKED = { build: 'npm run build', serve: 'npm start' }
+const publishRequest = (state, more) => ({ id: 'p1', project: 'a', conversation: 'c', commit: 'f'.repeat(40), subject: 'Add the cart', ahead: 2, at: 'T', state, reason: null, ...more })
+const NOTICE_SHOWN = ['done', 'question', 'stopped', 'preview-failed', 'rights', 'publish-request', 'publish-failed', 'keeps-ending']
 const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-returned']
 
 test('each allowed answer is reduced to the scope', () => {
@@ -172,6 +175,7 @@ const KINDS = {
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
   accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null,
+  publish: { stream: 'room:a', data: publishRequest('waiting', { commands: COMMANDS_ASKED }), shown: publishRequest('waiting') },
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },
   theme: { stream: 'system', data: { theme: 'ebony', root: '/secret' }, shown: { theme: 'ebony' } },
 }
@@ -205,14 +209,14 @@ test('a list and a page of a conversation carry named fields only', () => {
   const frame = (id, data, more) => ({ id, at: 'T', stream: 'room:a', kind: 'frame', data, ...more })
   const parts = [{ messages: ['q'], text: 'Half' }]
   const page = open => ({
-    conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1,
-    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
+    conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1, told: ['y'],
+    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
     standing: [frame(1, { type: 'ready', waiting: true, model: 'secret' }), frame(2, { type: 'models' })],
     frames: [frame(3, { type: 'notice', text: 'x', private: true }), frame(4, { type: 'notice', text: 'x', account: 'secret' }, { conversation: 'c' })],
   })
   const shown = open => ({
-    conversation: record('c', { open }), next: null, at: 9,
-    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
+    conversation: record('c', { open }), next: null, at: 9, told: ['y'],
+    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
     standing: [frame(1, { type: 'ready', waiting: true }, { conversation: 'c' })], frames: [frame(4, { type: 'notice', text: 'x' }, { conversation: 'c' })],
   })
   for (const open of [true, false]) assert.deepEqual(filterAnswer('roomConversation', page(open), GRANT), shown(open))
@@ -291,4 +295,22 @@ test('a replay reads the streams of the scope, whatever the request names', () =
   for (const after of [0, 1, 2]) {
     assert.deepEqual(journal.filter(({ id }) => id > after).map(entry => filterEvent(entry, GRANT)).filter(Boolean).map(({ id }) => id), [3])
   }
+})
+
+test('a publish card is read with its commit, subject, count and state, and without its commands', () => {
+  // A field that the server adds later stays on the server, a saved value among them.
+  const more = { commands: COMMANDS_ASKED, values: { KEY: 'saved value' } }
+  const states = CONTRACT.liveRequestStates
+  const answer = filterAnswer('liveRequests', { requests: [...states.map(state => publishRequest(state, more)), publishRequest('waiting', { ...more, project: 'b' })] }, GRANT)
+  assert.deepEqual(answer, { requests: states.map(state => publishRequest(state)) })
+  for (const state of states) {
+    assert.deepEqual(filterEvent(event('room:a', 'publish', publishRequest(state, more), 1, 'c'), GRANT), event('room:a', 'publish', publishRequest(state), 1, 'c'))
+  }
+  assert.equal(filterEvent(event('room:b', 'publish', publishRequest('waiting', more)), GRANT), null)
+})
+
+test('every Live route is refused for an external session, the answer of a publish card too', () => {
+  const live = Object.entries(CONTRACT.routes).filter(([name, { path }]) => name !== 'liveRequests' && /^\/api\/rooms\/:id\/live(\/|$)/.test(path))
+  assert.ok(live.some(([name]) => name === 'answerLiveRequest'))
+  for (const [name, { method, path }] of live) assert.equal(allowRoute(method, pathOf(path), READER), null, name)
 })

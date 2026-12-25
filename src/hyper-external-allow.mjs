@@ -38,6 +38,8 @@ const ROUTES = {
   rights: { ...quiet, answer: ({ requests }, grant) => ({
     requests: requests.filter(({ project, state }) => state === 'waiting' && inScope(grant, project)).map(rightsRequest),
   }) },
+  // The publish cards, ended ones too (HYPER-48). Their answer route is not named.
+  liveRequests: { ...quiet, answer: ({ requests }, grant) => ({ requests: requests.filter(({ project }) => inScope(grant, project)).map(liveRequest) }) },
 }
 
 // Client frame → the fields it may carry besides `type` and `conversation`. Another field, such as an access mode,
@@ -73,7 +75,7 @@ const SHOWN = {
   notice: ['text'],
   fatal: ['text'],
 }
-const NOTICES = new Set(['done', 'question', 'stopped', 'preview-failed', 'rights'])
+const NOTICES = new Set(['done', 'question', 'stopped', 'preview-failed', 'rights', 'publish-request', 'publish-failed', 'keeps-ending'])
 
 const ROOM = 'room:'
 const named = (table, name) => typeof name === 'string' && Object.hasOwn(table, name) ? table[name] : null
@@ -87,6 +89,8 @@ const room = value => ({
 const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'openedAt', 'lastSeenAt'])
 // Without the owner's answer, their words and the administrator's result.
 const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', 'at', 'state', 'conversation'])
+// Without the build and serve commands, which only a trusted device reads.
+const liveRequest = value => pick(value, ['id', 'project', 'conversation', 'commit', 'subject', 'ahead', 'at', 'state', 'reason'])
 const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'removed'])
 function roomProgress(value, readable = new Set()) {
   const waiting = value.waiting
@@ -121,7 +125,7 @@ function openOnly({ conversations, last, at }) {
   return { conversations: open, next: null, last: open.some(({ id }) => id === last) ? last : null, at }
 }
 // A saved turn names its tool, which is left out as in the frames.
-const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN, 'parts'])
+const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN, 'parts', 'told'])
 function conversationPage(page) {
   const { id } = page.conversation
   const frames = events => events.flatMap(event => {
@@ -130,7 +134,7 @@ function conversationPage(page) {
     return data ? [{ id: event.id, at: event.at, stream: event.stream, kind: event.kind, data, conversation: id }] : []
   })
   return {
-    conversation: conversation(page.conversation), turns: page.turns.map(turn), next: page.next, at: page.at,
+    conversation: conversation(page.conversation), turns: page.turns.map(turn), ...pick(page, ['told']), next: page.next, at: page.at,
     standing: frames(page.standing), frames: frames(page.frames),
   }
 }
@@ -211,6 +215,7 @@ function eventData({ stream, kind, data, conversation: id }, grant, openLobby) {
     if (!inScope(grant, stream.slice(ROOM.length))) return null
     if (kind === 'frame') return shownFrame(data)
     if (kind === 'conversations') return conversation(data)
+    if (kind === 'publish') return liveRequest(data)
     return kind === 'rights' ? rightsRequest(data) : null
   }
   if (stream !== 'lobby' && stream !== 'system') return null

@@ -1,3 +1,6 @@
+import type { LiveBuild, LiveHosts, LiveState } from '../api/live';
+import type { PublishRequest } from '../api/publish';
+
 /** All times are epoch milliseconds on the mock clock. Compare them with `mockNow()` / `useNow()`, not `Date.now()`. */
 export type Time = number;
 
@@ -162,6 +165,26 @@ export interface Connection {
 
 export type MockMode = 'default' | 'empty' | 'error' | 'slow';
 
+/** What one project hosts, and what Live asks about it. */
+export interface MockProduct {
+  /**
+   * `addresses` is derived from `base` and the connected host names, `lastBuild` from `failed` and `builds`.
+   * No saved value is kept, only its name.
+   */
+  live: Omit<LiveState, 'addresses' | 'lastBuild'>;
+  /** The address under the preview base. null before the first publishing. */
+  base: string | null;
+  hosts: LiveHosts['names'];
+  values: string[];
+  /** The release branch, oldest first. Its last commit is what Live publishes. */
+  log: { id: string; subject: string }[];
+  /** The build records of the kept versions, by version id. */
+  builds: Record<string, LiveBuild>;
+  /** The record of the last publishing when it failed. */
+  failed: LiveBuild | null;
+  requests: PublishRequest[];
+}
+
 export interface MockState {
   connection: Connection;
   projects: Project[];
@@ -169,4 +192,6 @@ export interface MockState {
   lobby: Lobby;
   accounts: Account[];
   usage: Usage[];
+  /** By project id. A project without an entry is not set up. */
+  live: Record<string, MockProduct | undefined>;
 }

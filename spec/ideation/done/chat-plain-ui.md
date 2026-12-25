@@ -31,15 +31,18 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 
 ## prototype
 - [o] answer-first: smoked glass at a denser size, the conversation as the screen with one thin line above and below, gold only for what can be pressed or is chosen, Chrome-like conversation tabs, one type scale, all four themes → sketch/chat-answer-first
-- [x] smoked-glass: the earlier, larger smoked glass kept as sketch/chat-plain-ui ← the owner found its elements too big and its readability ambiguous
+- [x] smoked-glass: the earlier, larger smoked glass kept as sketch/chat-plain-ui (base of the last round ab/chat-plain-ui-3; three glass densities for levels, floating status pill with the Plan ring and a bottom sheet, capsule toasts) ← the owner found its elements too big and its readability ambiguous
 - [x] compact-calm: smoked glass at messenger size with status, Plan and Yammy on one line ← the owner chose the answer first
 - [x] what-needs-me: gold only for what waits for the owner, closed questions folded ← the owner chose the answer first
 - [x] free-hand-audit: the view switch inside the header after a designer's audit ← the owner chose the answer first
-- [x] round-one: brass and paper, lamp light, tickets and labels, quiet standard, gilt hairline ← the owner said every variant looked like a plain CSS version
-- [x] paper-on-wall: tickets and labels raised to a finished system ← the owner chose smoked glass
-- [x] lit-exhibit: imagery by one model refined by another ← the owner chose smoked glass
-- [x] curator-catalogue: a printed catalogue of paper, linen and brass ← the owner dropped it after seeing its preview
-- [x] painted-canvas: the turn as a canvas painted as the Plan advances ← the owner chose smoked glass
+- [x] round-1-a: brass and paper from image pieces, status docked above the composer, plan in a bottom sheet (ab/chat-plain-ui/a) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
+- [x] round-1-b: lamp light from image pieces, status strip under the tabs, plan as its drawer (ab/chat-plain-ui/b) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
+- [x] round-1-d: quiet standard in CSS, answers without a bubble, status strip attached to the composer with a plan chip (ab/chat-plain-ui/d) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
+- [x] round-1-f: gilt hairline in CSS, status in the header, plan bar under the tabs (ab/chat-plain-ui/f) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
+- [x] paper-on-wall: tickets and labels raised to a finished system (round 1 c; ab/chat-plain-ui-2/a) ← the owner chose smoked glass
+- [x] lit-exhibit: imagery by one model refined by another (ab/chat-plain-ui-2/c) ← the owner chose smoked glass
+- [x] curator-catalogue: a printed catalogue of paper, linen and brass (ab/chat-plain-ui-2/d) ← the owner dropped it after seeing its preview
+- [x] painted-canvas: the turn as a canvas painted as the Plan advances (ab/chat-plain-ui-2/e) ← the owner chose smoked glass
 
 ## domains
 - [o] HYPER: the smoked glass look of the web client. The kept prototype reports that it changes HYPER-15 (text sizes, glass instead of frames, plates and tickets), HYPER-24 and HYPER-27 (the new-conversation button moves to the tab row), HYPER-28 and HYPER-39 (the tab line and the Yammy line stay, the Yammy button is tinted), HYPER-36 (plan and times in the status pill and its sheet), HYPER-37 (materials) and HYPER-43 (the room menu gains New conversation) →HYPER

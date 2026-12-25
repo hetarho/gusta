@@ -158,7 +158,7 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
   }
   // Dev holds no product and does not show prod's as its own (ARCH-32).
   const live = Object.entries(CONTRACT.routes).filter(([, { path }]) => path.startsWith('/api/rooms/:id/live')), before = forwarded.length
-  assert.equal(live.length, 10)
+  assert.equal(live.length, 15)
   for (const [name, route] of live) {
     const response = await call(route.method, route.path.replaceAll(/:[^/]+/g, 'one'), { headers: { cookie }, ...(route.method === 'GET' ? {} : { body: {} }) })
     const { hosting, state, reason, error } = response.json()

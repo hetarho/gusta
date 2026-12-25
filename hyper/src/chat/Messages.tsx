@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
+import type { PublishRequest } from '../api/publish';
 import type { RightsRequest } from '../api/rights';
+import { publishEnd } from '../features/live/PublishCard';
 import { toldEnds } from '../features/rights/RightsCards';
 import { formatText, type ChipActions } from './format';
 import { transcriptText, type Outgoing } from '../app/outbox';
@@ -10,7 +12,7 @@ import { t, type Language } from '../i18n/strings';
 // How a turn without an answer ended (HYPER-25).
 const endedTexts = { failed: 'turnFailed', stopped: 'turnStopped', cut: 'turnCut' } as const;
 
-export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights }: {
+export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights, publishes }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
   /** Why taking back this waiting message failed. */
   withdrawError?: (id: string) => string | undefined;
@@ -21,13 +23,17 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   outgoing?: Outgoing[];
   /** The card of a finished request takes the place of the message that tells its end. */
   rights?: { finished: RightsRequest[]; card: (request: RightsRequest) => ReactNode };
+  publishes?: { finished: PublishRequest[]; card: (request: PublishRequest) => ReactNode };
 }) {
   const { messages } = conversation;
-  const ends = rights && toldEnds(messages, rights.finished);
+  const rightsEnds = rights && toldEnds(messages, rights.finished);
+  const publishEnds = publishes && toldEnds(messages, publishes.finished, publishEnd);
   const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text }) => ({ who: 'user', text }));
   const list = messages.map(({ who, text, choices, passed, ended }, index) => {
-    const request = ends?.get(index);
-    if (request) return <Fragment key={`rights-${request.id}`}>{rights!.card(request)}</Fragment>;
+    const right = rightsEnds?.get(index);
+    if (right) return <Fragment key={`rights-${right.id}`}>{rights!.card(right)}</Fragment>;
+    const publish = publishEnds?.get(index);
+    if (publish) return <Fragment key={`publish-${publish.id}`}>{publishes!.card(publish)}</Fragment>;
     return (
       <article className={who === 'user' ? 'message owner-message' : 'message'}
         aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>

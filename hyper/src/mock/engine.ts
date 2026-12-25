@@ -1,5 +1,7 @@
-import { fallbackProjectId, initialState, MOCK_START, previewLink, routeWords, runReport, script } from './data';
-import type { Message, MockMode, MockState, Notice, ProgressStep, Question, Room, RoomStatus, TimelineEntry } from './types';
+import type { LiveHosts } from '../api/live';
+import type { PublishAnswer, PublishRequest } from '../api/publish';
+import { baseAddress, fallbackProjectId, hostZone, initialState, MOCK_START, notSetUp, previewLink, routeWords, runReport, script } from './data';
+import type { Message, MockMode, MockProduct, MockState, Notice, ProgressStep, Question, Room, RoomStatus, TimelineEntry } from './types';
 
 const DELAY = {
   send: 300,
@@ -13,9 +15,16 @@ const DELAY = {
   reconnect: 1_200,
   firstLoad: 2_500,
   previewStart: 5_000,
+  publishStep: 1_200,
+  hostConnect: 1_500,
 };
+const KEPT_VERSIONS = 5;
 const CHUNK_LENGTH = 6;
 const RUN_LENGTH = 60 * 60_000;
+
+/** The line the server tells the end of a request to publish with; the card stands in its place. */
+const liveRequestEnd = ({ id, commit, state, reason }: PublishRequest) =>
+  `Publish request ${id} (${commit.slice(0, 12)}): ${state.replace('-', ' ')}${reason ? ` — ${reason}` : ''}`;
 
 export const openQuestion = (room: Room): Question | null => {
   for (const entry of room.timeline) if (entry.type === 'question' && !entry.question.answer) return entry.question;
@@ -316,6 +325,148 @@ export function createEngine(mode: MockMode) {
     );
   }
 
+  // --- hosting (HYPER-48). A refusal is the reason, and undefined means done.
+
+  const product = (id: string): MockProduct => state.live[id] ?? notSetUp;
+  const isOnline = () => state.connection.state === 'online';
+
+  function patchProduct(id: string, change: (current: MockProduct) => Partial<MockProduct>) {
+    const current = product(id);
+    set({ live: { ...state.live, [id]: { ...current, ...change(current) } } });
+  }
+  const patchLive = (id: string, patch: Partial<MockProduct['live']>) =>
+    patchProduct(id, ({ live }) => ({ live: { ...live, ...patch } }));
+
+  const aheadOf = ({ log }: MockProduct, commit: string) => log.length - 1 - log.findIndex((item) => item.id === commit);
+
+  /** Ends a request and tells the room in one line, as the server does. */
+  function endRequest(id: string, request: PublishRequest, ended: PublishRequest['state'], reason = '') {
+    const done = { ...request, state: ended, reason };
+    patchProduct(id, ({ requests }) => ({ requests: requests.map((item) => (item.id === done.id ? done : item)) }));
+    addMessage(id, 'coordinator', liveRequestEnd(done), {});
+  }
+
+  function overtake(id: string) {
+    for (const request of product(id).requests.filter((item) => item.state === 'waiting')) {
+      endRequest(id, request, 'overtaken', 'A publishing started from Live came first.');
+    }
+  }
+
+  /** prepare -> build -> start, then `done` puts the version on the address. */
+  function runPublishing(id: string, done: () => void) {
+    patchLive(id, { state: 'publishing', step: 'prepare' });
+    const scope = `live:${id}`;
+    later(scope, DELAY.publishStep, () => {
+      patchLive(id, { step: 'build' });
+      later(scope, DELAY.publishStep, () => {
+        patchLive(id, { step: 'start' });
+        later(scope, DELAY.publishStep, done);
+      });
+    });
+  }
+
+  /** The version becomes the newest one with a new time, whether it was built now or kept, and no failure is left. */
+  function takeOver(id: string, { version, commit, subject }: { version: string; commit: string; subject: string }) {
+    const publishedAt = new Date(now()).toISOString();
+    patchProduct(id, (current) => {
+      const versions = [
+        ...current.live.versions.filter((item) => item.id !== version).map((item) => ({ ...item, published: false })),
+        { id: version, commit, subject, publishedAt, published: true },
+      ].slice(-KEPT_VERSIONS);
+      return {
+        failed: null,
+        builds: Object.fromEntries(Object.entries(current.builds).filter(([build]) => versions.some((item) => item.id === build))),
+        live: {
+          ...current.live,
+          state: 'running', step: null, running: true, keepsEnding: false,
+          commit: { id: commit, subject, publishedAt },
+          ahead: aheadOf(current, commit),
+          versions,
+        },
+      };
+    });
+  }
+
+  function publishCommit(id: string, commit: string, subject: string, done: () => void) {
+    runPublishing(id, () => {
+      const version = nextId(`${id}-v`);
+      const build = {
+        version, commit, ok: true, reason: '', at: new Date(now()).toISOString(), output: 'npm run build\nbuild finished',
+      };
+      patchProduct(id, ({ base, builds }) => ({ base: base ?? baseAddress(id), builds: { ...builds, [version]: build } }));
+      patchLive(id, { valuesNewer: false });
+      takeOver(id, { version, commit, subject });
+      done();
+    });
+  }
+
+  function refusePublishing(id: string): string | undefined {
+    const { live } = product(id);
+    if (!live.commands) return 'The build and the serve command are not kept yet.';
+    if (live.state === 'publishing') return 'A publishing runs already.';
+  }
+
+  function publishLive(id: string): string | undefined {
+    const refusal = refusePublishing(id);
+    const tip = product(id).log.at(-1);
+    if (refusal || !tip) return refusal ?? 'There is no commit to publish.';
+    overtake(id);
+    publishCommit(id, tip.id, tip.subject, () => {});
+  }
+
+  function returnLive(id: string, versionId: string): string | undefined {
+    const version = product(id).live.versions.find((item) => item.id === versionId);
+    const refusal = refusePublishing(id);
+    if (refusal || !version) return refusal ?? 'That version is not kept.';
+    if (version.published) return 'That version is the published one.';
+    overtake(id);
+    runPublishing(id, () => takeOver(id, { version: version.id, commit: version.commit, subject: version.subject }));
+  }
+
+  function toggleLive(id: string, running: boolean): string | undefined {
+    const { live } = product(id);
+    if (!live.commit || live.state === 'publishing') return 'There is no published version to stop or start.';
+    patchLive(id, { running, state: running ? 'running' : 'stopped' });
+  }
+
+  function answerPublish(id: string, requestId: string, answer: PublishAnswer): string | undefined {
+    const request = product(id).requests.find((item) => item.id === requestId);
+    if (request?.state !== 'waiting') return 'This request does not wait for an answer.';
+    if (answer === 'not-now') return void endRequest(id, request, 'not-now');
+    const refusal = refusePublishing(id);
+    if (refusal) return refusal;
+    patchProduct(id, ({ requests }) => ({
+      requests: requests.map((item) => (item.id === requestId ? { ...item, state: 'publishing' } : item)),
+    }));
+    publishCommit(id, request.commit, request.subject, () => endRequest(id, request, 'published'));
+  }
+
+  const setHosts = (id: string, change: (hosts: LiveHosts['names']) => LiveHosts['names']) =>
+    patchProduct(id, ({ hosts }) => ({ hosts: change(hosts) }));
+
+  function addHost(id: string, host: string): string | undefined {
+    if (!host.endsWith(`.${hostZone}`)) return `The name must lie inside ${hostZone}.`;
+    const held = Object.values(state.live).some((item) => item?.hosts.some((name) => name.host === host));
+    if (held) return 'A project holds this name already.';
+    setHosts(id, (hosts) => [...hosts, { host, state: 'connecting', reason: '' }]);
+    later(`host:${id}:${host}`, DELAY.hostConnect, () =>
+      setHosts(id, (hosts) => hosts.map((name) => (name.host === host ? { ...name, state: 'connected' } : name))));
+  }
+
+  function removeHost(id: string, host: string) {
+    cancel(`host:${id}:${host}`);
+    setHosts(id, (hosts) => hosts.filter((name) => name.host !== host));
+  }
+
+  /** Only the name is kept: the mock holds no value. */
+  function setValue(id: string, name: string, saved: boolean): string | undefined {
+    if (!/^[A-Za-z_]\w*$/.test(name)) return 'A name has letters, digits and _ and does not start with a digit.';
+    patchProduct(id, ({ values, live }) => ({
+      values: [...values.filter((item) => item !== name), ...(saved ? [name] : [])].sort(),
+      live: { ...live, valuesNewer: live.commit !== null },
+    }));
+  }
+
   if (mode === 'slow') {
     later('connection', DELAY.firstLoad, () => {
       set({ ...initialState('default'), connection: { state: 'online', since: now() } });
@@ -375,6 +526,15 @@ export function createEngine(mode: MockMode) {
       later(`run:${projectId}`, DELAY.stop, () => endRun(projectId, 'stopped'));
       return true;
     },
+    product,
+    isOnline,
+    publishLive,
+    returnLive,
+    toggleLive,
+    answerPublish,
+    addHost,
+    removeHost,
+    setValue,
     reconnect: () => connect(() => {}),
     markNoticeRead(noticeId: string) {
       const notices = state.lobby.notices.map((item) => (item.id === noticeId ? { ...item, read: true } : item));
