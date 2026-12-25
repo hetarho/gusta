@@ -848,10 +848,11 @@
       "branch": "gusta-session-start-uifix-7af01205",
       "head": "dc64ea83f2e560178c58863430217903706323cb",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T18:00:12.912Z",
+      "status": "paused",
+      "at": "2026-12-25T18:00:14.782Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
