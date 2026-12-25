@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "tag": "uifix",
+  "branch": "gusta-session-start-uifix-7af01205",
+  "host": "srv2304254",
+  "report": "spec/reports/261225-uifix.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T425"
+  ],
+  "request": {
+    "digest": "91b2d20439e38de7",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
