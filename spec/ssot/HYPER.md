@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r41 | One always-on server commands every project and administers itself from the owner's phone.
+> r42 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -88,6 +88,8 @@ gusta-first: [1, 2, 5]
   - A room opens full-screen with four views: Chat, Previews, Progress →=HYPER-42 and Live →=HYPER-48.
     - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~HYPER-39.
     - Where the header is too narrow for everything, the room's name keeps room for its first letters and the switch scrolls sideways to the chosen view. The buttons keep their size.
+    - Where larger text or a very narrow window leaves less beside them than the word of one view, the header gets a second line. The switch stands in it, and after the switch the button for a new conversation where the header has one →~HYPER-27. Back, the name and the menu stay in the first line. ← every view and every button stays in use at a larger text size
+    - The lobby's update button moves to a second line in the same way.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
   - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
@@ -132,7 +134,7 @@ gusta-first: [1, 2, 5]
     | caption | 12 / 1.4 | a badge, and what is only looked up |
     | code | 13 / 1.6, monospaced | code |
     | field | 16 / 1.5 | a text field ← a phone zooms to a smaller one |
-  - A header is 44 CSS px high. Line length is capped for reading. ← a phone must show much more of the conversation than of what stands around it
+  - A header is 44 CSS px high. Only where →=HYPER-10 asks for it, it has a second line as high. Line length is capped for reading. ← a phone must show much more of the conversation than of what stands around it
   - The site's serif display face is used only for titles of 20 CSS px and more: the lobby's title, the title of a sheet and of a full screen, and the line of an empty state. Messages, lists, controls and settings keep the text typeface. ← the display faces are drawn for display sizes
   - The site's capital display face is not used.
   - Surfaces, buttons and fields are plain rounded rectangles and pills. Nothing has a drawn frame, a notch, a curved cut, a plate or a ticket. ← ornament around every part made an answer, a status and a warning read as one level
@@ -252,7 +254,7 @@ gusta-first: [1, 2, 5]
   - The accounts view →~HYPER-10 and every other place that shows an account's sign-in state use the same mark.
 - HYPER-27 [o] The owner starts a new conversation in a room with one press from each of its views, at any time.
   - The button, its sizes and what a press does are those of the lobby →=HYPER-24.
-  - In Chat it stands after the tabs. The other views →~HYPER-10 have no tab line: there it stands in the header left of the menu button →~HYPER-43, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
+  - In Chat it stands after the tabs. The other views →~HYPER-10 have no tab line: there it stands in the header left of the menu button →~HYPER-43, or after the switch in a header of two lines →=HYPER-10, and a press shows the Chat view. ← it stands with the tabs it adds to, and no view may need a second press
   - It is there also while a turn or a run of the room works →=ARCH-13. A run belongs to its conversation: its band and its Stop stay with it.
   - Open questions, approvals and waiting messages stay in their own conversation.
   - Starting one calls no model →~HYPER-4 and deletes nothing. The project's files, branches, tasks, reports and previews do not change.
@@ -642,6 +644,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r42 261225 HYPER-10✎ HYPER-15✎ HYPER-27✎ Header always one line → a second line for the switch, a new conversation and the lobby's update button where larger text leaves no room for one view.
 - r41 261225 HYPER-10✎ HYPER-12✎ HYPER-15✎ HYPER-18✎ HYPER-23✎ HYPER-24✎ HYPER-27✎ HYPER-28✎ HYPER-33✎ HYPER-36✎ HYPER-37✎ HYPER-38✎ HYPER-39✎ HYPER-42✎ HYPER-43✎ HYPER-44✎ HYPER-45✎ HYPER-46✎ HYPER-47✎ HYPER-49+ HYPER-50+ Image frames → smoked glass panes. Body text 14 → 15 CSS px, one scale. Pressing area 36 → 44 CSS px. Status, plan and Stop → a pill outside the conversation. Notices in the content → toasts. New conversation in the header → after the tabs, in the header only without a tab line. Tool and model line → the title's sheet.
 - r40 261225 HYPER-6✎ HYPER-48✎ At most 6 previews open on the server, a setting, with the longest-idle one stopped past it → no limit and no setting. The other rules that close a preview stay.
 - r39 261225 HYPER-28✎ HYPER-39✎ The tab line and the Yammy line fold away while the phone's keyboard is open → always in sight. The mark of a working conversation: whether it keeps moving unstated → turns for as long as it works, still with reduced motion.
