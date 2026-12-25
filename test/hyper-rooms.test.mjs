@@ -552,6 +552,55 @@ test('a turn and a run that work go on while the room becomes held', async t => 
   assert.deepEqual([received.map(({ type }) => type), engines[0].disposed, rooms.state(id)], [['send', 'stopRun'], false, 'idle'])
 })
 
+// An engine whose turn is open until `answer` keeps a message waiting, and asks the room before it starts a turn with it.
+function waitingRoom(t) {
+  const room = setup(t, { onReceive: (frame, emit) => {
+    if (frame.type === 'withdraw') emit({ type: 'waiting', id: frame.id, withdrawn: true })
+    if (frame.type === 'send') emit(room.rooms.state(room.id) === 'working' ? { type: 'waiting', id: frame.text, text: frame.text } : { type: 'start', text: frame.text })
+  } })
+  execFileSync('git', ['init', '-q', room.root])
+  return { ...room, say: text => room.rooms.receive(room.id, { type: 'send', text }),
+    asks: () => room.log.at(-1)[1].mayDeliver() }
+}
+
+test('a message that waits while the room becomes held starts no turn and stays in the conversation with the reason', async t => {
+  for (const known of [true, false]) {
+    const { id, root, rooms, received, frames, last, engines, emit, say, asks } = waitingRoom(t)
+    await say('one')
+    await say('later')
+    await say('and this')
+    lockKit(root, '0.0.1')
+    if (known) await rooms.kit(id)
+    emit({ type: 'answer', text: 'done' })
+    assert.equal(await asks(), false)
+    assert.deepEqual(received.map(({ type, id }) => [type, id]), [['send', undefined], ['send', undefined], ['send', undefined], ['withdraw', 'later'], ['withdraw', 'and this']])
+    const [start, answer] = frames().slice(-2)
+    assert.deepEqual([start.type, start.text, answer.type, answer.error], ['start', 'later\n\nand this', 'answer', true])
+    assert.match(answer.text, /GUSTA 0\.0\.1 is older than the server's/)
+    assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later\n\nand this')
+    assert.deepEqual([rooms.state(id), engines.length, engines[0].disposed], ['idle', 1, false])
+  }
+})
+
+test('a message that waits in a room that is not held goes on in its engine', async t => {
+  const { received, frames, emit, say, asks } = waitingRoom(t)
+  await say('one')
+  await say('later')
+  emit({ type: 'answer', text: 'done' })
+  assert.equal(await asks(), true)
+  assert.deepEqual([received.map(({ type }) => type), frames().at(-1).type], [['send', 'send'], 'answer'])
+})
+
+test('a project folder that a turn moved to an older GUSTA takes no next message, although nobody read its state', async t => {
+  const { id, root, rooms, received, listed, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  lockKit(root, '0.0.1')
+  await rooms.receive(id, { type: 'send', text: 'into the turn' })
+  emit({ type: 'answer', text: 'done' })
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /GUSTA 0\.0\.1 is older/ })
+  assert.deepEqual([received.length, listed().at(-1).kit.state], [2, 'older'])
+})
+
 test('a newer project is not held, and one whose lock cannot be read is not either', async t => {
   const newer = setup(t, { kit: '999.0.0' })
   assert.equal((await newer.rooms.receive(newer.id, { type: 'send', text: 'hi' })).state, 'working')

@@ -244,6 +244,50 @@ test('a workspace with an older GUSTA follows the land branch when its work has 
   assert.equal(await send(own), other)
 })
 
+test('a workspace is checked again before each new turn and approval, also in a session that passed before', async t => {
+  const engines = [], room = await setup(t, { deps: { editorChat: async options => {
+    const engine = { ...options, folder: options.targetRoot, received: [] }
+    engines.push(engine)
+    return { dispose() {}, receive: async frame => {
+      engine.received.push(frame.type === 'send' ? frame.text : frame.type)
+      if (frame.type === 'withdraw') options.emit({ type: 'waiting', id: frame.id, withdrawn: true })
+      if (frame.text === 'later') options.emit({ type: 'waiting', id: 'w', text: frame.text })
+      else if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
+    } }
+  } } })
+  const { id, rooms, frames, another } = room
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const b = await another(), say = text => rooms.receive(id, { type: 'send', text, conversation: b })
+  await say('first')
+  const engine = engines.at(-1), { folder, emit } = engine
+  const old = { statusCode: 409, message: /^The workspace of this conversation has GUSTA 0\.0\.1/ }
+  // The turn switches the branch of its folder to one with an earlier GUSTA. A message into the turn is still passed on.
+  await git(folder, 'checkout', '-q', '-b', 'earlier')
+  lockKit(folder, '0.0.1')
+  await git(folder, 'commit', '-qam', 'older')
+  await say('into the turn')
+  await say('later')
+  emit({ type: 'answer', text: 'done' })
+  assert.equal(await engine.mayDeliver(), false)
+  assert.match(frames(b).at(-1).text, /^GUSTA is not ready in the folder/)
+  assert.match(frames(b).at(-2).text, old.message)
+  await assert.rejects(say('next'), old)
+  emit({ type: 'answer', text: 'plan', approval: { id: 'p', action: 'start' } })
+  const decide = approve => rooms.receive(id, { type: 'decision', id: 'p', approve, conversation: b })
+  await assert.rejects(decide(true), old)
+  await decide(false)
+  assert.deepEqual(engine.received, ['first', 'into the turn', 'later', 'withdraw', 'decision'])
+  // Back on its branch the same session takes messages again.
+  emit({ type: 'answer', text: 'cancelled', approval: null })
+  await git(folder, 'checkout', '-q', '-')
+  await say('next')
+  assert.deepEqual([engine.received.at(-1), engines.length], ['next', 2])
+  // The entry skill of the tool is looked for again too.
+  emit({ type: 'answer', text: 'done' })
+  await rm(path.join(folder, SKILL))
+  await assert.rejects(say('without the skill'), { statusCode: 409, message: /has no GUSTA for claude/ })
+})
+
 test('without a commit a message into a further conversation is refused with the reason, and the first one works', async t => {
   const { root, id, engines, rooms, frames, send, another } = await setup(t, { commit: false })
   assert.equal(await send(), root)

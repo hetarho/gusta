@@ -328,9 +328,10 @@ export function create(context) {
 
   const refuseHeld = async (room, talk, kit) => { throw refuse(409, heldReason(translator(await readUiLanguage()), kit), view(room, talk)) }
 
-  // A held room takes no message, from whoever it comes (HYPER-46). An open engine needs no other read.
-  async function checkKit(room, talk) {
-    const kit = await kitNow(room, Boolean(talk.session))
+  // A held room takes no message, from whoever it comes (HYPER-46). A turn can have changed the project's folder, so each
+  // new one needs another read. `goes`: the message goes on with what an open engine began.
+  async function checkKit(room, talk, goes = false) {
+    const kit = await kitNow(room, Boolean(talk.session) && (goes || talk.turn))
     if (isHeld(kit)) await refuseHeld(room, talk, kit)
   }
 
@@ -493,8 +494,8 @@ export function create(context) {
     return false
   }
 
-  // What the engine works on or keeps for itself: a turn, a run, a message on its way or an open proposal.
-  const inUse = talk => busy(talk) || talk.approval
+  // What the engine works on or keeps for itself: a turn, a run, a message on its way or waiting, or an open proposal.
+  const inUse = talk => busy(talk) || talk.approval || Boolean(talk.session?.waiting.size)
 
   // Whether the conversation goes on in a new engine, with the tool chosen since. Nothing that works is stopped.
   async function leaves(room, talk, session) {
@@ -533,18 +534,42 @@ export function create(context) {
   function carryWaiting(room, talk, session) {
     // During a run and before an open proposal the engine goes on, and what waits stays with it.
     if (!session.waiting.size || talk.locked || talk.approval || session.chosen === ownerModels.chosen(talk.key)) return
+    const text = takeWaiting(room, talk, session)
+    checkKit(room, talk).then(() => arrive(room, talk)).then(next => forward(room, talk, next, { type: 'send', text }))
+      .catch(error => keepRefused(room, talk, text, error))
+  }
+
+  function takeWaiting(room, talk, session) {
     const text = [...session.waiting.values()].join('\n\n')
     for (const id of [...session.waiting.keys()]) forward(room, talk, session, { type: 'withdraw', id })
-    checkKit(room, talk).then(() => arrive(room, talk)).then(next => forward(room, talk, next, { type: 'send', text })).catch(error => {
-      if (!alive(room)) return
-      // The message was taken before, so it stays in the conversation with the reason.
-      const at = new Date(clock()).toISOString()
-      for (const frame of [{ type: 'start', text, speaker: null }, ...(error.outside ? [{ type: 'notice', text: error.message, private: true }] : []),
-        { type: 'answer', text: error.outside ?? error.message, error: true, approval: null, canShare: false }]) {
-        journal.append(room.place, 'frame', frame, talk.id)
-      }
-      return saveCutTurn(room.project.root, env, { conversation: talk.id, at, request: text })
-    }).catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
+    return text
+  }
+
+  // The message was taken before, so it stays in the conversation with the reason.
+  async function keepRefused(room, talk, text, error) {
+    if (!alive(room)) return
+    const at = new Date(clock()).toISOString()
+    for (const frame of [{ type: 'start', text, speaker: null }, ...(error.outside ? [{ type: 'notice', text: error.message, private: true }] : []),
+      { type: 'answer', text: error.outside ?? error.message, error: true, approval: null, canShare: false }]) {
+      journal.append(room.place, 'frame', frame, talk.id)
+    }
+    await saveCutTurn(room.project.root, env, { conversation: talk.id, at, request: text })
+      .catch(error => process.emitWarning(`A waiting message could not be saved: ${error.code ?? error.name}`))
+  }
+
+  // The engine asks before it starts a turn with what waited. Such a turn is checked like one of a new message (HYPER-46).
+  async function mayDeliver(room, talk, session) {
+    try {
+      await checkKit(room, talk)
+      await fit(room, talk, session, await access())
+    } catch (error) {
+      if (talk.session === session && session.waiting.size) await keepRefused(room, talk, takeWaiting(room, talk, session), error)
+      return false
+    }
+    if (talk.session !== session) return false
+    // The tool can have been chosen meanwhile.
+    carryWaiting(room, talk, session)
+    return session.waiting.size > 0
   }
 
   // The live session for a message that starts something new.
@@ -596,7 +621,7 @@ export function create(context) {
   // `outside` of the error is what an external session reads: it names no tool and no command.
   async function fit(room, talk, session, users) {
     const { folder, provider } = session, { root } = room.project, shared = folder === root
-    // The state of the project's folder was read before the message.
+    // The state of the project's folder was read just before.
     const look = async () => {
       const kit = shared ? null : await readKit({ root: folder, users, server: await serverVersion }).catch(() => null)
       return { kit, fits: !isHeld(kit) && await hasSkill(session) }
@@ -646,7 +671,7 @@ export function create(context) {
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
       // The room places the questions of work runs (HYPER-39).
       language, conversation: talk.id, keepId: true, whole: true, accepts: ['choices', 'passed', 'model', 'runs'],
-      modelChoice: () => ownerModels.turn(talk.key), emit: frame => onFrame(room, talk, session, frame),
+      modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), emit: frame => onFrame(room, talk, session, frame),
       ...(users && {
         launcher,
         deps: { runState: run('runState'), stopRun: run('stopRun'), runSummary: run('runSummary') },
@@ -658,10 +683,18 @@ export function create(context) {
     else settle(room, talk)
   }
 
+  const refused = (room, talk, error) => Object.assign(refuse(409, error.message, view(room, talk)), { outside: error.outside })
+
+  // Looks at the folder of an open engine before something new starts in it.
+  async function refit(room, talk, session) {
+    try { await fit(room, talk, session, await access()) } catch (error) { throw refused(room, talk, error) }
+  }
+
   // Resolves to the conversation's live session. Callers that arrive during the start share it.
   // `works`: a message is there. An engine that stands in the wrong place for it is opened again in the right one.
   // So is one that opened before GUSTA was there: it would work without the entry skill.
-  // `follows`: the message is the first part of a new one, so an engine of another tool than the chosen one ends too.
+  // `follows`: the message is the first part of a new one, so an engine of another tool than the chosen one ends too, and
+  // the folder is looked at again. The turn before can have changed it.
   async function open(room, talk, works = false, follows = false) {
     for (;;) {
       const opened = !talk.session
@@ -679,13 +712,12 @@ export function create(context) {
         })
       }
       const { session } = talk
-      const refused = error => Object.assign(refuse(409, error.message, view(room, talk)), { outside: error.outside })
-      try { await session.ready } catch (error) { throw refused(error) }
+      try { await session.ready } catch (error) { throw refused(room, talk, error) }
       if (works && !opened) {
         let ends = !talk.turn && await misplaced(room, talk, session) || follows && await leaves(room, talk, session)
-        // It opened without a message, so nobody has looked yet.
-        if (!ends && !session.fits) {
-          try { await fit(room, talk, session, await access()) } catch (error) { throw refused(error) }
+        // Without `fits` it opened without a message, so nobody has looked yet. A turn that works takes the message as it is.
+        if (!ends && (!session.fits || follows && !talk.turn)) {
+          await refit(room, talk, session)
           if (session.bare) ends = !inUse(talk)
           else session.fits = true
         }
@@ -785,19 +817,26 @@ export function create(context) {
       if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
       const room = await roomOf(id), works = MESSAGE_FRAMES.includes(frame.type)
       const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
+      // Images stay in the engine that got the first of them, and so does their message.
+      const begins = frame.type === 'send' ? !(frame.images > 0) : frame.type === 'attach' && frame.index === 0
       let begun = false
       const talk = await target(room, conversation, async talk => {
         begun = starts(talk, frame)
-        if (begun) await checkKit(room, talk)
+        if (begun) await checkKit(room, talk, works && !begins)
         mark(talk)
         // A closed conversation is a tab again before its engine opens.
         if (works) conversations.used(room.place, talk.id)
       })
       // Not in the step above: the removal of a project waits for that one, and a slow read must not hold it.
       if (!begun && await restsHeld(room, talk, frame)) return view(room, talk)
-      // Images stay in the engine that got the first of them, and so does their message.
-      const begins = frame.type === 'send' ? !(frame.images > 0) : frame.type === 'attach' && frame.index === 0
-      const session = await (begins ? arrive(room, talk) : open(room, talk, works)).catch(error => {
+      const ready = async () => {
+        if (begins) return arrive(room, talk)
+        const session = await open(room, talk, works)
+        // An approval starts work in the folder too.
+        if (begun && !works) await refit(room, talk, session)
+        return session
+      }
+      const session = await ready().catch(error => {
         throw external && error.outside ? refuse(409, error.outside, error.data) : error
       })
       // While it opened, a trusted device can have closed it and ended the mark with a new conversation.

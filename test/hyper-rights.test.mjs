@@ -14,6 +14,8 @@ import { createHyperServer } from '../src/hyper-server.mjs'
 import { lockKit } from './helpers/kit.mjs'
 
 const { create, RIGHTS, routes } = rightsModule
+// The tests replace the global one.
+const realTimeout = setTimeout
 
 const STATE = path.resolve('/state')
 const FILE = path.join(STATE, 'gusta/hyper/rights.json')
@@ -238,8 +240,8 @@ async function live(t, { fs = memoryFs(), journal = memoryJournal(), saved = new
   const rights = context.services.rights = await create(context)
   const stop = async () => { rights.dispose(); await conversations.dispose() }
   t.after(async () => { await stop(); await rooms.dispose() })
-  // Every announcement of a conversation is out after a few turns of the event loop.
-  const rest = async () => { for (let index = 0; index < 5; index += 1) await new Promise(resolve => setImmediate(resolve)) }
+  // Every announcement of a conversation is out after a moment: a message reads the project's lock file first.
+  const rest = () => new Promise(resolve => realTimeout(resolve, 20))
   const send = (text, conversation, options) => rooms.receive('a', { type: 'send', text, conversation }, options)
   const outside = (text, conversation) => send(text, conversation, { external: true })
   const end = async (id, frame = { type: 'answer', text: 'ok' }) => { engines.get(id)(frame); await rest() }

@@ -1229,6 +1229,32 @@ test('messages sent during a turn wait, can be withdrawn and reach the coordinat
   assert.equal(events.filter(event => event.withdrawn).length, 1)
 })
 
+test('the caller is asked before a turn starts with what waited, and a message sent meanwhile stays behind it', async t => {
+  const { events, open, until, prompts, release } = await reportingChat(t)
+  const answers = []
+  const session = await open(undefined, { mayDeliver: () => new Promise(resolve => answers.push(resolve)) })
+  const turn = session.send('work until released')
+  await until(async () => (await prompts()).length === 1)
+  await session.send('first')
+  await release()
+  await until(() => answers.length === 1)
+  await session.send('second')
+  assert.equal(events.filter(event => event.type === 'start').length, 1, 'nothing starts before the answer')
+  answers[0](false)
+  await turn
+  assert.deepEqual([(await prompts()).length, events.filter(event => event.delivered).length], [1, 0])
+  const [first] = events.filter(event => event.type === 'waiting')
+  await session.receive({ type: 'withdraw', id: first.id })
+  assert.deepEqual(events.at(-1), { type: 'waiting', id: first.id, withdrawn: true })
+  // The end of the next turn asks again.
+  const status = session.send('/status')
+  await until(() => answers.length === 2)
+  answers[1](true)
+  await status
+  assert.equal(events.findLast(event => event.type === 'start').text, 'second')
+  assert.equal((await prompts()).length, 2)
+})
+
 test('waiting messages survive Stop, keep one length limit and take no image or command; a closed chat drops them', async t => {
   const { events, open, until, prompts } = await reportingChat(t)
   const session = await open()
