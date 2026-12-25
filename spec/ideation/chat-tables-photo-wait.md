@@ -27,8 +27,7 @@ The owner reads answers on a phone and measures the chat against Codex and Claud
 - -
 
 ## prototype
-- comparison `chat-texture`, three variants, the owner chooses: a = tile on the screen background and header, flat panels / b = one tile on every surface in three strengths / c = tile on background and header with light on it, panels with a paper grain
-- limits the owner set: only the hyper web client changes, never the site or the VS Code extension
+- -
 
 ## domains
 - [o] ARCH: tables drawn as tables in answers; a message with photos waits during a turn →ARCH
@@ -39,5 +38,5 @@ The owner reads answers on a phone and measures the chat against Codex and Claud
 - [?] HYPER: a version move waits for a room's open answer (HYPER-20)
 
 ## open
-- Where does the texture lie: the owner chooses among the three variants of `chat-texture`.
+- Where does the texture lie: the owner chooses among the three variants of comparison `chat-texture` (a: tile on the screen background and header, flat panels / b: one tile on every surface in three strengths / c: tile on background and header with light on it, panels with a paper grain). Only the hyper web client changes, never the site or the VS Code extension.
 - Should a version move wait for a room's open answer too?
