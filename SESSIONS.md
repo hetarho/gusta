@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T23:11Z | 2026-12-25T23:14Z | T450 | gusta-session-start-live-b7fb8955 | 20a15ea5c450 | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T23:11Z | 2026-12-25T23:28Z | - | gusta-session-start-live-b7fb8955 | 20a15ea5c450 | a41820ed606a6d44b5cd8511 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -511,7 +511,13 @@ gusta-kind: sessions
 - 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 - 261225 suggest T450: test/hyper-live-units.test.mjs: under heavy load (eight parallel copies of the hyper-live tests) the test of a left process that holds the output fails because printed() waits 5 s only; recommended: a longer wait in that helper
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T450 | live | gusta-session-start-live-b7fb8955 | 20a15ea5c450 | 2026-12-25T23:28Z |
+
 ## log
+- 261225 T450 done
 - 261225 gusta-create-task T450 T451 (CI-only failures, no SSOT change)
 - 261225 T449 done
 - 261225 T423 review findings accepted as notes by the owner (261226): one P2 on the unconfirmed warning after a lost answer and a refused retry; no further fix round
@@ -531,4 +537,3 @@ gusta-kind: sessions
 - 261225 T442 done
 - 261225 T416 done
 - 261225 ab chat-plain-ui-2: keep b as sketch/chat-plain-ui — Smoked glass panes over the lit wall: three glass densities for levels, Chrome-like conversation ta…
-- 261225 T441 done
