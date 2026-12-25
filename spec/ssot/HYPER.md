@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r32 | One always-on server commands every project and administers itself from the owner's phone.
+> r33 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -357,7 +357,9 @@ gusta-first: [1, 2, 5]
   - The model is automatic or one model that the conversation's tool lists. Automatic is the default and means the tool's own setting.
   - There is no choice of effort. The tool's own effort applies.
   - The control is the line under the title in the header of the lobby and of a room, in each of the room's three views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
-  - The line names the conversation's tool and then the chosen model, or automatic together with the model of the last turn where the tool reports it. Without space it is shortened, never wrapped.
+  - The line names, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place.
+  - With automatic the line says automatic in the model's place, together with the model of the last turn where the tool reports it.
+  - Without space the line is shortened from its end, never wrapped. ← a long status must not push the tool and the model out of view
   - Pressing it opens a sheet of the web client →~HYPER-24 with the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
   - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
   - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
@@ -520,6 +522,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r33 261225 HYPER-38✎ The line under the title: status, tool, model → tool, model, status, shortened from its end. The lobby's version moves to the last place too.
 - r32 261225 HYPER-15✎ HYPER-36✎ HYPER-37✎ The site's gallery staging not used, surfaces without gradients or texture → a night gallery: wall tile, light in the lobby and every room, image frames, brass plate, tickets, one gilt rail. Contrast against the surface → against the lightest and darkest spot under the text.
 - r31 261225 HYPER-20✎ A move waited for the lobby's answer for 10 minutes at most and cut a room's turn → waits for every open answer of the lobby and of rooms without a limit, cuts a turn only on the owner's button, and delivers waiting messages after it.
 - r30 261225 HYPER-25✎ A failed, stopped or cut turn keeps the owner's message and how it ended → also the answer text written until then.
