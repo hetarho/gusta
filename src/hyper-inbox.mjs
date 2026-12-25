@@ -1,0 +1,88 @@
+// The inbox of a room's project: it is read in pages, and an entry is taken out of it (HYPER-45). No model and no session.
+import { CONTRACT, INBOX_VIEW } from './hyper-contract.mjs'
+import { projectAccess } from './hyper-users.mjs'
+
+const REASON_CHARS = 300
+const CURSOR = /^([0-9a-f]{8})\.(\d{1,9})$/
+
+const refuse = (statusCode, message, reason) => Object.assign(new Error(message), { statusCode, ...(reason && { data: { reason } }) })
+const REFUSED = {
+  waiting: 'This entry waits for an answer, so it cannot be confirmed.',
+  legacy: 'This entry is still in the old inbox of spec/STATE.md. Run gusta migrate in the project first.',
+}
+
+// Pure. `inbox` is in the order of the record, where a new line is the last one. `before` names the last entry shown and
+// how many are older: the count finds the place when that entry was settled meanwhile.
+export function inboxPage(inbox, { kind, before } = {}) {
+  const counts = Object.fromEntries(CONTRACT.inboxKinds.map(name => [name, inbox.filter(entry => entry.kind === name).length]))
+  const rows = inbox.filter(entry => !kind || entry.kind === kind).reverse().sort((a, b) => b.date.localeCompare(a.date))
+  let start = 0
+  if (before) {
+    const [, id, older] = before.match(CURSOR), shown = rows.findIndex(entry => entry.id === id)
+    start = shown < 0 ? Math.max(0, rows.length - Number(older)) : shown + 1
+  }
+  const entries = rows.slice(start, start + INBOX_VIEW.pageSize)
+    .map(({ id, kind, refs, date, text }) => ({ id, kind, refs: refs.filter(ref => ref !== '-'), date, text }))
+  const older = rows.length - start - entries.length
+  return { counts, entries, next: older > 0 ? `${entries.at(-1).id}.${older}` : null }
+}
+
+// The two below run as the project user when there is one. Neither asks the remote for what it holds.
+async function readEntries(root) {
+  const { vibeInbox } = await import('./vibe-inbox.mjs')
+  return (await vibeInbox({ step: 'list', targetRoot: root, fetch: false })).inbox
+}
+
+export const readInbox = async (root, asked) => inboxPage(await readEntries(root), asked)
+
+export async function confirmEntry(root, id) {
+  const entry = (await readEntries(root)).find(entry => entry.id === id)
+  if (!entry) return { already: true }
+  if (entry.kind === 'waiting') return { refused: 'waiting' }
+  if (entry.legacy) return { refused: 'legacy' }
+  const { vibeInbox } = await import('./vibe-inbox.mjs')
+  const { resolved } = await vibeInbox({ step: 'resolve', targetRoot: root, id, log: `web client: confirmed ${entry.kind} ${entry.refs.join(' ')}` })
+  // Another session can settle it between the read and the write.
+  return { already: !resolved.length }
+}
+
+export function create({ env, services, deps = {} }) {
+  let last = Promise.resolve()
+
+  async function run(id, name, ...args) {
+    const entry = await services.projects.find(id)
+    if (!entry) throw refuse(404, 'There is no such room.')
+    try {
+      const users = await (deps.projectAccess ?? projectAccess)({ env })
+      return await (users ? users.invoke('./hyper-inbox.mjs', name, entry.root, ...args) : { readInbox, confirmEntry }[name](entry.root, ...args))
+    } catch (error) {
+      throw refuse(424, `The inbox could not be read or changed: ${String(error.message).split('\n')[0].slice(0, REASON_CHARS)}`, 'failed')
+    }
+  }
+
+  return {
+    /** @returns {Promise<import('./hyper-contract.mjs').InboxPage>} */
+    async read(id, { kind, before } = {}) {
+      if (kind !== undefined && !CONTRACT.inboxKinds.includes(kind)) throw refuse(400, `kind must be one of ${CONTRACT.inboxKinds.join(', ')}.`)
+      if (before !== undefined && !CURSOR.test(before)) throw refuse(400, 'before must be the cursor of an earlier page.')
+      return run(id, 'readInbox', { kind, before })
+    },
+    /** @returns {Promise<{already: boolean}>} */
+    async confirm(id, entry) {
+      if (!/^[0-9a-f]{8}$/.test(entry)) throw refuse(400, 'There is no such entry id.')
+      // A closing sheet confirms several entries, and each one writes the same record.
+      const turn = last.then(() => run(id, 'confirmEntry', entry))
+      last = turn.catch(() => {})
+      const { refused, already } = await turn
+      if (refused) throw refuse(409, REFUSED[refused], refused)
+      return { already }
+    },
+  }
+}
+
+export function routes(context, service) {
+  return [
+    { ...CONTRACT.routes.roomInbox, handler: ({ params, query }) => service.read(params.id, { kind: query?.get('kind') ?? undefined, before: query?.get('before') ?? undefined }) },
+    { ...CONTRACT.routes.confirmInboxEntry, handler: ({ params }) => service.confirm(params.id, params.entry) },
+  ]
+}

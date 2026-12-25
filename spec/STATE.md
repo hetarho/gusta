@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T344 | Read a project's inbox and confirm an entry through the server | ARCH HYPER | - | todo |
+| T344 | Read a project's inbox and confirm an entry through the server | ARCH HYPER | - | doing@261225.lookmenu |
 | T345 | Show the inbox in a room and settle an entry there | HYPER | T344 T342 | todo |
 | T346 | Hold a room whose project's GUSTA is missing or older | ARCH HYPER | - | todo |
 | T347 | Install or update a project's GUSTA from its room without a model | ARCH HYPER | T346 | todo |

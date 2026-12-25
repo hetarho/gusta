@@ -19,7 +19,7 @@ export const SUPPORTED_PROTOCOLS = [PROTOCOL]
 export const DEV_ROUTES = {
   session: 'own', ownerScreens: 'own', additions: 'own',
   events: 'prod', theme: 'prod', rooms: 'prod', report: 'prod', notices: 'prod', projects: 'prod',
-  previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod', roomProgress: 'prod', roomSettings: 'prod', settings: 'prod',
+  previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod', roomProgress: 'prod', roomSettings: 'prod', settings: 'prod', roomInbox: 'prod',
   domain: 'prod', version: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
   lobbyConversations: 'prod', lobbyConversation: 'prod', roomConversations: 'prod', roomConversation: 'prod',
 }
@@ -37,6 +37,7 @@ export const DEV_SERVICES = {
   rights: 'prod owns rights requests and decisions',
   progress: 'prod reads the projects',
   settings: 'prod owns the settings files',
+  inbox: 'prod settles the entries',
   external: 'prod owns external codes and sessions',
   externalHost: 'prod owns the external host name and its listener',
   domain: 'prod owns domain configuration',
