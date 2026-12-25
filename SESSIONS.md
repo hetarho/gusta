@@ -464,6 +464,7 @@ gusta-kind: sessions
 | T389 | chatread | gusta-session-start-chatread-0ff4a635 | 282094cc1f1e | 2026-12-25T09:05Z |
 
 ## log
+- 261225 ideation chat-tables-photo-wait converted: HYPER r32 HYPER-15 HYPER-36 HYPER-37 -> T394-T396, ref sketch/chat-gallery
 - 261225 ab chat-gallery: keep a as sketch/chat-gallery — Night gallery: lit cornice and lamp in every room, slim black image frames, brass plate, ticket cho…
 - 261225 T389 done
 - 261225 T371 review P2 closed: the finding asked for the owner answer on HYPER-47 r29, given 261225
@@ -483,4 +484,3 @@ gusta-kind: sessions
 - 261225 T380 done
 - 261225 T379 done
 - 261225 T371 done
-- 261225 T370 done
