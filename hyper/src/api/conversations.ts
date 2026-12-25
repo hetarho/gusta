@@ -26,9 +26,9 @@ export type ConversationList = {
 };
 export type Turn = {
   id: string; request: string; provider?: string; answer?: string; ended?: Message['ended']; written?: string;
-  /** The same messages and texts one by one. The others are joined. */
+  /** The same messages and texts one by one, with the lines the server told while it worked. The others are joined. */
   parts?: TurnPart[];
-  /** The lines the server told since the turn before, such as the end of a publish request. */
+  /** The lines the server told between the turn before and this one, such as the end of a publish request. */
   told?: string[];
 };
 export type FrameEvent = { id: number; at?: string; data: ChatFrame };
@@ -113,19 +113,19 @@ export function readConversationList(data: unknown): ConversationList | undefine
   };
 }
 
-// All or none: the joined texts take the place of parts that cannot be read.
-function readParts(data: unknown): TurnPart[] | undefined {
-  if (!Array.isArray(data) || !data.length) return undefined;
-  const parts = data.map(fields).flatMap(({ messages, text }) =>
-    Array.isArray(messages) && messages.length && messages.every((message) => typeof message === 'string')
-      ? [{ messages: messages as string[], ...(typeof text === 'string' ? { text } : {}) }] : []);
-  return parts.length === data.length ? parts : undefined;
-}
-
 const toldLines = (data: unknown) => {
   const lines = Array.isArray(data) ? data.filter((line): line is string => typeof line === 'string') : [];
   return lines.length ? { told: lines } : {};
 };
+
+// All or none: the joined texts take the place of parts that cannot be read.
+function readParts(data: unknown): TurnPart[] | undefined {
+  if (!Array.isArray(data) || !data.length) return undefined;
+  const parts = data.map(fields).flatMap(({ messages, text, told }) =>
+    Array.isArray(messages) && messages.length && messages.every((message) => typeof message === 'string')
+      ? [{ messages: messages as string[], ...(typeof text === 'string' ? { text } : {}), ...toldLines(told) }] : []);
+  return parts.length === data.length ? parts : undefined;
+}
 
 const endings = ['failed', 'stopped', 'cut'] as const;
 function readTurn(data: unknown): Turn[] {
@@ -166,12 +166,12 @@ const toldMessages = (told: string[] = []): Message[] => told.map((text) => ({ w
 
 export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
   told, request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],
-}) => [...toldMessages(told), ...parts.flatMap(({ messages, text }, index) => {
-  const said = messages.map((message) => ({ who: 'user', text: message }));
+}) => [...toldMessages(told), ...parts.flatMap(({ messages, text, told: during }, index) => {
+  const said = messages.map((message) => ({ who: 'user', text: message })), lines = toldMessages(during);
   // How it ended stands below the last text, or without one on the last message.
   return ended && index === parts.length - 1
-    ? [...said.slice(0, -1), ...withKeptText({ ...said.at(-1)!, ended, written: text })]
-    : [...said, ...(text ? [{ who: provider, text }] : [])];
+    ? [...said.slice(0, -1), ...withKeptText({ ...said.at(-1)!, ended, written: text }).toSpliced(1, 0, ...lines)]
+    : [...said, ...lines, ...(text ? [{ who: provider, text }] : [])];
 })]);
 
 /**
@@ -202,10 +202,11 @@ export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pi
       take(error && last?.written ? { ...event, data: { ...event.data, written: undefined } } : event);
       if (last?.answer && !error && (text.trim() || choices?.length)) {
         // The record has the text of the options, the frame has them as buttons.
-        const parts = event.data.parts ?? [{ messages: [last.request], text }], end = parts.at(-1)!;
+        const parts = (event.data.parts ?? [{ messages: [last.request], text }])
+          .map((part, index) => ({ ...part, told: last.parts?.[index]?.told })), end = parts.at(-1)!;
         shown = { ...shown, messages: [
           ...messages.slice(0, -turnMessages([last]).length),
-          ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages }] }]),
+          ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages, told: end.told }] }]),
           ...answerMessage(end.text, choices),
         ] };
       }

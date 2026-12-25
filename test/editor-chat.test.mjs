@@ -2252,3 +2252,62 @@ test('a line the server told reaches the coordinator once with the next message 
   const { messages } = events.findLast(event => event.type === 'history')
   assert.deepEqual(messages.filter(({ who, text }) => who === 'user' || text === line).map(({ text }) => text), ['publish it', line, 'and now?', 'thanks'])
 })
+
+test('a new session gets the lines the server told earlier with the saved history: another tool, or this one after a restart (HYPER-48)', async t => {
+  const setup = await project(t), { targetRoot: root } = setup
+  const { env, calls } = await fakeCoordinator(root, 'claude')
+  await fakeCoordinator(root, 'codex')
+  const id = randomUUID(), line = 'Publish request 1 (abc): published'
+  const open = async provider => {
+    const session = await editorChat({ ...setup, env, provider, whole: true, conversation: id, keepId: true })
+    t.after(() => session.dispose())
+    return session
+  }
+  const first = await open('claude')
+  await first.receive({ type: 'send', text: 'publish it' })
+  await (await openConversation(root, id, { keepId: true })).tell(line)
+  await first.receive({ type: 'send', text: 'and now?' })
+  first.dispose()
+  for (const provider of ['codex', 'claude']) {
+    const session = await open(provider)
+    await session.receive({ type: 'send', text: 'what happened?' })
+    session.dispose()
+    const { tool, prompt } = (await calls()).at(-1)
+    assert.equal(tool, provider)
+    const history = JSON.parse(prompt.match(/^Prior conversation [^:]*: (.*)$/m)[1])
+    assert.deepEqual(history.slice(0, 3).map(({ request, server }) => request ?? server), ['publish it', line, 'and now?'])
+    assert.ok(!prompt.includes('Told in this conversation by the server'), 'once')
+  }
+})
+
+test('a line told while the coordinator answers stands in that turn when the conversation is opened again (HYPER-48)', async t => {
+  const { root, events, open, until } = await reportingChat(t)
+  const env = await answeringBin(root), session = await open('new', { ...PASSING, whole: true, env })
+  const { conversation } = events.find(event => event.type === 'ready')
+  const server = await openConversation(root, conversation, { keepId: true })
+  // Sends each message once the text about the one before it is on the screen, with a line of the server after it.
+  async function run(texts, stop) {
+    const from = events.length, turns = []
+    for (const text of texts) {
+      turns.push(session.send(text))
+      if (text === 'last') break
+      await until(() => events.slice(from).some(event => event.type === 'progress' && event.text.endsWith(`About ${text}.`)))
+      await server.tell(`told after ${text}${stop ? ', stopped' : ''}`)
+      await new Promise(resolve => setTimeout(resolve, 5))
+    }
+    if (stop) await session.receive({ type: 'interrupt' })
+    await Promise.all(turns)
+  }
+  await run(['one', 'three', 'last'])
+  // The fake reads the end of the prompt, where the lines would stand.
+  await server.hear((await server.context(root)).told.map(({ id }) => id))
+  await run(['one'], true)
+  session.dispose()
+  await open(conversation, { ...PASSING, whole: true, env })
+  const { messages } = events.findLast(event => event.type === 'history')
+  assert.deepEqual(messages.map(({ text, ended }) => [text.split('\n')[0], ended]), [
+    ['one', undefined], ['told after one', undefined], ['About one.', undefined],
+    ['three', undefined], ['told after three', undefined], ['About three.', undefined],
+    ['last', undefined], ['About last.', undefined],
+    ['one', undefined], ['told after one, stopped', undefined], ['About one.', 'stopped']])
+})

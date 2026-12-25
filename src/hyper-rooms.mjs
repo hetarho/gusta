@@ -1166,12 +1166,12 @@ export function create(context) {
     // A line in a conversation from the server itself. It opens no engine. The history keeps it for the pages read later
     // and for the next turn (HYPER-48).
     async tell(id, text, conversation) {
-      const to = conversation ?? conversations.last(placeOf(id)) ?? undefined
+      const to = conversation ?? conversations.last(placeOf(id)) ?? undefined, at = new Date().toISOString()
       journal.append(placeOf(id), 'frame', { type: 'notice', text }, to)
       if (!to) return
       try {
         const { root } = await projectOf(id)
-        await (await (deps.openConversation ?? openConversation)(root, to, { keepId: true })).tell(text)
+        await (await (deps.openConversation ?? openConversation)(root, to, { keepId: true })).tell(text, { at })
       } catch (error) {
         // The project was removed meanwhile.
         if (error.statusCode !== 404) process.emitWarning(`A line of the server is not in the history: ${error.code ?? error.message}`)

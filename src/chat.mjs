@@ -121,10 +121,15 @@ function checkedParts(parts, guard) {
   const { held } = findSecrets(parts, guard)
   return { checked: parts.map(({ messages, text }, index) => ({ messages, text: framed(withoutLetters(text, held[index])) })), whole: held.flat().includes(Infinity) }
 }
+// When each part after the first began: when its first message was passed. `times`: that of each message after the first.
+function laterStarts(parts, times) {
+  let from = 0
+  return parts.slice(0, -1).flatMap(({ messages }) => times[(from += messages) - 1] ?? [])
+}
 // What to keep of such a turn: its parts, and as `written` their texts joined, unless there is none or one held a secret.
-export function keptTurn(messages, parts, guard) {
+export function keptTurn(messages, parts, guard, times = []) {
   const { checked, whole } = checkedParts(parts, guard)
-  return { written: !whole && checked.map(({ text }) => text).filter(Boolean).join('\n\n') || undefined, parts: turnParts(messages, checked) }
+  return { written: !whole && checked.map(({ text }) => text).filter(Boolean).join('\n\n') || undefined, parts: turnParts(messages, checked), starts: laterStarts(checked, times) }
 }
 const visible = (value, t) => {
   const text = spoken(value)
@@ -149,8 +154,8 @@ export function createChat({ root, project = root, whole = false, provider, env,
   let unanswered
   // What the session wrote in a turn that failed or was stopped, once it passed the check for secrets.
   let written
-  // The parts of the last turn, however it ended.
-  let parts
+  // The parts of the last turn, however it ended, and when each after the first began.
+  let parts, starts
   // The check for secrets of the last turn that went to the coordinator.
   let checked
   const t = translator(language)
@@ -172,10 +177,14 @@ export function createChat({ root, project = root, whole = false, provider, env,
       fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
     }
     const prior = await conversation?.context(project)
-    const history = prior?.history ?? []
-    for (const item of history) {
-      guard(item.request)
-      guard(item.answer)
+    const history = (prior?.history ?? []).filter(({ server }) => {
+      if (server === undefined) return true
+      try { guard(server); return true } catch { return false /* Never forward a held secret. */ }
+    })
+    for (const { server, request, answer } of history) {
+      if (server !== undefined) continue
+      guard(request)
+      guard(answer)
     }
     if (prior) {
       // A different client may have appended or cleared this chat. Never
@@ -198,7 +207,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
       try { guard(note); sent += '\n\n' + note } catch { /* Never forward a held secret. */ }
     }
     if (running) sent += '\n\n' + runningNote(running, guard)
-    const read = taking?.read ?? []
+    const read = taking?.read ?? [], times = taking?.times ?? []
     const messages = () => [saved(request), ...read]
     let text
     try {
@@ -210,9 +219,11 @@ export function createChat({ root, project = root, whole = false, provider, env,
       text = await answering
       guardText(text, guard)
       if (findSecrets(coordinator.parts ?? [], guard).split) guard.refuse()
-      parts = turnParts(messages(), (coordinator.answers ?? []).map(({ messages, text }) => ({ messages, text: framed(spoken(text)) })))
+      const answers = (coordinator.answers ?? []).map(({ messages, text }) => ({ messages, text: framed(spoken(text)) }))
+      parts = turnParts(messages(), answers)
+      starts = laterStarts(answers, times)
     } catch (error) {
-      ({ written, parts } = keptTurn(messages(), coordinator.parts ?? [], guard))
+      ({ written, parts, starts } = keptTurn(messages(), coordinator.parts ?? [], guard, times))
       coordinator.clear?.()
       throw error
     }
@@ -245,8 +256,10 @@ export function createChat({ root, project = root, whole = false, provider, env,
     const turn = taking, message = typedText(text)
     if (!turn?.guard || !message || message.startsWith('/')) return false
     guardText(message, turn.guard)
+    const at = new Date().toISOString()
     return coordinator.pass?.(message, before => {
       turn.read.push(saved(message))
+      turn.times.push(at)
       // The text that ended here is the last but one: the next one has begun.
       onRead?.(before && checkedParts(coordinator.parts, turn.guard).checked.at(-2).text || undefined)
     }) ?? false
@@ -270,7 +283,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   // Images go only with a message to the coordinator, never with a command.
   // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.
   async function turn(line, signal, expectedDecision, images = [], running, onReady) {
-    exchange = unanswered = written = parts = undefined
+    exchange = unanswered = written = parts = starts = undefined
     const input = typedText(line)
     if (!input) return ''
     if (images.length && input.startsWith('/')) fail(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
@@ -324,7 +337,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     if (!signal?.aborted) last = undefined
     const request = share ? input.slice(6).trim() || t('Summarize this result and suggest next steps.', '공유한 결과를 요약하고 다음 단계를 알려주세요.') : input
     // A command takes no message. /share is one of them: its turn is not saved, so a passed message would be lost.
-    const working = taking = input.startsWith('/') ? undefined : { read: [] }
+    const working = taking = input.startsWith('/') ? undefined : { read: [], times: [] }
     let intent
     try {
       intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy, images, running, onReady)
@@ -337,7 +350,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     // Every coordinator message is part of the one conversation; local commands and /share are not saved.
     if (conversation && (!input.startsWith('/') || yammy) && answer.trim()) {
       // The answer is saved whole. `shown` is what the client displays of it.
-      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: savedRequest(input, working?.read), answer: framed(spoken(intent.message)), shown: framed(answer), ...(parts ? { parts } : {}) }
+      exchange = { id: randomUUID(), previous: cachedTurn, provider: currentRoute?.().tool ?? provider, request: savedRequest(input, working?.read), answer: framed(spoken(intent.message)), shown: framed(answer), ...(parts ? { parts, starts } : {}) }
       cachedTurn = exchange.id
     }
     return result
@@ -355,6 +368,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     get unanswered() { return unanswered && savedRequest(unanswered.request, unanswered.read) },
     get written() { return written },
     get parts() { return parts },
+    get starts() { return starts },
     get pending() { return Boolean(pending) },
     get proposal() {
       return pending && { action: pending.action, work: pending.work, preview: pending.preview }

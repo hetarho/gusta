@@ -40,11 +40,15 @@ function withParts(parts) {
   return validParts(found) ? { parts: found } : {}
 }
 const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
+// The field `starts` of a turn, in the store alone: when it began, then when the first message of each later part was passed.
+// It places the lines the server told while the turn worked.
+const withStarts = (at, later = []) => [at, ...later].every(validDate) ? { starts: [at, ...later] } : {}
 const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
   !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended) && (turn[WRITTEN] === undefined || validText(turn[WRITTEN]))) &&
   (turn.parts === undefined || validParts(turn.parts))
-const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title))
+const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title)) &&
+  (turn.starts === undefined || Array.isArray(turn.starts) && turn.starts.length > 0 && turn.starts.every(validDate))
 // A saved request never starts with `/`: only `/gusta-yammy` is a message, every other command is local. `command` restores it.
 const stored = turn => turn && yammyCommand.test(turn.request) ? { ...turn, request: turn.request.slice(1), command: true } : turn
 const shown = turn => turn.command === true ? '/' + turn.request : turn.request
@@ -145,16 +149,29 @@ async function readPrivate(file) {
   return readJSON(file)
 }
 
-// The lines the server told in a conversation (HYPER-48), oldest first: `after` is the turn saved last by then, and `heard`
-// is set once a session got the line. They have their own file, so an earlier version still reads the turns.
+// The lines the server told in a conversation (HYPER-48), oldest first: `after` is the turn saved last by then, `at` the time,
+// absent in a line of an earlier version, and `heard` is set once a session got the line. They have their own file, so an
+// earlier version still reads the turns.
 const validTold = line => line && typeof line.id === 'string' && uuid.test(line.id) && validText(line.text) &&
-  (line.after === null || typeof line.after === 'string' && uuid.test(line.after))
+  (line.after === null || typeof line.after === 'string' && uuid.test(line.after)) && (line.at === undefined || validDate(line.at))
 
 async function readTold(file) {
   const data = await readPrivate(file)
   if (data === undefined) return []
   if (data?.version !== 1 || !Array.isArray(data.told) || !data.told.every(validTold)) throw new Error('Invalid file of told lines')
   return data.told
+}
+
+// Where a line stands: before the turn at `index`, which is the number of turns for one after them all, or with a `part`
+// from 0 on in that turn, below the messages of that part.
+function placeOf({ after, at }, turns) {
+  const last = after === null ? -1 : turns.findIndex(({ id }) => id === after)
+  // A turn that was saved after `turns` were read is not among them.
+  const index = after !== null && last < 0 ? turns.length : last + 1, turn = turns[index]
+  // An unfinished turn keeps the time it began as its `at`.
+  const starts = turn?.starts ?? (turn?.ended && turn.at ? [turn.at] : [])
+  const part = at ? starts.findLastIndex(start => start <= at) : -1
+  return { index, part: Math.min(part, (turn?.parts?.length ?? 1) - 1) }
 }
 
 // Version 1 stored agy chats as google.
@@ -164,13 +181,17 @@ const upgrade = chats => chats.map(chat => !Array.isArray(chat?.turns) ? chat : 
 
 // Bound the prior context independently of the local transcript. A provider
 // receives only ordinary user/model text, never stored tools or native sessions.
-export function recentHistory(turns) {
-  const history = turns.slice(-6).map(turn => ({ ...(turn.provider ? { provider: turn.provider } : {}), request: shown(turn), answer: turn.answer }))
-  while (history.length > 1 && bytes(history) > 48000) history.shift()
-  if (bytes(history) > 48000) {
+// `entries`: turns, and between them the lines the server told, as { server: text }. The newest turn goes last.
+export function recentHistory(entries) {
+  const turns = entries.filter(entry => entry.server === undefined), newest = turns.at(-1)
+  const history = entries.slice(entries.indexOf(turns.at(-7)) + 1).map(entry => entry.server !== undefined ? entry
+    : { ...(entry.provider ? { provider: entry.provider } : {}), request: shown(entry), answer: entry.answer })
+  const kept = newest ? entries.length - entries.indexOf(newest) : 1
+  while (history.length > kept && bytes(history) > 48000) history.shift()
+  if (newest && bytes(history) > 48000) {
     history[0] = { ...history[0], request: clipped(history[0].request, 7700), answer: clipped(history[0].answer, 7700) }
-    if (bytes(history) > 48000) return []
   }
+  while (bytes(history) > 48000) history.shift()
   return history
 }
 
@@ -335,14 +356,14 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   // A damaged file loses its lines only, never the turns.
   const toldIn = async chatId => blocked ? [] : readTold(toldOf(chatId)).catch(() => [])
   // Keeps a line the server told here. It is no turn: no model wrote it. The same line is kept once. Throws when it
-  // cannot be saved.
-  async function tell(text) {
+  // cannot be saved. `at`: when it was told.
+  async function tell(text, { at = new Date().toISOString() } = {}) {
     const line = clean(text)
     if (blocked || !validText(line)) throw new Error('The line cannot be saved')
     await write(id, async () => {
       const { turns } = await readTurns(fileOf(id)), told = await toldIn(id)
       if (told.some(entry => entry.text === line)) return
-      await atomicJSON(toldOf(id), { version: 1, told: [...told, { id: randomUUID(), after: turns.at(-1)?.id ?? null, text: line }] })
+      await atomicJSON(toldOf(id), { version: 1, told: [...told, { id: randomUUID(), after: turns.at(-1)?.id ?? null, at, text: line }] })
     }, { wait: WRITE_WAIT_MS })
   }
   // A session got these lines. A mark that is not saved only tells them again.
@@ -353,13 +374,14 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       await atomicJSON(toldOf(id), { version: 1, told: told.map(line => ids.includes(line.id) ? { ...line, heard: true } : line) })
     }, { wait: WRITE_WAIT_MS }).catch(() => {})
   }
-  async function append({ user, answer, provider, error, history }) {
+  // `at`: when the turn began.
+  async function append({ user, answer, provider, error, history, at }) {
     // history comes only from a successful model response. Never reconstruct
     // it from the rendered answer, which can also contain a local preview.
     const saved = stored(history && { ...history, parts: undefined })
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
         typedText(clean(user)) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
-    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withParts(history.parts) }
+    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withParts(history.parts), ...withStarts(at, history.starts) }
     await update(turns => {
       const last = answered(turns).at(-1)?.id
       if (turns.some(entry => entry.id === turn.id)) return
@@ -371,10 +393,10 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   }
   // Keeps the owner's message of a turn without a whole answer, and as `written` what was written of it. The caller
   // has checked that text and `parts` for secrets. `at` is when the turn began: the same turn reported twice is kept once.
-  // The caller passes only a message that was accepted for sending.
-  async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts }) {
+  // The caller passes only a message that was accepted for sending. `starts`: when each part after the first began.
+  async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts, starts }) {
     const text = typeof written === 'string' ? clean(written) : ''
-    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended, ...(text ? { [WRITTEN]: text } : {}), ...withParts(parts) })
+    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended, ...(text ? { [WRITTEN]: text } : {}), ...withParts(parts), ...withStarts(at, starts) })
     if (!ENDED.includes(ended) || !validLine(turn)) return
     await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
@@ -402,7 +424,8 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   }
   // One page of whole turns, the newest page first and oldest first within it. Null for a conversation
   // the store does not have. A turn has `provider` and `answer`, or `ended` and maybe
-  // `written`. Either can have `parts`, and `told`: the lines the server told between the turn before it and its end.
+  // `written`. Either can have `parts`, and `told`: the lines the server told between the turn before it and its start.
+  // Those told while it worked are the `told` of a part, so such a turn of one message has `parts` too.
   // The newest page has as its own `told` those after its last turn.
   async function read(wanted, { limit = limits.readPage, before } = {}) {
     if (typeof wanted !== 'string' || !uuid.test(wanted)) return null
@@ -411,12 +434,17 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       await refresh()
       turns = own
     } else turns = blocked ? [] : (await readTurns(fileOf(wanted)).catch(() => ({ turns: [] }))).turns
-    const told = await toldIn(wanted)
-    const toldAfter = turn => {
-      const lines = told.filter(({ after }) => after === (turn?.id ?? null)).map(({ text }) => text)
+    const told = (await toldIn(wanted)).map(line => ({ text: line.text, ...placeOf(line, turns) }))
+    const toldAt = (index, part = -1) => {
+      const lines = told.filter(line => line.index === index && line.part === part).map(({ text }) => text)
       return lines.length ? { told: lines } : {}
     }
-    const newest = before === undefined ? toldAfter(turns.at(-1)) : {}
+    function partsOf(turn, index) {
+      if (!told.some(line => line.index === index && line.part >= 0)) return turn.parts ? { parts: turn.parts } : {}
+      const text = turn.ended ? turn[WRITTEN] : turn.answer
+      return { parts: (turn.parts ?? [{ messages: [shown(turn)], ...(text ? { text } : {}) }]).map((part, number) => ({ ...part, ...toldAt(index, number) })) }
+    }
+    const newest = before === undefined ? toldAt(turns.length) : {}
     if (!turns.length) return newest.told ? { turns: [], next: null, ...newest } : null
     const end = before === undefined ? turns.length : Math.max(0, turns.findIndex(turn => turn.id === before))
     const start = Math.max(0, end - limit)
@@ -424,17 +452,24 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       turns: turns.slice(start, end).map((turn, index) => ({
         id: turn.id, ...(turn.at ? { at: turn.at } : {}), request: shown(turn),
         ...(turn.ended ? { ended: turn.ended, ...(turn[WRITTEN] ? { [WRITTEN]: turn[WRITTEN] } : {}) } : { provider: turn.provider, answer: turn.answer }),
-        ...(turn.parts ? { parts: turn.parts } : {}), ...toldAfter(turns[start + index - 1]),
+        ...partsOf(turn, start + index), ...toldAt(start + index),
       })),
       next: start > 0 ? turns[start].id : null, ...newest,
     }
   }
-  // `told`: the lines no session got yet, as { id, text }, for `hear`.
+  // `told`: the lines no session got yet, as { id, text }, for `hear`. The others are in `history`, which a new session gets:
+  // another tool, or this one after a restart (ARCH-12).
   async function context(workspace) {
     if (await projectKey(workspace) !== key) throw new SkillPackageError('The project changed. Reopen chat in this project.')
     await refresh()
-    const told = (await toldIn(id)).filter(({ heard }) => !heard).map(({ id, text }) => ({ id, text }))
-    return { last: answered(own).at(-1)?.id, history: recentHistory(recent(answered(own), limits)), ...(told.length ? { told } : {}) }
+    const lines = await toldIn(id), turns = own
+    const told = lines.filter(({ heard }) => !heard).map(({ id, text }) => ({ id, text }))
+    // A line told while a turn worked reached the session after that turn.
+    const heard = lines.filter(({ heard }) => heard).map(line => ({ server: line.text, place: placeOf(line, turns) }))
+    const heardAt = (index, during) => heard.filter(({ place }) => place.index === index && place.part >= 0 === during).map(({ server }) => ({ server }))
+    const known = new Map(recent(answered(turns), limits).map(turn => [turn.id, turn]))
+    const entries = [...turns.flatMap((turn, index) => [...heardAt(index, false), known.get(turn.id) ?? [], ...heardAt(index, true)].flat()), ...heardAt(turns.length, false)]
+    return { last: answered(turns).at(-1)?.id, history: recentHistory(entries), ...(told.length ? { told } : {}) }
   }
   return { id, append, appendEnded, tell, hear, snapshot, list, read, context, runs, clear: () => update(() => null) }
 }

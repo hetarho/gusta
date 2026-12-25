@@ -121,12 +121,15 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   }
   const toldMessages = (told = []) => told.map(text => ({ who: 'assistant', text }))
   // A saved turn as messages. An ended one has its mark, and the text it was still writing, on the owner's last message.
-  // The lines the server told come before it, as its notices did (HYPER-48).
+  // The lines the server told before it come first, and those told while it worked below the messages of their part, as its
+  // notices did (HYPER-48).
   function turnMessages({ request, provider = 'assistant', answer, ended, told, [WRITTEN]: written, parts = [{ messages: [request], text: ended ? written : answer }] }) {
-    return [...toldMessages(told), ...parts.flatMap(({ messages, text }, index) => {
-      const said = messages.map(message => ({ who: 'user', text: message }))
-      if (!ended || index < parts.length - 1) return [...said, ...(text ? [{ who: provider, text }] : [])]
-      return [...said.slice(0, -1), { ...said.at(-1), ended, ...(text ? { [WRITTEN]: text } : {}) }]
+    return [...toldMessages(told), ...parts.flatMap(({ messages, text, told }, index) => {
+      const said = messages.map(message => ({ who: 'user', text: message })), lines = toldMessages(told)
+      if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text }] : [])]
+      // The lines stand above the text, so it is a message of its own.
+      if (lines.length && text) return [...said, ...lines, { who: 'assistant', text, ended }]
+      return [...said.slice(0, -1), { ...said.at(-1), ended, ...(text ? { [WRITTEN]: text } : {}) }, ...lines]
     })]
   }
   // The newest page goes into every `history` frame, so it is bounded: whole turns, at least one.
@@ -551,7 +554,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined, passWaiting)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
-        else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history })
+        else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history, at })
         send({ type: 'history', updated: true, ...await history() })
       }
       if (whole) parts = answeredParts(chat.parts)
@@ -568,7 +571,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     } finally {
       started = await startedRun(followed)
       takeBack()
-      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts })
+      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts, starts: chat.starts })
       active = null
     }
     // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one

@@ -116,12 +116,13 @@ import { fileURLToPath } from 'node:url'
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
  * @property {string} [written] of an ended turn: the answer text written until then. Its `answer` frame has it too.
- * @property {{messages: string[], text?: string}[]} [parts] of a turn whose session read more than one message: the messages
+ * @property {{messages: string[], text?: string, told?: string[]}[]} [parts] of a turn whose session read more than one message: the messages
  *   it read together, then what it wrote after reading them, if anything (ARCH-13). The last `text` of an ended turn is
  *   the one it was still writing. `request`, `answer` and `written` stay joined. The `answer` frame of the turn has `parts` too. While the
  *   turn works, the `passed` frame with `read` has as `written` what was written since the read before it, and later
- *   `progress` frames have only the text after it.
- * @property {string[]} [told] the lines the server told since the turn before, shown before this one (HYPER-48)
+ *   `progress` frames have only the text after it. A saved turn of one message has them too when the server told a line while it
+ *   worked: `told` has the lines told after the messages of the part, shown between them and `text` (HYPER-48).
+ * @property {string[]} [told] the lines the server told between the turn before and this one, shown before it (HYPER-48)
  *
  * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
  *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`

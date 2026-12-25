@@ -10,6 +10,7 @@ import { openConversation } from '../src/conversations.mjs'
 import { CONTRACT, hyperStateDir } from '../src/hyper-contract.mjs'
 import { create, routes } from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import { endCutTurns } from '../src/hyper-turns.mjs'
 
 const ROOM = 'room:a'
 
@@ -388,4 +389,42 @@ test('a line the server told is on every later page once, where it was told', as
   assert.deepEqual(lines(await service.read(ROOM, id)), [[undefined, ['first end']], [], ['second end']])
   await turn('three')
   assert.deepEqual(lines(await service.read(ROOM, id)), [[undefined, ['first end'], ['second end']], [], undefined])
+})
+
+test('a line the server told while a turn worked stays in that turn on every later page', async t => {
+  const { start: serve, project } = await server(t)
+  const { id } = await stored(project, 'before')
+  const { journal, service, frame } = serve()
+  await service.setOpen(ROOM, (await service.create(ROOM)).id, true)
+  const saved = await openConversation(project, id, { keepId: true })
+  // As the room tells it. The steps are apart, so that each has a time of its own.
+  const step = async data => { await delay(5); frame(ROOM, data, id); await delay(5) }
+  const tell = async text => {
+    const at = new Date().toISOString()
+    frame(ROOM, { type: 'notice', text }, id)
+    await saved.tell(text, { at })
+  }
+  const last = page => { const { request, ended, told, parts } = page.turns.at(-1); return { request, ended, told, parts } }
+  const at = new Date().toISOString()
+  await step(start('one'))
+  await tell('published')
+  const working = await service.read(ROOM, id)
+  assert.deepEqual([types(working.frames), working.told, last(working).request], [['start', 'notice'], undefined, 'before'])
+  const { last: previous } = await saved.context(project)
+  await saved.append({ user: 'one', answer: 'yes', provider: 'claude', at, history: { id: randomUUID(), provider: 'claude', request: 'one', answer: 'yes', previous } })
+  const ending = await service.read(ROOM, id)
+  assert.deepEqual([types(ending.frames), ending.told, last(ending).request], [['start', 'notice'], undefined, 'before'], 'saved, but its end is still to come')
+  await step(answer())
+  const parts = [{ messages: ['one'], text: 'yes', told: ['published'] }], page = await service.read(ROOM, id)
+  assert.deepEqual([last(page), page.told, types(page.frames)], [{ request: 'one', ended: undefined, told: undefined, parts }, undefined, []])
+
+  // A turn that a restart cuts after its session read a second message.
+  await step(start('two'))
+  await step({ type: 'passed', id: 'p', text: 'more' })
+  await step({ type: 'passed', id: 'p', read: true, written: 'half' })
+  await tell('stopped')
+  const cut = endCutTurns(journal, stream => stream === ROOM, { env: process.env, conversationOf: () => id, foldersOf: async () => [project] })
+  await Promise.all([cut.shown, cut.saved])
+  assert.deepEqual(last(await service.read(ROOM, id)), { request: 'two\n\nmore', ended: 'cut', told: undefined,
+    parts: [{ messages: ['two'], text: 'half' }, { messages: ['more'], told: ['stopped'] }] })
 })

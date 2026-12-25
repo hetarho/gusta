@@ -300,7 +300,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
         // Saved, but its end is still to come as an event: the frames show it.
         if (!turn || turn.end !== null) break
         turns.pop()
-        told.unshift(...last.told ?? [])
+        told.unshift(...last.told ?? [], ...(last.parts ?? []).flatMap(part => part.told ?? []))
       }
       const cut = Math.max(entry.floor, turn?.end ?? 0)
       const events = journal.since(turn ? turn.end - 1 : cut, [place]).filter(event => event.kind === 'frame' && conversationOf(event) === id)
