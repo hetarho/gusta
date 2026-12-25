@@ -47,6 +47,7 @@ gusta-registered: true
 | T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
 | T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
 | T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
+| T401 | Fix review findings of T400 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,5 +61,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T401
 - gusta-implement-task T392
 - gusta-implement-task T394
