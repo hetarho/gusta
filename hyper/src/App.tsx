@@ -318,7 +318,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                   {/* While the owner reads on it is out of the way. The keyboard brings it back. */}
                   <header className="conversation-heading" onFocus={({ currentTarget }) => currentTarget.parentElement?.removeAttribute('data-reading')}>
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
-                    {/* The title takes the free width: a long name shortens down to its least width, then the switch scrolls. */}
+                    {/* The title takes the free width: a long name shortens down to its least width, then the switch scrolls.
+                        On larger text the switch has a line of its own. */}
                     <div className={room || view.stream === lobbyStream
                       ? 'heading-name' : undefined}>
                       <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
@@ -326,13 +327,13 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
-                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 type-secondary font-medium" onClick={() => void store.startUpgrade()}
+                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="heading-update w-auto px-2 type-secondary font-medium" onClick={() => void store.startUpgrade()}
                         disabled={state.upgradeStarting || state.connection !== 'online'}>
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
                       </PendingButton>
                     )}
                     {view.stream === lobbyStream && !state.places[lobbyStream] && newConversation(view)}
-                    {view.id && <div className="flex min-w-0" ref={(place) => { if (place) setSwitchPlace(place); }} />}
+                    {view.id && <div className="heading-views flex min-w-0" ref={(place) => { if (place) setSwitchPlace(place); }} />}
                     {room && chatView && (
                       <RoomMenu lang={lang} external={Boolean(external)}
                         newReason={newReason} startNew={() => startInRoom(view, room.id)}

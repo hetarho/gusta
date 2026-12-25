@@ -424,6 +424,34 @@ it('keeps the first letters of a room\'s name in the header, and its views scrol
   expect(rule('.conversation-heading .room-tabs button')).toMatch(/ min-w-\(--size-target\) .*whitespace-nowrap/);
 });
 
+it('gives the switch a second header line where larger text leaves no room for one view beside the name (HYPER-10)', () => {
+  expect(rules).toContain('container: shell / inline-size;');
+  const [, limit, second] = /@container shell \(width < (\d+)rem\) \{\n([^]*?)\n {2}\}/.exec(rules)!;
+  const wraps = second.split('\n').map((line) => line.trim());
+  // The conversation, the tabs and the toasts follow the height of the header, and it steps away as a whole.
+  expect(wraps).toContain('.conversation:has(.room-tabs, .heading-update) { --size-header: calc(var(--size-target) * 2); }');
+  expect(wraps).toContain('.conversation-heading { flex-wrap: wrap; }');
+  // The name asks for no width, so the first line never breaks, and the switch comes after the menu button.
+  expect(wraps).toContain('.heading-name { flex: 1 1 0; }');
+  expect(wraps).toContain('.conversation-heading > :is(.heading-views, .heading-update) { order: 1; flex: 1 0 100%; }');
+
+  const rem = (value: string) => Number(/([\d.]+)rem/.exec(value)![1]);
+  const button = rem(shared('size-touch'));
+  const name = rem(shared('name-least')) + 5 * rem(token('spacing')!);
+  const sides = 2 * rem(token('spacing')!);
+  const view = 5; // The longest word of a view, "Previews", at 13 of 16 px with its sides.
+  for (const [width, text] of [[320, 16], [360, 16], [360, 18], [360, 20], [360, 24], [360, 32], [360, 40], [430, 24], [320, 32]]) {
+    const line = width / text - sides;
+    const at = `${width} px, text of ${text} px`;
+    if (width / text >= Number(limit)) expect(line - 3 * button - name, at).toBeGreaterThanOrEqual(view);
+    else {
+      expect(line - button, at).toBeGreaterThanOrEqual(view);
+      expect(line - 2 * button, at).toBeGreaterThan(0);
+      if (text <= 24) expect(line - 2 * button, at).toBeGreaterThanOrEqual(name);
+    }
+  }
+});
+
 it('steps the header aside without a word or a tab leaving the screen, and only where tabs take its place', () => {
   expect(bodies('.conversation-heading, .tab-strip, .tab-strip ~ :not(.contents), .toasts')).toContain('transform: var(--step, none);');
   const stepping = [...rules.matchAll(/([^\n{}]*) \{ --step: ([^;]*);/g)];

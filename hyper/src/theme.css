@@ -299,6 +299,7 @@
 @layer components {
   .shell {
     @apply relative isolate mx-auto flex h-dvh max-w-(--shell-max) flex-col overflow-hidden bg-panel;
+    container: shell / inline-size;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .navigation { @apply relative flex min-h-0 flex-1 flex-col; }
@@ -1112,6 +1113,16 @@
   .conversation-heading .room-tabs button { @apply relative isolate flex w-auto min-w-(--size-target) items-center justify-center rounded-full px-2 type-secondary font-medium whitespace-nowrap text-muted -outline-offset-2 hover:bg-transparent; }
   .conversation-heading .room-tabs button[aria-pressed="true"] { @apply font-semibold text-accent; }
   .room-tabs button[aria-pressed="true"]::before { content: ""; @apply absolute inset-x-0 -z-1 rounded-full border; inset-block: calc((100% - var(--size-small)) / 2 + 2px); border-color: var(--edge-gold); background-color: var(--glass-gold); }
+  /* A line of its own for the switch and the button after it, or for the lobby's update button, where larger text leaves less beside the name
+     than the word of one view (HYPER-10). The name then takes what the buttons of the first line leave, so that no third line is needed. */
+  @container shell (width < 20rem) {
+    .conversation:has(.room-tabs, .heading-update) { --size-header: calc(var(--size-target) * 2); }
+    .conversation-heading { flex-wrap: wrap; }
+    .heading-name { flex: 1 1 0; }
+    .conversation-heading > :is(.heading-views, .heading-update) { order: 1; flex: 1 0 100%; }
+    .room-tabs, .room-tabs-line { flex: 1; }
+    .conversation-heading .room-tabs button { flex-grow: 1; }
+  }
   .tab-new .tool, .tab-end .tool { background-color: transparent; }
 
   /* A row of Previews and of Progress: a title, what stands beside it, and its one button at the right. */

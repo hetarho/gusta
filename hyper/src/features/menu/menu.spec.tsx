@@ -196,8 +196,9 @@ it.each([['a trusted device', {}], ['an external session', EXTERNAL.answers]])('
     await press(viewTab(view));
     expect(app!.host.querySelector('.tab-strip')).toBeNull();
     expect([...everyNew()]).toEqual([newButton()]);
-    // Left of the menu button, after the switch.
+    // Left of the menu button, after the switch. On larger text both move to a line of their own.
     const place = menuButton()!.previousElementSibling!;
+    expect(place.classList.contains('heading-views')).toBe(true);
     expect(place.contains(viewTab(view))).toBe(true);
     expect([...place.querySelectorAll('button')].at(-1)).toBe(newButton());
     await press(viewTab('Chat'));
