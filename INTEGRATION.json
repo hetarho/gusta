@@ -742,11 +742,11 @@
       "branch": "gusta-session-start-chatread-0ff4a635",
       "head": "b93dce20bf45913b293ca959d08190ccfcae0869",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T08:41:21.674Z",
+      "status": "paused",
+      "at": "2026-12-25T08:41:23.685Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "unfinished"
+      "reason": "session-ended"
     }
   },
   "gate": null,
