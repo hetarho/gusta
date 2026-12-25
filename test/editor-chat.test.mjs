@@ -1801,7 +1801,7 @@ else {
   const run = async (chat, text) => {
     const from = events.length, turn = chat.send(text)
     if (text.startsWith('stop')) {
-      await until(() => events.slice(from).some(event => event.type === 'progress' && event.activity))
+      await until(() => events.slice(from).some(event => event.type === 'progress' && event.activity === 'reading'))
       await chat.receive({ type: 'interrupt' })
     }
     await turn
