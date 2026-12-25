@@ -24,6 +24,7 @@ gusta-kind: report
 - task T358: completed · claude[default]/opus@high (212abeb363c2)
 - task T359: completed · claude[default]/opus@high (aa1d60041ff6)
 - task T346: completed · claude[default]/opus@high (c384755b2c71)
+- task T360: completed · claude[default]/opus@high (76669dcec1c8)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -297,6 +298,7 @@ gusta-kind: report
 - 261225 decided HYPER-44: T343: 로비 Settings의 agents·Yammy 범위 행은 어디서 시트를 열까? → 로비 대화로 옮겨 그 위에 연다. 다시 실행할 요청은 없다 (대안: 설정 화면 위에 연다). 이유: ARCH-9의 시트는 Chat 시트이고, 바꾼 정책을 조정자에게 보내는 메시지와 해석 답이 그 대화에 보인다
 - 261225 decided T345: T345 touches에 없는 파일을 고쳐야 하나? → hyper/src/App.tsx(메뉴에 inbox 동작·입력창 연결)와 menu.spec.tsx(미구현 안내 검사 교체)를 touches에 추가 (alt: store를 우회 연결해 touches 유지). 이유: 완료기준에 필요하고 단일 세션이라 겹치는 작업이 없다
 - 261225 decided HYPER-46: T346: 방을 멈추는 기준은 프로젝트 폴더의 잠금 파일 버전 하나로 정했다. 그래서 (1) 잠금 파일이 깨져 버전을 못 읽으면 상태를 모름(null)으로 두고 멈추지 않는다 (대안: missing으로 보고 멈춤). 이유: 멈추면 소유자가 대화로 그 파일을 고칠 수 없다. (2) 프로젝트는 최신인데 그 대화의 도구용 스킬이나 작업 공간의 스킬이 없으면 대화는 GUSTA 없이 일하고 안내 한 줄로 gusta install 실행을 권한다 (대안: 거절, 지금까지처럼 조용히 설치). 이유: 최신인 프로젝트는 멈추지 않고 서버가 조용히 설치하지 않는다는 완료기준
+- 261225 decided HYPER-46 T360: T360: T346 때 정한 (2)를 바꿨다. 프로젝트는 최신인데 대화가 실제로 일하는 폴더에 그 도구용 GUSTA가 없거나 서버보다 오래되면 이제 메시지를 이유와 함께 돌려보낸다(이전: GUSTA 없이 일하고 안내만 함). 작업이 모두 반영된 작업 공간은 land 브랜치 최신 커밋으로 먼저 옮긴다(fast-forward만). 대안: 서버가 작업 공간에 자동 설치. 이유: 서버가 조용히 설치하지 않는다는 완료기준을 지키고, 반영 안 된 작업은 건드리지 않기 위해서다. 영향: 프로젝트를 업데이트한 뒤 반영 안 된 작업이 있는 대화는 land 브랜치를 병합해야 이어 갈 수 있다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -354,6 +356,8 @@ gusta-kind: report
 - review T358 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T359
 - review T359 (unit 18): approved by codex/gpt-6.1-terra@ultra
 - review T346 (unit 19): changes_requested by codex/gpt-6.1-terra@ultra, 6 findings → T360
+- phase gate 6 54ba2254: pass (-)
+- review T360 (unit 20): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T361
 
 ## next
 - continue remaining work
