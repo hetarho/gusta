@@ -740,10 +740,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-chatread-0ff4a635",
-      "head": "d1f2b2002dded3b400ffb2cbf3ffaba862723ccf",
+      "head": "a80f44db8535206e604253007d28bc4507ebafe0",
       "land": "main",
       "status": "working",
-      "at": "2026-12-25T07:20:49.181Z",
+      "at": "2026-12-25T07:36:35.085Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "unfinished"
@@ -767,7 +767,7 @@
       "pid": 2145463
     },
     "phase": "failed",
-    "signal": "2026-12-25T07:20:49.181Z",
+    "signal": "2026-12-25T07:36:35.085Z",
     "cohort": [],
     "candidate": "9fcfe4908f6cc12ef783a53e258cfc147db2de84",
     "checks": [
