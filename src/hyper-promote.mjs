@@ -60,18 +60,29 @@ async function askProd({ call, env, files, alive, move }) {
 // For a command, which only asks. The journal tells for an earlier version, and only the watcher acts on it.
 async function answersOpen({ now, ...ask }) {
   const said = await askProd(ask)
-  return said === EARLIER ? turnsInJournal(ask.env, now) : said
+  return said === EARLIER ? workInJournal(ask.env, now) : said
 }
 
-// Whether the journal of the running server has a turn without an end. An answer that ended just now counts too: its
-// engine still saves the conversation, and a message that waited starts the next turn. null: it cannot be read now, or
-// the server is in the middle of a line, which can be the start of a turn. Nothing here may cut that line.
-function turnsInJournal(env, now = Date.now) {
+// Whether this server installs or updates a project's GUSTA: a kill between two files would leave the project half
+// changed. A `running` from before its start is what an earlier server that was killed left, and never gets its end.
+function kitWorks(events, env) {
+  const last = new Map(events.filter(({ kind }) => kind === 'kit').map(event => [event.data?.id, event]))
+  const running = [...last.values()].filter(({ data }) => data?.state === 'running')
+  if (!running.length) return false
+  const { startedAt } = JSON.parse(nodeFs.readFileSync(serverFile(env), 'utf8'))
+  return running.some(({ at }) => !(Date.parse(at) < Date.parse(startedAt)))
+}
+
+// Whether the journal of the running server has work that a kill would cut: a turn without an end, or a change of a
+// project's GUSTA. An answer that ended just now counts too: its engine still saves the conversation, and a message that
+// waited starts the next turn. null: it cannot be read now, or the server is in the middle of a line, which can be the
+// start of either. Nothing here may cut that line.
+function workInJournal(env, now = Date.now) {
   let torn = false
   const fs = { ...nodeFs, mkdirSync() {}, truncateSync() { torn = true } }
   try {
     const events = createJournal({ dir: path.join(hyperStateDir(env), 'events'), fs }).since(0)
-    if (openTurns({ since: () => events }, () => true).length) return true
+    if (openTurns({ since: () => events }, () => true).length || kitWorks(events, env)) return true
     const ended = events.findLast(({ kind, data }) => kind === 'frame' && ['answer', 'fatal'].includes(data?.type))
     const ago = now() - Date.parse(ended?.at)
     if (ago >= 0 && ago < PROMOTE.pollMs) return true
@@ -109,7 +120,8 @@ const readProcessState = async pid => (await fs.readFile(`/proc/${pid}/stat`, 'u
 const killedByStop = unit => `${unit}\n[Service]\nKillSignal=SIGKILL\n`
 
 // Ends a prod that goes on starting turns: its process stands still for the last look at the journal, and is woken when
-// a turn is open or anything fails. `tx.frozen` is on disk from before the freeze until prod runs again or has ended.
+// a turn or an install is open or anything fails. `tx.frozen` is on disk from before the freeze until prod runs again or
+// has ended.
 function earlierProd({ tx, persist, env, files, callSystem, alive, now, sleep, processState = readProcessState }) {
   const signal = name => systemctl(callSystem, ['kill', '--kill-whom=main', `--signal=${name}`, PROD_UNIT])
   const useUnit = async unit => {
@@ -142,15 +154,15 @@ function earlierProd({ tx, persist, env, files, callSystem, alive, now, sleep, p
   }
   return {
     awake,
-    // Whether prod has ended, without a turn cut.
+    // Whether prod has ended, without a turn or an install cut.
     async ended() {
-      if (turnsInJournal(env, now) !== false) return false
+      if (workInJournal(env, now) !== false) return false
       tx.frozen = true
       await persist('waiting')
       try {
         await signal('SIGSTOP')
         await standsStill()
-        if (turnsInJournal(env, now) === false) {
+        if (workInJournal(env, now) === false) {
           await useUnit(killedByStop(tx.fromUnit))
           await systemctl(callSystem, ['stop', PROD_UNIT])
           delete tx.frozen

@@ -44,7 +44,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T403 | The lobby shows its kept messages again when an engine opens | HYPER ARCH | - | todo |
-| T404 | Fix review findings of T402 | ARCH | - | todo |
+| T404 | Fix review findings of T402 | ARCH | - | doing@261225.restfin |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -533,6 +533,7 @@ async function earlierProd(f, said = { ok: true }) {
   const dir = path.join(hyperStateDir(f.env), 'events'), journal = createJournal({ dir, clock: f.now }), call = f.deps.callLocal
   const server = { state: 'S', log: [], units: [], on: () => {}, dir,
     tell: frame => journal.append('room:p1', 'frame', frame, 'r1'),
+    kit: (state, id = 'p1') => journal.append('system', 'kit', { id, state, action: 'update' }),
     open: () => openTurns(createJournal({ dir }), () => true).length,
     tx: async () => JSON.parse(await readFile(transactionFile(f.env), 'utf8')) }
   let pid = 123, loaded = 'old unit\n', watched = false
@@ -614,6 +615,48 @@ test('a turn that an earlier prod begins right after the look at its journal is 
   // An answer that has just ended counts for one more poll: a message behind it starts the next turn.
   assert.deepEqual([result.state, polls], ['kept', 4])
   assert.deepEqual(server.log, ['SIGSTOP', 'look', 'SIGCONT', ...frozenEnd])
+})
+
+test('an earlier prod that changes the GUSTA of a project holds the move, also when that begins right after the look', async t => {
+  for (const [last, late] of [['done', false], ['failed', false], ['done', true]]) {
+    const f = await versionFixture(t), server = await earlierProd(f)
+    let polls = 0, works = false
+    const start = () => { works = true; server.kit('running') }
+    if (!late) start()
+    // The change of another project that has ended says nothing about this one.
+    server.kit('running', 'p2')
+    server.kit('done', 'p2')
+    server.on = verb => {
+      if (late && polls === 0 && !works) start()
+      if (verb === 'stop') assert.equal(works, false, 'the stop cut the change')
+    }
+    if (!late) assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'held')
+    const result = await (late ? server.keep : server.watch)({ sleep: async ms => {
+      assert.equal(server.state, 'S', 'prod goes on with the change')
+      await f.deps.sleep(ms)
+      if (++polls === 3) { works = false; server.kit(last) }
+    } })
+    assert.deepEqual([result.state, polls], ['kept', 3])
+    assert.deepEqual(server.log, late ? ['SIGSTOP', 'look', 'SIGCONT', ...frozenEnd] : frozenEnd)
+  }
+})
+
+test('a change of a project that a killed server left without an end does not hold a later move, one of the running server does', async t => {
+  for (const left of [true, false]) {
+    const f = await versionFixture(t), server = await earlierProd(f)
+    const start = async () => {
+      await f.deps.sleep(1)
+      await writeFile(serverFile(f.env), JSON.stringify({ pid: 123, root: '/srv/gusta', startedAt: new Date(f.now()).toISOString() }))
+      await f.deps.sleep(1)
+    }
+    // A server from before the start of this machine counts as gone.
+    await f.deps.sleep(Date.now())
+    if (!left) await start()
+    server.kit('running')
+    if (left) await start()
+    const kept = await server.keep({ sleep: async () => assert.fail('the move waited') })
+    assert.deepEqual([kept.state, server.log], left ? ['kept', frozenEnd] : ['held', []])
+  }
 })
 
 test('an earlier prod without an open turn never runs again from the freeze to its end, and the units keep no trace of it', async t => {
