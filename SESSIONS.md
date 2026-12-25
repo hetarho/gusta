@@ -396,6 +396,7 @@ gusta-kind: sessions
 - 261225 suggest HYPER-27: T342: HYPER-27 still says the new-conversation button stands at the right end of the room header, while HYPER-43 moves it into the room menu. T342 follows HYPER-43. Suggested: update the HYPER-27 sub-item with gusta-update-ssot.
 - 261225 decided HYPER-44: T343: 로비 Settings의 agents·Yammy 범위 행은 어디서 시트를 열까? → 로비 대화로 옮겨 그 위에 연다. 다시 실행할 요청은 없다 (대안: 설정 화면 위에 연다). 이유: ARCH-9의 시트는 Chat 시트이고, 바꾼 정책을 조정자에게 보내는 메시지와 해석 답이 그 대화에 보인다
 - 261225 decided T345: T345 touches에 없는 파일을 고쳐야 하나? → hyper/src/App.tsx(메뉴에 inbox 동작·입력창 연결)와 menu.spec.tsx(미구현 안내 검사 교체)를 touches에 추가 (alt: store를 우회 연결해 touches 유지). 이유: 완료기준에 필요하고 단일 세션이라 겹치는 작업이 없다
+- 261225 decided HYPER-46: T346: 방을 멈추는 기준은 프로젝트 폴더의 잠금 파일 버전 하나로 정했다. 그래서 (1) 잠금 파일이 깨져 버전을 못 읽으면 상태를 모름(null)으로 두고 멈추지 않는다 (대안: missing으로 보고 멈춤). 이유: 멈추면 소유자가 대화로 그 파일을 고칠 수 없다. (2) 프로젝트는 최신인데 그 대화의 도구용 스킬이나 작업 공간의 스킬이 없으면 대화는 GUSTA 없이 일하고 안내 한 줄로 gusta install 실행을 권한다 (대안: 거절, 지금까지처럼 조용히 설치). 이유: 최신인 프로젝트는 멈추지 않고 서버가 조용히 설치하지 않는다는 완료기준
 
 ## unlanded
 | id | tag | branch | commit | at |
