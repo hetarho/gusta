@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r35 | One always-on server commands every project and administers itself from the owner's phone.
+> r36 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -45,7 +45,14 @@ gusta-first: [1, 2, 5]
     - Paths under `/api/` and `/local/` are not answered on a preview.
     - The server binds to 127.0.0.1 on `$PORT` only.
   - An address stays the same for its project and branch or variant while the preview is open.
-  - A preview stays open until its branch or comparison is closed or the owner closes it. Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
+  - A preview stays open only while there is something to look at. It closes by itself when:
+    - the owner's choice for its comparison is recorded, or the comparison is dropped: every preview of that comparison closes
+    - its branch has landed or no longer exists
+    - the owner closes it
+  - A closed preview is stopped and leaves the room's Previews view, and its address no longer answers. The room is told in one line which previews closed and why, without a model call →~HYPER-4.
+  - Closing removes the preview's own worktree. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
+  - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
+  - Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
   - A connection that fails because port 443 is already in use says that the port is in use. It names the addresses that hold the port, and the program wherever the server sees it without administrator rights. It never tells the owner to open a firewall.
   - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
@@ -496,7 +503,7 @@ gusta-first: [1, 2, 5]
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | room | report | accounts | preview | close)
 - press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
-- preview: comparison served | branch preview asked → public address → open until closed(limit ⇒ longest-idle stopped)
+- preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | owner closes ⇒ closed, room told | limit ⇒ longest-idle stopped)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
@@ -536,6 +543,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r36 261225 HYPER-6✎ A preview open until its branch or comparison is closed or the owner closes it → closed by itself when the comparison's choice is recorded or dropped or the branch landed or is gone, with the room told, the unchosen variants removed and the same check at every start.
 - r35 261225 HYPER-42✎ Five parts down one page in the order of their sources, nothing picked from Progress → four counts that switch one part at a time with chips for kinds, tasks split into can start and blocked, and a pick that opens a conversation with the request prepared.
 - r34 261225 HYPER-20✎ A message sent while the server restarts for a move unstated → waits until the start check is over and is delivered behind the ones that waited.
 - r33 261225 HYPER-38✎ The line under the title: status, tool, model → tool, model, status, shortened from its end. The lobby's version moves to the last place too.

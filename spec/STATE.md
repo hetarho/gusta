@@ -22,7 +22,7 @@ gusta-registered: true
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
-| previews-only-open | open@261225 |
+| past-choices-gallery | open@261225 |
 | room-live-hosting | open@261225 |
 
 ## ssot
@@ -30,7 +30,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 33 | 33 | - | 0 |
-| HYPER | 35 | 35 | - | 0 |
+| HYPER | 36 | 36 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +48,7 @@ gusta-registered: true
 | T405 | Progress read tells what can start, what blocks and what waits for a choice | HYPER ARCH | - | todo |
 | T406 | Progress shows four counts, one part at a time and chips for kinds | HYPER ARCH | T405 | todo |
 | T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | todo |
+| T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
