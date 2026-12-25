@@ -482,7 +482,6 @@ gusta-kind: sessions
 - 261225 decided T419 HYPER-48 ARCH-32: T419에서 정한 것 넷. (1) 요청의 끝은 방에 서버가 쓰는 알림 한 줄(rooms.tell)로 남기고 조정자의 턴을 시작하지 않는다. 조정자는 gusta hyper live status의 마지막 요청 줄에서 끝을 안다 (alt: 권한 요청처럼 메시지로 보내 턴을 시작한다). 이유: 완료기준이 모델 호출 없이라고 정한다. (2) 새 요청이 밀어낸 카드도 상태는 overtaken이고 reason이 새 요청인지 Live 게시인지 말한다 (alt: 상태 하나 추가). (3) 카드의 게시는 저장된 커밋을 릴리스 브랜치를 다시 확인하지 않고 게시한다. 브랜치가 다시 쓰였거나 원격이 답하지 않아도 된다 (alt: 브랜치에 있는지 다시 확인). (4) 이전 버전으로 돌아가는 것도 Live의 게시로 보아 대기 카드를 끝낸다 (alt: 새 게시만)
 - 261225 suggest T419 T423 HYPER-18: T419 뒤에 남는 것 둘. (1) 게시 요청이 기다리는 대화가 답 필요 상태로 보이지 않는다: src/hyper-rooms.mjs의 flags에 게시 요청을 더하고 src/hyper-progress.mjs의 기다리는 일에도 세는 작은 태스크를 추천(어느 태스크의 touches에도 없다). (2) 서버가 쓴 알림 줄은 대화 기록에 저장되지 않아, 다음 턴이 끝난 뒤 대화를 다시 열면 T423의 끝난 카드가 설 자리를 찾지 못한다: T423에서 자리를 찾지 못한 카드를 어디에 둘지 정하거나 그 줄을 기록에 남긴다
 - 261225 suggest -: 릴리스 워크플로(release.yml)의 후보 검사: CI가 검증한 커밋보다 main이 앞서 있으면 건너뛰어야 하는데 실패로 끝난다(261225 19:07·19:10 UTC 두 번). 소유자 결정: 호스팅 릴리스 뒤에 별도로 고친다.
-- 261225 parked T419: T419: review findings remain after 2 fix rounds (P2 src/conversations.mjs:442, P2 src/conversations.mjs:363); decide how to proceed
 - 261225 decided T420: T420에서 정한 것 넷. (1) 새 게시 알림 셋(publish-request·publish-failed·keeps-ending)은 범위 안 방이면 외부 세션에도 보인다 (alt: 요청 알림만, 또는 모두 숨김). 이유: HYPER-32는 범위 안 방의 알림을 읽게 하고, 숨기는 종류는 계정·로그인·소유자 화면·서버뿐이다. (2) 외부 세션의 게시 카드는 가려진 reason도 받고 빌드·서빙 명령만 뺀다 (alt: reason도 뺀다). 이유: 같은 글이 대화의 끝 줄에 이미 보인다. (3) 게시 알림은 기기 알림(alert)을 보내지 않는다. HYPER-34가 정한 종류가 아니다. (4) 허용 경로 목록을 따로 가진 test/hyper-external-listener.test.mjs를 touches에 더했다 (alt: 실패한 채 두기).
 - 261225 suggest HYPER-4: T420: 웹 알림 카드(hyper/src/features/notices/NoticeBody.tsx)에 publish-request·publish-failed·keeps-ending의 상태 라벨이 없어 상태 표시 없이 보인다. 라벨과 두 언어 문자열을 더하는 작은 태스크(T423에 함께 넣어도 됨)를 추천
 - 261225 suggest HYPER-34: T420: 게시 카드가 누름을 기다려도 기기 알림은 오지 않는다(HYPER-34의 종류가 아님). 권한 요청처럼 기기 알림을 보낼지 /gusta sketch에서 정하기를 추천
@@ -552,6 +551,7 @@ gusta-kind: sessions
 | T446 | glasslk | gusta-session-start-glasslk-8e2bfc37 | 5d512ad6c209 | 2026-12-25T22:09Z |
 
 ## log
+- 261225 T419 review findings accepted as notes by the owner (261226): two P2 on where the end line stands when a conversation is reopened; no further fix round
 - 261225 T446 done
 - 261225 T445 done
 - 261225 T448 done
@@ -571,4 +571,3 @@ gusta-kind: sessions
 - 261225 T415 done
 - 261225 T440 done
 - 261225 T439 done
-- 261225 T423 done
