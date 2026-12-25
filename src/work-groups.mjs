@@ -480,12 +480,14 @@ function settleIntegrated(group, pushed) {
 }
 
 // The owner's inbox lines a group reads: the coordination branch as this clone has it (nothing is
-// fetched), plus the `## inbox` the group branch's STATE still carries at `commit` (not moved yet).
+// fetched), plus the `## inbox` the group branch's STATE still carries at `commit` (not moved yet)
+// without the lines the branch settled.
 async function groupInbox(context, group, commit) {
   const view = await coordinated(group, (session) => coordView(session, { fetch: false }))
   const shared = view.sessions?.inbox ?? []
   const legacy = readSessions((await blob(context.cwd, commit, 'spec/STATE.md')) ?? '').inbox
-  return { branch: view.branch ?? null, commit: view.commit ?? null, lines: [...shared, ...legacy.filter((line) => !shared.includes(line))], shared, error: view.error ?? null }
+  const settled = await view.settled?.(legacy) ?? []
+  return { branch: view.branch ?? null, commit: view.commit ?? null, lines: [...shared, ...legacy.filter((line) => !shared.includes(line) && !settled.includes(line))], shared, settled: view.settled, error: view.error ?? null }
 }
 
 // An approval survives a moved target when nothing that moved touches the submission's
@@ -550,7 +552,7 @@ async function briefFor(context, group, attempt, { worker = false } = {}) {
   const inbox = await groupInbox(context, group, commit)
   const stage = productStage(await source.read('spec/ssot/ARCH.md'))
   const { schemaVersion, tasks, decisions, ...rest } = await assembleBrief({ source, roots: worker ? [attempt.taskId] : unitTasks(attempt),
-    coordination: { branch: inbox.branch, commit: inbox.commit, inbox: inbox.shared, ...(inbox.error ? { error: inbox.error } : {}) } })
+    coordination: { branch: inbox.branch, commit: inbox.commit, inbox: inbox.shared, settled: inbox.settled, ...(inbox.error ? { error: inbox.error } : {}) } })
   return { schemaVersion, attempt: attempt.id, group: group.id, commit, taskId: attempt.taskId,
     tasks: tasks.map(({ id, file, content, sha256 }) => ({ id, current: id === attempt.taskId, file, content, sha256 })), decisions,
     verify: { stage, task: group.verify?.task ?? [], unit: group.verify?.unit ?? [] }, correction: attempt.correction ?? null, directive: attempt.directive ?? null, ...rest }

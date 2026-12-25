@@ -1822,7 +1822,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const seen = await coordNow()
       const before = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: inboxEntries(seen.doc.inbox).map((entry) => entry.line), accepted: await acceptedOf(selected) }
       await metadata.assertClean()
-      const coordination = { branch: seen.branch, commit: seen.commit, inbox: seen.sessions.inbox, ...(seen.error ? { error: seen.error } : {}) }
+      const coordination = { branch: seen.branch, commit: seen.commit, inbox: seen.sessions.inbox, settled: seen.settled, ...(seen.error ? { error: seen.error } : {}) }
       // A hand-closed task may have no file left to brief; its repair works from the violations.
       const brief = selected ? await vibeBrief({ targetRoot: root, task: selected, diffBase: before.head, coordination }).catch((caught) => { if (recovery?.reason === 'spec-gate') return null; throw caught }) : null
       // What lint already reports is not this unit's doing: the spec gate looks only for new errors.

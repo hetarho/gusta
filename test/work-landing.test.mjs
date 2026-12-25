@@ -203,6 +203,20 @@ test('통합된 단위의 태스크는 다른 checkout에서 unlanded로 잡혀 
   assert.deepEqual((await git(setup.root, 'ls-tree', '--name-only', 'trunk:spec/tasks/done')).stdout.trim().split('\n'), ['T001.first.md', 'T002.second.md'])
 })
 
+test('a unit brief leaves out a line of the group commit\'s old inbox once the coordination branch settled it', async (t) => {
+  const setup = await fixture(t, [{ id: 'T001', title: 'first' }])
+  const stateFile = path.join(setup.root, 'spec/STATE.md')
+  const lines = ['- 260101 decided T001: keep the old name', '- 260101 parked T001: needs the owner']
+  await writeFile(stateFile, `${(await readFile(stateFile, 'utf8')).trimEnd()}\n\n## inbox\n${lines.join('\n')}\n`)
+  await commit(setup.root, 'old inbox')
+  const group = await startWork({ ...setup, name: 'feature', verify: [always] })
+  const attempt = await claimWork({ ...setup, work: group.id, task: 'T001' })
+  const inbox = async () => (await workBrief({ ...setup, attempt: attempt.id })).inbox
+  assert.deepEqual(await inbox(), lines)
+  await vibeInbox({ targetRoot: setup.root, step: 'resolve', line: lines[0], settleLegacy: true })
+  assert.deepEqual(await inbox(), [lines[1]])
+})
+
 test('조정 브랜치를 쓸 수 없어도 통합과 브리핑은 끝나고, 사유만 결과에 싣는다', async (t) => {
   const setup = await fixture(t, [{ id: 'T001', title: 'first' }])
   // A code branch that happens to carry the coordination branch's name: never read, written or overwritten.

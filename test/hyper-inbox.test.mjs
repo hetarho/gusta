@@ -7,6 +7,7 @@ import { EMPTY_SESSIONS, inboxEntries, readSessions } from '../src/coord-doc.mjs
 import { CONTRACT, INBOX_VIEW } from '../src/hyper-contract.mjs'
 import { create, INBOX_SYNC, inboxPage, routes } from '../src/hyper-inbox.mjs'
 import { migrateSpec } from '../src/migrate.mjs'
+import { vibeBrief } from '../src/vibe-brief.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { fixture, git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
@@ -129,6 +130,25 @@ test('an entry of the old inbox in STATE is confirmed on the branch alone, and a
   await writeFile(file, state)
   assert.deepEqual(ids(await read()), [WAITING, SUGGEST])
   assert.deepEqual(await confirm(PARKED), { already: true })
+})
+
+test('a brief leaves out an entry of the old inbox once it is confirmed, before and after a migration and at an earlier commit', async t => {
+  const { root, confirm } = await project(t, [])
+  const file = await withOldInbox(root, ...LINES), state = await readFile(file, 'utf8'), old = await git(root, 'rev-parse', 'HEAD')
+  const about = LINES.filter(line => line.includes('T001')), left = about.filter(line => line !== LINES[0])
+  const brief = async ref => { const { inbox, source } = await vibeBrief({ targetRoot: root, roots: ['T001'], ref }); return [inbox.toSorted(), source.inbox.state] }
+  assert.deepEqual(await brief(), [about.toSorted(), 3])
+  assert.deepEqual(await confirm(DECIDED), { already: false })
+  assert.deepEqual(await brief(), [left.toSorted(), 2])
+  assert.deepEqual(await brief(old), [left.toSorted(), 2])
+
+  assert.equal((await migrateSpec({ targetRoot: root })).ok, true)
+  assert.deepEqual(await brief(), [left.toSorted(), undefined])
+  assert.deepEqual(await confirm(SUGGEST), { already: false })
+  // An earlier commit, and a checkout that does not have the migration yet.
+  assert.deepEqual(await brief(old), [[LINES[1]], undefined])
+  await writeFile(file, state)
+  assert.deepEqual(await brief(), [[LINES[1]], undefined])
 })
 
 test('opening the inbox brings in what another device added and settled, and asks the remote once in a while', async t => {
