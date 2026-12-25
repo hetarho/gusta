@@ -46,7 +46,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T370 | New conversation button in a room's header, no photograph in the lobby's top or an empty conversation | HYPER | - | todo |
 | T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
-| T372 | A failed or unanswered read of a conversation is tried again | HYPER | - | doing@261225.chatread |
 | T373 | On entering, the client asks for no event older than what it shows | HYPER | T372 | todo |
 
 ## work
@@ -61,6 +60,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T372
+- gusta-implement-task T373
 - gusta-implement-task T370 T371
 - gusta-sketch chat-tables-photo-wait: texture from the site's wallpapers, a version move that waits for a room's answer
