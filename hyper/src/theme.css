@@ -1,5 +1,6 @@
 /* The look follows the wallpapers of the GUSTA site, walnut unless the owner chose another. Every colour, typeface, text size, spacing and
-   control size is a token here. Sizes are rem, so they follow the text size setting of the device and the browser. */
+   control size is a token here. Sizes are rem, so they follow the text size setting of the device and the browser.
+   The staging is a gallery at night: the wall, the light on it and the paper that hangs there are at the end of this file. */
 /* The bundled faces (SIL OFL 1.1, texts in public/fonts). Vite copies the files into the build.
    JetBrains Mono has no cyrillic-ext face: Vite would inline a file that small as a data: URL, which the server refuses. */
 @font-face {
@@ -191,15 +192,53 @@
     --photo-entry: url('/walls/hall-ebony.9c10be96.webp');
     --photo-empty: url('/walls/start-ebony.28e1b9c5.webp');
   }
+  /* The wall of each theme, a tile cut from the site's evenly lit wall, and its cornice, the lit top of that wall fading out downwards. The
+     tile has the tone of the theme's panel colour, which one that has not loaded leaves. An unknown theme draws walnut's. */
+  :root {
+    --tile-wall: url('/walls/wall-walnut.a19a9420.webp');
+    --cornice: url('/walls/cornice-walnut.caeffea7.webp');
+  }
+  :root[data-theme="midnight"] {
+    --tile-wall: url('/walls/wall-midnight.273751b7.webp');
+    --cornice: url('/walls/cornice-midnight.4aa567c8.webp');
+  }
+  :root[data-theme="forest"] {
+    --tile-wall: url('/walls/wall-forest.791917ed.webp');
+    --cornice: url('/walls/cornice-forest.2c67a926.webp');
+  }
+  :root[data-theme="ebony"] {
+    --tile-wall: url('/walls/wall-ebony.354943fb.webp');
+    --cornice: url('/walls/cornice-ebony.f37a1b3d.webp');
+  }
+  /* The light and the paper, the same in every theme. theme.spec.ts computes the contrast of the text from these strengths and from the
+     lightest and the darkest spot of each image. */
+  :root {
+    /* Half the size of the image, for a phone's dense screen. */
+    --tile-size: 210px;
+    --tile-paper: url('/walls/paper-grain.7d8e9c31.webp');
+    --grain-size: 56px;
+    /* The dark of the room: over the whole wall, at its sides and at its foot. */
+    --wall-shade: linear-gradient(rgb(0 0 0 / 0.28) 0 0);
+    --wall-wings: linear-gradient(90deg, rgb(0 0 0 / 0.35), transparent 36% 64%, rgb(0 0 0 / 0.35));
+    --wall-floor: linear-gradient(to top, rgb(0 0 0 / 0.3), transparent);
+    /* Holds the cornice under the brightness that text on it can bear. */
+    --band-visor: linear-gradient(rgb(0 0 0 / 0.65), rgb(0 0 0 / 0.61) 0.25rem, rgb(0 0 0 / 0.47) 0.5rem, rgb(0 0 0 / 0.34) 0.75rem, rgb(0 0 0 / 0.28) 1.5rem, rgb(0 0 0 / 0.28) 5rem, transparent);
+    --band-height: 9.375rem;
+    /* The lamp: a pool on the wall behind the cards, and its weaker reflection over them. */
+    --light-pool: radial-gradient(ellipse 60% 12rem at 50% 0, rgb(255 223 165 / 0.06), transparent);
+    --light-air: radial-gradient(ellipse 65% 100% at 50% 0, rgb(255 236 200 / 0.045), transparent);
+    --light-sill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 60%, transparent) 50%, transparent);
+  }
   html { color-scheme: dark; }
   @media (width >= 768px) { :root { --shell-max: 760px; } }
   body { @apply bg-canvas text-ink font-sans text-body leading-body antialiased; }
   button, input, textarea { min-height: var(--size-target); }
   input, textarea, select { font-size: var(--text-body); }
   button:not(:disabled) { cursor: pointer; }
-  /* A press answers by tone and, unless motion is reduced, by scale. The browser's own flash would also mark a disabled button. */
+  /* A press answers by tone and, unless motion is reduced, by scale. It darkens what lies under the label, so that the label stays readable
+     on the lit wall. The browser's own flash would also mark a disabled button. */
   button { -webkit-tap-highlight-color: transparent; }
-  button:not(:disabled, [aria-disabled="true"]):active { opacity: 0.75; }
+  button:not(:disabled, [aria-disabled="true"]):active { opacity: 0.9; box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 0.16); }
   @media (prefers-reduced-motion: no-preference) {
     button { transition: opacity 0.1s ease-out, scale 0.1s ease-out; }
     button:not(:disabled, [aria-disabled="true"]):active { scale: 0.97; }
@@ -211,7 +250,7 @@
 
 @layer components {
   .shell {
-    @apply mx-auto flex h-dvh max-w-(--shell-max) flex-col overflow-hidden bg-panel;
+    @apply relative isolate mx-auto flex h-dvh max-w-(--shell-max) flex-col overflow-hidden bg-panel;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .navigation { @apply relative flex min-h-0 flex-1 flex-col; }
@@ -239,8 +278,8 @@
   .banner { @apply border-b border-edge px-5 py-2 text-small text-accent; }
   .error { @apply text-small text-warning; }
   .error span { @apply block; }
-  .conversation { @apply z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
-  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-edge px-2 py-0.5; min-height: var(--size-header); }
+  .conversation { @apply relative z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
+  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-transparent px-2 py-0.5; min-height: var(--size-header); }
   .conversation-heading button { @apply w-(--size-target) rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
   .conversation-heading h1 { @apply font-sans text-title leading-tight tracking-tight; }
   .conversation-heading p { @apply text-small leading-tight text-muted; }
@@ -270,25 +309,26 @@
 }
 
 @layer components {
-  .room-tabs { @apply flex shrink-0 gap-2 border-b border-edge px-3; }
+  .room-tabs { @apply flex shrink-0 gap-2 border-b border-transparent px-3; }
   .room-tabs button { @apply flex-1 border-b-2 border-transparent text-small text-muted; }
   .room-tabs button[aria-pressed="true"] { @apply border-accent text-accent; }
   .message-list { @apply space-y-2 px-3 pt-2; }
   .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-(--space-bubble-x) py-(--space-bubble-y); overflow-wrap: anywhere; max-width: var(--measure); }
-  .message { @apply space-y-2 bg-canvas; }
+  .message { @apply space-y-2 bg-panel; }
   .owner-message { @apply ml-auto w-fit bg-raised; max-width: min(90%, var(--measure)); }
   .message p { white-space: pre-wrap; }
-  .message pre { @apply overflow-x-auto rounded-lg bg-panel p-2; }
+  /* Code and tables lie flat: a plain surface that is over the lamp's reflection too. */
+  .message pre { @apply relative z-2 overflow-x-auto rounded-lg bg-canvas p-2; }
   .message ol, .chat-card ol { @apply list-decimal pl-5; }
   .message ul, .chat-card ul { @apply list-disc pl-5; }
   /* A wide table scrolls in its own frame. Its words stay whole, so Korean wraps between words. */
-  .table-frame { @apply max-w-full overflow-x-auto overscroll-x-contain; overflow-wrap: normal; word-break: keep-all; }
+  .table-frame { @apply relative z-2 max-w-full rounded-lg bg-canvas overflow-x-auto overscroll-x-contain; overflow-wrap: normal; word-break: keep-all; }
   .table-frame table { @apply w-full border-collapse; }
   .table-frame :is(th, td) { @apply px-2 py-1 text-left align-top; }
   .table-frame th { @apply font-semibold text-muted; }
   .table-frame tbody tr { @apply border-t border-edge; }
   .code-chip { @apply rounded bg-raised px-1 text-accent; }
-  .chat-card { @apply mx-3 mt-2 space-y-1 text-small; }
+  .chat-card { @apply mx-3 mt-2 space-y-1 bg-panel text-small; }
   .progress-bar { @apply h-1 w-full overflow-hidden rounded-full bg-edge; }
   .progress-bar > span { @apply block h-full rounded-full bg-accent; }
   /* Of unknown length: a part that runs along the track, or without motion a faint full one that reads as no share. */
@@ -501,7 +541,7 @@
 @layer components {
   .tab-fold { @apply shrink-0; }
   .conversation-tabs {
-    @apply relative flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-edge px-2;
+    @apply relative flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-transparent px-2;
     touch-action: pan-x;
     scrollbar-width: none;
   }
@@ -542,4 +582,41 @@
   }
   /* On a low screen the form keeps the room. */
   @media (height < 32rem) { .photo-entry { display: none; } }
+}
+
+/* The gallery at night (HYPER-15). The wall lies on the boxes that do not scroll, so what scrolls passes over a wall that stands still.
+   It hangs from the bottom edge of the screen, and the input box draws the same piece of it. */
+@layer components {
+  .shell, .conversation, .chat-input {
+    background-image: var(--wall-wings), var(--wall-floor), var(--wall-shade), var(--tile-wall);
+    background-position: 0 0, 0 var(--wall-foot, 100%), 0 0, 0 var(--wall-foot, 100%);
+    background-size: 100% 100%, 100% 12rem, 100% 100%, var(--tile-size) auto;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  }
+  /* The shell reaches under the status bar and the home bar. A conversation begins and ends inside them. */
+  .conversation { --wall-foot: calc(100% + env(safe-area-inset-bottom)); --band-top: calc(0px - env(safe-area-inset-top)); }
+  /* The lit band behind the header and the tabs. It is the light of the room list too, whose rows scroll up to its edge. */
+  .shell::before, .conversation::before {
+    content: ""; @apply pointer-events-none absolute inset-x-0 top-0 -z-1;
+    height: var(--band-height);
+    background: var(--band-visor) 0 var(--band-top, 0px) / 100% 100% no-repeat, var(--cornice) 0 var(--band-top, 0px) / 100% 100% no-repeat;
+  }
+  /* The lamp hangs at the lower edge of the header, whatever its height is. The pool stands still behind the cards. The reflection over them
+     is the outset of a sticky line, which is no overflow: it takes no space and does not lengthen what scrolls. */
+  .chat-scroll { background: var(--light-pool) no-repeat; }
+  .chat-scroll::before {
+    content: ""; @apply pointer-events-none sticky top-0 z-1 -mb-px block h-px;
+    background-image: var(--light-sill);
+    border-image: var(--light-air) 0 fill / 0 / 0 0 12rem 0;
+  }
+  /* The light rises once, when its view is entered. */
+  @media not (prefers-reduced-motion: reduce) {
+    .shell::before, .conversation::before, .chat-scroll::before { animation: lights-up 0.5s ease-out; }
+  }
+  @keyframes lights-up { from { opacity: 0; } }
+  /* Paper. The owner's messages are a plain raised surface. */
+  .message:not(.owner-message), .chat-card, .sheet, .notice-panel, .notice-card {
+    background-image: var(--tile-paper);
+    background-size: var(--grain-size);
+  }
 }

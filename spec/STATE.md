@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
+| T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | doing@261225.restfin |
 | T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
 | T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
 

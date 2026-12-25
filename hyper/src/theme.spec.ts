@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import contract from '@contract';
@@ -14,21 +15,28 @@ const ofTheme = (name: string) => declared(theme.match(
 )?.[1] ?? '');
 const { names, default: fallback } = contract.themes;
 
-// WCAG 2 relative luminance of a 6-digit hex token.
-function luminance(tokens: Record<string, string>, name: string) {
+type Colour = readonly number[];
+
+function colour(tokens: Record<string, string>, name: string): Colour {
   const hex = tokens[`color-${name}`]?.match(/^#([\da-fA-F]{6})$/)?.[1];
   if (!hex) throw new Error(`--color-${name} is not a 6-digit hex token`);
-  const [r, g, b] = [0, 2, 4].map((at) => {
-    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+  return [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16));
+}
+
+// WCAG 2 relative luminance.
+function luminance(of: Colour) {
+  const [r, g, b] = of.map((value) => {
+    const channel = value / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-const contrast = (tokens: Record<string, string>, a: string, b: string) => {
-  const [low, high] = [luminance(tokens, a), luminance(tokens, b)].sort((x, y) => x - y);
+const ratio = (a: Colour, b: Colour) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 };
+const contrast = (tokens: Record<string, string>, a: string, b: string) => ratio(colour(tokens, a), colour(tokens, b));
 
 const drawnOn = [
   ...['ink', 'muted', 'accent', 'warning', 'positive'].flatMap((text) => ['canvas', 'panel', 'raised'].map((surface) => [text, surface])),
@@ -56,6 +64,191 @@ it.each(names.flatMap((name) => drawnOn.map(([text, surface]) => [name, text, su
   '%s: keeps %s text readable on %s (WCAG AA)', (name, text, surface) => {
     expect(contrast(ofTheme(name), text, surface)).toBeGreaterThanOrEqual(4.5);
   });
+
+// The staging (HYPER-15). The spots are read from the decoded images: of the tile its lightest and darkest, and of the cornice, for each
+// stretch of it, the one that is lightest over the shaded wall, with its alpha. `LIT_FROM` is where the stretches begin, in CSS px from
+// the top. A changed image has a new name and needs new values.
+const LIT_FROM = [0, 4, 8, 12, 16, 24, 40, 64, 96];
+const IMAGES: Record<string, { tile: string; lightest: Colour; darkest: Colour; cornice: string; lit: Colour[] }> = {
+  walnut: { tile: 'wall-walnut.a19a9420.webp', lightest: [54, 37, 27], darkest: [12, 4, 0], cornice: 'cornice-walnut.caeffea7.webp',
+    lit: [[178, 141, 115, 1], [138, 107, 77, 1], [105, 78, 58, 1], [85, 63, 43, 1], [75, 58, 38, 1], [59, 43, 32, 1], [53, 41, 29, 1], [52, 39, 30, 0.945], [43, 33, 23, 0.525]] },
+  midnight: { tile: 'wall-midnight.273751b7.webp', lightest: [30, 42, 65], darkest: [0, 10, 24], cornice: 'cornice-midnight.4aa567c8.webp',
+    lit: [[122, 154, 184, 1], [86, 113, 143, 1], [58, 84, 109, 1], [44, 66, 86, 1], [36, 56, 75, 1], [28, 44, 59, 1], [23, 35, 47, 1], [15, 27, 37, 0.929], [4, 5, 12, 0]] },
+  forest: { tile: 'wall-forest.791917ed.webp', lightest: [33, 45, 29], darkest: [4, 15, 2], cornice: 'cornice-forest.2c67a926.webp',
+    lit: [[142, 150, 115, 1], [104, 114, 81, 1], [78, 87, 59, 1], [59, 68, 40, 1], [52, 60, 37, 1], [40, 48, 27, 1], [37, 42, 24, 1], [35, 40, 22, 0.945], [28, 32, 19, 0.525]] },
+  ebony: { tile: 'wall-ebony.354943fb.webp', lightest: [34, 34, 34], darkest: [5, 5, 5], cornice: 'cornice-ebony.f37a1b3d.webp',
+    lit: [[139, 139, 139, 1], [112, 112, 112, 1], [84, 84, 84, 1], [71, 71, 71, 1], [65, 65, 65, 1], [56, 56, 56, 1], [48, 48, 48, 1], [42, 42, 42, 0.91], [35, 35, 35, 0.49]] },
+};
+// The grain is black and white in a low alpha.
+const PAPER = { file: 'paper-grain.7d8e9c31.webp', lightest: [255, 255, 255, 8 / 255], darkest: [0, 0, 0, 36 / 255] };
+
+const rules = theme.replace(/\/\*[^]*?\*\//g, '');
+/** The value of a token that every theme shares. */
+const shared = (name: string) => {
+  const found = [...rules.matchAll(new RegExp(`--${name}:\\s*([^;]+);`, 'g'))];
+  expect(found, name).toHaveLength(1);
+  return found[0][1];
+};
+/** The bodies of the rules with this selector list. */
+const staged = (selectors: string) => {
+  const found = rules.split(`\n  ${selectors} {`).slice(1).map((after) => after.split('}')[0]);
+  expect(found, selectors).not.toEqual([]);
+  return found.join('\n');
+};
+
+const files = (name: string) => {
+  const root = theme.match(name === fallback ? /:root \{\s*--tile-wall:[^}]*\}/ : new RegExp(`:root\\[data-theme="${name}"\\] \\{\\s*--tile-wall:[^}]*\\}`))?.[0] ?? '';
+  return ['tile-wall', 'cornice'].map((of) => root.match(new RegExp(`--${of}: url\\('/walls/([^']+)'\\);`))?.[1]);
+};
+
+it.each(names)('draws a wall tile and a cornice of its own for %s, named by their content', (name) => {
+  expect(files(name)).toEqual([IMAGES[name].tile, IMAGES[name].cornice]);
+  for (const [at, file] of [IMAGES[name].tile, IMAGES[name].cornice].entries()) {
+    expect(file).toMatch(new RegExp(`^${['wall', 'cornice'][at]}-${name}\\.[\\da-f]{8}\\.webp$`));
+    const bytes = readFileSync(new URL(`../public/walls/${file}`, import.meta.url));
+    expect(file.split('.')[1]).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8));
+    expect(bytes.toString('latin1', 8, 12)).toBe('WEBP');
+    expect(bytes.length).toBeLessThan(40 * 1024);
+  }
+});
+
+it('stands every view before the same wall, in the same light', () => {
+  // The room list is in the shell. The lobby, a room with its views and Settings are each a conversation with one scrolling list.
+  const wall = staged('.shell, .conversation, .chat-input');
+  for (const layer of ['wall-shade', 'tile-wall']) expect(wall).toContain(`var(--${layer})`);
+  const band = staged('.shell::before, .conversation::before');
+  for (const layer of ['band-visor', 'cornice']) expect(band).toContain(`var(--${layer})`);
+  expect(staged('.chat-scroll')).toContain('var(--light-pool)');
+  expect(staged('.chat-scroll::before')).toContain('var(--light-air)');
+  // No view changes them for itself.
+  for (const layer of ['tile-wall', 'cornice', 'light-pool', 'light-air']) expect(rules.split(`var(--${layer})`), layer).toHaveLength(2);
+});
+
+it('gives the light no space, lets it rise once and keeps the staging still', () => {
+  const band = staged('.shell::before, .conversation::before');
+  const lamp = staged('.chat-scroll::before');
+  for (const light of [band, lamp]) expect(light).toContain('pointer-events-none');
+  expect(band).toContain(' absolute ');
+  // One px that the margin takes back. An outset is no overflow, so it does not lengthen what scrolls.
+  expect(lamp).toMatch(/ sticky top-0 .*-mb-px .*h-px;/);
+  expect(lamp).toMatch(/border-image: var\(--light-air\) 0 fill \/ 0 \/ 0 0 [\d.]+rem 0;/);
+  const rising = rules.match(/@media not \(prefers-reduced-motion: reduce\) \{\s*([^{}]*) \{ animation: lights-up ([\d.]+)s ease-out; \}\s*\}/)!;
+  expect(rising[1]).toBe('.shell::before, .conversation::before, .chat-scroll::before');
+  expect(Number(rising[2])).toBeLessThanOrEqual(0.6);
+  // Named there and where its frames are, so nowhere outside the query.
+  expect(rules.match(/lights-up/g)).toHaveLength(2);
+  expect(rules).not.toMatch(/background-attachment|background:[^;]*\b(?:fixed|local)\b|bg-(?:fixed|local)\b|(?<![\w-])(?:backdrop-)?(?:filter|blur)(?![\w])/);
+  const staging = rules.slice(rules.indexOf('.shell, .conversation, .chat-input {'));
+  expect(staging).toContain('--tile-paper');
+  expect(staging).not.toContain('infinite');
+});
+
+it('leaves the surface colour where a tile or a cornice has not loaded', () => {
+  const papers = ['.message', '.chat-card', '.sheet', '.notice-panel', '.notice-card'];
+  // The cornice lies on the first two, whose wall is under it.
+  for (const selector of ['.shell', '.conversation', '.chat-input', ...papers]) {
+    expect(rules.split(`\n  ${selector} {`)[1]?.split('}')[0], selector).toMatch(/(?<![\w:-])bg-(?:panel|canvas)(?![\w/-])/);
+  }
+  const paper = staged(papers.join(', ').replace('.message', '.message:not(.owner-message)'));
+  expect(paper).toContain('background-image: var(--tile-paper);');
+  expect(shared('tile-paper')).toBe(`url('/walls/${PAPER.file}')`);
+  // A `background` there would take the colour away.
+  expect(paper + staged('.shell, .conversation, .chat-input')).not.toMatch(/background:/);
+});
+
+it('lays code and tables flat, over the light and with a scroll of their own', () => {
+  for (const selector of ['.message pre', '.table-frame']) {
+    const flat = staged(selector);
+    expect(flat).toMatch(/ relative z-2 /);
+    expect(flat).toMatch(/ overflow-x-auto /);
+    expect(flat).toMatch(/ bg-canvas /);
+    expect(flat).not.toMatch(/background|border|shadow/);
+  }
+  expect(staged('.chat-scroll::before')).toContain(' z-1 ');
+});
+
+const over = (top: Colour, alpha: number, under: Colour): Colour => under.map((value, at) => top[at] * alpha + value * (1 - alpha));
+/** The colour and the alpha that a light or a shade is strongest with. Its fall-off is not counted. */
+const strength = (name: string): [Colour, number] => {
+  const [, r, g, b, alpha] = /rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/.exec(shared(name))!;
+  return [[r, g, b].map(Number), Number(alpha)];
+};
+const BLACK = [0, 0, 0];
+const PX = 16;
+/** How dark the visor is at a height, in CSS px from the top. */
+const visor = (at: number) => {
+  const stops = [...shared('band-visor').matchAll(/(?:rgb\(0 0 0 \/ ([\d.]+)\)|transparent)(?: ([\d.]+)rem)?/g)]
+    .map(([, alpha = '0', rem = '0']) => [Number(rem) * PX, Number(alpha)]);
+  const next = stops.findIndex(([from]) => from > at);
+  if (next < 0) return stops.at(-1)![1];
+  const [[from, a], [to, b]] = [stops[next - 1], stops[next]];
+  return a + (b - a) * (at - from) / (to - from);
+};
+
+/** Every ratio of a theme with its place, the least first. */
+function measured(name: string) {
+  const tokens = ofTheme(name);
+  const of = (role: string) => colour(tokens, role);
+  const image = IMAGES[name];
+  const [, shade] = strength('wall-shade');
+  const [pool, poolAlpha] = strength('light-pool');
+  const [air, airAlpha] = strength('light-air');
+  const press = theme.match(/:active \{ opacity: ([\d.]+); box-shadow: inset 0 0 0 100vmax rgb\(0 0 0 \/ ([\d.]+)\); \}/)!;
+  const [pressed, dark] = press.slice(1).map(Number);
+  const found: [number, string][] = [];
+
+  // `lamp` is the reflection over the text, `tint` what a pressed control lays over its label, and `fill` its own surface.
+  const see = (place: string, text: string, ground: Colour, { lamp = true, tint = 0, fill }: { lamp?: boolean; tint?: number; fill?: Colour } = {}) => {
+    const lit = (seen: Colour) => lamp ? over(air, airAlpha, seen) : seen;
+    const label = over(of('ink'), tint, of(text));
+    if (!tint) found.push([ratio(lit(label), lit(fill ?? ground)), `${text} on ${place}`]);
+    const under = over(of('ink'), tint, over(BLACK, dark, fill ?? ground));
+    found.push([ratio(lit(over(label, pressed, ground)), lit(over(under, pressed, ground))), `pressed ${text} on ${place}`]);
+  };
+
+  const texts = ['ink', 'muted', 'accent', 'warning', 'positive'];
+  // The cornice at each height, and the wall below it.
+  const shaded = (spot: Colour) => over(BLACK, shade, spot);
+  const band = (at: number) => {
+    const spot = image.lit[LIT_FROM.findLastIndex((from) => from <= at)];
+    return over(BLACK, visor(at), over(spot, spot[3], shaded(image.lightest)));
+  };
+  const heights = Array.from({ length: parseFloat(shared('band-height')) * PX }, (_, at) => at);
+  const walls: [string, Colour][] = [
+    ['the lightest wall', shaded(image.lightest)], ['the darkest wall', shaded(image.darkest)],
+  ];
+  // Rows scroll up to the top edge of the room list, so any text can be at any height of the cornice.
+  for (const at of heights) for (const text of texts) see(`the cornice at ${at} px`, text, band(at), { lamp: false });
+  // The lamp hangs under the header, where the cornice is weaker.
+  const header = 2.75 * PX;
+  for (const at of heights.filter((height) => height >= header)) walls.push([`the lamp over the cornice at ${at} px`, band(at)]);
+  for (const [place, wall] of walls) {
+    for (const text of texts) see(place, text, over(pool, poolAlpha, wall));
+    see(place, 'on-accent', over(pool, poolAlpha, wall), { fill: of('accent') });
+  }
+  // The line under a conversation's title is a button that also lays a tenth of ink over itself (ModelChoice.tsx).
+  const titleLine = (2.75 - 2.25) / 2 * PX + 1.25 * PX;
+  for (const at of heights.filter((height) => height >= titleLine)) see(`the title's line at ${at} px`, 'muted', band(at), { lamp: false, tint: 0.1 });
+
+  for (const [paper, surface] of [['paper', 'panel'], ['a notice card', 'canvas']]) {
+    for (const [spot, [r, g, b, alpha]] of [['lightest', PAPER.lightest], ['darkest', PAPER.darkest]] as const) {
+      const ground = over([r, g, b], alpha, of(surface));
+      for (const text of texts) see(`the ${spot} grain of ${paper}`, text, ground);
+      for (const fill of ['accent', 'positive']) see(`the ${spot} grain of ${paper}`, 'on-accent', ground, { fill: of(fill) });
+      for (const text of texts) see(`a raised part of ${paper}`, text, ground, { fill: of('raised') });
+    }
+  }
+  for (const text of texts) {
+    see('a raised surface', text, of('raised'));
+    see('a flat surface', text, of('canvas'), { lamp: false });
+  }
+  return found.sort(([a], [b]) => a - b);
+}
+
+it.each(names)('%s: keeps every text readable on the wall, the light and the paper (WCAG AA)', (name) => {
+  const [[least, place]] = measured(name);
+  expect(least, place).toBeGreaterThanOrEqual(4.5);
+});
 
 const token = (name: string) => theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1];
 const faces = [...theme.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => ({

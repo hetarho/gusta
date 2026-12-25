@@ -75,24 +75,27 @@ it('shows no photograph under the rows of a room list that has rooms', () => {
 
 const walls = () => readdirSync(new URL('../dist/walls/', import.meta.url));
 
-it('ships a photograph of each composition for each theme, named by its content and in a phone size', () => {
+it('ships the photographs, the wall tile and the cornice of each theme and one paper grain, named by content and in a phone size', () => {
   const stylesheet = readdirSync(new URL('../dist/assets/', import.meta.url)).find((file) => file.endsWith('.css'))!;
   const css = built(`assets/${stylesheet}`).toString('utf8');
-  const named = [...css.matchAll(/--photo-([a-z]+):\s*url\(["']?([^"')]+)["']?\)/g)];
-  // Two uses for each theme, and every one a different file.
-  expect(named).toHaveLength(2 * contract.themes.names.length);
+  const named = [...css.matchAll(/--(photo-[a-z]+|tile-[a-z]+|cornice):\s*url\(["']?([^"')]+)["']?\)/g)];
+  // Two photographs, a tile and a cornice for each theme and the grain for all, and every one a different file.
+  expect(named).toHaveLength(4 * contract.themes.names.length + 1);
   expect(named.map(([, , url]) => url.split('/').pop()).sort()).toEqual(walls().sort());
   for (const name of contract.themes.names) {
-    expect(walls().filter((file) => file.includes(`-${name}.`))).toHaveLength(2);
+    expect(walls().filter((file) => file.includes(`-${name}.`)).map((file) => file.split('-')[0]).sort())
+      .toEqual(['cornice', 'hall', 'start', 'wall']);
   }
   for (const file of walls()) {
     const bytes = built(`walls/${file}`);
-    // The server caches these for good, so a changed photograph must change its name.
+    // The server caches these for good, so a changed image must change its name.
     expect(file.split('.')[1]).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8));
     expect(file).toMatch(/\.webp$/);
     expect(bytes.toString('latin1', 8, 12)).toBe('WEBP');
-    expect(bytes.length).toBeLessThan(64 * 1024);
+    expect(bytes.length).toBeLessThan((/^(?:hall|start)-/.test(file) ? 64 : 40) * 1024);
   }
+  // The outset of the lamp comes out of the build as it was written: it is what keeps the light out of the scroll length.
+  expect(css).toMatch(/\.chat-scroll:{1,2}before\{[^}]*border-image:var\(--light-air\) 0 fill \/ 0 \/ 0 0 12rem 0;/);
   // The client has no offline mode: the service worker keeps none of them.
   expect(built('sw.js').toString('utf8')).not.toMatch(/walls|webp|caches\./);
 });
