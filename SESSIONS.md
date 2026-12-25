@@ -402,9 +402,9 @@ gusta-kind: sessions
 - 261225 suggest T362: 프로젝트 세션에서 test 파일을 node --test로 직접 돌리면 세션의 하이퍼 토큰이 남아 가짜 로그인 보고가 실제 하이퍼 서버로 간다(T362에서 codex default 작동 보고 4건 전송). 추천: 하이퍼를 부르는 테스트 helper가 test/helpers/hermetic-env.mjs를 스스로 import하게 한다.
 - 261225 suggest T364: T364 기획 중 재현: 프로젝트가 저장한 push: false를 물려받은 작업 공간에서 `gusta migrate`를 돌리면, 물려받은 값을 보지 않고 STATE의 예전 push·plan을 옮겨 spec/SETTINGS.md에 push: true를 쓴다(src/migrate.mjs branch-settings). 이번 요청의 세 지적 밖이라 태스크로 만들지 않았다. 추천: T364 뒤 migrate도 작업 공간의 실제 값으로 옮기는 태스크를 만든다
 - 261225 decided T363: 예전 형식 파일의 물려받은 값은 누가 골랐는지 기록이 없는데 어떻게 읽나 → 지금처럼 프로젝트 폴더에서 온 값으로 읽고 한계에 적는다 (대안: 그 대화가 고른 값으로 본다). 이유: 새 세션은 프로젝트 폴더에 저장된 설정으로 시작한다(HYPER-44)
-- 261225 parked T363 T364 T365: 태스크 3개는 커밋했지만(f61dd314) 기획 브랜치에 올리지 못해 구현하지 않았다. plan-push가 integration-frozen으로 거절한다: 이 세션의 지난 관문 51b25895가 세 지적을 고치기 전 후보 e2e76185를 verified로 잡고 있다. 지난번에는 land-checkout-dirty로 반영되지 않았고, 지금은 main 폴더가 깨끗해 `vibe integration finish --token 51b25895-674a-473c-b2af-980b5c9a5cba`를 돌리면 고치기 전 후보가 로컬 main에 반영된다. abandon은 failed·conflict 관문만 받는다. 필요한 결정: 고치기 전 후보를 먼저 로컬 main에 반영하고 수정은 다음 반영에 싣기 | main이 앞으로 나간 뒤 finish로 관문을 풀고 수정부터 하기(CLI 안내문 기준, 실행해 보지 않음). 재개: 관문이 풀리면 이 작업 공간에서 `vibe plan-push`, 이어서 `vibe loop --tag lookmenu --tasks 'T363 T364 T365'`. T341·T346의 주차 항목은 수정 리뷰가 승인될 때까지 둔다
 
 ## log
+- 261225 owner chose: land the pre-fix candidate on local main first, then run T363 T364 T365
 - 261225 gusta-create-task T363 T364 T365 (review findings of T341, T346)
 - 261225 gusta-create-task review findings T341 T346 start
 - 261225 T349 done
@@ -424,4 +424,3 @@ gusta-kind: sessions
 - 261225 T343 done
 - 261225 T355 done
 - 261225 T342 done
-- 261224 T353 done
