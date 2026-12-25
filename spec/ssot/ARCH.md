@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r33 | Development and verification rules for the GUSTA kit.
+> r34 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -284,8 +284,23 @@ gusta-first: [1, 3, 5]
     - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
   - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
+- ARCH-32 [o] A hosted product →~HYPER-48 runs in service units of its own and is reached through the preview listener.
+  - One module holds one record per project in the server's state, written atomically: the build and serve commands, the kept versions each with its commit, worktree and port, which one is published, and the host names.
+  - Each version has a worktree of its own at its commit. Its build and its process run as the second user →=ARCH-18 in service units separate from the server's, each ended with its whole control group. The process's unit starts again when it ends by itself. ← a child of the server dies with the server, and a product must outlive a restart and a move →~ARCH-19
+  - Publishing builds in the new worktree, starts the process on a free loopback port and asks it for a page. Only after an answer does the record name the new version, and only then is the old unit stopped.
+  - At its start the server starts the unit of each published version that is not running and stops every product unit no record names as published. ← a restart in the middle of publishing must leave one version, the recorded one
+  - Saved environment values are one file per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
+  - No route, event, log or build record returns a value. A build record replaces each saved value by a mask before it is written.
+  - The preview listener routes a product by its exact host names and by one reserved label under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=HYPER-6 is unchanged.
+  - Each host name of the owner's is a site of the proxy →=ARCH-21 with a certificate of its own, issued through the saved DNS token, that forwards to the preview listener.
+    - Every rewrite of the proxy's configuration carries the preview site, the external site →~ARCH-22 and every product site.
+    - A configuration the proxy refuses is replaced by the one before it, and the name that caused it is not kept. ← one bad name must not close the previews and external access
+  - The coordinator sets the commands and reads the state with `gusta hyper live` over the project's channel. The project is the token's, and no step of it returns a value.
+  - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
+
 
 ## chg
+- r34 261225 ARCH-32+ A hosted product runs in service units of its own, with one record per project, values handed through an environment file, routes on the preview listener and one proxy site per host name.
 - r33 261225 ARCH-18✎ How the server opens a project's runtime files unstated → as the second user, as it changes the project's files. A conversation failed when its preferences could not be read → it runs without them.
 - r32 261225 ARCH-13✎ A turn's messages saved together with one joined answer → each message followed by what the session answered after reading it, live and saved.
 - r31 261225 ARCH-11✎ ARCH-13✎ A table shown as its written text → drawn as a table, scrolled sideways when wider than the conversation. A message with photos refused while a turn works → waits with its photos.

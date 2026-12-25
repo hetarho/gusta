@@ -22,15 +22,15 @@ gusta-registered: true
 | hyper-own-cloud-later | open@261223 |
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
-| previews-only-open | open@261225 |
-| room-live-hosting | open@261225 |
+| past-choices-gallery | open@261225 |
+| room-live-hosting | ready@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 33 | 33 | - | 0 |
-| HYPER | 35 | 35 | - | 0 |
+| ARCH | 34 | 33 | ARCH-32+ | 0 |
+| HYPER | 37 | 36 | HYPER-48+ HYPER-10✎ HYPER-7✎ | 1 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +48,7 @@ gusta-registered: true
 | T406 | Progress shows four counts, one part at a time and chips for kinds | HYPER ARCH | T405 | todo |
 | T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | todo |
 | T409 | Fix review findings of T405 | ARCH | - | todo |
+| T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -63,3 +64,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T409
 - gusta-implement-task T406
+- gusta-create-task HYPER ARCH
