@@ -7,7 +7,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { BlockList, isIP } from 'node:net'
 import { tmpdir, userInfo } from 'node:os'
 import path from 'node:path'
@@ -28,6 +28,8 @@ const UNIT = `${NAME}.service`
 const UNIT_FILE = `/etc/systemd/system/${UNIT}`
 const CONFIG_DIR = `/etc/${NAME}`
 const CONFIG = `${CONFIG_DIR}/Caddyfile`
+// The proxy's certificate store, one folder per issuer with one per name in it.
+const CERTIFICATES = `/var/lib/${NAME}/caddy/certificates`
 const BINARY_DIR = `/usr/local/lib/${NAME}`
 const BINARY = `${BINARY_DIR}/caddy`
 // A binary the owner supplies stays apart from the downloaded one, so `remove` never deletes it.
@@ -57,7 +59,7 @@ function context(deps = {}) {
     const result = await run('sudo', ['-n', ...args])
     if (result.code !== 0) throw new Refusal(t(`This step failed: ${args.join(' ')}`, `이 단계가 실패했습니다: ${args.join(' ')}`))
   }
-  return { run, t, admin, fs: deps.fs ?? { access, mkdtemp, readFile, rm, writeFile } }
+  return { run, t, admin, fs: deps.fs ?? { access, mkdtemp, readdir, readFile, rm, writeFile } }
 }
 
 async function answered(work) {
@@ -356,6 +358,19 @@ export async function waitCertificate({ name }, deps = {}) {
     await sleep(Math.min(PROXY.pollMs, left))
   }
   return proxyFailure(ctx, t('The certificate was not ready in time and the proxy logged no error.', '인증서가 제시간에 준비되지 않았고 프록시가 남긴 오류가 없습니다.'))
+}
+
+// Deletes the certificate of one name that is no site any more: a proxy that serves it would issue another.
+// The store belongs to the user the proxy runs as, which is the server's own.
+export function dropCertificate({ name }, deps = {}) {
+  const { t, fs } = context(deps)
+  return answered(async () => {
+    const host = hostName(name)
+    if (!isHostName(host)) throw new Refusal(t('The name to serve is not a host name.', '제공할 이름이 호스트 이름이 아닙니다.'))
+    const issuers = await fs.readdir(CERTIFICATES).catch(error => { if (error.code === 'ENOENT') return []; throw error })
+    for (const issuer of issuers) await fs.rm(path.join(CERTIFICATES, issuer, host), { recursive: true, force: true })
+    return { ok: true }
+  })
 }
 
 // The proxy's own certificate store stays: issuing again on every reconnect would meet the issuer's limits.

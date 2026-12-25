@@ -26,7 +26,7 @@ const REFUSED = [
   'openLobbyConversation', 'openRoomConversation', 'lobbyWaiting', 'roomWaiting', 'chooseTheme',
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting',
   'roomInbox', 'confirmInboxEntry', 'roomKit', 'changeRoomKit', 'move', 'startMove',
-  'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveBuild', 'liveOutput',
+  'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.

@@ -8,6 +8,7 @@ import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { CONTRACT, notHosting } from './hyper-contract.mjs'
+import { createLiveHosts } from './hyper-live-hosts.mjs'
 import { createLiveRequests } from './hyper-live-requests.mjs'
 import { createLiveStore, LIVE } from './hyper-live-store.mjs'
 import { createLiveUnits, unitName, unitPrefix } from './hyper-live-units.mjs'
@@ -86,7 +87,7 @@ function capped(text) {
 }
 
 /** @param {import('./hyper-contract.mjs').HyperContext} context */
-export async function create({ env, services, clock, journal, deps: injected }) {
+export async function create({ env, settings, services, clock, journal, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.live }
   const store = deps.store ?? createLiveStore({ env })
@@ -451,7 +452,7 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     const ahead = published && current ? await aheadOf(current.root, published.commit, current.tip) : null
     const label = published && (record.label ?? await projectOf(project).then(found => labelOf(record, found), () => null))
     const address = label && services.previews?.productAddress?.(label)
-    const addresses = address ? [address] : []
+    const addresses = published ? [...(address ? [address] : []), ...await hosts.addresses(project)] : []
     return {
       hosting: true,
       state: change?.what === PUBLISHING ? 'publishing' : !published && !last ? 'not set up' : published && stopped ? 'stopped'
@@ -521,13 +522,15 @@ export async function create({ env, services, clock, journal, deps: injected }) 
 
   const requests = createLiveRequests({ store, services, journal, clock, unavailable: hosting ? null : NO_USERS, release: releaseNow, publishing: busyReason, publish, mask: masked })
   requests.restore()
+  const hosts = createLiveHosts({ env, settings, services, store, unavailable: hosting ? null : NO_USERS, deps: injected?.liveHosts,
+    tell: (project, data) => tell(project, 'hosts', data) })
 
   if (hosting) await restore().catch(error => warn('The hosted products were not restored', error))
 
   const unwatch = hosting ? deps.every(WATCH_MS, watch) : null
 
-  return { hosting, state, channelState, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, requests,
-    dispose: () => { requests.dispose(); unwatch?.() } }
+  return { hosting, state, channelState, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, requests, hosts,
+    dispose: () => { requests.dispose(); unwatch?.(); return hosts.dispose() } }
 }
 
 /** @returns {import('./hyper-contract.mjs').HyperRoute[]} */
@@ -554,6 +557,16 @@ export function routes({ services }, service) {
     route('liveValues', id => ({ names: service.valueNames(id) })),
     route('setLiveValue', (id, _params, body) => ({ names: service.setValue(id, body?.name, body?.value) })),
     route('removeLiveValue', (id, { name }) => ({ names: service.removeValue(id, name) })),
+    route('liveHosts', id => service.hosts.list(id)),
+    // Its certificate can take minutes: the end comes as an event.
+    route('addLiveHost', async (id, _params, body) => {
+      await service.hosts.add(id, body?.host)
+      return service.hosts.list(id)
+    }),
+    route('removeLiveHost', async (id, { host }) => {
+      await service.hosts.remove(id, host)
+      return service.hosts.list(id)
+    }),
     route('liveBuild', async (id, { version }) => {
       const record = await service.buildRecord(id, version)
       if (!record) throw answerWith(404, 'No build record of that version is kept.')

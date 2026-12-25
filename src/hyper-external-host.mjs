@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { SkillPackageError } from './errors.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { checkToken, putRecord, removeRecord } from './hyper-dns.mjs'
-import { attempt, connectionCLI, connectionInput, createRuns, dropRecord, noPublicAddress, privateFiles, publicAddresses, refusal, writeGlobalSetting } from './hyper-domain.mjs'
+import { attempt, connectionCLI, connectionInput, createRuns, dropRecord, noPublicAddress, privateFiles, publicAddresses, refusal, refuseAboveProduct, writeGlobalSetting } from './hyper-domain.mjs'
 import { networkAddresses } from './hyper-network.mjs'
 import { configure, ensureProxy, EXTERNAL_TOKEN_VARIABLE, listenAddresses, remove, waitCertificate, writtenAddresses } from './hyper-proxy.mjs'
 import { connectedSites, globalSettings, siteFiles, tokenIn } from './hyper-sites.mjs'
@@ -193,6 +193,7 @@ export function create(context) {
         if (before.state === 'connected') throw refusal(409, t(`${before.host} is connected. Disconnect it first.`, `${before.host}이(가) 연결되어 있습니다. 먼저 연결을 끊으세요.`))
         if (before.state === 'manual') throw setByHand(before.host, t)
         refuseTaken(host, before, t)
+        refuseAboveProduct(host, services, t)
         return () => runConnect({ host, token, before }, t)
       })
       return status()

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { ARTIFACT, EXTERNAL_TOKEN_VARIABLE, PROXY, configure, ensureProxy, listenAddresses, refresh, remove, waitCertificate, writtenAddresses } from '../src/hyper-proxy.mjs'
+import { ARTIFACT, EXTERNAL_TOKEN_VARIABLE, PROXY, configure, dropCertificate, ensureProxy, listenAddresses, refresh, remove, waitCertificate, writtenAddresses } from '../src/hyper-proxy.mjs'
 import { createLiveStore } from '../src/hyper-live-store.mjs'
 import { connectedSites, siteFiles } from '../src/hyper-sites.mjs'
 
@@ -584,4 +584,15 @@ test('the product names are read from the records of the hosted products', async
     fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
   })
   assert.deepEqual(products.map(({ host }) => host).sort(), ['shop.example.com', 'www.example.com'])
+})
+
+test('the certificate of one name is deleted from every issuer, and nothing else', async () => {
+  const store = '/var/lib/gusta-preview-proxy/caddy/certificates', removed = []
+  const fs = { readdir: async dir => { assert.equal(dir, store); return ['one', 'two'] }, rm: async (file, options) => { removed.push(file); assert.equal(options.force, true) } }
+  assert.deepEqual(await dropCertificate({ name: 'Shop.example.com' }, { fs }), { ok: true })
+  assert.deepEqual(removed, [`${store}/one/shop.example.com`, `${store}/two/shop.example.com`])
+  for (const name of ['..', '../../x.y', '*.example.com', '']) assert.equal((await dropCertificate({ name }, { fs })).ok, false, name)
+  assert.equal(removed.length, 2)
+  // No proxy has issued one here.
+  assert.deepEqual(await dropCertificate({ name: 'shop.example.com' }, { fs: { readdir: async () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }) } } }), { ok: true })
 })
