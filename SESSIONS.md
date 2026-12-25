@@ -434,6 +434,7 @@ gusta-kind: sessions
 - 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
 - 261225 parked ARCH-13: T384 반영 뒤 소유자 확인: 휴대폰에서 한 턴이 진행되는 동안 메시지 세 개를 보내고, 각 답이 그 메시지 아래에 보이는지, 턴이 끝난 뒤와 대화를 다시 연 뒤에도 같은 순서인지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 suggest ARCH-23: 대화를 다시 읽으면 마지막이 아닌 답의 선택지는 저장된 원문 그대로(choices 코드 블록) 보인다. 턴 기록을 보낼 때 선택지를 목록이나 누를 수 없는 버튼으로 바꿔 보여 주기 (T384 전부터 있던 동작)
+- 261225 decided ARCH-13: T384의 반영 뒤 휴대폰 확인 기준을 태스크 안에서 어떻게 닫나 → 선택: 관찰하지 않았다고 적고 소유자에게 넘기는 기준으로 고쳐 씀(result와 보류 항목에 확인 방법). 대안: 확인할 때까지 태스크를 열어 둠. 이유: 반영 뒤에만 볼 수 있고 T190·T194·T200도 같은 방식이다.
 
 ## unlanded
 | id | tag | branch | commit | at |
