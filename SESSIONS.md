@@ -511,12 +511,6 @@ gusta-kind: sessions
 - 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 - 261225 suggest T450: test/hyper-live-units.test.mjs: under heavy load (eight parallel copies of the hyper-live tests) the test of a left process that holds the output fails because printed() waits 5 s only; recommended: a longer wait in that helper
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T450 | live | gusta-session-start-live-b7fb8955 | 20a15ea5c450 | 2026-12-25T23:28Z |
-| T451 | live | gusta-session-start-live-b7fb8955 | 8d4a4dfff2c8 | 2026-12-25T23:33Z |
-
 ## log
 - 261225 T451 done
 - 261225 T450 done
