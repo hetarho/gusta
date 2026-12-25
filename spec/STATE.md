@@ -43,7 +43,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T391 | A version move waits for every open answer and cuts none by itself | HYPER | - | doing@261225.restfin |
 | T392 | The lobby shows a waiting move with a button to move now | HYPER | T391 | todo |
 | T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
 | T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
@@ -61,5 +60,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T391
+- gusta-implement-task T392
 - gusta-implement-task T394
