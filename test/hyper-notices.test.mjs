@@ -82,6 +82,67 @@ test('only a rights request that starts waiting posts a notice', async () => {
   await service.dispose()
 })
 
+test('a publish request that starts waiting and a publishing that failed or keeps ending post a notice', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data, conversation) { const event = { id: events.length + 1, at: 'now', stream, kind, data, ...(conversation && { conversation }) }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const services = {
+    projects: { find: async id => ({ id, name: 'A', root: '/project' }) },
+    previews: { list: async () => [{ url: 'https://preview.test' }] },
+    conversations: { list: async () => ({ conversations: [{ id: 'c1', title: 'Host it' }, { id: 'c2', title: 'Again' }] }) },
+  }
+  const commit = '0123456789abcdef0123456789abcdef01234567'
+  // As the live service gives it: its texts are masked, and the commands are the session's own.
+  const request = (id, state) => ({ id, project: 'a', commit, subject: 'Add the cart for ••••', ahead: 2, state, reason: null,
+    commands: { build: 'TOKEN=saved-value npm run build', serve: 'npm start' } })
+  const asked = (id, state, conversation) => journal.append('room:a', 'publish', request(id, state), conversation)
+  const live = (change, data) => journal.append('room:a', 'live', { change, ...data })
+
+  const service = create({ journal, services })
+  asked('r1', 'waiting', 'c1')
+  // A refused press lets it wait again, which is not told twice.
+  asked('r1', 'publishing', 'c1')
+  asked('r1', 'waiting', 'c1')
+  asked('r1', 'publishing', 'c1')
+  live('publishing', { step: 'build', commit })
+  live('failed', { reason: 'The build ended with exit status 1.', commit, version: 'v1' })
+  asked('r1', 'failed', 'c1')
+  // One started in Live has no conversation, and neither has a product that keeps ending.
+  live('failed', { reason: 'The release branch has no commit.' })
+  live('keeps-ending', { version: 'v1', reason: 'The product kept ending when it was started.' })
+  for (const change of ['published', 'refused', 'stopped', 'stop-failed', 'started', 'start-failed', 'values']) live(change, { reason: 'why' })
+  asked('r2', 'waiting', 'c2')
+  for (const state of ['not-now', 'overtaken', 'interrupted', 'published']) asked('r2', state, 'c2')
+
+  const notices = (await service.list()).map(({ data }) => data)
+  const room = { project: { id: 'a', name: 'A' }, links: { room: '/rooms/a' }, at: 'now' }
+  const first = { id: 'c1', title: 'Host it' }, second = { id: 'c2', title: 'Again' }
+  const waits = 'Waits for your press: 0123456789ab Add the cart for ••••'
+  assert.deepEqual(notices, [
+    { ...room, conversation: first, kind: 'publish-request', summary: waits },
+    { ...room, conversation: first, kind: 'publish-failed', summary: 'Publishing 0123456789ab failed: The build ended with exit status 1.' },
+    { ...room, kind: 'publish-failed', summary: 'Publishing failed: The release branch has no commit.' },
+    { ...room, kind: 'keeps-ending', summary: 'The product kept ending when it was started.' },
+    { ...room, conversation: second, kind: 'publish-request', summary: waits },
+  ])
+  assert.ok(!JSON.stringify(notices).includes('saved-value'))
+  await service.dispose()
+
+  // After a restart a request that was told stays told, and a press that was publishing keeps its conversation.
+  asked('r3', 'waiting', 'c2')
+  asked('r3', 'publishing', 'c2')
+  const restarted = create({ journal, services })
+  const before = (await restarted.list()).length
+  asked('r3', 'waiting', 'c2')
+  asked('r3', 'publishing', 'c2')
+  live('failed', { reason: 'No answer.', commit })
+  assert.deepEqual((await restarted.list()).slice(before).map(({ data }) => [data.kind, data.conversation?.id]), [['publish-failed', 'c2']])
+  await restarted.dispose()
+})
+
 test('a notice carries an alert only when the owner is needed or work ended, once per turn', async () => {
   const events = [], listeners = new Set()
   const journal = {

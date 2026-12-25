@@ -46,13 +46,8 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T415 | The proxy's configuration carries every product site and rolls back a refused one | HYPER ARCH | T410 | todo |
-| T416 | The owner adds and removes host names of a product | HYPER ARCH | T413 T414 T415 | todo |
 | T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
-| T420 | The lobby is told of a publishing, and an external session sees its card without buttons | HYPER ARCH | T419 | todo |
-| T421 | A room has a fourth view, Live, with the product's card and the publish button | HYPER ARCH | T413 | todo |
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
-| T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
 
 ## work
@@ -67,6 +62,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T420
-- gusta-implement-task T415
+- gusta-implement-task T417 T422
 - gusta-implement-task T408

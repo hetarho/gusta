@@ -9,6 +9,7 @@ import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
 import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
 import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../features/rights/RightsCards';
+import { finishedPublishes, PublishCard, PublishCards } from '../features/live/PublishCard';
 import { splitKey } from '../api/conversations';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
@@ -116,6 +117,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const rights = view.id ? state.rights[view.id] : undefined;
   // What is always allowed is the room's. A card is of its conversation only.
   const requests = requestsOf(rights?.requests ?? [], splitKey(view.stream).id);
+  const publishes = view.id ? state.publishes[view.id] : undefined;
+  const publishRequests = requestsOf(publishes?.requests ?? [], splitKey(view.stream).id);
+  const publishCard = { lang, external, online: !offline, live: view.id ? state.live[view.id]?.shown : undefined };
   const voice = useVoice(secure ? speech : undefined, {
     lang,
     // Keep dictation separate from a message that is still being posted in this conversation.
@@ -166,7 +170,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
           held={held} outgoing={outbox} choose={(text) => void store.choose(view, text)}
           rights={rights && { finished: finishedRequests(requests), card: (request) =>
-            <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }} />
+            <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }}
+          publishes={publishes && { finished: finishedPublishes(publishRequests), card: (request) =>
+            <PublishCard {...publishCard} request={request} className="mx-0 mt-0" /> }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
         {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} stopping={stopping} />}
@@ -190,6 +196,16 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         )}
         {rights && <RightsCards lang={lang} requests={requests} online={state.connection === 'online'}
           answer={external ? undefined : store.answerRights} />}
+        {publishes?.failed && (
+          <section className="chat-card">
+            <p className="error" aria-live="polite">{t(lang, 'publishError')}</p>
+            <div className="chat-actions">
+              <button type="button" onClick={() => void store.loadPublishes(view.id!)}>{t(lang, 'retry')}</button>
+            </div>
+          </section>
+        )}
+        <PublishCards {...publishCard} requests={publishRequests} presses={publishes?.presses ?? {}}
+          answer={external ? undefined : (request, answer) => store.answerPublish(view.id!, request, answer)} />
       </div>
       </>)}
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}

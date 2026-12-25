@@ -272,6 +272,8 @@ import { fileURLToPath } from 'node:url'
  * @property {boolean} keepsEnding the published version was left stopped after too many starts
  * @property {{step: string, commit: string | null} | null} publishing while a version is published or returned to. `step` is
  *   one of CONTRACT.liveSteps.
+ * @property {'stop' | 'start' | null} changing the stop or start that runs. Until it has ended, `state` does not tell its outcome,
+ *   and after a stop that failed the product does not count as stopped.
  *
  * `POST …/live/publish`, `…/live/versions/:version` (return to a kept version), `…/live/stop` and `…/live/start` take no body
  * and answer the LiveState. Publishing answers once the build begins, and its end comes as an event. The others answer at
@@ -279,12 +281,22 @@ import { fileURLToPath } from 'node:url'
  * `GET …/live/values` answers `{names}`. `POST …/live/values` takes `{name, value}` and `DELETE …/live/values/:name` nothing,
  * and both answer `{names}` as they are then. `GET …/live/builds/:version` answers `{version, commit, ok, reason, at, output}`, and
  * `GET …/live/output` `{version, lines}` of the published version, `version` null without one. Both are masked.
+ * `GET …/live/hosts` answers the HostsState. `POST …/live/hosts` takes `{host}` and answers it once the connection begins, and
+ * `DELETE …/live/hosts/:host` answers it when the name is gone. A refusal is 409 with the reason.
  * `GET /project/live` answers a project session with the LiveState of its token's project, `hosts`, the owner's host
  * names, and `valueNames`, the names of its saved values.
  *
  * A `live` event on the project's `room:` stream tells a change, and a client reads the state again. Its data is
  * `{change, step?, commit?, version?, reason?}`, `change` one of CONTRACT.liveChanges. `publishing` comes at each step. It ends
- * with `published`, `failed` or `refused`, which changed nothing. `reason` is masked.
+ * with `published`, `failed` or `refused`, which changed nothing. `reason` is masked. `hosts` tells that the change of the
+ * name `host` ended, with the `reason` when it failed: a client reads the HostsState again.
+ *
+ * @typedef {object} HostsState the owner's host names of one product
+ * @property {string | null} zone the names must lie inside it. null: no preview domain is connected, so none can be added.
+ * @property {{host: string, state: string, reason?: string}[]} names `state` is one of CONTRACT.liveHostStates. `reason` says
+ *   why one is `unconnected`. Adding such a name again tries it again. A new name is `connecting` until it is kept.
+ * @property {{host: string, reason: string} | null} failed the last change since the server started that did not end well: a
+ *   name that was not connected, or what is left of a removed one. The next change of a name clears it.
  *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
@@ -345,7 +357,7 @@ export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupte
 // The LiveState of a server that hosts nothing.
 export const notHosting = reason => ({
   hosting: false, reason, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null,
-  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null,
+  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null, changing: null,
 })
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 // The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.

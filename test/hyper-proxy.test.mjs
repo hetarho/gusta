@@ -1,9 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { ARTIFACT, EXTERNAL_TOKEN_VARIABLE, PROXY, configure, ensureProxy, listenAddresses, refresh, remove, waitCertificate, writtenAddresses } from '../src/hyper-proxy.mjs'
+import { ARTIFACT, EXTERNAL_TOKEN_VARIABLE, PROXY, configure, dropCertificate, ensureProxy, listenAddresses, refresh, remove, waitCertificate, writtenAddresses } from '../src/hyper-proxy.mjs'
+import { createLiveStore } from '../src/hyper-live-store.mjs'
 import { connectedSites, siteFiles } from '../src/hyper-sites.mjs'
 
 const TOKEN = 'made-up-token-0123456789-0123456789-abcd'
@@ -483,6 +485,54 @@ test('one refresh covers both sites', async () => {
   assert.ok(text.includes('default_bind 127.0.0.1 203.0.113.7\n') && text.endsWith(PREVIEW_BLOCK + EXTERNAL_BLOCK), text)
 })
 
+const product = host => ({ host, port: 18081, tokenFile: TOKEN_FILE })
+const productBlock = host => block(host, 'CF_API_TOKEN', 18081).replace(':18081\n', `:18081 {
+        header_up X-Forwarded-For {remote_host}
+    }
+`)
+
+test('each product name is a site of its own with the preview token, and none leaves both files as they were', async () => {
+  const m = await configured({ products: [product('www.example.com'), product('Shop.example.com')], external, preview })
+  assert.equal(m.files.get(CONFIG), HEAD + PREVIEW_BLOCK + EXTERNAL_BLOCK + productBlock('shop.example.com') + productBlock('www.example.com'))
+  assert.deepEqual([envFiles(m), guards(m).length], [[TOKEN_FILE, EXTERNAL_FILE], 2])
+  // Another order is no change.
+  m.commands.length = 0
+  const again = { preview, external, products: [product('shop.example.com'), product('www.example.com')] }
+  assert.deepEqual(await refresh({ ...again, bind: worked(['127.0.0.1']) }, m.deps), { ok: true, changed: true })
+  assert.deepEqual(await refresh({ ...again, products: again.products.toReversed(), bind: worked(['127.0.0.1']) }, m.deps), { ok: true, changed: false })
+
+  const none = await configured({ preview, external, products: [] }), today = await configured({ preview, external })
+  assert.equal(none.files.get(CONFIG), HEAD + PREVIEW_BLOCK + EXTERNAL_BLOCK)
+  assert.equal(none.files.get(UNIT), today.files.get(UNIT))
+  // The products add nothing to the unit.
+  assert.equal(m.files.get(UNIT), today.files.get(UNIT))
+})
+
+test('a product name that is not one host name is refused before anything is written', async () => {
+  const m = await configured({ preview })
+  const text = m.files.get(CONFIG)
+  m.commands.length = 0
+  for (const host of ['*.example.com', 'a.example.com {\n}\nb.example.com', 'shop']) {
+    assert.equal((await configure({ preview, products: [product(host)] }, m.deps)).ok, false)
+  }
+  assert.deepEqual([m.files.get(CONFIG), m.changes()], [text, []])
+})
+
+test('a configuration the proxy refuses is replaced by the one before it and the proxy keeps running', async () => {
+  // The proxy refuses any configuration that holds the bad name.
+  let m
+  const fail = line => line.startsWith('systemctl restart') && m.files.get(CONFIG).includes('bad.example.com')
+  m = machine({ binaries: { [OWNER]: GOOD }, fail, journal: 'Error: loading initial config: bad.example.com\n' })
+  const sites = { preview, external, products: [product('shop.example.com')] }
+  assert.equal((await configure(sites, m.deps)).ok, true)
+  const previous = m.files.get(CONFIG)
+  m.commands.length = 0
+  const refused = await configure({ ...sites, products: [...sites.products, product('bad.example.com')] }, m.deps)
+  assert.deepEqual(refused, { ok: false, reason: 'Error: loading initial config: bad.example.com' })
+  assert.equal(m.files.get(CONFIG), previous)
+  assert.deepEqual(systemctl(m), [...APPLIED, `restart ${UNIT_NAME}`])
+})
+
 test('a site is connected with its setting and its own token file, not with a name set by hand', async () => {
   const env = { XDG_STATE_HOME: '/state' }
   const paths = siteFiles(env)
@@ -502,4 +552,47 @@ test('a site is connected with its setting and its own token file, not with a na
   assert.deepEqual(await sites('preview.example.com', 'home.example.net', {}), {})
   assert.deepEqual(await sites('old.example.org', 'home.example.net', { ...token, ...externalToken }), { external: both.external })
   assert.deepEqual(await sites('-', 'other.example.net', externalToken), {}, 'a name set by hand after a connection')
+})
+
+test('the saved product names are sites while the preview domain is connected, those outside its zone are not', async () => {
+  const env = { XDG_STATE_HOME: '/state' }
+  const paths = siteFiles(env)
+  const files = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com","zone":{"id":"z1","name":"example.com"}}\n' }
+  const sites = (base, readHosts) => connectedSites({ env, settings: { 'hyper-preview-port': '4602', 'hyper-external-port': '4603' } }, {
+    readSettings: async () => ({ 'hyper-preview-base': base, 'hyper-external-host': '-' }), readHosts,
+    fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
+  })
+  const listener = { port: 4602, tokenFile: paths.previewToken }
+  assert.deepEqual(await sites('preview.example.com', () => ['shop.example.com', 'example.com', 'shop.example.org', 'notexample.com']), {
+    preview: { base: 'preview.example.com', ...listener },
+    products: [{ host: 'shop.example.com', ...listener }, { host: 'example.com', ...listener }],
+  })
+  assert.deepEqual(await sites('preview.example.com', () => ['shop.example.org']), { preview: { base: 'preview.example.com', ...listener } })
+  assert.deepEqual(await sites('-', () => assert.fail('read')), {})
+})
+
+test('the product names are read from the records of the hosted products', async t => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-sites-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const env = { XDG_STATE_HOME: dir }
+  const store = createLiveStore({ env })
+  for (const [project, hosts] of [['one', ['shop.example.com']], ['two', []], ['three', ['www.example.com']]]) store.write(project, { ...store.read(project), hosts })
+  const paths = siteFiles(env)
+  const files = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com","zone":{"id":"z1","name":"example.com"}}\n' }
+  const { products } = await connectedSites({ env, settings: { 'hyper-preview-port': '4602' } }, {
+    readSettings: async () => ({ 'hyper-preview-base': 'preview.example.com', 'hyper-external-host': '-' }),
+    fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
+  })
+  assert.deepEqual(products.map(({ host }) => host).sort(), ['shop.example.com', 'www.example.com'])
+})
+
+test('the certificate of one name is deleted from every issuer, and nothing else', async () => {
+  const store = '/var/lib/gusta-preview-proxy/caddy/certificates', removed = []
+  const fs = { readdir: async dir => { assert.equal(dir, store); return ['one', 'two'] }, rm: async (file, options) => { removed.push(file); assert.equal(options.force, true) } }
+  assert.deepEqual(await dropCertificate({ name: 'Shop.example.com' }, { fs }), { ok: true })
+  assert.deepEqual(removed, [`${store}/one/shop.example.com`, `${store}/two/shop.example.com`])
+  for (const name of ['..', '../../x.y', '*.example.com', '']) assert.equal((await dropCertificate({ name }, { fs })).ok, false, name)
+  assert.equal(removed.length, 2)
+  // No proxy has issued one here.
+  assert.deepEqual(await dropCertificate({ name: 'shop.example.com' }, { fs: { readdir: async () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }) } } }), { ok: true })
 })

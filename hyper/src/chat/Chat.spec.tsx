@@ -1210,3 +1210,32 @@ it.each([['en', 'This conversation may be behind. Trying again…'], ['ko', '이
       await app.unmount();
     }
   });
+
+it('keeps a waiting publish card at the end and moves it to where its end is told', async () => {
+  const request = { id: 'p1', project: project.id, conversation: null, commit: '8b10c2e4d5f6', subject: 'Add a search', ahead: 1,
+    commands: null, at: '2026-01-06T00:00:00.000Z', state: 'waiting', reason: null };
+  const path = '/api/rooms/sample/live/requests', answers: Record<string, unknown> = { [path]: { requests: [request] } };
+  const app = await mount({ answers });
+  try {
+    await app.open(roomView);
+    const list = () => [...app.host.querySelectorAll('.message-list > *')]
+      .map((line) => line.matches('.publish-card') ? 'card' : line.textContent);
+    const end = 'Publish request p1 (8b10c2e4d5f6): not now';
+    await app.frame({ type: 'history', messages: [{ who: 'user', text: 'Before' }] });
+    // A line in the form of an end leaves a request that waits where it is.
+    await app.frame({ type: 'notice', text: end });
+    expect(list()).toEqual(['Before', end]);
+    const card = app.host.querySelector('.publish-card')!;
+    expect(app.host.querySelector('.message-list')!.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    answers[path] = { requests: [{ ...request, state: 'not-now' }] };
+    await app.emit({ stream: roomView.stream, kind: 'publish' as never, data: {} });
+    await app.frame({ type: 'start', text: 'After' });
+    // The coordinator quotes the line in an answer of its own.
+    await app.frame({ type: 'answer', text: `${end}\nIt can wait.` });
+    expect(list().slice(0, 3)).toEqual(['Before', 'card', 'After']);
+    expect(app.host.querySelectorAll('.publish-card')).toHaveLength(1);
+  } finally {
+    await app.unmount();
+  }
+});

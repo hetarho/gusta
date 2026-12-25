@@ -3,7 +3,9 @@
 // Events on stream `system`, kind `domain`: {action: 'connect' | 'disconnect', step, state, reason?, ownerOnly?}
 // with state `started`, `done` or `failed`. `ownerOnly` is what only the owner can do, outside this server.
 // That of a `done` step counts only if the run succeeds: a `failed` step says all the owner is to do.
-// The proxy also serves a connected external host name: every change here keeps that site.
+// The proxy also serves a connected external host name and the products' names: every change here keeps those sites.
+// The products' go with the preview domain, whose token they use: a disconnect removes their records and certificates, and
+// its answer names in `uncleaned` those it could not. A connect connects the saved names of its zone again.
 // A start with a connected domain or external host name writes the proxy's listening addresses again if they changed. It says nothing
 // unless it fails: kind `domain-refresh`, {action: 'refresh', step: 'proxy', state: 'failed', reason}.
 // The DNS token goes to its own file and to the DNS module, nowhere else.
@@ -102,6 +104,14 @@ export const noPublicAddress = (key, t) => ({ ok: false, reason: t(
 // Both connections write the configuration of the one proxy, so a server changes one of them at a time.
 const lines = new WeakMap() // the server's services → {busy: the subject of the run, tail: the last job}
 
+// A product's name keeps its address: a base or an external host name above it would take it over.
+export function refuseAboveProduct(name, services, t) {
+  const host = services.live?.hosts?.under(name)
+  if (host) throw refusal(409, t(
+    `${host} is a host name of a hosted product and belongs to ${name}. Choose another name or remove that host name first.`,
+    `${host}은(는) 호스팅된 제품의 호스트 이름이고 ${name}에 속합니다. 다른 이름을 고르거나 그 호스트 이름을 먼저 제거하세요.`))
+}
+
 // The runs of one connection. `publish` sends the event of each step.
 export function createRuns({ services, subject, publish }) {
   const line = lines.get(services) ?? { busy: null, tail: Promise.resolve() }
@@ -140,6 +150,21 @@ export function createRuns({ services, subject, publish }) {
       } catch (error) { end(); throw error }
     },
 
+    // Runs `job` after the run in progress, as a run that no request began.
+    follow(next, job) {
+      queue(async () => {
+        if (stopping.signal.aborted) return
+        // A request that came before this job runs after it and holds the line already.
+        const free = !line.busy
+        if (free) line.busy = subject
+        action = next
+        try { await job(translator(await readUiLanguage())) } finally {
+          action = null
+          if (free) line.busy = null
+        }
+      }, error => process.emitWarning(`The ${subject} run stopped (${error?.code ?? error?.name}).`))
+    },
+
     // Runs the steps up to one that fails. Then `undo` takes the earlier ones back and answers what it could not, in words.
     async connect(plan, undo, t) {
       for (const [step, work] of Object.entries(plan)) {
@@ -166,8 +191,8 @@ export function createRuns({ services, subject, publish }) {
         report({ action: 'disconnect', step, state: 'started' })
         const { ok, reason, conflict } = await attempt(() => work(left), t)
         if (!ok) failed = true
-        // A record cannot be removed again without the token, which goes in any case.
-        if (!ok && step !== 'record') left = true
+        // Records cannot be removed again without the token, which goes in any case.
+        if (!ok && !['record', 'names'].includes(step)) left = true
         const said = reason ?? conflict
         report({ action: 'disconnect', step, state: ok ? 'done' : 'failed', ...(said && { reason: said }) })
       }
@@ -193,6 +218,7 @@ export function create({ env, settings: started, journal, services, deps: inject
   // The saved file stays while something is left to undo.
   const { previewToken: tokenFile, previewSaved: savedFile } = siteFiles(env)
   const files = privateFiles(fs)
+  let uncleaned = [] // the products' names the last disconnect left something of
   const runs = createRuns({ services, subject: 'preview domain', publish: event => journal.append('system', 'domain', event) })
 
   // What the files say, whatever the last run did.
@@ -218,21 +244,24 @@ export function create({ env, settings: started, journal, services, deps: inject
 
   const listening = async interfaces => listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
   const previewSite = base => ({ base, port: services.previews.port, tokenFile })
-  // {external} while an external host name is connected, else {}.
-  const otherSite = async () => {
-    const { external } = await deps.connectedSites({ env, settings: started })
-    return external ? { external } : {}
+  // {external} while an external host name is connected, {products} while the preview domain and a product's name are.
+  // `connecting` is the base being connected, which the setting does not name yet.
+  const otherSites = async connecting => {
+    const { external, products } = await deps.connectedSites({ env, settings: started, connecting })
+    return { ...(external && { external }), ...(products && { products }) }
   }
   // `written` is what the proxy listened on before a connection that is being undone.
-  const removeSite = async (outside, written) =>
-    deps.remove({ ...await otherSite(), bind: () => listening(deps.networkInterfaces()), written }, outside)
+  const removeSite = async (outside, written) => {
+    const { products, ...left } = await otherSites()
+    return deps.remove({ ...left, bind: () => listening(deps.networkInterfaces()), written }, outside)
+  }
 
   // The server's addresses can change, or it can join the private network, after a domain was connected.
   async function runRefresh() {
     const outside = { language: await readUiLanguage() }
     const { ok, reason } = await attempt(async () => {
       const { saved, state } = await stored()
-      const sites = { ...(state === 'connected' && { preview: previewSite(saved.base) }), ...await otherSite() }
+      const sites = { ...(state === 'connected' && { preview: previewSite(saved.base) }), ...await otherSites() }
       if (!Object.keys(sites).length) return
       return deps.refresh({ ...sites, bind: () => listening(deps.networkInterfaces()) }, outside)
     }, translator(outside.language))
@@ -270,7 +299,7 @@ export function create({ env, settings: started, journal, services, deps: inject
       async proxy() {
         const installed = await deps.ensureProxy(outside)
         if (!installed.ok) return installed
-        const other = await otherSite()
+        const other = await otherSites(base)
         if (other.external) written = await deps.writtenAddresses(outside)
         stage = 2
         const bind = await listening(interfaces)
@@ -283,6 +312,7 @@ export function create({ env, settings: started, journal, services, deps: inject
       },
     }
     await runs.connect(plan, async () => stage ? undo({ token, saved: { base, zone } }, { stage, written }, t, outside) : [], t)
+    if (!runs.failed) services.live?.hosts?.reconnect({ all: true })
   }
 
   // Returns what could not be undone, in words.
@@ -300,6 +330,7 @@ export function create({ env, settings: started, journal, services, deps: inject
 
   async function runDisconnect(before, t) {
     const outside = { language: await readUiLanguage() }
+    const { hosts } = services.live ?? {}
     await runs.disconnect({
       // First, so the previews are closed to the public whatever happens to the rest.
       ...(before.base === before.saved.base && { async base() {
@@ -307,12 +338,30 @@ export function create({ env, settings: started, journal, services, deps: inject
       } }),
       ...(before.token && { record: () => removeRecord(before, t, outside) }),
       proxy: () => removeSite(outside),
+      // After the proxy stopped serving them, else it would issue their certificates again.
+      ...(before.saved.zone && hosts?.under(before.saved.zone.name) && { async names() {
+        const result = await hosts.release({ token: before.token, zone: before.saved.zone }, t, outside)
+        uncleaned = result.uncleaned
+        return result
+      } }),
       token: left => forget(!left),
     }, t)
   }
 
+  // Ends once everything is removed.
+  async function disconnected() {
+    await runs.ended()
+    return { ...await status(), ...(uncleaned.length && { uncleaned }) }
+  }
+
   const service = {
     status,
+
+    // {base, zone, token} while a domain is connected, for the products' names, else null. No route answers it.
+    async connection() {
+      const { saved, token, state } = await stored()
+      return state === 'connected' ? { ...saved, token } : null
+    },
 
     // Answers once the run has started. Its progress comes as events.
     async connect(input) {
@@ -322,6 +371,7 @@ export function create({ env, settings: started, journal, services, deps: inject
         if (!services.previews) throw refusal(409, 'This server serves no previews.')
         const before = await stored()
         if (before.state === 'connected') throw refusal(409, t(`${before.base} is connected. Disconnect it first.`, `${before.base}이(가) 연결되어 있습니다. 먼저 연결을 끊으세요.`))
+        refuseAboveProduct(base, services, t)
         if (before.state === 'manual' && replace !== true) {
           throw Object.assign(refusal(409, t(
             `The preview base ${before.base} was set by hand. Confirm that it is to be replaced.`,
@@ -336,6 +386,7 @@ export function create({ env, settings: started, journal, services, deps: inject
     // Answers when everything is removed.
     async disconnect() {
       await runs.begin('disconnect', async t => {
+        uncleaned = []
         const before = await stored()
         if (before.saved) return () => runDisconnect(before, t)
         if (before.state === 'manual') throw refusal(409, t(
@@ -344,21 +395,20 @@ export function create({ env, settings: started, journal, services, deps: inject
         ))
         return async () => {}
       })
-      await runs.ended()
-      return status()
+      return disconnected()
     },
 
     // Closes the previews to the public now, for a base set by hand too. A connection is disconnected as a whole.
     async turnOff() {
       await runs.begin('disconnect', async t => {
+        uncleaned = []
         const before = await stored()
         if (before.saved && before.state !== 'manual') return () => runDisconnect(before, t)
         return () => runs.disconnect({ async base() {
           try { await settings.write('-') } finally { await services.previews?.rebase('-') }
         } }, t)
       })
-      await runs.ended()
-      return status()
+      return disconnected()
     },
 
     async progress() { return { ...await status(), steps: runs.steps } },
@@ -373,7 +423,11 @@ export function create({ env, settings: started, journal, services, deps: inject
     dispose: () => runs.dispose(),
   }
   // Once per start, on the chain the other runs use: they wait for it and so does dispose.
-  if (services.previews) runs.queue(runRefresh, error => process.emitWarning(`The preview proxy was not refreshed (${error?.code ?? error?.name}).`))
+  if (services.previews) runs.queue(async () => {
+    await runRefresh()
+    // A server that ended while it connected the names of a domain left them.
+    if (await service.connection()) services.live?.hosts?.reconnect()
+  }, error => process.emitWarning(`The preview proxy was not refreshed (${error?.code ?? error?.name}).`))
   return service
 }
 

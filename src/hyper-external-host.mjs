@@ -2,15 +2,15 @@
 // Local route: GET /local/external → {host, state, steps}. POST takes {host, token} or {disconnect: true}.
 // Events on stream `system`, kind `external`: {host: {action, step, state, reason?, ownerOnly?}}, each field as in kind `domain`.
 // A name set by hand has state `manual`: its channel is the owner's, and nothing here changes it.
-// The proxy also serves a connected preview domain: every change here keeps that site. The refresh at a start is
-// that of src/hyper-domain.mjs, for both sites.
+// The proxy also serves a connected preview domain and the products' names: every change here keeps those sites. The refresh at a start is
+// that of src/hyper-domain.mjs, for every site.
 import nodeFs from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { SkillPackageError } from './errors.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { checkToken, putRecord, removeRecord } from './hyper-dns.mjs'
-import { attempt, connectionCLI, connectionInput, createRuns, dropRecord, noPublicAddress, privateFiles, publicAddresses, refusal, writeGlobalSetting } from './hyper-domain.mjs'
+import { attempt, connectionCLI, connectionInput, createRuns, dropRecord, noPublicAddress, privateFiles, publicAddresses, refusal, refuseAboveProduct, writeGlobalSetting } from './hyper-domain.mjs'
 import { networkAddresses } from './hyper-network.mjs'
 import { configure, ensureProxy, EXTERNAL_TOKEN_VARIABLE, listenAddresses, remove, waitCertificate, writtenAddresses } from './hyper-proxy.mjs'
 import { connectedSites, globalSettings, siteFiles, tokenIn } from './hyper-sites.mjs'
@@ -64,14 +64,14 @@ export function create(context) {
   const dropOwnRecord = ({ token, saved }, t, outside) =>
     dropRecord({ token, name: saved.host, work: () => deps.removeRecord({ token, ...saved }, outside) }, t)
   const listening = async interfaces => listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
-  // {preview} while a preview domain is connected, else {}.
-  const otherSite = async () => {
-    const { preview } = await deps.connectedSites({ env, settings: live })
-    return preview ? { preview } : {}
+  // {preview} while a preview domain is connected, with {products} while a product's name is, else {}.
+  const otherSites = async () => {
+    const { preview, products } = await deps.connectedSites({ env, settings: live })
+    return { ...(preview && { preview }), ...(products && { products }) }
   }
   // `written` is what the proxy listened on before a connection that is being undone.
   const removeSite = async (outside, written) =>
-    deps.remove({ ...await otherSite(), bind: () => listening(deps.networkInterfaces()), written }, outside)
+    deps.remove({ ...await otherSites(), bind: () => listening(deps.networkInterfaces()), written }, outside)
 
   // Without the live name no code, request or session can start any more, so none follows the ones ended here.
   function endSessions() {
@@ -109,7 +109,7 @@ export function create(context) {
       async proxy() {
         const installed = await deps.ensureProxy(outside)
         if (!installed.ok) return installed
-        const other = await otherSite()
+        const other = await otherSites()
         if (other.preview) written = await deps.writtenAddresses(outside)
         stage = 2
         const bind = await listening(interfaces)
@@ -193,6 +193,7 @@ export function create(context) {
         if (before.state === 'connected') throw refusal(409, t(`${before.host} is connected. Disconnect it first.`, `${before.host}이(가) 연결되어 있습니다. 먼저 연결을 끊으세요.`))
         if (before.state === 'manual') throw setByHand(before.host, t)
         refuseTaken(host, before, t)
+        refuseAboveProduct(host, services, t)
         return () => runConnect({ host, token, before }, t)
       })
       return status()

@@ -15,11 +15,12 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [o] The agent status and the plan move out of the message flow to a place of their own, and buttons, status and plan are designed anew ← the owner: "status should float somewhere else, it takes room in the chat for nothing"
 - [o] Compare six design systems as code: three built from image pieces by codex, three in CSS alone, each shown in a preview ← the owner asked for this split
 - [o] The three behaviour defects (tab row gone after a new conversation, tab spinner not turning, tab row and Yammy button shown only after a tap) are fixed now and apart from the look ← the owner: "run the bugs right away"; delegated as loop uifix
+- [o] The open conversations look like browser tabs in the Chrome sense ← the owner: "the tabs do not look like tabs"
+- [o] One type scale across the Chat, Previews and Progress views ← the owner: the text sizes differ between the views
 - [?] Whether the new system also replaces the frames on Previews, Progress, Live and the lobby, or the chat alone
 - [?] Round 2 variant a: tickets and labels (round 1 c) raised in readability, beauty and UX (ab/chat-plain-ui-2/a)
 - [?] Round 2 variant b: smoked glass (round 1 e) raised in the same three respects (ab/chat-plain-ui-2/b)
 - [?] Round 2 variant c: the lit exhibit, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/c)
-- [?] Round 2 variant d: the curator's catalogue, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/d)
 - [?] Round 2 variant e: free hand, the turn as a canvas painted as the Plan advances (ab/chat-plain-ui-2/e)
 
 ## shape
@@ -34,6 +35,7 @@ The owner reads the room on a phone. The night gallery mood and the wall image a
 - [x] round-1-b: lamp light from image pieces, status strip under the tabs, plan as its drawer (ab/chat-plain-ui/b) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
 - [x] round-1-d: quiet standard in CSS, answers without a bubble, status strip attached to the composer with a plan chip (ab/chat-plain-ui/d) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
 - [x] round-1-f: gilt hairline in CSS, status in the header, plan bar under the tabs (ab/chat-plain-ui/f) ← the owner found only c and e of round 1 acceptable and said every variant looked like a plain CSS version
+- [x] round-2-d: the curator's catalogue, imagery by codex astra then refined by claude opus (ab/chat-plain-ui-2/d) ← the owner dropped it after seeing the five previews
 
 ## domains
 - [?] HYPER: the plain chat shape, the levels of chat content, toasts, and the place of status and plan; revises the night gallery's image frames on answers and cards

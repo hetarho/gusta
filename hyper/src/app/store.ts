@@ -18,6 +18,7 @@ import {
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
+import { LIVE_VIEW, liveChangePath, livePath, readLive, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../api/live';
 import { heldKit, kitPath, readKitChange, type KitChange } from '../api/kit';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
@@ -25,6 +26,9 @@ import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedE
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
+import {
+  answerPublishPath, publishesPath, readPublishes, settlePresses, type PublishAnswer, type PublishPress, type RoomPublishes,
+} from '../api/publish';
 import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
@@ -147,6 +151,10 @@ export type State = {
   /** By project id, for the rooms this page opened. */
   rights: Record<string, RoomRights>;
   rightsErrors: Record<string, boolean>;
+  /** By project id, the hosted products of the rooms whose Live view was opened. */
+  live: Record<string, LiveRoom>;
+  /** By project id, the requests to publish of the rooms this page opened. */
+  publishes: Record<string, RoomPublishes>;
   /** By project id, how many inbox entries wait for an answer, as last read. */
   inboxWaiting: Record<string, number>;
   /** By project id, the confirmations that were not saved and that the owner did not put away. */
@@ -393,7 +401,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
+    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -465,6 +473,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const imageQueues = new Map<string, Promise<void>>();
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
+  const liveLoads = new Map<string, symbol>();
+  const publishLoads = new Map<string, symbol>();
+  // By project id, when its product was last heard of with the timer that marks it as old, and the press that waits for an
+  // answer. `cut`: the connection was lost since, so the answer may never come.
+  const liveHeard = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>();
+  const livePresses = new Map<string, { cut: boolean }>();
   // By project id, the read of its GUSTA change that is on its way, and the changes this page saw run.
   const kitLoads = new Map<string, { pending: boolean }>();
   const kitWatched = new Set<string>();
@@ -681,6 +695,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     noticeMarks = null;
     single = true;
     forgetConversations();
+    forgetLive();
     for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, kitLoads, kitWatched]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
@@ -688,7 +703,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -702,12 +717,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'previews') onPreviews(event.data);
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
+    // The transport's event type does not name this kind.
+    if ((event.kind as string) === 'live') onLive(event.stream, (event as { data?: { change?: unknown } }).data?.change);
     // The transport's event type does not name this kind either. The journal replays old changes, so the event only says
     // that there is something to read.
     if ((event.kind as string) === 'kit') {
       const id = (event as { data?: { id?: unknown } }).data?.id;
       if (typeof id === 'string') void loadKit(id);
     }
+    // Nor this one, for the same reason.
+    if ((event.kind as string) === 'publish') onPublish(event.stream);
     if (event.kind === 'domain') onDomain(event.data);
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
@@ -922,6 +941,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           // Nothing is read while the device is offline. After reconnecting every one is read at once.
           forgetFailedReads();
           for (const message of posted.values()) message.cut = true;
+          for (const press of livePresses.values()) press.cut = true;
+          cutPublishPresses();
           if (state.themePending) {
             // The answer may never come: the server's theme is read after reconnecting.
             themeRequest++;
@@ -958,7 +979,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void loadBuild();
           void loadUpgrade();
           void loadMove();
-          if (state.view?.id) void loadRights(state.view.id);
+          if (state.view?.id) {
+            void loadRights(state.view.id);
+            void loadPublishes(state.view.id);
+          }
           for (const id of new Set([...kitWatched, ...Object.keys(state.kits)])) void loadKit(id);
           if (state.view && !state.view.screen) loadModel(shownKey(state, state.view.stream));
         }
@@ -2764,6 +2788,148 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return reply;
   }
 
+  const setLive = (project: string, patch: LiveRoom) =>
+    set({ live: { ...state.live, [project]: { ...state.live[project], ...patch } } });
+
+  function forgetLive() {
+    for (const { timer } of liveHeard.values()) clearTimeout(timer);
+    for (const collection of [liveLoads, liveHeard, livePresses, publishLoads]) collection.clear();
+  }
+
+  function showLive(project: string, shown: LiveState, patch?: LiveRoom) {
+    clearTimeout(liveHeard.get(project)?.timer);
+    // By itself, because the read that would refresh it can wait long for its answer.
+    const timer = setTimeout(() => setLive(project, { stale: true }), LIVE_VIEW.staleMs);
+    liveHeard.set(project, { at: clock(), timer });
+    setLive(project, { shown, failed: false, stale: false, ...patch });
+  }
+
+  async function loadLive(project: string) {
+    if (state.phase !== 'home' || state.external) return;
+    const current = generation;
+    const heard = liveHeard.get(project);
+    // The timer of a page that slept is late.
+    if (heard && clock() - heard.at >= LIVE_VIEW.staleMs) setLive(project, { stale: true });
+    const press = livePresses.get(project);
+    const request = Symbol();
+    liveLoads.set(project, request);
+    const latest = () => current === generation && liveLoads.get(project) === request;
+    try {
+      const shown = readLive(await transport.get(livePath(project)));
+      if (!latest()) return;
+      if (!shown) return setLive(project, { failed: true });
+      // Asked after the connection was lost: what the server tells now decides, the change it still runs included.
+      const settled = press?.cut && livePresses.get(project) === press;
+      if (settled) livePresses.delete(project);
+      showLive(project, shown, settled ? { changing: undefined } : undefined);
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else setLive(project, { failed: true });
+    }
+  }
+
+  // The journal replays old changes, so the event only says that there is something to read.
+  function onLive(stream: string, change: unknown) {
+    for (const project of liveLoads.keys()) {
+      if (roomStream(project) !== stream) continue;
+      // What was refused before a change that went well is over.
+      if (change === 'published' || change === 'stopped' || change === 'started') setLive(project, { refusal: undefined });
+      void loadLive(project);
+    }
+  }
+
+  async function changeLive(project: string, change: LiveChange) {
+    if (state.external || state.connection !== 'online' || state.live[project]?.changing) return;
+    const current = generation;
+    const press = { cut: false };
+    livePresses.set(project, press);
+    setLive(project, { changing: change, refusal: undefined });
+    const reply = await ask(() => transport.post(liveChangePath(project, change), {}), readLive);
+    if (current !== generation) return;
+    // A read has settled this press already, and its answer can be older than that.
+    if (livePresses.get(project) !== press) return void loadLive(project);
+    if (reply.ok || reply.status) livePresses.delete(project);
+    if (reply.ok) showLive(project, reply.data, { changing: undefined });
+    else if (reply.status) setLive(project, { changing: undefined, refusal: { change, reason: reply.refusal || true } });
+    // Also after an answer: an event can have told a later state. Without an answer this read decides.
+    await loadLive(project);
+    if (current !== generation || livePresses.get(project) !== press) return;
+    livePresses.delete(project);
+    setLive(project, { changing: undefined });
+  }
+
+  const setPublishes = (project: string, patch: Partial<RoomPublishes>) => set({ publishes: { ...state.publishes,
+    [project]: { ...state.publishes[project] ?? { requests: [], failed: false, presses: {} }, ...patch } } });
+  const publishPresses = (project: string) => state.publishes[project]?.presses ?? {};
+  const setPublishPress = (project: string, request: string, press: PublishPress) =>
+    setPublishes(project, { presses: { ...publishPresses(project), [request]: press } });
+
+  // The answers to these may never come over the lost connection.
+  function cutPublishPresses() {
+    for (const [project, { presses }] of Object.entries(state.publishes)) {
+      for (const [request, press] of Object.entries(presses)) {
+        if (press.state === 'sent') setPublishPress(project, request, { ...press, state: 'unsure' });
+      }
+    }
+  }
+
+  async function loadPublishes(project: string) {
+    if (state.phase !== 'home') return;
+    const current = generation;
+    const request = Symbol();
+    publishLoads.set(project, request);
+    const latest = () => current === generation && publishLoads.get(project) === request;
+    const before = publishPresses(project);
+    try {
+      const requests = readPublishes(await transport.get(publishesPath(project)));
+      if (!latest()) return;
+      setPublishes(project, requests
+        ? { requests, failed: false, presses: settlePresses(publishPresses(project), before, requests) } : { failed: true });
+      // Its card tells the step, which the product's state holds. The `live` events keep that state fresh from here.
+      if (requests?.some(({ state }) => state === 'publishing')) void loadLive(project);
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      // A server without the route has no request to show.
+      else setPublishes(project, { failed: !(error instanceof HttpError && error.status === 404) });
+    }
+  }
+
+  // The journal replays old changes here too. Only a room that was opened is read.
+  function onPublish(stream: string) {
+    for (const project of publishLoads.keys()) if (roomStream(project) === stream) void loadPublishes(project);
+  }
+
+  async function answerPublish(project: string, request: string, answer: PublishAnswer) {
+    const current = generation;
+    const press = { key: Symbol(), answer };
+    setPublishPress(project, request, { ...press, state: 'sent' });
+    const reply = await ask(() => transport.post(answerPublishPath(project, request), { answer }));
+    if (current !== generation) return;
+    // None when a read settled this press already. A later press has a key of its own.
+    const shown = publishPresses(project)[request];
+    if (!shown || shown.key === press.key) {
+      if (reply.ok) {
+        if (shown) setPublishPress(project, request, { ...press, state: 'taken' });
+      // A gateway's or a server's failure does not tell whether the press was taken.
+      } else if (reply.status && reply.status < 500) setPublishPress(project, request, { ...press, state: 'refused', reason: reply.refusal });
+      else if (shown?.state === 'sent') setPublishPress(project, request, { ...press, state: 'unsure' });
+    }
+    // Also after a refusal: the request can have been answered elsewhere.
+    await loadPublishes(project);
+  }
+
+  const live: LiveSource = {
+    subscribe,
+    offered: () => !state.external,
+    room: (project) => state.live[project],
+    load: (project) => void loadLive(project),
+    change: (project, change) => void changeLive(project, change),
+  };
+  // A room gets its reads as one object.
+  const roomReads = { ...progress, live };
+
   async function loadDomain() {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -3108,7 +3274,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (view && !view.screen) {
       markRead(view.stream);
       if (single) opened.add(view.stream);
-      if (view.id) void loadRights(view.id);
+      if (view.id) {
+        void loadRights(view.id);
+        void loadPublishes(view.id);
+      }
       // A held room can have an install or update under way, or one that failed.
       if (heldKit(state.rooms.find(({ id }) => id === view.id))) void loadKit(view.id!);
     }
@@ -3125,7 +3294,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, loadReport, progress, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
+    start, pair, enterExternal, logout, loadReport, progress: roomReads, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
     // A screen names a place or a conversation. A place means the conversation it shows.
     send: (view: View) => send(inConversation(view)),
     choose: (view: View, text: string) => choose(inConversation(view), text),
@@ -3145,7 +3314,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
     changeKit, dismissKitResult,
-    loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
+    loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
@@ -3158,6 +3327,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       disconnect();
       resetOutbox();
       forgetConversations();
+      forgetLive();
       set({ outbox: {}, pressed: {}, places: {}, histories: {}, past: {} });
     },
     readNotice(notice: Notice) {

@@ -84,7 +84,7 @@ async function openProgress(answers: Record<string, unknown>) {
 
 it('shows the four counts in order, and a press shows its part and marks the count', async () => {
   await openProgress({ [PROGRESS]: dashboard(), [REPORTS]: { reports: [row('a.md', 'Night run')], next: null } });
-  expect(texts([...host().querySelectorAll('.room-tabs button')])).toEqual(['Chat', 'Previews', 'Progress']);
+  expect(texts([...host().querySelectorAll('.room-tabs button')])).toEqual(['Chat', 'Previews', 'Progress', 'Live']);
   expect(texts(group('Summary'))).toEqual(['To choose 5', 'Can start 1', 'Running 1', 'Finished 1']);
   for (const [words, name] of [['Can start', 'Can start'], ['Running', 'Running'], ['Finished', 'Finished'],
     ['To choose', 'To choose']] as const) {
