@@ -5,6 +5,8 @@ import { NewConversationIcon, SparkIcon } from '../../chat/icons';
 import { t, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 import { usePastSheet } from '../conversations/PastSheet';
+import { ProjectSettings } from '../settings/ProjectSettings';
+import type { SettingActions } from '../../api/settings';
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -36,10 +38,12 @@ function Row({ icon, name, reason, press }: {
   );
 }
 
-export function RoomMenu({ lang, external, newReason, startNew, yammyReason, openYammy, past }: {
+export function RoomMenu({ lang, external, settings, newReason, startNew, yammyReason, openYammy, past }: {
   lang: Language;
   /** An external session changes no setting and reads no inbox (HYPER-32). */
   external: boolean;
+  /** The room's project settings. An external session never opens them. */
+  settings: { project: string; online: boolean; actions: SettingActions; openSetting: (key: string) => void };
   newReason?: string; startNew: () => void;
   yammyReason?: string; openYammy: () => void;
   past: Parameters<typeof usePastSheet>[0];
@@ -64,7 +68,13 @@ export function RoomMenu({ lang, external, newReason, startNew, yammyReason, ope
         <Icon><path d="M4 6h16M4 12h16M4 18h16" /></Icon>
       </button>
       {/* Outside the view, which slides. Each sheet has its own key, so that one replaces the other. */}
-      {open && createPortal(open === 'menu' ? (
+      {open && createPortal(open === 'projectSettings' && !external ? (
+        <Sheet key={open} title={t(lang, open)} close={close} dismissable>
+          <ProjectSettings lang={lang} {...settings}
+            openSetting={(key) => leaveFor(() => settings.openSetting(key))()} />
+          {closeButton}
+        </Sheet>
+      ) : open === 'menu' ? (
         <Sheet key="menu" title={t(lang, 'roomMenu')} close={close} dismissable>
           <ul className="space-y-1">
             {!external && (

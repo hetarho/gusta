@@ -368,6 +368,27 @@
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
   .sheet h2 { @apply font-display text-heading font-semibold; }
+  /* Project settings is a tall sheet, also while its rows are read. */
+  .sheet:has(> .settings-list) { @apply h-[90dvh]; }
+  .settings-list { @apply space-y-3; }
+  .settings-list h3 { @apply font-semibold text-muted; }
+  .settings-list ul { @apply list-none pl-0; }
+  .setting-row { @apply space-y-1 border-t border-edge py-3; overflow-wrap: anywhere; }
+  .setting-head { @apply flex flex-wrap items-baseline justify-between gap-2; }
+  .setting-head code, .setting-line, .setting-note, .setting-status { @apply text-muted; }
+  .setting-status { @apply animate-[notice-in_0.15s_ease-out]; }
+  .chat-actions.setting-choices button[aria-pressed="true"] { @apply bg-accent text-on-accent; }
+  .setting-field { @apply flex flex-wrap items-center justify-between gap-2; }
+  .settings-list form.setting-field { @apply space-y-0; }
+  .settings-list .setting-field input { @apply min-w-0 flex-1 rounded-lg border border-edge bg-canvas px-3; }
+  .switch { @apply inline-flex items-center gap-2 rounded-lg px-1 disabled:opacity-45; }
+  .switch-track { @apply relative h-6 w-10 rounded-full border border-edge bg-canvas; }
+  .switch-track::after { content: ""; @apply absolute top-0.5 left-0.5 size-4.5 rounded-full bg-muted; }
+  @media (prefers-reduced-motion: no-preference) { .switch-track::after { transition: transform 0.2s; } }
+  .switch[aria-checked="true"] .switch-track { @apply border-accent bg-accent; }
+  .switch[aria-checked="true"] .switch-track::after { @apply bg-canvas; transform: translateX(calc(var(--spacing) * 4)); }
+  .setting-back { @apply text-accent underline; }
+  .setting-confirm { @apply space-y-2 rounded-lg border border-accent p-3; }
   /* A row of the room's menu. A dimmed one keeps its reason readable. */
   .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-body hover:bg-raised; outline-offset: -2px; }
   .menu-row .icon { @apply shrink-0 text-accent; }

@@ -102,7 +102,7 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
               )}
             </>
           )}
-          <p className="setup-request">{t(lang, 'requestToRun')}: {suggestion.request}</p>
+          {suggestion.request && <p className="setup-request">{t(lang, 'requestToRun')}: {suggestion.request}</p>}
           {(phase === 'loading' || phase === 'saving') && (
             <p role="status">{t(lang, phase === 'loading' ? 'checkingTools' : 'saving')}</p>
           )}

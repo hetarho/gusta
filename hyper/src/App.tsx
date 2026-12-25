@@ -188,6 +188,15 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     showChat(view);
     void store.openYammy(chat);
   }
+  // The sheet of a setting lies over a conversation: the room's chat, or the lobby's from its Settings.
+  function openRoomSetting(view: View, chat: View, key: string) {
+    showChat(view);
+    void store.openSetting(chat, key);
+  }
+  function openLobbySetting(key: string) {
+    openView({ stream: lobbyStream });
+    void store.openSetting({ stream: lobbyStream }, key);
+  }
   // A run on its way counts: a second one is not started beside it.
   const yammyWorking = Boolean(chatView && (isWorking(shownConversation(state, view!.stream), chatRoom)
     || state.outbox[chatView.stream]?.some(({ origin }) => origin === 'yammy')));
@@ -265,6 +274,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     )}
                     {room && chatView && (
                       <RoomMenu lang={lang} external={Boolean(external)}
+                        settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
+                          openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         newReason={reasonNotToStart} startNew={() => startInRoom(view, room.id)}
                         yammyReason={yammyReason(lang, state.dev, yammyWorking)} openYammy={() => openYammy(view, chatView)}
                         past={pastOf(view.stream, () => showChat(view))} />
@@ -282,6 +293,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         theme={external ? undefined : { current: state.theme, pending: state.themePending,
                           error: state.themeError, choose: (theme) => void store.chooseTheme(theme) }}
                         notifications={external ? undefined : { push: store.push, dev: state.dev }}
+                        gusta={external ? undefined : { actions: store.settingActions, openSetting: openLobbySetting }}
                         online={state.connection === 'online'} pairCode={store.pairCode}
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
                           actions: store.domainActions }}

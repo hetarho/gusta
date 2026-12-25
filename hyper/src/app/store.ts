@@ -21,6 +21,7 @@ import {
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
+import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
 import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
@@ -2071,6 +2072,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (state.sheet?.stream === stream) set({ sheet: { ...state.sheet, error: 'requestReturned' } });
   }
 
+  // From the settings no request waits to run again, and nothing is suggested.
+  const openSetting = (view: View, key: string) => openSetup(view,
+    { key: key === 'yammy-level' ? key : 'agents', value: '', why: '', current: '', request: '' });
+
   async function saveSheet() {
     const sheet = state.sheet;
     if (!sheet || !canSave(sheet)) return;
@@ -2096,11 +2101,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!sheet) return;
     // A turn or a run started elsewhere comes first: the sheet gives the request back.
     const taken = frame.type === 'start' || (frame.type === 'run' && frame.state === 'working');
-    if (taken && (sheet.phase === 'loading' || sheet.phase === 'editing')) return closeSheet();
+    if (taken && sheet.suggestion.request && (sheet.phase === 'loading' || sheet.phase === 'editing')) return closeSheet();
     if (frame.type !== 'setup' || !conversation.setup) return;
     const next = receiveSetup(sheet, conversation.setup);
     set({ sheet: next.sheet });
-    if (next.saved) void runAgain(next.sheet.stream, next.sheet.message ?? next.sheet.suggestion.request);
+    const message = next.sheet.message ?? next.sheet.suggestion.request;
+    if (next.saved && message) void runAgain(next.sheet.stream, message);
   }
 
   function setYammy(stream: string, sheet: YammySheet) {
@@ -2348,6 +2354,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  const settingActions: SettingActions = {
+    load: (project) => ask(() => transport.get(settingsPath(project)), readSettingList),
+    save: (project, change) => ask(() => transport.post(saveSettingPath(project), change), readSettingList),
+  };
+
   async function changeAccounts(request: () => Promise<unknown>) {
     const answer = await ask(request);
     if (answer.ok) void loadAccounts();
@@ -2499,6 +2510,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     addImages: (stream: string, files: readonly Blob[]) => addImages(keyOf(stream), files),
     removeImage: (stream: string, index: number) => removeImage(keyOf(stream), index),
     openSetup: (view: View, suggestion: SettingSuggestion) => openSetup(inConversation(view), suggestion),
+    openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
+    settingActions,
     dismissSuggestion: (stream: string) => dismissSuggestion(keyOf(stream)),
     openYammy: (view: View) => openYammy(inConversation(view)),
     startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),

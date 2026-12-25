@@ -75,7 +75,7 @@ it('lists only what an external session may do', async () => {
   expect(rows()).toEqual(['Start Yammy', 'New conversation', 'Past conversations']);
 });
 
-it.each(['Project settings', 'Inbox'])('opens a sheet that says %s is not available yet', async (name) => {
+it.each(['Inbox'])('opens a sheet that says %s is not available yet', async (name) => {
   await open();
   menuButton()!.focus();
   await openMenu();
@@ -184,6 +184,6 @@ it('speaks Korean', async () => {
   await press(header().querySelector<HTMLButtonElement>('[aria-label="작업방 메뉴"]')!);
   expect(title()).toBe('작업방 메뉴');
   expect(rows()).toEqual(['프로젝트 설정', 'Inbox', 'Yammy 맡기기', '새 대화', '지난 대화']);
-  await press(row('프로젝트 설정'));
+  await press(row('Inbox'));
   expect(dialog()!.textContent).toContain('아직 사용할 수 없습니다.');
 });
