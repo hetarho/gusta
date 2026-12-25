@@ -169,6 +169,14 @@ it('keeps a room in scope with its commands and no setting', async () => {
   expect(text()).toContain('All checks passed.');
 });
 
+it('has no Live view, and asks nothing about a hosted product', async () => {
+  const app = await openPage();
+  await app.open(roomView);
+  expect([...app.host.querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Previews', 'Progress']);
+  await app.emit({ stream: roomView.stream, kind: 'live' as never, data: { change: 'published' } });
+  expect(app.get.mock.calls.filter(([path]) => path.includes('/live'))).toEqual([]);
+});
+
 it('shows the progress of a room in scope, and a question leads to its closed conversation', async () => {
   const server = conversations();
   server.add(roomView.stream, [['First', 'One']]);

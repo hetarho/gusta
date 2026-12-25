@@ -18,6 +18,7 @@ import {
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
+import { liveChangePath, livePath, readLive, type LiveChange, type LiveRoom, type LiveSource } from '../api/live';
 import { heldKit, kitPath, readKitChange, type KitChange } from '../api/kit';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
@@ -147,6 +148,8 @@ export type State = {
   /** By project id, for the rooms this page opened. */
   rights: Record<string, RoomRights>;
   rightsErrors: Record<string, boolean>;
+  /** By project id, the hosted products of the rooms whose Live view was opened. */
+  live: Record<string, LiveRoom>;
   /** By project id, how many inbox entries wait for an answer, as last read. */
   inboxWaiting: Record<string, number>;
   /** By project id, the confirmations that were not saved and that the owner did not put away. */
@@ -393,7 +396,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
+    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, inboxWaiting: {}, inboxUnsaved: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -465,6 +468,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const imageQueues = new Map<string, Promise<void>>();
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
+  const liveLoads = new Map<string, symbol>();
   // By project id, the read of its GUSTA change that is on its way, and the changes this page saw run.
   const kitLoads = new Map<string, { pending: boolean }>();
   const kitWatched = new Set<string>();
@@ -681,14 +685,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     noticeMarks = null;
     single = true;
     forgetConversations();
-    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, kitLoads, kitWatched]) collection.clear();
+    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, liveLoads, kitLoads, kitWatched]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, inboxWaiting: {}, inboxUnsaved: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -702,6 +706,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'previews') onPreviews(event.data);
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
+    // The transport's event type does not name this kind.
+    if ((event.kind as string) === 'live') onLive(event.stream, (event as { data?: { change?: unknown } }).data?.change);
     // The transport's event type does not name this kind either. The journal replays old changes, so the event only says
     // that there is something to read.
     if ((event.kind as string) === 'kit') {
@@ -2764,6 +2770,58 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return reply;
   }
 
+  const setLive = (project: string, patch: LiveRoom) =>
+    set({ live: { ...state.live, [project]: { ...state.live[project], ...patch } } });
+
+  async function loadLive(project: string) {
+    if (state.phase !== 'home' || state.external) return;
+    const current = generation;
+    const request = Symbol();
+    liveLoads.set(project, request);
+    const latest = () => current === generation && liveLoads.get(project) === request;
+    try {
+      const shown = readLive(await transport.get(livePath(project)));
+      if (latest()) setLive(project, shown ? { shown, failed: false } : { failed: true });
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else setLive(project, { failed: true });
+    }
+  }
+
+  // The journal replays old changes, so the event only says that there is something to read.
+  function onLive(stream: string, change: unknown) {
+    for (const project of liveLoads.keys()) {
+      if (roomStream(project) !== stream) continue;
+      // What was refused before a change that went well is over.
+      if (change === 'published' || change === 'stopped' || change === 'started') setLive(project, { refusal: undefined });
+      void loadLive(project);
+    }
+  }
+
+  async function changeLive(project: string, change: LiveChange) {
+    if (state.external || state.connection !== 'online' || state.live[project]?.changing) return;
+    const current = generation;
+    setLive(project, { changing: change, refusal: undefined });
+    const reply = await ask(() => transport.post(liveChangePath(project, change), {}), readLive);
+    if (current !== generation) return;
+    if (reply.ok) setLive(project, { shown: reply.data, failed: false, changing: undefined });
+    else if (reply.status) setLive(project, { changing: undefined, refusal: { change, reason: reply.refusal || true } });
+    // Also after an answer: an event can have told a later state. Without an answer this read decides.
+    await loadLive(project);
+    if (!reply.ok && !reply.status && current === generation) setLive(project, { changing: undefined });
+  }
+
+  const live: LiveSource = {
+    subscribe,
+    offered: () => !state.external,
+    room: (project) => state.live[project],
+    load: (project) => void loadLive(project),
+    change: (project, change) => void changeLive(project, change),
+  };
+  // A room gets its reads as one object.
+  const roomReads = { ...progress, live };
+
   async function loadDomain() {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -3125,7 +3183,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, loadReport, progress, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
+    start, pair, enterExternal, logout, loadReport, progress: roomReads, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
     // A screen names a place or a conversation. A place means the conversation it shows.
     send: (view: View) => send(inConversation(view)),
     choose: (view: View, text: string) => choose(inConversation(view), text),

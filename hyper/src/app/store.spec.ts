@@ -259,6 +259,36 @@ it('loads rights when a room opens and follows its events without going back', a
   expect(reads()).toBe(before + 1);
 });
 
+it('reads a hosted product once it was asked for, and an older read never replaces a later one', async () => {
+  let emit!: Parameters<Transport['events']>[2];
+  const waiting: ((state: string) => void)[] = [];
+  const get = vi.fn((path: string): Promise<unknown> => path === '/api/rooms/sample/live'
+    ? new Promise((resolve) => waiting.push((state) => resolve({ hosting: true, state })))
+    : Promise.resolve(path === '/api/session' ? { paired: true } : []));
+  const store = createStore({
+    get: get as Transport['get'], post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+  });
+  let id = 0;
+  const told = (stream: string) => emit({ id: ++id, stream, kind: 'live', data: { change: 'publishing' } } as never);
+  const { live } = store.progress;
+  await store.start();
+  told('room:sample');
+  expect(waiting).toHaveLength(0);
+
+  live.load('sample');
+  told('room:other');
+  expect(waiting).toHaveLength(1);
+  told('room:sample');
+  expect(waiting).toHaveLength(2);
+  waiting[1]('publishing');
+  await settled();
+  waiting[0]('running');
+  await settled();
+  expect(live.room('sample')).toMatchObject({ shown: { state: 'publishing' }, failed: false });
+});
+
 it('keeps a DNS token neither in its state nor on the device', async () => {
   const setItem = vi.fn();
   const post = vi.fn(async (_path: string, _body: unknown) => ({}));
