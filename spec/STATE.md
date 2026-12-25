@@ -45,6 +45,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | todo |
 | T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
+| T366 | Fix review findings of T363 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -58,4 +59,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T366
 - gusta-implement-task T364 T365
