@@ -43,7 +43,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | doing@261225.restfin |
 | T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
 | T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
 
@@ -59,4 +58,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T394
+- gusta-implement-task T395
