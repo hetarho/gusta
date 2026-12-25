@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION room-live-hosting
-> st:open@261225 | stage:1 | A room hosts the project's product on the server itself, under a domain of the owner's
+> st:ready@261225 | stage:3 | A room hosts the project's product on the server itself, under a domain of the owner's
 
 ## vision
 The owner: "Add a build or prod view at the far right, so the project can be hosted directly inside the VPS. A domain of its own can be registered too. For now it is registered with the key we already saved in the settings."
@@ -28,8 +28,8 @@ Core value: the owner sees the product running under their own name from the sam
 - v1: one product per project, one process without administrator rights / not: several environments, automatic deploy on landing, names in other zones, services beside the process
 
 ## views
-- [?] a-exhibit: the product card and the deploy button always on top, domains, values, earlier versions and build records open as sheets → room-live-hosting/a-exhibit.html
-- [?] b-chips: chips switch one part at a time (status, domains, values, record), no sheet → room-live-hosting/b-chips.html
+- [o] a-exhibit: the product card and the deploy button always on top, domains, values, earlier versions and build records open as sheets → room-live-hosting/a-exhibit.html
+- [x] b-chips: chips switch one part at a time (status, domains, values, record), no sheet ← the owner chose a-exhibit on 261225: the view has few parts and deploy stays in sight
 
 ## prototype
 - -
@@ -39,4 +39,4 @@ Core value: the owner sees the product running under their own name from the sam
 - [?] ARCH: ARCH-21 (certificates and DNS records for a project's own host names with the saved token)
 
 ## open
-- Which view does the owner keep: a-exhibit (proposed) or b-chips?
+- -
