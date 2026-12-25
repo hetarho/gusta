@@ -462,20 +462,6 @@ gusta-kind: sessions
 - 261225 decided HYPER-20 T404: T402 뒤에 남는 HYPER-20 차이를 묻는 주차 줄의 (3)은 더는 맞지 않는다. T404부터 이전 버전의 서버에서 떠나는 이동도 돌고 있는 프로젝트의 GUSTA 설치·업데이트가 끝날 때까지 기다린다. 소유자가 정할 것은 (1)과 (2)뿐이다. 주차 줄은 소유자의 질문이라 고치지 않고 두었다. 대안: 줄을 지우고 다시 쓰기
 - 261225 suggest HYPER-20: 엔진이 열리지 못하면 fatal 프레임이 화면의 대기 목록을 비운다(코드로 확인, T403 범위 밖). 서버에는 메시지가 남지만 다음에 열릴 때까지 철회할 수 없다. 이전 버전에서 온 메시지의 안내문도 엔진이 열리면 history 프레임에 지워진다. 둘 다 다시 보여 주기를 검토하기
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T391 | restfin | gusta-session-start-restfin-6f6bfba4 | efe6a6de0c1c | 2026-12-25T12:29Z |
-| T400 | restfin | gusta-session-start-restfin-6f6bfba4 | 3ab3982504fa | 2026-12-25T12:42Z |
-| T401 | restfin | gusta-session-start-restfin-6f6bfba4 | 19ab98b5d0ac | 2026-12-25T12:54Z |
-| T392 | restfin | gusta-session-start-restfin-6f6bfba4 | 45f8d1903143 | 2026-12-25T13:04Z |
-| T394 | restfin | gusta-session-start-restfin-6f6bfba4 | 280bdf255cfc | 2026-12-25T13:14Z |
-| T395 | restfin | gusta-session-start-restfin-6f6bfba4 | 77ea4c1584f1 | 2026-12-25T13:22Z |
-| T396 | restfin | gusta-session-start-restfin-6f6bfba4 | 98f803f7f484 | 2026-12-25T13:28Z |
-| T402 | restfin | gusta-session-start-restfin-6f6bfba4 | d2266ac675e1 | 2026-12-25T14:48Z |
-| T404 | restfin | gusta-session-start-restfin-6f6bfba4 | a89e3369439d | 2026-12-25T15:01Z |
-| T403 | restfin | gusta-session-start-restfin-6f6bfba4 | 82b2ec1ed180 | 2026-12-25T15:17Z |
-
 ## log
 - 261225 sketch progress-dashboard start
 - 261225 T403 done
