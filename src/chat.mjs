@@ -48,21 +48,35 @@ export function guardText(text, guard) {
   guard(text)
   guard(clean(text))
 }
-// The text written in a turn that has no whole answer, as it may be kept and sent. None when it holds a secret.
-export function keptText(text, guard) {
-  if (!text) return undefined
+// A terminal sequence at the end of a text that is still being written. Its rest would else show as text for a moment.
+const openSequence = /[\x1b\x9b](?:[[\]()#;?\d]*|\][^\x07\x1b\x9c\n]*\x1b?)$/u
+// Text that may still go on, as the views show it: '' when it holds a secret, and without one that may have begun at its
+// end. That beginning is looked for in the text as written and as shown, with and without tabs and blanks at the end.
+function unfinishedText(text, guard) {
+  try { guardText(text, guard) } catch { return '' }
+  const shown = guard.settled(spoken(guard.settled(text.replace(openSequence, ''))))
+  const bare = clean(shown).trimEnd()
+  let left = guard.settled(bare).length, end = 0
+  if (left === bare.length) return shown
+  while (left) if (shown[end++] !== '\t') left--
+  return shown.slice(0, end)
+}
+// The text of a finished answer, as it may be kept and sent. None when it holds a secret.
+function answerText(text, guard) {
   try { guardText(text, guard) } catch { return undefined }
   return framed(spoken(text)) || undefined
 }
+// The same for text written in a turn that has no whole answer, or not yet. It can end in the middle of a secret.
+export const keptText = (text, guard) => framed(unfinishedText(text ?? '', guard)) || undefined
 // The messages of a turn as its session read them: [{ messages, text }], those read together and what it wrote next, as it
 // may be kept and sent (ARCH-13). None for a turn of one message. Without any text the parts still tell the messages apart.
-// `parts`: how many messages each has, and its text.
-export function turnParts(messages, parts, guard) {
+// `parts`: how many messages each has, and its text. `kept`: what may be kept of a text.
+export function turnParts(messages, parts, guard, kept = keptText) {
   if (messages.length < 2) return undefined
   let from = 0
   return parts.map(({ messages: count, text }) => {
-    const kept = keptText(text, guard)
-    return { messages: messages.slice(from, from += count), ...(kept ? { text: kept } : {}) }
+    const said = text && kept(text, guard)
+    return { messages: messages.slice(from, from += count), ...(said ? { text: said } : {}) }
   })
 }
 const visible = (value, t) => {
@@ -132,7 +146,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     }
     if (running) sent += '\n\n' + runningNote(running, guard)
     const read = taking?.read ?? []
-    const split = () => turnParts([saved(request), ...read], coordinator.parts ?? [], guard)
+    const split = kept => turnParts([saved(request), ...read], coordinator.parts ?? [], guard, kept)
     let text
     try {
       const answering = yammy ? coordinator.askYammy(sent, signal, history) : coordinator.ask(sent, shared, signal, history, images)
@@ -142,10 +156,12 @@ export function createChat({ root, project = root, whole = false, provider, env,
       }
       text = await answering
       guardText(text, guard)
-      parts = split()
+      parts = split(answerText)
     } catch (error) {
-      written = keptText(coordinator.written, guard)
       parts = split()
+      written = keptText(coordinator.written, guard)
+      // Each part can end in the middle of a secret, so the joined text is made of the checked parts.
+      if (written && parts?.length) written = parts.map(({ text }) => text).filter(Boolean).join('\n\n') || undefined
       coordinator.clear?.()
       throw error
     }
@@ -170,9 +186,9 @@ export function createChat({ root, project = root, whole = false, provider, env,
   const saved = message => typedText(spoken(message))
   const savedRequest = (input, read = []) => [saved(input), ...read].join('\n\n')
   // Hands a message to the session that is answering (ARCH-13). Returns true when the turn takes it, and
-  // `onRead` is called when the session has read it, with the text written since the read before it, unless that holds a
-  // secret or there is none. false: the caller keeps the message, for `onReady` of
-  // this turn or for the next turn. Throws, as a turn does, when the message holds a secret.
+  // `onRead` is called when the session has read it, with the text written since the read before it, if any may be sent.
+  // false: the caller keeps the message, for `onReady` of this turn or for the next turn. Throws, as a turn does, when
+  // the message holds a secret.
   function pass(text, onRead) {
     const turn = taking, message = typedText(text)
     if (!turn?.guard || !message || message.startsWith('/')) return false
@@ -183,14 +199,8 @@ export function createChat({ root, project = root, whole = false, provider, env,
     }) ?? false
   }
 
-  // Text of the working turn as it may be sent while the session writes it: '' when it holds a secret, and without one
-  // that may have begun at its end.
-  function openText(text) {
-    if (!checked) return ''
-    const settled = checked.settled(text)
-    try { guardText(settled, checked) } catch { return '' }
-    return settled
-  }
+  // Text of the working turn as it may be sent while the session writes it.
+  const openText = text => checked ? unfinishedText(text, checked) : ''
 
   // Images go only with a message to the coordinator, never with a command.
   // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.

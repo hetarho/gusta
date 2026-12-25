@@ -45,7 +45,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
-| T388 | Fix review findings of T387 | ARCH | - | todo |
+| T388 | Fix review findings of T387 | ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

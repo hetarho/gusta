@@ -1944,6 +1944,34 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   assert.deepEqual(events.findLast(event => event.type === 'answer').parts, [{ messages: ['one'], text: 'a'.repeat(13000) }, { messages: ['two'] }])
 })
 
+test('no frame holds the beginning of a secret written between terminal codes, nor the frame of a read', async t => {
+  const { root, events, open, until } = await reportingChat(t)
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const coloured = [...secret.slice(0, -1)].map(letter => `\x1b[1m${letter}\x1b[0m`).join('')
+  const bin = path.join(root, '../colour-bin')
+  await mkdir(bin)
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const send = event => console.log(JSON.stringify(event))
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  send({ type: 'user', isReplay: true, message: JSON.parse(line).message })
+  send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: ${JSON.stringify('The key is ' + coloured)} } } })
+})
+`, { mode: 0o755 })
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GEMINI_API_KEY: secret, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' }
+  const session = await open('new', { ...PASSING, whole: true, env })
+  const from = events.length, frames = type => events.slice(from).filter(event => event.type === type)
+  const turn = session.send('one')
+  await until(() => frames('progress').some(event => event.text === 'The key is '))
+  await session.send('two')
+  await until(() => frames('passed').some(event => event.read))
+  await session.receive({ type: 'interrupt' })
+  await turn
+  assert.equal(frames('passed').find(event => event.read).written, 'The key is')
+  assert.ok(events.every(event => !JSON.stringify(event).includes('gemini-t')))
+  assert.equal(frames('answer').at(-1).parts[0].text, 'The key is')
+})
+
 test('a conversation of a project runs its coordinator in another folder', async t => {
   const { root, events, run, open, until, prompts } = await reportingChat(t)
   await vibeSettings({ root, set: ['yammy-level=quality'] })

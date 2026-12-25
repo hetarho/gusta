@@ -613,6 +613,42 @@ test('a part that holds a secret is neither told nor kept', async t => {
   assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'First.' }, { messages: ['two'] }, { messages: ['three'], text: 'Then ha' }])
 })
 
+test('a secret that is still being written is neither told with a read nor kept, also between terminal codes', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef', begun = secret.slice(0, -1)
+  const coloured = [...begun].map(letter => `\x1b[3${letter.charCodeAt(0) % 8}m${letter}\x1b[0m`).join('')
+  const { chat, start } = await played(t, { env: { GEMINI_API_KEY: secret } })
+  for (const piece of [begun, coloured, coloured + '\x1b[3', [...begun].join('\t'), begun + '\n']) {
+    const { turn, answer } = await start('one')
+    await turn.read(turn.written[0])
+    const before = []
+    await chat.pass('two', written => before.push(written))
+    await turn.send(writes('The key is ' + piece))
+    assert.equal(chat.openText('The key is ' + piece), 'The key is ', JSON.stringify(piece))
+    await turn.read('User: two')
+    await turn.send(writes('Then ' + piece))
+    turn.end(1)
+    await assert.rejects(answer)
+    assert.deepEqual(before, ['The key is'])
+    assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'The key is' }, { messages: ['two'], text: 'Then' }])
+    assert.equal(chat.written, 'The key is\n\nThen')
+  }
+  // Every frame of a coloured secret that arrives letter by letter, then what follows an ordinary coloured text.
+  const text = 'The key is ' + coloured + secret.at(-1)
+  for (let end = 0; end <= text.length; end++) assert.doesNotMatch(chat.openText(text.slice(0, end)), /gemini-t/)
+  assert.equal(chat.openText('\tOne \x1b[1mbold\x1b[0m word\n'), '\tOne bold word\n')
+  assert.equal(chat.openText('A gemini-test-\x1b[1mmodel'), 'A gemini-test-model')
+  // A finished answer is whole: it can name the beginning of a key.
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  await chat.pass('two')
+  await turn.result('It begins with gemini-test')
+  await turn.read('User: two')
+  await turn.result('Done.')
+  turn.end(0)
+  await answer
+  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'It begins with gemini-test' }, { messages: ['two'], text: 'Done.' }])
+})
+
 // A chat that plays every process: `reply(args)` gives the events of each start. A read of the own model is a start too.
 async function switching(t, provider, reply) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-'))
