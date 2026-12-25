@@ -18,7 +18,7 @@ import {
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
-import { liveChangePath, livePath, readLive, type LiveChange, type LiveRoom, type LiveSource } from '../api/live';
+import { LIVE_VIEW, liveChangePath, livePath, readLive, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../api/live';
 import { heldKit, kitPath, readKitChange, type KitChange } from '../api/kit';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
@@ -469,6 +469,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
   const liveLoads = new Map<string, symbol>();
+  // By project id, when its product was last heard of, and the press that waits for an answer. `cut`: the connection was
+  // lost since, so the answer may never come.
+  const liveHeard = new Map<string, number>();
+  const livePresses = new Map<string, { cut: boolean }>();
   // By project id, the read of its GUSTA change that is on its way, and the changes this page saw run.
   const kitLoads = new Map<string, { pending: boolean }>();
   const kitWatched = new Set<string>();
@@ -685,7 +689,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     noticeMarks = null;
     single = true;
     forgetConversations();
-    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, liveLoads, kitLoads, kitWatched]) collection.clear();
+    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, liveLoads, liveHeard, livePresses, kitLoads, kitWatched]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
@@ -928,6 +932,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           // Nothing is read while the device is offline. After reconnecting every one is read at once.
           forgetFailedReads();
           for (const message of posted.values()) message.cut = true;
+          for (const press of livePresses.values()) press.cut = true;
           if (state.themePending) {
             // The answer may never come: the server's theme is read after reconnecting.
             themeRequest++;
@@ -2773,15 +2778,28 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const setLive = (project: string, patch: LiveRoom) =>
     set({ live: { ...state.live, [project]: { ...state.live[project], ...patch } } });
 
+  function showLive(project: string, shown: LiveState, patch?: LiveRoom) {
+    liveHeard.set(project, clock());
+    setLive(project, { shown, failed: false, stale: false, ...patch });
+  }
+
   async function loadLive(project: string) {
     if (state.phase !== 'home' || state.external) return;
     const current = generation;
+    const heard = liveHeard.get(project);
+    if (heard !== undefined && clock() - heard > LIVE_VIEW.staleMs) setLive(project, { stale: true });
+    const press = livePresses.get(project);
     const request = Symbol();
     liveLoads.set(project, request);
     const latest = () => current === generation && liveLoads.get(project) === request;
     try {
       const shown = readLive(await transport.get(livePath(project)));
-      if (latest()) setLive(project, shown ? { shown, failed: false } : { failed: true });
+      if (!latest()) return;
+      if (!shown) return setLive(project, { failed: true });
+      // Asked after the connection was lost: what the server tells now decides, the change it still runs included.
+      const settled = press?.cut && livePresses.get(project) === press;
+      if (settled) livePresses.delete(project);
+      showLive(project, shown, settled ? { changing: undefined } : undefined);
     } catch (error) {
       if (!latest()) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -2802,14 +2820,21 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function changeLive(project: string, change: LiveChange) {
     if (state.external || state.connection !== 'online' || state.live[project]?.changing) return;
     const current = generation;
+    const press = { cut: false };
+    livePresses.set(project, press);
     setLive(project, { changing: change, refusal: undefined });
     const reply = await ask(() => transport.post(liveChangePath(project, change), {}), readLive);
     if (current !== generation) return;
-    if (reply.ok) setLive(project, { shown: reply.data, failed: false, changing: undefined });
+    // A read has settled this press already, and its answer can be older than that.
+    if (livePresses.get(project) !== press) return void loadLive(project);
+    if (reply.ok || reply.status) livePresses.delete(project);
+    if (reply.ok) showLive(project, reply.data, { changing: undefined });
     else if (reply.status) setLive(project, { changing: undefined, refusal: { change, reason: reply.refusal || true } });
     // Also after an answer: an event can have told a later state. Without an answer this read decides.
     await loadLive(project);
-    if (!reply.ok && !reply.status && current === generation) setLive(project, { changing: undefined });
+    if (current !== generation || livePresses.get(project) !== press) return;
+    livePresses.delete(project);
+    setLive(project, { changing: undefined });
   }
 
   const live: LiveSource = {

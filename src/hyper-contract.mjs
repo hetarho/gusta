@@ -272,6 +272,8 @@ import { fileURLToPath } from 'node:url'
  * @property {boolean} keepsEnding the published version was left stopped after too many starts
  * @property {{step: string, commit: string | null} | null} publishing while a version is published or returned to. `step` is
  *   one of CONTRACT.liveSteps.
+ * @property {'stop' | 'start' | null} changing the stop or start that runs. Until it has ended, `state` does not tell its outcome,
+ *   and after a stop that failed the product does not count as stopped.
  *
  * `POST …/live/publish`, `…/live/versions/:version` (return to a kept version), `…/live/stop` and `…/live/start` take no body
  * and answer the LiveState. Publishing answers once the build begins, and its end comes as an event. The others answer at
@@ -345,7 +347,7 @@ export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupte
 // The LiveState of a server that hosts nothing.
 export const notHosting = reason => ({
   hosting: false, reason, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null,
-  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null,
+  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null, changing: null,
 })
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 // The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.

@@ -23,7 +23,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
   const world = {
     time: Date.parse('2026-12-25T10:00:00Z'), settings: { land: 'main' }, remote: true, tips: { remote: A, local: A }, onBranch: new Set([A, B, C]),
     trees: new Map(), up: new Set(), keepsEnding: new Set(), asked: [], git: [], nextPort: 4700,
-    build: async () => ({ ok: true, code: 0, result: 'success', output: 'built\n' }), start: async () => ({ ok: true }), answers: async () => true,
+    build: async () => ({ ok: true, code: 0, result: 'success', output: 'built\n' }), start: async () => ({ ok: true }), stop: async () => ({ ok: true }), answers: async () => true,
     holds: name => ({ ok: true, held: world.up.has(name) }),
     ...given,
   }
@@ -39,7 +39,12 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
     },
     running: async name => ({ ok: true, running: world.up.has(name), keepsEnding: world.keepsEnding.has(name) }),
     holds: async (...asked) => world.holds(...asked),
-    stop: async name => { said('stop', name, store.read('app').published); world.up.delete(name); return { ok: true } },
+    stop: async name => {
+      said('stop', name, store.read('app').published)
+      const answer = await world.stop(name)
+      if (answer.ok) world.up.delete(name)
+      return answer
+    },
     list: async (prefix = UNIT_PREFIX) => ({ ok: true, units: [...world.up].filter(name => name.startsWith(prefix)).sort() }),
   }
   const git = async (cwd, args) => {
@@ -315,7 +320,7 @@ test('a server without the second user hosts nothing and says so', async t => {
 
 test('the state of a project tells what the view shows and holds no value', async t => {
   const { store, world, live, publish } = await machine(t)
-  assert.deepEqual(await live.state('app'), { hosting: true, state: 'not set up', running: false, addresses: [], commands: true, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null })
+  assert.deepEqual(await live.state('app'), { hosting: true, state: 'not set up', running: false, addresses: [], commands: true, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null, changing: null })
   world.build = async () => ({ ok: true, output: `token ${SECRET}\n` })
   const first = await publish(), unit = unitName('app', first.version)
   const version = { id: first.version, commit: A, subject: 'Subject of aaaa', committedAt: '2026-12-24T09:00:00+00:00', publishedAt: '2026-12-25T10:00:01.000Z' }
@@ -324,7 +329,7 @@ test('the state of a project tells what the view shows and holds no value', asyn
     commit: { id: A, subject: version.subject, at: version.committedAt, publishedAt: version.publishedAt, version: first.version },
     ahead: 3, versions: [{ ...version, published: true }],
     lastBuild: { version: first.version, commit: A, ok: true, reason: null, at: version.publishedAt },
-    valuesNewer: false, keepsEnding: false, publishing: null,
+    valuesNewer: false, keepsEnding: false, publishing: null, changing: null,
   })
   assert.ok(world.git.includes(`rev-list --count ${A}..${A}`))
   store.setValue('app', 'API_KEY', 'another-secret-value')
@@ -590,6 +595,35 @@ test('a publishing answers once its build begins, and its events tell each step 
   assert.equal((await call('returnLive', { version: newest })).status, 424)
   assert.equal(events.at(-1).data.change, 'failed')
   for (const { data } of events) assert.ok(CONTRACT.liveChanges.includes(data.change) && (!data.step || CONTRACT.liveSteps.includes(data.step)))
+})
+
+test('a product counts as stopped only after its stop succeeded', async t => {
+  const { store, world, live, publish, context, events } = await machine(t)
+  const call = caller(context, live)
+  const { version } = await publish(), unit = unitName('app', version)
+  const told = async () => { const { state, running, changing } = await live.state('app'); return [state, running, changing] }
+  let during
+  // The record says it first, for a restart in between.
+  world.stop = async () => {
+    during = [store.read('app').stopped, await told()]
+    world.up.delete(unit)
+    during.push(await told())
+    world.up.add(unit)
+    return { ok: false, reason: `systemctl stop failed: ${SECRET}` }
+  }
+  assert.deepEqual(await call('stopLive'), { status: 424, error: `systemctl stop failed: ${MASK}` })
+  assert.deepEqual(during, [true, ['running', true, 'stop'], ['running', false, 'stop']])
+  assert.deepEqual([store.read('app').stopped, await told()], [false, ['running', true, null]])
+  assert.equal(events.at(-1).data.change, 'stop-failed')
+  world.stop = async () => { throw new Error('no systemctl') }
+  assert.equal((await call('stopLive')).status, 424)
+  assert.deepEqual(await told(), ['running', true, null])
+
+  world.stop = async () => ({ ok: true })
+  assert.equal((await call('stopLive')).state, 'stopped')
+  world.start = async () => { during = await told(); return { ok: false, reason: 'No room.' } }
+  assert.equal((await call('startLive')).status, 424)
+  assert.deepEqual([during, await told()], [['stopped', false, 'start'], ['failed', false, null]])
 })
 
 test('stop, start and a unit that keeps ending are told, the last one once', async t => {

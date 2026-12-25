@@ -1,5 +1,6 @@
 import { act } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { LIVE_VIEW } from '../../api/live';
 import { HttpError } from '../../api/transport';
 import { mount, project, roomView } from '../../test/harness';
 
@@ -7,6 +8,8 @@ let app: Awaited<ReturnType<typeof mount>> | undefined;
 afterEach(async () => {
   await app?.unmount();
   app = undefined;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const LIVE = `/api/rooms/${project.id}/live`;
@@ -183,6 +186,96 @@ it('says that it could not be read, keeps what it showed and waits for the conne
   await app!.connect('lost');
   expect(card()).toContain('Running');
   expect([primary()!.disabled, pressed('Stop')!.disabled]).toEqual([true, true]);
+});
+
+it('follows the release branch without an event and tells no count that it could not confirm', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const answers = await openLive({ ...running, ahead: 0 });
+  const reads = () => app!.get.mock.calls.filter(([path]) => path === LIVE).length;
+  const wait = () => act(async () => { await vi.advanceTimersByTimeAsync(LIVE_VIEW.refreshMs); });
+  expect(label()).toBe('Publish · 0 commits ahead');
+  answers[LIVE] = { ...running, ahead: 2 };
+  await wait();
+  expect(label()).toBe('Publish · 2 commits ahead');
+
+  answers[LIVE] = null;
+  await wait();
+  expect(label()).toBe('Publish · commits ahead not known');
+  expect(card()).toContain('Running');
+  answers[LIVE] = { ...running, ahead: 3 };
+  await wait();
+  expect(label()).toBe('Publish · 3 commits ahead');
+  await app!.connect('lost');
+  expect(label()).toBe('Publish · commits ahead not known');
+  await app!.connect('online');
+  expect(label()).toBe('Publish · 3 commits ahead');
+
+  // A hidden page asks nothing until the owner returns, and a closed view nothing at all.
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const before = reads();
+  await wait();
+  expect(reads()).toBe(before);
+  visibility.mockReturnValue('visible');
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(reads()).toBe(before + 1);
+  await app!.click('Chat');
+  await wait();
+  expect(reads()).toBe(before + 1);
+});
+
+it('keeps a stop that runs on the server in progress, and gives it back when it failed', async () => {
+  const answers = await openLive({ ...running, running: false, changing: 'stop' });
+  expect(card()).toContain('Running');
+  expect(card()).not.toContain('not running');
+  expect(pressed('Stop')!.getAttribute('aria-busy')).toBe('true');
+  expect([pressed('Start'), primary()!.disabled]).toEqual([undefined, true]);
+  answers[LIVE] = running;
+  await told({ change: 'stop-failed' });
+  expect(card()).toContain('Running');
+  expect([pressed('Stop')!.disabled, primary()!.disabled]).toEqual([false, false]);
+});
+
+it.each([['Stop', 'stop'], ['Publish · 4 commits ahead', 'publish']])('settles a press by the state after a reconnection, and a late answer changes nothing: %s', async (name, change) => {
+  const answers = await openLive(running);
+  const answer = holdPost();
+  await press(name);
+  // An event during the press does not settle it.
+  await told({ change: 'values' });
+  expect(primary()!.disabled).toBe(true);
+  await app!.connect('lost');
+  // The server still works on it when the connection is back.
+  answers[LIVE] = change === 'stop' ? { ...running, changing: 'stop' } : publishing;
+  await app!.connect('online');
+  expect(primary()!.disabled).toBe(true);
+  answers[LIVE] = { ...running, state: 'stopped', running: false, ahead: 0 };
+  await told({ change: 'stopped' });
+  expect(card()).toContain('Stopped');
+  expect([pressed('Start')!.disabled, primary()!.disabled]).toEqual([false, false]);
+  await answer.resolve(running);
+  expect(card()).toContain('Stopped');
+  expect(label()).toBe('Publish · 0 commits ahead');
+});
+
+it('drops a late refusal of a press that a reconnection settled, and leaves the next press alone', async () => {
+  const answers = await openLive(running);
+  const first = holdPost();
+  await press('Stop');
+  await app!.connect('lost');
+  answers[LIVE] = null;
+  await app!.connect('online');
+  // Nothing was confirmed yet.
+  expect(pressed('Stop')!.disabled).toBe(true);
+  answers[LIVE] = running;
+  await told({ change: 'values' });
+  expect(pressed('Stop')!.disabled).toBe(false);
+  const second = holdPost();
+  await press('Stop');
+  await first.reject(new HttpError(409, { error: 'Too late.' }));
+  expect(alertText()).toBeUndefined();
+  expect(pressed('Stop')!.getAttribute('aria-busy')).toBe('true');
+  answers[LIVE] = { ...running, state: 'stopped', running: false };
+  await second.resolve(answers[LIVE]);
+  expect(card()).toContain('Stopped');
 });
 
 it('has no English left in Korean', async () => {

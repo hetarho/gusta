@@ -31,11 +31,11 @@ const ASK = { freshMs: 15_000, stateMs: 10_000, requestMs: 15_000, publishMs: 30
 const WATCH_MS = 30_000
 // The newest lines of a version's output that one read answers.
 const OUTPUT_LINES = 200
-const PUBLISHING = 'being published'
+const PUBLISHING = 'being published', STOPPING = 'being stopped', STARTING = 'being started'
 // What stands before the project in a product's label, as a preview's name does.
 const PRODUCT_NAME = PRODUCT_LABEL.replace(/-+$/, '')
 // What a `live` event calls the end of a change, done or failed. Removing a project tells nothing.
-const ENDS = { [PUBLISHING]: ['published', 'failed'], 'being stopped': ['stopped', 'stop-failed'], 'being started': ['started', 'start-failed'] }
+const ENDS = { [PUBLISHING]: ['published', 'failed'], [STOPPING]: ['stopped', 'stop-failed'], [STARTING]: ['started', 'start-failed'] }
 const HASH = /^[0-9a-f]{7,64}$/
 // The build record of a publishing that failed. Version ids never have a dot.
 const FAILED = 'failed.attempt'
@@ -98,8 +98,9 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   const now = () => new Date(clock()).toISOString()
   // A reason is told even when the values that would be masked in it cannot be read.
   const masked = (project, text) => { try { return store.mask(project, text) } catch { return 'The saved values of the product could not be read.' } }
-  // project → {what, step, commit, overtakes}: one change of a product at a time. `overtakes` is the id of the request that
+  // project → {what, step, commit, overtakes, stopped}: one change of a product at a time. `overtakes` is the id of the request that
   // waited when a publishing began. The one a press on a card publishes does not wait any more by then.
+  // `stopped`, of a stop or a start: the flag of the record before it, which the state tells until the change has ended.
   const busy = new Map()
   // ref of a project → {at, answered}: the last fetch of its release branch, and whether the remote answered it.
   const fetches = new Map()
@@ -314,17 +315,22 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     return { ok: true, version: id, commit: kept.commit }
   })
 
-  const stop = project => alone(project, 'being stopped', async () => {
+  const stop = project => alone(project, STOPPING, async progress => {
     const record = store.read(project)
     if (!record.published) throw refuse(NOTHING)
+    progress.stopped = record.stopped
+    // Before the unit: when the server restarts in between, `restore` completes the stop.
     store.write(project, { ...record, stopped: true })
-    const stopped = await units.stop(unitName(project, record.published))
-    return stopped.ok ? { ok: true } : { ok: false, reason: store.mask(project, stopped.reason) }
+    const stopped = await units.stop(unitName(project, record.published)).catch(error => ({ ok: false, reason: error.message }))
+    if (stopped.ok) return { ok: true }
+    store.write(project, { ...store.read(project), stopped: record.stopped })
+    return { ok: false, reason: store.mask(project, stopped.reason) }
   })
 
-  const start = project => alone(project, 'being started', async () => {
+  const start = project => alone(project, STARTING, async progress => {
     const record = store.read(project), version = publishedOf(record)
     if (!version) throw refuse(NOTHING)
+    progress.stopped = record.stopped
     store.write(project, { ...record, stopped: false })
     const state = await units.running(unitName(project, version.id))
     if (state.ok && state.running) return { ok: true }
@@ -435,7 +441,8 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     // Asked first: the product may change while the remote answers.
     const current = store.read(project).published ? await currentTip(project) : null
     const record = store.read(project), published = publishedOf(record), change = busy.get(project)
-    const unit = published && !record.stopped ? await units.running(unitName(project, published.id)) : null
+    const stopped = change?.stopped ?? record.stopped
+    const unit = published && !stopped ? await units.running(unitName(project, published.id)) : null
     const running = Boolean(unit?.ok && unit.running)
     const newest = record.versions.at(-1)
     const last = await readBuild(project, FAILED) ?? (newest ? await readBuild(project, newest.id) : null)
@@ -447,8 +454,9 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     const addresses = address ? [address] : []
     return {
       hosting: true,
-      state: change?.what === PUBLISHING ? 'publishing' : !published && !last ? 'not set up' : published && record.stopped ? 'stopped'
-        : last?.ok === false || !running ? 'failed' : 'running',
+      state: change?.what === PUBLISHING ? 'publishing' : !published && !last ? 'not set up' : published && stopped ? 'stopped'
+        // The unit goes down before its stop has ended.
+        : last?.ok === false || !running && change?.what !== STOPPING ? 'failed' : 'running',
       running, addresses, commands,
       commit: published && { id: published.commit, subject: subjectOf(published), at: published.committedAt, publishedAt: published.publishedAt, version: published.id },
       ahead,
@@ -458,6 +466,7 @@ export async function create({ env, services, clock, journal, deps: injected }) 
       valuesNewer: Boolean(published) && !store.copyIsCurrent(project, published.id),
       keepsEnding: Boolean(unit?.ok && unit.keepsEnding),
       publishing: change?.what === PUBLISHING ? { step: change.step, commit: change.commit } : null,
+      changing: change?.what === STOPPING ? 'stop' : change?.what === STARTING ? 'start' : null,
     }
   }
 

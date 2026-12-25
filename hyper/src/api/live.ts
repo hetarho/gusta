@@ -4,6 +4,10 @@ import { routes } from './transport';
 
 const states = ['running', 'publishing', 'failed', 'stopped', 'not set up'] as const;
 const steps = ['prepare', 'build', 'start'] as const;
+const toggles = ['stop', 'start'] as const;
+
+// The release branch moves without an event, so an open view asks again. A count older than `staleMs` is not shown.
+export const LIVE_VIEW = { refreshMs: 30_000, staleMs: 45_000 };
 
 export type LiveStep = typeof steps[number];
 export type LiveState = {
@@ -25,6 +29,8 @@ export type LiveState = {
   keepsEnding: boolean;
   /** The step of the publishing that runs. */
   step: LiveStep | null;
+  /** The stop or start that runs on the server, whoever pressed it. */
+  changing: typeof toggles[number] | null;
 };
 
 export type LiveChange = 'publish' | 'stop' | 'start';
@@ -33,6 +39,8 @@ export type LiveRoom = {
   shown?: LiveState;
   /** The last read failed. */
   failed?: boolean;
+  /** `shown` is too old to tell how far the release branch is ahead. */
+  stale?: boolean;
   /** The press that waits for the server. */
   changing?: LiveChange;
   /** Why the last press was not taken. `true` when the server gave no reason. */
@@ -69,6 +77,7 @@ export function readLive(data: unknown): LiveState | undefined {
     lastBuild: lastBuild && { ok: lastBuild.ok === true, reason: text(lastBuild.reason) },
     valuesNewer: answer.valuesNewer === true, keepsEnding: answer.keepsEnding === true,
     step: steps.find((known) => known === publishing?.step) ?? null,
+    changing: toggles.find((known) => known === answer.changing) ?? null,
   };
 }
 

@@ -1,6 +1,6 @@
 // A room's Live view (HYPER-48): the project's product, alone at the top, and the press that publishes under it.
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import type { LiveChange, LiveRoom, LiveSource, LiveState, LiveStep } from '../../api/live';
+import { LIVE_VIEW, type LiveChange, type LiveRoom, type LiveSource, type LiveState, type LiveStep } from '../../api/live';
 import { safeLink } from '../../chat/Report';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
@@ -16,7 +16,7 @@ function publishedAt(lang: Language, at: string) {
   return day && fill(t(lang, 'livePublishedAt'), { when: `${day} ${timeLabel(lang, at)}` });
 }
 
-function publishLabel(lang: Language, { commit, ahead }: LiveState) {
+function publishLabel(lang: Language, commit: LiveState['commit'], ahead: number | null) {
   // Before the first publishing there is nothing to be ahead of.
   if (!commit) return t(lang, 'livePublish');
   if (ahead === null) return t(lang, 'livePublishUnknown');
@@ -71,14 +71,29 @@ function Refusal({ lang, refusal, of }: { lang: Language; refusal: LiveRoom['ref
 export function Live({ lang, roomId, online, source }: {
   lang: Language; roomId: string; online: boolean; source: LiveSource;
 }) {
-  const { shown, failed, changing, refusal } = useSyncExternalStore(source.subscribe,
+  const { shown, failed, stale, changing: pressed, refusal } = useSyncExternalStore(source.subscribe,
     useCallback(() => source.room(roomId), [source, roomId])) ?? {};
-  useEffect(() => { if (online) source.load(roomId); }, [source, roomId, online]);
+  useEffect(() => {
+    if (!online) return;
+    const read = () => { if (document.visibilityState !== 'hidden') source.load(roomId); };
+    source.load(roomId);
+    const timer = setInterval(read, LIVE_VIEW.refreshMs);
+    // On return as well: a hidden page's timers run late.
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', read);
+    };
+  }, [source, roomId, online]);
+  const changing = pressed ?? shown?.changing;
+  // A press publishes the branch as it is then, so an old count would promise fewer commits than go out.
+  const ahead = online && !failed && !stale ? shown?.ahead ?? null : null;
   const publishing = changing === 'publish' || shown?.state === 'publishing';
   const blocked = !online || Boolean(changing) || publishing;
   const href = safeLink(shown?.addresses[0]);
   // One that ended by itself is started as a stopped one is.
-  const toggle = shown?.running ? 'stop' : shown?.commit && shown.state !== 'publishing' ? 'start' : undefined;
+  const toggle = changing === 'stop' || changing === 'start' ? changing
+    : shown?.running ? 'stop' : shown?.commit && shown.state !== 'publishing' ? 'start' : undefined;
   const press = (change: LiveChange) => source.change(roomId, change);
 
   return (
@@ -89,7 +104,7 @@ export function Live({ lang, roomId, online, source }: {
       {shown?.commands && shown.state !== 'not set up' && (
         <div className="chat-actions mx-3 mt-3 max-w-(--measure) text-small">
           <PendingButton lang={lang} pending={publishing} type="button" className="primary w-full justify-center"
-            disabled={blocked} onClick={() => press('publish')}>{publishLabel(lang, shown)}</PendingButton>
+            disabled={blocked} onClick={() => press('publish')}>{publishLabel(lang, shown.commit, ahead)}</PendingButton>
         </div>
       )}
       <Refusal lang={lang} refusal={refusal} of={['publish']} />
