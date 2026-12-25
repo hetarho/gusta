@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T20:44Z | T441 | gusta-session-start-live-b7fb8955 | 23c06f0094af | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T20:44Z | - | gusta-session-start-live-b7fb8955 | 0b93aed2bdca | a41820ed606a6d44b5cd8511 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -526,8 +526,10 @@ gusta-kind: sessions
 | T439 | live | gusta-session-start-live-b7fb8955 | b22c6ba83b73 | 2026-12-25T20:36Z |
 | T440 | live | gusta-session-start-live-b7fb8955 | ab07025715fe | 2026-12-25T20:38Z |
 | T415 | live | gusta-session-start-live-b7fb8955 | 96d3cefdbc81 | 2026-12-25T20:42Z |
+| T441 | live | gusta-session-start-live-b7fb8955 | 0b93aed2bdca | 2026-12-25T20:44Z |
 
 ## log
+- 261225 T441 done
 - 261225 T415 done
 - 261225 T440 done
 - 261225 T439 done
@@ -547,4 +549,3 @@ gusta-kind: sessions
 - 261225 gusta-update-ssot + gusta-create-task: HYPER r39..r40 (HYPER-6 HYPER-48, preview limit removed) -> T432 T433; T408 wording follows, not part of this request
 - 261225 T414 done
 - 261225 T430 done
-- 261225 T429 done
