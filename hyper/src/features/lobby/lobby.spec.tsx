@@ -53,12 +53,19 @@ async function mount({ language = 'en', instance, external, server }: {
   await act(async () => root.render(<App store={store} />));
 
   const header = () => host.querySelector('.conversation-heading')!;
-  const button = () => host.querySelector<HTMLButtonElement>('.conversation-heading button[aria-label="New conversation"]');
+  const menu = () => host.querySelector<HTMLButtonElement>('.conversation-heading button[aria-label="Room menu"]');
+  const row = () => [...document.body.querySelectorAll<HTMLButtonElement>('.menu-row')]
+    .find((element) => element.querySelector('.menu-name')!.textContent === 'New conversation');
+  /** The control for a new conversation: the button of the lobby's header, or the row of a room's menu. */
+  const button = () => row()
+    ?? host.querySelector<HTMLButtonElement>('.conversation-heading button[aria-label="New conversation"]');
   const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
   const press = (target: HTMLElement) => act(async () => target.click());
   let id = 0;
   return {
     host, store, post, header, button, dialog, press,
+    /** Opens the menu of a room, where its control is. The lobby has none. */
+    reveal: async () => { if (menu() && !row()) await press(menu()!); },
     /** What a screen reader reads after the button's name. */
     description: () => document.getElementById(button()!.getAttribute('aria-describedby') ?? '')?.textContent,
     open: (view: View = { stream: lobbyStream }) => act(async () => store.navigate(view)),
@@ -125,6 +132,7 @@ it.each([
   await app!.open(view);
   app!.post.mockImplementation((path) => path === route ? new Promise(() => {}) : Promise.resolve(null));
   expect(shown()).toHaveLength(2);
+  await app!.reveal();
   await app!.press(app!.button()!);
   expect(app!.dialog()).toBeNull();
   expect(shown()).toEqual([]);
@@ -162,12 +170,14 @@ it.each([
   await open({ server });
   await app!.open(view);
   await app!.roomState('locked');
+  await app!.reveal();
   expect(app!.button()!.hasAttribute('aria-disabled')).toBe(false);
   await app!.press(app!.button()!);
   expect(shown()).toEqual([]);
   expect(app!.posted(route)).toHaveLength(1);
   await act(async () => app!.store.showConversation(view.stream, busy));
   expect(shown()).toEqual(['Work']);
+  await app!.reveal();
   await app!.press(app!.button()!);
   expect(shown()).toEqual([]);
   expect(app!.host.querySelectorAll('[role="tab"]')).toHaveLength(2);
@@ -183,12 +193,14 @@ it.each([
   for (const view of [{ stream: lobbyStream }, ROOM]) {
     await app!.open(view);
     if (name === 'offline') await app!.connect('lost');
+    await app!.reveal();
     expect(app!.button()!.getAttribute('aria-disabled')).toBe('true');
     expect(app!.button()!.disabled).toBe(false);
     expect(app!.description()).toContain(reason);
     await app!.press(app!.button()!);
   }
-  expect(app!.dialog()).toBeNull();
+  // A press on a dimmed row leaves the room's menu open and opens nothing else.
+  expect(app!.dialog()!.getAttribute('aria-label')).toBe('Room menu');
   expect(app!.post).not.toHaveBeenCalled();
 });
 
@@ -203,18 +215,6 @@ it('draws the icon at the input box’s icon and pressing sizes', async () => {
   expect(theme).toMatch(/^ *\.icon \{ @apply size-\(--size-icon\)/m);
 });
 
-it('has the button at the right end of a room header in each of its three views', async () => {
-  await open();
-  await app!.open(ROOM);
-  for (const tab of ['Chat', 'Previews', 'Progress']) {
-    await app!.press([...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')]
-      .find((element) => element.textContent === tab)!);
-    expect(app!.header().lastElementChild).toBe(app!.button());
-    expect(app!.button()!.classList.contains('ml-auto')).toBe(true);
-    expect(app!.button()!.classList.contains('tool')).toBe(true);
-  }
-});
-
 it('shows the Chat view of a room from its other views, also when the room was opened at a report', async () => {
   const server = conversationServer([lobbyStream, ROOM.stream]);
   server.add(ROOM.stream, [['Earlier', 'Answer']]);
@@ -226,6 +226,7 @@ it('shows the Chat view of a room from its other views, also when the room was o
   for (const from of ['Progress', 'Previews', 'Progress']) {
     await app!.press(tab(from));
     expect(app!.host.querySelector('[role="tablist"]')).toBeNull();
+    await app!.reveal();
     await app!.press(app!.button()!);
     expect(tab('Chat').getAttribute('aria-pressed')).toBe('true');
     expect(app!.host.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('New conversation');

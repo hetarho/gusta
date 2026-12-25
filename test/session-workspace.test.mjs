@@ -64,6 +64,19 @@ test('a session starts with the settings saved in the original checkout, keeps t
   assert.equal(await of(session), true)
 })
 
+test('a session from an older commit starts with the settings committed in the original checkout since', async (t) => {
+  const { root } = await fixture(t), file = path.join(root, 'spec/SETTINGS.md')
+  await mkdir(path.dirname(file)); await writeFile(file, '# SETTINGS\n- session-push: true\n')
+  await git(root, ['add', '.']); await git(root, ['commit', '-m', 'on'])
+  const base = (await git(root, ['rev-parse', 'HEAD'])).trim()
+  await vibeSettings({ root, set: ['session-push=false', 'observe=true'] })
+  await git(root, ['commit', '-am', 'off'])
+  const { root: session } = await prepareSessionWorkspace({ targetRoot: root, tag: 'dd', base })
+  assert.equal((await git(session, ['rev-parse', 'HEAD'])).trim(), base)
+  assert.deepEqual(await Promise.all(['session-push', 'observe'].map(key => readSetting({ root: session }, key))), [false, true])
+  assert.equal(await git(session, ['status', '--porcelain=v1']), '')
+})
+
 test('configured land, deployment, planning and repository default branches are protected by role rather than a fixed name', async (t) => {
   const { root } = await fixture(t)
   await mkdir(path.join(root, 'spec')); await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- deploy: published\n- plan: planning\n- coord: coordination\n')

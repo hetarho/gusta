@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import type { Answer } from '../api/accounts';
+import type { SettingActions } from '../api/settings';
 import { THEMES, type Theme } from '../api/theme';
 import type { PairCode } from '../app/store';
 import { DomainSection, type DomainProps } from '../features/domain/DomainSection';
 import { Countdown, ExternalSection, type ExternalProps } from '../features/external/ExternalSection';
 import { PushSection, type PushProps } from '../features/push/PushSection';
+import { ProjectSettings } from '../features/settings/ProjectSettings';
 import { t, type Language } from '../i18n/strings';
 
 // Each language is offered under its own name.
@@ -72,12 +74,14 @@ function ThemeSection({ lang, online, current, pending, error, choose }: ThemePr
   );
 }
 
-export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications, theme }: PairProps & {
+export function Settings({ lang, secure, setLanguage, online, pairCode, domain, external, notifications, theme, gusta }: PairProps & {
   secure: boolean; setLanguage: (lang: Language) => void; domain: DomainProps; external: ExternalProps;
   /** Absent on the external page. */
   notifications?: PushProps;
   /** Absent on the external page, which shows the chosen theme and picks none. */
   theme?: ThemeProps;
+  /** The GUSTA settings of every project. Absent on the external page. */
+  gusta?: { actions: SettingActions; openSetting: (key: string) => void };
 }) {
   return (
     <div className="chat-scroll">
@@ -92,6 +96,12 @@ export function Settings({ lang, secure, setLanguage, online, pairCode, domain, 
         </div>
       </section>
       {theme && <ThemeSection lang={lang} online={online} {...theme} />}
+      {gusta && (
+        <section className="chat-card" aria-label={t(lang, 'gustaSettings')}>
+          <strong>{t(lang, 'gustaSettings')}</strong>
+          <ProjectSettings lang={lang} online={online} {...gusta} />
+        </section>
+      )}
       {notifications && <PushSection lang={lang} secure={secure} online={online} {...notifications} />}
       <PairDevice lang={lang} online={online} pairCode={pairCode} />
       <DomainSection lang={lang} online={online} {...domain} />

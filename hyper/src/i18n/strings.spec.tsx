@@ -49,7 +49,7 @@ function english(host: HTMLElement) {
   for (const element of host.querySelectorAll('[aria-label], [alt], [title], [placeholder]')) {
     for (const name of ['aria-label', 'alt', 'title', 'placeholder']) found.push(element.getAttribute(name) ?? '');
   }
-  return found.join(' ').replace(/GUSTA Hyper|English|Claude|Codex|DNS|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
+  return found.join(' ').replace(/GUSTA Hyper|GUSTA|English|Claude|Codex|DNS|HTTPS|Yammy/g, '').match(/[A-Za-z]{2,}/g) ?? [];
 }
 
 const room = { id: 'sample', name: '샘플', state: 'idle', status: '' };

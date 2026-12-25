@@ -53,8 +53,15 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
     act(async () => deliver({ ...event, id: ++id } as HyperEvent));
   const button = (name: string) => [...host.querySelectorAll('button')]
     .find((element) => element.getAttribute('aria-label') === name || element.textContent === name);
+  /** Presses a row of the room's menu. */
+  async function fromMenu(name: string) {
+    await act(async () => button('Room menu')!.click());
+    const row = [...document.querySelectorAll('.menu-name')].find((element) => element.textContent === name);
+    if (!row) throw new Error(`The room menu has no row "${name}".`);
+    await act(async () => row.closest('button')!.click());
+  }
   return {
-    host, store, get, post, del, emit, button,
+    host, store, get, post, del, emit, button, fromMenu,
     connect: (state: Connection) => act(async () => connection(state)),
     frame: (data: ChatFrame, stream = roomView.stream) => emit({ stream, kind: 'frame', data }),
     open: (view = roomView as Parameters<typeof store.navigate>[0]) => act(async () => store.navigate(view)),

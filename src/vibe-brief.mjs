@@ -15,12 +15,13 @@ import { productStage, readScriptContext, classifyE2e, declaredChecks, e2eIssues
 // The owner's inbox for a brief: the coordination branch as the clone at `targetRoot` has it now
 // (nothing is fetched, nothing is written), with the commit it was read at. null where there is no
 // coordination branch to read (no Git checkout): the brief then has only its source's STATE.
-// Only SESSIONS' own lines: a `## inbox` still in STATE is read by the brief from its one source.
+// Only SESSIONS' own lines: a `## inbox` still in STATE is read by the brief from its one source,
+// and `settled` tells it which of those lines the branch resolved.
 export async function briefInbox(targetRoot, injected = {}, inspection) {
   const session = await vibeSession({ targetRoot, inspection }, { unborn: true }).catch((error) => { if (error instanceof SkillPackageError) return null; throw error })
   if (!session) return null
   const view = await coordView(session, { fetch: false, injected })
-  return { branch: view.branch, commit: view.commit, inbox: view.sessions.inbox, ...(view.error ? { error: view.error } : {}) }
+  return { branch: view.branch, commit: view.commit, inbox: view.sessions.inbox, settled: view.settled, ...(view.error ? { error: view.error } : {}) }
 }
 
 const VERIFY_HEAD = /\b(verification|verify|checks|testing|tests|CI\/CD)\b|검증/i

@@ -43,10 +43,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T342 | Open the room's actions from one menu button | HYPER | - | todo |
-| T343 | Show and change GUSTA settings in a room and in the lobby | ARCH HYPER | T341 T342 | todo |
-| T344 | Read a project's inbox and confirm an entry through the server | ARCH HYPER | - | todo |
-| T345 | Show the inbox in a room and settle an entry there | HYPER | T344 T342 | todo |
 | T346 | Hold a room whose project's GUSTA is missing or older | ARCH HYPER | - | todo |
 | T347 | Install or update a project's GUSTA from its room without a model | ARCH HYPER | T346 | todo |
 | T348 | Show the install or update card in a held room | HYPER | T346 T347 | todo |
@@ -64,4 +60,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T342 T344 T346
+- gusta-implement-task T346

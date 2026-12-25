@@ -25,7 +25,7 @@ import { git } from './workspace.mjs'
 import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
-import { permissionMode, readSettings, AGENT_TOOLS } from './settings.mjs'
+import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS } from './settings.mjs'
 import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
@@ -931,7 +931,7 @@ export async function detachWork(options, deps = {}) {
   await mkdir(path.dirname(files.log), { recursive: true })
   const { detach, env, readyTimeoutMs, ...rest } = options
   const config = path.join(path.dirname(files.log), `run-${runId}.config.json`)
-  await writeFile(config, JSON.stringify({ result: files.result, options: { ...rest, targetRoot: path.resolve(options.targetRoot ?? process.cwd()),
+  await writeFile(config, JSON.stringify({ result: files.result, kept: runSettings(), options: { ...rest, targetRoot: path.resolve(options.targetRoot ?? process.cwd()),
     ...(options.adapter ? { adapter: path.resolve(options.adapter) } : {}), runId, hostLog: files.log } }), { mode: 0o600 })
   const log = await open(files.log, 'a', 0o600)
   try {
@@ -966,7 +966,9 @@ export async function detachWork(options, deps = {}) {
 // bin/gusta-work-run.mjs: signals never end the host abruptly. The first starts the runner's
 // graceful stop; later ones are absorbed while it stops children and records state.
 export async function workRunHost(file, deps = {}) {
-  const { options, result: resultFile } = JSON.parse(await readFile(file, 'utf8'))
+  const { options, result: resultFile, kept } = JSON.parse(await readFile(file, 'utf8'))
+  // The host is another process: the settings the run started with come along in its file (HYPER-44).
+  if (kept) keepRunSettings(kept)
   await rm(file, { force: true })
   const stopping = new AbortController()
   const request = () => stopping.abort()

@@ -12,6 +12,9 @@ import { pruneWork, dispatchLogDir } from '../src/prune.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, readRuntime, transaction } from '../src/work-runtime.mjs'
 import { WRAPPED_ADAPTER } from '../src/adapter-input.mjs'
+import { policyFromSettings, policyStamp } from '../src/agent-policy.mjs'
+import { readSettings, vibeSettings, RUN_KEYS } from '../src/settings.mjs'
+import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -149,6 +152,23 @@ test('work run --detach: 끝난 실행의 결과를 --status로 보고, 합쳐�
     assert.ok(full.pruned.pruned.includes(dispatchLogDir(setup.runtime, attempt.id)), JSON.stringify(full.pruned))
     assert.equal(await exists(dispatchLogDir(setup.runtime, attempt.id)), false)
   }
+})
+
+test('work run --detach: Yammy의 분리된 호스트도 실행이 시작할 때의 agents 정책으로 배정한다', async (t) => {
+  const setup = await fixture(t), tools = path.join(setup.temporary, 'tools')
+  await fakeCoordinator(tools, 'codex')
+  const { env: base, calls } = await fakeCoordinator(tools, 'claude')
+  await vibeSettings({ root: setup.root, set: ['agents=claude'] })
+  await git(setup.root, 'add', '-A'); await git(setup.root, 'commit', '-q', '-m', 'settings')
+  await startWork({ ...setup, name: 'kept', workers: 1 })
+  const { settings } = await readSettings({ root: setup.root })
+  const child = { ...base, GUSTA_NO_AWAKE: '1', GUSTA_YAMMY_ACCESS: 'bypass', GUSTA_YAMMY_AGENTS: policyStamp(policyFromSettings(settings)),
+    GUSTA_YAMMY_SETTINGS: JSON.stringify(settings.filter(({ key }) => RUN_KEYS.includes(key))) }
+  await vibeSettings({ root: setup.root, set: ['agents=codex'] })
+  const started = JSON.parse((await execute(process.execPath, [cli, 'work', 'run', '--work', 'kept', '--target', setup.root, '--json', '--detach', '--verify', checks[0], '--max-dispatches', '1'], { encoding: 'utf8', env: child })).stdout)
+  t.after(() => { try { process.kill(started.pid, 'SIGKILL') } catch {} })
+  await until(() => workRunStatus({ ...setup, work: 'kept' }), (value) => value.state === 'stopped' && value.result, 'final result')
+  assert.deepEqual([...new Set((await calls()).map(({ tool }) => tool))], ['claude'], await readFile(started.log, 'utf8'))
 })
 
 test('work run --status: 죽은 호스트의 runner 기록은 host-lost로 보고하고 신호를 보내지 않는다', async (t) => {

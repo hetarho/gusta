@@ -21,8 +21,10 @@ import { ModelLine } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
+import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
+import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
-import { YammyStart } from './features/yammy/YammyStart';
+import { yammyReason, YammyStart } from './features/yammy/YammyStart';
 import { Chat } from './chat/Chat';
 import type { Speech } from './features/voice/speech';
 
@@ -47,6 +49,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
   const [turned, turn] = useState<{ view: View; times: number } | null>(null);
   const toChat = turned && turned.view === view ? turned.times : 0;
+  // The room whose inbox is to open once its menu is on the screen.
+  const [inboxAsked, askInbox] = useState<string | null>(null);
   // A button of an owner's screen waits like the lobby's own send button.
   const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
   // What a pressed notification asked for, until the rooms are there to open it.
@@ -175,9 +179,49 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
 
   const reasonNotToStart = state.dev ? t(lang, 'devBanner')
     : state.connection === 'online' ? undefined : t(lang, state.connection);
-  function startInRoom(view: View, id: string) {
+  // What leads into a conversation of a room turns it to its chat from its other views.
+  function showChat(view: View) {
     if (!hasPanel(view.stream)) turn({ view, times: toChat + 1 });
+  }
+  function startInRoom(view: View, id: string) {
+    showChat(view);
     void store.newRoomConversation(id);
+  }
+  function openYammy(view: View, chat: View) {
+    showChat(view);
+    void store.openYammy(chat);
+  }
+  // The sheet of a setting lies over a conversation: the room's chat, or the lobby's from its Settings.
+  function openRoomSetting(view: View, chat: View, key: string) {
+    showChat(view);
+    void store.openSetting(chat, key);
+  }
+  // What the inbox puts into the input box of the room's open conversation (HYPER-45). The owner sends it.
+  function quoteInRoom(view: View, chat: View, text: string) {
+    showChat(view);
+    store.quoteInDraft(chat.stream, text);
+  }
+  function openInbox(id: string) {
+    const found = state.rooms.find((entry) => entry.id === id);
+    if (!found) return;
+    openView({ stream: roomStream(found.id), id: found.id, title: found.name });
+    askInbox(id);
+  }
+  function openLobbySetting(key: string) {
+    openView({ stream: lobbyStream });
+    void store.openSetting({ stream: lobbyStream }, key);
+  }
+  // A run on its way counts: a second one is not started beside it.
+  const yammyWorking = Boolean(chatView && (isWorking(shownConversation(state, view!.stream), chatRoom)
+    || state.outbox[chatView.stream]?.some(({ origin }) => origin === 'yammy')));
+  function pastOf(stream: string, before?: () => void) {
+    return {
+      state, stream, load: (more: boolean) => void store.loadPast(stream, more),
+      show: (id: string) => {
+        before?.();
+        store.showConversation(stream, id);
+      },
+    };
   }
   function tabLine(stream: string) {
     // An external session closes no tab, and of the lobby it only reads the open ones (HYPER-32).
@@ -186,10 +230,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       <Tabs state={state} stream={stream} show={(id) => store.showConversation(stream, id)} readOnly={readOnly}
         close={external ? undefined : (id) => void store.closeConversation(stream, id)}
         dismissTab={() => store.dismissTabError(stream)} dismissNew={() => store.dismissConversationError(stream)}
-        end={readOnly ? undefined : (
-          <PastConversations state={state} stream={stream} load={(more) => void store.loadPast(stream, more)}
-            show={(id) => store.showConversation(stream, id)} />
-        )} />
+        end={readOnly ? undefined : <PastConversations {...pastOf(stream)} />} />
     );
   }
 
@@ -210,6 +251,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
         <>
           {state.connection !== 'online' && <p className="banner" role="status">{t(lang, state.connection)}</p>}
           {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
+          <UnsavedConfirmations lang={lang} rooms={state.rooms} unsaved={state.inboxUnsaved} openInbox={openInbox}
+            dismiss={store.inboxActions.dismissFailures} />
           <div className="navigation">
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (
@@ -245,8 +288,17 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     {view.stream === lobbyStream && !external && (
                       <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />
                     )}
-                    {room && (
-                      <NewConversation lang={lang} reason={reasonNotToStart} start={() => startInRoom(view, room.id)} />
+                    {room && chatView && (
+                      <RoomMenu lang={lang} external={Boolean(external)}
+                        settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
+                          openSetting: (key) => openRoomSetting(view, chatView, key) }}
+                        inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
+                          waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
+                          asked: inboxAsked === room.id, opened: () => askInbox(null),
+                          quote: (text) => quoteInRoom(view, chatView, text) }}
+                        newReason={reasonNotToStart} startNew={() => startInRoom(view, room.id)}
+                        yammyReason={yammyReason(lang, state.dev, yammyWorking)} openYammy={() => openYammy(view, chatView)}
+                        past={pastOf(view.stream, () => showChat(view))} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (
@@ -261,6 +313,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         theme={external ? undefined : { current: state.theme, pending: state.themePending,
                           error: state.themeError, choose: (theme) => void store.chooseTheme(theme) }}
                         notifications={external ? undefined : { push: store.push, dev: state.dev }}
+                        gusta={external ? undefined : { actions: store.settingActions, openSetting: openLobbySetting }}
                         online={state.connection === 'online'} pairCode={store.pairCode}
                         domain={{ domain: state.domain, progress: state.domainProgress, failed: state.domainError,
                           actions: store.domainActions }}
@@ -292,11 +345,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure}
                             reduceMotion={Boolean(reduceMotion)} yammy={room && (
                               <YammyStart lang={lang} sheet={state.yammy[chatView.stream] ?? null}
-                                // A run on its way counts: a second one is not started beside it.
-                                working={isWorking(shownConversation(state, view.stream), chatRoom)
-                                  || Boolean(state.outbox[chatView.stream]?.some(({ origin }) => origin === 'yammy'))}
+                                working={yammyWorking}
                                 online={state.connection === 'online'} dev={state.dev} sending={state.sending}
-                                open={() => void store.openYammy(chatView)} start={(choices) => void store.startYammy(chatView, choices)}
+                                open={() => openYammy(view, chatView)} start={(choices) => void store.startYammy(chatView, choices)}
                                 close={() => store.closeYammy(chatView.stream)} />)} />
                         </ConversationPanel>
                       </>}

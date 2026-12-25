@@ -160,7 +160,7 @@ it('leaves the last model with the old conversation before the server answers a 
   expect(line()!.textContent).toBe('Idle · claude · Automatic (model-large)');
   let refuse!: (error: unknown) => void;
   app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
-  await press(app.host.querySelector<HTMLElement>('[aria-label="New conversation"]')!);
+  await app.fromMenu('New conversation');
   // The server does not have the new one yet, so the line says nothing of a model.
   expect(line()!.textContent).toBe('Idle');
   // A refused one brings the conversation back, and its model with it.

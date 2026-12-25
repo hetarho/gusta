@@ -286,10 +286,10 @@ async function agentSettingsFolder(root) {
   return own && own === theirs ? project : null
 }
 
-// What a new worktree takes over from the project's folder: a setting saved there and not committed is in no commit the
-// worktree starts from. Kept in the worktree's private Git folder as {values: {key: {from, to}}, legacy}, so the checkout
-// stays clean. An entry counts while the worktree's own file still has `from`. null = no line. `legacy` false: the legacy
-// cfg of STATE no longer counts.
+// What a new worktree takes over from the project's folder: the settings saved there that its own start commit does not
+// have. Kept in the worktree's private Git folder as {values: {key: {from, to, own}}}, so the checkout stays clean. An
+// entry counts while the worktree's own file still has `from`. null = no line. `own`: chosen in the worktree of a
+// conversation, not in the project's folder.
 const CARRIED = 'gusta-settings.json'
 
 async function carriedFile(root) {
@@ -307,57 +307,67 @@ async function readCarried(root) {
   return text ? JSON.parse(text) : null
 }
 
+// The legacy cfg keys of STATE stand beside the settings under this prefix.
+const CFG = 'cfg.'
+
 // Key → what its line says, valid or not.
-function lineValues(text) {
+function lineValues({ text, state }) {
   const values = new Map()
   for (const line of (text ?? '').split(/\r?\n/)) {
     const [, key, value] = line.match(LINE) ?? []
     if (Object.hasOwn(SETTINGS, key ?? '') && !values.has(key)) values.set(key, key === 'agents' ? policyValue(line.slice(line.indexOf(':') + 1)) : value)
   }
+  for (const [key, value] of Object.entries(legacyCfg(state))) if (value !== null) values.set(CFG + key, value)
   return values
 }
 
-// The settings and STATE of a checkout, with what it took over.
-async function ownFiles(root, stateText) {
-  const [text, state, carried] = await Promise.all([
-    readOptional(path.join(root, SETTINGS_FILE)),
-    stateText === undefined ? readOptional(path.join(root, 'spec/STATE.md')) : stateText,
-    readCarried(root),
-  ])
-  if (!carried) return { text, state }
-  const now = lineValues(text), set = {}, unset = []
-  for (const [key, { from, to }] of Object.entries(carried.values)) {
-    if ((now.get(key) ?? null) !== from) continue
-    if (to === null) unset.push(key)
-    else set[key] = to
-  }
-  return { text: Object.keys(set).length || unset.length ? applySettings(text, set, unset) : text, state: carried.legacy === false ? null : state }
+const rawFiles = async root => {
+  const [text, state] = await Promise.all([SETTINGS_FILE, 'spec/STATE.md'].map(name => readOptional(path.join(root, name))))
+  return { text, state }
 }
 
-const hasLegacy = state => Object.values(legacyCfg(state)).some(value => value !== null)
+// The settings and STATE of a checkout, with what it took over. `state` is good for the legacy cfg only.
+async function ownFiles(root, stateText, counts = () => true) {
+  const [files, carried] = await Promise.all([rawFiles(root), readCarried(root)])
+  if (stateText !== undefined) files.state = stateText
+  if (!carried) return files
+  const now = lineValues(files), set = {}, unset = [], cfg = legacyCfg(files.state)
+  let moved = false
+  for (const [key, entry] of Object.entries(carried.values)) {
+    if ((now.get(key) ?? null) !== entry.from || !counts(entry)) continue
+    if (key.startsWith(CFG)) { cfg[key.slice(CFG.length)] = entry.to; moved = true }
+    else if (entry.to === null) unset.push(key)
+    else set[key] = entry.to
+  }
+  return {
+    text: Object.keys(set).length || unset.length ? applySettings(files.text, set, unset) : files.text,
+    state: moved ? ['## cfg', ...Object.entries(cfg).filter(([, value]) => value !== null).map(([key, value]) => `- ${key}: ${value}`)].join('\n') + '\n' : files.state,
+  }
+}
 
-// Hands the settings of `folder` to the new worktree `target`: all that differ, or with `uncommitted` only what is not
-// committed there, as the commits reach the worktree through Git.
-export async function carrySettings(target, folder, { uncommitted = false } = {}) {
-  const [there, theirs, before] = await Promise.all([ownFiles(target), ownFiles(folder), readCarried(target)])
-  const committed = name => git(folder, ['show', `HEAD:${name}`], [128])
-  const base = uncommitted ? { text: await committed(SETTINGS_FILE), state: await committed('spec/STATE.md') } : there
-  const mine = lineValues(await readOptional(path.join(target, SETTINGS_FILE))), saved = lineValues(theirs.text), old = lineValues(base.text)
-  const values = { ...before?.values }
-  for (const key of new Set([...saved.keys(), ...old.keys()])) {
-    if (saved.get(key) === old.get(key)) continue
+// Hands the saved settings of `folder` to the new worktree `target`, committed there or not. With `base`, the values both
+// started from, only what `folder` chose itself and `target` still has as it was.
+export async function carrySettings(target, folder, { base } = {}) {
+  const [raw, there, theirs, before] = await Promise.all([rawFiles(target), ownFiles(target), ownFiles(folder, undefined, base && (entry => entry.own)), readCarried(target)])
+  const mine = lineValues(raw), now = lineValues(there), saved = lineValues(theirs), values = { ...before?.values }
+  for (const key of new Set([...saved.keys(), ...now.keys()])) {
+    if (saved.get(key) === now.get(key) || (base && (saved.get(key) === base.get(key) || now.get(key) !== base.get(key)))) continue
     const from = mine.get(key) ?? null, to = saved.get(key) ?? null
     if (from === to) delete values[key]
-    else values[key] = { from, to }
+    else values[key] = { from, to, ...(base && { own: true }) }
   }
-  const legacy = before?.legacy !== false && !(hasLegacy(base.state) && !hasLegacy(theirs.state))
-  if (Object.keys(values).length || !legacy) await writeFile(await carriedFile(target), JSON.stringify({ values, legacy }) + '\n')
+  if (before || Object.keys(values).length) await writeFile(await carriedFile(target), JSON.stringify({ values }) + '\n')
 }
 
-// For a session's worktree opened from the checkout `source`, which can itself be the worktree of a conversation.
+// For a session's worktree opened from the checkout `source`. When that is the worktree of a conversation, the project's
+// folder comes first, then what only the conversation changed since the two parted.
 export async function carrySessionSettings(target, source) {
   const project = await agentSettingsFolder(source)
-  for (const folder of [source, project].filter(Boolean)) await carrySettings(target, folder, { uncommitted: true })
+  await carrySettings(target, project ?? source)
+  if (!project) return
+  const head = (await git(project, ['rev-parse', 'HEAD'])).trim(), parted = (await git(source, ['merge-base', 'HEAD', head], [1]))?.trim() ?? 'HEAD'
+  const [text, state] = await Promise.all([SETTINGS_FILE, 'spec/STATE.md'].map(name => git(source, ['show', `${parted}:${name}`], [128])))
+  await carrySettings(target, source, { base: lineValues({ text, state }) })
 }
 
 // A value chosen in the worktree itself takes the place of the one taken over.
@@ -406,6 +416,7 @@ export function configEntries(result, global, t = english => english) {
 // The entries a run started with. Set by a command of that run, they count in place of the current ones (HYPER-44).
 export const RUN_KEYS = ['agents', 'agents-route', 'agents-models']
 let runEntries = null
+export const runSettings = () => runEntries && [...runEntries.values()]
 export function keepRunSettings(entries) { runEntries = new Map(entries.filter(({ key }) => RUN_KEYS.includes(key)).map(entry => [entry.key, entry])) }
 
 export async function readSettings(options, stateText) {
@@ -513,11 +524,11 @@ export async function writeSettings(root, changes) {
 // Moves the legacy cfg out of STATE when a key to unset would take its value from there again.
 async function releaseLegacy(root, unset) {
   if (!unset?.length) return
-  const files = [SETTINGS_FILE, 'spec/STATE.md'].map(name => path.join(root, name)), [text, state] = await Promise.all(files.map(readOptional))
-  if (projectFilesEdit({ text, state }, { set: [], unset }).state === state) return
-  const moved = moveLegacyCfg(text, state)
-  await writeFile(files[0], moved.settings)
-  await writeFile(files[1], moved.state)
+  const raw = await rawFiles(root), { state } = await ownFiles(root)
+  if (projectFilesEdit({ text: raw.text, state }, { set: [], unset }).state === state) return
+  await writeFile(path.join(root, SETTINGS_FILE), moveLegacyCfg(raw.text, state).settings)
+  if (raw.state !== null) await writeFile(path.join(root, 'spec/STATE.md'), dropCfgKeys(raw.state, ['push', 'plan']))
+  await forgetCarried(root, [CFG + 'push', CFG + 'plan'])
 }
 
 export async function vibeSettings(options = {}) {

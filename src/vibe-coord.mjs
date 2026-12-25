@@ -288,6 +288,8 @@ export async function recordCheckpoint(context, tag, injected = {}, { handoff = 
 // A coordination branch that cannot be used (its name is taken by a code branch, or SETTINGS
 // coord disagrees with the clone's) does not stop a read: `error` says why, and the view is what
 // STATE alone says. Writes are what stop.
+// settled(lines): those of a STATE's old inbox lines that the branch held once and lacks now, so they
+// were resolved there. Unread history settles nothing. A brief asks it about the STATE of its own source.
 // backoff: the remote is left alone until `until` after an auth, timeout or network failure.
 // writable: also check that a write would succeed here (ref name free, branch not checked out,
 // a Git identity) — preflight asks, so a loop does not die at its first coordination write.
@@ -302,7 +304,15 @@ export async function coordView(context, { fetch = true, tag = null, activeFrom 
     const { remote } = coord.store
     const sessions = readSessions(text)
     const backoff = await coord.store.backoff()
-    return { doc: mergeLegacy(sessions, context.state, { activeFrom }), sessions, commit, branch: coord.branch, legacy,
+    let held
+    const settled = async (lines) => {
+      const gone = commit ? lines.filter((line) => !sessions.inbox.includes(line)) : []
+      if (!gone.length) return []
+      held ??= coord.store.history().then((history) => new Set(history.lines), () => new Set())
+      const once = await held
+      return gone.filter((line) => once.has(line))
+    }
+    return { doc: mergeLegacy(sessions, context.state, { activeFrom, settled: await settled(readSessions(context.state).inbox) }), sessions, settled, commit, branch: coord.branch, legacy,
       lost: tag ? synced.lost.filter((entry) => entry.tag === tag).map(({ task, owner, reason }) => ({ task, owner, reason })) : [],
       sync: { action: synced.action, ...(synced.reason ? { reason: synced.reason } : {}), ...(synced.error ? { error: synced.error } : {}) },
       push: { enabled: coord.push && Boolean(remote), remote, ...(!coord.push ? { reason: 'disabled' } : !remote ? { reason: 'no-remote' } : {}), unpublished, last: record.publish ?? null, ...(backoff ? { backoff } : {}) },

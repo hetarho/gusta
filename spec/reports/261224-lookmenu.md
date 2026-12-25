@@ -11,6 +11,17 @@ gusta-kind: report
 - task T340: completed · claude[default]/sonnet@high (ee299bfcaaf1)
 - task T351: completed · claude[default]/opus@high (6bdedaf54bb5)
 - task T341: completed · claude[default]/opus@medium (65bbd3a9bf65)
+- task T352: completed · claude[default]/opus@high (08818b652cfc)
+- task T354: completed · claude[default]/opus@high (9c4a7e93bbe2)
+- task T353: completed · claude[default]/opus@high (b735781a0f0c)
+- task T342: completed · claude[default]/sonnet@high (da0a40f34823)
+- task T355: completed · claude[default]/opus@high (85c0918c544a)
+- task T343: completed · claude[default]/sonnet@high (a82276de0ad3)
+- task T344: completed · claude[default]/opus@medium (d769be60666d)
+- task T356: completed · claude[default]/opus@high (9b0ba0b9cd9a)
+- task T357: completed · claude[default]/opus@high (fb8126315ad7)
+- task T345: completed · claude[default]/sonnet@high (23c3107e863d)
+- task T358: completed · claude[default]/opus@high (212abeb363c2)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -279,6 +290,10 @@ gusta-kind: report
 - 261224 decided HYPER-15: T340: 어떤 벽지 사진을 어디에 두나 → 항아리 전시실은 페어링·외부 페이지, 빛 받는 벽 띠는 로비 상단, 빈 액자는 빈 방 목록·빈 대화. 글자는 사진 위에 올리지 않았고, 화면 높이가 32rem 미만이거나 키보드가 열리면 사진을 접는다. 휴대폰에서 모양을 확인해 달라 (alt: 로비 제목을 사진 위에 얹고 scrim)
 - 261224 decided HYPER-15: 질문: 페어링·외부 접속 화면이 인증 전에 선택한 테마를 보여줄까? 선택: 사설망의 페어링 화면은 서버가 테마 이름만 알려 보여주고, 공개된 외부 화면은 세션이 없으면 항상 walnut이다. 대안: 외부 화면에도 테마 이름 공개, 또는 두 화면 모두 walnut. 이유: 외부 화면은 세션 전에 서버 정보를 보이지 않는다는 HYPER-31을 그대로 지킨다.
 - 261224 decided HYPER-44 ARCH-18: 모든 프로젝트의 값을 어디에 저장하나? → 서버(서비스 사용자)와 프로젝트 사용자의 전역 설정 파일 둘 다에 쓰고, 화면은 서버 파일을 읽는다. hyper-* 키는 서버 파일에만 쓰고 프로젝트 방에서는 바꾸지 못한다(로비에서만). 대안: 서버 파일에만 저장. 이유: 프로젝트 세션은 프로젝트 사용자의 전역 파일을 물려받아, 서버 파일에만 쓰면 프로젝트 세션에 적용되지 않는다
+- 261224 decided HYPER-44: 웹 설정에서 외부 호스트 이름과 미리보기 기준 이름은 끄기만 가능(연결을 즉시 종료), 이름 지정은 연결 화면에서. 대안: 이름도 저장하고 재시작 때 적용. 이유: 저장값과 실제 접근 상태가 어긋나지 않게
+- 261224 decided ARCH-14: 두 사용자 서버의 프로젝트 방 대화는 모든 프로젝트 설정(agents 정책 포함)을 저장하지 않고 로비로 안내. 대안: 프로젝트 사용자 파일에 계속 저장. 이유: 서버 값과 갈라지고 프로젝트 세션이 서버 설정을 바꾸면 안 됨
+- 261225 decided HYPER-44: T343: 로비 Settings의 agents·Yammy 범위 행은 어디서 시트를 열까? → 로비 대화로 옮겨 그 위에 연다. 다시 실행할 요청은 없다 (대안: 설정 화면 위에 연다). 이유: ARCH-9의 시트는 Chat 시트이고, 바꾼 정책을 조정자에게 보내는 메시지와 해석 답이 그 대화에 보인다
+- 261225 decided T345: T345 touches에 없는 파일을 고쳐야 하나? → hyper/src/App.tsx(메뉴에 inbox 동작·입력창 연결)와 menu.spec.tsx(미구현 안내 검사 교체)를 touches에 추가 (alt: store를 우회 연결해 touches 유지). 이유: 완료기준에 필요하고 단일 세션이라 겹치는 작업이 없다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -309,6 +324,7 @@ gusta-kind: report
 - 261224 parked T255: T255: review findings remain after 2 fix rounds (P2 T306 · commit a979de447e6638175473d4e7d71ac5cac1e3ba95); decide how to proceed
 - 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
+- 261224 parked T341: T341: review findings remain after 2 fix rounds (P1 src/settings.mjs:330, P1 src/settings.mjs:529); decide how to proceed
 
 ## checks
 - review T338 (unit 1): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T350
@@ -318,6 +334,21 @@ gusta-kind: report
 - review T351 (unit 5): approved by codex/gpt-6.1-terra@ultra, 1 findings
 - phase gate 1 4f51fe94: pass (-)
 - review T341 (unit 6): changes_requested by codex/gpt-6.1-terra@max, 6 findings → T352
+- review T352 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T353
+- phase gate 2 8e69716d: fail (/srv/gusta/gusta/.git/gusta/v1/logs/check-5ef4a4d4-761b-4dd7-a2cb-2e23b32e0bae.log)
+- review T354 (unit 8): approved by codex/gpt-6.1-terra@ultra
+- review T353 (unit 9): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → parked
+- review T342 (unit 10): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T355
+- review T355 (unit 11): approved by codex/gpt-6.1-terra@ultra
+- phase gate 3 83557c50: pass (-)
+- review T343 (unit 12): approved by codex/gpt-6.1-terra@high
+- review T344 (unit 13): changes_requested by codex/gpt-6.1-terra@max, 4 findings → T356
+- phase gate 4 3346ae02: pass (-)
+- review T356 (unit 14): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T357
+- review T357 (unit 15): approved by codex/gpt-6.1-terra@ultra
+- review T345 (unit 16): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T358
+- phase gate 5 a1f36cf2: pass (-)
+- review T358 (unit 17): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T359
 
 ## next
 - continue remaining work

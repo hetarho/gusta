@@ -146,9 +146,10 @@ const byId = (left, right) => {
 // not be found or followed is reported, never dropped quietly.
 // `always` replaces cfg always for one call (measurement, tests); callers normally omit it.
 // `coordination` is the owner's inbox on the coordination branch as the caller read it:
-// { branch, commit, inbox: lines, error? }. It is the one part of a brief that does not come from
+// { branch, commit, inbox: lines, settled?, error? }. It is the one part of a brief that does not come from
 // `source` — the inbox is not in any code commit — so the brief names its own origin for it
-// (source.inbox). Without it only the `## inbox` the source's STATE still carries is read.
+// (source.inbox). settled(lines) answers which of STATE's lines that branch already resolved: they
+// are left out. Without `coordination` only the `## inbox` the source's STATE still carries is read.
 export async function assembleBrief({ source, roots, deep = false, always: alwaysOverride, scope: scopeOverride, referrers: withReferrers = true, coordination = null }) {
   const parsed = parseRoots(roots)
   const issues = []
@@ -504,7 +505,9 @@ export async function assembleBrief({ source, roots, deep = false, always: alway
   // that has not moved its inbox yet). The rules above stay on the one source; only these lines
   // have another origin, and it is named.
   const shared = (coordination?.inbox ?? []).map((line) => line.trim()).filter(about)
-  const legacy = (sections(state ?? '').get('inbox') ?? []).map((line) => line.trim()).filter((line) => about(line) && !shared.includes(line))
+  const old = (sections(state ?? '').get('inbox') ?? []).map((line) => line.trim()).filter((line) => about(line) && !shared.includes(line))
+  const settled = old.length ? await coordination?.settled?.(old) ?? [] : []
+  const legacy = old.filter((line) => !settled.includes(line))
   const inbox = [...shared, ...legacy]
   if (coordination?.error) issue('warn', 'inbox-unavailable', `조정 브랜치를 읽지 못해 inbox가 빠졌을 수 있습니다: ${coordination.error}`)
   const inboxSource = coordination && !coordination.error ? { branch: coordination.branch, commit: coordination.commit ?? null, ...(legacy.length ? { state: legacy.length } : {}) } : null

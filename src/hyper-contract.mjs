@@ -164,6 +164,16 @@ import { fileURLToPath } from 'node:url'
  * The `POST` takes `{key, value, confirmed?: true}`; `value` null removes the own value. A refusal carries `reason`, one of
  * CONTRACT.settingRefusals: `value` (400), `confirm`, `sheet` (it changes in a place of its own) and `lobby-only` (409), `failed` (424). Its `error` is for the owner.
  *
+ * @typedef {object} InboxPage the answer of `GET /api/rooms/:id/inbox?kind=&before=` (HYPER-45)
+ * @property {{waiting: number, parked: number, decided: number, suggest: number}} counts of the whole inbox, whatever `kind` asks
+ * @property {{id: string, kind: string, refs: string[], date: string, text: string}[]} entries newest first, at most
+ *   INBOX_VIEW.pageSize. `kind` is one of CONTRACT.inboxKinds and `date` is YYMMDD.
+ * @property {string | null} next the `before` cursor of the following page with the same `kind`, or null on the last page.
+ *   An entry can come twice when the inbox changed between two pages, so a client keeps one row for each id.
+ *
+ * `POST /api/rooms/:id/inbox/:entry` takes no body, takes the entry out and answers `{already}`: true when it was settled before.
+ * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424) and `waiting` (409, it needs an answer).
+ *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
  * @property {(id: string) => Promise<void>} close
@@ -215,6 +225,8 @@ const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 export const CONTRACT = JSON.parse(readFileSync(new URL('./hyper-contract.json', import.meta.url), 'utf8'))
 // {names, default}: the themes of the web client. The client keeps their colours.
 export const THEMES = CONTRACT.themes
+// {pageSize}: how many entries of the inbox one read answers.
+export const INBOX_VIEW = CONTRACT.inboxView
 // The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).
 export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupted'])
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
@@ -242,6 +254,7 @@ export const SERVICES = {
   rights: './hyper-rights.mjs',
   progress: './hyper-progress.mjs',
   settings: './hyper-settings.mjs',
+  inbox: './hyper-inbox.mjs',
   external: './hyper-external.mjs',
   externalHost: './hyper-external-host.mjs',
   domain: './hyper-domain.mjs',

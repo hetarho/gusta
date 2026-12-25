@@ -70,11 +70,14 @@ export function canSave(sheet: Sheet) {
   return sheet.phase === 'editing' && !!sheet.info && !!sheet.policy.trim() && (changed.policy || changed.scope || changed.models);
 }
 
-/** What leaves after the save: the changed policy with the request in one chat message, or the request alone. */
+/**
+ * What leaves after the save: the changed policy with the request in one chat message, or the request alone.
+ * A sheet opened from the settings has no request, so there a change without a policy sends nothing ('').
+ */
 export function followUp(lang: Language, sheet: Sheet) {
   const { request } = sheet.suggestion;
   if (!changes(sheet).policy) return request;
-  return fill(t(lang, 'policyMessage'), {
+  return fill(t(lang, request ? 'policyMessage' : 'policyOnlyMessage'), {
     scope: t(lang, sheet.global ? 'scopeAllProjects' : 'scopeThisProject'), policy: sheet.policy.trim(), request,
   });
 }
@@ -98,7 +101,8 @@ export function receiveSetup(sheet: Sheet, reply: SetupReply): { sheet: Sheet; s
   const { key, value } = sheet.suggestion;
   return { saved: false, sheet: {
     ...sheet, pending: undefined, phase: 'editing', info, error: undefined,
-    policy: key === 'agents' ? value : info.policy.text,
-    level: key === 'yammy-level' ? value : info.yammyLevel,
+    // Without a suggested value the saved one stays.
+    policy: key === 'agents' && value ? value : info.policy.text,
+    level: key === 'yammy-level' && value ? value : info.yammyLevel,
   } };
 }

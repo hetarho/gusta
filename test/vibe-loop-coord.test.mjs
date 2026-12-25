@@ -271,6 +271,23 @@ test('a project that has not moved its STATE sections yet still runs: the old ro
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 
+test('a unit is not briefed on a line of the old STATE inbox that the coordination branch settled', async (t) => {
+  const { root } = await fixture(t)
+  const stateFile = path.join(root, 'spec/STATE.md')
+  const lines = ['- 261112 decided T001: retry twice', '- 261112 suggest T001: retry once']
+  await writeFile(stateFile, (await readFile(stateFile, 'utf8')).replace('## ssot', `## inbox\n${lines.join('\n')}\n\n## ssot`))
+  await git(root, 'commit', '-qam', 'state from before the coordination branch')
+  await vibeInbox({ targetRoot: root, step: 'resolve', line: lines[0], settleLegacy: true })
+  const briefed = []
+  const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
+    execute: async (options, job) => {
+      briefed.push([job.brief.taskId, job.brief.inbox])
+      return lifecycleClose(root, job.brief.taskId, options.tag)
+    } })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(briefed[0], ['T001', [lines[1]]])
+})
+
 // A session whose land moved while it was away (another device's integration landed meanwhile).
 async function awaySession(t, landed) {
   const { root } = await fixture(t)

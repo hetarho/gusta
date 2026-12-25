@@ -20,7 +20,9 @@ import {
 } from '../api/conversations';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
+import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
+import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
 import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
@@ -134,6 +136,10 @@ export type State = {
   /** By project id, for the rooms this page opened. */
   rights: Record<string, RoomRights>;
   rightsErrors: Record<string, boolean>;
+  /** By project id, how many inbox entries wait for an answer, as last read. */
+  inboxWaiting: Record<string, number>;
+  /** By project id, the confirmations that were not saved and that the owner did not put away. */
+  inboxUnsaved: Record<string, UnsavedEntries>;
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
@@ -346,7 +352,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {},
+    modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
     ownerScreens: [], additions: null, additionsError: false,
@@ -595,7 +601,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -2071,6 +2077,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (state.sheet?.stream === stream) set({ sheet: { ...state.sheet, error: 'requestReturned' } });
   }
 
+  // From the settings no request waits to run again, and nothing is suggested.
+  const openSetting = (view: View, key: string) => openSetup(view,
+    { key: key === 'yammy-level' ? key : 'agents', value: '', why: '', current: '', request: '' });
+
   async function saveSheet() {
     const sheet = state.sheet;
     if (!sheet || !canSave(sheet)) return;
@@ -2096,11 +2106,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!sheet) return;
     // A turn or a run started elsewhere comes first: the sheet gives the request back.
     const taken = frame.type === 'start' || (frame.type === 'run' && frame.state === 'working');
-    if (taken && (sheet.phase === 'loading' || sheet.phase === 'editing')) return closeSheet();
+    if (taken && sheet.suggestion.request && (sheet.phase === 'loading' || sheet.phase === 'editing')) return closeSheet();
     if (frame.type !== 'setup' || !conversation.setup) return;
     const next = receiveSetup(sheet, conversation.setup);
     set({ sheet: next.sheet });
-    if (next.saved) void runAgain(next.sheet.stream, next.sheet.message ?? next.sheet.suggestion.request);
+    const message = next.sheet.message ?? next.sheet.suggestion.request;
+    if (next.saved && message) void runAgain(next.sheet.stream, message);
   }
 
   function setYammy(stream: string, sheet: YammySheet) {
@@ -2348,6 +2359,48 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  const settingActions: SettingActions = {
+    load: (project) => ask(() => transport.get(settingsPath(project)), readSettingList),
+    save: (project, change) => ask(() => transport.post(saveSettingPath(project), change), readSettingList),
+  };
+
+  // By project, the confirmations that are on their way: a read waits for them, or it could show their entries again.
+  const confirming = new Map<string, Promise<void>>();
+  // By project, the number of the read the waiting count is from: an older answer never replaces a newer one.
+  const waitingFrom = new Map<string, number>();
+  let inboxReads = 0;
+  const inboxActions: InboxActions = {
+    async load(project, kind, before) {
+      await confirming.get(project);
+      const read = ++inboxReads;
+      const answer = await ask(() => transport.get(inboxPath(project, kind, before)), readInboxPage);
+      if (answer.ok && read > (waitingFrom.get(project) ?? 0)) {
+        waitingFrom.set(project, read);
+        set({ inboxWaiting: { ...state.inboxWaiting, [project]: answer.data.counts.waiting } });
+      }
+      return answer;
+    },
+    confirm(project, entries) {
+      if (!entries.length) return;
+      const current = generation;
+      const sent = Promise.all(entries.map((entry) => ask(() => transport.post(confirmPath(project, entry), {}))));
+      confirming.set(project, Promise.all([sent, confirming.get(project)]).then(([answers]) => {
+        if (current !== generation) return;
+        // Only the entries that were sent change: what is known of another one stays.
+        const unsaved = { ...state.inboxUnsaved[project] };
+        answers.forEach((answer, index) => {
+          if (answer.ok) delete unsaved[entries[index]];
+          else unsaved[entries[index]] = answer.refusal;
+        });
+        if (Object.keys(unsaved).length) set({ inboxUnsaved: { ...state.inboxUnsaved, [project]: unsaved } });
+        else inboxActions.dismissFailures(project);
+      }));
+    },
+    dismissFailures(project) {
+      if (state.inboxUnsaved[project] !== undefined) set({ inboxUnsaved: without(state.inboxUnsaved, project) });
+    },
+  };
+
   async function changeAccounts(request: () => Promise<unknown>) {
     const answer = await ask(request);
     if (answer.ok) void loadAccounts();
@@ -2499,6 +2552,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     addImages: (stream: string, files: readonly Blob[]) => addImages(keyOf(stream), files),
     removeImage: (stream: string, index: number) => removeImage(keyOf(stream), index),
     openSetup: (view: View, suggestion: SettingSuggestion) => openSetup(inConversation(view), suggestion),
+    openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
+    settingActions,
+    inboxActions,
+    /** Words put into a conversation's input box, after what is typed there. Nothing is sent. */
+    quoteInDraft: (stream: string, text: string) => restoreDraft(keyOf(stream), text),
     dismissSuggestion: (stream: string) => dismissSuggestion(keyOf(stream)),
     openYammy: (view: View) => openYammy(inConversation(view)),
     startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),
