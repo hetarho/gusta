@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-lookmenu
-> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T03:12:24.639Z | to:2026-12-25T03:16:22.464Z | push:-
 
 ## done
 - planning T363 T364 T365: parked · claude[default]/opus@high (f61dd314cd49)
@@ -319,6 +319,8 @@ gusta-kind: report
 - 261225 parked T363 T364 T365: 태스크 3개는 커밋했지만(f61dd314) 기획 브랜치에 올리지 못해 구현하지 않았다. plan-push가 integration-frozen으로 거절한다: 이 세션의 지난 관문 51b25895가 세 지적을 고치기 전 후보 e2e76185를 verified로 잡고 있다. 지난번에는 land-checkout-dirty로 반영되지 않았고, 지금은 main 폴더가 깨끗해 `vibe integration finish --token 51b25895-674a-473c-b2af-980b5c9a5cba`를 돌리면 고치기 전 후보가 로컬 main에 반영된다. abandon은 failed·conflict 관문만 받는다. 필요한 결정: 고치기 전 후보를 먼저 로컬 main에 반영하고 수정은 다음 반영에 싣기 | main이 앞으로 나간 뒤 finish로 관문을 풀고 수정부터 하기(CLI 안내문 기준, 실행해 보지 않음). 재개: 관문이 풀리면 이 작업 공간에서 `vibe plan-push`, 이어서 `vibe loop --tag lookmenu --tasks 'T363 T364 T365'`. T341·T346의 주차 항목은 수정 리뷰가 승인될 때까지 둔다
 
 ## checks
+- time: 4m — planning 4m/1, gate 0m, CI 0m, host 0m; slowest T363 T364 T365 4m; input 2.0M tokens, cache read 92%
 
 ## next
-- continue remaining work
+- loop stopped: parked-only
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
