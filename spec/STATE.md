@@ -51,7 +51,7 @@ gusta-registered: true
 | T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
-| T439 | Fix review findings of T423 | ARCH | - | todo |
+| T439 | Fix review findings of T423 | ARCH | - | doing@261225.live |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

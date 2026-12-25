@@ -26,7 +26,9 @@ import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedE
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
-import { answerPublishPath, publishesPath, readPublishes, type PublishAnswer, type RoomPublishes } from '../api/publish';
+import {
+  answerPublishPath, publishesPath, readPublishes, settlePresses, type PublishAnswer, type PublishPress, type RoomPublishes,
+} from '../api/publish';
 import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
@@ -940,6 +942,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           forgetFailedReads();
           for (const message of posted.values()) message.cut = true;
           for (const press of livePresses.values()) press.cut = true;
+          cutPublishPresses();
           if (state.themePending) {
             // The answer may never come: the server's theme is read after reconnecting.
             themeRequest++;
@@ -2856,25 +2859,40 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     setLive(project, { changing: undefined });
   }
 
+  const setPublishes = (project: string, patch: Partial<RoomPublishes>) => set({ publishes: { ...state.publishes,
+    [project]: { ...state.publishes[project] ?? { requests: [], failed: false, presses: {} }, ...patch } } });
+  const publishPresses = (project: string) => state.publishes[project]?.presses ?? {};
+  const setPublishPress = (project: string, request: string, press: PublishPress) =>
+    setPublishes(project, { presses: { ...publishPresses(project), [request]: press } });
+
+  // The answers to these may never come over the lost connection.
+  function cutPublishPresses() {
+    for (const [project, { presses }] of Object.entries(state.publishes)) {
+      for (const [request, press] of Object.entries(presses)) {
+        if (press.state === 'sent') setPublishPress(project, request, { ...press, state: 'unsure' });
+      }
+    }
+  }
+
   async function loadPublishes(project: string) {
     if (state.phase !== 'home') return;
     const current = generation;
     const request = Symbol();
     publishLoads.set(project, request);
     const latest = () => current === generation && publishLoads.get(project) === request;
-    const show = (patch: Partial<RoomPublishes>) => set({ publishes: { ...state.publishes,
-      [project]: { ...state.publishes[project] ?? { requests: [], failed: false }, ...patch } } });
+    const before = publishPresses(project);
     try {
       const requests = readPublishes(await transport.get(publishesPath(project)));
       if (!latest()) return;
-      show(requests ? { requests, failed: false } : { failed: true });
+      setPublishes(project, requests
+        ? { requests, failed: false, presses: settlePresses(publishPresses(project), before, requests) } : { failed: true });
       // Its card tells the step, which the product's state holds. The `live` events keep that state fresh from here.
       if (requests?.some(({ state }) => state === 'publishing')) void loadLive(project);
     } catch (error) {
       if (!latest()) return;
       if (error instanceof HttpError && error.status === 401) unpair();
       // A server without the route has no request to show.
-      else show({ failed: !(error instanceof HttpError && error.status === 404) });
+      else setPublishes(project, { failed: !(error instanceof HttpError && error.status === 404) });
     }
   }
 
@@ -2884,10 +2902,22 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   async function answerPublish(project: string, request: string, answer: PublishAnswer) {
+    const current = generation;
+    const press = { key: Symbol(), answer };
+    setPublishPress(project, request, { ...press, state: 'sent' });
     const reply = await ask(() => transport.post(answerPublishPath(project, request), { answer }));
+    if (current !== generation) return;
+    // None when a read settled this press already. A later press has a key of its own.
+    const shown = publishPresses(project)[request];
+    if (!shown || shown.key === press.key) {
+      if (reply.ok) {
+        if (shown) setPublishPress(project, request, { ...press, state: 'taken' });
+      // A gateway's or a server's failure does not tell whether the press was taken.
+      } else if (reply.status && reply.status < 500) setPublishPress(project, request, { ...press, state: 'refused', reason: reply.refusal });
+      else if (shown?.state === 'sent') setPublishPress(project, request, { ...press, state: 'unsure' });
+    }
     // Also after a refusal: the request can have been answered elsewhere.
     await loadPublishes(project);
-    return reply;
   }
 
   const live: LiveSource = {

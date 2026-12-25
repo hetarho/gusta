@@ -20,8 +20,13 @@ export type PublishRequest = {
   /** Why it failed or was overtaken. */
   reason: string;
 };
+/** A press on a card. `taken`: the server took it. `unsure`: no answer came, so only a read of the requests tells what became
+ * of it. `refused`: nothing was done, with the server's reason or ''. */
+export type PublishPress = { key: symbol; answer: PublishAnswer } & ({ state: 'sent' | 'taken' | 'unsure' } | { state: 'refused'; reason: string });
+/** By request id. */
+export type PublishPresses = Record<string, PublishPress>;
 /** What this page knows of the requests of one room, oldest first. `failed`: the last read. */
-export type RoomPublishes = { requests: PublishRequest[]; failed: boolean };
+export type RoomPublishes = { requests: PublishRequest[]; failed: boolean; presses: PublishPresses };
 
 type Fields = Record<string, unknown>;
 const text = (value: unknown) => typeof value === 'string' ? value : '';
@@ -42,6 +47,18 @@ function readRequest(data: unknown): PublishRequest | undefined {
 export function readPublishes(data: unknown): PublishRequest[] | undefined {
   const { requests } = (data ?? {}) as Fields;
   return Array.isArray(requests) ? requests.flatMap((item) => readRequest(item) ?? []) : undefined;
+}
+
+/** The presses that `requests` leaves open. Only a press that was `taken` or `unsure` when the read began (`before`) is settled
+ * by a request that still waits: the server can get a sent one after it told that. */
+export function settlePresses(presses: PublishPresses, before: PublishPresses, requests: PublishRequest[]): PublishPresses {
+  const waiting = new Set(requests.filter(({ state }) => state === 'waiting').map(({ id }) => id));
+  return Object.fromEntries(Object.entries(presses).flatMap(([id, press]) => {
+    if (!waiting.has(id)) return [];
+    if (press !== before[id]) return [[id, press]];
+    if (press.state === 'taken') return [];
+    return [[id, press.state === 'unsure' ? { ...press, state: 'refused', reason: '' } : press]];
+  }));
 }
 
 export const publishesPath = (project: string) => routes.liveRequests.path.replace(':id', encodeURIComponent(project));

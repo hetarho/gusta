@@ -204,7 +204,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
             </div>
           </section>
         )}
-        <PublishCards {...publishCard} requests={publishRequests}
+        <PublishCards {...publishCard} requests={publishRequests} presses={publishes?.presses ?? {}}
           answer={external ? undefined : (request, answer) => store.answerPublish(view.id!, request, answer)} />
       </div>
       </>)}

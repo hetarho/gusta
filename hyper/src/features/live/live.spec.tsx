@@ -383,14 +383,85 @@ it('says why a press was refused and gives the buttons back', async () => {
   expect(cardButtons()).toEqual(['Publish', 'Not now']);
 });
 
+const cardAlert = () => cards()[0]!.querySelector('[role="alert"]')?.textContent;
+const locked = () => [...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled);
+const UNSURE = 'No answer came, so it is not known yet whether this was done. The card shows it once the server tells.';
+/** Holds the next read of the requests. */
+function holdRead() {
+  let settle!: { resolve: (value: unknown) => void; reject: (error: unknown) => void };
+  const reply = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+  const read = app!.get.getMockImplementation()!;
+  let held = false;
+  app!.get.mockImplementation((path) => {
+    if (held || path !== REQUESTS) return read(path);
+    held = true;
+    return reply;
+  });
+  return { resolve: (...requests: object[]) => act(async () => settle.resolve({ requests })), reject: () => act(async () => settle.reject(new Error('late'))) };
+}
+
 it('lets the server decide after a connection was lost during a press', async () => {
   await openRequests([asked]);
   holdPost();
   await pressCard('Publish');
   await app!.connect('lost');
-  expect([...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled)).toEqual([true, true]);
+  expect([status(), locked()]).toEqual([UNSURE, [true, true]]);
+  const read = holdRead();
   await app!.connect('online');
-  expect([...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled)).toEqual([false, false]);
+  // Being online again tells nothing of the press.
+  expect([status(), locked()]).toEqual([UNSURE, [true, true]]);
+  await read.resolve(asked);
+  expect([cardAlert(), locked()]).toEqual(['Could not do that. Try again.', [false, false]]);
+});
+
+it('shows the publishing that began although the answer to the press was lost', async () => {
+  await openRequests([asked], { [LIVE]: publishing });
+  const answer = holdPost();
+  await pressCard('Publish');
+  await app!.connect('lost');
+  const offline = holdRead();
+  await answer.reject(new TypeError('Failed to fetch'));
+  await offline.reject();
+  const read = holdRead();
+  await app!.connect('online');
+  expect([status(), cardAlert(), locked()]).toEqual([UNSURE, undefined, [true, true]]);
+  await read.resolve({ ...asked, state: 'publishing' });
+  expect([status(), cardAlert(), cardButtons()]).toEqual(['Publishing · building', undefined, []]);
+});
+
+it.each([
+  ['Publish', new TypeError('Failed to fetch')],
+  ['Publish', new HttpError(502, null)],
+  ['Not now', new TypeError('Failed to fetch')],
+])('keeps a press on %s without an answer unsure until a read succeeds: %s', async (name, lost) => {
+  const change = await openRequests([asked]);
+  const read = holdRead();
+  app!.post.mockRejectedValueOnce(lost);
+  await pressCard(name);
+  expect([status(), cardAlert(), locked()]).toEqual([UNSURE, undefined, [true, true]]);
+  await read.reject();
+  expect([status(), cardAlert(), locked()]).toEqual([UNSURE, undefined, [true, true]]);
+  expect(host().textContent).toContain('Could not load the requests to publish.');
+  // Also in a card that was left and opened again.
+  await app!.click('Live');
+  await app!.click('Chat');
+  expect([status(), locked()]).toEqual([UNSURE, [true, true]]);
+  await change(asked);
+  expect([cardAlert(), locked()]).toEqual(['Could not do that. Try again.', [false, false]]);
+});
+
+it('does not take a read from before the loss as the outcome of a press', async () => {
+  const change = await openRequests([asked]);
+  const answer = holdPost(), early = holdRead();
+  await change(asked);
+  await pressCard('Publish');
+  await app!.connect('lost');
+  await early.resolve(asked);
+  expect([status(), locked()]).toEqual([UNSURE, [true, true]]);
+  // An answer that comes after all counts, also before the read after it does.
+  holdRead();
+  await answer.resolve({ ...asked, state: 'publishing' });
+  expect([status(), cardButtons()]).toEqual(['Publishing', []]);
 });
 
 it.each([
