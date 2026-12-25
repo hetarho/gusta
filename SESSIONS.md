@@ -408,6 +408,7 @@ gusta-kind: sessions
 - 261225 suggest T364: T364: 시작 커밋에 land·push 줄이 있고 프로젝트가 그 줄을 지운 상태에서, 작업 공간이 land·push·plan 중 하나를 해제하면 그 작업 공간에서 연 세션은 예전 STATE cfg의 값을 받지 못해 land ?, push false로 시작한다(게시는 하지 않는다. T364 이전에도 같았다). 추천: carrySessionSettings가 cfg를 숨길 때 그 자리를 대신한 줄도 함께 넘기는 태스크
 - 261225 decided T367: T367: 턴이 도는 중에 다른 기기가 방을 열어 프로젝트 상태를 읽기 시작하면, 그 턴에 보낸 메시지가 읽기를 기다릴지. 결정: 기다리지 않는다(마지막으로 확인한 상태가 정상일 때). 대안: T360처럼 기다린다. 이유: HYPER-46 r27은 도는 턴에 보낸 메시지를 폴더 확인으로 막지 않는다고 정했고, 새 턴을 시작하는 메시지는 이제 매번 새로 검사한다. T360의 테스트 하나를 이에 맞게 고쳤다.
 - 261225 decided T368: Q: name of a table's scroll frame and a row longer than the header → frame named by its column headers, table widened with empty header cells (alt: translated 'Table' label, extra cells dropped). Why: no new strings or files outside touches, and nothing the answer says is lost
+- 261225 decided HYPER-46 T369: T369: 사진이 든 대기 메시지가 GUSTA 버전 검사나 도구 변경 검사에서 거절되면 어떻게 남길까? 선택: 사진과 함께 계속 대기시키고 이유를 대화에 알린다. 다음 메시지를 보낼 때 다시 검사해 함께 전달하고, 철회하면 입력칸으로 돌아온다. 함께 대기하던 글 메시지도 같이 남는다. 대안: 글만 있는 메시지처럼 실패한 턴으로 대화에 남긴다. 이유: 사진은 서버 메모리에만 있고 기록에 저장하지 않아, 꺼내면 사진을 잃는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
