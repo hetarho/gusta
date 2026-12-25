@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | todo |
+| T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | doing@261225.lookmenu |
 | T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
 
 ## work

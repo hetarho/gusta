@@ -531,14 +531,17 @@ export async function writeSettings(root, changes) {
   return editSettings(path.join(root, SETTINGS_FILE), changes)
 }
 
-// Moves the legacy cfg out of STATE when a key to unset would take its value from there again.
+// Moves the legacy cfg out of STATE when a key to unset would take its value from there again. No value changes here: the
+// file gets a line for the keys the cfg gives their value now, and a key the checkout took over stays taken over.
 async function releaseLegacy(root, unset) {
   if (!unset?.length) return
-  const raw = await rawFiles(root), { state } = await ownFiles(root)
-  if (projectFilesEdit({ text: raw.text, state }, { set: [], unset }).state === state) return
-  await writeFile(path.join(root, SETTINGS_FILE), moveLegacyCfg(raw.text, state).settings)
+  const raw = await rawFiles(root), own = await ownFiles(root)
+  const fromCfg = text => effectiveSettings(text, own.state).settings.filter(({ source }) => source === 'legacy-cfg')
+  if (!fromCfg(null).some(({ key }) => unset.includes(key)) || parseSettings(own.text ?? '').errors.length) return
+  const moved = Object.fromEntries(fromCfg(own.text).map(({ key, value }) => [key, value]))
+  if (Object.keys(moved).length) await writeFile(path.join(root, SETTINGS_FILE), applySettings(raw.text, moved))
   if (raw.state !== null) await writeFile(path.join(root, 'spec/STATE.md'), dropCfgKeys(raw.state, ['push', 'plan']))
-  await forgetCarried(root, [CFG + 'push', CFG + 'plan'])
+  await forgetCarried(root, [CFG + 'push', CFG + 'plan', ...Object.keys(moved)])
 }
 
 export async function vibeSettings(options = {}) {

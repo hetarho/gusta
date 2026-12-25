@@ -535,6 +535,38 @@ test('a key held by the legacy cfg can be unset, and the others keep what the cf
   assert.equal(await readFile(state, 'utf8'), '# STATE\n## cfg\n- level: mid\n## docs\n- push: kept\n')
 })
 
+test('unsetting land, push or plan in a workspace changes that key alone, whatever the workspace took over', async t => {
+  const { root, temporary } = await fixture(t, 0), KEYS = ['land', 'push', 'plan']
+  const state = (...lines) => ['# STATE', '## cfg', '- level: mid', ...lines, '## docs', '- push: kept', ''].join('\n')
+  const write = async (folder, name, text) => { await mkdir(path.join(folder, 'spec'), { recursive: true }); await writeFile(path.join(folder, 'spec', name), text) }
+  const settings = (folder, lines) => write(folder, 'SETTINGS.md', ['# SETTINGS', ...lines, ''].join('\n'))
+  let count = 0
+  for (const [committed, saved, values, later] of [
+    [[], ['- push: false'], ['trunk', false, 'planning']],
+    [[], ['- land: side', '- push: false'], ['side', false, 'planning']],
+    [['- push: false', '- land: side'], [], ['trunk', true, 'planning']],
+    // The workspace lost the lines it took over other values for, so the cfg counts again.
+    [['- land: trunk', '- push: true'], ['- land: side', '- push: false'], ['trunk', true, 'planning'], []],
+  ]) {
+    await write(root, 'STATE.md', state('- push: trunk', '- plan: planning'))
+    await settings(root, committed)
+    await git(root, 'add', '-A'); await git(root, 'commit', '-q', '--allow-empty', '-m', 'settings')
+    await settings(root, saved)
+    for (const released of KEYS) {
+      const linked = path.join(temporary, 'release' + ++count), row = JSON.stringify({ committed, saved, later, released })
+      await git(root, 'worktree', 'add', '-q', '--detach', linked)
+      await carrySettings(linked, root)
+      if (later) await settings(linked, later)
+      const read = () => Promise.all(KEYS.map(key => readSetting({ root: linked }, key)))
+      assert.deepEqual(await read(), values, row)
+      const { changed } = await vibeSettings({ root: linked, unset: [released] })
+      assert.deepEqual(await read(), values.map((value, index) => KEYS[index] === released ? SETTINGS[released].default : value), row)
+      assert.deepEqual(changed, [released], row)
+      assert.equal(await readFile(path.join(linked, 'spec/STATE.md'), 'utf8'), state(), row)
+    }
+  }
+})
+
 test('every key has a group, and the keys that widen or publish say so in both languages', () => {
   for (const [key, { group }] of Object.entries(SETTINGS)) assert.ok(group, key)
   const confirmed = Object.entries(SETTINGS).filter(([, { confirm }]) => confirm)
