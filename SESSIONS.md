@@ -449,7 +449,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T399 | hdrmodel | gusta-session-start-hdrmodel-ce13f972 | a707adafb8b4 | 2026-12-25T12:20Z |
 | T391 | restfin | gusta-session-start-restfin-6f6bfba4 | efe6a6de0c1c | 2026-12-25T12:29Z |
 
 ## log
