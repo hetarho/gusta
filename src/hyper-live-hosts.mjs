@@ -1,6 +1,8 @@
 // The owner's host names of the hosted products (HYPER-48, ARCH-32): each has a DNS record, a certificate and a site of the
 // proxy, all through the token of the connected preview domain. The names are in the products' records, `hosts`.
 // `hostStates` there holds {connected: true} or {reason} for a name. One without an entry was not connected yet.
+// A name with a reason is no site of the proxy and the preview listener refuses it (`openHosts` in src/hyper-sites.mjs).
+// {reason, retry: true} is one that a connect of the domain tries again. It stays closed until it is connected.
 // Every change runs under the lock of src/hyper-domain.mjs, which calls `reconnect` after a connect and `release` before the
 // token goes. HostsState in src/hyper-contract.mjs describes what a client reads.
 import { networkInterfaces } from 'node:os'
@@ -61,12 +63,12 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     tell(project, { host, ...(reason && { reason }) })
   }
 
-  // The proxy with the sites that are connected and the name `added`. Without an address from the private network's client
+  // The proxy with the sites that are connected and the names `added`. Without an address from the private network's client
   // the proxy keeps the ones it has: only connecting a domain widens it (ARCH-21).
-  async function serve(outside, added) {
+  async function serve(outside, added = []) {
     const { products = [], ...sites } = await deps.connectedSites({ env, settings: started })
-    const all = added && !products.some(({ host }) => host === added)
-      ? [...products, { host: added, port: sites.preview.port, tokenFile: sites.preview.tokenFile }] : products
+    const missing = added.filter(name => !products.some(({ host }) => host === name))
+    const all = [...products, ...missing.map(host => ({ host, port: sites.preview.port, tokenFile: sites.preview.tokenFile }))]
     const now = listenAddresses({ interfaces: deps.networkInterfaces(), excluded: await deps.networkAddresses() })
     const bind = now.length ? now : await deps.writtenAddresses(outside) ?? []
     return deps.configure({ ...sites, ...(all.length && { products: all }), bind }, outside)
@@ -118,7 +120,7 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
       },
       async proxy() {
         stage = 2
-        const result = await serve(outside, host)
+        const result = await serve(outside, [host])
         // The proxy went back to the configuration before it.
         if (!result.ok) stage = 1
         return result
@@ -160,7 +162,8 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     ]).join(' ')
   }
 
-  // The proxy serves these names already: connecting the domain wrote every product site.
+  // The proxy serves these names already, because connecting the domain wrote their sites. Only one that failed before
+  // gets its site here, once its record is made: until then its DNS may still belong to something else.
   async function runReconnect(names, t) {
     const outside = { language: await readUiLanguage() }
     const connection = await connectionOf()
@@ -169,7 +172,7 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     // The others are closed together, because each rewrite restarts the proxy.
     const pass = async (names, step, passed = () => {}) => {
       const results = await Promise.all(names.map(async name => {
-        const result = await attempt(() => step(name.host), t)
+        const result = await attempt(() => step(name), t)
         // A start goes on with a name that has no entry.
         const stopped = !result.ok && runs.signal.aborted
         if (result.ok) passed(name)
@@ -193,12 +196,14 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     }
     const inside = names.filter(({ host }) => inZone(host, connection.zone.name))
     for (const { project, host } of inside) changing.set(host, { project, state: 'connecting' })
-    const recorded = await pass(inside, async host => {
+    const recorded = await pass(inside, async ({ host }) => {
       const addresses = await deps.publicAddresses(deps.networkInterfaces())
       if (!addresses.length) return noPublicAddress('hyper-preview-base', t)
       return deps.putRecord({ token: connection.token, zone: connection.zone, host, addresses }, outside)
     })
-    await pass(recorded, host => deps.waitCertificate({ name: host }, abortable(outside)), ({ project, host }) => {
+    const failedBefore = recorded.filter(({ known }) => known?.reason)
+    const opened = failedBefore.length ? await attempt(() => serve(outside, failedBefore.map(({ host }) => host)), t) : { ok: true }
+    await pass(recorded, ({ host, known }) => known?.reason && !opened.ok ? opened : deps.waitCertificate({ name: host }, abortable(outside)), ({ project, host }) => {
       save(project, host, { connected: true })
       ended(project, host)
     })
@@ -267,18 +272,19 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
         const found = reasons([await dropName({ token, zone }, host, t, outside), await dropCert(host, t, outside)])
         if (found.length) uncleaned.push(host)
         left.push(...found)
-        save(project, host, null)
+        // One that failed stays closed when the domain is connected again.
+        save(project, host, known?.reason ? { reason: known.reason } : null)
         tell(project, { host })
       }
       return { ok: !left.length, ...(left.length && { reason: left.join(' ') }), uncleaned }
     },
 
     // Connects the saved names inside the zone after the run in progress. `all`: the domain was connected now, so
-    // what was known of a name does not hold. Otherwise only names that an ended server left without an entry.
+    // every name is tried again. Otherwise only names that an ended server left without an end.
     reconnect({ all = false } = {}) {
-      const names = saved().filter(({ known }) => all || !known)
+      const names = saved().filter(({ known }) => all || !known || known.retry)
       if (!names.length) return
-      if (all) for (const { project, host } of names) save(project, host, null)
+      if (all) for (const { project, host, known } of names) save(project, host, known?.reason ? { reason: known.reason, retry: true } : null)
       runs.follow('connect', t => runReconnect(names, t))
     },
 

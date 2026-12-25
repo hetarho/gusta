@@ -7,7 +7,7 @@ import { CONTRACT, ownerDir } from '../src/hyper-contract.mjs'
 import { create, domainCLI, publicAddresses, routes } from '../src/hyper-domain.mjs'
 import { createLiveHosts } from '../src/hyper-live-hosts.mjs'
 import { create as createPreviews } from '../src/hyper-previews.mjs'
-import { connectedSites } from '../src/hyper-sites.mjs'
+import { connectedSites, openHosts } from '../src/hyper-sites.mjs'
 import { machineFile } from '../src/project-registry.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 
@@ -49,7 +49,7 @@ function machine({ base = '-', answers = {} } = {}) {
       refresh: call('refresh', { ok: true, changed: false }),
       waitCertificate: call('waitCertificate'), remove: call('remove'),
       connectedSites: async context => ({
-        ...await connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': '-' }), readHosts: (_env, { all }) => (world.hosts ?? []).filter(host => all || !world.hostStates?.[host]?.reason) }),
+        ...await connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': '-' }), readHosts: () => openHosts({ hosts: world.hosts ?? [], hostStates: world.hostStates }) }),
         ...(world.external && { external: world.external }),
       }),
       writtenAddresses: async () => world.written ?? null,
@@ -385,13 +385,13 @@ test('a kept name that fails while the domain connects again has no site and no 
   const shop = 'shop.example.com', www = 'www.example.com', blog = 'blog.example.com'
   for (const [answers, configured] of [
     [{ putRecord: ({ host }) => host === www ? { ok: false, reason: 'In the way.' } : { ok: true } }, 2],
-    [{ waitCertificate: ({ name }) => name === www ? { ok: false, reason: 'No certificate.' } : { ok: true } }, 2],
+    [{ waitCertificate: ({ name }) => name === www ? { ok: false, reason: 'No certificate.' } : { ok: true } }, 3],
     // Names that fail together are closed by one rewrite.
     [{ putRecord: ({ host }) => host === shop ? { ok: true } : { ok: false, reason: 'In the way.' } }, 2],
     // Every failure ends in a rewrite, one for each step.
     [{ putRecord: ({ host }) => host === www ? { ok: false, reason: 'In the way.' } : { ok: true }, waitCertificate: ({ name }) => name === blog ? { ok: false, reason: 'No certificate.' } : { ok: true } }, 3],
   ]) {
-    // `www` failed before too: it is tried again, so the connect serves it first.
+    // `www` failed before too. It is tried again and gets a site only after its record is made.
     const all = machine({ answers }), { world, start } = all
     const { reconnected, record } = withHosts(all, [blog, shop, www], { [www]: { reason: 'Earlier.' } })
     const service = start()
@@ -403,7 +403,8 @@ test('a kept name that fails while the domain connects again has no site and no 
     assert.ok(failed.includes(www) && open.includes(shop))
     const configs = inputs(world, 'configure').map(({ preview, products = [] }) => [preview.base, products.map(({ host }) => host)])
     assert.equal(configs.length, configured)
-    assert.deepEqual([configs[0], configs.at(-1)], [[BASE, [blog, shop, www]], [BASE, open]])
+    assert.deepEqual([configs[0], configs.at(-1)], [[BASE, [blog, shop]], [BASE, open]])
+    assert.equal(configs.some(([, hosts]) => hosts.includes(www)), !answers.putRecord)
     assert.deepEqual(inputs(world, 'removeRecord').map(({ host }) => host).sort(), failed)
     assert.deepEqual(inputs(world, 'dropCertificate').map(({ name }) => name).sort(), failed)
     // The certificate goes after the site, else the proxy would issue another.
@@ -414,15 +415,77 @@ test('a kept name that fails while the domain connects again has no site and no 
   }
 })
 
+test('a name that failed before stays closed until the domain that connects again has connected it', async () => {
+  const shop = 'shop.example.com', www = 'www.example.com'
+  const start = answers => {
+    const all = machine({ answers })
+    return { ...all, ...withHosts(all, [shop, www], { [www]: { reason: 'Earlier.' } }) }
+  }
+  const sites = world => inputs(world, 'configure').map(({ products = [] }) => products.map(({ host }) => host))
+  const isOpen = record => openHosts(record()).includes(www)
+  // At each step the name is no public one, and its site comes after its record.
+  const one = start({})
+  const closed = []
+  one.world.answers.putRecord = ({ host }) => { if (host === www) closed.push([isOpen(one.record), sites(one.world)]); return { ok: true } }
+  one.world.answers.waitCertificate = ({ name }) => { if (name === www) closed.push([isOpen(one.record), sites(one.world)]); return { ok: true } }
+  await one.start().connect({ base: BASE, token: TOKEN })
+  assert.ok((await one.reconnected(2)).every(({ state }) => state === 'connected'))
+  assert.deepEqual(closed, [[false, [[shop]]], [false, [[shop], [shop, www]]]])
+  assert.ok(isOpen(one.record))
+
+  // The conflict goes on over a disconnect and the next connect: no configuration has the site.
+  const three = start({ putRecord: ({ host }) => host === www ? { ok: false, reason: 'In the way.' } : { ok: true } })
+  const service = three.start()
+  for (let n = 0; n < 2; n++) {
+    three.world.calls.length = three.world.told.length = 0
+    await service.connect({ base: BASE, token: TOKEN })
+    assert.deepEqual((await three.reconnected(2)).map(({ state }) => state), ['connected', 'unconnected'])
+    assert.deepEqual([sites(three.world), isOpen(three.record)], [[[shop], [shop]], false])
+    // The run that connected the names has ended with the next turn.
+    await new Promise(resolve => setImmediate(resolve))
+    await service.disconnect()
+    assert.ok(!isOpen(three.record))
+  }
+
+  // The proxy refuses its site: it is not waited for, and the other name connects.
+  const two = start({ configure: ({ products }) => products.some(({ host }) => host === www) ? { ok: false, reason: 'No proxy.' } : { ok: true } })
+  await two.start().connect({ base: BASE, token: TOKEN })
+  const [first, second] = await two.reconnected(2)
+  assert.deepEqual([first.state, second], ['connected', { host: www, state: 'unconnected', reason: 'No proxy.' }])
+  assert.ok(!inputs(two.world, 'waitCertificate').some(({ name }) => name === www))
+  assert.ok(!isOpen(two.record))
+})
+
+test('a name that failed before and is cut by a stop stays closed, and the next start tries it again', async () => {
+  const www = 'www.example.com', all = machine(), { world } = all
+  const { names, record } = withHosts(all, [www], { [www]: { reason: 'Earlier.' } })
+  world.answers.waitCertificate = ({ name }, { sleep }) => name === www ? sleep(60_000) : { ok: true }
+  const service = all.start()
+  await service.connect({ base: BASE, token: TOKEN })
+  for (let n = 0; n < 5000 && inputs(world, 'waitCertificate').length < 2; n++) await new Promise(resolve => setImmediate(resolve))
+  assert.equal(inputs(world, 'waitCertificate').length, 2)
+  await service.dispose()
+  await names.dispose()
+  assert.deepEqual(openHosts(record()), [])
+
+  world.answers = {}
+  const next = withHosts(all, [www], record().hostStates)
+  const again = all.start()
+  assert.deepEqual(await next.reconnected(1), [{ host: www, state: 'connected' }])
+  assert.deepEqual(next.record().hostStates, { [www]: { connected: true } })
+  await again.dispose()
+})
+
 test('a site that cannot be closed is told with the name that failed', async () => {
   let writes = 0
   const all = machine({ answers: { putRecord: () => ({ ok: false, reason: 'In the way.' }), configure: () => writes++ ? { ok: false, reason: 'No proxy.' } : { ok: true } } })
-  const { reconnected } = withHosts(all, ['shop.example.com'])
+  const { reconnected, record } = withHosts(all, ['shop.example.com'])
   const service = all.start()
   await service.connect({ base: BASE, token: TOKEN })
   await settled(service)
   assert.match((await reconnected(1))[0].reason, /In the way\. No proxy\./)
   assert.match(all.world.told.at(-1).reason, /No proxy/)
+  assert.deepEqual(openHosts(record()), [], 'the preview listener refuses it')
 })
 
 test('a disconnect goes on past a name it cannot clean and names it in its answer', async () => {

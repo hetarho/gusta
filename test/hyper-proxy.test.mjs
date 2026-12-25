@@ -585,7 +585,7 @@ test('the product names are read from the records of the hosted products', async
     fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
   })).products.map(({ host }) => host).sort()
   assert.deepEqual(await names(), ['ready.example.com', 'shop.example.com', 'www.example.com'], 'a name that failed to connect is no site')
-  assert.deepEqual(await names('preview.example.com'), ['failed.example.com', 'ready.example.com', 'shop.example.com', 'www.example.com'], 'a connection tries it again')
+  assert.deepEqual(await names('preview.example.com'), ['ready.example.com', 'shop.example.com', 'www.example.com'], 'nor while the domain is being connected')
 })
 
 test('the certificate of one name is deleted from every issuer, and nothing else', async () => {

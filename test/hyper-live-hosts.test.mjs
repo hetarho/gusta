@@ -9,6 +9,7 @@ import { allowRoute } from '../src/hyper-external-allow.mjs'
 import { create as createExternalHost } from '../src/hyper-external-host.mjs'
 import { create, routes } from '../src/hyper-live.mjs'
 import { createLiveStore } from '../src/hyper-live-store.mjs'
+import { openHosts } from '../src/hyper-sites.mjs'
 
 const HOST = 'shop.example.com', KEPT = 'www.example.com', TOKEN = 'secret-token-0123456789-abcdefghijklmnopqrstu'
 const ZONE = { id: 'z1', name: 'example.com' }, BASE = 'preview.example.com'
@@ -38,7 +39,7 @@ async function machine(t, { connected = true, names = {}, answers = {}, hosting 
     return answer
   }
   // As src/hyper-sites.mjs: a name that failed is no site.
-  const saved = () => store.projects().flatMap(id => { const { hosts, hostStates = {} } = store.read(id); return hosts.filter(host => !hostStates[host]?.reason) })
+  const saved = () => store.projects().flatMap(id => openHosts(store.read(id)))
   const context = {
     env: {}, clock: Date.now, settings: { 'hyper-hosts': 'control.example.com', 'hyper-external-host': '-' },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
@@ -254,6 +255,22 @@ test('a kept name that fails again does not answer, also after the next change o
     assert.ok((await settled()).names.every(({ state }) => state === 'connected'))
     assert.ok(world.sites.includes(KEPT))
   }
+})
+
+test('a name that failed reaches no product even when the proxy keeps its site, and the other names still do', async t => {
+  const { world, store, live, ask, settled } = await machine(t, { answers: { putRecord: no('No DNS.'), configure: no('No proxy.') } })
+  store.write('app', { ...store.read('app'), hosts: [HOST, KEPT], hostStates: { [HOST]: { connected: true } } })
+  assert.equal((await live.route({ host: KEPT })).project, 'app')
+  await ask('addLiveHost', {}, { host: KEPT })
+  assert.match((await settled()).names.find(({ host }) => host === KEPT).reason, /No DNS\..*No proxy\./)
+  assert.ok(world.sites.includes(KEPT), 'the proxy went back to the configuration with its site')
+  assert.equal(await live.route({ host: KEPT }), undefined)
+  assert.deepEqual([(await live.route({ host: HOST })).project, (await live.route({ host: 'blog.example.com' })).project], ['app', 'blog'])
+  // It answers again once it is connected.
+  world.answers = {}
+  await ask('addLiveHost', {}, { host: KEPT })
+  await settled()
+  assert.equal((await live.route({ host: KEPT })).project, 'app')
 })
 
 test('an external host name that is or lies above a product\'s name is refused', async t => {

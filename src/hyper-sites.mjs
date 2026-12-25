@@ -23,20 +23,19 @@ export const tokenIn = (text, variable) => text?.match(new RegExp(`^${variable}=
 export const globalSettings = async () =>
   Object.fromEntries(effectiveSettings(null, null, await readGlobalSettings()).settings.map(({ key, value }) => [key, value]))
 
-// The host names of every hosted product, as their projects' records hold them. One that failed to connect is no site,
-// or the next rewrite would open it to the public again. `all`: with those too.
-function savedHosts(env, { all }) {
+// The host names in a hosted product's record that may be public: not one that failed to connect, or the next rewrite
+// of the proxy would open it again. The preview listener goes by it too.
+export const openHosts = ({ hosts, hostStates = {} }) => hosts.filter(host => !hostStates[host]?.reason)
+
+// Those of every hosted product.
+function savedHosts(env) {
   const store = createLiveStore({ env })
-  return store.projects().flatMap(project => {
-    const { hosts, hostStates = {} } = store.read(project)
-    return all ? hosts : hosts.filter(host => !hostStates[host]?.reason)
-  })
+  return store.projects().flatMap(project => openHosts(store.read(project)))
 }
 
 // `settings` are those the server started with: its listeners hold the ports named there. The host names are
 // read each time, because a connection changes them while the server runs.
-// `connecting` is the preview base of a connection in progress. Its files are written before the setting names it,
-// and every product name of its zone is tried again.
+// `connecting` is the preview base of a connection in progress. Its files are written before the setting names it.
 // `products` is there only with a product's name to serve: it goes by the preview's token and reaches its zone alone.
 export async function connectedSites({ env, settings, connecting }, { fs = nodeFs, readSettings = globalSettings, readHosts = savedHosts } = {}) {
   const read = async file => {
@@ -52,7 +51,7 @@ export async function connectedSites({ env, settings, connecting }, { fs = nodeF
   const connection = base !== '-' && tokenIn(previewToken, TOKEN_VARIABLE) && saved && JSON.parse(saved)
   const domain = connection && connection.base === base ? connection : null
   const listener = { port: Number(settings['hyper-preview-port']), tokenFile: files.previewToken }
-  const hosts = domain?.zone ? [...new Set(await readHosts(env, { all: Boolean(connecting) }))].filter(name => inZone(name, domain.zone.name)) : []
+  const hosts = domain?.zone ? [...new Set(await readHosts(env))].filter(name => inZone(name, domain.zone.name)) : []
   return {
     ...(domain && { preview: { base, ...listener } }),
     ...(hosts.length && { products: hosts.map(name => ({ host: name, ...listener })) }),

@@ -15,6 +15,7 @@ import { createLiveUnits, unitName, unitPrefix } from './hyper-live-units.mjs'
 import { freePort } from './hyper-preview-cli.mjs'
 import { PRODUCT_LABEL } from './hyper-preview-server.mjs'
 import { labelFor, slug } from './hyper-previews.mjs'
+import { openHosts } from './hyper-sites.mjs'
 import { HYPER_USERS, projectAccess } from './hyper-users.mjs'
 import { atomicJSON, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
@@ -399,7 +400,8 @@ export async function create({ env, settings, services, clock, journal, deps: in
       }
       return { project, stopped: false, port: version.port, holds }
     }
-    const found = records().find(({ record }) => label ? record.label === label : record.hosts.includes(host))
+    // A name that failed is refused here too: the proxy may still have its site when it could not be rewritten.
+    const found = records().find(({ record }) => label ? record.label === label : openHosts(record).includes(host))
     if (found) return answer(found.project, found.record)
     // A project that has not published yet has a label too, unless another product holds it.
     const project = label && (await services.projects?.list?.())?.find(one => labelOf({}, one) === label)
