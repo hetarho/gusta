@@ -402,6 +402,7 @@ gusta-kind: sessions
 - 261225 suggest T360: 이 기기에서는 기존 검사 2개가 T360 이전 커밋(5a2db0208988)에서도 실패한다: test/hyper-notices.test.mjs의 rejected sign-in, test/hyper-rooms.test.mjs의 real engine of the chosen tool. 뒤의 것은 가짜 claude가 받을 줄 몰랐던 claude auth status 호출이 기록에 섞여 실패하고, 앞의 것은 원인을 확인하지 못했다. 최종 관문에서도 실패할 수 있다. 추천: 두 검사의 준비 코드를 고치는 태스크를 만든다
 - 261225 decided HYPER-46: 보류되거나 오래된 GUSTA 폴더의 대기 메시지를 어떻게 할까? 선택: 턴을 시작하지 않고 이유와 함께 대화에 남긴다(도구 변경 때와 같은 방식). 대안: 업데이트될 때까지 계속 대기시킨다. 이유: 대기 메시지는 서버 메모리에만 있어 재시작하면 사라진다. 진행 중인 턴에 보내는 메시지는 폴더 검사로 막지 않는다.
 - 261225 parked T346: T346: review findings remain after 2 fix rounds (P2 src/hyper-rooms.mjs:719); decide how to proceed
+- 261225 decided HYPER-46 T347: T347: 방에서 GUSTA를 설치·업데이트할 때의 세부를 정했다. (1) push가 켜져 있어도 폴더의 브랜치와 원격이 다른 커밋에서도 다르면 GUSTA 커밋을 로컬에만 두고 다음 반영 때 함께 올린다(대안: 다른 커밋까지 push, 또는 거절해 방을 계속 멈춤). 이유: GUSTA 파일만 공개한다는 규칙을 지키고, 원격보다 뒤처진 방이 풀리지 않는 일을 막는다. (2) push가 실패하면 로컬 커밋과 파일을 되돌리고 방을 멈춘 채로 둔다(대안: 커밋은 남기고 알림만). (3) 설치만 되고 커밋된 적 없는 GUSTA 파일은 설치된 내용 그대로면 소유자의 변경으로 보지 않고 함께 커밋한다(대안: 커밋하지 않은 변경으로 보고 거절). 이유: 서버가 프로젝트를 추가할 때 커밋 없이 설치하므로 거절하면 다음 서버 업데이트 뒤 방에서 풀 방법이 없다
 
 ## unlanded
 | id | tag | branch | commit | at |
