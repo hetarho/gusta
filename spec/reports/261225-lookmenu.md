@@ -9,6 +9,7 @@ gusta-kind: report
 - task T363: completed · claude[default]/opus@xhigh (deebe8aa328a)
 - task T366: completed · claude[default]/opus@high (3078641c9c26)
 - task T364: completed · claude[default]/opus@xhigh (abb1772f2a08)
+- task T365: completed · claude[default]/opus@xhigh (aea386913e4e)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -326,6 +327,7 @@ gusta-kind: report
 - review T363 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T366
 - review T366 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T364 (unit 3): approved by codex/gpt-6.2-sol@xhigh
+- review T365 (unit 4): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T367
 
 ## next
 - loop stopped: scope-blocked
