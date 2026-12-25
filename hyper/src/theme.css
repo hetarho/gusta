@@ -1021,6 +1021,7 @@
   .status-dock .status-pill { @apply border; border-color: var(--edge-dense); background-color: var(--glass-dense); box-shadow: var(--depth-dense); }
   .status-pill .status-spinner { @apply size-3.5; }
   .status-line { @apply flex min-w-0 items-baseline gap-2; }
+  /* Where the room is short the words are cut. The count and Stop stay whole on every width. */
   .status-label { @apply min-w-0 truncate font-semibold; }
   .plan-count { @apply shrink-0 text-muted; }
   .status-pill > .icon { @apply size-3 shrink-0 text-accent; }
@@ -1028,7 +1029,6 @@
   .status-time, .status-step { @apply shrink-0 text-muted; }
   .status-step { @apply shrink truncate; }
   @media (width < 768px) { .status-time, .status-step { @apply sr-only; } }
-  @media (width < 380px) { .plan-count { @apply sr-only; } }
   .status-open { @apply absolute inset-0; border-radius: inherit; min-height: 0; }
   .status-open::before { content: ""; @apply absolute inset-x-0; inset-block: calc((100% - var(--size-touch)) / 2); }
   /* Stop is there while something works, where that work is told. It has the gold edge of a button, and the words beside it have none. */

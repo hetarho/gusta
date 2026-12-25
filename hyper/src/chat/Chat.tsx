@@ -66,7 +66,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const [toastCoins, setToastCoins] = useState<HTMLElement | null>(null);
   const toastPlaces = useMemo(() => ({ top: toastTop, again: toastAgain, coins: toastCoins }), [toastTop, toastAgain, toastCoins]);
   const follow = useRef(true);
-  // The place that was scrolled to by itself last, and whether the owner went to the end of the answer that is written.
+  // The place that was scrolled to by itself last, and whether the owner stays at the end of this turn's answer: they went there, or saw it
+  // written there.
   const placed = useRef(0);
   const wantsEnd = useRef(false);
   // What the place was chosen for, and whether that is the end. Only new words choose it again: neither the keyboard nor typing does.
@@ -123,7 +124,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     const words = [conversation.messages.at(-1)?.text, conversation.partial];
     const news = words.some((text, at) => text !== shownFor.current[at]);
     shownFor.current = words;
-    if (follow.current) showNewest(list, news);
+    if (follow.current) {
+      showNewest(list, news);
+      // An answer read at its end while it is written is followed there, also once it is longer than the screen and when it is finished.
+      if (conversation.partial && showsEnd.current) wantsEnd.current = true;
+    }
     // What came or went above the reading place moves it by that height.
     else if (before && (before.above !== above
       || (before.first !== first && before.first && conversation.messages.includes(before.first)))) {

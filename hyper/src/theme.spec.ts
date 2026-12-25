@@ -439,6 +439,13 @@ it('cuts the status into the glass of the input box, where its quiet count was m
   expect(bodies('.status-pill')).toContain('background-color: var(--fill-well);');
 });
 
+it('keeps the count of the plan on the narrowest screen and cuts the words of the status instead', () => {
+  expect(bodies('.status-label')).toContain('min-w-0 truncate');
+  expect(bodies('.plan-count')).toContain('shrink-0');
+  // Its one rule is the one above: no width takes it away.
+  expect(rules.match(/\.plan-count\b/g)).toHaveLength(1);
+});
+
 it('ends the list above the input box that the conversation passes behind, and above the status', () => {
   expect(bodies('.chat-stage + .chat-input')).toContain('margin-top: calc(0px - var(--console-height, 0px));');
   expect(bodies('.chat-stage .chat-scroll')).toMatch(/--list-foot: calc\(var\(--console-height, 0px\) \+ [^;]*; padding-top: var\(--list-head\); padding-bottom: var\(--list-foot\);/);

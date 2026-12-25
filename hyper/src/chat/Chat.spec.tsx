@@ -1290,6 +1290,62 @@ it('shows a last answer longer than the screen from its first line, and its end 
   }
 });
 
+it('follows an answer at its end while it is written past the screen, and stays there when it is finished', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'start', text: 'Why?' });
+    const { scroll } = lay(app.host, 900, { from: 500, tall: 400 });
+    const list = () => app.host.querySelector<HTMLElement>('.chat-scroll')!;
+    /** The answer is `tall` now. The list keeps its place. */
+    const grow = (tall: number) => {
+      const top = list().scrollTop;
+      vi.restoreAllMocks();
+      lay(app.host, 500 + tall, { from: 500, tall });
+      list().scrollTop = top;
+    };
+    await app.frame({ type: 'progress', text: 'It begins' });
+    expect(list().scrollTop).toBe(300);
+    for (const tall of [800, 1400]) {
+      grow(tall);
+      await app.frame({ type: 'progress', text: `It goes on to ${tall}` });
+      expect(list().scrollTop).toBe(tall - 100);
+    }
+    // Further up nothing is followed. Back at the end it is again.
+    await scroll(700);
+    grow(1500);
+    await app.frame({ type: 'progress', text: 'It goes on below' });
+    expect(list().scrollTop).toBe(700);
+    await scroll(1400);
+    grow(1600);
+    await app.frame({ type: 'answer', text: 'The whole answer' });
+    expect(list().scrollTop).toBe(1500);
+    // The next answer that comes at once is read from its first line.
+    await app.frame({ type: 'start', text: 'And then?' });
+    await app.frame({ type: 'answer', text: 'Another long answer' });
+    expect(list().scrollTop).toBe(500);
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
+it('shows an answer that is already longer than the screen on entry from its first line while it goes on', async () => {
+  const app = await mount();
+  try {
+    await app.open();
+    await app.frame({ type: 'start', text: 'Why?' });
+    const { list } = lay(app.host, 2000, { from: 500, tall: 1400 });
+    await app.frame({ type: 'progress', text: 'Long already' });
+    expect(list.scrollTop).toBe(500);
+    await app.frame({ type: 'progress', text: 'Long already, and longer' });
+    expect(list.scrollTop).toBe(500);
+  } finally {
+    vi.restoreAllMocks();
+    await app.unmount();
+  }
+});
+
 it('keeps the end of an answer in view when the keyboard opens and while the owner types', async () => {
   const app = await mount();
   try {
