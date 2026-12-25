@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r33 | One always-on server commands every project and administers itself from the owner's phone.
+> r34 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -164,6 +164,7 @@ gusta-first: [1, 2, 5]
     - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns →=HYPER-9. ← a turn that never ends must not hold a version back against the owner's will
     - With no answer open, the move starts at once.
     - A message that waits →=ARCH-13 when the move starts is delivered after it, with its photos, in the order sent.
+    - From the start of the move until its start check is over no turn begins. A message sent meanwhile waits too and is delivered after the ones before it. ← a version that fails the check goes back with another restart
     - After the move every device shows what it showed before: the conversation that was open, the reading place, the text being typed and its photos →=HYPER-47. A project's run continues →=HYPER-9.
   - prod that fails to start after a move returns to its previous state by itself, and the lobby says so.
   - The owner can ask to undo the last move.
@@ -522,6 +523,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r34 261225 HYPER-20✎ A message sent while the server restarts for a move unstated → waits until the start check is over and is delivered behind the ones that waited.
 - r33 261225 HYPER-38✎ The line under the title: status, tool, model → tool, model, status, shortened from its end. The lobby's version moves to the last place too.
 - r32 261225 HYPER-15✎ HYPER-36✎ HYPER-37✎ The site's gallery staging not used, surfaces without gradients or texture → a night gallery: wall tile, light in the lobby and every room, image frames, brass plate, tickets, one gilt rail. Contrast against the surface → against the lightest and darkest spot under the text.
 - r31 261225 HYPER-20✎ A move waited for the lobby's answer for 10 minutes at most and cut a room's turn → waits for every open answer of the lobby and of rooms without a limit, cuts a turn only on the owner's button, and delivers waiting messages after it.
