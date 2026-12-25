@@ -110,12 +110,13 @@ function keep(script, cap, file, input) {
 
 // Runs the command line of a product unit as systemd does: the values in its environment, its output in a file. The
 // administrator's copy of node is this one. `ended` is the exit of the unit's main process, which ends the run.
-async function serve(t, { command, env = {} }) {
+// `more` is the stdio of the unit from descriptor 3 on.
+async function serve(t, { command, env = {}, more = [] }) {
   const { base, calls, units, request } = machine(t)
   await units.start({ ...request('v1'), command })
   const argv = calls[1].slice(calls[1].indexOf('--') + 1).map(word => word === `${COPY}/bin/node` ? process.execPath : word)
   const file = path.join(base, 'unit.log'), output = openSync(file, 'a')
-  const unit = spawn(argv[0], argv.slice(1), { cwd: base, env: { PATH: process.env.PATH, ...env }, stdio: ['ignore', output, output], detached: true })
+  const unit = spawn(argv[0], argv.slice(1), { cwd: base, env: { PATH: process.env.PATH, ...env }, stdio: ['ignore', output, output, ...more], detached: true })
   closeSync(output)
   // As the end of a control group: whatever still runs goes with it.
   const end = signal => { try { process.kill(-unit.pid, signal) } catch {} }
@@ -149,12 +150,22 @@ test('the output of a serve command that ends at once is kept', served, async t 
 test('the saved values reach the product and leave the keeping of its output alone', served, async t => {
   const env = { NODE_OPTIONS: '--input-type=module', BASH_ENV: './absent', UID: '1234', API_KEY: SECRET, PORT: '1' }
   const script = `import process from 'node:process'; const { NODE_OPTIONS, BASH_ENV, UID, API_KEY, PORT } = process.env; console.log(JSON.stringify({ NODE_OPTIONS, BASH_ENV, UID, API_KEY, PORT }))`
-  const { ended, printed } = await serve(t, { command: `'${process.execPath}' -e "$SCRIPT"; ls /proc/self/fd | tr '\\n' ' '; echo end`, env: { ...env, SCRIPT: script } })
+  // Whoever runs the tests may have left descriptors open, which a plain child gets too. One more, far above those of
+  // the start, makes that so in every run.
+  const left = openSync('/dev/null', 'r'), more = [...Array(97).fill('ignore'), left]
+  const plain = spawnSync('ls', ['/proc/self/fd'], { stdio: ['ignore', 'pipe', 'pipe', ...more], encoding: 'utf8' }).stdout.trim().split('\n')
+  const { ended, printed } = await serve(t, { command: `'${process.execPath}' -e "$SCRIPT"; ls /proc/self/fd | tr '\\n' ' '; echo end`, env: { ...env, SCRIPT: script }, more })
+  closeSync(left)
   assert.equal((await ended).code, 0)
   const [values, open] = (await printed('end\n')).split('\n')
   assert.deepEqual(JSON.parse(values), { ...env, PORT: '4710' })
-  // The product holds the keeper's pipe as its output alone: 3 is the listed folder itself.
-  assert.equal(open, '0 1 2 3 end')
+  // The product holds the keeper's pipe as its output alone: the start leaves it no descriptor that a plain child
+  // does not have. It may have fewer, because the start uses 4 itself and closes it.
+  const held = open.split(' ')
+  assert.equal(held.pop(), 'end')
+  assert.ok(plain.includes('100'))
+  assert.deepEqual(['0', '1', '2'].filter(fd => !held.includes(fd)), [])
+  assert.deepEqual(held.filter(fd => !plain.includes(fd)), [])
 })
 
 test('the output file never passes its cap and keeps the newest whole lines', linux, async t => {
