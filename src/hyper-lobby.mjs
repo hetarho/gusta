@@ -8,11 +8,12 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
 import { readSetup } from './chat-setup.mjs'
-import { editorChat } from './editor-chat.mjs'
+import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
+import { keptMessages } from './hyper-waiting.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -72,8 +73,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // session is the context of the conversation.
   const talks = new Map()
   let disposed = false
-  // Messages that wait for their conversation or its engine.
-  let arriving = 0
+  // Messages that wait for their conversation or its engine, as { id } of the conversation, null while it is not known.
+  const arriving = new Set()
+  // What waited when the server stopped, by conversation, until its engine has delivered it.
+  const kept = keptMessages({ env, name: STREAM })
+  const showKept = id => { for (const entry of kept.of(id)) journal.append(STREAM, 'frame', waitingFrame(entry), id) }
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
@@ -120,6 +124,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       lastReady = frame
       talk.failed = false
     }
+    if (frame.type === 'waiting' && frame.text === undefined) kept.gone(talk.id, frame.id)
     // Waiting messages are the owner's, also one that was passed on and came back unread: the next turn is theirs.
     if (frame.type === 'waiting' && frame.delivered) talk.owned = true
     if (frame.type === 'start') {
@@ -278,7 +283,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       // The web client shows option buttons (ARCH-23), passed messages (ARCH-13) and the model of a turn (HYPER-38).
       conversation: talk.id, keepId: true, whole: true, lobby: true, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
     if (disposed) opened.dispose()
-    return talk.engine = opened
+    talk.engine = opened
+    const entries = kept.of(talk.id)
+    if (entries.length && !disposed) work(talk, opened.carry({ entries }))
+    return opened
   }
   // A failed opening is tried again with the next message.
   const ready = talk => talk.opening ??= open(talk).catch(error => {
@@ -286,11 +294,14 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) })
     throw error
   })
-  function forward(talk, frame) {
-    const done = talk.engine.receive(frame).catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
+  const forward = (talk, frame) => work(talk, talk.engine.receive(frame))
+  function work(talk, working) {
+    const done = working.catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
     frames.add(done)
     return done
   }
+  // The clients dropped them with the earlier server.
+  kept.keys().forEach(showKept)
 
   return {
     cutShown: cut.shown,
@@ -300,15 +311,16 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (!CLIENT_FRAMES.includes(frame.type)) refuse(400, 'The lobby does not take this frame.')
       // The root folder is not a project: it has no settings file of its own.
       if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
-      const message = frame.type === 'send' ? 1 : 0
+      const message = frame.type === 'send', way = { id: null }
       let talk
-      arriving += message
+      if (message) arriving.add(way)
       try {
         talk = await target(conversation)
+        way.id = talk.id
         // A closed conversation is a tab again before its engine opens.
         if (message) conversations.used(STREAM, talk.id)
         await ready(talk)
-      } finally { arriving -= message }
+      } finally { arriving.delete(way) }
       if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
       if (['send', 'attach'].includes(frame.type)) talk.attached = frame.type === 'attach'
       // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
@@ -319,7 +331,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // A WaitingMessage. It opens no engine.
     async waiting(conversation, id) {
-      return (await target(conversation)).engine?.waits(id) ?? refuse(404, 'This message does not wait any more.')
+      const talk = await target(conversation), entry = kept.find(talk.id, id)
+      return talk.engine?.waits(id) ?? (entry ? asSent(entry) : refuse(404, 'This message does not wait any more.'))
     },
     // The tool and the model the owner chose for the administrator in a conversation (HYPER-38): a ModelState.
     async model(conversation) {
@@ -336,8 +349,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     },
     // {id} while a turn the owner started is open in this conversation, else null.
     turn: conversation => talks.get(conversation)?.turn ?? null,
-    // Whether a turn runs or a message for one is on its way: a move that restarts the server waits for it (HYPER-20).
-    answering: () => arriving > 0 || [...talks.values()].some(({ working, owned, began }) => working || owned || began),
+    // The conversations where a turn runs or a message for one is on its way: a move that restarts the server waits for
+    // them (HYPER-20).
+    answering: () => [...new Set([...arriving, ...[...talks.values()].filter(({ working, owned, began }) => working || owned || began)].map(({ id }) => id))],
+    // What waited when the server stopped becomes the next turn of its conversation. An engine that fails to open says why.
+    async deliverKept() {
+      await Promise.allSettled(kept.keys().map(id => ready(talkOf(id))))
+    },
     // Work the server hands to the administrator, in the conversation used last. It is not the owner's message.
     // Resolves to whether the lobby took it: false while that conversation answers another message, or the lobby stops.
     // `ended` then hears once whether that turn went through.
@@ -368,6 +386,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       return record
     },
     async dispose() {
+      kept.stop([...talks.values()].map(({ id, engine }) => [id, engine?.park?.() ?? []]))
       disposed = true
       for (const { engine } of talks.values()) engine?.dispose()
       await Promise.all([frames.ended(STOP_MS), cut.saved])

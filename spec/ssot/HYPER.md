@@ -485,7 +485,7 @@ gusta-first: [1, 2, 5]
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
 - upgrade: owner(presses update | asks) → new base on dev → additions migrated one by one → every addition kept as is ⇒ prod | report → owner(keep ⇒ prod | drop)
-- move: move that restarts prod → lobby(answering ⇒ waits until the answer ends or 10 minutes | not answering) → restart → result in the lobby
+- move: move that restarts prod → a conversation of the lobby or a room answers(⇒ waits, shown in the lobby | owner presses move now ⇒ cut) | none answers → restart → waiting messages delivered → result in the lobby
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
 - new conversation: owner(header button of the lobby | a room) → empty tab in front(others go on | an empty one is open ⇒ that one) → first message(new session | in a room its workspace)

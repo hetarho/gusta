@@ -46,6 +46,11 @@ export function readImage({ mediaType, data } = {}) {
 const withLabels = (text, count, before = 0) =>
   [text, Array.from({ length: count }, (_, index) => `[Image ${before + index + 1}]`).join(' ')].filter(Boolean).join('\n')
 
+// A waiting message: { id, text, images: [{ mediaType, bytes }], key }. These show it and give it back to its writer.
+export const waitingFrame = ({ id, text, images, key }) => ({ type: 'waiting', id, text: withLabels(text, images.length),
+  ...(images.length ? { images: images.length } : {}), ...(key === undefined ? {} : { key }) })
+export const asSent = ({ text, images }) => ({ text, photos: images.map(({ mediaType, bytes }) => ({ mediaType, data: bytes.toString('base64') })) })
+
 // Only the user-selected terminal cwd identifies the workspace. VS Code can
 // report a symlink or a Windows drive as /C:/... in a remote window.
 export async function checkChatFolder(requested, cwd) {
@@ -337,8 +342,8 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     const comparable = agentList(current)?.join(',') ?? current
     return comparable === suggestion.value ? undefined : { ...suggestion, current }
   }
-  // Messages that cannot be passed now, in the order sent. They live in this process only (ARCH-13).
-  // An entry keeps the images of its own message. They are never saved.
+  // Messages that cannot be passed now, in the order sent. They live in this process only (ARCH-13): see `park`.
+  // An entry keeps the images of its own message. The saved conversation has their labels only.
   // Frames: `waiting` { id, text, images: how many, key: that of its `send` }, then { id, withdrawn: true } or { id, delivered: true }.
   // `delivered` says that the next turn starts with it, so a message passed to the working turn leaves the list as
   // `withdrawn`.
@@ -361,8 +366,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     // Nothing works when the turn of the waiting ones was refused before: this message asks again.
     return deliver()
   }
-  const announce = ({ id, text, images, key }) => send({ type: 'waiting', id, text: withLabels(text, images.length),
-    ...(images.length ? { images: images.length } : {}), ...(key === undefined ? {} : { key }) })
+  const announce = entry => send(waitingFrame(entry))
   function hold(entry) {
     // Unread messages may come back and wait too.
     if (joined([...unread(), ...waiting, entry]).length > MESSAGE_LIMIT) {
@@ -417,11 +421,11 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     leave(entry)
     passWaiting()
   }
-  // The three below are for the caller, not for a client.
+  // The four below are for the caller, not for a client.
   // A message that waits, as its writer sent it: { text, photos }. undefined when it does not wait.
   function waits(id) {
     const entry = waiting.find(entry => entry.id === id)
-    return entry && { text: entry.text, photos: entry.images.map(({ mediaType, bytes }) => ({ mediaType, data: bytes.toString('base64') })) }
+    return entry && asSent(entry)
   }
   // Gives away what waits, and the images whose message is still to come, without a frame: the caller hands both to
   // another engine of this conversation with `carry`.
@@ -430,6 +434,12 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     waiting = []
     staged = []
     return given
+  }
+  // For a caller about to dispose of a working engine: ends the exchange as the end of the turn would and returns all that
+  // waits then, in the order sent. An engine of the next process takes it with `carry`.
+  function park() {
+    takeBack()
+    return release().entries
   }
   // Takes what another engine released. Without it, what waits here is asked for again.
   async function carry({ entries = [], images = [] } = {}) {
@@ -600,7 +610,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       if (message.type === 'withdraw') return withdraw(message)
       return submit(message)
     },
-    waits, release, carry,
+    waits, release, carry, park,
     dispose() { disposed = true; waiting = []; clearTimeout(timer); unwatch(); active?.abort(); discovery.abort() },
   }
 }

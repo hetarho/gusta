@@ -10,6 +10,7 @@ import { createConversations, routes as conversationRoutes } from '../src/hyper-
 import * as externalModule from '../src/hyper-external.mjs'
 import { pairingCLI } from '../src/hyper-pairing.mjs'
 import { createPreviewServer } from '../src/hyper-preview-server.mjs'
+import * as ownerView from '../src/hyper-owner-view.mjs'
 import { createHyperServer, SERVER } from '../src/hyper-server.mjs'
 import { PROTOCOL } from '../src/hyper-dev.mjs'
 
@@ -483,4 +484,37 @@ test('the external cookie opens nothing on the control listener, and closing end
   await server.close()
   await cut
   await assert.rejects(outside('/'), { code: 'ECONNREFUSED' })
+})
+
+test('a move that waits is told to a paired device, and only its press starts it', async t => {
+  const lobby = { create: () => ({ answering: () => ['l1'] }) }
+  const { env, call, pair } = await start(t, { services: { lobby, owner: ownerView }, deps: { openOwner: async () => ({ dir: '/owner' }) } })
+  const versions = { from: '1.0.0', to: '2.0.0', undo: false }, asks = () => callLocal('/local/owner', { answering: true, move: versions }, { env })
+  const trusted = { headers: await pair() }
+  assert.equal((await call('POST', '/api/move', trusted)).status, 409)
+  assert.deepEqual(await asks(), { answering: true })
+  for (const method of ['GET', 'POST']) {
+    assert.equal((await call(method, '/api/move')).status, 401)
+    assert.equal((await call(method, '/api/move', { headers: { 'x-gusta-local': 'x', 'x-gusta-project': 'x' } })).status, 401)
+  }
+  const conversations = [{ project: null, conversation: { id: 'l1', title: '' } }]
+  assert.deepEqual((await call('GET', '/api/move', trusted)).json(), { state: 'waiting', ...versions, conversations })
+  assert.deepEqual(await asks(), { answering: true })
+  assert.deepEqual((await call('POST', '/api/move', trusted)).json(), { state: 'starting', ...versions, conversations })
+  assert.deepEqual(await asks(), { answering: false })
+})
+
+test('what waited over a restart is delivered once the move is over, and not by a server that stops', async t => {
+  for (const stops of [false, true]) {
+    const steps = []
+    let over
+    const service = name => ({ create: () => ({ answering: () => [], resume: async () => { steps.push(`${name} resumes`) }, deliverKept: async () => { steps.push(`${name} delivers`) } }) })
+    const owner = { create: () => ({ moveOver: () => new Promise(resolve => { over = resolve }) }) }
+    const { server } = await start(t, { services: { rooms: service('rooms'), lobby: service('lobby'), owner } })
+    assert.deepEqual(steps, ['rooms resumes'])
+    if (stops) await server.close()
+    over()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(steps, ['rooms resumes', ...(stops ? [] : ['rooms delivers', 'lobby delivers'])])
+  }
 })

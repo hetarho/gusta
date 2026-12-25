@@ -1299,6 +1299,32 @@ test('what waits with images after a refused delivery goes out with the next mes
   assert.deepEqual((await pictures()).at(-1), [3])
 })
 
+test('an engine that ends while its turn works gives away all that waits, unread messages first, and the next one delivers it', async t => {
+  const { events, open, until, prompts, pictures } = await reportingChat(t)
+  const session = await open('new', PASSING)
+  const turn = session.send('read on')
+  await until(async () => (await prompts()).length === 1)
+  await session.send('seen')
+  await until(() => events.some(event => event.read))
+  await session.send('unseen')
+  await session.photos('look', 1)
+  await session.photos('and here', 2)
+  const [, unseen, look, here] = moved(events).filter(event => event.text), from = events.length
+  const entries = session.park()
+  session.dispose()
+  await turn
+  assert.deepEqual(entries.map(({ id, text, images }) => [id, text, images.map(({ bytes }) => bytes.length)]),
+    [[unseen.id, 'unseen', []], [look.id, 'look', [41]], [here.id, 'and here', [42]]])
+  // The journal of the server tells it before the end of the turn.
+  assert.deepEqual(moved(events.slice(from)), [{ type: 'passed', id: unseen.id, returned: true }, { type: 'waiting', id: unseen.id, text: 'unseen' }])
+  const { conversation } = events.find(event => event.type === 'ready')
+  const next = await open(conversation, PASSING)
+  await next.carry({ entries })
+  assert.equal(events.findLast(event => event.type === 'start').text, 'unseen\n\nlook\n[Image 1]\n\nand here\n[Image 2]')
+  assert.deepEqual([(await prompts()).length, (await pictures()).at(-1)], [2, [1, 2]])
+  assert.deepEqual(next.park(), [])
+})
+
 test('the caller is asked before a turn starts with what waited, and a message sent meanwhile stays behind it', async t => {
   const { events, open, until, prompts, release } = await reportingChat(t)
   const answers = []

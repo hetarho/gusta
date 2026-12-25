@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { openConversation } from '../src/conversations.mjs'
 import { create as accountsView } from '../src/hyper-accounts-view.mjs'
-import { editorChat } from '../src/editor-chat.mjs'
+import { editorChat, waitingFrame } from '../src/editor-chat.mjs'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT, PROJECT_ENV, projectId, serverFile, SERVICES } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
@@ -18,6 +19,7 @@ import { createHyperServer } from '../src/hyper-server.mjs'
 import { projectAccess } from '../src/hyper-users.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
+import { waitingFile } from '../src/hyper-waiting.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
@@ -1532,6 +1534,175 @@ test('stopping the rooms waits until the coordinator of each turn has ended', as
   assert.deepEqual(steps, ['ended', 'stopped'])
 })
 
+// An engine that keeps what comes during a turn, as the real one does. The images of a `send` stand in the frame here.
+function keepingEngine() {
+  const turns = []
+  async function engine({ emit, conversation, mayDeliver }) {
+    let waiting = [], works = false, disposed = false
+    function begin(entries) {
+      works = true
+      turns.push({ conversation, texts: entries.map(({ text }) => text), photos: entries.flatMap(({ images }) => images.map(({ bytes }) => bytes.toString())) })
+      emit({ type: 'start', text: entries.map(({ text }) => text).join('\n\n'), speaker: 'claude' })
+    }
+    async function deliver() {
+      if (works || !waiting.length || !await mayDeliver() || works || disposed) return
+      const given = waiting
+      waiting = []
+      for (const { id } of given) emit({ type: 'waiting', id, delivered: true })
+      begin(given)
+    }
+    function hold(entry) {
+      waiting.push(entry)
+      emit(waitingFrame(entry))
+    }
+    emit({ type: 'ready', conversation })
+    return {
+      async receive(frame) {
+        if (frame.type === 'send') {
+          const entry = { id: randomUUID(), text: frame.text, images: (frame.photos ?? []).map(name => ({ mediaType: 'image/png', bytes: Buffer.from(name) })) }
+          if (!works && !waiting.length) return begin([entry])
+          hold(entry)
+        }
+        if (frame.type === 'withdraw' && waiting.some(({ id }) => id === frame.id)) {
+          waiting = waiting.filter(({ id }) => id !== frame.id)
+          emit({ type: 'waiting', id: frame.id, withdrawn: true })
+        }
+        if (frame.type === 'interrupt') {
+          works = false
+          emit({ type: 'answer', text: 'done' })
+        }
+        await deliver()
+      },
+      waits: () => undefined,
+      carry: ({ entries }) => { entries.forEach(hold); return deliver() },
+      park: () => waiting.splice(0),
+      dispose() { disposed = true },
+    }
+  }
+  return { turns, engine }
+}
+const waits = frames => frames.filter(({ type }) => type === 'waiting')
+
+test('what waits when the server stops is the next turn of its conversation after the restart, with its photos and in the order sent', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, root, context, rooms, restart, last, frames } = setup(t, { engine })
+  const say = (text, conversation, photos) => rooms.receive(id, { type: 'send', text, conversation, ...(photos && { photos }) })
+  await say('one')
+  const a = last(), { id: b } = await startOver(context, rooms, id)
+  await say('two', b)
+  await say('look', a, ['first photo', 'second photo'])
+  await say('and this', a)
+  await say('other', b)
+  await rooms.dispose()
+  const file = waitingFile(context.env, 'rooms')
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600)
+  assert.equal(turns.length, 2)
+
+  const before = frames(a).length, again = await restart()
+  const shown = waits(frames(a).slice(before))
+  assert.deepEqual(shown.map(({ text, images }) => [text, images]), [['look\n[Image 1] [Image 2]', 2], ['and this', undefined]])
+  const { photos } = await again.waiting(id, a, shown[0].id)
+  assert.deepEqual(photos.map(({ data }) => Buffer.from(data, 'base64').toString()), ['first photo', 'second photo'])
+  await again.resume()
+  assert.equal(turns.length, 2, 'nothing starts before the move is over')
+  await again.deliverKept()
+  assert.deepEqual(again.answering().map(({ conversation }) => conversation).sort(), [a, b].sort(), 'on their way')
+  for (let n = 0; turns.length < 4; n++) {
+    assert.ok(n < 100)
+    await settled()
+  }
+  assert.deepEqual(turns.slice(2).sort((x, y) => y.texts.length - x.texts.length), [
+    { conversation: a, texts: ['look', 'and this'], photos: ['first photo', 'second photo'] }, { conversation: b, texts: ['other'], photos: [] }])
+  // Under the ids they had, behind the end of the turn that was cut.
+  assert.deepEqual(waits(frames(a)).filter(({ delivered }) => delivered).map(({ id }) => id), shown.map(({ id }) => id))
+  assert.ok(frames(a).findIndex(({ cut }) => cut) < frames(a).findLastIndex(({ type }) => type === 'start'))
+  assert.equal(existsSync(file), false)
+  await again.dispose()
+  await (await restart()).deliverKept()
+  assert.equal(turns.length, 4, 'once')
+  const written = [...context.journal.since(0), ...(await (await openConversation(root, a, { keepId: true })).read(a)).turns]
+  assert.doesNotMatch(JSON.stringify(written), new RegExp(`first photo|${Buffer.from('first photo').toString('base64')}`))
+})
+
+test('what waited over an upgrade stays with the reason while its room is held, can be taken back and goes out after the update', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, root, context, rooms, restart, last, frames } = setup(t, { engine })
+  for (const text of ['one', 'look', 'not this', 'and this']) await rooms.receive(id, { type: 'send', text })
+  await rooms.dispose()
+  lockKit(root, '0.0.1')
+  const held = await restart()
+  await held.deliverKept()
+  assert.match(frames().at(-1).text, /GUSTA 0\.0\.1 is older than the server's.*\n\n.*stays here/s)
+  const drop = waits(frames()).findLast(({ text }) => text === 'not this').id
+  await held.receive(id, { type: 'withdraw', id: drop })
+  assert.deepEqual(frames().at(-1), { type: 'waiting', id: drop, withdrawn: true })
+  await assert.rejects(held.waiting(id, last(), drop), { statusCode: 404 })
+  assert.equal(turns.length, 1)
+  await held.dispose()
+
+  const again = await restart()
+  await again.deliverKept()
+  assert.equal(turns.length, 1)
+  lockKit(root)
+  await again.kit(id)
+  for (let n = 0; turns.length === 1; n++) {
+    assert.ok(n < 100, JSON.stringify(frames()))
+    await settled()
+  }
+  assert.deepEqual(turns[1], { conversation: last(), texts: ['look', 'and this'], photos: [] })
+  assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
+})
+
+test('a new message goes out behind what waited over the restart, and removing the project drops that', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, context, rooms, restart } = setup(t, { engine })
+  for (const text of ['one', 'later']) await rooms.receive(id, { type: 'send', text })
+  await rooms.dispose()
+  const again = await restart()
+  await again.receive(id, { type: 'send', text: 'new' })
+  await settled()
+  assert.deepEqual(turns.at(-1).texts, ['later', 'new'])
+  await again.receive(id, { type: 'send', text: 'waits' })
+  await again.dispose()
+  const third = await restart()
+  assert.equal(existsSync(waitingFile(context.env, 'rooms')), true)
+  await third.close(id)
+  assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
+})
+
+test('a room answers from the arrival of a message to the end of its turn in each conversation, and not while a run works', async t => {
+  let open
+  const { id, rooms, context, engines, last } = setup(t, { onOpen: () => new Promise(resolve => { open = resolve }) })
+  const answering = () => rooms.answering().map(({ project, conversation }) => { assert.deepEqual(project, { id, name: 'app' }); return conversation })
+  assert.deepEqual(answering(), [])
+  const sent = rooms.receive(id, { type: 'send', text: 'one' })
+  for (let n = 0; !open; n++) {
+    assert.ok(n < 100)
+    await settled()
+  }
+  const a = last()
+  assert.deepEqual(answering(), [a], 'the engine opens')
+  open()
+  await sent
+  const { id: b } = await startOver(context, rooms, id)
+  open = null
+  const handed = rooms.send(id, 'two', b)
+  for (let n = 0; !open; n++) {
+    assert.ok(n < 100)
+    await settled()
+  }
+  assert.deepEqual(answering().sort(), [a, b].sort())
+  open()
+  await handed
+  engines[0].emit({ type: 'answer', text: 'done' })
+  await settled()
+  assert.deepEqual(answering(), [b])
+  engines[1].emit({ type: 'answer', text: 'done' })
+  engines[1].emit({ type: 'run', state: 'working', status: { step: '#1' } })
+  await settled()
+  assert.deepEqual([answering(), rooms.state(id)], [[], 'locked'])
+})
+
 const lists = models => async () => ({ tools: Object.entries(models).map(([tool, names]) => ({ tool, status: 'ok', installed: true, loggedIn: true, models: names.map(model => ({ model })) })) })
 
 test('a room keeps the owner\'s model on the server, for the next turn and over restarts, until the project is removed', async t => {
@@ -1875,6 +2046,29 @@ test('a room lists the tool that only the lobby can use and one the policy drops
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
   assert.deepEqual(await listed(), toolStates({ agy: 'not-in-rooms', codex: 'not-allowed' }))
   await assert.rejects(say('hi'), { statusCode: 409, message: /agents.*codex|codex.*agents/ })
+})
+
+test('what waits on its way to the tool chosen meanwhile holds a move, and a stop then keeps it', async t => {
+  let open
+  const { id, context, rooms, restart, frames, emit, say, choose, last } = twoTools(t, {
+    onReceive: (frame, emit) => emit(frame.type === 'withdraw' ? { type: 'waiting', id: frame.id, withdrawn: true } : { type: 'start', text: frame.text }),
+    onOpen: ({ provider }) => provider === 'codex' && !open ? new Promise(resolve => { open = resolve }) : undefined })
+  await say('one')
+  emit({ type: 'waiting', id: 'w', text: 'later' })
+  await choose('codex')
+  emit({ type: 'answer', text: 'done' })
+  for (let n = 0; !open; n++) {
+    assert.ok(n < 100, JSON.stringify(frames()))
+    await settled()
+  }
+  assert.deepEqual(rooms.answering().map(({ conversation }) => conversation), [last()])
+  const stopped = rooms.dispose()
+  open()
+  await stopped
+  const kept = JSON.parse(readFileSync(waitingFile(context.env, 'rooms'), 'utf8'))
+  assert.deepEqual(kept[`${id}/${last()}`].map(({ text }) => text), ['later'])
+  await (await restart()).deliverKept()
+  assert.deepEqual([frames().at(-1).type, frames().at(-1).text], ['start', 'later'])
 })
 
 test('the real engine of the chosen tool continues from the saved history in a new session', { skip: process.platform === 'win32' }, async t => {

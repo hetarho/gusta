@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { CONTRACT, hyperStateDir, serverFile } from '../src/hyper-contract.mjs'
+import { createJournal } from '../src/hyper-journal.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
 import { checkPromotion, keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
 import { readUpgradeCandidate, upgradeCandidateFile, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
@@ -92,7 +93,7 @@ test('a second move is refused while an earlier start check is running', async t
 
 test('the owner local route exposes readiness and records a return notice', async t => {
   const f = await fixture(t), events = []
-  const service = await createOwnerView({ env: f.deps.env, instance: 'prod', journal: { append: (...event) => events.push(event) }, deps: {
+  const service = await createOwnerView({ env: f.deps.env, instance: 'prod', journal: { append: (...event) => events.push(event), since: () => [] }, deps: {
     openOwner: async () => ({ dir: '/owner', read: async () => ({ theme: {}, screens: [], skipped: [], additions: [] }) }),
     executeOwnerGit: async () => ({ stdout: 'one\n' }),
   } })
@@ -265,7 +266,7 @@ test('keep moves a waiting upgrade to moving and then to its result, and drop to
   assert.deepEqual((await run('drop')).reported, ['idle'])
 })
 
-// Prod's answer to "is the lobby answering?" while `turn.open`. `turn.ends` closes it when the clock gets there.
+// Prod's answer to "does a conversation answer?" while `turn.open`. `turn.ends` closes it when the clock gets there.
 function lobbyTurn(f, turn = { open: true }) {
   const call = f.deps.callLocal, system = f.deps.callSystem
   turn.starts = []
@@ -280,6 +281,12 @@ function lobbyTurn(f, turn = { open: true }) {
     now: f.deps.now, sleep: f.deps.sleep, stop: f.deps.stopDev, setPrevious: f.deps.setPrevious, ...change })
   return turn
 }
+// The same where the real owner view answers.
+function lobbyTurnless(f) {
+  const { callLocal } = f.deps, turn = lobbyTurn(f)
+  f.deps.callLocal = callLocal
+  return turn
+}
 const aside = ['--user', 'start', '--no-block', 'gusta-hyper-promote.service']
 const phase = async f => JSON.parse(await readFile(transactionFile(f.env), 'utf8')).phase
 
@@ -291,7 +298,8 @@ test('a keep and an undo of a version during a lobby turn return before the move
     const held = await ownerCLI('owner', [action], f.deps)
     assert.deepEqual([held.state, held.version], ['held', version])
     assert.ok(f.output().endsWith(`${held.message}\n`))
-    assert.match(held.message, new RegExp(`Prod moves to version ${version} when the lobby's answer ends, after 10 minutes at most`))
+    assert.match(held.message, new RegExp(`Prod moves to version ${version} when the open answers end\\.`))
+    assert.doesNotMatch(held.message, /minute/)
     assert.deepEqual(turn.starts, [aside])
     assert.equal(f.restarts.length, before)
     const result = await turn.watch({ sleep: async ms => { assert.equal(f.restarts.length, before); assert.equal(await phase(f), 'waiting'); await f.deps.sleep(ms) } })
@@ -302,21 +310,124 @@ test('a keep and an undo of a version during a lobby turn return before the move
   }
 })
 
-test('a turn that never ends holds the move until the cap only', async t => {
-  const f = await versionFixture(t), turn = lobbyTurn(f)
+test('a turn holds the move for as long as it works, far past the ten minutes of an earlier version', async t => {
+  const f = await versionFixture(t), ends = 12 * 60 * 60_000, turn = lobbyTurn(f, { open: true, ends })
   await ownerCLI('owner', ['keep'], f.deps)
-  let restartedAt
-  const system = f.deps.callSystem
-  f.deps.callSystem = async (command, args) => { if (args.includes('restart')) restartedAt = f.now(); return system(command, args) }
-  assert.equal((await turn.watch()).state, 'kept')
-  assert.equal(PROMOTE.turnWaitMs, 600_000)
-  assert.equal(restartedAt, PROMOTE.turnWaitMs)
+  const result = await turn.watch({ sleep: async ms => { assert.equal(f.restarts.length, 0); await f.deps.sleep(ms) } })
+  assert.equal(result.state, 'kept')
+  assert.equal(PROMOTE.turnWaitMs, undefined)
+  assert.equal(f.now(), ends)
   assert.equal(f.restarts.length, 1)
 })
 
-test('a prod that does not answer the question, an older one and one where only a room works hold nothing back', async t => {
-  const working = { rooms: { list: () => [{ state: 'working' }] }, lobby: { answering: () => false } }
-  const route = ownerRoutes({ services: working }, {}).find(item => item.path === CONTRACT.localRoutes.owner)
+// Prod itself: the owner view with a lobby and rooms that answer in `open`, behind the local route the move asks.
+async function prod(t, f, open) {
+  const journal = createJournal({ dir: path.join(f.deps.env.XDG_STATE_HOME, 'events') })
+  const titles = { l1: 'Upgrade please', r1: 'Add a login page' }
+  const context = { env: f.env, instance: 'prod', journal, services: {
+    lobby: { answering: () => open.lobby }, rooms: { answering: () => open.rooms.map(conversation => ({ project: { id: 'p1', name: 'shop' }, conversation })) },
+    conversations: { list: async () => ({ conversations: Object.entries(titles).map(([id, title]) => ({ id, title })) }) },
+  }, deps: { openOwner: async () => ({ dir: '/owner' }), sleep: f.deps.sleep } }
+  const service = await createOwnerView(context), call = f.deps.callLocal
+  const route = (path, method) => ownerRoutes(context, service).find(item => item.path === path && item.method === method).handler
+  f.deps.callLocal = async (path, body, options) => path === CONTRACT.localRoutes.owner && body?.answering ? route(path, 'POST')({ body }) : call(path, body, options)
+  return { context, service, moves: () => journal.since(0, ['system']).filter(({ kind }) => kind === 'move').map(({ data }) => data),
+    move: () => route(CONTRACT.routes.move.path, 'GET')({}), now: () => route(CONTRACT.routes.startMove.path, 'POST')({}) }
+}
+const lobbyOf = (id, title) => ({ project: null, conversation: { id, title } })
+const roomOf = (id, title) => ({ project: { id: 'p1', name: 'shop' }, conversation: { id, title } })
+
+test('a move waits until the last answer of the lobby and of every room has ended, and names the ones it waits for', async t => {
+  for (const [action, versions] of [['keep', { from: '1.0.0', to: '2.0.0', undo: false }], ['undo', { from: '2.0.0', to: '1.0.0', undo: true }]]) {
+    const f = await versionFixture(t), open = { lobby: [], rooms: [] }
+    if (action === 'undo') {
+      await ownerCLI('owner', ['keep'], f.deps)
+      f.restarts.length = 0
+    }
+    const { moves, move } = await prod(t, f, open), turn = lobbyTurnless(f)
+    assert.deepEqual(move(), { state: 'idle' })
+    Object.assign(open, { lobby: ['l1'], rooms: ['r1'] })
+    assert.equal((await ownerCLI('owner', [action], f.deps)).state, 'held')
+    let polls = 0
+    const result = await turn.watch({ sleep: async ms => {
+      assert.equal(f.restarts.length, 0)
+      const waits = { state: 'waiting', ...versions }
+      if (++polls === 1) {
+        assert.deepEqual(move(), { ...waits, conversations: [lobbyOf('l1', 'Upgrade please'), roomOf('r1', 'Add a login page')] })
+        open.lobby = []
+      } else if (polls === 2) {
+        assert.deepEqual(move(), { ...waits, conversations: [roomOf('r1', 'Add a login page')] })
+      } else open.rooms = []
+      await f.deps.sleep(ms)
+    } })
+    assert.deepEqual([result.state, result.version, polls, f.restarts.length], ['kept', versions.to, 3, 1])
+    assert.deepEqual(moves().map(({ state, conversations }) => [state, conversations.length]), [['waiting', 2], ['waiting', 1], ['starting', 0]])
+  }
+})
+
+test('the owner starts a waiting move, and the next server says that none waits', async t => {
+  const f = await versionFixture(t), open = { lobby: [], rooms: ['r1'] }
+  const { context, moves, move, now } = await prod(t, f, open), turn = lobbyTurnless(f)
+  assert.throws(now, { statusCode: 409, data: { state: 'idle' } })
+  await ownerCLI('owner', ['keep'], f.deps)
+  let polls = 0
+  const result = await turn.watch({ sleep: async ms => {
+    assert.equal(f.restarts.length, 0)
+    if (++polls === 3) {
+      assert.equal(now().state, 'starting')
+      assert.deepEqual(now(), move(), 'a second press changes nothing')
+    }
+    await f.deps.sleep(ms)
+  } })
+  assert.deepEqual([result.state, polls, open.rooms], ['kept', 3, ['r1']])
+  const waiting = { from: '1.0.0', to: '2.0.0', undo: false, conversations: [roomOf('r1', 'Add a login page')] }
+  assert.deepEqual(moves(), [{ state: 'waiting', ...waiting }, { state: 'starting', ...waiting }])
+  const next = await createOwnerView(context)
+  assert.deepEqual([next.move(), moves().at(-1), moves().length], [{ state: 'idle' }, { state: 'idle' }, 3])
+  await createOwnerView(context)
+  assert.equal(moves().length, 3)
+})
+
+test('a prod that is only slow to answer is asked again, and one that stays silent holds the move no longer than a start check', async t => {
+  t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort())
+  const f = await versionFixture(t), turn = lobbyTurn(f), call = f.deps.callLocal
+  let silent = 0
+  f.deps.callLocal = async (route, body, options) => {
+    if (body?.answering && silent-- > 0) throw new Error('timeout')
+    return call(route, body, options)
+  }
+  await ownerCLI('owner', ['keep'], f.deps)
+  silent = 5
+  Object.assign(turn, { open: true, ends: 10 * PROMOTE.pollMs })
+  assert.equal((await turn.watch()).state, 'kept')
+  assert.equal(f.now(), turn.ends)
+  Object.assign(turn, { open: true, ends: undefined })
+  await ownerCLI('owner', ['undo'], f.deps)
+  silent = Infinity
+  assert.equal((await turn.watch()).state, 'kept')
+  assert.equal(f.now(), 10 * PROMOTE.pollMs + PROMOTE.startCheckMs)
+})
+
+test('what waited over the restart is held until the move is over, and not for good', async t => {
+  const f = await versionFixture(t)
+  let clock = 0
+  const { service, context } = await prod(t, f, { lobby: [], rooms: [] })
+  context.deps.sleep = async ms => { clock += ms; if (clock === 5 * PROMOTE.pollMs) await rm(transactionFile(f.env), { force: true }) }
+  await service.moveOver()
+  assert.equal(clock, 0)
+  await writeFile(transactionFile(f.env), '{}')
+  await service.moveOver()
+  assert.equal(clock, 5 * PROMOTE.pollMs)
+  await writeFile(transactionFile(f.env), '{}')
+  await service.moveOver()
+  assert.equal(clock, 5 * PROMOTE.pollMs + 2 * PROMOTE.startCheckMs)
+})
+
+test('a prod that does not answer the question, an older one and one where only a run works hold nothing back', async t => {
+  const working = { rooms: { answering: () => [], list: () => [{ state: 'locked' }] }, lobby: { answering: () => [] } }
+  const { context, service, moves } = await prod(t, await versionFixture(t), { lobby: [], rooms: [] })
+  Object.assign(context.services, working)
+  const route = ownerRoutes(context, service).find(item => item.path === CONTRACT.localRoutes.owner)
   const answers = [async () => { throw new Error('no answer') }, async () => ({ ok: true }), body => route.handler({ body })]
   for (const answer of answers) {
     const f = await versionFixture(t), call = f.deps.callLocal
@@ -325,10 +436,14 @@ test('a prod that does not answer the question, an older one and one where only 
     assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'kept')
     assert.equal(f.restarts.length, 1)
   }
-  working.lobby.answering = () => true
+  context.services.lobby = { answering: () => ['l1'] }
+  const told = moves().length
   assert.deepEqual(await route.handler({ body: { answering: true } }), { answering: true })
-  // A server without a lobby.
-  assert.deepEqual(await ownerRoutes({ services: {} }, {}).at(-1).handler({ body: { answering: true } }), { answering: false })
+  assert.equal(moves().length, told, 'a command that only asks tells nobody')
+  // A server without a lobby and without rooms.
+  delete context.services.lobby
+  delete context.services.rooms
+  assert.deepEqual(await route.handler({ body: { answering: true } }), { answering: false })
 })
 
 test('a watcher that ended while it waited goes on with the same wait and restarts prod once', async t => {
@@ -339,8 +454,9 @@ test('a watcher that ended while it waited goes on with the same wait and restar
   assert.equal(await phase(f), 'waiting')
   assert.equal(f.restarts.length, 0)
   assert.equal(f.state.prod, 'old')
+  turn.ends = f.now() + 5 * PROMOTE.pollMs
   assert.equal((await turn.watch()).state, 'kept')
-  assert.equal(f.now(), PROMOTE.turnWaitMs)
+  assert.equal(f.now(), turn.ends)
   assert.deepEqual(await turn.watch(), { state: 'idle' })
   assert.equal(f.restarts.length, 1)
 })

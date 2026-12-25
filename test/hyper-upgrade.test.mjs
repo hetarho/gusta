@@ -540,7 +540,7 @@ test('a move is recorded before prod restarts, and the next server tells its res
   assert.deepEqual((await serve(f, { version: '2.0.0' })).events, [])
 })
 
-test('an upgrade started during a lobby turn returns before the move, and the next server tells its result', async t => {
+test('an upgrade started while a conversation answers returns before the move, and the next server tells its result', async t => {
   const outcomes = [[async () => true, '2.0.0', { state: 'done' }],
     [async ({ version }) => version === '1.0.0', '1.0.0', { state: 'failed', reason: 'prod did not start on 2.0.0 and returned to 1.0.0' }]]
   for (const by of ['command', 'button']) for (const [checkPromotion, version, outcome] of outcomes) {
@@ -553,7 +553,7 @@ test('an upgrade started during a lobby turn returns before the move, and the ne
     if (by === 'command') {
       const result = await start({ ...deps, output: line => { text += line } })
       assert.equal(result.moved, false)
-      assert.match(text, /Prod moves to version 2\.0\.0 when the lobby's answer ends/)
+      assert.match(text, /Prod moves to version 2\.0\.0 when the open answers end\./)
       assert.doesNotMatch(text, /The candidate waits/)
       await assert.rejects(start(deps), /An earlier owner move awaits recovery\./)
     } else {
