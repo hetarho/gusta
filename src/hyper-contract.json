@@ -2,6 +2,7 @@
   "streams": ["lobby", "room:<projectId>", "system"],
   "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
+  "kitStates": ["current", "missing", "older", "newer"],
   "noticeKinds": ["done", "question", "stopped", "account-switch", "sign-in", "preview-failed", "rights", "screen-skipped", "owner-returned"],
   "previewKinds": ["branch", "variant", "sketch"],
   "rightsKinds": ["containers", "system-package", "network-port", "other"],

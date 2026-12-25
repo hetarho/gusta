@@ -17,6 +17,7 @@ import * as conversationsModule from '../src/hyper-conversations.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { announceAccountSwitch } from '../src/loop-control.mjs'
+import { lockKit } from './helpers/kit.mjs'
 
 // The real server and route modules. The engine and the list of projects are stand-ins.
 async function serve(t) {
@@ -33,6 +34,7 @@ async function serve(t) {
     for (const folder of ['spec', '.claude/skills/gusta']) mkdirSync(path.join(root, folder), { recursive: true })
     writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n')
     writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
+    lockKit(root)
     return { id: projectId(root), name, root }
   })
   const service = { list: async () => projects, find: async key => projects.find(({ id, name }) => [id, name].includes(key)) }

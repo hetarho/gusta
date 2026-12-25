@@ -24,12 +24,22 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string) => Promise<void>} remove
  *
  * @typedef {'idle' | 'working' | 'question' | 'locked' | 'stopped'} RoomState
+ * @typedef {object} KitState the project's GUSTA beside the server's (HYPER-46). `missing` and `older` hold the room: it
+ *   starts nothing new, and a message is refused with 409 and the reason.
+ * @property {string} state one of CONTRACT.kitStates
+ * @property {string | null} installed the project's version, null when it is missing
+ * @property {string} server the version the server runs
+ *   A room carries it as `kit` in the list and in its `rooms` event, null while it is not known. A `rooms` event follows
+ *   each change. It is read at the server's start, when a client opens a room (it asks for the model then) and before a
+ *   message that opens an engine or comes into a held room.
+ *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
- * @property {() => Promise<{id: string, name: string, state: RoomState, status: string}[]>} list
+ * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null}[]>} list
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
+ * @property {(id: string) => Promise<KitState | null>} kit reads the project's GUSTA again
  * @property {(id: string, text: string, conversation?: string) => Promise<{ok: boolean, state: RoomState, status: string}>} send
- *   a hand-over. Refuses while that conversation works or needs an answer, and answers its state.
+ *   a hand-over. Refuses while that conversation works or needs an answer, and answers its state. A held room throws.
  * @property {(id: string, frame: object, options?: {external?: boolean}) => Promise<{state: RoomState, status: string}>} receive
  *   takes a client frame with its `conversation` and answers the state of that conversation. `external`: a command of an
  *   external session, which marks the conversation and the room (HYPER-33)
@@ -40,7 +50,7 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
  * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
  *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
- * @property {() => Promise<void>} resume opens every conversation with a stored run.
+ * @property {() => Promise<void>} resume reads every project's GUSTA and opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close
  *

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -11,6 +11,7 @@ import { REQUEST } from '../src/hyper-request-cli.mjs'
 import { createConversations } from '../src/hyper-conversations.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
+import { lockKit } from './helpers/kit.mjs'
 
 const { create, RIGHTS, routes } = rightsModule
 
@@ -56,7 +57,7 @@ async function setup(t, fs = memoryFs()) {
   const context = {
     env: { XDG_STATE_HOME: STATE }, root: '/srv', settings: {}, clock: () => time += 1000, journal: memoryJournal(),
     services: { projects: { list: async () => projects, find: async id => projects.find(project => project.id === id) } },
-    deps: { fs, spawn: run, exec: run, git: run, editorChat: run, installSkills: run },
+    deps: { fs, spawn: run, exec: run, git: run, editorChat: run },
   }
   const store = async () => ({ list: async () => ({ conversations: [], next: null }), read: async () => null })
   context.services.conversations = createConversations({ dir: STATE, journal: context.journal, store, fs })
@@ -200,13 +201,22 @@ test('the external mark survives a restart, and an older state file has none', a
 // `restart` keeps the files and the journal, as a new start of the server does.
 async function live(t, { fs = memoryFs(), journal = memoryJournal(), saved = new Set(), runs = new Set() } = {}) {
   fs.promises = { stat: async () => ({}) }
-  const project = { id: 'a', name: 'app-a', root: '/srv/a' }, engines = new Map(), gates = []
+  // The rooms read the installed GUSTA of the project from the disk.
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gusta-rights-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const work = path.join(root, '.work')
+  for (const folder of [root, work]) {
+    mkdirSync(path.join(folder, '.claude/skills/gusta'), { recursive: true })
+    writeFileSync(path.join(folder, '.claude/skills/gusta/SKILL.md'), '')
+  }
+  lockKit(root)
+  const project = { id: 'a', name: 'app-a', root }, engines = new Map(), gates = []
   const context = {
     env: { XDG_STATE_HOME: STATE }, root: '/srv', settings: {}, clock: Date.now, journal, controlUrl: 'http://127.0.0.1:1',
     services: { projects: { list: async () => [project], find: async id => id === 'a' ? project : undefined } },
     deps: {
-      fs, projectAccess: async () => null, installSkills: async () => {},
-      workspaces: { findWorkspace: async () => null, openWorkspace: async (root, id) => ({ folder: `/work/${id}`, problem: null }) },
+      fs, projectAccess: async () => null,
+      workspaces: { findWorkspace: async () => null, openWorkspace: async () => ({ folder: work, problem: null }) },
       openConversation: async () => ({ runs: async id => runs.has(id) ? { tag: 'x', works: [] } : null }),
       editorChat: async ({ conversation, emit }) => {
         await Promise.all(gates)

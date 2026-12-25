@@ -7,12 +7,14 @@ import test from 'node:test'
 import { projectId } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
+import * as kitModule from '../src/hyper-kit.mjs'
 import * as progressModule from '../src/hyper-progress.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import * as workspacesModule from '../src/hyper-workspaces.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
+import { lockKit } from './helpers/kit.mjs'
 
 const SKILL = '.claude/skills/gusta/SKILL.md'
 
@@ -35,6 +37,7 @@ async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
   await write('spec/SETTINGS.md', '# SETTINGS\n\n- orchestrator: claude\n- land: main\n')
   await write('a.txt', 'one\n')
   if (skills) await write(SKILL, '')
+  lockKit(root)
   if (arch) await write('spec/ssot/ARCH.md', arch)
   await git(root, 'init', '-q', '-b', 'main')
   for (const [key, value] of [['user.name', 'T'], ['user.email', 't@example.test']]) await git(root, 'config', key, value)
@@ -42,13 +45,13 @@ async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
     await git(root, 'add', '.')
     await git(root, 'commit', '-qm', 'first')
   }
-  const id = projectId(root), project = { id, name: 'app', root }, engines = [], installed = []
+  const id = projectId(root), project = { id, name: 'app', root }, engines = []
   const journal = createJournal({ dir: path.join(base, 'events') })
   const context = {
     root: base, journal, settings: {}, clock: Date.now, controlUrl: 'http://127.0.0.1:4600', env: { XDG_STATE_HOME: path.join(base, 'state') },
     services: { projects: { list: async () => [project], find: async key => key === id ? project : undefined } },
     deps: {
-      projectAccess: async () => null, installSkills: async options => { installed.push(options.targetRoot) },
+      projectAccess: async () => null,
       editorChat: async options => {
         const engine = { conversation: options.conversation, folder: options.targetRoot, project: options.project, received: [], disposed: false }
         engines.push(engine)
@@ -64,7 +67,7 @@ async function setup(t, { commit = true, skills = true, arch, deps } = {}) {
       }, ...deps,
     },
   }
-  const room = { base, root, id, context, engines, installed, write,
+  const room = { base, root, id, context, engines, write,
     start() {
       room.conversations = context.services.conversations = conversationsModule.create(context)
       room.rooms = roomsModule.create(context)
@@ -185,27 +188,28 @@ test('a conversation with a workspace stays there when it counts as the first of
   assert.equal(await room.send(b), folder)
 })
 
-test('with the two users the project user makes the workspace and installs what is missing there', async t => {
+test('with the two users the project user makes the workspace, and nothing is installed there', async t => {
   const invoked = []
   const users = {
     project: { uid: 4242, home: '/home/project' }, path: async () => '/usr/bin', copy: '/opt/copy',
     admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
     async invoke(module, name, ...args) {
       invoked.push([module, name, ...args])
-      return module === './hyper-workspaces.mjs' ? JSON.parse(JSON.stringify(await workspacesModule[name](...args))) : undefined
+      return JSON.parse(JSON.stringify(await { './hyper-workspaces.mjs': workspacesModule, './hyper-kit.mjs': kitModule }[module][name](...args)))
     },
   }
-  const { root, installed, send, another } = await setup(t, { skills: false, deps: {
+  const { root, send, another, frames } = await setup(t, { skills: false, deps: {
     projectAccess: async () => users, workspaces: { openWorkspace: () => assert.fail('the server makes nothing itself') },
   } })
   await send()
   const b = await another(), folder = await send(b)
   assert.deepEqual(invoked, [
-    ['./installer.mjs', 'installSkills', { targetRoot: root, agents: ['claude'] }],
+    ['./hyper-kit.mjs', 'installedVersion', root], ['./hyper-kit.mjs', 'installedVersion', root],
     ['./hyper-workspaces.mjs', 'openWorkspace', root, b],
-    ['./installer.mjs', 'installSkills', { targetRoot: folder, agents: ['claude'] }],
   ])
-  assert.deepEqual(installed, [])
+  // The project is not held, so the conversation works. It says that its folder has no GUSTA.
+  assert.notEqual(folder, root)
+  assert.match(frames(b).find(({ type }) => type === 'notice').text, /^GUSTA is not installed for claude in the folder of this conversation/)
 })
 
 test('without a commit a message into a further conversation is refused with the reason, and the first one works', async t => {
