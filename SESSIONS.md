@@ -427,6 +427,7 @@ gusta-kind: sessions
 - 261225 suggest HYPER-25: 외부 세션 허용 목록(src/hyper-external-allow.mjs)의 answer 프레임과 저장된 턴에 written이 없어, 외부 세션은 중단된 턴의 남은 글을 보지 못한다. 허용 목록과 src/hyper-contract.mjs의 ConversationTurn 설명에 written을 더하는 태스크를 검토하기
 - 261225 decided T385: T385: 재시작으로 끊긴 턴의 answer 프레임에도 비밀값 검사를 통과한 written을 싣는다(T381의 cut 프레임에는 없음 안내를 대체, T382가 사용). 서버는 이 프레임을 다 쓴 뒤 다음 서비스를 만든다. 대안인 늦게 쓰기는 재시작마다 실패 알림이 나가 제외
 - 261225 decided T382: 화면이 끝난 턴의 종류를 어떻게 아나 → cut 표시는 끊김, 방의 stopped 표시나 서버의 고정 중단 문구는 중단, 그 밖은 실패. 로비는 stopped를 싣지 않고 이 태스크는 서버를 고치지 않아 문구로 가린다 (alt: 다시 읽기 전까지 표시 없이 두기 | 서버에 필드 추가)
+- 261225 suggest HYPER-25: 남은 글 아래의 끝맺음 문구가 답하기 전에 중단·실패해 답이 없습니다라서 글이 있는 턴과 어긋난다. 글이 있을 때의 문구를 더하고, 로비의 끝 프레임에도 방처럼 stopped를 실어 문구 비교를 없애는 태스크를 검토하기
 
 ## unlanded
 | id | tag | branch | commit | at |
