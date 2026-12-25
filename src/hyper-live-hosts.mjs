@@ -78,6 +78,7 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
   const reasons = results => results.filter(({ ok }) => !ok).map(({ reason }) => reason)
   const abortable = outside => ({ ...outside, sleep: ms => delay(ms, undefined, { signal: runs.signal }) })
   const outsideZone = (host, { zone }, t) => t(`${host} is outside the zone ${zone.name} of the connected preview domain.`, `${host}은(는) 연결된 미리보기 도메인의 zone ${zone.name} 밖에 있습니다.`)
+  const notYet = t => t('It was not connected yet. Add it again.', '아직 연결되지 않았습니다. 다시 추가하세요.')
   const noDomain = t => t('No preview domain is connected. Connect it first.', '연결된 미리보기 도메인이 없습니다. 먼저 연결하세요.')
 
   async function refuseTaken(project, host, connection, t) {
@@ -96,11 +97,14 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     const holder = saved().find(name => name.host === host)
     if (holder && holder.project !== project) throw refusal(409, t(`Another project holds ${host}.`, `다른 프로젝트가 ${host}을(를) 쓰고 있습니다.`))
     if (holder?.known?.connected) throw refusal(409, t(`${host} is connected already.`, `${host}은(는) 이미 연결되어 있습니다.`))
-    return Boolean(holder)
+    return holder
   }
 
-  async function runAdd(project, host, connection, kept, t) {
+  // `holder` is the saved name when it is tried again.
+  async function runAdd(project, host, connection, holder, t) {
     const outside = { language: await readUiLanguage() }
+    // The proxy serves a saved name until a failure is known of it.
+    const served = holder && !holder.known
     let addresses
     let stage = 0 // 1 = the record may exist, 2 = the proxy's site too
     await runs.connect({
@@ -124,14 +128,19 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
         if ((await services.projects?.find(project))?.id !== project) return { ok: false, reason: t('The project was removed.', '프로젝트가 제거되었습니다.') }
         save(project, host, { connected: true })
       },
-    }, async () => stage ? reasons([
-      stage === 2 ? await attempt(() => serve(outside), t) : { ok: true },
-      await dropName(connection, host, t, outside),
-      await dropCert(host, t, outside),
-    ]) : [], t)
+    }, async () => {
+      if (!stage && !served) return []
+      // First, because the proxy's sites go by the record.
+      if (served) save(project, host, { reason: notYet(t) })
+      return reasons([
+        stage === 2 || served ? await attempt(() => serve(outside), t) : { ok: true },
+        await dropName(connection, host, t, outside),
+        await dropCert(host, t, outside),
+      ])
+    }, t)
     const reason = runs.failed ? runs.steps.at(-1).reason : undefined
     // A name that was saved before stays, so the owner can try it again.
-    if (reason && kept) save(project, host, { reason })
+    if (reason && holder) save(project, host, { reason })
     ended(project, host, reason)
   }
 
@@ -156,22 +165,43 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
     const outside = { language: await readUiLanguage() }
     const connection = await connectionOf()
     if (!connection) return
-    const connect = async host => {
+    // Runs `step` for all names at once, since each may wait minutes for its certificate. Answers the names that passed.
+    // The others are closed together, because each rewrite restarts the proxy.
+    const pass = async (names, step, passed = () => {}) => {
+      const results = await Promise.all(names.map(async name => {
+        const result = await attempt(() => step(name.host), t)
+        // A start goes on with a name that has no entry.
+        const stopped = !result.ok && runs.signal.aborted
+        if (result.ok) passed(name)
+        else if (stopped) changing.delete(name.host)
+        return { ...name, ...result, stopped }
+      }))
+      await close(results.filter(({ ok, stopped }) => !ok && !stopped))
+      return results.filter(({ ok }) => ok)
+    }
+    // A name that failed must not answer, wherever its DNS record points.
+    const close = async failed => {
+      if (!failed.length) return
+      // First, because the proxy's sites go by the record.
+      for (const { project, host, reason } of failed) save(project, host, { reason })
+      const proxy = await attempt(() => serve(outside), t)
+      await Promise.all(failed.map(async ({ project, host, reason: why }) => {
+        const reason = [why, ...reasons([proxy, await dropName(connection, host, t, outside), await dropCert(host, t, outside)])].join(' ')
+        save(project, host, { reason })
+        ended(project, host, reason)
+      }))
+    }
+    const inside = names.filter(({ host }) => inZone(host, connection.zone.name))
+    for (const { project, host } of inside) changing.set(host, { project, state: 'connecting' })
+    const recorded = await pass(inside, async host => {
       const addresses = await deps.publicAddresses(deps.networkInterfaces())
       if (!addresses.length) return noPublicAddress('hyper-preview-base', t)
-      const record = await deps.putRecord({ token: connection.token, zone: connection.zone, host, addresses }, outside)
-      return record.ok ? deps.waitCertificate({ name: host }, abortable(outside)) : record
-    }
-    // At once: each may wait minutes for its certificate.
-    await Promise.all(names.filter(({ host }) => inZone(host, connection.zone.name)).map(async ({ project, host }) => {
-      changing.set(host, { project, state: 'connecting' })
-      const result = await attempt(() => connect(host), t)
-      // A start goes on with a name that has no entry.
-      if (!result.ok && runs.signal.aborted) return void changing.delete(host)
-      const reason = result.ok ? undefined : [result.reason, ...reasons([await dropName(connection, host, t, outside)])].join(' ')
-      save(project, host, reason ? { reason } : { connected: true })
-      ended(project, host, reason)
-    }))
+      return deps.putRecord({ token: connection.token, zone: connection.zone, host, addresses }, outside)
+    })
+    await pass(recorded, host => deps.waitCertificate({ name: host }, abortable(outside)), ({ project, host }) => {
+      save(project, host, { connected: true })
+      ended(project, host)
+    })
   }
 
   return {
@@ -193,7 +223,7 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
         if (change?.project === project) return { state: change.state }
         if (connection && inZone(host, connection.zone.name) && hostStates[host]?.connected) return { state: 'connected' }
         return { state: 'unconnected', reason: !connection ? noDomain(t) : !inZone(host, connection.zone.name) ? outsideZone(host, connection, t)
-          : hostStates[host]?.reason ?? t('It was not connected yet. Add it again.', '아직 연결되지 않았습니다. 다시 추가하세요.') }
+          : hostStates[host]?.reason ?? notYet(t) }
       }
       const all = new Set([...hosts, ...[...changing].filter(([, change]) => change.project === project).map(([host]) => host)])
       return { zone: connection?.zone.name ?? null, names: [...all].sort().map(host => ({ host, ...stateOf(host) })), failed: failures.get(project) ?? null }
@@ -205,10 +235,10 @@ export function createLiveHosts({ env, settings: started, services, store, tell,
       await runs.begin('connect', async t => {
         if (unavailable) throw refusal(409, unavailable)
         const connection = await connectionOf()
-        const kept = await refuseTaken(project, host, connection, t)
+        const holder = await refuseTaken(project, host, connection, t)
         failures.delete(project)
         changing.set(host, { project, state: 'connecting' })
-        return () => runAdd(project, host, connection, kept, t).finally(() => changing.delete(host))
+        return () => runAdd(project, host, connection, holder, t).finally(() => changing.delete(host))
       })
     },
 

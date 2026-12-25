@@ -37,7 +37,8 @@ async function machine(t, { connected = true, names = {}, answers = {}, hosting 
     if (answer.ok) effect(input)
     return answer
   }
-  const saved = () => store.projects().flatMap(id => store.read(id).hosts)
+  // As src/hyper-sites.mjs: a name that failed is no site.
+  const saved = () => store.projects().flatMap(id => { const { hosts, hostStates = {} } = store.read(id); return hosts.filter(host => !hostStates[host]?.reason) })
   const context = {
     env: {}, clock: Date.now, settings: { 'hyper-hosts': 'control.example.com', 'hyper-external-host': '-' },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
@@ -236,6 +237,23 @@ test('a kept name that is not connected says why and can be tried again', async 
   await ask('addLiveHost', {}, { host: KEPT })
   assert.match((await settled()).names[1].reason, /in the way/)
   assert.deepEqual(hosts(), ['old.example.org', KEPT])
+})
+
+test('a kept name that fails again does not answer, also after the next change of the proxy', async t => {
+  for (const [answers, hostStates] of [[{ putRecord: no('No DNS.') }, {}], [{ waitCertificate: no('No certificate.') }, {}], [{ waitCertificate: no('No certificate.') }, { [KEPT]: { reason: 'Earlier.' } }]]) {
+    const { world, store, ask, settled } = await machine(t, { answers })
+    store.write('app', { ...store.read('app'), hostStates })
+    await ask('addLiveHost', {}, { host: KEPT })
+    assert.equal((await settled()).names[0].state, 'unconnected')
+    assert.deepEqual([world.sites, [...world.records], [...world.certificates]], Array(3).fill(['blog.example.com']))
+    world.answers = {}
+    await ask('addLiveHost', {}, { host: HOST })
+    await settled()
+    assert.deepEqual(world.sites, ['blog.example.com', HOST])
+    await ask('addLiveHost', {}, { host: KEPT })
+    assert.ok((await settled()).names.every(({ state }) => state === 'connected'))
+    assert.ok(world.sites.includes(KEPT))
+  }
 })
 
 test('an external host name that is or lies above a product\'s name is refused', async t => {

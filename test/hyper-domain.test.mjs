@@ -49,7 +49,7 @@ function machine({ base = '-', answers = {} } = {}) {
       refresh: call('refresh', { ok: true, changed: false }),
       waitCertificate: call('waitCertificate'), remove: call('remove'),
       connectedSites: async context => ({
-        ...await connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': '-' }), readHosts: () => world.hosts ?? [] }),
+        ...await connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': '-' }), readHosts: (_env, { all }) => (world.hosts ?? []).filter(host => all || !world.hostStates?.[host]?.reason) }),
         ...(world.external && { external: world.external }),
       }),
       writtenAddresses: async () => world.written ?? null,
@@ -331,11 +331,11 @@ function withHosts({ world, context }, hosts, hostStates = {}) {
   const deps = context.deps.domain
   const names = createLiveHosts({
     env: context.env, settings: context.settings, services: context.services, unavailable: null, tell: (project, data) => world.told.push(data),
-    store: { projects: () => ['app'], read: () => record, write: (_project, next) => { record = next; world.hosts = next.hosts } },
+    store: { projects: () => ['app'], read: () => record, write: (_project, next) => { record = next; Object.assign(world, next) } },
     deps: { settings: async () => ({}), networkInterfaces: deps.networkInterfaces, networkAddresses: deps.networkAddresses, publicAddresses: deps.publicAddresses, connectedSites: deps.connectedSites,
       writtenAddresses: deps.writtenAddresses, configure: deps.configure, waitCertificate: deps.waitCertificate, putRecord: call('putRecord'), removeRecord: call('removeRecord'), dropCertificate: call('dropCertificate') },
   })
-  Object.assign(world, { hosts, told: [] })
+  Object.assign(world, { hosts, hostStates, told: [] })
   context.services.live = { hosts: names }
   const settledNames = async () => {
     for (let n = 0; n < 500; n++) {
@@ -374,6 +374,52 @@ test('a disconnect cleans every product name before the token goes, and a connec
   assert.deepEqual(inputs(world, 'putRecord').map(({ host }) => host), ['shop.example.com', 'www.example.com'])
   assert.deepEqual(inputs(world, 'waitCertificate').map(({ name }) => name), [`check.${BASE}`, 'shop.example.com'])
   assert.deepEqual(world.told.slice(-2).map(({ host }) => host).sort(), ['shop.example.com', 'www.example.com'])
+})
+
+test('a kept name that fails while the domain connects again has no site and no certificate, and the others keep theirs', async () => {
+  const shop = 'shop.example.com', www = 'www.example.com', blog = 'blog.example.com'
+  for (const [answers, configured] of [
+    [{ putRecord: ({ host }) => host === www ? { ok: false, reason: 'In the way.' } : { ok: true } }, 2],
+    [{ waitCertificate: ({ name }) => name === www ? { ok: false, reason: 'No certificate.' } : { ok: true } }, 2],
+    // Names that fail together are closed by one rewrite.
+    [{ putRecord: ({ host }) => host === shop ? { ok: true } : { ok: false, reason: 'In the way.' } }, 2],
+    // Every failure ends in a rewrite, one for each step.
+    [{ putRecord: ({ host }) => host === www ? { ok: false, reason: 'In the way.' } : { ok: true }, waitCertificate: ({ name }) => name === blog ? { ok: false, reason: 'No certificate.' } : { ok: true } }, 3],
+  ]) {
+    // `www` failed before too: it is tried again, so the connect serves it first.
+    const all = machine({ answers }), { world, start } = all
+    const { settledNames, record } = withHosts(all, [blog, shop, www], { [www]: { reason: 'Earlier.' } })
+    const service = start()
+    await service.connect({ base: BASE, token: TOKEN })
+    await settled(service)
+    await new Promise(resolve => setImmediate(resolve))
+    const list = await settledNames()
+    const failed = list.filter(({ state }) => state === 'unconnected').map(({ host }) => host)
+    const open = [blog, shop, www].filter(host => !failed.includes(host))
+    assert.ok(failed.includes(www) && open.includes(shop))
+    const configs = inputs(world, 'configure').map(({ preview, products = [] }) => [preview.base, products.map(({ host }) => host)])
+    assert.equal(configs.length, configured)
+    assert.deepEqual([configs[0], configs.at(-1)], [[BASE, [blog, shop, www]], [BASE, open]])
+    assert.deepEqual(inputs(world, 'removeRecord').map(({ host }) => host).sort(), failed)
+    assert.deepEqual(inputs(world, 'dropCertificate').map(({ name }) => name).sort(), failed)
+    // The certificate goes after the site, else the proxy would issue another.
+    assert.ok(called(world).lastIndexOf('dropCertificate') > called(world).lastIndexOf('configure'))
+    assert.deepEqual(open.map(host => record().hostStates[host]), open.map(() => ({ connected: true })))
+    assert.ok(!record().hostStates[www].reason.includes('Earlier'))
+    await service.dispose()
+  }
+})
+
+test('a site that cannot be closed is told with the name that failed', async () => {
+  let writes = 0
+  const all = machine({ answers: { putRecord: () => ({ ok: false, reason: 'In the way.' }), configure: () => writes++ ? { ok: false, reason: 'No proxy.' } : { ok: true } } })
+  const { settledNames } = withHosts(all, ['shop.example.com'])
+  const service = all.start()
+  await service.connect({ base: BASE, token: TOKEN })
+  await settled(service)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.match((await settledNames())[0].reason, /In the way\. No proxy\./)
+  assert.match(all.world.told.at(-1).reason, /No proxy/)
 })
 
 test('a disconnect goes on past a name it cannot clean and names it in its answer', async () => {

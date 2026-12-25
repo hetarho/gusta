@@ -577,13 +577,15 @@ test('the product names are read from the records of the hosted products', async
   const env = { XDG_STATE_HOME: dir }
   const store = createLiveStore({ env })
   for (const [project, hosts] of [['one', ['shop.example.com']], ['two', []], ['three', ['www.example.com']]]) store.write(project, { ...store.read(project), hosts })
+  store.write('four', { ...store.read('four'), hosts: ['failed.example.com', 'ready.example.com'], hostStates: { 'failed.example.com': { reason: 'No DNS.' }, 'ready.example.com': { connected: true } } })
   const paths = siteFiles(env)
   const files = { [paths.previewToken]: `CF_API_TOKEN=${TOKEN}\n`, [paths.previewSaved]: '{"base":"preview.example.com","zone":{"id":"z1","name":"example.com"}}\n' }
-  const { products } = await connectedSites({ env, settings: { 'hyper-preview-port': '4602' } }, {
+  const names = async connecting => (await connectedSites({ env, settings: { 'hyper-preview-port': '4602' }, connecting }, {
     readSettings: async () => ({ 'hyper-preview-base': 'preview.example.com', 'hyper-external-host': '-' }),
     fs: { readFile: async file => files[file] ?? Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) },
-  })
-  assert.deepEqual(products.map(({ host }) => host).sort(), ['shop.example.com', 'www.example.com'])
+  })).products.map(({ host }) => host).sort()
+  assert.deepEqual(await names(), ['ready.example.com', 'shop.example.com', 'www.example.com'], 'a name that failed to connect is no site')
+  assert.deepEqual(await names('preview.example.com'), ['failed.example.com', 'ready.example.com', 'shop.example.com', 'www.example.com'], 'a connection tries it again')
 })
 
 test('the certificate of one name is deleted from every issuer, and nothing else', async () => {
