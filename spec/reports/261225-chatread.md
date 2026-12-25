@@ -12,6 +12,7 @@ gusta-kind: report
 - task T372: completed · claude[default]/opus@high (3525686ce853)
 - task T376: completed · claude[default]/opus@high (f49dca40fb2f)
 - task T377: completed · claude[default]/opus@high (b53be12d07a1)
+- task T373: completed · claude[default]/opus@xhigh (ebbfc3a5cd73)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -296,6 +297,7 @@ gusta-kind: report
 - 261225 decided T374: 대기 중인 사진을 외부 세션도 읽게 할까? 선택: 신뢰 기기에만 새 조회 경로를 열고 외부 세션에는 닫아 둠. 대안: HYPER-32 허용 목록에 추가. 이유: 외부 세션이 읽는 범위를 넓히는 보안 정책이라 소유자 몫. 그 화면에 사진이 없으면 외부 세션의 철회는 지금처럼 글만 돌려주고 다시 첨부하라고 알림
 - 261225 decided T375: 외부 세션에서 다른 기기가 보낸 사진 대기 메시지를 철회하면? 선택: 철회하지 않고 계속 대기시키며 신뢰 기기에서 철회하라고 알림(T374의 글만 돌려주는 방식을 대체). 대안: HYPER-32 허용 목록에 사진 조회 추가. 이유: 사진을 잃지 않으면서 외부 세션이 읽는 범위를 넓히지 않음. 조회를 열지는 소유자 몫
 - 261225 decided HYPER-47 T372: 대화 읽기 한도와 재시도 간격 → 응답 한도 20초, 재시도 2초에서 두 배씩 최대 30초, 연결이 끊긴 동안은 멈춤. 실패하는 동안 온 이벤트는 다음 성공한 읽기 뒤에 한 번씩 적용한다 (alt: 고정 10초 간격 / 실패 중에도 바로 표시). 이유: 놓친 턴 없이 새 이벤트만 보이거나 보낸 메시지가 옛 답으로 정리되는 것을 막는다
+- 261225 decided T373 HYPER-47: 이벤트 스트림의 시작 자리를 어디서 받을까, 그리고 재생에만 있던 상태를 어떻게 줄까 → 탭 목록 답에 저널 id(at)를 싣고 클라이언트가 그 목록을 가장 먼저 읽는다. 재생에만 있던 것은 각각 읽기로 옮긴다(방의 새 알림 표시·닫은 대화의 표시·진행 중인 GUSTA 설치·도메인 연결 단계). 이를 위해 touches에 외부 허용 목록·도메인·계약·클라이언트 api 파일을 더했다 (alt: 스트림이 짧은 꼬리를 보낸다 | 스트림을 먼저 열고 읽는다). 이유: 자리보다 앞선 이벤트를 하나도 보내지 않고, 읽기와 스트림 사이에 빠지는 것이 없다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -336,6 +338,7 @@ gusta-kind: report
 - review T372 (unit 5): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T376
 - review T376 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → T377
 - review T377 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
+- review T373 (unit 8): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T378
 
 ## next
 - continue remaining work
