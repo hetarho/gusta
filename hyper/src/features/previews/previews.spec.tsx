@@ -40,17 +40,22 @@ it('follows preview events and shows why one stopped or failed', async () => {
   expect(rows()).toEqual([['main', 'Branch · Open']]);
 
   answers[path] = [];
-  await system({ closed: { id: 'main', project: project.id, kind: 'branch', name: 'main', reason: 'limit' } });
+  await system({ closed: { id: 'main', project: project.id, kind: 'branch', name: 'main', reason: 'gone' } });
+  await system({ closed: { id: 'docs', project: project.id, kind: 'branch', name: 'docs', reason: 'closed' } });
   await system({ failed: { project: project.id, name: 'cart-a', reason: 'The server exited.' } });
   await system({ opened: preview('other', 'branch') });
-  expect(rows()).toEqual([['main', 'Branch · Stopped by the preview limit'], ['cart-a', 'Preview failed: The server exited.']]);
+  expect(rows()).toEqual([
+    ['main', 'Branch · Server ended'], ['docs', 'Branch · Closed'], ['cart-a', 'Preview failed: The server exited.'],
+  ]);
   expect(app.host.querySelector('.preview-row a')).toBeNull();
 
   answers[path] = [preview('main', 'branch')];
   await system({ opened: preview('main', 'branch') });
-  expect(rows()).toEqual([['main', 'Branch · Open'], ['cart-a', 'Preview failed: The server exited.']]);
+  expect(rows()).toEqual([
+    ['main', 'Branch · Open'], ['docs', 'Branch · Closed'], ['cart-a', 'Preview failed: The server exited.'],
+  ]);
   await system({ opened: { ...preview('elsewhere', 'branch'), project: 'another' } });
-  expect(rows()).toHaveLength(2);
+  expect(rows()).toHaveLength(3);
 });
 
 it('links only web addresses and says when the list cannot be read', async () => {
