@@ -104,6 +104,31 @@ it('opens the Yammy sheet of the room from its other views and returns the focus
   expect(document.activeElement).toBe(menuButton());
 });
 
+// Turning the room to its chat mounts it anew: a room that shows its chat already must stay as it is.
+it.each([
+  ['with one conversation', () => ({})],
+  ['with tabs', () => ({ answers: conversations() })],
+])('keeps the chat mounted and returns the focus to the button above the input box %s', async (_name, options) => {
+  await open(options());
+  const opener = yammyButton();
+  opener.focus();
+  await press(opener);
+  expect(title()).toBe('Yammy');
+  expect(document.activeElement).toBe(dialog());
+  await press(inDialog('Close'));
+  expect(dialog()).toBeNull();
+  expect(yammyButton()).toBe(opener);
+  expect(document.activeElement).toBe(opener);
+
+  // The menu's row, from the chat, leaves it mounted too.
+  menuButton()!.focus();
+  await openMenu();
+  await press(row('Start Yammy'));
+  await press(inDialog('Close'));
+  expect(yammyButton()).toBe(opener);
+  expect(document.activeElement).toBe(menuButton());
+});
+
 it('starts a new conversation and shows the chat', async () => {
   await open();
   await press(viewTab('Progress'));
