@@ -220,8 +220,9 @@ export function create({ env, settings: started, journal, services, deps: inject
   const listening = async interfaces => listenAddresses({ interfaces, excluded: await deps.networkAddresses() })
   const previewSite = base => ({ base, port: services.previews.port, tokenFile })
   // {external} while an external host name is connected, {products} while the preview domain and a product's name are.
-  const otherSites = async () => {
-    const { external, products } = await deps.connectedSites({ env, settings: started })
+  // `connecting` is the base being connected, which the setting does not name yet.
+  const otherSites = async connecting => {
+    const { external, products } = await deps.connectedSites({ env, settings: started, connecting })
     return { ...(external && { external }), ...(products && { products }) }
   }
   // `written` is what the proxy listened on before a connection that is being undone.
@@ -273,7 +274,7 @@ export function create({ env, settings: started, journal, services, deps: inject
       async proxy() {
         const installed = await deps.ensureProxy(outside)
         if (!installed.ok) return installed
-        const other = await otherSites()
+        const other = await otherSites(base)
         if (other.external) written = await deps.writtenAddresses(outside)
         stage = 2
         const bind = await listening(interfaces)

@@ -6,6 +6,7 @@ import test from 'node:test'
 import { CONTRACT, ownerDir } from '../src/hyper-contract.mjs'
 import { create, domainCLI, publicAddresses, routes } from '../src/hyper-domain.mjs'
 import { create as createPreviews } from '../src/hyper-previews.mjs'
+import { connectedSites } from '../src/hyper-sites.mjs'
 import { machineFile } from '../src/project-registry.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 
@@ -32,6 +33,7 @@ function machine({ base = '-', answers = {} } = {}) {
   }
   const context = {
     env: { XDG_STATE_HOME: '/state', XDG_DATA_HOME: '/data' },
+    settings: { 'hyper-preview-port': '4601' },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }), since: () => world.events },
     services: { previews: { port: 4601, rebase: async next => { await world.answers.rebase?.(next); world.listening = next } } },
     deps: { domain: {
@@ -45,7 +47,10 @@ function machine({ base = '-', answers = {} } = {}) {
       ensureProxy: call('ensureProxy'), configure: call('configure', { ok: true, ownerOnly: 'Open TCP 443.' }),
       refresh: call('refresh', { ok: true, changed: false }),
       waitCertificate: call('waitCertificate'), remove: call('remove'),
-      connectedSites: async () => ({ ...(world.external && { external: world.external }), ...(world.products && { products: world.products }) }),
+      connectedSites: async context => ({
+        ...await connectedSites(context, { fs, readSettings: async () => ({ 'hyper-preview-base': world.base, 'hyper-external-host': '-' }), readHosts: () => world.hosts ?? [] }),
+        ...(world.external && { external: world.external }),
+      }),
       writtenAddresses: async () => world.written ?? null,
     } },
   }
@@ -285,7 +290,7 @@ test('a refresh and a connect keep the product sites, and a disconnect takes the
   const { world, start } = all
   const products = [{ host: 'shop.example.com', port: 4601, tokenFile: TOKEN_FILE }]
   const preview = { base: BASE, port: 4601, tokenFile: TOKEN_FILE }
-  Object.assign(world, { external: EXTERNAL, products })
+  Object.assign(world, { external: EXTERNAL, hosts: ['shop.example.com'] })
   await restarted(all)
   const { bind, ...sites } = sent(world, 'refresh')
   assert.deepEqual(sites, { preview, external: EXTERNAL, products })
@@ -300,6 +305,22 @@ test('a refresh and a connect keep the product sites, and a disconnect takes the
   await service.disconnect()
   const { external, products: left } = sent(world, 'remove')
   assert.deepEqual([external, left], [EXTERNAL, undefined])
+})
+
+test('a domain connected again after a disconnect serves the saved product names of its zone', async () => {
+  const { world, service } = await connected()
+  world.hosts = ['shop.example.com', 'shop.example.org']
+  await service.disconnect()
+  const products = [{ host: 'shop.example.com', port: 4601, tokenFile: TOKEN_FILE }]
+  // Until the last step the setting names no base, or one set by hand.
+  for (const base of ['-', 'old.example.net']) {
+    Object.assign(world, { base })
+    world.calls.length = 0
+    await service.connect({ base: BASE, token: TOKEN, replace: true })
+    assert.deepEqual(await settled(service), { base: BASE, state: 'connected' })
+    assert.deepEqual(sent(world, 'configure'), { preview: { base: BASE, port: 4601, tokenFile: TOKEN_FILE }, products, bind: [] }, base)
+    await service.disconnect()
+  }
 })
 
 test('a failed connection gives the proxy back to the external site with the addresses it had', async () => {

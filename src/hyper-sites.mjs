@@ -31,8 +31,9 @@ function savedHosts(env) {
 
 // `settings` are those the server started with: its listeners hold the ports named there. The host names are
 // read each time, because a connection changes them while the server runs.
+// `connecting` is the preview base of a connection in progress. Its files are written before the setting names it.
 // `products` is there only with a product's name to serve: it goes by the preview's token and reaches its zone alone.
-export async function connectedSites({ env, settings }, { fs = nodeFs, readSettings = globalSettings, readHosts = savedHosts } = {}) {
+export async function connectedSites({ env, settings, connecting }, { fs = nodeFs, readSettings = globalSettings, readHosts = savedHosts } = {}) {
   const read = async file => {
     try { return await fs.readFile(file, 'utf8') } catch (error) { if (error.code === 'ENOENT') return null; throw error }
   }
@@ -40,7 +41,7 @@ export async function connectedSites({ env, settings }, { fs = nodeFs, readSetti
   const [names, previewToken, saved, externalToken, savedExternal] = await Promise.all([
     readSettings(), read(files.previewToken), read(files.previewSaved), read(files.externalToken), read(files.externalSaved),
   ])
-  const base = names['hyper-preview-base'].toLowerCase()
+  const base = connecting ?? names['hyper-preview-base'].toLowerCase()
   const host = names['hyper-external-host'].toLowerCase()
   // A name changed by hand after a connection leaves that connection's files behind.
   const connection = base !== '-' && tokenIn(previewToken, TOKEN_VARIABLE) && saved && JSON.parse(saved)
