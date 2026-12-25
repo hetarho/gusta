@@ -29,7 +29,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 32 | 32 | - | 0 |
-| HYPER | 30 | 30 | - | 0 |
+| HYPER | 31 | 31 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -56,6 +56,8 @@ gusta-registered: true
 | T384 | The web client places each answer under the message it followed | ARCH HYPER | T382 T383 | todo |
 | T389 | An unfinished secret is held back across a read of a passed message | ARCH HYPER | - | todo |
 | T390 | A message sent again while its earlier turn runs is not settled by that turn | HYPER ARCH | - | todo |
+| T391 | A version move waits for every open answer and cuts none by itself | HYPER | - | todo |
+| T392 | The lobby shows a waiting move with a button to move now | HYPER | T391 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

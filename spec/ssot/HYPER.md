@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r30 | One always-on server commands every project and administers itself from the owner's phone.
+> r31 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -148,11 +148,13 @@ gusta-first: [1, 2, 5]
 - HYPER-20 [o] A change to the screens is checked on dev before it reaches prod.
   - The administrator puts the change on dev and gives the owner its link in the lobby →=ARCH-19. The owner looks and answers in the lobby: keep or drop.
   - Keep moves the change to prod. Drop removes it from dev.
-  - A move that restarts the server, to another version or back from one, waits while any conversation of the lobby is answering a message. It starts when no answer is open. ← a turn that asked for the move must end with its answer
-    - The command a turn ran to ask for the move ends before the move and says that prod moves when the answer ends.
-    - The wait lasts 10 minutes at most. Then the move starts, and the turn is cut →=HYPER-9. ← a turn that never ends must not hold a version back
-    - With the lobby not answering, the move starts at once.
-    - A room's turn does not hold a move back. It is cut →=HYPER-9. ← rooms work without a limit →~HYPER-14, and a project's run continues
+  - A move that restarts the server, to another version or back from one, cuts no work. The owner goes on after it as if nothing had changed. ← an update must not be felt in the work
+    - It waits while any conversation of the lobby or of a room is answering a message, and starts when no answer is open.
+    - The command a turn ran to ask for the move ends before the move and says that prod moves when the open answers end.
+    - The wait has no limit and never cuts a turn by itself. While it waits, the lobby shows that a move waits and which conversations it waits for, with a button to move now. Only that button cuts the open turns →=HYPER-9. ← a turn that never ends must not hold a version back against the owner's will
+    - With no answer open, the move starts at once.
+    - A message that waits →=ARCH-13 when the move starts is delivered after it, with its photos, in the order sent.
+    - After the move every device shows what it showed before: the conversation that was open, the reading place, the text being typed and its photos →=HYPER-47. A project's run continues →=HYPER-9.
   - prod that fails to start after a move returns to its previous state by itself, and the lobby says so.
   - The owner can ask to undo the last move.
 - HYPER-21 [o] GUSTA's base and the owner's additions stay apart, and a version upgrade migrates the additions.
@@ -162,7 +164,7 @@ gusta-first: [1, 2, 5]
   - The owner starts an upgrade with the update button or by asking. The button starts the upgrade command without a model call →=HYPER-17.
   - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=HYPER-19.
   - When dev started on the new version and there is no addition, or every addition was kept as is, the upgrade moves to prod without asking, as a keep does →=HYPER-20. With an addition changed or not possible the lobby shows the report, and the owner checks dev and decides →=HYPER-20. Until the move prod keeps the previous version with every addition.
-  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for the lobby's answer →=HYPER-20 the progress says so. While the server restarts the client reconnects by itself →~HYPER-13 and then shows the result.
+  - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for an open answer →=HYPER-20 the progress says so. While the server restarts the client reconnects by itself →~HYPER-13 and then shows the result.
   - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
 - HYPER-22 [o] The hyper orchestrator learns from its conversations with the owner.
   - While it works it saves memory and procedures by itself →=ARCH-20: what the owner told it about themselves and the server, and how a server task was done.
@@ -508,6 +510,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r31 261225 HYPER-20✎ A move waited for the lobby's answer for 10 minutes at most and cut a room's turn → waits for every open answer of the lobby and of rooms without a limit, cuts a turn only on the owner's button, and delivers waiting messages after it.
 - r30 261225 HYPER-25✎ A failed, stopped or cut turn keeps the owner's message and how it ended → also the answer text written until then.
 - r29 261225 HYPER-47✎ An external session's typed text over the reload: unstated → never kept on the device, the reload waits. A server that names no build: unstated → another build.
 - r28 261225 HYPER-15✎ HYPER-27✎ HYPER-43✎ HYPER-47+ Photographs at the top of the lobby and in an empty conversation → none there. A room's new conversation inside the menu sheet → a button in the header. Added: a client of another build reloads itself, the first page is never stored, a conversation opens on its newest turns and a failed read is tried again.
