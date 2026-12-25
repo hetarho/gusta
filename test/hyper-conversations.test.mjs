@@ -69,7 +69,7 @@ const notFound = { statusCode: 404 }
 test('tabs keep their order per place, survive a new start, and each change is announced once', async t => {
   const { start: serve, dir } = await server(t)
   const { service, frame, announced } = serve()
-  assert.deepEqual(await service.list('lobby', { open: true }), { conversations: [], next: null, last: null })
+  assert.deepEqual(await service.list('lobby', { open: true }), { conversations: [], next: null, last: null, at: 0 })
   const first = await service.create('lobby')
   assert.deepEqual([first.title, first.state, first.open, first.result], ['', 'idle', true, null])
   assert.equal((await service.create('lobby')).id, first.id, 'the open empty one is taken again')
@@ -160,7 +160,7 @@ test('a missing or damaged file gives a place without tabs', async t => {
   write('rooms.json', '{"a":')
   write('conversations.json', '[')
   const { service } = serve()
-  for (const place of ['lobby', ROOM]) assert.deepEqual(await service.list(place), { conversations: [], next: null, last: null })
+  for (const place of ['lobby', ROOM]) assert.deepEqual(await service.list(place), { conversations: [], next: null, last: null, at: 0 })
 })
 
 test('the list has every conversation, newest first and by page', async t => {
@@ -248,6 +248,27 @@ test('a page has the saved turns and the frames since the last of them, never a 
   frame('lobby', answer(), id)
   page = await read()
   assert.deepEqual([page.frames, page.standing.filter(({ data }) => data.type === 'waiting').map(({ data }) => data.text)], [[], ['w2']])
+})
+
+test('a list tells the last event it holds, and a page what still holds from before its last turn', async t => {
+  const { start: serve, root } = await server(t)
+  const { id, saved } = await stored(root)
+  const { service, frame } = serve()
+  frame('lobby', { type: 'ready', conversation: id }, id)
+  frame('lobby', start('Go'), id)
+  frame('lobby', { type: 'run', state: 'working', status: { step: 'check' } }, id)
+  frame('lobby', { type: 'questions', questions: { count: 1 } }, id)
+  await delay(3)
+  await say(saved, 'Go')
+  const end = frame('lobby', { ...answer('Stop it?'), approval: { id: 'p' } }, id)
+  const list = await service.list('lobby')
+  assert.ok(list.at >= end)
+  assert.equal(list.conversations[0].result, end)
+  const page = await service.read('lobby', id)
+  assert.deepEqual([types(page.standing), page.frames], [['ready', 'run', 'questions', 'answer'], []])
+  assert.deepEqual(page.standing.at(-1).data.approval, { id: 'p' })
+  const later = frame('lobby', { type: 'notice', text: 'x' }, id)
+  assert.equal((await service.list('lobby', { open: true })).at, later)
 })
 
 test('a turn that ends while its page is read is in the turns or in the frames, not lost', async t => {

@@ -7,7 +7,8 @@ export const conversationId = (count: number) => `00000000-0000-4000-8000-${Stri
 type Saved = { record: ConversationRecord; turns: Turn[]; answer?: FrameEvent; tail: FrameEvent[] };
 type Place = { all: Map<string, Saved>; tabs: string[]; last: string | null };
 
-export function conversationServer(streams: string[], { pageSize = 2 } = {}) {
+/** `older`: a server that does not say where its events can be followed from. */
+export function conversationServer(streams: string[], { pageSize = 2, older = false } = {}) {
   const places = new Map<string, Place>(streams.map((stream) => [stream, { all: new Map(), tabs: [], last: null }]));
   const journal: HyperEvent[] = [];
   /** By `<conversation>/<waiting id>`, the messages that wait in an engine. */
@@ -78,11 +79,12 @@ export function conversationServer(streams: string[], { pageSize = 2 } = {}) {
     const { place, conversation, query } = asked;
     const before = query.get('before');
     if (!conversation) {
-      if (query.get('open') === '1') return { conversations: place.tabs.map((id) => recordOf(place, id)), next: null, last: place.last };
+      const at = older ? {} : { at: journal.length };
+      if (query.get('open') === '1') return { conversations: place.tabs.map((id) => recordOf(place, id)), next: null, last: place.last, ...at };
       const all = [...place.all.keys()].map((id) => recordOf(place, id)).sort((a, b) => b.at.localeCompare(a.at))
         .filter(({ at }) => !before || at < before);
       const conversations = all.slice(0, pageSize);
-      return { conversations, next: all.length > conversations.length ? conversations.at(-1)!.at : null, last: place.last };
+      return { conversations, next: all.length > conversations.length ? conversations.at(-1)!.at : null, last: place.last, ...at };
     }
     const saved = place.all.get(conversation);
     if (!saved) throw missing();
@@ -126,8 +128,20 @@ export function conversationServer(streams: string[], { pageSize = 2 } = {}) {
 
   return {
     add, say, get, post, waits,
-    /** The page's event stream, from the first event on. It replays what came while it was cut. */
-    listen(onEvent: (event: HyperEvent) => void, onState: (state: Connection) => void) {
+    record: (stream: string, id: string) => recordOf(places.get(stream)!, id),
+    /** Changes a record without an event. */
+    change(stream: string, id: string, now: Partial<ConversationRecord>) {
+      Object.assign(places.get(stream)!.all.get(id)!.record, now);
+    },
+    /** One more event, of any kind. */
+    tell(stream: string, kind: string, data: unknown) {
+      const id = append(stream, kind, data);
+      flush();
+      return id;
+    },
+    /** The page's event stream, from the event after `after` on. It replays what came while it was cut. */
+    listen(onEvent: (event: HyperEvent) => void, onState: (state: Connection) => void, after = 0) {
+      sent = after;
       deliver = onEvent;
       connection = onState;
       online = true;

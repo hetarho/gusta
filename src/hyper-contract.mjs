@@ -93,9 +93,10 @@ import { fileURLToPath } from 'node:url'
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
  *
- * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null}} ConversationList
+ * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
  *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`
- *   the tabs in their order. `last` is the conversation used last.
+ *   the tabs in their order. `last` is the conversation used last. `at` is the journal id of this answer: a client that
+ *   enters reads the tabs before all it keeps and follows the events from there, so it is sent no older one (HYPER-47).
  *
  * @typedef {object} ConversationPage `GET …/conversations/:conversation?before=`
  * @property {ConversationRecord} conversation

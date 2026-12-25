@@ -5,7 +5,7 @@ const states = ['none', 'manual', 'connecting', 'connected', 'failed'] as const;
 export type DomainState = typeof states[number];
 /** `base` is '' while none is set. */
 export type Domain = { base: string; state: DomainState };
-/** What the `domain` events have told: the step they reached and what only the owner can do. */
+/** What the steps of a run have told: the one it reached and what only the owner can do. */
 export type DomainProgress = { step: string; state: DomainState | null; reason: string; ownerOnly: string[] };
 export type DomainRequest = { base: string; token: string; replace?: boolean };
 export type DomainActions = {
@@ -38,4 +38,10 @@ export function applyDomainEvent(progress: DomainProgress | null, data: unknown)
     step, state: next, reason: text(reason),
     ownerOnly: [...new Set([...(ended ? [] : progress?.ownerOnly ?? []), ...told])],
   };
+}
+
+/** The progress of the last run, from the answer that has its events. Undefined with a server that leaves them out. */
+export function readDomainProgress(data: unknown): DomainProgress | null | undefined {
+  const { steps } = (data ?? {}) as Record<string, unknown>;
+  return Array.isArray(steps) ? steps.reduce<DomainProgress | null>(applyDomainEvent, null) : undefined;
 }

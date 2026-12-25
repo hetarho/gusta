@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView, pastConversations, shownConversation } from './store';
+import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView, pastConversations, pastNeedsOwner, shownConversation } from './store';
 import { conversationRoom, openTabs } from './places';
 import { conversationId, conversationServer } from '../api/conversations.fake';
-import type { ChatFrame } from '../chat/reduce';
-import { HttpError, READ, type Room, type Transport } from '../api/transport';
+import type { ChatFrame, Conversation } from '../chat/reduce';
+import { HttpError, READ, type HyperEvent, type Room, type Transport } from '../api/transport';
 import { OUTBOX } from './outbox';
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -624,14 +624,21 @@ async function startingAnew() {
 }
 
 // A page on a server with several conversations per place. A request can be held or refused by its path.
-async function conversing({ external, storage, streams = ['lobby', 'room:one'], prepare }: {
-  external?: boolean; storage?: Pick<Storage, 'getItem' | 'setItem'>; streams?: string[];
+async function conversing({ external, storage, streams = ['lobby', 'room:one'], prepare, older, answers = {} }: {
+  external?: boolean | { lobby: boolean }; storage?: Pick<Storage, 'getItem' | 'setItem'>; streams?: string[];
   prepare?: () => Promise<{ image: { mediaType: string; data: string } }>;
+  /** The server says no place to follow the events from. */
+  older?: boolean;
+  /** By path, what a route beside the conversations answers now. */
+  answers?: Record<string, () => unknown>;
 } = {}, fill?: (server: ReturnType<typeof conversationServer>) => void) {
-  const server = conversationServer(streams);
+  const server = conversationServer(streams, { older });
   fill?.(server);
   const posts: { path: string; body: Record<string, unknown> }[] = [];
   const gets: string[] = [];
+  // Every event the page was sent, and the places it opened the stream from.
+  const events: HyperEvent[] = [];
+  const opened: number[] = [];
   const held: { path: string; settle: (error?: Error) => void }[] = [];
   let hold = (_method: string, _path: string) => false;
   // The answer is of the moment the server took the request, however late it arrives.
@@ -646,8 +653,10 @@ async function conversing({ external, storage, streams = ['lobby', 'room:one'], 
     get: ((path: string) => {
       gets.push(path);
       if (path === '/api/session') {
-        return Promise.resolve(external ? { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30 } : { paired: true });
+        return Promise.resolve(external ? { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, ...(external === true ? {} : external) }
+          : { paired: true });
       }
+      if (answers[path]) return answer('GET', path, answers[path]);
       if (path === '/api/rooms') {
         // The room's state is the most urgent of its conversations.
         return Promise.resolve([{ id: 'one', name: 'One', state: 'working', status: 'busy' }]);
@@ -663,12 +672,16 @@ async function conversing({ external, storage, streams = ['lobby', 'room:one'], 
       return answer('POST', path, () => server.post(path, body) ?? {});
     }) as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
-    events: (_streams, _after, onEvent, onState) => { server.listen(onEvent, onState); return () => {}; },
+    events: (_streams, after, onEvent, onState) => {
+      opened.push(after);
+      server.listen((event) => { events.push(event); onEvent(event); }, onState, after);
+      return () => {};
+    },
   }, storage, { prepare, clock: () => Date.now() });
   await store.start();
   const state = store.getState;
   return {
-    server, store, posts, gets, held, state,
+    server, store, posts, gets, events, opened, held, state,
     hold: (test: (method: string, path: string) => boolean) => { hold = test; },
     release: () => { hold = () => false; },
     async open(stream = 'lobby') {
@@ -777,6 +790,185 @@ it('loads the newest page once shown, takes only newer events and reads earlier 
   expect(page.texts()).toEqual(['Q1', 'A1', 'Q2', 'A2', 'Q3', 'A3', 'Q4', 'A4', 'Q5', 'A5', 'Open', 'Done']);
   expect(state().histories[`lobby/${id}`]).toEqual({ page: 'ready', earlier: 'none' });
   expect(shownConversation(state(), 'lobby')!.messages.at(-1)!.choices).toEqual(['Yes', 'No']);
+});
+
+// A page that opens in the middle of a turn of a room, after a long history. The server sends it no event from before.
+const midTurn: ChatFrame[] = [
+  { type: 'ready', waiting: true }, { type: 'start', text: 'Build it', speaker: 'claude' },
+  { type: 'plan', snapshot: { plan: { steps: ['Read', 'Write'], completed: 1 } } },
+  { type: 'progress', text: 'Writing', activity: 'Edit' },
+  { type: 'questions', questions: { count: 1, work: 'W-1' } },
+  { type: 'run', state: 'working', status: { step: 'check', saved: 2 } },
+  { type: 'waiting', id: 'w1', text: 'And the tests' },
+];
+async function openedLate(options: Parameters<typeof conversing>[0] = {}, fill?: (server: ReturnType<typeof conversationServer>, id: string) => void) {
+  let id = '';
+  const page = await conversing(options, (server) => {
+    server.add('lobby', [['Old', 'old']]);
+    id = server.add('room:one', Array.from({ length: 200 }, (_, turn): [string, string] => [`Request ${turn}`, `Answer ${turn}`]));
+    fill?.(server, id);
+  });
+  await page.open();
+  await page.open('room:one');
+  return { ...page, id, conversation: () => shownConversation(page.state(), 'room:one')! };
+}
+
+it('follows the events from the place the tabs were read at, and is sent none before it', async () => {
+  const page = await openedLate();
+  expect(page.opened).toEqual([page.server.tell('system', 'owner', null) - 1]);
+  expect(page.events.map(({ kind }) => kind)).toEqual(['owner']);
+  expect(page.texts('room:one')).toEqual(['Request 198', 'Answer 198', 'Request 199', 'Answer 199']);
+  // The connection is lost: what came meanwhile follows once.
+  page.server.connect('lost');
+  page.server.say('room:one', page.id, { type: 'start', text: 'Next', speaker: 'claude' });
+  page.server.say('room:one', page.id, { type: 'answer', text: 'Done' });
+  page.server.connect('online');
+  await settled();
+  expect(page.texts('room:one').slice(-2)).toEqual(['Next', 'Done']);
+  expect(new Set(page.events.map(({ id }) => id)).size).toBe(page.events.length);
+});
+
+it('misses no event between the first read and the opening of the stream', async () => {
+  let server!: ReturnType<typeof conversationServer>;
+  const page = await conversing({ answers: { '/api/rooms': () => {
+    // Sent while the rooms are read, after the tabs.
+    server.tell('lobby', 'notice', { project: null, summary: 'Between' });
+    return [];
+  } } }, (now) => {
+    server = now;
+    server.add('lobby', [['Old', 'old']]);
+  });
+  expect(page.events).toHaveLength(1);
+  expect(page.state().notices).toMatchObject([{ summary: 'Between' }]);
+});
+
+it('takes every event from a server that tells no place, or whose tabs could not be read', async () => {
+  const older = await openedLate({ older: true });
+  expect(older.opened).toEqual([0]);
+  expect(older.events.length).toBeGreaterThan(400);
+  expect(older.texts('room:one')).toEqual(['Request 198', 'Answer 198', 'Request 199', 'Answer 199']);
+  const failed = await conversing({ answers: { '/api/lobby/conversations?open=1': () => { throw new HttpError(500, null); } } },
+    (server) => { server.add('room:one', [['Old', 'old']]); });
+  expect(failed.opened).toEqual([0]);
+  await failed.open('room:one');
+  expect(failed.texts('room:one')).toEqual(['Old', 'old']);
+});
+
+it('follows an external session without the lobby from the tabs of a room, and reads the rooms after them', async () => {
+  const page = await openedLate({ external: { lobby: false } });
+  expect(page.opened[0]).toBeGreaterThan(400);
+  expect(page.events).toEqual([]);
+  expect(page.gets.slice(0, 4)).toEqual(['/api/session', '/api/rooms', '/api/rooms/one/conversations?open=1', '/api/rooms']);
+});
+
+it.each<[string, (conversation: Conversation) => unknown, unknown]>([
+  ['the turn that works', ({ active, asked }) => [active, asked], [true, 'Build it']],
+  ['the plan', ({ plan }) => plan, { plan: { steps: ['Read', 'Write'], completed: 1 } }],
+  ['the progress', ({ partial, turn }) => [partial, turn?.activity], ['Writing', 'Edit']],
+  ['the questions', ({ questions }) => questions, { count: 1, work: 'W-1' }],
+  ['the run band', ({ run }) => run?.status, { step: 'check', saved: 2 }],
+  ['the waiting messages', ({ waiting, canWait }) => [waiting, canWait], [[{ id: 'w1', text: 'And the tests' }], true]],
+])('has %s of a working turn without an earlier event', async (_kind, read, expected) => {
+  const page = await openedLate({}, (server, id) => midTurn.forEach((frame) => server.say('room:one', id, frame)));
+  expect(page.events).toEqual([]);
+  expect(read(page.conversation())).toEqual(expected);
+});
+
+it('has the proposal of the last answer and its buttons without an earlier event', async () => {
+  const approval = { id: 'p1', action: 'stop', preview: 'Stop the run' };
+  const page = await openedLate({}, (server, id) => {
+    server.say('room:one', id, { type: 'start', text: 'Stop it', speaker: 'claude' });
+    server.say('room:one', id, { type: 'answer', text: 'Stop?', choices: ['Yes'], approval });
+  });
+  expect(page.events).toEqual([]);
+  expect(page.conversation().approval).toEqual(approval);
+  expect(page.conversation().messages.at(-1)!.choices).toEqual(['Yes']);
+});
+
+it('has the open rights requests without an earlier event', async () => {
+  const request = { id: 'r1', project: 'one', kind: 'containers', reason: 'Run it', at: '2026-01-01T00:00:00.000Z', state: 'waiting' };
+  const page = await openedLate({ answers: { '/api/rooms/one/rights': () => ({ requests: [request], always: [] }) } },
+    (server) => server.tell('room:one', 'rights', request));
+  expect(page.events).toEqual([]);
+  expect(page.state().rights.one.requests).toMatchObject([{ id: 'r1', state: 'waiting' }]);
+});
+
+it('has the notices, and the mark of a room with a new one, without an earlier event', async () => {
+  const notices: unknown[] = [];
+  const values: Record<string, string> = {};
+  let failures = 1;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  const page = await conversing({
+    storage: { getItem: (key) => values[key] ?? null, setItem: (key, value) => { values[key] = value; } },
+    answers: { '/api/notices': () => {
+      if (failures--) throw new TypeError('offline');
+      return notices;
+    } },
+  }, (server) => {
+    const data = { project: { id: 'one', name: 'One' }, summary: 'Finished' };
+    notices.push({ id: server.tell('lobby', 'notice', data), stream: 'lobby', kind: 'notice', data });
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.state().notices).toEqual([]);
+  // No event brings them, so a read that failed is tried again.
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(page.events).toEqual([]);
+  expect(page.state()).toMatchObject({ latestNotice: 'Finished', notices: [{ summary: 'Finished' }], unread: { one: true } });
+  page.store.navigate({ stream: 'room:one', id: 'one' });
+  expect(page.state().unread.one).toBe(false);
+});
+
+it('has the previews without an earlier event', async () => {
+  const preview = { id: 'p1', project: 'one', kind: 'branch', name: 'main', url: 'https://p1.example.com' };
+  const page = await openedLate({ answers: { '/api/previews?project=one': () => [preview] } },
+    (server) => server.tell('system', 'previews', { opened: preview }));
+  await page.store.loadPreviews('one');
+  expect(page.events).toEqual([]);
+  expect(page.state().previews.one).toMatchObject([{ id: 'p1', state: 'open' }]);
+});
+
+it('has the state of each tab, and the mark of a closed conversation that needs the owner, without an earlier event', async () => {
+  let closed = '';
+  const page = await openedLate({}, (server, id) => {
+    server.say('room:one', id, { type: 'start', text: 'Build it', speaker: 'claude' });
+    closed = server.add('room:one', [['Ask me', 'What?']], false);
+    server.change('room:one', closed, { state: 'question', status: 'Which one?' });
+    server.change('room:one', server.add('room:one'), { state: 'question' });
+  });
+  expect(page.events).toEqual([]);
+  expect(openTabs(page.state(), 'room:one').map(({ state }) => state)).toEqual(['working', 'question']);
+  expect(pastNeedsOwner(page.state(), 'room:one')).toBe(true);
+  // An event is newer than what is read.
+  page.server.change('room:one', closed, { state: 'idle', status: '' });
+  page.server.tell('room:one', 'conversations', page.server.record('room:one', closed));
+  await settled();
+  expect(page.state().places['room:one']!.records[closed]!.state).toBe('idle');
+});
+
+it('says what an install changed that was already running, without an earlier event', async () => {
+  let change: object = { state: 'running', action: 'update', from: '1.0.0', to: '1.1.0' };
+  // The room itself is not opened.
+  const page = await conversing({ answers: {
+    '/api/rooms': () => [{ id: 'one', name: 'One', state: 'idle', status: '', kit: { state: 'older', installed: '1.0.0', server: '1.1.0' } }],
+    '/api/rooms/one/kit': () => change,
+  } });
+  await settled();
+  expect(page.events).toEqual([]);
+  expect(page.state().kits.one).toMatchObject({ state: 'running' });
+  change = { ...change, state: 'done' };
+  page.server.tell('system', 'kit', { id: 'one', ...change });
+  await settled();
+  expect(page.state().kitResults.one).toMatchObject({ state: 'done', to: '1.1.0' });
+});
+
+it('has the step and the owner’s part of a domain connection without an earlier event', async () => {
+  const steps = [{ action: 'connect', step: 'proxy', state: 'done', ownerOnly: 'Open port 443.' }, { action: 'connect', step: 'certificate', state: 'started' }];
+  const page = await openedLate({ answers: { '/api/domain': () => ({ base: '-', state: 'connecting', steps }) } });
+  page.store.domainActions.load();
+  await settled();
+  expect(page.events).toEqual([]);
+  expect(page.state().domainProgress).toMatchObject({ step: 'certificate', ownerOnly: ['Open port 443.'] });
 });
 
 it('shows the buttons of the last saved answer once', async () => {

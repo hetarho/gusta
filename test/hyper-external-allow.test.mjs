@@ -191,8 +191,8 @@ test('an event of a room out of scope does not exist', () => {
 })
 
 test('a list and a page of a conversation carry named fields only', () => {
-  const list = { conversations: [{ ...record('c'), root: '/secret' }, record('d', { open: false })], next: 'n', last: 'old', extra: 1 }
-  assert.deepEqual(filterAnswer('roomConversations', list, GRANT), { conversations: [record('c'), record('d', { open: false })], next: 'n', last: 'old' })
+  const list = { conversations: [{ ...record('c'), root: '/secret' }, record('d', { open: false })], next: 'n', last: 'old', at: 7, extra: 1 }
+  assert.deepEqual(filterAnswer('roomConversations', list, GRANT), { conversations: [record('c'), record('d', { open: false })], next: 'n', last: 'old', at: 7 })
   const frame = (id, data, more) => ({ id, at: 'T', stream: 'room:a', kind: 'frame', data, ...more })
   const page = open => ({
     conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1,
@@ -207,7 +207,7 @@ test('a list and a page of a conversation carry named fields only', () => {
   })
   for (const open of [true, false]) assert.deepEqual(filterAnswer('roomConversation', page(open), GRANT), shown(open))
   // The lobby gives nothing of a closed one.
-  assert.deepEqual(filterAnswer('lobbyConversations', { ...list, last: 'd' }, READER), { conversations: [record('c')], next: null, last: null })
+  assert.deepEqual(filterAnswer('lobbyConversations', { ...list, last: 'd' }, READER), { conversations: [record('c')], next: null, last: null, at: 7 })
   assert.deepEqual(filterAnswer('lobbyConversation', page(true), READER), shown(true))
   assert.equal(filterAnswer('lobbyConversation', page(false), READER), null)
 })

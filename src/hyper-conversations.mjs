@@ -271,10 +271,11 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
         entry.loaded = true
         return record(place, entry)
       })
-      if (open) return { conversations: all, next: null, last }
+      // No wait since the records were made: they hold every event up to `head`.
+      if (open) return { conversations: all, next: null, last, at: head }
       const rest = all.sort(newestFirst).filter(entry => before === undefined || cursor(entry) < before)
       const page = rest.slice(0, limit)
-      return { conversations: page, next: rest.length > page.length ? cursor(page.at(-1)) : null, last }
+      return { conversations: page, next: rest.length > page.length ? cursor(page.at(-1)) : null, last, at: head }
     },
 
     async read(place, id, { before } = {}) {

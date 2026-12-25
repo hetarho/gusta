@@ -7,7 +7,7 @@ import {
   type Account, type AccountActions, type AccountRef, type Answer,
 } from '../api/accounts';
 import {
-  applyDomainEvent, readDomain, type Domain, type DomainActions, type DomainProgress,
+  applyDomainEvent, readDomain, readDomainProgress, type Domain, type DomainActions, type DomainProgress,
 } from '../api/domain';
 import {
   applyHostStep, readExternal, readExternalCode, readExternalHost, readHostEvent,
@@ -681,11 +681,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     if (event.kind === 'notice' && event.stream === lobbyStream && event.data) {
       addNotices([event]);
-      if (!event.data.project) return;
-      const stream = roomStream(event.data.project.id);
-      results.set(stream, event.id);
-      if (state.view?.stream === stream) markRead(stream);
-      updateUnread();
     }
   }
 
@@ -735,6 +730,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const notices = [...new Map([...incoming, ...state.notices].map((notice) => [key(notice), notice])).values()]
       .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (b.id ?? 0) - (a.id ?? 0));
     set({ notices, unreadNotices: noticeMarks ? notices.filter((notice) => !noticeIsRead(noticeMarks!, notice)) : [], latestNotice: notices[0]?.summary ?? state.latestNotice });
+    // The newest notice of a project is the last result of its room.
+    for (const { id, project } of incoming) {
+      if (project && id) results.set(roomStream(project.id), Math.max(id, results.get(roomStream(project.id)) ?? 0));
+    }
+    if (state.view) markRead(state.view.stream);
+    updateUnread();
   }
 
   async function loadNotices() {
@@ -757,7 +758,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         }
       }
     } catch (error) {
-      if (current === generation && error instanceof HttpError && error.status === 401) unpair();
+      if (current !== generation) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      // No event brings the earlier ones.
+      else if (!(error instanceof HttpError && error.status === 404)) later(() => void loadNotices());
     }
   }
 
@@ -911,17 +915,25 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   async function loadHome(current: number) {
     try {
-      const rooms = roomList(await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path));
+      const readRooms = async () => roomList(await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path));
+      const lobby = !state.external || state.external.lobby;
+      // The tabs come before everything that is kept here, with the place the events are followed from: nothing falls
+      // between them. Without the lobby in reach a room is needed to ask for its tabs, and the rooms are read again.
+      const first = lobby ? lobbyStream : (await readRooms()).map(({ id }) => roomStream(id))[0];
       if (current !== generation) return;
-      const list = await findConversations(rooms);
+      const list = first ? await findConversations(first) : undefined;
+      if (current !== generation) return;
+      const rooms = await readRooms();
       if (current !== generation) return;
       single = list === 'single';
+      // A server that tells no place, or no list now, sends its events from the first one on.
+      if (list && list !== 'single') cursor = list.at ?? cursor;
       forgetConversations();
       set({ phase: 'home', rooms, connection: 'connecting', places: {}, histories: {}, past: {} });
       if (!single) {
         readConversationMarks();
         // An external session without the lobby has no list of it.
-        if (list !== 'single' && list) enter(lobbyStream, list);
+        if (lobby && list && list !== 'single') enter(lobbyStream, list);
       }
       void loadNotices();
       subscribeEvents();
@@ -933,6 +945,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       void loadTheme();
       void loadVersion();
       void loadUpgrade();
+      // An install or update that works now: its room says what changed when it ends.
+      for (const room of rooms) if (heldKit(room)) void loadKit(room.id);
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -1187,15 +1201,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     markShown(stream);
   }
 
-  // The lobby's list says which kind of server this is. Without the lobby in reach a room's list does.
-  // Undefined: it has the routes, and there is no list yet.
-  async function findConversations(rooms: Room[]): Promise<ConversationList | 'single' | undefined> {
-    const lobby = !state.external || state.external.lobby;
-    const place = lobby ? lobbyStream : rooms[0] && roomStream(rooms[0].id);
-    if (!place) return undefined;
+  // The list of a place says which kind of server this is. Undefined: it has the routes, and there is no list yet.
+  async function findConversations(stream: string): Promise<ConversationList | 'single' | undefined> {
     try {
-      const list = readConversationList(await transport.get(openTabsPath(place)));
-      return list ? lobby ? list : undefined : 'single';
+      return readConversationList(await transport.get(openTabsPath(stream))) ?? 'single';
     } catch (error) {
       if (error instanceof HttpError && error.status === 401) throw error;
       return error instanceof HttpError && error.status === 404 ? 'single' : undefined;
@@ -1212,6 +1221,26 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     } } });
     if (list) takeList(stream, list);
     else void loadTabs(stream);
+    void loadClosed(stream);
+  }
+
+  // The button of the past conversations tells of a closed one that needs the owner (HYPER-40), before their list is
+  // opened. The first page of that list has the ones used last. What an event told meanwhile is newer.
+  async function loadClosed(stream: string) {
+    // An external session is shown no closed conversation of the lobby (HYPER-32).
+    if (state.external && stream === lobbyStream) return;
+    const current = generation;
+    const before = state.places[stream]?.records ?? {};
+    try {
+      const list = readConversationList(await transport.get(pastPath(stream)));
+      if (current !== generation) return;
+      changePlace(stream, ({ records }) => ({ records: { ...records, ...Object.fromEntries((list?.conversations ?? [])
+        .filter(({ id, open }) => !open && records[id] === before[id]).map((record) => [record.id, record])) } }));
+    } catch (error) {
+      if (current !== generation) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      else later(() => void loadClosed(stream));
+    }
   }
 
   // After a past conversation was read here, entering the place shows a tab again.
@@ -2548,9 +2577,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const current = generation;
     const request = domainLoad = Symbol();
     try {
-      const domain = readDomain(await transport.get(routes.domain.path));
+      const data = await transport.get(routes.domain.path);
       if (current !== generation || domainLoad !== request) return;
-      set(domain ? { domain, domainError: false } : { domainError: true });
+      const domain = readDomain(data);
+      const progress = readDomainProgress(data);
+      set({
+        ...(domain ? { domain, domainError: false } : { domainError: true }),
+        ...(progress !== undefined ? { domainProgress: progress } : {}),
+      });
     } catch (error) {
       if (current !== generation || domainLoad !== request) return;
       if (error instanceof HttpError && error.status === 401) unpair();
@@ -2559,7 +2593,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function onDomain(data: unknown) {
-    // Kept before the settings are opened too: only the events tell the step and the owner's part.
+    // Kept before the settings are opened too: an older server tells the step and the owner's part in the events only.
     set({ domainProgress: applyDomainEvent(state.domainProgress, data) });
     if (domainLoad) void loadDomain();
   }

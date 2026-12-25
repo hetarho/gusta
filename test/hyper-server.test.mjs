@@ -6,6 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { callLocal } from '../src/hyper-cli.mjs'
 import { CONTRACT, serverFile, SERVICES } from '../src/hyper-contract.mjs'
+import { createConversations, routes as conversationRoutes } from '../src/hyper-conversations.mjs'
 import * as externalModule from '../src/hyper-external.mjs'
 import { pairingCLI } from '../src/hyper-pairing.mjs'
 import { createPreviewServer } from '../src/hyper-preview-server.mjs'
@@ -169,6 +170,33 @@ test('the stream replays after Last-Event-ID and then follows live events in ord
   assert.deepEqual(seen.map(({ event }) => event), journal.since(1))
   assert.deepEqual((await events(some, 3)).map(({ id }) => id), [2, 3, 6])
   assert.equal((await call('GET', '/api/events?after=x', { headers })).status, 400)
+})
+
+test('a stream opened from the place the tabs were read at sends no earlier event and misses no later one', { timeout: 10000 }, async t => {
+  const conversations = {
+    create: ({ journal }) => createConversations({ dir: folder(t), journal, store: async () => ({ list: async () => ({ conversations: [] }) }) }),
+    routes: conversationRoutes,
+  }
+  const { server, open, call, pair } = await start(t, { services: { conversations } })
+  const { journal } = server.context
+  const headers = await pair()
+  const id = '00000000-0000-4000-8000-000000000001', count = 3000
+  for (let turn = 0; turn < count / 2; turn++) {
+    journal.append('lobby', 'frame', { type: 'start', text: 'x' }, id)
+    journal.append('lobby', 'frame', { type: 'progress', text: 'y' }, id)
+  }
+  const { at } = (await call('GET', '/api/lobby/conversations?open=1', { headers })).json()
+  assert.ok(at >= count)
+  // One falls between the read and the opening, and one comes live.
+  const between = journal.append('system', 'owner', {})
+  const stream = await open('GET', `/api/events?after=${at}`, { headers })
+  const live = journal.append('lobby', 'notice', { summary: 'z' })
+  const sent = await events(stream, live - at)
+  assert.deepEqual(sent.map(({ event }) => event), journal.since(at))
+  assert.ok(sent.length < 5 && sent.some(event => event.id === between), 'none of the many')
+  // The client comes back after the last event it had.
+  const again = await open('GET', `/api/events?after=${between}`, { headers })
+  assert.deepEqual((await events(again, live - between)).map(event => event.id), journal.since(between).map(event => event.id))
 })
 
 test('a client that stops reading loses no event', { timeout: 10000 }, async t => {

@@ -106,12 +106,12 @@ function roomProgress(value, readable = new Set()) {
     landing: { ...pick(value.landing, ['count', 'running', 'tag']), holds: value.landing.holds.map(row => pick(row, ['reason', 'tag', 'detail'])) },
   }
 }
-const conversationList = ({ conversations, next, last }) => ({
-  conversations: conversations.map(conversation), next, last,
+const conversationList = ({ conversations, next, last, at }) => ({
+  conversations: conversations.map(conversation), next, last, at,
 })
-function openOnly({ conversations, last }) {
+function openOnly({ conversations, last, at }) {
   const open = conversations.filter(entry => entry.open)
-  return { conversations: open, next: null, last: open.some(({ id }) => id === last) ? last : null }
+  return { conversations: open, next: null, last: open.some(({ id }) => id === last) ? last : null, at }
 }
 // A saved turn names its tool, which is left out as in the frames.
 const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended'])

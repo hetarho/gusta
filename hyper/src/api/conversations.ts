@@ -16,7 +16,11 @@ export type ConversationRecord = {
   /** The event id of its last ended turn or run. */
   result: number | null;
 };
-export type ConversationList = { conversations: ConversationRecord[]; next: string | null; last: string | null };
+export type ConversationList = {
+  conversations: ConversationRecord[]; next: string | null; last: string | null;
+  /** The event id of this answer. null with a server that does not tell it. */
+  at: number | null;
+};
 export type Turn = { id: string; request: string; provider?: string; answer?: string; ended?: Message['ended'] };
 export type FrameEvent = { id: number; at?: string; data: ChatFrame };
 export type ConversationPage = {
@@ -88,11 +92,11 @@ export function readWaitingMessage(data: unknown): { text: string; photos: Attac
 }
 
 export function readConversationList(data: unknown): ConversationList | undefined {
-  const { conversations, next, last } = fields(data);
+  const { conversations, next, last, at } = fields(data);
   if (!Array.isArray(conversations)) return undefined;
   return {
     conversations: conversations.flatMap((entry) => readConversationRecord(entry) ?? []),
-    next: cursorOf(next), last: cursorOf(last),
+    next: cursorOf(next), last: cursorOf(last), at: eventId(at),
   };
 }
 

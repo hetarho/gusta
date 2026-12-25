@@ -363,6 +363,13 @@ export function create({ env, settings: started, journal, services, deps: inject
 
     async progress() { return { ...await status(), steps: runs.steps } },
 
+    // For a page that opens now and is sent no earlier event. The steps of an earlier server are in the journal only.
+    async read() {
+      const steps = runs.steps.length ? runs.steps
+        : journal.since(0, ['system']).filter(({ kind }) => kind === 'domain').map(({ data }) => data)
+      return { ...await status(), steps }
+    },
+
     dispose: () => runs.dispose(),
   }
   // Once per start, on the chain the other runs use: they wait for it and so does dispose.
@@ -375,7 +382,7 @@ export function routes(_context, service) {
   const { domain, connectDomain, disconnectDomain } = CONTRACT.routes
   const local = { path: CONTRACT.localRoutes.domain, local: true }
   return [
-    { ...domain, handler: () => service.status() },
+    { ...domain, handler: () => service.read() },
     { ...connectDomain, handler: ({ body }) => service.connect(body) },
     { ...disconnectDomain, handler: () => service.disconnect() },
     { ...local, method: 'GET', handler: () => service.progress() },

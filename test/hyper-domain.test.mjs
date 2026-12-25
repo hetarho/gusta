@@ -32,7 +32,7 @@ function machine({ base = '-', answers = {} } = {}) {
   }
   const context = {
     env: { XDG_STATE_HOME: '/state', XDG_DATA_HOME: '/data' },
-    journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
+    journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }), since: () => world.events },
     services: { previews: { port: 4601, rebase: async next => { await world.answers.rebase?.(next); world.listening = next } } },
     deps: { domain: {
       fs,
@@ -210,10 +210,14 @@ test('what could not be undone is named, and a new connect is still possible', a
 })
 
 test('the token is written to its private file only and is in no event or answer', async () => {
-  const { world, context, service } = await connected()
+  const { world, context, start, service } = await connected()
   const table = routes(context, service)
   const ask = (method, route, body) => table.find(entry => entry.method === method && entry.path === route).handler({ body })
-  assert.deepEqual(await ask('GET', '/api/domain'), { base: BASE, state: 'connected' })
+  const { steps, ...answer } = await ask('GET', '/api/domain')
+  assert.deepEqual(answer, { base: BASE, state: 'connected' })
+  // A page that opens after the run, or after a restart, reads what the events told.
+  assert.deepEqual(steps, world.events.map(({ data }) => data))
+  assert.deepEqual((await routes(context, start())[0].handler({})).steps, steps)
   const answers = [await ask('GET', CONTRACT.localRoutes.domain), await service.status(), await ask('DELETE', '/api/domain')]
   answers.push(await ask('POST', '/api/domain', { base: BASE, token: TOKEN }), await settled(service), await ask('POST', CONTRACT.localRoutes.domain, { disconnect: true }))
   const holding = world.writes.filter(({ text }) => text.includes(TOKEN))
