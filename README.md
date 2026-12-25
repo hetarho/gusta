@@ -108,6 +108,7 @@ Press **Ctrl+O** to open a project and choose a tool you’re signed in to. Use 
 `gusta hyper` is one always-on server on your own machine. It holds your project clones and signed-in AI tools. On your phone, a lobby hands each request to the right project, and every project has a room where you answer questions, approve and stop. It assigns work and never edits a project itself.
 
 - **Three planes.** The control plane (web client, rooms, reports) accepts only paired devices and listens on loopback by default; your private network carries it to the phone. The preview plane is a separate listener that serves previews only. The external plane stays off until you connect a host name of your own, then gives a temporary, limited session from outside that network.
+- **Room controls.** Choose a theme in lobby Settings; each room menu holds project settings, the inbox and conversation actions. A room asks you to install or update its GUSTA when needed.
 - **Pairing.** `gusta hyper pair` prints a one-time code, valid for 10 minutes, for a new device. `gusta hyper devices` lists and revokes devices.
 - **Previews.** Ask in a room to open a branch on its own address. With a public preview base, **anyone who has the address can open it**.
 - **Accounts.** `gusta agents accounts add claude work` adds a second Claude Code or Codex sign-in. Work moves to the next account or tool when one reaches its limit.
