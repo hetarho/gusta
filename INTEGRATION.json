@@ -886,11 +886,11 @@
       "branch": "gusta-session-start-glasslk-8e2bfc37",
       "head": "4448e6aaf35a252fcd4ad13d3f6d277f2076676c",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-25T22:37:23.413Z",
+      "status": "paused",
+      "at": "2026-12-25T22:37:25.027Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended",
+      "reason": "merged",
       "landed": "b8539da30b27b5ebc780e0f3f4d7260140f61c92"
     },
     "e81454c8777c71b8ff61783a": {
