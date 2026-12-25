@@ -8,9 +8,12 @@ import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { CONTRACT, notHosting } from './hyper-contract.mjs'
+import { createLiveRequests } from './hyper-live-requests.mjs'
 import { createLiveStore, LIVE } from './hyper-live-store.mjs'
 import { createLiveUnits, unitName, unitPrefix } from './hyper-live-units.mjs'
 import { freePort } from './hyper-preview-cli.mjs'
+import { PRODUCT_LABEL } from './hyper-preview-server.mjs'
+import { labelFor, slug } from './hyper-previews.mjs'
 import { HYPER_USERS, projectAccess } from './hyper-users.mjs'
 import { atomicJSON, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
@@ -21,13 +24,16 @@ import { inspectWorkspace } from './workspace.mjs'
 // `pollMs`: the pause between two requests to a version that has not answered. `probeMs`: the time one request gets.
 const WAIT = { pollMs: 500, probeMs: 2000 }
 // `freshMs`: how long the answer of a remote about its release branch counts for the state. `stateMs`: how long the
-// state waits for one. `publishMs`: how long a publishing does.
-const ASK = { freshMs: 15_000, stateMs: 10_000, publishMs: 300_000 }
+// state waits for one. `requestMs`: how long a request of a session does, less than its command waits. `publishMs`: how
+// long a publishing does.
+const ASK = { freshMs: 15_000, stateMs: 10_000, requestMs: 15_000, publishMs: 300_000 }
 // How often the server asks whether a published version was left stopped, which nothing else tells it.
 const WATCH_MS = 30_000
 // The newest lines of a version's output that one read answers.
 const OUTPUT_LINES = 200
 const PUBLISHING = 'being published'
+// What stands before the project in a product's label, as a preview's name does.
+const PRODUCT_NAME = PRODUCT_LABEL.replace(/-+$/, '')
 // What a `live` event calls the end of a change, done or failed. Removing a project tells nothing.
 const ENDS = { [PUBLISHING]: ['published', 'failed'], 'being stopped': ['stopped', 'stop-failed'], 'being started': ['started', 'start-failed'] }
 const HASH = /^[0-9a-f]{7,64}$/
@@ -92,12 +98,15 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   const now = () => new Date(clock()).toISOString()
   // A reason is told even when the values that would be masked in it cannot be read.
   const masked = (project, text) => { try { return store.mask(project, text) } catch { return 'The saved values of the product could not be read.' } }
-  // project → {what, step, commit}: one change of a product at a time.
+  // project → {what, step, commit, overtakes}: one change of a product at a time. `overtakes` is the id of the request that
+  // waited when a publishing began. The one a press on a card publishes does not wait any more by then.
   const busy = new Map()
   // ref of a project → {at, answered}: the last fetch of its release branch, and whether the remote answered it.
   const fetches = new Map()
   // Projects whose published version was told to keep ending.
   const ending = new Set()
+  // Why the port of a product could not be checked, as told last.
+  let unchecked
 
   // A journal that cannot be written does not end a change of a product.
   function tell(project, change, data = {}) {
@@ -105,6 +114,11 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   }
   function stepTo(project, progress, step) {
     progress.step = step
+    // Past the first step the publishing is not refused any more.
+    if (step !== 'prepare' && progress.overtakes) {
+      try { requests.overtake(project, progress.overtakes) } catch (error) { warn('A waiting publish request was not ended', error) }
+      progress.overtakes = null
+    }
     tell(project, 'publishing', { step, commit: progress.commit })
   }
 
@@ -114,11 +128,12 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   const readBuild = (project, name) => readJSON(buildFile(project, name)).catch(() => null)
   const dropBuild = (project, name) => rm(buildFile(project, name), { force: true })
 
-  async function rootOf(project) {
-    const found = await services.projects?.find(project)
-    if (found?.id !== project) throw refuse('The server has no project of that id.')
-    return found.root
+  async function projectOf(id) {
+    const found = await services.projects?.find(id)
+    if (found?.id !== id) throw refuse('The server has no project of that id.')
+    return found
   }
+  const rootOf = async project => (await projectOf(project)).root
 
   // Whether the remote answered a fetch of `branch` into `ref` made `freshMs` ago at most. One fetch of a ref runs at a
   // time, because two would lock each other out.
@@ -146,15 +161,21 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     return { branch, tip }
   }
 
+  // Why no change of the product can begin now, or null.
+  const busyReason = project => busy.has(project) ? `The product is ${busy.get(project).what} now. Try again when that has ended.` : null
+
   // Runs one change of a product. A second one of the same project is refused until the first has ended.
   async function alone(project, what, work) {
     if (!hosting) return { ok: false, refused: true, reason: NO_USERS }
-    const running = busy.get(project)
-    if (running) return { ok: false, refused: true, reason: `The product is ${running.what} now. Try again when that has ended.` }
-    const progress = { what, step: 'prepare', commit: null }
+    const running = busyReason(project)
+    if (running) return { ok: false, refused: true, reason: running }
+    const progress = { what, step: 'prepare', commit: null, overtakes: null }
     busy.set(project, progress)
     ending.delete(project)
-    if (what === PUBLISHING) stepTo(project, progress, 'prepare')
+    if (what === PUBLISHING) {
+      try { progress.overtakes = requests.waiting(project) } catch (error) { warn('The publish requests could not be read', error) }
+      stepTo(project, progress, 'prepare')
+    }
     const answer = await work(progress)
       .catch(error => ({ ok: false, ...(error.refused ? { refused: true } : {}), reason: masked(project, error.message) }))
     // Before the event: a client reads the state when it gets one.
@@ -163,6 +184,11 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     if (refused ? what === PUBLISHING : done) tell(project, refused ? 'refused' : ok ? done : failed, told)
     return answer
   }
+
+  // Every record that can be read. A damaged one must not close the products of other projects.
+  const records = () => store.projects().flatMap(project => { try { return [{ project, record: store.read(project) }] } catch { return [] } })
+  // Before the first publishing gave it one: the label the project's name asks for.
+  const labelOf = (record, { id, name }) => record.label ?? labelFor(PRODUCT_NAME, slug(name) || id, new Set())
 
   const publishedOf = record => record.versions.find(version => version.id === record.published) ?? null
   // With the version's own command: the project's newest one need not fit an earlier commit.
@@ -175,9 +201,12 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     if (!started.ok) return started.reason
     const unit = unitName(project, version.id)
     for (const until = clock() + LIVE.answerMs; ;) {
-      if (await deps.probe(version.port)) return null
+      const answers = await deps.probe(version.port)
+      const port = answers ? await units.holds(unit, version.port) : null
+      if (port?.held) return null
       const state = await units.running(unit)
       if (state.ok && state.keepsEnding) return 'The product kept ending when it was started.'
+      if (clock() >= until && port) return port.reason ?? 'What answers on the port of the product is not its own process.'
       if (clock() >= until) return `The product did not answer on its port within ${LIVE.answerMs / 1000} seconds.`
       await deps.sleep(WAIT.pollMs)
     }
@@ -196,8 +225,10 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   // The record names `version` first, and only then does the unit of the one before it stop: a restart between the
   // two is repaired by `restore`. One write changes all of the record, so no restart finds a version with the commands
   // or the stopped flag of another.
-  async function swap(project, root, before, version, commands) {
-    const dropped = store.keep(project, version, { changes: { ...commands, stopped: false } })
+  // The first one gives the product its label under the preview base, which then stays.
+  async function swap({ id: project, name, root }, before, version, commands) {
+    const label = before.label ?? labelFor(PRODUCT_NAME, slug(name) || project, new Set(records().map(({ record }) => record.label)))
+    const dropped = store.keep(project, version, { changes: { ...commands, label, stopped: false } })
     if (before.published && before.published !== version.id) {
       const stopped = await units.stop(unitName(project, before.published))
       if (!stopped.ok) warn(`The unit of version ${before.published} was not stopped`, stopped.reason)
@@ -207,21 +238,23 @@ export async function create({ env, services, clock, journal, deps: injected }) 
 
   /**
    * Publishes the tip of the release branch, or the commit `commit` names when it is on that branch.
+   * `pinned`: the commit was on that branch when it was named, and the branch is not asked again.
    * `commands` {build, serve} are used for this publishing and kept once it has taken over.
    * `onStep({step, commit})` is called when the build and when the start begins. A request is refused before the first.
    */
-  const publish = (project, { commit: named, commands, onStep } = {}) => alone(project, PUBLISHING, async progress => {
+  const publish = (project, { commit: named, pinned = false, commands, onStep } = {}) => alone(project, PUBLISHING, async progress => {
     const before = store.read(project)
     const build = commands?.build ?? before.build, serve = commands?.serve ?? before.serve
     if (!isCommand(build) || !isCommand(serve)) throw refuse('The product has no build and serve command yet. Ask the coordinator of the project to host it.')
     const step = name => { stepTo(project, progress, name); onStep?.({ step: name, commit: progress.commit }) }
-    const root = await rootOf(project)
-    const { branch, tip } = await release(root, { freshMs: 0, limitMs: ASK.publishMs })
+    const found = await projectOf(project), { root } = found
+    const { branch, tip } = pinned ? {} : await release(root, { freshMs: 0, limitMs: ASK.publishMs })
     let commit = tip
     if (named !== undefined) {
       if (typeof named !== 'string' || !HASH.test(named)) throw refuse('A commit is named by its hash.')
       commit = (await git(root, ['rev-parse', '--verify', '--quiet', `${named}^{commit}`], [1]))?.trim()
-      const onBranch = commit && await git(root, ['merge-base', '--is-ancestor', commit, tip], [1]) !== null
+      if (pinned && !commit) throw refuse(`The commit ${named.slice(0, 12)} is not in the project any more.`)
+      const onBranch = pinned || commit && await git(root, ['merge-base', '--is-ancestor', commit, tip], [1]) !== null
       if (!onBranch) throw refuse(`The commit ${named.slice(0, 12)} is not on the release branch ${branch}.`)
     }
     const [, committedAt, subject] = (await git(root, ['show', '-s', '--format=%H%n%cI%n%s', commit])).split('\n')
@@ -242,7 +275,7 @@ export async function create({ env, services, clock, journal, deps: injected }) 
       if (!reason) {
         step('start')
         // Taken after the build: a port that was free before it may be another's by now.
-        version.port = await deps.freePort(env)
+        progress.port = version.port = await deps.freePort(env)
         reason = await startBeside(project, version)
       }
     } catch (error) { reason = error.message }
@@ -253,7 +286,7 @@ export async function create({ env, services, clock, journal, deps: injected }) 
       await discard(project, root, version)
       return { ok: false, reason: told, version: id, commit }
     }
-    await swap(project, root, before, version, commands && { build, serve })
+    await swap(found, before, version, commands && { build, serve })
     await saveBuild(project, id, { version: id, commit, ok: true, reason: null, at, output }).catch(error => warn('The build record was not kept', error))
     await dropBuild(project, FAILED)
     return { ok: true, version: id, commit }
@@ -266,16 +299,17 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     const before = store.read(project), kept = before.versions.find(version => version.id === id)
     if (!kept) throw refuse('That version is not kept.')
     if (before.published === id) throw refuse('That version is the published one.')
-    const root = await rootOf(project)
+    const found = await projectOf(project)
     progress.commit = kept.commit
     stepTo(project, progress, 'start')
     const version = { ...kept, port: await deps.freePort(env), publishedAt: now() }
+    progress.port = version.port
     const reason = await startBeside(project, version)
     if (reason) {
       await units.stop(unitName(project, id))
       return { ok: false, reason: store.mask(project, reason), version: id, commit: kept.commit }
     }
-    await swap(project, root, before, version)
+    await swap(found, before, version)
     await dropBuild(project, FAILED)
     return { ok: true, version: id, commit: kept.commit }
   })
@@ -338,6 +372,37 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     }
   }
 
+  /**
+   * For the preview listener: the product with that label under the preview base or that host name of the owner's.
+   * `port` is there only while a version is published and the owner has not stopped it. Whatever takes the port of a
+   * product that ended must not be reached: a request may be sent only over a connection to it for which
+   * `holds(<the connection's local port>)` answered true. It answers false as well when that cannot be told.
+   * @param {{ label?: string, host?: string }} asked
+   */
+  async function route({ label, host }) {
+    if (!hosting) return undefined
+    const answer = async (project, record) => {
+      const version = record.stopped ? null : publishedOf(record)
+      if (!version) return { project, stopped: record.stopped }
+      const holds = async from => {
+        const { held, reason } = await units.holds(unitName(project, version.id), version.port, from)
+        // Once for each reason: the requests of visitors must not fill the log.
+        if (reason && reason !== unchecked) warn('The port of a product was not checked, so no visitor reaches it', unchecked = reason)
+        return held === true
+      }
+      return { project, stopped: false, port: version.port, holds }
+    }
+    const found = records().find(({ record }) => label ? record.label === label : record.hosts.includes(host))
+    if (found) return answer(found.project, found.record)
+    // A project that has not published yet has a label too, unless another product holds it.
+    const project = label && (await services.projects?.list?.())?.find(one => labelOf({}, one) === label)
+    const record = project && store.read(project.id)
+    return record && !record.label ? answer(project.id, record) : undefined
+  }
+
+  // Whether a published version or one that is starting has that port, stopped or not: it starts on it again.
+  const holdsPort = port => [...busy.values()].some(change => change.port === port) || records().some(({ record }) => publishedOf(record)?.port === port)
+
   // The project's folder and the tip of its release branch for the state, or null when it cannot be told.
   async function currentTip(project) {
     // A publishing may wait for the remote longer than a reader should.
@@ -347,6 +412,22 @@ export async function create({ env, services, clock, journal, deps: injected }) 
       const root = await rootOf(project)
       return { root, ...await release(root, { freshMs: ASK.freshMs, limitMs: ASK.stateMs }) }
     } catch { return null }
+  }
+
+  // Commits of `to` that `from` lacks, or null when Git cannot tell.
+  const aheadOf = (root, from, to) => git(root, ['rev-list', '--count', `${from}..${to}`]).then(count => {
+    const number = Number(count.trim())
+    return Number.isInteger(number) ? number : null
+  }, () => null)
+
+  // What a session asks to publish: the tip of the release branch at this moment.
+  async function releaseNow(project) {
+    try {
+      const root = await rootOf(project), { tip } = await release(root, { freshMs: 0, limitMs: ASK.requestMs })
+      const published = publishedOf(store.read(project))
+      const subject = (await git(root, ['show', '-s', '--format=%s', tip])).trim()
+      return { commit: tip, subject, ahead: published ? await aheadOf(root, published.commit, tip) : null }
+    } catch (error) { throw answerWith(error.refused ? 409 : 424, masked(project, error.message)) }
   }
 
   async function state(project) {
@@ -360,16 +441,17 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     const last = await readBuild(project, FAILED) ?? (newest ? await readBuild(project, newest.id) : null)
     const commands = isCommand(record.build) && isCommand(record.serve)
     const subjectOf = ({ subject }) => subject && masked(project, subject)
-    const ahead = published && current
-      ? await git(current.root, ['rev-list', '--count', `${published.commit}..${current.tip}`]).then(count => Number(count.trim()), () => null) : null
+    const ahead = published && current ? await aheadOf(current.root, published.commit, current.tip) : null
+    const label = published && (record.label ?? await projectOf(project).then(found => labelOf(record, found), () => null))
+    const address = label && services.previews?.productAddress?.(label)
+    const addresses = address ? [address] : []
     return {
       hosting: true,
       state: change?.what === PUBLISHING ? 'publishing' : !published && !last ? 'not set up' : published && record.stopped ? 'stopped'
         : last?.ok === false || !running ? 'failed' : 'running',
-      // Nothing routes a product yet.
-      running, addresses: [], commands,
+      running, addresses, commands,
       commit: published && { id: published.commit, subject: subjectOf(published), at: published.committedAt, publishedAt: published.publishedAt, version: published.id },
-      ahead: Number.isInteger(ahead) ? ahead : null,
+      ahead,
       versions: record.versions.map(version => ({ id: version.id, commit: version.commit, subject: subjectOf(version), committedAt: version.committedAt,
         publishedAt: version.publishedAt, published: version.id === record.published })),
       lastBuild: last && { version: last.version, commit: last.commit, ok: last.ok, reason: last.reason && masked(project, last.reason), at: last.at },
@@ -398,6 +480,8 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   }
 
   const valueNames = project => store.names(project)
+  // What a session of the project reads: the state with the names that are set up for it and the request made last.
+  const channelState = async project => ({ ...await state(project), hosts: store.read(project).hosts, valueNames: valueNames(project), request: requests.list(project).at(-1) ?? null })
 
   // Both throw a refusal of the store's and answer the names there are then.
   function changeValues(project, change) {
@@ -426,11 +510,15 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     }
   }
 
+  const requests = createLiveRequests({ store, services, journal, clock, unavailable: hosting ? null : NO_USERS, release: releaseNow, publishing: busyReason, publish, mask: masked })
+  requests.restore()
+
   if (hosting) await restore().catch(error => warn('The hosted products were not restored', error))
 
   const unwatch = hosting ? deps.every(WATCH_MS, watch) : null
 
-  return { hosting, state, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, dispose: () => unwatch?.() }
+  return { hosting, state, channelState, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, requests,
+    dispose: () => { requests.dispose(); unwatch?.() } }
 }
 
 /** @returns {import('./hyper-contract.mjs').HyperRoute[]} */
@@ -463,5 +551,14 @@ export function routes({ services }, service) {
       return record
     }),
     route('liveOutput', id => service.output(id)),
+    route('liveRequests', id => ({ requests: service.requests.list(id) })),
+    route('answerLiveRequest', (id, { request }, body) => service.requests.answer(id, request, body?.answer)),
+    // The project is the token's, whatever the request names (ARCH-32). A session only asks: no route of it publishes.
+    { method: 'GET', path: CONTRACT.projectRoutes.live, project: true, handler: ({ project, query }) => {
+      const id = query?.get('request')
+      return id ? service.requests.get(project, id) : service.channelState(project)
+    } },
+    { method: 'POST', path: CONTRACT.projectRoutes.live, project: true,
+      handler: ({ project, body }) => service.requests.request(project, { build: body?.build, serve: body?.serve, conversation: body?.conversation }) },
   ]
 }

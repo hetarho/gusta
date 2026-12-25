@@ -124,12 +124,12 @@ test('a key that needs a yes is saved only with it', async t => {
 test('a value for every project is saved in the settings of the server alone, whose sessions get it from there', async t => {
   const { saveEvery, every, global, invoked } = await setup(t, { users: true })
   assert.equal(rowOf(await saveEvery({ key: 'ab-mode', value: 'speed' }), 'ab-mode').value, 'speed')
-  await saveEvery({ key: 'hyper-preview-limit', value: '9' })
-  assert.match(await global('server'), /- ab-mode: speed[^]*hyper-preview-limit: 9/)
+  await saveEvery({ key: 'hyper-preview-port', value: '8080' })
+  assert.match(await global('server'), /- ab-mode: speed[^]*hyper-preview-port: 8080/)
   assert.deepEqual([await global('project'), invoked], [null, []])
   await assert.rejects(saveEvery({ key: 'hyper-port', value: SETTINGS['hyper-dev-port'].default }), refused(400, 'value', /must differ/))
   assert.equal(rowOf(await saveEvery({ key: 'ab-mode', value: null }), 'ab-mode').value, 'balanced')
-  assert.equal(rowOf(await every(), 'hyper-preview-limit').value, '9')
+  assert.equal(rowOf(await every(), 'hyper-preview-port').value, '8080')
 })
 
 test('a project file that cannot be written is told and changes nothing', async t => {

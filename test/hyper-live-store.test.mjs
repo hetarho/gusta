@@ -230,6 +230,32 @@ test('the mask covers a value escaped in a JSON string, whichever escapes its wr
   assert.equal(store.mask(PROJECT, '\\x \\u12 \\'), '\\x \\u12 \\')
 })
 
+test('the mask covers a value in JSON that is itself a string of other JSON', () => {
+  const { store } = setUp()
+  const value = 'p"w\\d/é\t<9>'
+  store.setValue(PROJECT, 'TOKEN', value)
+  const nested = (secret, levels) => {
+    let text = `with ${secret}.`
+    for (let level = 0; level < levels; level += 1) text = JSON.stringify({ level: 'info', path: 'C:\\new', msg: text })
+    return text
+  }
+  for (const levels of [1, 2, 3, 6]) assert.equal(store.mask(PROJECT, `${nested(value, levels)}\n`), `${nested(MASK, levels)}\n`, `${levels} levels`)
+  // One line may hold the value at several depths, and an outer writer may escape in its own way.
+  assert.equal(store.mask(PROJECT, [0, 2, 1].map(levels => nested(value, levels)).join(' ')), [0, 2, 1].map(levels => nested(MASK, levels)).join(' '))
+  const unicode = text => text.replace(/["\\]/g, found => `\\u00${found.charCodeAt().toString(16)}`)
+  assert.equal(store.mask(PROJECT, `"${unicode(nested(value, 1))}"`), `"${unicode(nested(MASK, 1))}"`)
+  // Escapes at both ends of a value go with it, and those around it stay.
+  store.setValue(PROJECT, 'TOKEN', '"q\\')
+  assert.equal(store.mask(PROJECT, JSON.stringify(JSON.stringify(['"q\\']))), JSON.stringify(JSON.stringify([MASK])))
+})
+
+test('the mask ends on a text whose every reading gives another escape', () => {
+  const { store } = setUp()
+  store.setValue(PROJECT, 'TOKEN', 's3cret')
+  const chain = `\\${'u005c'.repeat(10_000)}`
+  assert.equal(store.mask(PROJECT, `${chain} s3cret`), `${chain} ${MASK}`)
+})
+
 test('the mask takes a very large value beside a short one', () => {
   const { store } = setUp()
   const large = 'setting-(['.repeat(26_215)

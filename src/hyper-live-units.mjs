@@ -6,13 +6,18 @@ import nodeFs from 'node:fs'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { createLiveStore, LIVE } from './hyper-live-store.mjs'
-import { HYPER_USERS, projectAccess } from './hyper-users.mjs'
+import { HYPER_USERS, projectAccess, run } from './hyper-users.mjs'
 
 export const UNIT_PREFIX = 'gusta-live-'
 // `limitMs`: after it systemd ends a build that has not ended. `pollMs`: how often the server asks whether it has.
 const BUILD = { limitMs: 1_800_000, pollMs: 1_000 }
 // Seconds a stopped unit gets before what is left of it is killed. A stop must fit into one administrator call.
 const STOP_SEC = 10
+// How long the listing of a port may take. A visitor waits for it.
+const LISTED_MS = 5_000
+// Every TCP socket of this machine on a port, each with the control group it was opened in. No administrator rights.
+export const portListing = port => ['ss', '-H', '-tan', '--cgroup', `sport = :${port}`]
+const NO_LISTING = 'The server needs `ss` with its --cgroup option to tell whose the port of a product is. Install or update the system package iproute2 (iproute on Fedora). gusta hyper doctor checks it.'
 const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta hyper.`
 
 // Ids as the store checks them (src/hyper-live-store.mjs). None has a dot, which separates the parts of a unit name.
@@ -81,12 +86,16 @@ const shown = text => Object.fromEntries(text.split('\n').flatMap(entry => {
 /**
  * Every function answers `{ ok: true, … }` or `{ ok: false, reason }` and throws nothing.
  * `deps.projectAccess` is projectAccess of src/hyper-users.mjs, `deps.folder` the store's folder of a project,
- * `deps.fs` node:fs or a stand-in for it, `deps.sleep` waits the given milliseconds.
+ * `deps.fs` node:fs or a stand-in for it, `deps.sleep` waits the given milliseconds, `deps.run` is run of
+ * src/hyper-users.mjs, which calls a command as the server's own user.
  */
 export function createLiveUnits({ env = process.env, deps = {} } = {}) {
   const fs = deps.fs ?? nodeFs
   const sleep = deps.sleep ?? pause
+  const call = deps.run ?? run
   const folder = deps.folder ?? createLiveStore({ env }).folder
+  // Port → {running, next}: the listing of it that runs now and the one that starts after that.
+  const listings = new Map()
   let users
 
   // Throws why this server runs no unit.
@@ -155,6 +164,29 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
     const stopped = await (await access()).admin(['systemctl', 'stop', unit])
     if (stopped.code !== 0 && (await state(unit)).loaded) throw new Error(said(['systemctl', 'stop'], stopped))
     await (await access()).admin(['systemctl', 'reset-failed', unit])
+  }
+
+  // The sockets of a port now: {state, from, group}. `from` is the port at the other end of a connection.
+  async function list(port) {
+    const [command, ...args] = portListing(port), listed = await call(command, args, { timeout: LISTED_MS })
+    // The first line alone: an ss that does not know an option prints its whole usage after it.
+    if (listed.code !== 0) throw new Error(`${said([command, ...args], { ...listed, stderr: listed.stderr.trim().split('\n')[0] })}. ${NO_LISTING}`)
+    return listed.stdout.split('\n').filter(line => line.trim()).map(line => {
+      const [state, , , , peer] = line.trim().split(/\s+/)
+      return { state, from: Number(/:(\d+)$/.exec(peer)?.[1]), group: /\scgroup:(\S+)/.exec(line)?.[1] ?? '' }
+    })
+  }
+  // A listing that starts after this call, so that it knows a connection opened before it. Calls that come together
+  // share one, and one runs at a time for a port: visitors must not start a process each.
+  function sockets(port) {
+    const turn = listings.get(port) ?? {}
+    listings.set(port, turn)
+    turn.next ??= Promise.resolve(turn.running).catch(() => {}).then(() => {
+      turn.running = turn.next
+      turn.next = undefined
+      return list(port)
+    }).finally(() => { if (!turn.next) listings.delete(port) })
+    return turn.next
   }
 
   return {
@@ -227,6 +259,22 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
     running: name => answered(async () => {
       const { active, sub, restarts } = await state(name)
       return { ok: true, running: ['active', 'activating', 'deactivating', 'reloading'].includes(active) && sub !== 'exited', keepsEnding: sub === 'failed' && !unitParts(name).build, state: active, restarts }
+    }),
+
+    // `held`: the unit listens on the port and nothing else does. With `from`, the local port of a connection to it
+    // that is open already, that connection is the unit's too. It then stays so: when the unit ends, the connection
+    // is reset, and whatever takes the port gets nothing of it.
+    // The whole path of a control group counts: the project user can have a unit of the same name in its own manager.
+    holds: (name, port, from) => answered(async () => {
+      const group = `/system.slice/${productUnit(name)}`, found = await sockets(port)
+      const own = socket => socket.group === group || socket.group.startsWith(`${group}/`)
+      const listening = found.filter(({ state }) => state === 'LISTEN')
+      const connected = found.filter(socket => socket.state !== 'LISTEN' && socket.from === from)
+      // A listener that waits for the first data (TCP_DEFER_ACCEPT) leaves the connection in SYN-RECV, which has no
+      // group. It belongs to one of the listeners and ends with it.
+      const held = listening.length > 0 && listening.every(own)
+        && (from === undefined || (connected.length > 0 && connected.every(socket => socket.state === 'SYN-RECV' || own(socket))))
+      return { ok: true, held }
     }),
 
     stop: name => answered(async () => {

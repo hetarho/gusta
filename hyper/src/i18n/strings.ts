@@ -254,7 +254,6 @@ const en = {
   kindSketch: 'Sketch',
   previewOpen: 'Open',
   previewClosed: 'Closed',
-  previewLimit: 'Stopped by the preview limit',
   previewGone: 'Server ended',
   openPreview: 'Open preview',
   previewsError: 'Could not load the previews.',
@@ -774,7 +773,6 @@ const ko: Record<Key, string> = {
   kindSketch: '스케치',
   previewOpen: '열림',
   previewClosed: '닫힘',
-  previewLimit: '미리보기 한도로 중지됨',
   previewGone: '서버가 종료됨',
   openPreview: '미리보기 열기',
   previewsError: '미리보기를 불러오지 못했습니다.',
@@ -1078,7 +1076,6 @@ const settingTextEn = {
   'hyper-external-port': ['External port', 'The port of external access on this machine.'],
   'hyper-dev-port': ['Check port', 'The port that serves a change being checked.'],
   'hyper-preview-base': ['Preview domain', 'Save - to turn public previews off. Connect a name in Preview domain.'],
-  'hyper-preview-limit': ['Open previews', 'How many previews may be open at once.'],
 } satisfies Record<string, [string, string]>;
 const settingTextKo: Record<keyof typeof settingTextEn, [string, string]> = {
   'land': ['반영 브랜치', '끝난 작업이 들어가는 브랜치'],
@@ -1113,7 +1110,6 @@ const settingTextKo: Record<keyof typeof settingTextEn, [string, string]> = {
   'hyper-external-port': ['외부 접속 포트', '이 컴퓨터에서 외부 접속이 쓰는 포트'],
   'hyper-dev-port': ['확인용 포트', '확인 중인 변경을 띄우는 포트'],
   'hyper-preview-base': ['미리보기 도메인', '-를 저장하면 공개 미리보기가 꺼짐. 이름은 미리보기 도메인에서 연결'],
-  'hyper-preview-limit': ['열린 미리보기 수', '동시에 열어 둘 수 있는 미리보기 수'],
 };
 const settingTexts: Record<Language, Record<string, [string, string]>> = { en: settingTextEn, ko: settingTextKo };
 export const settingText = (lang: Language, key: string) => Object.hasOwn(settingTextEn, key) ? settingTexts[lang][key] : undefined;

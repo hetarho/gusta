@@ -27,6 +27,7 @@ const REFUSED = [
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting',
   'roomInbox', 'confirmInboxEntry', 'roomKit', 'changeRoomKit', 'move', 'startMove',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveBuild', 'liveOutput',
+  'liveRequests', 'answerLiveRequest',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
@@ -171,7 +172,7 @@ const KINDS = {
   rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
-  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null,
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, publish: null,
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },
   theme: { stream: 'system', data: { theme: 'ebony', root: '/secret' }, shown: { theme: 'ebony' } },
 }
@@ -205,14 +206,14 @@ test('a list and a page of a conversation carry named fields only', () => {
   const frame = (id, data, more) => ({ id, at: 'T', stream: 'room:a', kind: 'frame', data, ...more })
   const parts = [{ messages: ['q'], text: 'Half' }]
   const page = open => ({
-    conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1,
-    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
+    conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1, told: ['y'],
+    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
     standing: [frame(1, { type: 'ready', waiting: true, model: 'secret' }), frame(2, { type: 'models' })],
     frames: [frame(3, { type: 'notice', text: 'x', private: true }), frame(4, { type: 'notice', text: 'x', account: 'secret' }, { conversation: 'c' })],
   })
   const shown = open => ({
-    conversation: record('c', { open }), next: null, at: 9,
-    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
+    conversation: record('c', { open }), next: null, at: 9, told: ['y'],
+    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
     standing: [frame(1, { type: 'ready', waiting: true }, { conversation: 'c' })], frames: [frame(4, { type: 'notice', text: 'x' }, { conversation: 'c' })],
   })
   for (const open of [true, false]) assert.deepEqual(filterAnswer('roomConversation', page(open), GRANT), shown(open))

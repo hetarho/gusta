@@ -24,6 +24,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
     time: Date.parse('2026-12-25T10:00:00Z'), settings: { land: 'main' }, remote: true, tips: { remote: A, local: A }, onBranch: new Set([A, B, C]),
     trees: new Map(), up: new Set(), keepsEnding: new Set(), asked: [], git: [], nextPort: 4700,
     build: async () => ({ ok: true, code: 0, result: 'success', output: 'built\n' }), start: async () => ({ ok: true }), answers: async () => true,
+    holds: name => ({ ok: true, held: world.up.has(name) }),
     ...given,
   }
   const said = (...entry) => world.asked.push(entry)
@@ -37,6 +38,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
       return answer
     },
     running: async name => ({ ok: true, running: world.up.has(name), keepsEnding: world.keepsEnding.has(name) }),
+    holds: async (...asked) => world.holds(...asked),
     stop: async name => { said('stop', name, store.read('app').published); world.up.delete(name); return { ok: true } },
     list: async (prefix = UNIT_PREFIX) => ({ ok: true, units: [...world.up].filter(name => name.startsWith(prefix)).sort() }),
   }
@@ -443,7 +445,8 @@ test('every Git command runs as the project user from its first call, against a 
 
 // Calls the routes as the server does: the value answered, or the refusal with its status.
 function caller(context, live) {
-  const table = routes(context, live)
+  // The route of the project channel is tried in test/hyper-project-channel.test.mjs.
+  const table = routes(context, live).filter(route => !route.project)
   assert.deepEqual(table.map(({ method, path }) => `${method} ${path}`).sort(),
     Object.values(CONTRACT.routes).filter(({ path }) => path.startsWith('/api/rooms/:id/live')).map(({ method, path }) => `${method} ${path}`).sort())
   return async (name, { body, ...params } = {}) => {
@@ -475,6 +478,20 @@ test('a saved value that a JSON log line escapes is masked in the kept build rec
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, `ready\n${log(value)}`)
   assert.deepEqual(await live.output('app'), { version, lines: ['ready', log(MASK).trimEnd()] })
+})
+
+test('a saved value in a JSON message that a logger wraps in JSON again is masked in the kept build record and in the output', async t => {
+  const { base, store, world, live, publish } = await machine(t)
+  const value = 'tok "9\\z"', log = secret => `${JSON.stringify({ level: 'info', msg: JSON.stringify({ token: secret }) })}\n`
+  store.setValue('app', 'TOKEN', value)
+  world.build = async () => ({ ok: true, output: log(value) })
+  const { version } = await publish()
+  assert.equal(JSON.parse(readFileSync(path.join(base, 'live/app/build', `${version}.json`), 'utf8')).output, log(MASK))
+  assert.equal((await live.buildRecord('app', version)).output, log(MASK))
+  const file = path.join(store.folder('app'), 'output', `${version}.log`)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, log(value))
+  assert.deepEqual(await live.output('app'), { version, lines: [log(MASK).trimEnd()] })
 })
 
 test('a commit subject that holds a saved value comes masked in the state, a replaced value of a kept version included', async t => {
@@ -604,4 +621,85 @@ test('stop, start and a unit that keeps ending are told, the last one once', asy
   assert.deepEqual(events.at(-1).data, { change: 'start-failed', reason: 'systemd-run failed' })
   live.dispose()
   assert.equal(world.watch, null)
+})
+
+test('a product is found by its label and host names while it is published, and keeps its label', async t => {
+  const { store, world, live, publish, context } = await machine(t)
+  const routed = async asked => { const { holds, ...found } = await live.route(asked) ?? {}; return found.project && found }
+  const projects = [{ id: 'app', name: 'My App', root: ROOT }, { id: 'two', name: 'my-app', root: ROOT }]
+  context.services.projects = { find: async id => projects.find(project => project.id === id), list: async () => projects }
+  context.services.previews = { productAddress: label => world.noBase ? null : `https://${label}.preview.example.com` }
+  const label = 'live--my-app'
+  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: false })
+  assert.equal(await live.route({ label: 'live--other' }), undefined)
+  assert.deepEqual((await live.state('app')).addresses, [])
+
+  // The version that starts holds its port before the record names it.
+  world.answers = async port => { assert.ok(live.holdsPort(port)); return true }
+  const first = await publish()
+  store.write('app', { ...store.read('app'), hosts: ['shop.example.org'] })
+  const found = { project: 'app', stopped: false, port: 4700 }
+  assert.deepEqual([await routed({ label }), await routed({ host: 'shop.example.org' }), await routed({ host: 'example.org' })], [found, found, undefined])
+  assert.deepEqual((await live.state('app')).addresses, [`https://${label}.preview.example.com`])
+  world.noBase = true
+  assert.deepEqual((await live.state('app')).addresses, [])
+
+  // Another project whose name gives the same label gets the next one, and a new version keeps the first.
+  store.write('two', { ...store.read('two'), build: 'b', serve: 's' })
+  world.time += 1000
+  assert.equal((await live.publish('two')).ok, true)
+  assert.deepEqual([(await live.route({ label })).project, (await live.route({ label: `${label}-2` })).project], ['app', 'two'])
+  world.tips.remote = B
+  await publish()
+  assert.deepEqual(await routed({ label }), { ...found, port: 4702 })
+  assert.deepEqual([4700, 4701, 4702].map(live.holdsPort), [false, true, true])
+  await live.returnTo('app', first.version)
+  assert.equal((await live.route({ label })).port, 4703)
+
+  await live.stop('app')
+  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: true })
+  assert.ok(live.holdsPort(4703))
+  // A damaged record of another project closes nothing.
+  writeFileSync(path.join(store.folder('two'), 'record.json'), 'x')
+  assert.equal((await live.route({ host: 'shop.example.org' })).project, 'app')
+})
+
+test('a connection to a product is told to be its own only while its unit holds it', async t => {
+  const { store, world, live, publish } = await machine(t)
+  const first = await publish(), unit = unitName('app', first.version), asked = { label: 'live--app' }
+  store.write('app', { ...store.read('app'), hosts: ['shop.example.org'] })
+  const checks = []
+  world.holds = (...asked) => { checks.push(asked); return { ok: true, held: world.up.has(unit) } }
+  const routes = [await live.route(asked), await live.route({ host: 'shop.example.org' })]
+  // Finding the product checks nothing yet: only an open connection can be told to be the product's.
+  assert.deepEqual([routes.map(({ port }) => port), checks], [[4700, 4700], []])
+  assert.equal(await routes[0].holds(50001), true)
+  // The unit was given up after too many starts, and another program answers on the port it left.
+  world.up.delete(unit)
+  world.keepsEnding.add(unit)
+  for (const route of routes) assert.equal(await route.holds(50002), false)
+  assert.deepEqual(checks, [[unit, 4700, 50001], [unit, 4700, 50002], [unit, 4700, 50002]])
+  // It is reached again once its own unit is back.
+  world.up.add(unit)
+  assert.equal(await routes[0].holds(50003), true)
+  // A connection that cannot be checked is not used either, which is told once.
+  const told = [], hear = warning => told.push(warning.message)
+  process.on('warning', hear)
+  t.after(() => process.off('warning', hear))
+  world.holds = () => ({ ok: false, reason: 'spawn ss ENOENT' })
+  for (const route of routes) assert.equal(await route.holds(50004), false)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(told.filter(text => text.includes('spawn ss ENOENT')).length, 1)
+})
+
+test('a version does not take over while something else answers on its port', async t => {
+  const { store, world, publish } = await machine(t)
+  const first = await publish()
+  world.holds = () => ({ ok: true, held: false })
+  const foreign = await publish()
+  assert.deepEqual([foreign.ok, foreign.reason], [false, 'What answers on the port of the product is not its own process.'])
+  world.holds = () => ({ ok: false, reason: 'spawn ss ENOENT' })
+  assert.equal((await publish()).reason, 'spawn ss ENOENT')
+  assert.equal(store.read('app').published, first.version)
+  assert.deepEqual([...world.up], [unitName('app', first.version)])
 })

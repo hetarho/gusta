@@ -17,6 +17,9 @@ const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 // Ids become file names here and unit names elsewhere.
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 const COPY = '.env'
+// How deep the mask reads JSON inside strings of JSON. Each level doubles the backslashes before a quote, so a text of
+// LIVE.outputBytes has no room for more of them. The limit ends a text of `\u005cu005c…`, which gives one per level.
+const JSON_LEVELS = 20
 
 const refuse = message => Object.assign(new Error(message), { statusCode: 400 })
 const missing = error => error.code === 'ENOENT'
@@ -91,18 +94,27 @@ function unescaped(text) {
   return { plain, from }
 }
 
-// `text` with one MASK for each stretch that the occurrences of `saved` cover, as they are or escaped in a JSON string.
+// `text` with one MASK for each stretch that the occurrences of `saved` cover, as they are or escaped in a JSON string,
+// also in JSON that is itself a string of other JSON, as when a logger wraps a message that is JSON already.
 // Occurrences that overlap are one stretch, so no end of either stays. A plain search: a pattern of the values has a
 // size limit and an error that quotes them.
 function maskSpans(text, saved) {
   const spans = []
-  const search = (where, value, span) => {
-    for (let at = where.indexOf(value); at !== -1; at = where.indexOf(value, at + 1)) spans.push(span(at, at + value.length))
-  }
-  const json = saved.size && text.includes('\\') ? unescaped(text) : null
-  for (const value of saved) {
-    search(text, value, (start, end) => [start, end])
-    if (json) search(json.plain, value, (start, end) => [json.from[start], json.from[end]])
+  // `from[i]` is where the character `i` of `plain` begins in `text`; null while they are the same.
+  let plain = text, from = null
+  for (let level = 0; saved.size; level += 1) {
+    for (const value of saved) {
+      for (let at = plain.indexOf(value); at !== -1; at = plain.indexOf(value, at + 1)) {
+        const end = at + value.length
+        spans.push(from ? [from[at], from[end]] : [at, end])
+      }
+    }
+    if (level === JSON_LEVELS || !plain.includes('\\')) break
+    const next = unescaped(plain), outer = from
+    // What is left of the backslashes escapes nothing.
+    if (next.plain === plain) break
+    plain = next.plain
+    from = outer ? next.from.map(at => outer[at]) : next.from
   }
   spans.sort(([a], [b]) => a - b)
   let masked = '', done = 0

@@ -290,7 +290,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       } while (entry.result !== ended[0] || entry.floor !== ended[1])
       const answer = { conversation: record(place, entry), turns: page.turns, next: page.next, at: head, standing: [], frames: [] }
       if (before !== undefined) return answer
-      const turns = [...page.turns]
+      const turns = [...page.turns], told = [...page.told ?? []]
       let last, turn
       for (;;) {
         last = turns.at(-1)
@@ -300,15 +300,19 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
         // Saved, but its end is still to come as an event: the frames show it.
         if (!turn || turn.end !== null) break
         turns.pop()
+        told.unshift(...last.told ?? [], ...(last.parts ?? []).flatMap(part => part.told ?? []))
       }
       const cut = Math.max(entry.floor, turn?.end ?? 0)
       const events = journal.since(turn ? turn.end - 1 : cut, [place]).filter(event => event.kind === 'frame' && conversationOf(event) === id)
       const standing = [...entry.standing.values(), ...entry.waiting.values()].filter(event => event.id <= cut)
         .map(event => ({ id: event.id, at: event.at, stream: place, kind: 'frame', data: event.data, conversation: id }))
+      const frames = events.filter(event => event.id > cut && event.data?.type !== 'history')
+      // A line told while the last turn ended stands before the end of that turn in the journal.
+      const untold = told.filter(text => !frames.some(({ data }) => data?.type === 'notice' && data.text === text))
       return {
-        ...answer, turns,
+        ...answer, turns, ...(untold.length ? { told: untold } : {}),
         standing: [...standing, ...events.filter(event => event.id === turn?.end)].sort((a, b) => a.id - b.id),
-        frames: events.filter(event => event.id > cut && event.data?.type !== 'history'),
+        frames,
       }
     },
 

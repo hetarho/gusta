@@ -1,6 +1,6 @@
 {
   "streams": ["lobby", "room:<projectId>", "system"],
-  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit", "move", "live"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit", "move", "live", "publish"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
   "moveStates": ["idle", "waiting", "starting"],
   "kitStates": ["current", "missing", "older", "newer"],
@@ -11,6 +11,8 @@
   "liveStates": ["running", "publishing", "failed", "stopped", "not set up"],
   "liveSteps": ["prepare", "build", "start"],
   "liveChanges": ["publishing", "published", "failed", "refused", "stopped", "stop-failed", "started", "start-failed", "keeps-ending", "values"],
+  "liveRequestStates": ["waiting", "publishing", "published", "failed", "not-now", "overtaken", "interrupted"],
+  "liveRequestAnswers": ["publish", "not-now"],
   "previewKinds": ["branch", "variant", "sketch"],
   "rightsKinds": ["containers", "system-package", "network-port", "other"],
   "rightsAnswers": ["once", "always", "refuse"],
@@ -94,6 +96,8 @@
     "removeLiveValue": { "method": "DELETE", "path": "/api/rooms/:id/live/values/:name" },
     "liveBuild": { "method": "GET", "path": "/api/rooms/:id/live/builds/:version" },
     "liveOutput": { "method": "GET", "path": "/api/rooms/:id/live/output" },
+    "liveRequests": { "method": "GET", "path": "/api/rooms/:id/live/requests" },
+    "answerLiveRequest": { "method": "POST", "path": "/api/rooms/:id/live/requests/:request" },
     "external": { "method": "GET", "path": "/api/external" },
     "issueExternalCode": { "method": "POST", "path": "/api/external/code" },
     "cancelExternalCode": { "method": "DELETE", "path": "/api/external/code" },
@@ -143,6 +147,7 @@
   "projectRoutes": {
     "rights": "/project/rights",
     "preview": "/project/preview",
-    "accounts": "/project/accounts"
+    "accounts": "/project/accounts",
+    "live": "/project/live"
   }
 }

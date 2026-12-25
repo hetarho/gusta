@@ -578,3 +578,98 @@ test('a waited run lives in its own private file beside the store', async t => {
   assert.deepEqual(await (await openConversation(root)).runs(conversation.id), run)
   assert.equal((await reopened.snapshot()).messages.length, 4)
 })
+
+test('a line the server told stands between the turns, waits for one session and leaves with /clear', async t => {
+  const { root, file } = await project(t)
+  const conversation = await openConversation(root)
+  await conversation.tell('before any turn')
+  assert.deepEqual(await conversation.read(conversation.id), { turns: [], next: null, told: ['before any turn'] })
+  await say(conversation, 'one')
+  const turns = await readFile(await file(conversation.id), 'utf8')
+  // Another process tells it, and a restart tells it again.
+  const server = await openConversation(root, conversation.id)
+  await server.tell('Publish request 1: failed\nwhy')
+  await server.tell('Publish request 1: failed\nwhy')
+  // The file of the turns stays as every earlier version reads it.
+  assert.equal(await readFile(await file(conversation.id), 'utf8'), turns)
+  assert.deepEqual((await conversation.list()).conversations.map(({ count }) => count), [1])
+  const { told, history, last } = await conversation.context(root)
+  assert.deepEqual([told.map(({ text }) => text), history.length], [['before any turn', 'Publish request 1: failed\nwhy'], 1])
+  await conversation.hear([told[0].id])
+  assert.deepEqual((await server.context(root)).told, [told[1]])
+  await conversation.hear([told[1].id])
+  assert.equal((await server.context(root)).told, undefined)
+
+  assert.deepEqual((await conversation.read(conversation.id)).told, ['Publish request 1: failed\nwhy'])
+  await say(conversation, 'two', 'yes', last)
+  const page = await (await openConversation(root, conversation.id)).read(conversation.id)
+  assert.deepEqual([page.turns.map(({ request, told }) => [request, told]), page.told],
+    [[['one', ['before any turn']], ['two', ['Publish request 1: failed\nwhy']]], undefined])
+  // A page of earlier turns has no lines after its last one.
+  const [, second] = page.turns
+  assert.deepEqual(Object.keys(await conversation.read(conversation.id, { before: second.id })), ['turns', 'next'])
+  await conversation.clear()
+  assert.deepEqual([await conversation.read(conversation.id), (await conversation.context(root)).told], [null, undefined])
+})
+
+test('a line told while a turn worked is read in the part of the turn it was told in', async t => {
+  const { root, file } = await project(t)
+  const conversation = await openConversation(root), at = second => `2026-12-01T00:00:0${second}.000Z`
+  const turn = async (request, began, more) => conversation.append({ user: request, answer: 'yes', provider: 'codex', at: at(began),
+    history: { id: randomUUID(), provider: 'codex', request, answer: 'yes', previous: (await conversation.context(root)).last, ...more } })
+  const turns = async () => (await conversation.read(conversation.id)).turns.map(({ parts, told }) => ({ parts, told }))
+  await conversation.tell('before', { at: at(1) })
+  await conversation.tell('during', { at: at(3) })
+  assert.deepEqual((await conversation.read(conversation.id)).told, ['before', 'during'], 'its turn is not saved yet')
+  await turn('one', 2)
+  // One turn that read a second message, one that was stopped and one that was cut before it wrote anything.
+  const parts = [{ messages: ['two'], text: 'half' }, { messages: ['more'], text: 'rest' }]
+  await conversation.tell('to the first', { at: at(5) })
+  await conversation.tell('to the second', { at: at(7) })
+  await turn('two\n\nmore', 4, { parts, starts: [at(6)] })
+  await conversation.tell('stopped', { at: at(9) })
+  await conversation.appendEnded({ request: 'three', at: at(8), ended: 'stopped', written: 'so far' })
+  const read = await turns()
+  assert.deepEqual(read, [
+    { told: ['before'], parts: [{ messages: ['one'], text: 'yes', told: ['during'] }] },
+    { told: undefined, parts: [{ ...parts[0], told: ['to the first'] }, { ...parts[1], told: ['to the second'] }] },
+    { told: undefined, parts: [{ messages: ['three'], text: 'so far', told: ['stopped'] }] }])
+  assert.doesNotMatch(JSON.stringify(await conversation.read(conversation.id)), /starts/)
+
+  // A turn of an earlier version names no start, nor does its line: the line stands between the turns.
+  const { told } = await conversation.context(root)
+  assert.equal(told.length, 5)
+  const name = (await file(conversation.id)).replace('.jsonl', '.told.json'), kept = JSON.parse(await readFile(name, 'utf8'))
+  await writeFile(name, JSON.stringify({ ...kept, told: kept.told.map(({ at, ...line }) => line) }))
+  assert.deepEqual((await turns()).map(({ told }) => told), [['before', 'during'], ['to the first', 'to the second'], ['stopped']])
+})
+
+test('the saved history has the lines a session got, each where it was told, within the limits', async t => {
+  const { root } = await project(t)
+  const conversation = await openConversation(root)
+  const context = () => conversation.context(root)
+  const hear = async () => conversation.hear((await context()).told.map(({ id }) => id))
+  const names = ({ history }) => history.map(({ server, request }) => server ?? request)
+  await conversation.tell('first line')
+  assert.deepEqual((await context()).history, [], 'the next message brings it')
+  await hear()
+  assert.deepEqual((await context()).history, [{ server: 'first line' }])
+  await say(conversation, 'one')
+  await conversation.tell('second line')
+  await hear()
+  // Neither an ended turn nor one that is not saved loses the line.
+  await conversation.appendEnded({ request: 'failed', ended: 'failed' })
+  await conversation.tell('third line')
+  await hear()
+  assert.deepEqual(names(await context()), ['first line', 'one', 'second line', 'third line'])
+  for (const request of ['two', '3', '4', '5', '6']) await say(conversation, request, 'yes', (await context()).last)
+  assert.deepEqual(names(await context()), ['first line', 'one', 'second line', 'third line', 'two', '3', '4', '5', '6'])
+  await say(conversation, '7', '답'.repeat(20000), (await context()).last)
+  await conversation.tell('last line')
+  await hear()
+  // The long newest turn is shortened for the limit and keeps the line after it.
+  const { history } = await context()
+  assert.deepEqual(names({ history }).slice(-2), ['7', 'last line'])
+  assert.ok(Buffer.byteLength(JSON.stringify(history)) <= 48000)
+  assert.ok(!names({ history }).includes('one'), 'six turns at most')
+})

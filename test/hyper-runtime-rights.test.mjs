@@ -88,7 +88,7 @@ function serve(t) {
   const journal = createJournal({ dir: path.join(base, 'events') })
   const context = {
     root: base, journal, clock: Date.now, controlUrl: 'http://127.0.0.1:4600', env: { ...process.env },
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com', 'hyper-preview-limit': '2' },
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' },
     services: { projects: { list: async () => [entry], find: async key => [id, 'app'].includes(key) ? entry : undefined } },
     deps: {
       projectAccess: async () => users, sharedSignIns: { base: path.join(base, 'shared') }, accountSignIn: async () => false, editorChat,

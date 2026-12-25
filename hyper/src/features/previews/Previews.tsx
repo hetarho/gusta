@@ -8,7 +8,7 @@ const kinds = { branch: 'kindBranch', variant: 'kindVariant', sketch: 'kindSketc
 function stateText(lang: Language, { state, reason }: Preview) {
   if (state === 'open') return t(lang, 'previewOpen');
   if (state === 'failed') return [t(lang, 'previewFailed'), reason].filter(Boolean).join(': ');
-  return t(lang, reason === 'limit' ? 'previewLimit' : reason === 'gone' ? 'previewGone' : 'previewClosed');
+  return t(lang, reason === 'gone' ? 'previewGone' : 'previewClosed');
 }
 
 function Row({ lang, row }: { lang: Language; row: Preview }) {

@@ -33,7 +33,7 @@ const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const INDEX = path.join(CLIENT_DIST, 'index.html')
 const SETTINGS = {
   'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-',
-  'hyper-preview-limit': '6', orchestrator: 'claude', 'permission-mode': 'bypass',
+  orchestrator: 'claude', 'permission-mode': 'bypass',
 }
 
 // The project registry and the local calls read this machine's folders, so the test gets its own.

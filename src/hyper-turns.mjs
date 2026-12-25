@@ -21,22 +21,24 @@ export function translatorNow() {
 // event of an earlier version names none, and its `conversation` stays undefined here.
 // `messages`: the owner's message with the passed ones its session had read. `request`: those joined, or null for a local
 // command. `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
-// where the engine cuts a progress frame. `written`: those texts joined.
+// where the engine cuts a progress frame. `written`: those texts joined. `times`: when each message after the first was passed.
 export function openTurns(journal, belongs) {
   const open = new Map()
   for (const { stream, kind, at, data, conversation } of journal.since(0)) {
     if (kind !== 'frame' || !belongs(stream)) continue
     const key = JSON.stringify([stream, conversation])
-    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, messages: [data.text], parts: [{ messages: 1, text: '' }] })
+    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, messages: [data.text], times: [], parts: [{ messages: 1, text: '' }] })
     else if (['answer', 'fatal'].includes(data?.type)) open.delete(key)
     else if (data?.type === 'progress') {
       const turn = open.get(key)
       if (turn) turn.parts.at(-1).text = data.text
     } else if (data?.type === 'passed') {
       const turn = open.get(key)
-      if (data.text !== undefined) turn?.passed.set(data.id, data.text)
+      if (data.text !== undefined) turn?.passed.set(data.id, { text: data.text, at })
       else if (data.read && turn?.passed.has(data.id)) {
-        turn.messages.push(turn.passed.get(data.id))
+        const message = turn.passed.get(data.id)
+        turn.messages.push(message.text)
+        turn.times.push(message.at)
         const part = turn.parts.at(-1)
         if (data[WRITTEN]) {
           part.text = data[WRITTEN]
@@ -45,8 +47,8 @@ export function openTurns(journal, belongs) {
       }
     }
   }
-  return [...open.values()].map(({ stream, conversation, at, speaker, messages, parts }) => ({ stream, conversation, at,
-    request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, parts }))
+  return [...open.values()].map(({ stream, conversation, at, speaker, messages, times, parts }) => ({ stream, conversation, at,
+    request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, times, parts }))
 }
 
 // Ends the cut turns of the streams that `belongs` picks and saves them. The server that ran a turn writes no end for
@@ -87,24 +89,24 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
 }
 
 // The turn as it may be kept, or null. The engine may not have come to refuse a message that holds a secret.
-async function checkedTurn(folders, env, { conversation, at, request, messages = [request], parts = [] }) {
+async function checkedTurn(folders, env, { conversation, at, request, messages = [request], times, parts = [] }) {
   if (request === null) return null
   let guard
   try {
     guard = await agentGuard(folders, env)
     guardText(request, guard)
   } catch { return null }
-  return { conversation, at, request, ...keptTurn(messages, parts, guard) }
+  return { conversation, at, request, ...keptTurn(messages, parts, guard, times) }
 }
 
 // The engine leaves a turn that ended with its server to the next one (HYPER-25).
-async function store(root, { conversation, at, request, [WRITTEN]: written, parts }) {
+async function store(root, { conversation, at, request, [WRITTEN]: written, parts, starts }) {
   if (!conversation) return
   const chat = await openConversation(root, conversation, { keepId: true })
   const last = (await chat.read(conversation))?.turns.at(-1)
   // Its answer was saved just before the server ended.
   if (last && !last.ended && last.at >= at) return
-  await chat.appendEnded({ request, at, ended: 'cut', written, parts })
+  await chat.appendEnded({ request, at, ended: 'cut', written, parts, starts })
 }
 
 // Saves a turn that no engine ran. `folders`: the folder with the history first, then the workspace of the conversation

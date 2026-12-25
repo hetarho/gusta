@@ -162,7 +162,6 @@ gusta-kind: format
   - `hyper-external-port` (1024–65535, default `4603`): the port of the external listener, on loopback only.
   - `hyper-dev-port` (1024–65535, default `4602`): the port of the dev control listener, which serves a change being checked.
   - `hyper-preview-base` (`-`|host name, default `-`): the public base host of preview addresses, such as `preview.example.com`. `-` = previews on the private network only.
-  - `hyper-preview-limit` (1–50, default `6`): previews open at once across the server. Past it the longest-idle one stops first.
 
 ## Sessions
 - `vibe loop` owns preflight once, active/report lifecycle, batching, headless fresh sessions, CI wait and stop cleanup. Unit mode (`GUSTA_VIBE_UNIT=1` or gusta-start autopilot unit1) finishes exactly the assigned task, or the one planning slice its recovery asks for (SSOT + gusta-create-task together); untasked SSOT deltas, reviews and ideation are never planned there — `vibe loop` stops with `needs-sketch`. It returns one JSON result: `{kind,id,outcome,pushed,next,agentChecks}`; agentChecks may be empty when no agent acceptance applies. No implementation subagents.

@@ -75,7 +75,7 @@ test('connecting runs the steps in order, reports each and gives previews their 
   const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-domain-'))
   const previews = await createPreviews({
     ...context, env: { XDG_STATE_HOME: dir }, root: '/srv', clock: Date.now, services: {},
-    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': '-', 'hyper-preview-limit': '2' },
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': '-' },
     deps: { previews: { connects: async () => true } },
   })
   t.after(async () => { await previews.dispose(); rmSync(dir, { recursive: true, force: true }) })

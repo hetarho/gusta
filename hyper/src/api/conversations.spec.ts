@@ -80,3 +80,25 @@ it('shows a turn without parts, or with parts it cannot read, as its messages an
       .toEqual([{ who: 'user', text: 'First\n\nSecond' }, { who: 'assistant', text: 'To both.' }]);
   }
 });
+
+it('shows the lines the server told where they were told, the last ones after the answer', () => {
+  const page = readConversationPage({
+    conversation: { id }, next: null, at: 9, told: ['Second end', 7],
+    turns: [{ id: 'a', request: 'First', provider: 'claude', answer: 'One' }, { id: 'b', request: 'Second', provider: 'claude', answer: 'Go on?', told: ['First end'] }],
+    standing: [{ id: 6, data: { type: 'answer', text: 'Go on?', choices: ['Yes', 'No'] } }],
+    frames: [{ id: 8, data: { type: 'notice', text: 'Third end' } }],
+  })!;
+  expect(conversationOfPage(page.turns, page).messages.map(({ text }) => text))
+    .toEqual(['First', 'One', 'First end', 'Second', 'Go on?', 'Second end', 'Third end']);
+});
+
+it('shows a line told while a turn worked between its messages and the text after them, as while it worked', () => {
+  const turn = { id: 'a', request: 'First', provider: 'claude', answer: 'Go on?', parts: [{ messages: ['First'], text: 'Go on?', told: ['Published', 7] }] };
+  const texts = (turns: unknown[], standing?: unknown[]) => read(turns, standing).map(({ text, ended }) => [text, ended].filter(Boolean).join(' '));
+  expect(texts([turn])).toEqual(['First', 'Published', 'Go on?']);
+  expect(texts([turn], [{ id: 6, data: { type: 'answer', text: 'Go on?', choices: ['Yes', 'No'] } }])).toEqual(['First', 'Published', 'Go on?']);
+  const ended = { id: 'b', request: 'First\n\nSecond', ended: 'cut' };
+  expect(texts([{ ...ended, parts: [{ messages: ['First'], text: 'Half', told: ['Published'] }, { messages: ['Second'], text: 'Rest', told: ['Stopped'] }] }]))
+    .toEqual(['First', 'Published', 'Half', 'Second', 'Stopped', 'Rest cut']);
+  expect(texts([{ ...ended, request: 'First', parts: [{ messages: ['First'], told: ['Published'] }] }])).toEqual(['First cut', 'Published']);
+});

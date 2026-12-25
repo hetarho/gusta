@@ -229,3 +229,136 @@ test('a changed base moves the listener on its port and refuses the old public n
   await assert.rejects(server.rebind(), /every interface/)
   assert.equal(await status('feat--shop.new.example.com'), 404, 'refused although the listener could not move')
 })
+
+// The products of the listener, by `label` under the public base or by `host` of the owner's. `asked` records each lookup.
+async function withProduct(t, found, respond = (req, res) => res.end('product'), base = 'preview.example.com') {
+  const seen = [], asked = [], previewed = []
+  const upstream = http.createServer((req, res) => { seen.push({ url: req.url, headers: req.headers }); respond(req, res) })
+  upstream.on('upgrade', (req, socket) => {
+    seen.push({ url: req.url, headers: req.headers })
+    socket.on('error', () => {}).write('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSet-Cookie: s=1; Domain=example.com\r\n\r\n')
+    socket.on('data', chunk => socket.write(`echo ${chunk}`))
+  })
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const { port } = upstream.address()
+  const server = createPreviewServer({
+    settings: { ...SETTINGS, 'hyper-preview-base': base },
+    previews: { route: label => { previewed.push(label) }, touch() {} },
+    product: async query => { asked.push(query); const one = found(query, port); return one?.port ? { holds: async () => true, ...one } : one },
+  })
+  const listen = await server.listen()
+  t.after(async () => { await server.close(); upstream.closeAllConnections(); upstream.close() })
+  return { server, listen, port, seen, asked, previewed }
+}
+const shop = ({ label, host }, port) => label === 'live--shop' || host === 'shop.example.org' ? { project: 'aaa', port } : undefined
+const PRODUCT_HOSTS = ['live--shop.preview.example.com', 'shop.example.org']
+
+test('a product answers every path under its label and its host names, and sees its visitor', async t => {
+  const { listen, seen, asked, previewed } = await withProduct(t, shop)
+  const paths = ['/', '/api/rooms?q=1', '/local/status', '/x/%2e%2e/api/', '/%zz']
+  for (const host of PRODUCT_HOSTS) for (const path of paths) assert.deepEqual([(await get(listen, path, { host })).status, seen.at(-1).url], [200, path], `${host}${path}`)
+  assert.deepEqual(previewed, [])
+  // Case, port and a trailing dot name the same host, which reaches the product as it was sent.
+  for (const host of ['Shop.Example.org:443', 'shop.example.org.', 'LIVE--shop.preview.example.com']) {
+    const answer = await get(listen, '/form', { method: 'POST', body: 'a', host, headers: {
+      origin: `https://${host}`, 'x-forwarded-for': '203.0.113.7', forwarded: 'for=1.1.1.1', 'x-real-ip': '1.1.1.1', 'x-forwarded-host': 'evil.example', cookie: `a=1; ${DEVICE_COOKIE}=secret`,
+    } })
+    assert.equal(answer.text, 'product')
+    const { headers } = seen.at(-1)
+    assert.deepEqual([headers.host, headers.origin, headers['x-forwarded-for'], headers['x-forwarded-host'], headers['x-forwarded-proto']], [host, `https://${host}`, '203.0.113.7', host, 'https'])
+    assert.deepEqual([headers.forwarded, headers['x-real-ip'], headers.cookie], [undefined, undefined, 'a=1'])
+  }
+  assert.deepEqual([asked[0], asked.at(-2)], [{ label: 'live--shop' }, { host: 'shop.example.org' }])
+  // A Connection header cannot take away what the proxy and the browser stated.
+  await get(listen, '/', { host: PRODUCT_HOSTS[1], headers: { origin: 'https://evil.example', 'x-forwarded-for': '203.0.113.7', connection: 'close, x-forwarded-for, origin' } })
+  assert.deepEqual([seen.at(-1).headers.origin, seen.at(-1).headers['x-forwarded-for']], ['https://evil.example', '203.0.113.7'])
+})
+
+test('an upgraded connection of a product is tunnelled on any path and ends when the product is dropped', async t => {
+  const { server, listen, seen } = await withProduct(t, shop)
+  for (const host of PRODUCT_HOSTS) {
+    const { socket, closed, until } = raw(listen, handshake('/api/events', `Origin: https://${host}\r\nX-Forwarded-For: 203.0.113.7\r\n`).replace('feat--shop.preview.example.com', host))
+    const head = await until('\r\n\r\n')
+    assert.match(head, /^HTTP\/1\.1 101 /)
+    assert.equal(/domain=/i.test(head), host === 'shop.example.org')
+    socket.write('ping')
+    await until('echo ping')
+    const { url, headers } = seen.at(-1)
+    assert.deepEqual([url, headers.host, headers.origin, headers['x-forwarded-for']], ['/api/events', host, `https://${host}`, '203.0.113.7'])
+    server.drop('product:aaa')
+    await closed
+  }
+})
+
+test('a cookie of a product loses its Domain under the preview base alone', async t => {
+  const cookies = ['a=1; Domain=example.com; Path=/', 'b=2']
+  const { listen } = await withProduct(t, shop, (req, res) => res.writeHead(200, { 'set-cookie': cookies }).end())
+  assert.deepEqual((await get(listen, '/', { host: PRODUCT_HOSTS[0] })).headers['set-cookie'], ['a=1; Path=/', 'b=2'])
+  assert.deepEqual((await get(listen, '/', { host: PRODUCT_HOSTS[1] })).headers['set-cookie'], cookies)
+})
+
+test('a stopped product, one with nothing published and one that does not answer say so', async t => {
+  const answers = { stopped: { project: 'aaa', stopped: true }, empty: { project: 'aaa' }, silent: { project: 'aaa', port: 1 } }
+  const { listen, seen } = await withProduct(t, ({ label, host }) => answers[(label ?? host).replace('live--', '').split('.')[0]])
+  for (const [name, status, text] of [['stopped', 503, /is stopped/], ['empty', 404, /Nothing is published/], ['silent', 502, /product does not answer/]]) {
+    for (const host of [`live--${name}.preview.example.com`, `${name}.example.org`]) {
+      const answer = await get(listen, '/api/', { host })
+      assert.equal(answer.status, status, host)
+      assert.match(answer.text, text)
+      const upgrade = await raw(listen, handshake('/').replace('feat--shop.preview.example.com', host)).closed
+      assert.ok(upgrade.startsWith(`HTTP/1.1 ${status} `) && text.test(upgrade), upgrade)
+    }
+  }
+  assert.deepEqual(seen, [])
+})
+
+test('a product gets a request only over a connection that is its own, whoever takes its port', async t => {
+  // Another program has the port from the moment the product was found.
+  const got = [], sockets = [], ports = [], foreign = net.createServer(socket => { sockets.push(socket); ports.push(socket.remotePort); socket.on('error', () => {}).on('data', chunk => got.push(String(chunk))); socket.write('HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nsecret') })
+  await new Promise(resolve => foreign.listen(0, '127.0.0.1', resolve))
+  t.after(() => { for (const socket of sockets) socket.destroy(); foreign.close() })
+  const checked = []
+  const answers = { taken: async from => { checked.push(from); return false }, unknown: async () => { throw new Error('ss failed') }, unchecked: undefined }
+  const { listen } = await withProduct(t, ({ label }) => ({ project: 'aaa', port: foreign.address().port, holds: answers[label.replace('live--', '')] }))
+  for (const name of Object.keys(answers)) {
+    const host = `live--${name}.preview.example.com`
+    const answer = await get(listen, '/', { method: 'POST', body: 'private', host })
+    assert.deepEqual([answer.status, answer.text], [502, 'The product does not answer.\n'], name)
+    assert.match(await raw(listen, handshake('/').replace('feat--shop.preview.example.com', host)).closed, /^HTTP\/1\.1 502 [^]*does not answer/)
+  }
+  assert.deepEqual(got, [])
+  // What was checked are the connections themselves.
+  assert.deepEqual(checked, ports.slice(0, 2))
+})
+
+test('a product that ends after its connection was checked loses the request, and what takes its port gets nothing', async t => {
+  const got = []
+  let product, accepted
+  const start = (port, onSocket) => new Promise(resolve => { const server = net.createServer(onSocket).listen(port, '127.0.0.1', () => resolve(server)) })
+  product = await start(0, socket => { accepted = socket.on('error', () => {}) })
+  const { port } = product.address()
+  let next
+  const { listen } = await withProduct(t, () => ({ project: 'aaa', port, holds: async () => {
+    // Between the check and the request the product ends and another program listens on its port.
+    while (!accepted) await new Promise(resolve => setImmediate(resolve))
+    accepted.resetAndDestroy()
+    await new Promise(resolve => product.close(resolve))
+    next = await start(port, socket => { got.push('connected'); socket.on('error', () => {}).on('data', chunk => got.push(String(chunk))) })
+    return true
+  } }))
+  t.after(() => next.close())
+  assert.equal((await get(listen, '/', { method: 'POST', body: 'private', host: PRODUCT_HOSTS[0] })).status, 502)
+  assert.deepEqual(got, [])
+})
+
+test('other hosts, a failed lookup and a server without a public base reach no product', async t => {
+  const { listen, seen, asked } = await withProduct(t, (query, port) => { if (query.host === 'broken.example.org') throw new Error('damaged'); return shop(query, port) })
+  for (const host of ['live--other.preview.example.com', 'x.shop.example.org', 'broken.example.org', 'preview.example.com', 'live--shop.example.org']) assert.equal((await get(listen, '/api/', { host })).status, 404, host)
+  // A preview's label is never asked as a product's.
+  const before = asked.length
+  assert.equal((await get(listen, '/')).status, 404)
+  assert.equal(asked.length, before)
+  const local = await withProduct(t, shop, undefined, '-')
+  for (const host of [...PRODUCT_HOSTS, 'live--shop.localhost']) assert.equal((await get(local.listen, '/', { host })).status, 404, host)
+  assert.deepEqual([seen, local.seen, local.asked], [[], [], []])
+})

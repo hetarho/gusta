@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r39 | One always-on server commands every project and administers itself from the owner's phone.
+> r40 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -52,7 +52,7 @@ gusta-first: [1, 2, 5]
   - A closed preview is stopped and leaves the room's Previews view, and its address no longer answers. The room is told in one line which previews closed and why, without a model call →~HYPER-4.
   - Closing removes the preview's own worktree. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
-  - Past the server-wide limit of open previews, a setting that defaults to 6, the longest-idle preview is stopped first and its room is told. ← server memory is limited
+  - The number of open previews has no limit, and no preview is stopped to make room for another. ← the owner compares every variant side by side, and one that is gone cannot be compared
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
   - A connection that fails because port 443 is already in use says that the port is in use. It names the addresses that hold the port, and the program wherever the server sees it without administrator rights. It never tells the owner to open a firewall.
   - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
@@ -515,7 +515,7 @@ gusta-first: [1, 2, 5]
     - A published version that ends by itself is started again. The view says so when it keeps ending.
   - The five versions published last are kept. The owner returns to one of them in the view, and it takes over as a new version does.
   - The owner stops the product in the view and starts it again. A stopped product's addresses say that it is stopped.
-  - The product is restored after the server restarts and stays up through a move →~HYPER-20. It does not count toward the limit of open previews and is never stopped for being idle →~HYPER-6. While the server itself restarts, the product does not answer.
+  - The product is restored after the server restarts and stays up through a move →~HYPER-20. It is never stopped for being idle. While the server itself restarts, the product does not answer.
   - Anyone with an address opens the product without signing in.
   - It has one address under the preview base →~HYPER-6 while a preview domain is connected, and any number of host names of the owner's.
     - The owner adds a host name in Live on a trusted device. The name must lie inside the zone of the DNS API token saved for the preview domain →=ARCH-21, and the server makes its DNS record and certificate →=ARCH-32.
@@ -546,7 +546,7 @@ gusta-first: [1, 2, 5]
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | room | report | accounts | preview | close)
 - press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
-- preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | owner closes ⇒ closed, room told | limit ⇒ longest-idle stopped)
+- preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | owner closes ⇒ closed, room told)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
@@ -590,6 +590,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r40 261225 HYPER-6✎ HYPER-48✎ At most 6 previews open on the server, a setting, with the longest-idle one stopped past it → no limit and no setting. The other rules that close a preview stay.
 - r39 261225 HYPER-28✎ HYPER-39✎ The tab line and the Yammy line fold away while the phone's keyboard is open → always in sight. The mark of a working conversation: whether it keeps moving unstated → turns for as long as it works, still with reduced motion.
 - r38 261225 HYPER-48✎ A publish asked in the room: undecided → a publish card the owner presses on a trusted device. The coordinator never publishes by itself. A preview base or external host name over a saved product name is refused.
 - r37 261225 HYPER-48+ HYPER-10✎ HYPER-7✎ A room hosts the project's product in a fourth view, Live: published by the owner, under host names of the owner's, with environment values kept on the server. Three room views → four. Removing a project closes its product too.

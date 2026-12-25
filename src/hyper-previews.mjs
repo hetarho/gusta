@@ -5,8 +5,8 @@
 //   {failed: {project, name, reason}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
-// {closed: {id, project, kind, name, reason}} with reason `closed`, `limit` or `gone`. A branch preview whose
-// branch is gone or landed is `closed`. A preview the limit stops is told in its room too.
+// {closed: {id, project, kind, name, reason}} with reason `closed` or `gone`. A branch preview whose
+// branch is gone or landed is `closed`.
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdir, readFile, rm } from 'node:fs/promises'
@@ -15,11 +15,10 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { CONTRACT, hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
-import { createPreviewServer, previewAddress } from './hyper-preview-server.mjs'
+import { createPreviewServer, previewAddress, productAddress, PRODUCT_LABEL } from './hyper-preview-server.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
-import { readUiLanguage, translator } from './ui-language.mjs'
 import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 
@@ -27,7 +26,7 @@ export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, command
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const isText = value => typeof value === 'string' && value.trim() !== '' && value.length <= 300
-const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 // Only a refused connection proves that nobody listens. A busy server can be slow to accept.
 const connects = port => new Promise(resolve => {
@@ -74,7 +73,8 @@ const DEFAULTS = {
   run: promisify(exec),
 }
 
-function labelFor(name, project, taken) {
+// The first free label for `name` of a project, both slugs. `taken` holds labels in use.
+export function labelFor(name, project, taken) {
   const full = `${name}--${project}`
   for (let n = 1; ; n++) {
     const suffix = n === 1 ? '' : `-${n}`
@@ -86,6 +86,7 @@ function labelFor(name, project, taken) {
 function checkInput({ project, kind, name, port, stop } = {}) {
   if (!isText(project) || !isText(name)) throw refusal(400, 'A preview needs a project and a name.')
   if (!CONTRACT.previewKinds.includes(kind)) throw refusal(400, `A preview kind is one of: ${CONTRACT.previewKinds.join(', ')}.`)
+  if (`${slug(name)}--` === PRODUCT_LABEL) throw refusal(400, `A preview cannot be named ${name}: that address belongs to the project's hosted product.`)
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw refusal(400, 'A preview port is an integer from 1024 to 65535.')
   if (stop === undefined || stop === null) return { project, kind, name, port }
   if (Number.isSafeInteger(stop.pid) && stop.pid > 1 && stop.pid !== process.pid) return { project, kind, name, port, stop: { pid: stop.pid } }
@@ -111,7 +112,6 @@ export async function create({ env, root, settings: initial, journal, services, 
   const settings = { ...initial, get 'hyper-preview-base'() { return base } }
   const file = path.join(hyperStateDir(env), 'previews.json')
   const entries = new Map((await readJSON(file) ?? []).map(entry => [entry.id, entry]))
-  const limit = Number(settings['hyper-preview-limit'])
   const now = () => new Date(clock()).toISOString()
   let listenPort
   let saving = Promise.resolve()
@@ -123,6 +123,8 @@ export async function create({ env, root, settings: initial, journal, services, 
   }
 
   const isOwnPort = port => port === listenPort || ['hyper-port', 'hyper-dev-port', 'hyper-preview-port', 'hyper-external-port'].some(key => port === Number(settings[key]))
+  // A hosted product answers paths that a preview refuses, so its port is never a preview's.
+  const isProductPort = port => Boolean(services.live?.holdsPort?.(port))
   // The group when `pid` leads one, else the process. null = neither runs, or it is not ours to signal.
   // A project's own session can run as another user (ARCH-18): for its pid, "not permitted" still means alive.
   function processOf(pid, channel) {
@@ -130,7 +132,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     return null
   }
   // Another program can take the port of a server that ended, and must not become public.
-  const usable = entry => !isOwnPort(entry.port) && (!entry.stop?.pid || processOf(entry.stop.pid, entry.channel) !== null)
+  const usable = entry => !entry.label.startsWith(PRODUCT_LABEL) && !isOwnPort(entry.port) && !isProductPort(entry.port) && (!entry.stop?.pid || processOf(entry.stop.pid, entry.channel) !== null)
   // A session of the project started it: its environment names the project.
   async function startedBy(pid, project) {
     const text = await deps.environ(pid).catch(async () => (await (await access())?.as(['cat', `/proc/${pid}/environ`]))?.stdout ?? '')
@@ -149,7 +151,7 @@ export async function create({ env, root, settings: initial, journal, services, 
 
   // Never signals a pid whose preview no longer answers: the number may belong to someone else by now.
   async function stopProcess({ project, label, port, stop, channel }) {
-    if (!stop || !(await deps.connects(port))) return
+    if (!stop || isProductPort(port) || !(await deps.connects(port))) return
     // A project session names this pid, so it must not reach a process of the server's user or of another project.
     if (channel && !(await startedBy(stop.pid, project))) {
       process.emitWarning(`The process of preview ${label} was not stopped: it is not shown to belong to the project.`)
@@ -214,15 +216,6 @@ export async function create({ env, root, settings: initial, journal, services, 
     if (changed) await save()
   }
 
-  async function tellStopped(stopped) {
-    if (!stopped.length) return
-    const t = translator(await readUiLanguage())
-    for (const { project, name } of stopped) {
-      services.rooms?.tell?.(project, t(`The preview ${name} was stopped. The server keeps at most ${limit} open and this one was idle the longest.`,
-        `미리보기 ${name}을(를) 중지했습니다. 서버는 최대 ${limit}개를 열어 두며, 이 미리보기가 가장 오래 쓰이지 않았습니다.`))
-    }
-  }
-
   const service = {
     get port() { return listenPort },
 
@@ -230,6 +223,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     async open(input, { channel = false } = {}) {
       const preview = checkInput(input ?? undefined)
       if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the hyper orchestrator.`)
+      if (isProductPort(preview.port)) throw refusal(409, `Port ${preview.port} serves a hosted product.`)
       if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'Previews need a host name. Set hyper-preview-base or hyper-hosts: gusta config --global')
       const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }
       if (!project) throw refusal(404, `This server has no project ${preview.project}.`)
@@ -240,7 +234,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       if (branch?.gone) throw refusal(409, `The project has no branch ${preview.name}.`)
       await prune(isSame)
 
-      // No await until the new entry is set, so calls at the same time cannot pass the limit together.
+      // No await until the new entry is set, so calls at the same time see each other's port and label.
       const others = [...entries.values()]
       const same = others.findIndex(isSame)
       const [known] = same < 0 ? [] : others.splice(same, 1)
@@ -248,9 +242,6 @@ export async function create({ env, root, settings: initial, journal, services, 
       if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves another preview.`)
       // The port answers for this preview now, so the server registered there before is gone.
       for (const entry of others.filter(entry => entry.port === preview.port)) remove(others.splice(others.indexOf(entry), 1)[0], 'gone')
-      others.sort((a, b) => Date.parse(a.lastSeenAt) - Date.parse(b.lastSeenAt))
-      const evicted = others.splice(0, Math.max(0, others.length + 1 - limit))
-      for (const entry of evicted) remove(entry, 'limit')
       const entry = {
         id: known?.id ?? randomBytes(6).toString('hex'),
         ...preview,
@@ -265,7 +256,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       entries.set(entry.id, entry)
       if (known && known.port !== entry.port) server.drop(entry.id)
       journal.append('system', 'previews', { opened: view(entry) })
-      await Promise.all([save(), tellStopped(evicted), ...evicted.map(stopProcess)])
+      await save()
       return view(entry)
     },
 
@@ -302,6 +293,9 @@ export async function create({ env, root, settings: initial, journal, services, 
       for (const entry of entries.values()) if (entry.label === label) return usable(entry) ? { id: entry.id, port: entry.port } : undefined
     },
 
+    // The URL of the hosted product with that label, or null while no public base is connected.
+    productAddress: label => productAddress(settings, label),
+
     touch(id) {
       const entry = entries.get(id)
       if (!entry || clock() - Date.parse(entry.lastSeenAt) < PREVIEW.touchMs) return
@@ -329,7 +323,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     },
   }
 
-  const server = createPreviewServer({ previews: service, settings, deps })
+  const server = createPreviewServer({ previews: service, product: async asked => services.live?.route?.(asked), settings, deps })
   listenPort = await server.listen()
   const branchCheck = setInterval(() => {
     prune(entry => entry.kind !== 'branch').catch(error => process.emitWarning(`The branch previews were not checked (${error.code ?? error.name}).`))

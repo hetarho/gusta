@@ -111,7 +111,7 @@ export function create(context) {
   const rooms = new Map()
   // Project id → the conversations with something waiting outside their engine. It outlasts the engines and the room.
   // The key is the conversation the caller named, or null. The value is the one it stands in, null while the room has none.
-  const flags = { rights: new Map() }
+  const flags = { rights: new Map(), live: new Map() }
   // Project id → the state of its GUSTA as read last (HYPER-46), null while it is not known. It outlasts the room too.
   const kits = new Map()
   // The version whose code runs. The file on disk can be another one after an update that waits for a restart.
@@ -1163,9 +1163,19 @@ export function create(context) {
         if (error.statusCode !== 404) throw error
       }
     },
-    // A line in a conversation from the server itself. It opens no engine.
-    tell(id, text, conversation) {
-      journal.append(placeOf(id), 'frame', { type: 'notice', text }, conversation ?? conversations.last(placeOf(id)) ?? undefined)
+    // A line in a conversation from the server itself. It opens no engine. The history keeps it for the pages read later
+    // and for the next turn (HYPER-48).
+    async tell(id, text, conversation) {
+      const to = conversation ?? conversations.last(placeOf(id)) ?? undefined, at = new Date().toISOString()
+      journal.append(placeOf(id), 'frame', { type: 'notice', text }, to)
+      if (!to) return
+      try {
+        const { root } = await projectOf(id)
+        await (await (deps.openConversation ?? openConversation)(root, to, { keepId: true })).tell(text, { at })
+      } catch (error) {
+        // The project was removed meanwhile.
+        if (error.statusCode !== 404) process.emitWarning(`A line of the server is not in the history: ${error.code ?? error.message}`)
+      }
     },
     // Looked up in the workspace of the named conversation first (HYPER-41), or without a name in every workspace of the
     // room as its list of reports does (HYPER-42). The project's folder comes last.
@@ -1231,6 +1241,7 @@ export function create(context) {
       ownerModels.forget(id)
       kept.forget(`${id}/`)
       for (const known of [kits, kitRead]) known.delete(id)
+      flags.live.delete(id)
       await context.services.rights?.forget(id)
       // Ending a waiting request looks the still listed project up again.
       rooms.delete(id)
