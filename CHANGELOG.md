@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.13
+
+Released: 2026-12-25.
+
+- A room in Hyper reads its preference context and saves its settings sheet as the project user. The server no longer fails with a permission error on the private record of recent choices.
+- A test guards the server paths that open a project's runtime files, so one that uses the server's own rights fails there.
+
 ## 0.25.12
 
 Released: 2026-12-25.
