@@ -423,6 +423,7 @@ gusta-kind: sessions
 | T346 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 683f03b41d85 | 2026-12-25T00:50Z |
 
 ## log
+- 261225 gusta-update-ssot HYPER start (T360: GUSTA of a workspace)
 - 261225 T346 done
 - 261225 T359 done
 - 261225 T358 done
@@ -442,4 +443,3 @@ gusta-kind: sessions
 - 261224 T339 done
 - 261224 T350 done
 - 261224 T338 done
-- 261224 gusta-create-task HYPER r23: T338-T349 created; ideation hyper-look-menu-and-kit-gate stays ready with three open questions
