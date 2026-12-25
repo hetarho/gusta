@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "tag": "runperm",
+  "branch": "gusta-session-start-runperm-75e4b877",
+  "host": "srv2304254",
+  "report": "spec/reports/261225-runperm.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T397",
+    "T398"
+  ],
+  "requiredVerificationTiers": true
+}
