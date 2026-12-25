@@ -760,11 +760,11 @@
       "branch": "gusta-session-start-runperm-75e4b877",
       "head": "efbc9633d3aebd56598ba88aa7aa00a4f70bbd7e",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-25T12:00:20.062Z",
+      "status": "withdrawn",
+      "at": "2026-12-25T12:00:21.667Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended",
+      "reason": "scope-done",
       "landed": "8129afbc68fb7d673a0f2028ca641578b9a494da"
     }
   },
