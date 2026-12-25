@@ -49,7 +49,6 @@ gusta-registered: true
 | T415 | The proxy's configuration carries every product site and rolls back a refused one | HYPER ARCH | T410 | todo |
 | T416 | The owner adds and removes host names of a product | HYPER ARCH | T413 T414 T415 | todo |
 | T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
-| T419 | A coordinator asks for a publishing and the owner's press on the card publishes | HYPER ARCH | T412 T418 | doing@261225.live |
 | T420 | The lobby is told of a publishing, and an external session sees its card without buttons | HYPER ARCH | T419 | todo |
 | T421 | A room has a fourth view, Live, with the product's card and the publish button | HYPER ARCH | T413 | todo |
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
@@ -68,6 +67,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T419
+- gusta-implement-task T420
 - gusta-implement-task T415
 - gusta-implement-task T408
