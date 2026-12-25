@@ -4,13 +4,13 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r35 | Development and verification rules for the GUSTA kit.
+> r38 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
   - product-stage: alpha
   - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client, its external page included. None dedicated to the CLI or editor extension.
-  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and of the external host name, and GitHub as the Git host of the first run's sign-in.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Hosting a product needs an `ss` of iproute2 that knows `--cgroup` →~ARCH-32. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and of the external host name, and GitHub as the Git host of the first run's sign-in.
   - supported-app-versions: VS Code ^1.106.0 for the extension
   - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network, DNS provider or Git host: the owner configures those by hand.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
@@ -285,10 +285,14 @@ gusta-first: [1, 3, 5]
   - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 - ARCH-32 [o] A hosted product →~HYPER-48 runs in service units of its own and is reached through the preview listener.
-  - One module holds one record per project in the server's state, written atomically: the build and serve commands, the kept versions each with its commit, worktree and port, which one is published, whether the owner stopped it, and the host names.
+  - One module holds one record per project in the server's state, written atomically: the build and serve commands, the kept versions each with its commit, worktree, port and serve command, which one is published, whether the owner stopped it, and the host names.
+    - A version always starts with the serve command it answered with, also when the owner returns to it or the server restarts. ← a release may change how it is served, and the newest command need not fit an earlier commit
+    - A swap is one write: the version, the published name, the commands and the stopped flag change together. ← a restart between two writes would pair a version with another's command
   - Each version has a worktree of its own at its commit. Its build and its process run as the second user →=ARCH-18 in service units separate from the server's, each ended with its whole control group. The process's unit starts again when it ends by itself. ← a child of the server dies with the server, and a product must outlive a restart and a move →~ARCH-19
   - Publishing builds in the new worktree, starts the process on a free loopback port and asks it for a page. Only after an answer does the record name the new version, and only then is the old unit stopped.
+  - With a remote, the count of commits ahead is taken after the remote was asked for its branch, seconds earlier at most. When the remote does not answer, the count is unknown. ← a count from the last fetch says 0 while another clone has pushed
   - A version answers when a request for `/` on its port gets any status below 500 within the time the publishing waits. A unit that keeps ending is left stopped after a fixed number of starts inside a fixed time, and the record says so.
+    - The answer counts only while every process that listens on that port belongs to the version's unit. ← the port may have been taken between its choice and the start
   - At its start the server starts the unit of each published version that is not running and stops every product unit no record names as published. A product the owner stopped is not started. ← a restart in the middle of publishing must leave one version, the recorded one
   - A server without the second user →=ARCH-18 hosts nothing, and the state it answers says so.
   - Saved environment values are one file per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
@@ -297,6 +301,9 @@ gusta-first: [1, 3, 5]
     - One build record is kept per kept version, capped in size, in the server's state.
     - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
   - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=HYPER-6 is unchanged.
+    - A request reaches the recorded port only while every process that listens on it belongs to the published version's unit. Otherwise, and when that cannot be told, the listener says that the product does not answer. ← a product that ended frees its port, and whatever takes it would be open to the public
+    - The listener opens the connection first, checks that this connection is the unit's, and only then sends the request over it. ← a port can change hands between a check and a later connection
+    - The setup check reports a server that cannot tell whose a port is, with what to install, and the first run installs it. The server starts without it, because only hosting needs it.
     - No preview is named `live`. ← its label would be the product's
     - The visitor's address is the one the proxy states. The proxy replaces what the visitor sent in that header.
     - Under the preview base a product's cookie loses its Domain as a preview's does. Under a host name of the owner's it is passed as sent. ← a cookie for the whole base would reach every preview
@@ -311,6 +318,9 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r38 261225 ARCH-1✎ ARCH-32✎ A port checked before the connection → the open connection itself is checked before the request is sent. The tool that tells whose a port is was unstated → `ss` with `--cgroup`, reported by the setup check and installed by the first run.
+- r37 261225 ARCH-32✎ A product's port reached whoever listens on it → only the published version's unit, at a publishing and at each request.
+- r36 261225 ARCH-32✎ One serve command per project for every version → each kept version has its own. A swap in one write and a count of commits ahead against the remote as asked, unknown when it does not answer, were unstated.
 - r35 261225 ARCH-32✎ A product's address under the preview base, the values a restarted unit reads, DNS cleanup at a disconnect, the visitor's address and the coordinator's step unstated → `live--<project>`, a copy of the values per version, records removed before the token is forgotten, the proxy's header, and a step that only asks.
 - r34 261225 ARCH-32+ A hosted product runs in service units of its own, with one record per project, values handed through an environment file, routes on the preview listener and one proxy site per host name.
 - r33 261225 ARCH-18✎ How the server opens a project's runtime files unstated → as the second user, as it changes the project's files. A conversation failed when its preferences could not be read → it runs without them.
