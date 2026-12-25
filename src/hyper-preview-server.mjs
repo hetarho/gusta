@@ -144,9 +144,9 @@ function refuseSocket(socket, status, text) {
  * @param {object} options
  * @param {object} options.settings its `hyper-preview-base` may be a getter; `rebind` follows a change
  * @param {{route: (label: string) => {id: string, port: number} | undefined, touch: (id: string) => void}} options.previews
- * @param {(asked: {label: string} | {host: string}) => Promise<{project: string, port?: number, stopped?: boolean} | undefined>} [options.product]
+ * @param {(asked: {label: string} | {host: string}) => Promise<{project: string, port?: number, stopped?: boolean, down?: boolean} | undefined>} [options.product]
  *   the product with that label under the public base, or with that host name of the owner's. Without a port nothing
- *   is published or the owner stopped it.
+ *   is published, the owner stopped it (`stopped`) or its own process does not listen on its port (`down`).
  */
 export function createPreviewServer({ previews, product, settings, deps = {} }) {
   // `settings` is read at each use: the public base can change while the listener runs.
@@ -180,6 +180,7 @@ export function createPreviewServer({ previews, product, settings, deps = {} }) 
     const found = await product(label === null ? { host } : { label })
     if (!found) return undefined
     if (found.stopped) return { refusal: [503, PRODUCT_STOPPED] }
+    if (found.down) return { refusal: [502, PRODUCT_NO_ANSWER] }
     if (!found.port) return { refusal: [404, PRODUCT_UNPUBLISHED] }
     return { id: `product:${found.project}`, port: found.port, ownHost: label === null, headers: productHeaders(req), noAnswer: PRODUCT_NO_ANSWER, touch() {} }
   }

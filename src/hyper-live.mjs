@@ -102,6 +102,8 @@ export async function create({ env, services, clock, journal, deps: injected }) 
   const fetches = new Map()
   // Projects whose published version was told to keep ending.
   const ending = new Set()
+  // Why the port of a product could not be checked, as told last.
+  let unchecked
 
   // A journal that cannot be written does not end a change of a product.
   function tell(project, change, data = {}) {
@@ -185,9 +187,12 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     if (!started.ok) return started.reason
     const unit = unitName(project, version.id)
     for (const until = clock() + LIVE.answerMs; ;) {
-      if (await deps.probe(version.port)) return null
+      const answers = await deps.probe(version.port)
+      const port = answers ? await units.holds(unit, version.port) : null
+      if (port?.held) return null
       const state = await units.running(unit)
       if (state.ok && state.keepsEnding) return 'The product kept ending when it was started.'
+      if (clock() >= until && port) return port.reason ?? 'What answers on the port of the product is not its own process.'
       if (clock() >= until) return `The product did not answer on its port within ${LIVE.answerMs / 1000} seconds.`
       await deps.sleep(WAIT.pollMs)
     }
@@ -353,12 +358,21 @@ export async function create({ env, services, clock, journal, deps: injected }) 
 
   /**
    * For the preview listener: the product with that label under the preview base or that host name of the owner's.
-   * `port` is there only while a version is published and the owner has not stopped it.
+   * `port` is there only while a version is published, the owner has not stopped it and its unit alone listens there.
+   * `down` tells that the last of these is not so or not known: whatever takes the port of a product that ended must
+   * not be reached.
    * @param {{ label?: string, host?: string }} asked
    */
   async function route({ label, host }) {
     if (!hosting) return undefined
-    const answer = (project, record) => ({ project, stopped: record.stopped, port: record.stopped ? undefined : publishedOf(record)?.port })
+    const answer = async (project, record) => {
+      const version = record.stopped ? null : publishedOf(record)
+      if (!version) return { project, stopped: record.stopped }
+      const { held, reason } = await units.holds(unitName(project, version.id), version.port)
+      // Once for each reason: the requests of visitors must not fill the log.
+      if (reason && reason !== unchecked) warn('The port of a product was not checked, so no visitor reaches it', unchecked = reason)
+      return { project, stopped: false, ...(held ? { port: version.port } : { down: true }) }
+    }
     const found = records().find(({ record }) => label ? record.label === label : record.hosts.includes(host))
     if (found) return answer(found.project, found.record)
     // A project that has not published yet has a label too, unless another product holds it.

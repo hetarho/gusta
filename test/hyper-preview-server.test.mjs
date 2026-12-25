@@ -298,9 +298,9 @@ test('a cookie of a product loses its Domain under the preview base alone', asyn
 })
 
 test('a stopped product, one with nothing published and one that does not answer say so', async t => {
-  const answers = { stopped: { project: 'aaa', stopped: true }, empty: { project: 'aaa' }, silent: { project: 'aaa', port: 1 } }
+  const answers = { stopped: { project: 'aaa', stopped: true }, empty: { project: 'aaa' }, down: { project: 'aaa', stopped: false, down: true }, silent: { project: 'aaa', port: 1 } }
   const { listen, seen } = await withProduct(t, ({ label, host }) => answers[(label ?? host).replace('live--', '').split('.')[0]])
-  for (const [name, status, text] of [['stopped', 503, /is stopped/], ['empty', 404, /Nothing is published/], ['silent', 502, /product does not answer/]]) {
+  for (const [name, status, text] of [['stopped', 503, /is stopped/], ['empty', 404, /Nothing is published/], ['down', 502, /product does not answer/], ['silent', 502, /product does not answer/]]) {
     for (const host of [`live--${name}.preview.example.com`, `${name}.example.org`]) {
       const answer = await get(listen, '/api/', { host })
       assert.equal(answer.status, status, host)

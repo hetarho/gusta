@@ -24,6 +24,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
     time: Date.parse('2026-12-25T10:00:00Z'), settings: { land: 'main' }, remote: true, tips: { remote: A, local: A }, onBranch: new Set([A, B, C]),
     trees: new Map(), up: new Set(), keepsEnding: new Set(), asked: [], git: [], nextPort: 4700,
     build: async () => ({ ok: true, code: 0, result: 'success', output: 'built\n' }), start: async () => ({ ok: true }), answers: async () => true,
+    holds: name => ({ ok: true, held: world.up.has(name) }),
     ...given,
   }
   const said = (...entry) => world.asked.push(entry)
@@ -37,6 +38,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
       return answer
     },
     running: async name => ({ ok: true, running: world.up.has(name), keepsEnding: world.keepsEnding.has(name) }),
+    holds: async (name, port) => world.holds(name, port),
     stop: async name => { said('stop', name, store.read('app').published); world.up.delete(name); return { ok: true } },
     list: async (prefix = UNIT_PREFIX) => ({ ok: true, units: [...world.up].filter(name => name.startsWith(prefix)).sort() }),
   }
@@ -626,7 +628,7 @@ test('a product is found by its label and host names while it is published, and 
   context.services.projects = { find: async id => projects.find(project => project.id === id), list: async () => projects }
   context.services.previews = { productAddress: label => world.noBase ? null : `https://${label}.preview.example.com` }
   const label = 'live--my-app'
-  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: false, port: undefined })
+  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: false })
   assert.equal(await live.route({ label: 'live--other' }), undefined)
   assert.deepEqual((await live.state('app')).addresses, [])
 
@@ -653,9 +655,48 @@ test('a product is found by its label and host names while it is published, and 
   assert.equal((await live.route({ label })).port, 4703)
 
   await live.stop('app')
-  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: true, port: undefined })
+  assert.deepEqual(await live.route({ label }), { project: 'app', stopped: true })
   assert.ok(live.holdsPort(4703))
   // A damaged record of another project closes nothing.
   writeFileSync(path.join(store.folder('two'), 'record.json'), 'x')
   assert.equal((await live.route({ host: 'shop.example.org' })).project, 'app')
+})
+
+test('a product whose unit does not hold its port is not reached, whatever listens there', async t => {
+  const { store, world, live, publish } = await machine(t)
+  const first = await publish(), unit = unitName('app', first.version), asked = { label: 'live--app' }
+  store.write('app', { ...store.read('app'), hosts: ['shop.example.org'] })
+  const down = { project: 'app', stopped: false, down: true }
+  const checks = []
+  world.holds = (name, port) => { checks.push([name, port]); return { ok: true, held: world.up.has(name) } }
+  assert.equal((await live.route(asked)).port, 4700)
+  // The unit was given up after too many starts, and another program answers on the port it left.
+  world.up.delete(unit)
+  world.keepsEnding.add(unit)
+  assert.equal(await world.answers(4700), true)
+  assert.deepEqual([await live.route(asked), await live.route({ host: 'shop.example.org' })], [down, down])
+  assert.deepEqual(checks, Array(3).fill([unit, 4700]))
+  // It is reached again once its own unit is back.
+  world.up.add(unit)
+  assert.equal((await live.route(asked)).port, 4700)
+  // A port that cannot be checked is not reached either, which is told once.
+  const told = [], hear = warning => told.push(warning.message)
+  process.on('warning', hear)
+  t.after(() => process.off('warning', hear))
+  world.holds = () => ({ ok: false, reason: 'spawn ss ENOENT' })
+  assert.deepEqual([await live.route(asked), await live.route(asked)], [down, down])
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(told.filter(text => text.includes('spawn ss ENOENT')).length, 1)
+})
+
+test('a version does not take over while something else answers on its port', async t => {
+  const { store, world, publish } = await machine(t)
+  const first = await publish()
+  world.holds = () => ({ ok: true, held: false })
+  const foreign = await publish()
+  assert.deepEqual([foreign.ok, foreign.reason], [false, 'What answers on the port of the product is not its own process.'])
+  world.holds = () => ({ ok: false, reason: 'spawn ss ENOENT' })
+  assert.equal((await publish()).reason, 'spawn ss ENOENT')
+  assert.equal(store.read('app').published, first.version)
+  assert.deepEqual([...world.up], [unitName('app', first.version)])
 })

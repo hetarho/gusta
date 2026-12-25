@@ -14,7 +14,7 @@ const PATHS = `${COPY}/bin:/usr/bin`
 
 // A server with the two users. No command runs: `calls` keeps what the administrator was asked, and `reply` answers
 // it ({ code, stdout, stderr }, or nothing for a plain success).
-function machine(t, { reply = () => {}, projectAccess } = {}) {
+function machine(t, { reply = () => {}, projectAccess, run } = {}) {
   const base = mkdtempSync(path.join(os.tmpdir(), 'gusta-live-units-'))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const calls = [], waits = []
@@ -24,7 +24,7 @@ function machine(t, { reply = () => {}, projectAccess } = {}) {
   }
   const store = createLiveStore({ deps: { dir: path.join(base, 'live') } })
   store.setValue('app', 'API_KEY', SECRET)
-  const units = createLiveUnits({ deps: { projectAccess: projectAccess ?? (async () => users), folder: store.folder, sleep: async ms => { waits.push(ms) } } })
+  const units = createLiveUnits({ deps: { projectAccess: projectAccess ?? (async () => users), folder: store.folder, run, sleep: async ms => { waits.push(ms) } } })
   const request = version => ({ project: 'app', version, cwd: `/srv/gusta/app-live/${version}`, port: 4710, command: 'npm start -- "$PORT"', envFile: store.copyValues('app', version) })
   return { base, calls, waits, store, units, request }
 }
@@ -303,6 +303,37 @@ test('running, stop and list answer from what the administrator replies', async 
   assert.deepEqual(calls, [['systemctl', 'list-units', '--all', '--plain', '--no-legend', '--type=service', 'gusta-live-*']])
   assert.deepEqual((await units.list(unitPrefix('app'))).units, ['gusta-live-app.v1.service', 'gusta-live-app.v2.service', 'gusta-live-app.v3.build.service'])
   assert.deepEqual(calls.at(-1).at(-1), 'gusta-live-app.*')
+})
+
+test('a unit holds a port while every socket that listens there was opened in it', async t => {
+  let listing = '', code = 0
+  const asked = []
+  const { calls, units } = machine(t, { run: async (command, args) => { asked.push([command, ...args]); return { code, stdout: listing, stderr: code ? 'ss: no such option\n' : '' } } })
+  const unit = unitName('app', 'v1'), own = `/system.slice/${unit}`
+  const listed = (...groups) => groups.map(group => `LISTEN 0      511    127.0.0.1:4710 0.0.0.0:* ${group && `cgroup:${group}`}\n`).join('')
+  for (const [held, ...groups] of [
+    [true, own], [true, own, `${own}/worker`], [false],
+    // Another version, a project session, and a unit of that name in the project user's own manager.
+    [false, `/system.slice/${unitName('app', 'v2')}`], [false, '/system.slice/gusta-room-0a.service'], [false, `/user.slice/user-1001.slice/user@1001.service/app.slice/${unit}`],
+    // A second program that shares the port, and one whose control group is gone or not told.
+    [false, own, '/system.slice/gusta-room-0a.service'], [false, 'unreachable:1a2b'], [false, own, ''],
+  ]) {
+    listing = listed(...groups)
+    assert.deepEqual(await units.holds(unit, 4710), { ok: true, held }, listing)
+  }
+  assert.deepEqual(asked[0], ['ss', '-H', '-ltn', '--cgroup', 'sport = :4710'])
+  // Requests that come together share a listing. A later one gets a new one.
+  asked.length = 0
+  listing = listed(own)
+  assert.deepEqual(await Promise.all([1, 2, 3].map(() => units.holds(unit, 4710))), Array(3).fill({ ok: true, held: true }))
+  assert.equal(asked.length, 1)
+  await units.holds(unit, 4710)
+  assert.equal(asked.length, 2)
+  code = 1
+  assert.deepEqual(await units.holds(unit, 4710), { ok: false, reason: 'ss failed: ss: no such option' })
+  assert.equal((await units.holds('ssh.service', 22)).ok, false)
+  // The administrator is not asked.
+  assert.deepEqual(calls, [])
 })
 
 test('a failing administrator call returns a reason and throws nothing', async t => {

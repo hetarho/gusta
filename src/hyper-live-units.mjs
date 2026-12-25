@@ -6,13 +6,15 @@ import nodeFs from 'node:fs'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { createLiveStore, LIVE } from './hyper-live-store.mjs'
-import { HYPER_USERS, projectAccess } from './hyper-users.mjs'
+import { HYPER_USERS, projectAccess, run } from './hyper-users.mjs'
 
 export const UNIT_PREFIX = 'gusta-live-'
 // `limitMs`: after it systemd ends a build that has not ended. `pollMs`: how often the server asks whether it has.
 const BUILD = { limitMs: 1_800_000, pollMs: 1_000 }
 // Seconds a stopped unit gets before what is left of it is killed. A stop must fit into one administrator call.
 const STOP_SEC = 10
+// How long the listing of a port may take. A visitor waits for it.
+const LISTED_MS = 5_000
 const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta hyper.`
 
 // Ids as the store checks them (src/hyper-live-store.mjs). None has a dot, which separates the parts of a unit name.
@@ -81,12 +83,16 @@ const shown = text => Object.fromEntries(text.split('\n').flatMap(entry => {
 /**
  * Every function answers `{ ok: true, … }` or `{ ok: false, reason }` and throws nothing.
  * `deps.projectAccess` is projectAccess of src/hyper-users.mjs, `deps.folder` the store's folder of a project,
- * `deps.fs` node:fs or a stand-in for it, `deps.sleep` waits the given milliseconds.
+ * `deps.fs` node:fs or a stand-in for it, `deps.sleep` waits the given milliseconds, `deps.run` is run of
+ * src/hyper-users.mjs, which calls a command as the server's own user.
  */
 export function createLiveUnits({ env = process.env, deps = {} } = {}) {
   const fs = deps.fs ?? nodeFs
   const sleep = deps.sleep ?? pause
+  const call = deps.run ?? run
   const folder = deps.folder ?? createLiveStore({ env }).folder
+  // Unit and port → the listing of that port that runs now.
+  const listings = new Map()
   let users
 
   // Throws why this server runs no unit.
@@ -155,6 +161,17 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
     const stopped = await (await access()).admin(['systemctl', 'stop', unit])
     if (stopped.code !== 0 && (await state(unit)).loaded) throw new Error(said(['systemctl', 'stop'], stopped))
     await (await access()).admin(['systemctl', 'reset-failed', unit])
+  }
+
+  // Whether every socket that listens on the port was opened in the unit. The kernel keeps the control group a socket
+  // was opened in, and `ss` tells it without administrator rights. The whole path counts: the project user can have a
+  // unit of the same name in its own manager. A second listener can share the port and take some of its requests.
+  async function listens(unit, port) {
+    const listed = await call('ss', ['-H', '-ltn', '--cgroup', `sport = :${port}`], { timeout: LISTED_MS })
+    if (listed.code !== 0) throw new Error(said(['ss', '-ltn'], listed))
+    const group = `/system.slice/${unit}`
+    const groups = listed.stdout.split('\n').filter(line => line.trim()).map(line => /\scgroup:(\S+)/.exec(line)?.[1] ?? '')
+    return groups.length > 0 && groups.every(found => found === group || found.startsWith(`${group}/`))
   }
 
   return {
@@ -227,6 +244,14 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
     running: name => answered(async () => {
       const { active, sub, restarts } = await state(name)
       return { ok: true, running: ['active', 'activating', 'deactivating', 'reloading'].includes(active) && sub !== 'exited', keepsEnding: sub === 'failed' && !unitParts(name).build, state: active, restarts }
+    }),
+
+    // `held`: the unit listens on the port and nothing else does. Requests that come together share one listing, so
+    // that visitors start one process at a time.
+    holds: (name, port) => answered(async () => {
+      const key = `${productUnit(name)} ${port}`
+      if (!listings.has(key)) listings.set(key, listens(name, port).finally(() => listings.delete(key)))
+      return { ok: true, held: await listings.get(key) }
     }),
 
     stop: name => answered(async () => {
