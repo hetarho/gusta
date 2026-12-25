@@ -432,6 +432,7 @@ gusta-kind: sessions
 - 261225 suggest ARCH-13: 대기 중인 메시지와 같은 글을 다시 보내는 중에 연결이 끊기면(HYPER-47, T390에서 남긴 경우), 앞선 대기 메시지가 시작한 턴의 start를 새 메시지의 확인으로 볼 수 있다. 그 뒤 POST가 거절되면 글이 입력칸으로 돌아오지 않는다. 메시지를 보낼 때 같은 글의 대기 메시지도 함께 세도록 hyper/src/app/store.ts를 고치는 것을 검토하기
 
 ## log
+- 261225 release 0.25.12: version, changelog and lock
 - 261225 T383 review P1 fixed by T389 and T393, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T372 review P1 fixed by T390, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T390 done
@@ -451,4 +452,3 @@ gusta-kind: sessions
 - 261225 T385 done
 - 261225 T381 done
 - 261225 sketch chat-tables-photo-wait: stage 3, three texture prototypes for the hyper web client
-- 261225 sketch chat-tables-photo-wait: ARCH r32 ARCH-13, HYPER r30 HYPER-25 -> T381-T384; texture and version move still open
