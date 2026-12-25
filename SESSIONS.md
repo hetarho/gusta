@@ -508,6 +508,7 @@ gusta-kind: sessions
 - 261225 decided HYPER-10: 글자를 크게 하면 방 머리줄의 뷰 전환이 사라지는 문제를 어떻게 고칠까? → 폭이 20rem보다 좁으면 머리줄을 두 줄로 하고 뷰 전환과 새 대화 버튼을 둘째 줄에 둔다(HYPER r42, T449) (alt: 한 줄을 지키고 버튼을 44px로 고정 — 큰 글자에서 여전히 모자람 / 뷰 전환을 메뉴 안으로)
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 decided T450: Which side of the descriptor test to change? The test, not the keeper: in production the service manager starts the product, so a descriptor of the asking process cannot reach it. Alternative: close every descriptor above 2 in the start of the unit.
+- 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 
 ## log
 - 261225 T449 done
