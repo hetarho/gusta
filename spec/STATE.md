@@ -46,7 +46,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T412 | Publishing builds a version beside the running one and swaps only after it answers | HYPER ARCH | T410 T411 | doing@261225.live |
 | T413 | The web client reads and commands a hosted product | HYPER ARCH | T412 | todo |
 | T414 | The preview listener answers a product under its label and its host names | HYPER ARCH | T412 | todo |
 | T415 | The proxy's configuration carries every product site and rolls back a refused one | HYPER ARCH | T410 | todo |
@@ -72,6 +71,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T412
+- gusta-implement-task T413 T414
 - gusta-implement-task T415
 - gusta-implement-task T408
