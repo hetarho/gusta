@@ -493,6 +493,7 @@ gusta-kind: sessions
 - 261225 decided T423: T423 HYPER-48: 카드의 요청 읽기와 공용 helper에 필요한 파일이 touches에 없었다 → api/publish.ts·RightsCards.tsx·Live.tsx·external-mode.spec.tsx를 touches에 더했다. 외부 세션은 이미 허용된 요청 목록만 읽는다. 빌드 단계는 Live 상태를 읽어 카드에 함께 보인다 (alt: 후속 태스크로 분리, 카드에 배포 중만 표시)
 - 261225 parked HYPER-48: T423 반영 뒤 소유자 확인: 휴대폰에서 배포 요청 카드의 커밋·명령이 잘리지 않는지, 배포를 누르면 바로 배포 중으로 바뀌는지, 끝난 카드가 대화 중간 제자리에 서는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 decided T440: 배포 카드에서 누른 답의 응답이 유실되고 재조회가 아직 대기 중이면 버튼을 잠글까, 돌려줄까? 결정: 실패로 표시하지 않고 결과 미확인을 유지한 채 버튼을 돌려준다. 이유: 서버는 요청 하나에 답 하나만 받으므로 다시 눌러도 두 번 배포되지 않고, 답이 정말 유실됐을 때 카드가 영영 잠기지 않는다. 대안: 서버가 상태를 바꿀 때까지 계속 잠그기
+- 261225 parked T423: T423: review findings remain after 2 fix rounds (P2 hyper/src/features/live/PublishCard.tsx:59); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
