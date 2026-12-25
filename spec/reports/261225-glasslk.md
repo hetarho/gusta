@@ -10,6 +10,7 @@ gusta-kind: report
 - task T444: completed · claude[default]/opus@medium (ea98d3165a42)
 - task T448: completed · claude[default]/opus@high (b86150c8cf76)
 - task T445: completed · claude[default]/sonnet@high (4c28efd3f917)
+- task T446: completed · claude[default]/opus@medium (fdc7d629020c)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -395,11 +396,13 @@ gusta-kind: report
 - 261225 parked HYPER-48: T423 반영 뒤 소유자 확인: 휴대폰에서 배포 요청 카드의 커밋·명령이 잘리지 않는지, 배포를 누르면 바로 배포 중으로 바뀌는지, 끝난 카드가 대화 중간 제자리에 서는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked T423: T423: review findings remain after 2 fix rounds (P2 hyper/src/features/live/PublishCard.tsx:59); decide how to proceed
 - 261225 parked T444: T444 반영 뒤 소유자 확인: 휴대폰에서 네 테마의 유리와 벽, 긴 대화의 스크롤, 키보드가 열릴 때 탭 줄과 입력 상자, 상태 알약과 토스트가 어색하지 않은지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 parked HYPER-15: T446 반영 뒤 소유자 확인: 휴대폰에서 (1) 대화 탭 줄이 옆으로 잘 밀리는지, (2) iOS와 Android에서 키보드가 열렸을 때 입력 상자와 대화가 가려지지 않는지, (3) 네 테마 모두 글이 잘 읽히는지, (4) 작업 중 표시가 끊김 없이 도는지, (5) 뷰가 네 개일 때(Live가 들어온 뒤) 머리줄에서 방 이름의 첫 글자들과 고른 뷰가 보이고 뷰 전환이 옆으로 밀리는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T444 (unit 3): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T448
 - review T448 (unit 4): approved by codex/gpt-6.1-terra@ultra
 - review T445 (unit 5): approved by codex/gpt-6.1-terra@high
+- review T446 (unit 6): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T449
 
 ## next
 - continue remaining work
