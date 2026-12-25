@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import contract from '@contract';
 import { Messages } from './chat/Messages';
 import { Plan } from './chat/Plan';
@@ -14,7 +14,14 @@ import type { Conversation } from './chat/reduce';
 import { AddAccount } from './features/accounts/AddAccount';
 import { KitCard } from './features/kit/KitCard';
 import { Screen } from './owner/Screen';
+import { ExternalEnter } from './screens/ExternalEnter';
 import { Home } from './screens/Home';
+import { Pair } from './screens/Pair';
+
+// Settings imports sheets that listen on the document when they are read.
+vi.stubGlobal('document', new JSDOM('').window.document);
+const { Settings } = await import('./screens/Settings');
+vi.unstubAllGlobals();
 
 const theme = readFileSync(new URL('./theme.css', import.meta.url), 'utf8');
 
@@ -109,7 +116,8 @@ const staged = (selectors: string) => {
 };
 
 const files = (name: string) => {
-  const root = theme.match(name === fallback ? /:root \{\s*--tile-wall:[^}]*\}/ : new RegExp(`:root\\[data-theme="${name}"\\] \\{\\s*--tile-wall:[^}]*\\}`))?.[0] ?? '';
+  const own = `\\.theme-sample\\[data-theme="${name}"\\] \\{\\s*--tile-wall:[^}]*\\}`;
+  const root = theme.match(new RegExp(`${name === fallback ? ':root' : `:root\\[data-theme="${name}"\\]`}, ${own}`))?.[0] ?? '';
   return ['tile-wall', 'cornice'].map((of) => root.match(new RegExp(`--${of}: url\\('/walls/([^']+)'\\);`))?.[1]);
 };
 
@@ -132,8 +140,10 @@ it('stands every view before the same wall, in the same light', () => {
   for (const layer of ['band-visor', 'cornice']) expect(band).toContain(`var(--${layer})`);
   expect(staged('.chat-scroll')).toContain('var(--light-pool)');
   expect(staged('.chat-scroll::before')).toContain('var(--light-air)');
-  // No view changes them for itself.
-  for (const layer of ['tile-wall', 'cornice', 'light-pool', 'light-air']) expect(rules.split(`var(--${layer})`), layer).toHaveLength(2);
+  // No view changes them for itself. A theme sample draws the wall and the band again, and the two pages without a list the pool.
+  for (const [layer, uses] of [['tile-wall', 2], ['cornice', 2], ['light-pool', 2], ['light-air', 1]] as const) {
+    expect(rules.split(`var(--${layer})`), layer).toHaveLength(uses + 1);
+  }
 });
 
 it('gives the light no space, lets it rise once and keeps the staging still', () => {
@@ -145,7 +155,7 @@ it('gives the light no space, lets it rise once and keeps the staging still', ()
   expect(lamp).toMatch(/ sticky top-0 .*-mb-px .*h-px;/);
   expect(lamp).toMatch(/border-image: var\(--light-air\) 0 fill \/ 0 \/ 0 0 [\d.]+rem 0;/);
   const rising = rules.match(/@media not \(prefers-reduced-motion: reduce\) \{\s*([^{}]*) \{ animation: lights-up ([\d.]+)s ease-out; \}\s*\}/)!;
-  expect(rising[1]).toBe('.shell::before, .conversation::before, .chat-scroll::before');
+  expect(rising[1]).toBe(`.shell::before, .conversation::before, .chat-scroll::before, ${PAGE_LAMP}`);
   expect(Number(rising[2])).toBeLessThanOrEqual(0.6);
   // Named there and where its frames are, so nowhere outside the query.
   expect(rules.match(/lights-up/g)).toHaveLength(2);
@@ -295,8 +305,8 @@ it.each(names)('%s: keeps every text readable on the wall, the light and the pap
 
 // What is made of image pieces (HYPER-15). jsdom applies no stylesheet: the rules are read, and their selectors are tried on the components.
 const PIECES = { frame: 'svg', plate: 'svg', ticket: 'svg', 'ticket-lit': 'svg', 'ticket-dim': 'svg', gilt: 'webp' };
-const FRAMED = '.message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card';
-const UNFRAMED = '.chat-card .message, .sheet .message, .screen-card .screen-card';
+const FRAMED = '.message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card, .theme-sample, .photo';
+const UNFRAMED = '.chat-card .message, .sheet .message, .screen-card .screen-card, .chat-card:has(> .theme-samples)';
 const TICKETS = '.choices > *, .chat-actions button:not(.primary, .theme-sample, .setting-back, .underline), .home-actions button, .notice-next button, .yammy-button';
 /** The selector lists of the rules that name a token. */
 const users = (name: string) => [...rules.matchAll(/^ {2}([^\s{][^{]*) \{([^}]*)\}/gm)]
@@ -327,7 +337,7 @@ it('draws one frame around answers and cards, and shows the latest answer by lig
 
 it('leaves a hairline, the surface and the same size where a piece has not loaded', () => {
   const bodies = (selector: string) => rules.split(`\n  ${selector} {`).slice(1).map((after) => after.split('}')[0]).join('\n');
-  for (const selector of ['.message, .chat-card', '.lobby-row', '.screen-card', '.notice-card', '.primary', '.sheet', TICKETS]) {
+  for (const selector of ['.message, .chat-card', '.lobby-row', '.screen-card', '.notice-card', '.chat-actions .theme-sample', '.photo', '.primary', '.sheet', TICKETS]) {
     expect(bodies(selector), selector).toMatch(/ border border-edge[ ;]/);
   }
   expect(bodies('.primary')).toMatch(/ bg-accent /);
@@ -363,12 +373,15 @@ it('hangs no framed box inside a framed box', () => {
     AddAccount: createElement(AddAccount, { lang: 'en', tools: ['claude'], online: true, add: none as never }),
     Home: createElement(Home, { lang: 'en', rooms: [], screens: [], unread: {}, latestNotice: '', navigate: none, external: null, logout: async () => true }),
     Screen: createElement(Screen, { lang: 'en', definition: screen, sources: { rooms: [] }, onAction: none, onLink: none, disabled: false } as never),
+    Settings: settings('walnut'),
+    Pair: pairing,
+    ExternalEnter: external,
   };
   for (const [name, element] of Object.entries(drawn)) {
     const { document } = new JSDOM(renderToStaticMarkup(element)).window;
     const framed = ([...document.querySelectorAll(FRAMED)] as Element[]).filter((box) => !box.matches(UNFRAMED));
     expect(framed.length, name).toBeGreaterThan(0);
-    for (const box of framed) expect(box.parentElement!.closest(FRAMED), name).toBeNull();
+    for (const box of framed) expect(framed.filter((outer) => outer !== box && outer.contains(box)), name).toEqual([]);
     for (const owner of document.querySelectorAll('.owner-message')) expect(owner.matches(FRAMED)).toBe(false);
   }
 });
@@ -402,6 +415,80 @@ it('draws progress as a groove that the accent fills smoothly', () => {
   expect(staged('.progress-bar')).toMatch(/ bg-canvas;\s*box-shadow: inset /);
   expect(staged('.progress-bar > span')).toMatch(/ bg-accent;/);
   expect(rules).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.progress-bar > span \{ transition: width 0\.2s ease-out; \}/);
+});
+
+// Theme samples and the two pages outside a conversation (HYPER-15).
+const PAGE_LAMP = '.shell:has(> .pair-panel)::after';
+function settings(current: string) {
+  const none = () => {};
+  return createElement(Settings, { lang: 'en', secure: false, setLanguage: none, online: true, pairCode: none as never,
+    domain: { domain: null, progress: null, failed: false, actions: {} } as never,
+    external: { external: null, failed: false, hostName: null, hostFailed: false, rooms: [], actions: {} } as never,
+    theme: { current: current as never, pending: false, error: null, choose: none } });
+}
+const pairing = createElement(Pair, { lang: 'en', error: null, busy: false, onPair: () => {} });
+const external = createElement(ExternalEnter, {
+  lang: 'en', mode: { state: 'none', notice: null, error: null, entering: false } as never, onEnter: () => {},
+});
+
+it.each(names)('draws each sample with its own wall, band and frame while %s is chosen', (chosen) => {
+  const { document } = new JSDOM(`<html data-theme="${chosen}"><body>${renderToStaticMarkup(settings(chosen))}</body></html>`).window;
+  const samples = [...document.querySelectorAll('.theme-sample')] as Element[];
+  expect(samples.map((sample) => sample.getAttribute('data-theme'))).toEqual([...names]);
+  for (const [at, token] of ['tile-wall', 'cornice'].entries()) {
+    const stated = [...rules.matchAll(/^ {2}([^\s{][^{]*) \{([^}]*)\}/gm)]
+      .flatMap(([, selectors, body]) => [...body.matchAll(new RegExp(`--${token}: url\\('/walls/([^']+)'\\);`, 'g'))].map(([, file]) => [selectors, file]));
+    for (const [index, sample] of samples.entries()) {
+      // What the sample states for itself wins over what it would inherit from the chosen theme.
+      expect(stated.filter(([selectors]) => sample.matches(selectors)).map(([, file]) => file), names[index])
+        .toEqual([[IMAGES[names[index]].tile, IMAGES[names[index]].cornice][at]]);
+    }
+  }
+  for (const sample of samples) expect(sample.matches(FRAMED)).toBe(true);
+  // The card of the samples has no frame around theirs.
+  expect(samples[0].closest('.chat-card')!.matches(UNFRAMED)).toBe(true);
+});
+
+it('lights a sample as the top of a view is lit, so that its text is measured with the view', () => {
+  const sample = staged('.chat-actions .theme-sample');
+  expect(sample).toContain('background-image: var(--band-visor), var(--cornice), var(--wall-shade), var(--tile-wall);');
+  expect(sample).toContain('background-size: 100% var(--band-height), 100% var(--band-height), 100% 100%, var(--tile-size) auto;');
+  expect(sample).toContain(' bg-panel ');
+});
+
+it('hangs a lamp over the pairing page and the external page, where a room has it', () => {
+  for (const page of [pairing, external]) {
+    const { document } = new JSDOM(`<main class="shell">${renderToStaticMarkup(page)}</main>`).window;
+    expect(document.querySelector('.shell')!.matches(PAGE_LAMP.replace('::after', ''))).toBe(true);
+  }
+  const lamp = staged(PAGE_LAMP);
+  expect(lamp).toMatch(/pointer-events-none absolute inset-x-0 -z-1;/);
+  // Below the header's height the measurement has the pool over every spot of the band.
+  expect(lamp).toContain('top: calc(env(safe-area-inset-top) + var(--size-header));');
+  expect(lamp).toContain('var(--light-pool)');
+});
+
+it('leaves every token and colour to the owner\'s own stylesheet, which is in no layer', () => {
+  // What is left after the layers, the theme block and the faces states no token, and nothing is important, which would turn the order round.
+  let rest = '', depth = 0, skipped = 0;
+  for (const part of rules.split(/([{}])/)) {
+    if (part === '{') {
+      if (!skipped && /(?:@layer [\w-]+|@theme)\s*$/.test(rest)) skipped = depth + 1;
+      depth++;
+    } else if (part === '}') {
+      if (depth-- === skipped) skipped = 0;
+    } else if (!skipped) rest += part;
+  }
+  expect(rest).not.toMatch(/--[\w-]+\s*:/);
+  expect(rules).not.toContain('!important');
+  // `none` in the owner's stylesheet switches the tile or the lit band off: each is one image layer and nothing else.
+  for (const layer of ['tile-wall', 'cornice']) {
+    const uses = rules.split(';').filter((declaration) => declaration.includes(`var(--${layer})`));
+    expect(uses.length).toBeGreaterThan(0);
+    for (const use of uses) expect(use).toMatch(/(?:^|[{\s])background(?:-image)?:/);
+  }
+  expect(readFileSync(new URL('./tailwind.css', import.meta.url), 'utf8')).toContain('@import "./theme.css";');
+  expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toContain(`href="${contract.assets.ownerTheme}"`);
 });
 
 const token = (name: string) => theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1];
