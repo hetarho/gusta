@@ -12,7 +12,7 @@ import { editorChat } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
-import { CONVERSATION_ENV, endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
+import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -77,10 +77,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
-  const saved = Promise.all(endCutTurns(journal, stream => stream === STREAM)
-    // An earlier version named no conversation in its events. It had the one in the project folder.
-    .map(turn => saveCutTurn(root, cleaned, { ...turn, conversation: turn.conversation ?? conversations.folder(STREAM) })
-    .catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))))
+  // An earlier version named no conversation in its events. It had the one in the project folder.
+  const cut = endCutTurns(journal, stream => stream === STREAM, { env: cleaned, conversationOf: conversations.folder, foldersOf: async () => [root] })
 
   function talkOf(id) {
     if (!talks.has(id)) talks.set(id, {
@@ -259,7 +257,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   }
   async function open(talk) {
     const [{ route }, skill, language] = await Promise.all([nextRoute(talk),
-      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), saved])
+      readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8'), readUiLanguage(), cut.saved])
     const opened = await openChat({ targetRoot: root, env: { ...cleaned, [CONVERSATION_ENV]: talk.id }, emit: frame => emit(talk, frame), language, instructions: skillBody(skill),
       provider: route.tool, account: route.account,
       // Called as a turn starts, before its route: a later choice is for the next turn (HYPER-38).
@@ -295,6 +293,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   }
 
   return {
+    cutShown: cut.shown,
     // Resolves when the engine has taken the frame. The turn it starts reports through the journal.
     async receive(body) {
       const { conversation, ...frame } = body ?? {}
@@ -371,7 +370,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     async dispose() {
       disposed = true
       for (const { engine } of talks.values()) engine?.dispose()
-      await Promise.all([frames.ended(STOP_MS), saved])
+      await Promise.all([frames.ended(STOP_MS), cut.saved])
     },
   }
 }

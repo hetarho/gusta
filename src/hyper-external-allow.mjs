@@ -1,6 +1,7 @@
 // What an external session may call and receive (HYPER-32, ARCH-22). Pure: the external listener applies it.
 // Everything is an allow-list. A route, frame, field, command, stream or kind that is not named here is refused,
 // so one that is added elsewhere stays closed until this module names it.
+import { WRITTEN } from './conversations.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 
 /**
@@ -66,7 +67,7 @@ const SHOWN = {
   passed: ['id', 'text', 'read', 'returned'],
   progress: ['text', 'activity'],
   plan: ['snapshot'],
-  answer: ['text', 'choices', 'error', 'stopped', 'approval'],
+  answer: ['text', 'choices', 'error', 'stopped', 'approval', WRITTEN],
   questions: ['questions'],
   run: ['state', 'status', 'unreadable', 'stopFailed', 'stopReason', 'summary'],
   notice: ['text'],
@@ -114,7 +115,7 @@ function openOnly({ conversations, last, at }) {
   return { conversations: open, next: null, last: open.some(({ id }) => id === last) ? last : null, at }
 }
 // A saved turn names its tool, which is left out as in the frames.
-const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended'])
+const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN])
 function conversationPage(page) {
   const { id } = page.conversation
   const frames = events => events.flatMap(event => {

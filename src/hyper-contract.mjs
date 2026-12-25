@@ -71,6 +71,8 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
  * @property {(id: string, name: string, conversation?: string) => Promise<{name: string, text: string}>} report one `spec/reports/*.md`
  *   of the workspace of `conversation`, without it of the first workspace that has it as in `roomReports`, else of the project
+ * @property {Promise<void>} cutShown the turns the last stop cut have their ends. The lobby has it too. The server waits for
+ *   it before it creates the next service.
  * @property {() => Promise<void>} resume reads every project's GUSTA and opens every conversation with a stored run.
  *   The server calls it once, after every service is created.
  * @property {(id: string) => Promise<void>} close
@@ -92,6 +94,7 @@ import { fileURLToPath } from 'node:url'
  * @property {string} [provider]
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
+ * @property {string} [written] of an ended turn: the answer text written until then. Its `answer` frame has it too.
  *
  * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
  *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`

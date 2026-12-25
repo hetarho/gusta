@@ -440,6 +440,17 @@ test('a raw route answers a client asset before pairing, with the host check and
   assert.equal((await (await start(t)).call('GET', path)).status, 503)
 })
 
+test('no later service hears the end of a turn that the last stop cut', async t => {
+  const heard = []
+  const rooms = { create: ({ journal }) => ({
+    cutShown: new Promise(resolve => setTimeout(resolve, 20)).then(() => { journal.append('room:a', 'frame', { type: 'answer', cut: true }) }),
+  }) }
+  const notices = { create: ({ journal }) => { journal.subscribe(({ data }) => heard.push(data)) } }
+  const { server } = await start(t, { services: { rooms, notices } })
+  assert.deepEqual(server.context.journal.since(0).map(({ data }) => data), [{ type: 'answer', cut: true }])
+  assert.deepEqual(heard, [])
+})
+
 test('closing disposes the services once, last first', async t => {
   const order = []
   const fake = name => ({ create: () => ({ dispose: async () => { order.push(name) } }) })

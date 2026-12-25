@@ -408,6 +408,8 @@ export async function createHyperServer({ env = process.env, root, settings, ins
         if (!module) continue
         const service = await module.create(context)
         started.push(service)
+        // Before the next service listens: the end of a turn that the last stop cut is no news.
+        await service?.cutShown
         context.services[name] = service
         addRoutes(routes, await module.routes?.(context, service) ?? [])
       }

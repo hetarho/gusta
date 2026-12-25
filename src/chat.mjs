@@ -43,6 +43,17 @@ export const typedText = text => {
   const line = text.trim()
   return line.startsWith('/') ? line : framed(text)
 }
+// Throws when a text holds a secret as it is, or once the characters that no view shows are gone.
+export function guardText(text, guard) {
+  guard(text)
+  guard(clean(text))
+}
+// The text written in a turn that has no whole answer, as it may be kept and sent. None when it holds a secret.
+export function keptText(text, guard) {
+  if (!text) return undefined
+  try { guardText(text, guard) } catch { return undefined }
+  return framed(spoken(text)) || undefined
+}
 const visible = (value, t) => {
   const text = spoken(value)
   return text.length <= 12000 ? text : text.slice(0, 12000) + t('\n… (truncated)', '\n… (이후 생략)')
@@ -72,19 +83,10 @@ export function createChat({ root, project = root, whole = false, provider, env,
     last = visible(text, t)
     return last
   }
-  function checked(text, guard) {
-    if (!text) return undefined
-    try {
-      guard(text)
-      guard(clean(text))
-    } catch { return undefined }
-    return framed(spoken(text)) || undefined
-  }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
     const guard = await agentGuard([project, root], env)
-    guard(request)
-    guard(clean(request))
+    guardText(request, guard)
     if (shared) guard(shared)
     else unanswered = { request, read: taking?.read ?? [] }
     signal?.throwIfAborted()
@@ -122,10 +124,9 @@ export function createChat({ root, project = root, whole = false, provider, env,
         onReady?.()
       }
       text = await answering
-      guard(text)
-      guard(clean(text))
+      guardText(text, guard)
     } catch (error) {
-      written = checked(coordinator.written, guard)
+      written = keptText(coordinator.written, guard)
       coordinator.clear?.()
       throw error
     }
@@ -154,8 +155,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   function pass(text, onRead) {
     const turn = taking, message = typedText(text)
     if (!turn?.guard || !message || message.startsWith('/')) return false
-    turn.guard(message)
-    turn.guard(clean(message))
+    guardText(message, turn.guard)
     return coordinator.pass?.(message, () => {
       turn.read.push(typedText(spoken(message)))
       onRead?.()

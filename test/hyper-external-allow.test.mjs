@@ -196,13 +196,13 @@ test('a list and a page of a conversation carry named fields only', () => {
   const frame = (id, data, more) => ({ id, at: 'T', stream: 'room:a', kind: 'frame', data, ...more })
   const page = open => ({
     conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1,
-    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut' }],
+    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', account: 'secret' }],
     standing: [frame(1, { type: 'ready', waiting: true, model: 'secret' }), frame(2, { type: 'models' })],
     frames: [frame(3, { type: 'notice', text: 'x', private: true }), frame(4, { type: 'notice', text: 'x', account: 'secret' }, { conversation: 'c' })],
   })
   const shown = open => ({
     conversation: record('c', { open }), next: null, at: 9,
-    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut' }],
+    turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut' }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half' }],
     standing: [frame(1, { type: 'ready', waiting: true }, { conversation: 'c' })], frames: [frame(4, { type: 'notice', text: 'x' }, { conversation: 'c' })],
   })
   for (const open of [true, false]) assert.deepEqual(filterAnswer('roomConversation', page(open), GRANT), shown(open))
@@ -247,6 +247,8 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
   for (const stream of ['lobby', 'room:a']) {
     assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, failure: { account: 'secret' } }),
       { type: 'answer', text: 't', error: true, approval: null })
+    const ended = { type: 'answer', text: 'Request stopped.', error: true, stopped: true, written: 'Half' }
+    assert.deepEqual(cut(stream, { ...ended, model: 'secret' }), ended)
     assert.deepEqual(cut(stream, { type: 'ready', images: { count: 4 }, waiting: true, provider: 'x', model: 'm', access: 'bypass' }),
       { type: 'ready', images: { count: 4 }, waiting: true })
     assert.deepEqual(cut(stream, { type: 'plan', snapshot: { plan: { steps: ['s'], completed: 0 }, work: null, check: null, setting: { key: 'agents' } } }),

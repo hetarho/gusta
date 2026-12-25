@@ -20,6 +20,8 @@ import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/hyper-external-allow.mjs'
+import { renderIntake } from '../src/toolkit-doc.mjs'
+import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
 import { limitsRuntime, recordLimit } from '../src/provider-limits.mjs'
 import { CURRENT_KIT, lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
@@ -1416,6 +1418,45 @@ test('every room turn a stop cut ends once at the next start in its own conversa
     assert.deepEqual(turns.map(({ request, ended }) => [request, ended]), [[request, 'cut']])
   }
   assert.equal((await records()).length, 3)
+})
+
+test('a cut turn is checked for the kit secrets of its project and of its workspace before its end and its history show its text', async t => {
+  const { id, root, rooms, context, restart, frames, last } = setup(t)
+  const env = context.env = { ...context.env, GUSTA_SECRETS_HOME: path.join(context.root, 'secrets') }
+  await rooms.receive(id, { type: 'send', text: 'first' })
+  await startOver(context, rooms, id)
+  await rooms.receive(id, { type: 'send', text: 'further' })
+  const conversation = last(), workspace = plainFolders.at(root, conversation)
+  const values = { 'project-kit': 'project-value-0123456789', 'branch-kit': 'branch-value-0123456789' }
+  for (const [folder, name] of [[root, 'project-kit'], [workspace, 'branch-kit']]) {
+    mkdirSync(path.join(folder, 'spec/kits', name), { recursive: true })
+    writeFileSync(path.join(folder, 'spec/kits', name, 'INTAKE.md'), renderIntake({ name, version: '1.0.0', answers: [],
+      secrets: [{ id: 'api', env: 'KIT_KEY', state: 'provided', spendCap: null }] }))
+    await writeKitSecrets(folder, name, { KIT_KEY: values[name] }, { env })
+  }
+  let server = rooms
+  const tabbed = text => text.slice(0, 7) + '\t' + text.slice(7)
+  const texts = ['Half an ans', ...Object.values(values).flatMap(value => [value, tabbed(value)])]
+  const place = `room:${id}`
+  // The turns the setup left open end first.
+  await server.dispose()
+  server = await restart()
+  await server.cutShown
+  for (const [index, text] of texts.entries()) {
+    await server.dispose()
+    context.journal.append(place, 'frame', { type: 'start', text: `ask ${index}`, speaker: 'claude' }, conversation)
+    context.journal.append(place, 'frame', { type: 'progress', text }, conversation)
+    server = await restart()
+    await server.cutShown
+    assert.deepEqual(frames(conversation).at(-1), index ? CUT : { ...CUT, written: text }, text)
+  }
+  // A message with such a value is not kept either.
+  await server.dispose()
+  context.journal.append(place, 'frame', { type: 'start', text: `use ${tabbed(values['branch-kit'])}`, speaker: 'claude' }, conversation)
+  server = await restart()
+  await server.dispose()
+  const { turns } = await context.services.conversations.read(place, conversation)
+  assert.deepEqual(turns.map(({ request, ended, written }) => [request, ended, written]), texts.map((text, index) => [`ask ${index}`, 'cut', index ? undefined : text]))
 })
 
 test('a room without an open turn gets no frame at a start, and another room\'s cut turn does not touch it', async t => {
