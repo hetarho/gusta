@@ -45,6 +45,8 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
+| T450 | The descriptor test of a product unit does not depend on who runs the tests | ARCH | - | todo |
+| T451 | A line told between two turns stands between them when the clock shows one time for both | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -58,4 +60,4 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T408
+- gusta-implement-task T450
