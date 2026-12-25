@@ -842,16 +842,62 @@ it('misses no event between the first read and the opening of the stream', async
   expect(page.state().notices).toMatchObject([{ summary: 'Between' }]);
 });
 
-it('takes every event from a server that tells no place, or whose tabs could not be read', async () => {
+it('takes every event from a server that tells no place', async () => {
   const older = await openedLate({ older: true });
   expect(older.opened).toEqual([0]);
   expect(older.events.length).toBeGreaterThan(400);
   expect(older.texts('room:one')).toEqual(['Request 198', 'Answer 198', 'Request 199', 'Answer 199']);
-  const failed = await conversing({ answers: { '/api/lobby/conversations?open=1': () => { throw new HttpError(500, null); } } },
-    (server) => { server.add('room:one', [['Old', 'old']]); });
-  expect(failed.opened).toEqual([0]);
-  await failed.open('room:one');
-  expect(failed.texts('room:one')).toEqual(['Old', 'old']);
+});
+
+it('follows the events from the tabs of a room when those of the lobby cannot be read, and reads these again', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let server!: ReturnType<typeof conversationServer>, down = true;
+  const lobby = '/api/lobby/conversations?open=1';
+  const page = await conversing({ answers: { [lobby]: () => {
+    if (down) throw new HttpError(500, null);
+    return server.get(lobby);
+  } } }, (now) => {
+    server = now;
+    server.add('lobby', [['Old', 'old']]);
+    server.add('room:one', [['Built', 'built']]);
+  });
+  expect(page.state().phase).toBe('home');
+  expect(page.opened).toEqual([server.tell('system', 'owner', null) - 1]);
+  expect(page.events.map(({ kind }) => kind)).toEqual(['owner']);
+  page.store.navigate({ stream: 'room:one', id: 'one' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.texts('room:one')).toEqual(['Built', 'built']);
+  down = false;
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  page.store.navigate({ stream: 'lobby' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.texts()).toEqual(['Old', 'old']);
+});
+
+it('opens no stream while no tabs can be read, and tries again by itself', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  let server!: ReturnType<typeof conversationServer>, down = true;
+  const lists = ['/api/lobby/conversations?open=1', '/api/rooms/one/conversations?open=1'];
+  const page = await conversing({ answers: Object.fromEntries(lists.map((path, index) => [path, () => {
+    // A room that is gone does not make this a server of one conversation per place.
+    if (down) throw new HttpError(index ? 404 : 500, null);
+    return server.get(path);
+  }])) }, (now) => {
+    server = now;
+    server.add('lobby', [['Old', 'old']]);
+  });
+  expect([page.state().phase, page.opened]).toEqual(['unavailable', []]);
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect([page.state().phase, page.opened]).toEqual(['unavailable', []]);
+  down = false;
+  await vi.advanceTimersByTimeAsync(OUTBOX.settleMs);
+  expect(page.state().phase).toBe('home');
+  expect(page.opened).toEqual([server.tell('system', 'owner', null) - 1]);
+  page.store.navigate({ stream: 'lobby' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(page.texts()).toEqual(['Old', 'old']);
 });
 
 it('follows an external session without the lobby from the tabs of a room, and reads the rooms after them', async () => {
@@ -944,6 +990,23 @@ it('has the state of each tab, and the mark of a closed conversation that needs 
   page.server.tell('room:one', 'conversations', page.server.record('room:one', closed));
   await settled();
   expect(page.state().places['room:one']!.records[closed]!.state).toBe('idle');
+});
+
+it.each(['question', 'unread'])('marks a closed conversation (%s) that many used later stand before in the list', async (kind) => {
+  const storage = { getItem: (key: string) => key === 'hyper:conversations-read' ? '{"before":1,"seen":{}}' : null, setItem: () => {} };
+  let closed = '';
+  const page = await conversing({ storage }, (server) => {
+    closed = server.add('room:one', kind === 'unread' ? [['Ask me', 'Done']] : [], false);
+    if (kind === 'question') server.change('room:one', closed, { state: 'question' });
+    // The pages of this server have two.
+    for (let count = 0; count < 5; count++) server.add('room:one');
+  });
+  await page.open('room:one');
+  expect(page.events).toEqual([]);
+  expect(pastNeedsOwner(page.state(), 'room:one')).toBe(true);
+  page.store.showConversation('room:one', closed);
+  await settled();
+  expect(pastNeedsOwner(page.state(), 'room:one')).toBe(kind === 'question');
 });
 
 it('says what an install changed that was already running, without an earlier event', async () => {

@@ -14,7 +14,7 @@ import {
   type External, type ExternalActions, type ExternalHost,
 } from '../api/external';
 import {
-  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, readWaitingMessage, waitingPath, pastPath,
+  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, readWaitingMessage, waitingPath, pastPath, closedPath,
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
@@ -913,27 +913,54 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (current !== generation) disconnect();
   }
 
+  const readRooms = async () => roomList(await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path));
+
+  // The first list of tabs that can be read. Every list tells the same place in the events, so a room's does as well
+  // when the lobby's cannot be read or is not in reach. 'none': there is no place to ask.
+  async function findStart(current: number, lobby: boolean): Promise<{ stream: string; list: ConversationList } | 'single' | 'none' | 'failed'> {
+    if (lobby) {
+      const list = await findConversations(lobbyStream);
+      if (list) return list === 'single' ? list : { stream: lobbyStream, list };
+    }
+    if (current !== generation) return 'failed';
+    const streams = (await readRooms()).map(({ id }) => roomStream(id));
+    let missing = 0;
+    for (const stream of streams) {
+      if (current !== generation) return 'failed';
+      const list = await findConversations(stream);
+      if (typeof list === 'object') return { stream, list };
+      if (list) missing++;
+    }
+    if (lobby) return 'failed';
+    if (!streams.length) return 'none';
+    // One room can be gone by now. Only a server without the route has the list of none.
+    return missing === streams.length ? 'single' : 'failed';
+  }
+
   async function loadHome(current: number) {
     try {
-      const readRooms = async () => roomList(await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path));
       const lobby = !state.external || state.external.lobby;
       // The tabs come before everything that is kept here, with the place the events are followed from: nothing falls
-      // between them. Without the lobby in reach a room is needed to ask for its tabs, and the rooms are read again.
-      const first = lobby ? lobbyStream : (await readRooms()).map(({ id }) => roomStream(id))[0];
+      // between them. The rooms may have been read to ask for their tabs, and are read again.
+      const found = await findStart(current, lobby);
       if (current !== generation) return;
-      const list = first ? await findConversations(first) : undefined;
-      if (current !== generation) return;
+      if (found === 'failed') {
+        // From the first event on it would be sent the whole journal (HYPER-47).
+        set({ phase: 'unavailable' });
+        later(() => { if (current === generation) void loadHome(current); });
+        return;
+      }
       const rooms = await readRooms();
       if (current !== generation) return;
-      single = list === 'single';
-      // A server that tells no place, or no list now, sends its events from the first one on.
-      if (list && list !== 'single') cursor = list.at ?? cursor;
+      single = found === 'single';
+      // A server that tells no place sends its events from the first one on.
+      if (typeof found === 'object') cursor = found.list.at ?? cursor;
       forgetConversations();
       set({ phase: 'home', rooms, connection: 'connecting', places: {}, histories: {}, past: {} });
       if (!single) {
         readConversationMarks();
         // An external session without the lobby has no list of it.
-        if (lobby && list && list !== 'single') enter(lobbyStream, list);
+        if (lobby && typeof found === 'object') enter(lobbyStream, found.stream === lobbyStream ? found.list : undefined);
       }
       void loadNotices();
       subscribeEvents();
@@ -1225,14 +1252,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // The button of the past conversations tells of a closed one that needs the owner (HYPER-40), before their list is
-  // opened. The first page of that list has the ones used last. What an event told meanwhile is newer.
+  // opened and wherever it stands in that list. What an event told meanwhile is newer.
   async function loadClosed(stream: string) {
     // An external session is shown no closed conversation of the lobby (HYPER-32).
     if (state.external && stream === lobbyStream) return;
     const current = generation;
     const before = state.places[stream]?.records ?? {};
     try {
-      const list = readConversationList(await transport.get(pastPath(stream)));
+      const list = readConversationList(await transport.get(closedPath(stream)));
       if (current !== generation) return;
       changePlace(stream, ({ records }) => ({ records: { ...records, ...Object.fromEntries((list?.conversations ?? [])
         .filter(({ id, open }) => !open && records[id] === before[id]).map((record) => [record.id, record])) } }));

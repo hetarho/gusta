@@ -56,6 +56,8 @@ const pathOf = (stream: string, lobby: LobbyRoute, room: RoomRoute) => stream ==
 
 export const newConversationPath = (stream: string) => pathOf(stream, 'newLobbyConversation', 'newRoomConversation');
 export const openTabsPath = (stream: string) => `${pathOf(stream, 'lobbyConversations', 'roomConversations')}?open=1`;
+/** The closed ones that can need the owner. An older server answers the first page of the past list. */
+export const closedPath = (stream: string) => `${pathOf(stream, 'lobbyConversations', 'roomConversations')}?closed=1`;
 export function pastPath(stream: string, before?: string | null) {
   const path = pathOf(stream, 'lobbyConversations', 'roomConversations');
   return before ? `${path}?before=${encodeURIComponent(before)}` : path;

@@ -95,7 +95,8 @@ import { fileURLToPath } from 'node:url'
  *
  * @typedef {{conversations: ConversationRecord[], next: string | null, last: string | null, at: number}} ConversationList
  *   `GET …/conversations?limit=&before=` newest first, `next` is the `before` of the following page. With `open=1`
- *   the tabs in their order. `last` is the conversation used last. `at` is the journal id of this answer: a client that
+ *   the tabs in their order. With `closed=1` every closed conversation that is not idle or has a result, on one page:
+ *   the ones that can need the owner (HYPER-40). `last` is the conversation used last. `at` is the journal id of this answer: a client that
  *   enters reads the tabs before all it keeps and follows the events from there, so it is sent no older one (HYPER-47).
  *
  * @typedef {object} ConversationPage `GET …/conversations/:conversation?before=`
@@ -139,7 +140,7 @@ import { fileURLToPath } from 'node:url'
  * `GET /api/session` carries `theme` as well for a device that is not paired. The external listener's never does.
  *
  * @typedef {object} Conversations A place is `lobby` or `room:<projectId>`. An id that is not one of the place is refused with 404.
- * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean}) => Promise<ConversationList>} list
+ * @property {(place: string, page?: {limit?: number, before?: string, open?: boolean, closed?: boolean}) => Promise<ConversationList>} list
  * @property {(place: string, id: string, page?: {before?: string}) => Promise<ConversationPage>} read
  * @property {(place: string, id: string, open: boolean) => Promise<ConversationRecord>} setOpen
  * @property {(place: string) => Promise<ConversationRecord>} create answers the open empty conversation when there is one

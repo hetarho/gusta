@@ -46,7 +46,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T370 | New conversation button in a room's header, no photograph in the lobby's top or an empty conversation | HYPER | - | todo |
 | T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |
-| T378 | Fix review findings of T373 | ARCH | - | todo |
+| T378 | Fix review findings of T373 | ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
