@@ -44,7 +44,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T379 | Fix review findings of T371 | ARCH | - | todo |
+| T379 | Fix review findings of T371 | HYPER ARCH | - | doing@261225.chatread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -8,6 +8,9 @@ export type Handover = {
 };
 export type ClientBuild = ReturnType<typeof createClientBuild>;
 
+/** Stands for the build of a server that names none: one from before servers told it. Its client takes no handover. */
+export const UNNAMED_BUILD = 'unnamed';
+
 const RELOADED_KEY = 'hyper:reloaded-for';
 const HANDOVER_KEY = 'hyper:handover';
 
@@ -47,16 +50,22 @@ export function createClientBuild({ build, storage, reload }: {
       return read(key) === value;
     } catch { return false; }
   }
-  function forget() {
-    try { storage?.removeItem(HANDOVER_KEY); } catch { /* Nothing was written there. */ }
+  function remove(key: string) {
+    try { storage?.removeItem(key); } catch { /* Nothing was written there. */ }
   }
+  const forget = () => remove(HANDOVER_KEY);
   const hand = (handover: Handover) => write(HANDOVER_KEY, JSON.stringify(handover));
 
   return {
     known: build !== null,
-    /** Whether the page is to be loaded again for the server's build: it is another one, and no reload was made for it. */
-    isBehind: (server: unknown): server is string =>
-      build !== null && typeof server === 'string' && server !== '' && server !== build && read(RELOADED_KEY) !== server,
+    /** The server's build the page is to be loaded again for: another one, and no reload was made for it. */
+    meet(server: string): string | undefined {
+      if (build === null) return undefined;
+      if (server !== build) return read(RELOADED_KEY) === server ? undefined : server;
+      // The reload did its work. A later move to the same other build is a new one.
+      remove(RELOADED_KEY);
+      return undefined;
+    },
     /** False when the device could not keep what is typed, or that this reload was made: then the page stays. */
     renew(server: string, handover?: Handover) {
       if (handover && !hand(handover)) return false;

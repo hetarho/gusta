@@ -2615,23 +2615,20 @@ it.each([false, true])('loads the page again once when the server came back as a
   expect(back.state().phase).toBe('loading');
 });
 
-it('compares no build where the client or the server names none, and makes no reload it could not remember', async () => {
-  const { reload, session, load, storage } = tab(NEW);
+it('compares no build where the client names none, and makes no reload it could not remember', async () => {
+  const { reload, load, storage } = tab(NEW);
   const dev = await load(null);
   dev.server.connect('lost');
   dev.server.connect('online');
   await settled();
   expect(dev.gets.filter((path) => path === '/api/session')).toHaveLength(1);
-  session.build = undefined;
-  await load(OLD);
-  session.build = NEW;
   storage.setItem = () => { throw new Error('full'); };
   expect((await load(OLD)).state().phase).toBe('home');
   expect(reload).not.toHaveBeenCalled();
 });
 
-it.each([false, true])('has the text being typed, its photos and the view after the reload (external: %s)', async (external) => {
-  const { reload, session, load, kept } = tab(OLD, { external });
+it('has the text being typed, its photos and the view after the reload', async () => {
+  const { reload, session, load, kept } = tab(OLD);
   const page = await load(OLD);
   page.store.editDraft('lobby', 'For the lobby');
   await page.open('room:one');
@@ -2652,15 +2649,14 @@ it.each([false, true])('has the text being typed, its photos and the view after 
   expect(next.state().view).toMatchObject({ stream: 'room:one', id: 'one' });
   expect(next.state().drafts).toEqual({ [key('lobby')]: 'For the lobby', [key('room:one')]: 'Half a sentence' });
   expect(next.state().attachments[key('room:one')]).toEqual([photo]);
-  // Nothing of it stays on the device (HYPER-31).
-  expect([...kept.values()]).toEqual([NEW]);
+  expect(kept.size).toBe(0);
   await next.store.send({ stream: 'room:one', id: 'one' });
   await settled();
   expect(next.posts.filter(({ body }) => ['attach', 'send'].includes(String(body.type))).map(({ body }) => body.text ?? body.data)).toEqual(['AAAA', 'Half a sentence']);
 });
 
-it('keeps the handover through a second reload, and drops it when the session is over', async () => {
-  const { reload, session, load, kept } = tab(OLD, { external: true });
+it('keeps the handover through a second reload, and drops it when the pairing is over', async () => {
+  const { reload, session, load, kept } = tab(OLD);
   const page = await load(OLD);
   page.store.editDraft('lobby', 'Typed');
   session.build = NEW;
@@ -2671,9 +2667,72 @@ it('keeps the handover through a second reload, and drops it when the session is
   await load(NEW);
   expect(reload).toHaveBeenCalledTimes(2);
   expect(kept.get('hyper:handover')).toContain('Typed');
-  Object.assign(session, { state: 'none', build: undefined });
+  Object.assign(session, { paired: false, build: undefined });
   await load('gusta 1.3.0 cccccccccccc');
   expect(kept.has('hyper:handover')).toBe(false);
+});
+
+it.each([
+  ['a server from before builds were named', false, undefined], ['an external session', true, NEW], ['both', true, undefined],
+])('reloads for %s only when nothing is typed, and writes none of it on the device', async (_, external, build) => {
+  const { reload, session, load, kept, storage } = tab(OLD, { external });
+  const written: string[] = [];
+  const setItem = storage.setItem;
+  storage.setItem = (key, value) => { written.push(key); setItem(key, value); };
+  const page = await load(OLD);
+  await page.open();
+  page.store.editDraft('lobby', 'Half a sentence');
+  await page.store.addImages('lobby', [new Blob()]);
+  session.build = build;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  page.store.editDraft('lobby', '');
+  await settled();
+  expect(reload).not.toHaveBeenCalled();
+  expect(page.state().attachments[`lobby/${page.shown()}`]).toEqual([photo]);
+  page.store.removeImage('lobby', 0);
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+  page.store.editDraft('lobby', 'Typed while the page leaves');
+  expect(written).toEqual(['hyper:reloaded-for']);
+  // The same client came again: no second reload for this server.
+  await load(OLD);
+  expect(reload).toHaveBeenCalledTimes(1);
+  // Its own server came back, and then the other one again: that is another move.
+  session.build = OLD;
+  await load(OLD);
+  expect(kept.size).toBe(0);
+  session.build = build;
+  await load(OLD);
+  expect(reload).toHaveBeenCalledTimes(2);
+});
+
+it('takes back what was handed over before it waits for a server that names no build', async () => {
+  const { reload, session, load, kept } = tab(OLD);
+  const page = await load(OLD);
+  page.store.editDraft('lobby', 'Typed');
+  session.build = NEW;
+  page.server.connect('lost');
+  page.server.connect('online');
+  await settled();
+  expect(reload).toHaveBeenCalledTimes(1);
+  // The server went back to an earlier version while the page was loading.
+  session.build = undefined;
+  const next = await load(NEW);
+  await settled();
+  expect(next.state().drafts[`lobby/${next.shown()}`]).toBe('Typed');
+  expect(kept.has('hyper:handover')).toBe(false);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['an unpaired device', { paired: false }], ['an external page without a session', { plane: 'external', state: 'none' }],
+])('takes no missing build for another one on %s', async (_, answer) => {
+  const { reload, session, load } = tab(undefined);
+  Object.assign(session, answer);
+  await load(OLD);
+  expect(reload).not.toHaveBeenCalled();
 });
 
 it('waits with the reload for a message on its way and for a new conversation', async () => {

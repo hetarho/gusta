@@ -47,7 +47,7 @@ import {
   CONVERSATION_READ_KEY, isUnread, markConversationRead, parseConversationMarks, type ConversationMarks,
 } from './conversation-read';
 import { conversationRoom, emptyRecord, placeTabs, recordOf, shownKey, tabToShow, withList, type Place } from './places';
-import type { ClientBuild, Handover } from './client-build';
+import { UNNAMED_BUILD, type ClientBuild, type Handover } from './client-build';
 import { NOTICE_READ_KEY, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
 export type View = {
@@ -448,6 +448,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let versionLoad: symbol | undefined;
   // The server's build this page is to be loaded again for, until nothing here would be lost by it.
   let awaitedBuild: string | undefined;
+  // Whether what is typed can go over that reload. Else the reload waits until nothing is typed.
+  let handsOver = false;
   let renewCheck = false;
   // The photos that were there when the device could not keep the handover.
   let tooLarge: State['attachments'] | undefined;
@@ -544,7 +546,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function set(patch: Partial<State>) {
-    const changed = leaving && (patch.drafts || patch.attachments || 'view' in patch);
+    const changed = leaving && handsOver && (patch.drafts || patch.attachments || 'view' in patch);
     state = { ...state, ...patch };
     if (changed) client?.hand(handover());
     if (awaitedBuild !== undefined && !renewCheck) {
@@ -1006,8 +1008,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // Another build than the server's shows the other version's screens (HYPER-47). True when the page leaves now.
-  function meetBuild(build: unknown) {
-    awaitedBuild = !leaving && client?.isBehind(build) ? build : undefined;
+  function meetBuild(session: Session) {
+    if (leaving) return false;
+    const isExternal = session.plane === 'external';
+    // Only a paired device and an open session are told the build. For them a missing one is an earlier server's.
+    const isTold = isExternal ? session.state === 'active' : session.paired;
+    awaitedBuild = isTold ? client?.meet(session.build ?? UNNAMED_BUILD) : undefined;
+    // An external session leaves nothing typed on the device (HYPER-31).
+    handsOver = !isExternal && awaitedBuild !== UNNAMED_BUILD;
     tooLarge = undefined;
     return renew();
   }
@@ -1018,9 +1026,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (state.phase === 'home' && state.connection !== 'online') return false;
     if (isUnsettled() || tooLarge === state.attachments) return false;
     const typed = handover();
+    const isTyped = Object.keys(typed.drafts).length > 0 || Object.keys(typed.attachments).length > 0;
     // Before home, what an earlier reload handed over still waits there.
-    const early = state.phase !== 'home' && !Object.keys(typed.drafts).length && !Object.keys(typed.attachments).length;
-    if (!client.renew(awaitedBuild, early ? undefined : typed)) {
+    if (!handsOver && (isTyped || client.handedOver())) return false;
+    const early = state.phase !== 'home' && !isTyped;
+    if (!client.renew(awaitedBuild, handsOver && !early ? typed : undefined)) {
       tooLarge = state.attachments;
       return false;
     }
@@ -1070,8 +1080,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!client?.known) return;
     const current = generation;
     try {
-      const { build } = await transport.get<Session>(routes.session.path);
-      if (current === generation) meetBuild(build);
+      const session = await transport.get<Session>(routes.session.path);
+      if (current === generation) meetBuild(session);
     } catch {
       if (current === generation && state.connection === 'online') later(() => { if (current === generation) void loadBuild(); });
     }
@@ -1088,7 +1098,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       cliLanguage = language(session.language);
       // The external page follows the session answer alone.
       set({ lang: session.plane === 'external' ? cliLanguage : chosen ?? cliLanguage, dev: session.instance === 'dev' });
-      if (meetBuild(session.build)) return;
+      if (meetBuild(session)) return;
       if (session.plane === 'external') await applyMode(current, readMode(session));
       else if (session.paired) await loadHome(current);
       else {
@@ -1130,7 +1140,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (current === generation) poll(current);
       return;
     }
-    if (current !== generation || meetBuild(session.build)) return;
+    if (current !== generation || meetBuild(session)) return;
     await applyMode(current, readMode(session));
   }
 
