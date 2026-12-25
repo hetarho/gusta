@@ -121,6 +121,8 @@ export function create(context) {
   let kitReads = 0
   // Project id → its latest read while that is on its way.
   const kitReading = new Map()
+  // The projects whose GUSTA is being installed or updated. Until that has ended their state stays as it was.
+  const kitChanging = new Set()
   let disposed = false
   const frames = openFrames()
   const swept = closeCut()
@@ -309,8 +311,8 @@ export function create(context) {
     const read = ++kitReads
     try {
       const kit = await readKit({ root, users: await access(), server: await serverVersion })
-      // The project was removed meanwhile, or a later read was faster.
-      if (disposed || !kits.has(id) || kitRead.get(id) > read) return kits.get(id) ?? null
+      // The project was removed meanwhile, or a later read was faster, or the files are being changed.
+      if (disposed || !kits.has(id) || kitRead.get(id) > read || kitChanging.has(id)) return kits.get(id) ?? null
       const changed = !isDeepStrictEqual(kits.get(id), kit)
       kitRead.set(id, read)
       kits.set(id, kit)
@@ -767,6 +769,17 @@ export function create(context) {
     else rights?.remark(room.project.id, talk.id)
   }
 
+  // Whether a turn or a run works in any conversation of the room, with or without an engine.
+  async function worksIn(room) {
+    const talks = [...room.talks.values()]
+    if (talks.some(busy)) return true
+    const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
+    const store = await (deps.openConversation ?? openConversation)(room.project.root)
+    // A run that ended stays stored until the coordinator has heard of it.
+    for (const { id } of all) if (room.talks.get(id)?.session?.run !== 'ended' && await store.runs(id)) return true
+    return false
+  }
+
   // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
   // something in it works.
   async function endMark(room) {
@@ -792,6 +805,20 @@ export function create(context) {
       return all.map(({ id, name }) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null }))
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
+    // A held room starts nothing, so what does not work now does not begin to before `change` has ended.
+    async changeKit(id, change) {
+      const room = await roomOf(id), refused = reason => Object.assign(new Error(`The GUSTA of the project is not changed: ${reason}`), { refused: reason })
+      const kit = await refreshKit(room.project)
+      if (!isHeld(kit)) throw refused('not-held')
+      kitChanging.add(id)
+      try {
+        if (await worksIn(room)) throw refused('working')
+        return await change(kit)
+      } finally {
+        kitChanging.delete(id)
+        await refreshKit(room.project)
+      }
+    },
     state: id => roomView(id).state,
     // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
     async send(id, text, conversation) {
