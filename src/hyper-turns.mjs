@@ -59,12 +59,12 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
   const warned = done => done.catch(error => process.emitWarning(`The hyper orchestrator cannot save a cut turn: ${error.code ?? error.name}`))
   const shown = [], saved = []
   for (const turn of turns) {
-    const { stream, request, [WRITTEN]: written } = turn
+    const { stream, request, messages, [WRITTEN]: written } = turn
     const end = ({ [WRITTEN]: kept, parts } = {}) => journal.append(stream, 'frame',
       { type: 'answer', error: true, cut: true, text, ...(kept ? { [WRITTEN]: kept } : {}), ...(parts ? { parts } : {}) }, turn.conversation)
     const named = { ...turn, conversation: turn.conversation ?? conversationOf(stream) }
-    // Only text has to wait for the check for secrets. A local command's is not kept.
-    const waits = Boolean(written) && request !== null
+    // Only text and parts have to wait for the check for secrets. A local command's are not kept.
+    const waits = request !== null && (Boolean(written) || messages.length > 1)
     if (!waits) end()
     const checking = (async () => {
       let folders, checked

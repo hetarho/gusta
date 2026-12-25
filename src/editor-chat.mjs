@@ -134,13 +134,14 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     const messages = turns.slice(first).flatMap(turnMessages)
     return viewed({ ...snapshot, messages, ...(first > 0 || next ? { more: true, before: turns[first].id } : {}) })
   }
-  // A new activity is sent at once. Text alone waits out the throttle.
+  // A new activity is sent at once. Text alone waits out the throttle. The text passes the check of a whole answer first:
+  // a hyper server also writes this frame to its journal.
   // `open`: the text after the last read message.
   function progress(text, activity, open) {
     if (!active || active.signal.aborted || activity === shown && Date.now() - painted < 75) return
     painted = Date.now()
     shown = activity
-    send({ type: 'progress', text: hideChoices(plain(whole ? open : text)).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
+    send({ type: 'progress', text: hideChoices(plain(chat.openText(whole ? open : text))).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
   }
   const conversation = await openConversation(home, requested, { keepId })
   // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).

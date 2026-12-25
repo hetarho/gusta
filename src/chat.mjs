@@ -55,16 +55,15 @@ export function keptText(text, guard) {
   return framed(spoken(text)) || undefined
 }
 // The messages of a turn as its session read them: [{ messages, text }], those read together and what it wrote next, as it
-// may be kept and sent (ARCH-13). None for a turn of one message or without text.
+// may be kept and sent (ARCH-13). None for a turn of one message. Without any text the parts still tell the messages apart.
 // `parts`: how many messages each has, and its text.
 export function turnParts(messages, parts, guard) {
   if (messages.length < 2) return undefined
   let from = 0
-  const found = parts.map(({ messages: count, text }) => {
+  return parts.map(({ messages: count, text }) => {
     const kept = keptText(text, guard)
     return { messages: messages.slice(from, from += count), ...(kept ? { text: kept } : {}) }
   })
-  return found.some(({ text }) => text) ? found : undefined
 }
 const visible = (value, t) => {
   const text = spoken(value)
@@ -91,6 +90,8 @@ export function createChat({ root, project = root, whole = false, provider, env,
   let written
   // The parts of the last turn, however it ended.
   let parts
+  // The check for secrets of the last turn that went to the coordinator.
+  let checked
   const t = translator(language)
   let calls = 0
   function local(text) {
@@ -99,7 +100,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
-    const guard = await agentGuard([project, root], env)
+    const guard = checked = await agentGuard([project, root], env)
     guardText(request, guard)
     if (shared) guard(shared)
     else unanswered = { request, read: taking?.read ?? [] }
@@ -182,6 +183,15 @@ export function createChat({ root, project = root, whole = false, provider, env,
     }) ?? false
   }
 
+  // Text of the working turn as it may be sent while the session writes it: '' when it holds a secret, and without one
+  // that may have begun at its end.
+  function openText(text) {
+    if (!checked) return ''
+    const settled = checked.settled(text)
+    try { guardText(settled, checked) } catch { return '' }
+    return settled
+  }
+
   // Images go only with a message to the coordinator, never with a command.
   // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.
   async function turn(line, signal, expectedDecision, images = [], running, onReady) {
@@ -260,6 +270,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   return {
     turn,
     pass,
+    openText,
     // Sent once with the next message to the coordinator. Local commands leave it waiting.
     carry(value) { evidence = value },
     get carrying() { return evidence !== undefined },

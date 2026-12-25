@@ -8,7 +8,7 @@ import { createReadStream } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { git } from './workspace.mjs'
-import { readKitSecrets, findSecretLeaks, redactSecrets, spendStatus, secretForms } from './toolkit-secrets.mjs'
+import { readKitSecrets, findSecretLeaks, redactSecrets, settledText, spendStatus, secretForms } from './toolkit-secrets.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // One line in a unit's prompt, only when its environment carries secrets (no kit, no cost).
@@ -16,15 +16,17 @@ export const secretHint = (names) => `Toolkit secrets are in this session's envi
 
 // A check for text that crosses to or from an agent outside the host's own logs: a held kit secret,
 // a provider key from the environment or a private key block stops the step.
+// `settled(text)`: text that is still being written, as far as it can be checked.
 // `roots`: a folder, or all folders a step belongs to. A branch can lack a kit that its project has.
 export async function agentGuard(roots, env = process.env) {
   const secrets = (await Promise.all([...new Set([roots].flat())].map(root => heldSecrets(root, { env })))).flat()
   for (const id of ['GOOGLE_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']) {
     if (env[id]?.trim()) secrets.push({ id, value: env[id].trim() })
   }
-  return text => {
+  const guard = text => {
     if (findSecretLeaks(text, secrets).length || /-----BEGIN [A-Z ]*PRIVATE KEY-----/i.test(text)) throw new SkillPackageError('비밀 값이 감지되어 처리를 중단했습니다.')
   }
+  return Object.assign(guard, { settled: text => settledText(text, secrets) })
 }
 
 // The secrets of the installed kits whose value this device holds ([] without kits).

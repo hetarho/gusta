@@ -565,12 +565,15 @@ test('a restart shows every open turn as cut in its own conversation and saves i
   assert.deepEqual(frames.filter(({ data }) => data.cut), [])
 
   const second = start()
-  assert.deepEqual(frames.filter(({ data }) => data.cut).map(({ conversation }) => conversation), [one, two])
+  await second.service.cutShown
+  // The turn that read two messages without writing keeps them apart.
+  const parts = [{ messages: ['one', 'and this'] }]
+  assert.deepEqual(new Map(frames.filter(({ data }) => data.cut).map(({ conversation, data }) => [conversation, data.parts])), new Map([[one, parts], [two, undefined]]))
   assert.equal(second.service.answering(), false)
   await second.service.dispose()
   const { turns, frames: later } = await second.conversations.read('lobby', one)
   const at = journal.since(0, ['lobby']).find(({ conversation, data }) => conversation === one && data.type === 'start').at
-  assert.deepEqual(turns.map(({ id, ...turn }) => turn), [{ at, request: 'one\n\nand this', ended: 'cut' }])
+  assert.deepEqual(turns.map(({ id, ...turn }) => turn), [{ at, request: 'one\n\nand this', ended: 'cut', parts }])
   assert.deepEqual(later, [], 'the saved turn is not shown twice')
   assert.equal(await (await openConversation(root, two)).read(two), null, 'a message with a secret is not kept')
   await start().service.dispose()

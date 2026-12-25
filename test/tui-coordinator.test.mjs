@@ -570,14 +570,28 @@ test('an ended turn keeps its parts, the last one with the text it was writing',
   failed.turn.end(1)
   await assert.rejects(failed.answer)
   assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'Half' }, { messages: ['two'] }])
-  // Nothing written, nothing to place.
+  // The answer of a later part leaves the text that was told with a read, and its messages, where they were.
+  const later = await start('one')
+  await later.turn.read(later.turn.written[0])
+  const told = []
+  for (const text of ['two', 'three']) await chat.pass(text, before => told.push(before))
+  for (const event of [opens('text'), writes('Looking.'), opens('tool_use')]) await later.turn.send(event)
+  await later.turn.read('User: two')
+  await later.turn.result('Second.')
+  await later.turn.read('User: three')
+  later.turn.end(1)
+  await assert.rejects(later.answer)
+  assert.deepEqual(told, ['Looking.', 'Second.'])
+  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'Looking.' }, { messages: ['two'], text: 'Second.' }, { messages: ['three'] }])
+  assert.equal(chat.written, 'Looking.\n\nSecond.')
+  // Nothing written: the messages are still told apart.
   const silent = await start('one')
   await silent.turn.read(silent.turn.written[0])
   await chat.pass('two')
   await silent.turn.read('User: two')
   silent.turn.end(1)
   await assert.rejects(silent.answer)
-  assert.deepEqual([chat.unanswered, chat.parts], ['one\n\ntwo', undefined])
+  assert.deepEqual([chat.unanswered, chat.written, chat.parts], ['one\n\ntwo', undefined, [{ messages: ['one', 'two'] }]])
 })
 
 test('a part that holds a secret is neither told nor kept', async t => {

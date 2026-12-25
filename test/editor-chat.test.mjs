@@ -1751,7 +1751,7 @@ test('a failed or stopped turn is saved for a whole client with its message and 
   assert.deepEqual((await ended()).at(-1), ['read on\n\nseen', 'stopped'])
   await next.send('works')
   assert.deepEqual(events.findLast(event => event.type === 'history').messages.map(message => message.ended ?? message.text),
-    ['failed', 'stopped', 'works', '답변입니다.'])
+    ['failed', 'read on', 'stopped', 'works', '답변입니다.'])
   // Stopped while the status of a run is read, before the tool begins.
   await next.send('open a run')
   let reading
@@ -1911,6 +1911,37 @@ test('each answer of a turn is sent and saved with the messages it followed (ARC
   const { messages, conversation: other } = earlier.findLast(event => event.type === 'history')
   assert.deepEqual(messages.map(({ who }) => who), ['user', 'claude'])
   assert.equal((await turnsOf(root, other))[0].parts.length, 2)
+})
+
+test('the text of a working turn is sent without a secret, also after a read and while the secret is being written', async t => {
+  const { root, events, open, until } = await reportingChat(t)
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const bin = path.join(root, '../leaking-bin')
+  await mkdir(bin)
+  // The pieces of one text come further apart than the throttle, so each has its frame.
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const send = event => console.log(JSON.stringify(event)), stream = event => send({ type: 'stream_event', event })
+const write = pieces => pieces.forEach((text, index) => setTimeout(() => stream({ type: 'content_block_delta', delta: { type: 'text_delta', text } }), (index + 1) * 150))
+let first = true
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  const { message } = JSON.parse(line)
+  send({ type: 'user', isReplay: true, message })
+  write(first ? ['a'.repeat(13000)] : ['The key is ', '${secret.slice(0, 20)}', '${secret.slice(20)}', ' and more'])
+  first = false
+})
+`, { mode: 0o755 })
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GEMINI_API_KEY: secret, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' }
+  const session = await open('new', { ...PASSING, whole: true, env })
+  const from = events.length, texts = () => events.slice(from).filter(event => event.type === 'progress').map(event => event.text)
+  const turn = session.send('one')
+  await until(() => texts().some(text => text.length === 12000))
+  await session.send('two')
+  await until(() => events.slice(from).some(event => event.type === 'passed' && event.read) && texts().length > 2 && texts().at(-1) === '' && texts().some(text => text.startsWith('The key is')))
+  await session.receive({ type: 'interrupt' })
+  await turn
+  assert.deepEqual(events.filter(event => JSON.stringify(event).includes('gemini-t')).map(({ type, text, written, parts }) => [type, text?.slice(0, 80), written?.slice(-80), parts?.length]), [])
+  assert.deepEqual(events.findLast(event => event.type === 'answer').parts, [{ messages: ['one'], text: 'a'.repeat(13000) }, { messages: ['two'] }])
 })
 
 test('a conversation of a project runs its coordinator in another folder', async t => {

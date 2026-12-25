@@ -156,8 +156,8 @@ function claudeTurn(signal) {
   }
 }
 
-// The text of the running turn. A finished answer replaces what was streamed for it, as on the screen. A turn that ends
-// without an answer keeps what it wrote (HYPER-25).
+// The text of the running turn. A finished answer replaces what was streamed in its part, as on the screen. A turn that
+// ends without an answer keeps what it wrote (HYPER-25), and the text of an earlier part as it was told with the read.
 // The text is held in parts (ARCH-13): a message that is read after some text begins the next one. Messages without text
 // between their reads share a part.
 function writtenText() {
@@ -190,7 +190,7 @@ function writtenText() {
     finish(answer) {
       const given = typeof answer === 'string' && Boolean(answer.trim())
       for (const part of parts) {
-        if (!given) part.finished.push({ text: joined(part.blocks) })
+        if (!given || part !== parts.at(-1)) part.finished.push({ text: joined(part.blocks) })
         part.blocks = []
       }
       if (given) parts.at(-1).finished.push({ text: answer, answer: true })
