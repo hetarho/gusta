@@ -385,14 +385,14 @@ gusta-kind: report
 - review T388 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 - review T384 (unit 8): approved by codex/gpt-6.1-terra@ultra
 - shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: cancelled (/srv/gusta/gusta/.git/gusta/v1/logs/check-16997ba7-915d-4d65-9f02-c08c88a9d0a7.log)
-- shared integration: integration-failed (9fcfe4908f6cc12ef783a53e258cfc147db2de84); full verification is not repeated automatically.
 - review T389 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T393
 - review T393 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T390 (unit 3): approved by codex/gpt-6.1-terra@ultra
-- time: 50m — implementation 44m/3 (model 43m, task checks 1m), gate 0m, CI 0m, host 6m; slowest T393 23m; input 5.5M tokens, cache read 94%
+- shared integration: landed (2139144e56d5d1a073d4a9f31b195a3226935122); full verification is not repeated automatically.
+- time: 55m — implementation 44m/3 (model 43m, task checks 1m), gate 0m, CI 0m, host 12m; slowest T393 23m; input 5.5M tokens, cache read 94%
 - task checks: 6 runs, 1m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-chatread-0ff4a635 at 8bf6eb153582678362eb1cd14db9f6b1e4efe21e
+- session branch on origin: gusta-session-start-chatread-0ff4a635 at c1cf95e0e1007a21f7e8c71239aeabd0541aea2c
