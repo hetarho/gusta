@@ -343,10 +343,11 @@ gusta-kind: report
 
 ## checks
 - review T399 (unit 2): approved by codex/gpt-6-luna@high
+- shared integration: merged into main-next at eb086da145906b27a36830125e07609d7ed10351; no full check here: The work is on main-next. restfin@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
 - time: 5m — planning 1m/1 (model 1m, task checks 0m), implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T399 2m; input 2.2M tokens, cache read 94%
 - task checks: 3 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-hdrmodel-ce13f972 at ca923884c2c5b12dcc02144f79eecc83ac2acd00
+- session branch on origin: gusta-session-start-hdrmodel-ce13f972 at eb086da145906b27a36830125e07609d7ed10351
