@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T05:38Z | T369 | gusta-session-start-chatread-0ff4a635 | cd07c23159ff | bfcc9483a52a968705cc203a |
+| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T05:51Z | - | gusta-session-start-chatread-0ff4a635 | 7614ca22ac04 | bfcc9483a52a968705cc203a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -415,8 +415,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T368 | chatread | gusta-session-start-chatread-0ff4a635 | 3decdffa5a9c | 2026-12-25T05:37Z |
+| T369 | chatread | gusta-session-start-chatread-0ff4a635 | 7614ca22ac04 | 2026-12-25T05:51Z |
 
 ## log
+- 261225 T369 done
 - 261225 T368 done
 - 261225 sketch chat-tables-photo-wait: ARCH r31 HYPER r28 → T368-T373, texture and version-move wait left open
 - 261225 sketch chat-tables-photo-wait start
@@ -436,4 +438,3 @@ gusta-kind: sessions
 - 261225 T347 done
 - 261225 T361 done
 - 261225 T360 done
-- 261225 gusta-update-ssot HYPER start (T360: GUSTA of a workspace)
