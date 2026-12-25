@@ -445,6 +445,7 @@ gusta-kind: sessions
 - 261225 decided HYPER-20 T391: 기다리는 이동의 상태를 어디에 두나 → 선택: 업그레이드 상태와 별도인 move 상태(GET·POST /api/move, move 이벤트). 대안: 업그레이드 상태에 필드 추가. 이유: 되돌리기에는 업그레이드 상태가 없다. HYPER flow의 move 줄에 남아 있던 10분도 r31의 결정에 맞춰 고쳤다(결정 변경 없음)
 - 261225 decided HYPER-32 T392: T392의 '외부 세션은 기다리는 이동의 줄을 버튼 없이 본다' 기준 → 선택: 외부 세션에는 줄도 버튼도 없음으로 고침. 대안: HYPER-32를 바꿔 외부 세션에 줄을 보이기. 이유: HYPER-32는 업그레이드와 서버에 관한 알림을 외부 세션에 보이지 않는다고 정했다
 - 261225 decided T391: T391 touches에 src/hyper-waiting.mjs(신규)·hyper-server.mjs·hyper-upgrade.mjs(주석)·hyper-contract.json·hyper-contract.mjs를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크. 이유: 이동 상태의 계약과 대기 메시지의 보관·전달 시점이 이 파일들에 있다
+- 261225 decided T400: T391 리뷰 수정(HYPER r34): 버전 이동이 시작된 뒤부터 시작 검사가 끝날 때까지 새 턴을 시작하지 않고, 그 사이 메시지는 대기시켰다가 순서대로 전달한다. 대안은 재시작 직전까지만 막기였으나, 검사에 실패하면 재시작이 한 번 더 있어 방금 시작한 턴이 끊긴다. 실행 중인 prod가 응답 여부를 말하지 못하면 이동은 기한 없이 기다린다. prod가 멈춰 버린 경우에는 소유자가 서비스를 다시 시작해야 이동이 진행된다
 
 ## unlanded
 | id | tag | branch | commit | at |
