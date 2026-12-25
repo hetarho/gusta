@@ -853,6 +853,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "d762b9125ac071b0a41163a1": {
+      "id": "d762b9125ac071b0a41163a1",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "prevcap",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-prevcap-f4dcb8a0",
+      "head": "843479e57a16461bd0a6eabe0ace26258d6717ea",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-25T18:55:28.796Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
