@@ -863,10 +863,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-prevcap-f4dcb8a0",
-      "head": "a80bef6db5b661d93f7fdfa1dd6530cbb5aca79a",
+      "head": "029f707dd8de4f12bdafaf9d2786a6490ef52e0a",
       "land": "main",
       "status": "working",
-      "at": "2026-12-25T18:59:56.864Z",
+      "at": "2026-12-25T19:01:00.682Z",
       "agentChecks": [],
       "verificationCommands": []
     }
