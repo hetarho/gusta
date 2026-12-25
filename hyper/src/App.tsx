@@ -368,7 +368,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         open={openView} upgrade={external ? undefined : {
                         upgrade, version, dev: state.dev, closed: state.upgradeClosed, refusal: state.upgradeRefusal,
                         starting: state.upgradeStarting, online: state.connection === 'online',
-                        start: store.startUpgrade, close: store.closeUpgrade }} />
+                        start: store.startUpgrade, close: store.closeUpgrade, move: state.move,
+                        moveStarting: state.moveStarting, moveRefusal: state.moveRefusal, moveNow: store.moveNow }} />
                       {external && !external.lobby ? <LobbyRecord lang={lang} readable={false} /> : external ? (
                         <ConversationPanel state={state} stream={lobbyStream} reading={reading}>
                           <LobbyRecord lang={lang} readable conversation={shownConversation(state, lobbyStream)} />

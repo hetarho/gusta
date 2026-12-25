@@ -2894,3 +2894,46 @@ it('stays while the device cannot keep the photos, and reloads once they are gon
   await settled();
   expect(reload).toHaveBeenCalledTimes(1);
 });
+
+const movingFor = { state: 'waiting', from: '1.2.0', to: '1.3.0', undo: false,
+  conversations: [{ project: { id: 'sample', name: 'Sample' }, conversation: { id: 'a', title: 'Cart' } }] };
+
+it('follows a waiting move by its events and after a lost connection', async () => {
+  const owner: Record<string, unknown> = { '/api/move': movingFor };
+  const { store, emit, connection } = await ownerStore(owner);
+  expect(store.getState().move).toEqual({ state: 'waiting', to: '1.3.0',
+    conversations: [{ project: 'Sample', title: 'Cart' }] });
+  owner['/api/move'] = { state: 'idle' };
+  await emit({ stream: 'system', kind: 'move', data: { state: 'idle' } });
+  expect(store.getState().move?.state).toBe('idle');
+  // A replayed event does not outlast the server's answer.
+  await emit({ stream: 'system', kind: 'move', data: movingFor });
+  expect(store.getState().move?.state).toBe('idle');
+
+  owner['/api/move'] = movingFor;
+  connection('lost');
+  connection('connecting');
+  connection('online');
+  await settled();
+  expect(store.getState().move?.state).toBe('waiting');
+});
+
+it('shows the press to move now at once and takes it back when the server does not take it', async () => {
+  const { store, post } = await ownerStore({ '/api/move': movingFor });
+  let refuse!: (error: unknown) => void;
+  post.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuse = reject; }));
+  const first = store.moveNow();
+  expect(store.getState().moveStarting).toBe(true);
+  void store.moveNow();
+  expect(post.mock.calls).toEqual([['/api/move', {}]]);
+  refuse(new HttpError(500, { error: 'No disk' }));
+  await first;
+  await settled();
+  expect(store.getState()).toMatchObject({ moveStarting: false, moveRefusal: 'No disk', move: { state: 'waiting' } });
+
+  post.mockImplementationOnce(async () => ({ ...movingFor, state: 'starting' }));
+  const second = store.moveNow();
+  expect(store.getState().moveRefusal).toBeNull();
+  await second;
+  expect(store.getState().moveStarting).toBe(false);
+});
