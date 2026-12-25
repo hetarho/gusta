@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T18:30Z | T428 | gusta-session-start-live-b7fb8955 | f9a0509e8bdb | a41820ed606a6d44b5cd8511 |
+| live | srv2304254 | autopilot | 2026-12-25T17:46Z | 2026-12-25T18:34Z | - | gusta-session-start-live-b7fb8955 | 7c1f14bacd46 | a41820ed606a6d44b5cd8511 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -481,8 +481,10 @@ gusta-kind: sessions
 | T411 | live | gusta-session-start-live-b7fb8955 | c2d128cc2882 | 2026-12-25T18:07Z |
 | T427 | live | gusta-session-start-live-b7fb8955 | 2159d7c6d406 | 2026-12-25T18:14Z |
 | T412 | live | gusta-session-start-live-b7fb8955 | 28691cbfa9aa | 2026-12-25T18:26Z |
+| T428 | live | gusta-session-start-live-b7fb8955 | 7c1f14bacd46 | 2026-12-25T18:34Z |
 
 ## log
+- 261225 T428 done
 - 261225 T412 done
 - 261225 T427 done
 - 261225 T411 done
@@ -502,4 +504,3 @@ gusta-kind: sessions
 - 261225 gusta-sketch previews-only-open: HYPER-6 r36, T408; room-live-hosting stage 1 done; past-choices-gallery deferred
 - 261225 ideation previews-only-open converted
 - 261225 fix spec: two ideation domains lines to FORMAT notation (previews-only-open, room-live-hosting), meaning unchanged
-- 261225 gusta-update-ssot HYPER start
