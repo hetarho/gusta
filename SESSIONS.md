@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| progdash | srv2304254 | autopilot | 2026-12-25T15:53Z | 2026-12-25T15:53Z | T405 | gusta-session-start-progdash-e53c859b | 238ad635fa5e | b4c6b2cfb7263c47c602d2a9 |
+| progdash | srv2304254 | autopilot | 2026-12-25T15:53Z | 2026-12-25T15:56Z | - | gusta-session-start-progdash-e53c859b | 2ff2cc019c54 | b4c6b2cfb7263c47c602d2a9 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -463,7 +463,13 @@ gusta-kind: sessions
 - 261225 suggest HYPER-20: 엔진이 열리지 못하면 fatal 프레임이 화면의 대기 목록을 비운다(코드로 확인, T403 범위 밖). 서버에는 메시지가 남지만 다음에 열릴 때까지 철회할 수 없다. 이전 버전에서 온 메시지의 안내문도 엔진이 열리면 history 프레임에 지워진다. 둘 다 다시 보여 주기를 검토하기
 - 261225 decided T405 HYPER-42 HYPER-32: T405: 외부 세션도 같은 진행 필드를 받아야 하는데 외부 허용 목록(src/hyper-external-allow.mjs)이 touches에 없었다 → 그 파일과 영향받은 테스트 세 개를 touches에 더해 이 태스크에서 이름을 적은 필드만 통과시켰다 (alt: 후속 태스크로 분리). 이유: 완료기준과 HYPER-42가 범위 안 방의 진행을 외부 세션에 보인다고 이미 정했다. 결정·제안 항목의 글은 싣지 않고 개수만 보낸다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T405 | progdash | gusta-session-start-progdash-e53c859b | 2ff2cc019c54 | 2026-12-25T15:56Z |
+
 ## log
+- 261225 T405 done
 - 261225 gusta-sketch previews-only-open: HYPER-6 r36, T408; room-live-hosting stage 1 done; past-choices-gallery deferred
 - 261225 ideation previews-only-open converted
 - 261225 fix spec: two ideation domains lines to FORMAT notation (previews-only-open, room-live-hosting), meaning unchanged
@@ -483,4 +489,3 @@ gusta-kind: sessions
 - 261225 T395 done
 - 261225 T394 done
 - 261225 T392 done
-- 261225 T401 done
