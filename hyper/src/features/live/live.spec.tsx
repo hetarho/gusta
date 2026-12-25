@@ -223,6 +223,26 @@ it('follows the release branch without an event and tells no count that it could
   expect(reads()).toBe(before + 1);
 });
 
+it('takes the count back at its limit while the refresh still waits for its answer', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+  await openLive({ ...running, ahead: 0 });
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const reads = () => app!.get.mock.calls.filter(([path]) => path === LIVE).length;
+  const before = reads();
+  let answer!: (value: unknown) => void;
+  const get = app!.get.getMockImplementation()!;
+  app!.get.mockImplementation((path) => path === LIVE ? new Promise<never>((resolve) => { answer = resolve as typeof answer; }) : get(path));
+  await wait(LIVE_VIEW.refreshMs);
+  expect(reads()).toBe(before + 1);
+  expect(label()).toBe('Publish · 0 commits ahead');
+  await wait(LIVE_VIEW.staleMs - LIVE_VIEW.refreshMs);
+  expect(reads()).toBe(before + 1);
+  expect(label()).toBe('Publish · commits ahead not known');
+  expect(card()).toContain('Running');
+  await act(async () => answer({ ...running, ahead: 2 }));
+  expect(label()).toBe('Publish · 2 commits ahead');
+});
+
 it('keeps a stop that runs on the server in progress, and gives it back when it failed', async () => {
   const answers = await openLive({ ...running, running: false, changing: 'stop' });
   expect(card()).toContain('Running');

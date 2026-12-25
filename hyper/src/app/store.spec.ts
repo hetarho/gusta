@@ -290,7 +290,9 @@ it('reads a hosted product once it was asked for, and an older read never replac
   expect(live.room('sample')).toMatchObject({ shown: { state: 'publishing' }, failed: false });
 });
 
-it('marks a hosted product as old while a later read has no answer', async () => {
+it('marks a hosted product as old at its limit, also while a read waits for its answer', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => { vi.useRealTimers(); });
   let time = 0, answers = true;
   const get = vi.fn((path: string): Promise<unknown> => path === '/api/rooms/sample/live'
     ? answers ? Promise.resolve({ hosting: true, state: 'running', ahead: 2 }) : new Promise(() => {})
@@ -301,14 +303,36 @@ it('marks a hosted product as old while a later read has no answer', async () =>
     events: (_streams, _after, _onEvent, onState) => { onState('online'); return () => {}; },
   }, undefined, { clock: () => time });
   const { live } = store.progress;
-  const read = async (at: number) => { time = at; live.load('sample'); await settled(); return live.room('sample')?.stale; };
+  const stale = () => live.room('sample')?.stale;
+  const wait = async (ms: number) => { time += ms; await vi.advanceTimersByTimeAsync(ms); };
+  const read = async () => { live.load('sample'); await vi.advanceTimersByTimeAsync(0); };
   await store.start();
-  expect(await read(0)).toBe(false);
+  await read();
+  await wait(LIVE_VIEW.refreshMs);
+  await read();
+  // The answer in between starts the limit again.
+  await wait(LIVE_VIEW.refreshMs);
+  expect(stale()).toBe(false);
   answers = false;
-  expect(await read(LIVE_VIEW.refreshMs)).toBe(false);
-  expect(await read(2 * LIVE_VIEW.refreshMs)).toBe(true);
+  await read();
+  await wait(LIVE_VIEW.staleMs - LIVE_VIEW.refreshMs - 1);
+  expect(stale()).toBe(false);
+  await wait(1);
+  expect(stale()).toBe(true);
+
   answers = true;
-  expect(await read(3 * LIVE_VIEW.refreshMs)).toBe(false);
+  await read();
+  expect(stale()).toBe(false);
+  // The page slept: its clock went on and its timers did not.
+  time += LIVE_VIEW.staleMs;
+  answers = false;
+  await read();
+  expect(stale()).toBe(true);
+
+  answers = true;
+  await read();
+  store.stop();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('keeps a DNS token neither in its state nor on the device', async () => {

@@ -469,9 +469,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
   const liveLoads = new Map<string, symbol>();
-  // By project id, when its product was last heard of, and the press that waits for an answer. `cut`: the connection was
-  // lost since, so the answer may never come.
-  const liveHeard = new Map<string, number>();
+  // By project id, when its product was last heard of with the timer that marks it as old, and the press that waits for an
+  // answer. `cut`: the connection was lost since, so the answer may never come.
+  const liveHeard = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>();
   const livePresses = new Map<string, { cut: boolean }>();
   // By project id, the read of its GUSTA change that is on its way, and the changes this page saw run.
   const kitLoads = new Map<string, { pending: boolean }>();
@@ -689,7 +689,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     noticeMarks = null;
     single = true;
     forgetConversations();
-    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, liveLoads, liveHeard, livePresses, kitLoads, kitWatched]) collection.clear();
+    forgetLive();
+    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, kitLoads, kitWatched]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
@@ -2778,8 +2779,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const setLive = (project: string, patch: LiveRoom) =>
     set({ live: { ...state.live, [project]: { ...state.live[project], ...patch } } });
 
+  function forgetLive() {
+    for (const { timer } of liveHeard.values()) clearTimeout(timer);
+    for (const collection of [liveLoads, liveHeard, livePresses]) collection.clear();
+  }
+
   function showLive(project: string, shown: LiveState, patch?: LiveRoom) {
-    liveHeard.set(project, clock());
+    clearTimeout(liveHeard.get(project)?.timer);
+    // By itself, because the read that would refresh it can wait long for its answer.
+    const timer = setTimeout(() => setLive(project, { stale: true }), LIVE_VIEW.staleMs);
+    liveHeard.set(project, { at: clock(), timer });
     setLive(project, { shown, failed: false, stale: false, ...patch });
   }
 
@@ -2787,7 +2796,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (state.phase !== 'home' || state.external) return;
     const current = generation;
     const heard = liveHeard.get(project);
-    if (heard !== undefined && clock() - heard > LIVE_VIEW.staleMs) setLive(project, { stale: true });
+    // The timer of a page that slept is late.
+    if (heard && clock() - heard.at >= LIVE_VIEW.staleMs) setLive(project, { stale: true });
     const press = livePresses.get(project);
     const request = Symbol();
     liveLoads.set(project, request);
@@ -3241,6 +3251,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       disconnect();
       resetOutbox();
       forgetConversations();
+      forgetLive();
       set({ outbox: {}, pressed: {}, places: {}, histories: {}, past: {} });
     },
     readNotice(notice: Notice) {
