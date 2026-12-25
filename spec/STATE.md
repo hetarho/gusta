@@ -28,7 +28,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 33 | 33 | - | 0 |
-| HYPER | 32 | 32 | - | 0 |
+| HYPER | 33 | 33 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -50,6 +50,7 @@ gusta-registered: true
 | T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
 | T397 | A room's conversation reads its preferences as the project user | ARCH | - | todo |
 | T398 | A room's settings sheet saves as the project user, and a test guards every server path | ARCH | T397 | todo |
+| T399 | The header line names the tool and the model before the status | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,3 +67,4 @@ gusta-registered: true
 - gusta-implement-task T397
 - gusta-implement-task T391
 - gusta-implement-task T394
+- gusta-implement-task T399
