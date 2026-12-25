@@ -443,7 +443,6 @@ gusta-kind: sessions
 - 261225 decided T400: T391 리뷰 수정(HYPER r34): 버전 이동이 시작된 뒤부터 시작 검사가 끝날 때까지 새 턴을 시작하지 않고, 그 사이 메시지는 대기시켰다가 순서대로 전달한다. 대안은 재시작 직전까지만 막기였으나, 검사에 실패하면 재시작이 한 번 더 있어 방금 시작한 턴이 끊긴다. 실행 중인 prod가 응답 여부를 말하지 못하면 이동은 기한 없이 기다린다. prod가 멈춰 버린 경우에는 소유자가 서비스를 다시 시작해야 이동이 진행된다
 - 261225 parked HYPER-20: HYPER-20 예외를 둘까? 대기 메시지를 모르는 이전 버전(T391 이전)으로 되돌리면 그 버전은 메시지를 전달할 수 없다. 지금은 글을 그 대화에 끊긴 턴으로 남기고 사진은 이름표만 남긴다. 소유자가 메시지를 다시 보내야 이어진다. 추천: 이 경우만 예외로 HYPER-20에 적는다. 대안: 사진을 보관했다가 다음 업그레이드 때 전달(이미 다시 보낸 메시지가 중복 실행될 수 있음)
 - 261225 decided HYPER-20: T401: 대기 메시지를 모르는 이전 버전으로 되돌릴 때 사진과 글을 어떻게 남길까? 선택: 이전 버전에는 지금처럼 끊긴 턴으로 보여 주고, 원본은 사진과 함께 대기 파일에 남긴다. 파일을 아는 다음 버전이 그 메시지를 보여 주며, 저절로 전달하지 않고 소유자가 철회하면 글과 사진이 입력란으로 돌아온다. 대안: 다음 버전에서 자동 전달(이미 다시 보낸 메시지가 두 번 실행될 수 있음), 사진 삭제(복구 불가). 이유: HYPER-20 예외가 소유자 판단을 기다리는 동안 되돌릴 수 있는 쪽이다. 261225 parked HYPER-20 줄의 '사진은 이름표만 남긴다'는 이제 이전 버전의 화면에만 해당한다.
-- 261225 parked T391: T391: review findings remain after 2 fix rounds (P1 src/hyper-promote.mjs:55, P2 src/hyper-lobby.mjs:319); decide how to proceed
 - 261225 decided HYPER-15: T394: 보조 글자색(muted)과 빛의 세기 → 글자색은 그대로 두고 빛을 4.5:1에 맞췄다. 시안은 muted를 #bcae98로 밝혔지만 그 토큰의 기본값은 서버 카탈로그에도 있어 이 태스크 범위 밖이다. 누름 표시는 투명도 0.75 → 0.9에 글자 아래를 어둡게 하는 방식으로 바꿨다(밝은 벽 위에서 눌린 글자 대비 유지). 방 목록에는 처마 빛만 있고 등은 없다 — HYPER-15가 로비와 방에만 요구하고 목록의 글은 가장 밝은 위 끝까지 올라간다 (alt: muted를 밝히고 빛을 시안만큼 세게)
 - 261225 parked HYPER-15: T394 반영 뒤 소유자 확인: 휴대폰에서 로비와 방의 위쪽 빛이 같은지, 긴 대화가 끊김 없이 넘어가는지, 벽 무늬가 입력 상자와 상태 막대 경계에서 이어지는지, 버튼을 누를 때 반응이 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 decided HYPER-15: T395: 시안과 다르게 둔 것 → 놋쇠판 조각은 금색 대신 흑백 경사만 그려 테마의 강조색 위에 얹었다(소유자 테마의 버튼 글자 대비 유지). 보조 버튼은 시안의 밑줄이 아니라 HYPER-15대로 모두 표 모양이고, Yammy 버튼도 금색 채움에서 표 모양이 됐다. 로비 줄과 소유자 화면의 카드도 액자에 넣었고, 삭제 대기 줄은 반투명 대신 흐린 글자색으로 바꿨다 (alt: 시안의 금색 판 그대로 | Yammy 버튼을 놋쇠판으로)
@@ -465,6 +464,7 @@ gusta-kind: sessions
 | T396 | restfin | gusta-session-start-restfin-6f6bfba4 | 98f803f7f484 | 2026-12-25T13:28Z |
 
 ## log
+- 261225 T391 review findings P1 hyper-promote.mjs:55 and P2 hyper-lobby.mjs:319: the owner chose one more fix round for both
 - 261225 T396 done
 - 261225 T395 done
 - 261225 T394 done
@@ -484,4 +484,3 @@ gusta-kind: sessions
 - 261225 T372 review P1 fixed by T390, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T390 done
 - 261225 T393 done
-- 261225 ideation chat-tables-photo-wait converted: HYPER r32 HYPER-15 HYPER-36 HYPER-37 -> T394-T396, ref sketch/chat-gallery
