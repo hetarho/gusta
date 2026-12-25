@@ -14,6 +14,7 @@ gusta-kind: report
 - task T396: completed · claude[default]/sonnet@high (c401a7c65315)
 - planning T402 T403: completed · claude[default]/opus@high (53985222f213)
 - task T402: completed · claude[default]/opus@xhigh (b32b15e5b996)
+- task T404: completed · claude[default]/opus@high (50b262a64f8b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -326,6 +327,7 @@ gusta-kind: report
 - 261225 decided HYPER-15: T395: 휴대폰 관찰 완료기준을 어떻게 닫나 → 관찰하지 않았으므로 소유자 인계 기준으로 고쳐 쓰고 확인할 일을 결정함에 남겼다 (alt: 소유자가 볼 때까지 태스크를 열어 둔다)
 - 261225 decided HYPER-15: T396: 테마 견본이 액자를 가지면 테마 카드 안의 액자가 되는 문제 → 견본만 액자에 넣고 테마 카드의 액자·종이 바탕을 뺐다. 선택한 견본은 강조색 테두리와 ✓로 알린다 (alt: 견본을 액자 없이 두기)
 - 261225 decided T402 HYPER-20: 이전 prod가 방의 응답과 새 턴 차단을 확인해 주지 않을 때 어떻게 멈출까? 선택: 저널에 열린 턴이 없으면 이전 서버를 잠시 얼리고(SIGSTOP) 저널을 다시 본 뒤, 열린 턴이 없을 때만 깨우지 않고 끝낸다(SIGKILL로 정지). 열린 턴이 있으면 다시 돌게 하고 기다린다. 얼리지 못하면 이동을 미룬다. 대안: 저널만 보고 재시작(지금, 턴이 끊길 수 있음), 확인되지 않으면 이동을 계속 막기(답이 없으면 바로 시작한다는 HYPER-20과 어긋남). 이유: 이전 서버의 코드를 바꾸지 않고 마지막 확인과 정지 사이에 새 턴이 시작되지 않게 하는 방법이다
+- 261225 decided HYPER-20 T404: T402 뒤에 남는 HYPER-20 차이를 묻는 주차 줄의 (3)은 더는 맞지 않는다. T404부터 이전 버전의 서버에서 떠나는 이동도 돌고 있는 프로젝트의 GUSTA 설치·업데이트가 끝날 때까지 기다린다. 소유자가 정할 것은 (1)과 (2)뿐이다. 주차 줄은 소유자의 질문이라 고치지 않고 두었다. 대안: 줄을 지우고 다시 쓰기
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -379,6 +381,7 @@ gusta-kind: report
 - time: 1h12m — implementation 1h02m/7 (model 1h00m, task checks 3m), gate 0m, CI 0m, host 10m; slowest T401 16m; input 22.4M tokens, cache read 94%
 - task checks: 8 runs, 3m
 - review T402 (unit 2): changes_requested by codex/gpt-6.2-sol@xhigh, 1 findings → T404
+- review T404 (unit 3): approved by codex/gpt-6.1-terra@ultra
 
 ## next
 - loop stopped: scope-done
