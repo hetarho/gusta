@@ -1562,6 +1562,8 @@ test('a message sent during a turn is passed on, marked when read and saved with
   // One with an image is never passed, and holds no later one.
   await session.photos('look', 1)
   const { id: photo } = events.findLast(event => event.type === 'waiting')
+  await session.send('behind it')
+  assert.deepEqual(moved(events).filter(event => event.text).slice(-2).map(({ type, text }) => [type, text]), [['waiting', 'look\n[Image 1]'], ['passed', 'behind it']])
   await session.receive({ type: 'withdraw', id: photo })
   await session.send('/clear')
   assert.match(events.at(-1).text, /Commands cannot wait/)
@@ -1571,7 +1573,7 @@ test('a message sent during a turn is passed on, marked when read and saved with
   assert.ok(moved(events).every(event => event.id === photo || event.type === 'passed' && !event.returned))
   assert.equal((await prompts()).length, 1)
   assert.equal(events.filter(event => event.type === 'answer').length, 1)
-  const whole = ['read on\n\nfirst\n\nsecond\nline\n\nlast']
+  const whole = ['read on\n\nfirst\n\nsecond\nline\n\nbehind it\n\nlast']
   assert.deepEqual(saved(events), whole)
   const { conversation } = events.find(event => event.type === 'ready')
   session.dispose()
