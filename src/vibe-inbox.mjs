@@ -140,6 +140,15 @@ export async function vibeInbox(options = {}, injected = {}) {
   const note = options.log === undefined ? null : oneLine(`${options.log}`.trim(), 'log')
   if (note) await refuseSecrets(target.root, note, 'log 줄')
   const wanted = (line) => ids.includes(lineId(line)) || given.includes(line.trim())
+  // settleLegacy (the web client): a line still only in STATE's old inbox passes through the branch, in a commit of its
+  // own. Its history then holds the line, so neither a read nor gusta migrate takes it from STATE again.
+  if (options.settleLegacy) {
+    const { doc, sessions } = await target.read()
+    const lines = doc.inbox.filter((line) => wanted(line) && !sessions.inbox.includes(line))
+    for (const line of lines) await refuseSecrets(target.root, line, 'inbox 줄')
+    if (lines.length) await target.write((current) => ({ text: lines.reduce((text, line) => applyEvent(text, { type: 'inbox-add', line }).text, current) }),
+      { message: 'gusta: inbox line from STATE', publish: false })
+  }
   let resolved = []
   const written = await target.write((current, { now }) => {
     resolved = readSessions(current).inbox.filter(wanted)

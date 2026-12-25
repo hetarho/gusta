@@ -172,8 +172,7 @@ import { fileURLToPath } from 'node:url'
  *   An entry can come twice when the inbox changed between two pages, so a client keeps one row for each id.
  *
  * `POST /api/rooms/:id/inbox/:entry` takes no body, takes the entry out and answers `{already}`: true when it was settled before.
- * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424), `waiting` (409, it needs an answer) and
- * `legacy` (409, it is still in the old inbox of spec/STATE.md, which `gusta migrate` moves).
+ * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424) and `waiting` (409, it needs an answer).
  *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open

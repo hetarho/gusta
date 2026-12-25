@@ -302,7 +302,10 @@ export async function coordView(context, { fetch = true, tag = null, activeFrom 
     const { remote } = coord.store
     const sessions = readSessions(text)
     const backoff = await coord.store.backoff()
-    return { doc: mergeLegacy(sessions, context.state, { activeFrom }), sessions, commit, branch: coord.branch, legacy,
+    // Only an old inbox line that the branch lacks now can have been settled there. Unread history hides nothing.
+    const settled = commit && readSessions(context.state).inbox.some((line) => !sessions.inbox.includes(line))
+      ? (await coord.store.history().catch(() => ({ lines: [] }))).lines : []
+    return { doc: mergeLegacy(sessions, context.state, { activeFrom, settled }), sessions, commit, branch: coord.branch, legacy,
       lost: tag ? synced.lost.filter((entry) => entry.tag === tag).map(({ task, owner, reason }) => ({ task, owner, reason })) : [],
       sync: { action: synced.action, ...(synced.reason ? { reason: synced.reason } : {}), ...(synced.error ? { error: synced.error } : {}) },
       push: { enabled: coord.push && Boolean(remote), remote, ...(!coord.push ? { reason: 'disabled' } : !remote ? { reason: 'no-remote' } : {}), unpublished, last: record.publish ?? null, ...(backoff ? { backoff } : {}) },

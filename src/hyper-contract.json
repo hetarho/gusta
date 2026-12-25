@@ -13,7 +13,7 @@
   "settingKinds": ["choice", "switch", "text", "sheet"],
   "settingRefusals": ["value", "confirm", "sheet", "lobby-only", "failed"],
   "inboxKinds": ["waiting", "parked", "decided", "suggest"],
-  "inboxRefusals": ["failed", "waiting", "legacy"],
+  "inboxRefusals": ["failed", "waiting"],
   "inboxView": { "pageSize": 30 },
   "toolReasons": ["not-installed", "signed-out", "not-allowed", "not-in-rooms"],
   "externalLengths": [30, 60, 240, 480],

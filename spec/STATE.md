@@ -48,7 +48,7 @@ gusta-registered: true
 | T347 | Install or update a project's GUSTA from its room without a model | ARCH HYPER | T346 | todo |
 | T348 | Show the install or update card in a held room | HYPER | T346 T347 | todo |
 | T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
-| T356 | Fix review findings of T344 | ARCH | - | todo |
+| T356 | Fix review findings of T344 | ARCH | - | doing@261225.lookmenu |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

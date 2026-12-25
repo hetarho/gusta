@@ -62,14 +62,14 @@ export const legacySections = (stateText) => LEGACY_SECTIONS.filter((name) => se
 // What a project that has not moved those sections yet coordinates on: SESSIONS first, then what
 // only STATE says — a session row SESSIONS lacks (marked legacy), inbox and log lines it lacks.
 // Lines come from `stateText`; rows also from `activeFrom` (another copy of STATE, e.g. the
-// remote's), earlier texts first.
-export function mergeLegacy(doc, stateText, { activeFrom = [] } = {}) {
+// remote's), earlier texts first. `settled`: inbox lines SESSIONS once held; STATE's copy of one is stale.
+export function mergeLegacy(doc, stateText, { activeFrom = [], settled = [] } = {}) {
   const merged = { active: [...doc.active], inbox: [...doc.inbox], log: [...doc.log], unlanded: [...doc.unlanded] }
   for (const text of [...activeFrom, stateText]) {
     for (const row of readSessions(text ?? '').active) if (!merged.active.some((entry) => entry.tag === row.tag)) merged.active.push({ ...row, legacy: true })
   }
   const old = readSessions(stateText ?? '')
-  merged.inbox.push(...old.inbox.filter((line) => !merged.inbox.includes(line)))
+  merged.inbox.push(...old.inbox.filter((line) => !merged.inbox.includes(line) && !settled.includes(line)))
   const stamp = (line) => line.match(/^- (\d{6})\b/)?.[1] ?? ''
   // YYMMDD or '': a plain comparison orders them, without the collator localeCompare loads first.
   const newer = (x, y) => x < y ? 1 : x > y ? -1 : 0

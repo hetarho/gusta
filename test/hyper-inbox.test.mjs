@@ -5,14 +5,16 @@ import test from 'node:test'
 import { COORD_BRANCH, openCoord } from '../src/coord-branch.mjs'
 import { EMPTY_SESSIONS, inboxEntries, readSessions } from '../src/coord-doc.mjs'
 import { CONTRACT, INBOX_VIEW } from '../src/hyper-contract.mjs'
-import { create, inboxPage, routes } from '../src/hyper-inbox.mjs'
-import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { create, INBOX_SYNC, inboxPage, routes } from '../src/hyper-inbox.mjs'
+import { migrateSpec } from '../src/migrate.mjs'
+import { vibeInbox } from '../src/vibe-inbox.mjs'
+import { fixture, git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
 const LINES = ['- 260101 decided T001 ARCH-1: first: with a colon', '- 260102 waiting T001: job — until@one: `true`', '- 260102 parked -: ask', '- 260101 suggest T001: late line of an earlier day']
 const [DECIDED, WAITING, PARKED, SUGGEST] = inboxEntries(LINES).map(({ id }) => id)
 
-function serve(root, projectAccess = async () => null) {
-  const context = { env: {}, services: { projects: { find: async id => id === 'a' ? { id, root } : undefined } }, deps: { projectAccess } }
+function serve(root, projectAccess = async () => null, deps = {}) {
+  const context = { env: {}, services: { projects: { find: async id => id === 'a' ? { id, root } : undefined } }, deps: { projectAccess, ...deps } }
   const [read, confirm] = routes(context, create(context))
   assert.deepEqual([read, confirm].map(({ method, path }) => ({ method, path })), [CONTRACT.routes.roomInbox, CONTRACT.routes.confirmInboxEntry])
   return {
@@ -82,27 +84,90 @@ test('confirming takes an entry out with one log line, and one that is gone was 
   assert.deepEqual([after.inbox, after.log], [inbox, log])
 })
 
-test('an entry of the old inbox in STATE is shown and not confirmed', async t => {
-  const { root, read, confirm } = await project(t, [])
-  const state = path.join(root, 'spec/STATE.md')
-  await writeFile(state, `${(await readFile(state, 'utf8')).trimEnd()}\n\n## inbox\n${LINES[0]}\n`)
-  assert.deepEqual((await read()).entries.map(({ id }) => id), [DECIDED])
-  await assert.rejects(confirm(DECIDED), refused(409, 'legacy', /gusta migrate/))
+test('confirming commits as GUSTA where Git names nobody, and as the owner where one is configured', async t => {
+  const { root, confirm } = await project(t)
+  const env = await withoutAuthor(root, path.join(root, '../home'))
+  const changed = ['HOME', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']
+  const before = Object.fromEntries(changed.map(key => [key, process.env[key]]))
+  const set = values => { for (const key of changed) if (values[key] === undefined) delete process.env[key]; else process.env[key] = values[key] }
+  t.after(() => set(before))
+  set(env)
+  const author = () => git(root, 'log', '-1', '--format=%an <%ae>|%cn <%ce>', COORD_BRANCH)
+  assert.deepEqual(await confirm(DECIDED), { already: false })
+  assert.equal(await author(), 'GUSTA <noreply@gusta.haeram.me>|GUSTA <noreply@gusta.haeram.me>')
+  assert.equal(process.env.GIT_AUTHOR_NAME, undefined, 'the server works in other projects too')
+  await git(root, 'config', 'user.name', 'Owner')
+  await git(root, 'config', 'user.email', 'owner@example.invalid')
+  assert.deepEqual(await confirm(PARKED), { already: false })
+  assert.equal(await author(), 'Owner <owner@example.invalid>|Owner <owner@example.invalid>')
 })
 
-test('a read leaves the remote alone', async t => {
-  const { root, read } = await project(t)
-  const marker = path.join(root, '../asked')
-  await git(root, 'config', 'protocol.ext.allow', 'always')
-  await git(root, 'remote', 'add', 'origin', `ext::touch ${marker}`)
+const ids = ({ entries }) => entries.map(({ id }) => id)
+const withOldInbox = async (root, ...lines) => {
+  const file = path.join(root, 'spec/STATE.md')
+  await writeFile(file, `${(await readFile(file, 'utf8')).trimEnd()}\n\n## inbox\n${lines.join('\n')}\n`)
+  await git(root, 'commit', '-qam', 'old inbox')
+  return file
+}
+
+test('an entry of the old inbox in STATE is confirmed on the branch alone, and a migration does not bring it back', async t => {
+  const { root, read, confirm, record } = await project(t, [])
+  const file = await withOldInbox(root, ...LINES), state = await readFile(file, 'utf8')
   assert.equal((await read()).entries.length, 4)
-  await assert.rejects(readFile(marker), { code: 'ENOENT' })
-  await git(root, 'fetch', 'origin').catch(() => {})
-  assert.equal(await readFile(marker, 'utf8'), '', 'a fetch would have left the marker')
+  assert.deepEqual(await confirm(DECIDED), { already: false })
+  assert.deepEqual(await confirm(DECIDED), { already: true })
+  await assert.rejects(confirm(WAITING), refused(409, 'waiting'))
+  assert.deepEqual(ids(await read()), [PARKED, WAITING, SUGGEST])
+  const { inbox, log } = await record()
+  assert.deepEqual([inbox, log.map(line => line.slice(9))], [[], ['web client: confirmed decided T001 ARCH-1']])
+  assert.equal(await readFile(file, 'utf8'), state)
+
+  assert.equal((await migrateSpec({ targetRoot: root })).ok, true)
+  assert.deepEqual(ids(await read()), [PARKED, WAITING, SUGGEST])
+  assert.deepEqual(await confirm(PARKED), { already: false })
+  // A checkout that does not have the migration yet.
+  await writeFile(file, state)
+  assert.deepEqual(ids(await read()), [WAITING, SUGGEST])
+  assert.deepEqual(await confirm(PARKED), { already: true })
+})
+
+test('opening the inbox brings in what another device added and settled, and asks the remote once in a while', async t => {
+  const { root } = await project(t)
+  const remote = path.join(root, '../remote.git'), other = path.join(root, '../other')
+  await git(root, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', 'main', COORD_BRANCH)
+  await git(root, 'clone', '-q', remote, other)
+  for (const [key, value] of [['user.name', 'Other'], ['user.email', 'other@example.invalid']]) await git(other, 'config', key, value)
+  let time = 0
+  const { read, confirm } = serve(root, undefined, { now: () => time })
+  assert.equal((await read()).entries.length, 4)
+
+  const { id } = await vibeInbox({ targetRoot: other, step: 'add', kind: 'parked', text: 'from another device' })
+  await vibeInbox({ targetRoot: other, step: 'resolve', id: DECIDED })
+  time = INBOX_SYNC.everyMs - 1
+  assert.deepEqual((await read()).counts, { waiting: 1, parked: 1, decided: 1, suggest: 1 })
+  time += 1
+  assert.equal((await read(`before=${PARKED}.3`)).counts.parked, 1, 'a later page asks nothing')
+  assert.deepEqual((await read()).counts, { waiting: 1, parked: 2, decided: 0, suggest: 1 })
+  // And the other way round.
+  assert.deepEqual(await confirm(id), { already: false })
+  assert.equal((await vibeInbox({ targetRoot: other, step: 'list', kind: 'parked' })).count, 1)
+})
+
+test('a remote that is slow or fails does not hold the read', async () => {
+  const names = []
+  const { read } = serve('/srv/a', async () => ({ invoke: async (_, name) => {
+    names.push(name)
+    if (name === 'syncInbox') return new Promise(() => {})
+    return { entries: [] }
+  } }), { inboxSync: { waitMs: 1 } })
+  assert.deepEqual([await read(), await read()], [{ entries: [] }, { entries: [] }])
+  assert.deepEqual(names, ['syncInbox', 'readInbox', 'readInbox'])
 })
 
 test('both work as the project user when there is one, and a failure answers its reason', async () => {
-  const invoked = [], answers = [{ entries: [] }, { already: false }]
+  const invoked = [], answers = [null, { entries: [] }, { already: false }]
   const { read, confirm } = serve('/srv/a', async () => ({ invoke: async (...args) => {
     invoked.push(args)
     if (!answers.length) throw new Error('broken record\nstack')
@@ -110,7 +175,7 @@ test('both work as the project user when there is one, and a failure answers its
   } }))
   await read('kind=parked')
   await confirm(PARKED)
-  assert.deepEqual(invoked, [['./hyper-inbox.mjs', 'readInbox', '/srv/a', { kind: 'parked', before: undefined }], ['./hyper-inbox.mjs', 'confirmEntry', '/srv/a', PARKED]])
+  assert.deepEqual(invoked, [['./hyper-inbox.mjs', 'syncInbox', '/srv/a'], ['./hyper-inbox.mjs', 'readInbox', '/srv/a', { kind: 'parked', before: undefined }], ['./hyper-inbox.mjs', 'confirmEntry', '/srv/a', PARKED]])
   await assert.rejects(read(), refused(424, 'failed', /broken record$/))
   await assert.rejects(confirm(PARKED), refused(424, 'failed', /broken record$/))
 })
