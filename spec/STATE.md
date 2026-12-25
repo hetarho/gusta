@@ -28,7 +28,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 33 | 33 | - | 0 |
-| HYPER | 32 | 32 | - | 0 |
+| HYPER | 33 | 33 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +48,7 @@ gusta-registered: true
 | T394 | The wall, the light and the paper of the night gallery | HYPER ARCH | - | todo |
 | T395 | Frames, plate, tickets and rails made from image pieces | HYPER ARCH | T394 | todo |
 | T396 | Theme samples, the pairing page and the external page in the night gallery | HYPER | T395 | todo |
+| T399 | The header line names the tool and the model before the status | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -63,3 +64,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T391
 - gusta-implement-task T394
+- gusta-implement-task T399
