@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatread | srv2304254 | autopilot | 2026-12-25T08:48Z | 2026-12-25T08:48Z | T389 | gusta-session-start-chatread-0ff4a635 | 3d4c6c2b06e9 | bfcc9483a52a968705cc203a |
+| chatread | srv2304254 | autopilot | 2026-12-25T08:48Z | 2026-12-25T09:05Z | - | gusta-session-start-chatread-0ff4a635 | 282094cc1f1e | bfcc9483a52a968705cc203a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -461,8 +461,10 @@ gusta-kind: sessions
 | T387 | chatread | gusta-session-start-chatread-0ff4a635 | 48ac4aab7efe | 2026-12-25T08:11Z |
 | T388 | chatread | gusta-session-start-chatread-0ff4a635 | 71a6ec34a424 | 2026-12-25T08:27Z |
 | T384 | chatread | gusta-session-start-chatread-0ff4a635 | 396c622354fc | 2026-12-25T08:39Z |
+| T389 | chatread | gusta-session-start-chatread-0ff4a635 | 282094cc1f1e | 2026-12-25T09:05Z |
 
 ## log
+- 261225 T389 done
 - 261225 T371 review P2 closed: the finding asked for the owner answer on HYPER-47 r29, given 261225
 - 261225 HYPER-47 r29 kept as built: the owner asked that work goes on after an update as if there had been none; the reload waits until the typed text is sent or removed and nothing is stored on the device
 - 261225 T384 done
@@ -482,4 +484,3 @@ gusta-kind: sessions
 - 261225 T371 done
 - 261225 T370 done
 - 261225 T378 done
-- 261225 T373 done
