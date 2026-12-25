@@ -17,6 +17,7 @@ gusta-kind: report
 - task T370: completed · claude[default]/sonnet@high (c1d8dadeb39b)
 - task T371: completed · claude[default]/opus@high (201f79ff5679)
 - task T379: completed · claude[default]/opus@high (74be185a0bad)
+- task T380: completed · claude[default]/opus@high (d1d68dad1f5a)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -336,6 +337,8 @@ gusta-kind: report
 - 261224 parked T243: T243: review findings remain after 2 fix rounds (P2 T311 검토 환경); decide how to proceed
 - 261224 parked ARCH-31: Should a review whose only finding is that the evidence could not be read count as a failed review and go to another route, instead of changes_requested with fix tasks? Recommended: yes, with a reviewer answer of its own for it in vibe loop and work run. Needs the owner's choice because it changes the reviewer result contract
 - 261225 parked T372: T372: review findings remain after 2 fix rounds (P1 T377 hyper/src/app/store.ts:2005); decide how to proceed
+- 261225 parked HYPER-47 T380: HYPER-47 r29 소유자 승인 확인: 외부 세션에서 글이나 사진을 입력하던 중 서버가 다른 버전으로 바뀌면 어떻게 할까? 지금 구현은 자동 결정(T379)이며 소유자 승인 기록이 없다. 기기에 아무것도 남기지 않고, 보내거나 지울 때까지 새로고침을 미룬다. HYPER-31의 저장 금지는 그대로다. 선택: 이대로 승인(추천) / 탭 저장소에 잠시 저장하도록 HYPER-31 완화 / 초안을 버리고 바로 새로고침
+- 261225 parked T371: T371: review findings remain after 2 fix rounds (P2 spec/tasks/done/T380.review-t371.md:20); decide how to proceed
 
 ## checks
 - review T368 (unit 1): approved by codex/gpt-6.1-terra@high
@@ -350,6 +353,7 @@ gusta-kind: report
 - review T370 (unit 10): approved by codex/gpt-6.1-terra@high
 - review T371 (unit 11): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T379
 - review T379 (unit 12): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T380
+- review T380 (unit 13): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 
 ## next
 - continue remaining work
