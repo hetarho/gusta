@@ -718,12 +718,12 @@
       "branch": "gusta-session-start-lookmenu-5f74bff1",
       "head": "657c2571503a392993d46b245c61dfc309b9bf2a",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-25T03:22:55.525Z",
+      "status": "withdrawn",
+      "at": "2026-12-25T03:22:57.119Z",
       "agentChecks": [],
       "verificationCommands": [],
       "landed": "e2e761854febc0e6af3f44c190e224f5971bcab5",
-      "reason": "session-ended"
+      "reason": "scope-blocked"
     }
   },
   "gate": null,
