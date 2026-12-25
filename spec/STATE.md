@@ -44,7 +44,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T368 | Draw an answer's table as a table | ARCH HYPER | - | todo |
+| T368 | Draw an answer's table as a table | ARCH HYPER | - | doing@261225.chatread |
 | T369 | A message with photos waits while a turn works | ARCH HYPER | - | todo |
 | T370 | New conversation button in a room's header, no photograph in the lobby's top or an empty conversation | HYPER | - | todo |
 | T371 | A client of another build than the server reloads itself | HYPER ARCH | - | todo |

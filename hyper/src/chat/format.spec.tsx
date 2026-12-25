@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { formatText } from './format';
@@ -29,7 +30,43 @@ it('lets repeated Markdown markers count sequentially', () => {
   expect(html).toBe('<ol><li>First</li><li>Second</li><li>Third</li></ol>');
 });
 
-it('keeps a table as written in its own paragraph, apart from a plain dash line', () => {
-  const html = renderToStaticMarkup(<>{formatText('Files:\n| a | b |\n|---|---|\n| 1 | 2 |\n\nDone\n---')}</>);
-  expect(html).toBe('<p>Files:</p><p>| a | b |\n|---|---|\n| 1 | 2 |</p><p>Done\n---</p>');
+const html = (text: string) => renderToStaticMarkup(<>{formatText(text)}</>);
+const drawn = (text: string) => html(text)
+  .replace(/^.*?<table>/, '').replace(/<\/table>.*$/, '').replace(/ scope="col"/g, '');
+
+it('draws a table as header and body cells, apart from the text around it and a plain dash line', () => {
+  const output = html('Files:\n| Name |  Note  |\n|---|---|\n|  a  | **big** `x` |\n\nDone\n---');
+  expect(output).toMatch(/^<p>Files:<\/p><div class="table-frame" role="group" aria-label="Name, Note" tabindex="0"><table>/);
+  expect(output).toContain('<thead><tr><th scope="col">Name</th><th scope="col">Note</th></tr></thead>');
+  expect(output).toContain('<tbody><tr><td>a</td><td><strong>big</strong> <code class="code-chip">x</code></td></tr></tbody>');
+  expect(output).toMatch(/<\/table><\/div><p>Done\n---<\/p>$/);
+});
+
+it('draws rows of any length, filled with empty cells, and keeps every cell', () => {
+  expect(drawn('a | b\n--|--\n1 |\n| 2 | 3 | 4 |\n||5|')).toBe(
+    '<thead><tr><th>a</th><th>b</th><th></th></tr></thead><tbody><tr><td>1</td><td></td><td></td></tr>' +
+    '<tr><td>2</td><td>3</td><td>4</td></tr><tr><td></td><td>5</td><td></td></tr></tbody>');
+});
+
+it('does not split a cell at an escaped pipe or a pipe in inline code', () => {
+  expect(drawn('| a \\| b | `c|d` |\n|---|---|\n| `e\\|f` | g\\|')).toBe(
+    '<thead><tr><th>a | b</th><th><code class="code-chip">c|d</code></th></tr></thead>' +
+    '<tbody><tr><td><code class="code-chip">e|f</code></td><td>g|</td></tr></tbody>');
+});
+
+it('aligns a column as the rule line marks it', () => {
+  expect(drawn('|a|b|c|d|\n|:--|:-:|--:|---|')).toBe('<thead><tr><th style="text-align:left">a</th>' +
+    '<th style="text-align:center">b</th><th style="text-align:right">c</th><th>d</th></tr></thead><tbody></tbody>');
+});
+
+it('keeps a line with pipes and no rule line under it as a paragraph', () => {
+  expect(html('| a | b |\n| 1 | 2 |')).toBe('<p>| a | b |\n| 1 | 2 |</p>');
+});
+
+it('scrolls a wide table in its own frame and breaks no word', () => {
+  const theme = readFileSync(new URL('../theme.css', import.meta.url), 'utf8');
+  const frame = theme.match(/^ *\.table-frame \{([^}]*)\}/m)?.[1] ?? '';
+  for (const rule of ['max-w-full', 'overflow-x-auto', 'overflow-wrap: normal;', 'word-break: keep-all;']) {
+    expect(frame).toContain(rule);
+  }
 });
