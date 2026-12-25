@@ -443,6 +443,7 @@ gusta-kind: sessions
 - 261225 decided HYPER-38 T399: 로비의 제목 아래 줄도 같은 순서로 바꾸나 → 선택: 같은 순서(도구 · 모델 · 서버 버전). 대안: 로비는 버전을 맨 앞에 둔다. 이유: 로비와 방이 같은 줄을 쓰므로 순서가 하나면 같은 자리에서 모델을 읽는다.
 
 ## log
+- 261225 gusta-create-task HYPER r33 → T399
 - 261225 gusta-update-ssot HYPER start
 - 261225 T398 done
 - 261225 T397 done
@@ -462,4 +463,3 @@ gusta-kind: sessions
 - 261225 ab chat-texture: keep c as sketch/chat-texture — Wall tile on background and header with light from above, paper-grain panels
 - 261225 T387 done
 - 261225 T383 done
-- 261225 T386 done
