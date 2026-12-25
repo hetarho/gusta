@@ -22,6 +22,7 @@ export const DEV_ROUTES = {
   previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod', roomProgress: 'prod', roomSettings: 'prod', settings: 'prod', roomInbox: 'prod', roomKit: 'prod',
   domain: 'prod', version: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
   lobbyConversations: 'prod', lobbyConversation: 'prod', roomConversations: 'prod', roomConversation: 'prod',
+  lobbyWaiting: 'prod', roomWaiting: 'prod',
 }
 
 // Per SERVICES entry: reads go to prod except the owner's working-tree data.

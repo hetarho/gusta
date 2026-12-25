@@ -33,6 +33,7 @@ function composer() {
     acquireVsCodeApi: () => ({ postMessage: message => sent.push(structuredClone(message)) }),
     agentPicker: () => ({ reset() {}, open(state, save) { save({ provider: 'claude', access: state.access }) } }),
     choiceGallery: panel, chatMenus: panel, workPanel: panel, setupSheet: panel,
+    atob, Uint8Array, Blob: class { constructor([bytes], { type }) { this.type = type; this.data = Buffer.from(bytes).toString('base64') } },
     icon() {}, showAgent() {}, modeName() {}, localTool: () => true,
     setInterval: () => 1, clearInterval() {},
     async createImageBitmap(file) {
@@ -63,7 +64,8 @@ function composer() {
   }
   const paste = (...files) => input.onpaste({ clipboardData: { files }, preventDefault() {} })
   const drop = (...files) => $('#box').ondrop({ dataTransfer: { files }, preventDefault() {} })
-  return { $, input, enter, render, paste, drop, created, revoked, sent, requests: () => sent.filter(m => m.type === 'submit') }
+  const restore = (text, images) => receive({ data: { type: 'restore', generation: 1, text, images } })
+  return { $, input, enter, restore, render, paste, drop, created, revoked, sent, requests: () => sent.filter(m => m.type === 'submit') }
 }
 
 for (const action of ['click', 'Enter']) {
@@ -193,4 +195,27 @@ test('Yammy, its aliases and slash commands leave the image and text in the comp
   input.value = 'describe'
   enter()
   assert.deepEqual(requests()[0].images, [{ mediaType: 'image/png', data: 'kept' }])
+})
+
+test('images wait during a turn where the CLI keeps them, and a withdrawn message returns ahead of what was written since', async () => {
+  const { $, input, enter, render, paste, restore, requests } = composer(), turn = { active: true, canWait: true }
+  render(turn)
+  input.value = 'look'
+  paste(image('b25l'))
+  await tick()
+  enter()
+  assert.match($('#notice').textContent, /Images cannot wait/)
+  assert.deepEqual([requests().length, input.value], [0, 'look'])
+  render({ ...turn, canWaitImages: true })
+  enter()
+  assert.deepEqual(requests().map(({ text, images }) => [text, images]), [['look', [{ mediaType: 'image/png', data: 'b25l' }]]])
+  assert.equal(input.value, '')
+  render({ ...turn, canWaitImages: true })
+  input.value = 'since'
+  paste(image('dHdv'))
+  await tick()
+  restore('look', [{ mediaType: 'image/png', data: 'b25l' }])
+  assert.equal(input.value, 'look\nsince')
+  enter()
+  assert.deepEqual(requests().at(-1).images.map(({ data }) => data), ['b25l', 'dHdv'])
 })

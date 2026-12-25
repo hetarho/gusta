@@ -141,7 +141,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
-  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, waiting: true, projectRootInstall: true, images: IMAGE_LIMIT,
+  send({ type: 'ready', provider, model, modelSelection: true, choices: true, history: true, setup: true, run: true, waiting: true, waitingImages: true, projectRootInstall: true, images: IMAGE_LIMIT,
     conversation: conversation.id, access, defaultAccess: values['permission-mode'], configured, name: path.basename(home) })
   send({ type: 'history', ...initial })
   // Frames: `run` { state: 'working', status } or, when it cannot be read, { state: 'working', unreadable: { reason } },
@@ -315,7 +315,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   }
   // Messages that cannot be passed now, in the order sent. They live in this process only (ARCH-13).
   // An entry keeps the images of its own message. They are never saved.
-  // Frames: `waiting` { id, text, images: how many }, then { id, withdrawn: true } or { id, delivered: true }.
+  // Frames: `waiting` { id, text, images: how many, key: that of its `send` }, then { id, withdrawn: true } or { id, delivered: true }.
   // `delivered` says that the next turn starts with it, so a message passed to the working turn leaves the list as
   // `withdrawn`.
   let waiting = []
@@ -331,13 +331,14 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     if (!text && !images.length) return
     // Joined with other messages, a command would no longer be one.
     if (text.startsWith('/')) return send({ type: 'notice', text: t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.') })
-    const entry = { id: randomUUID(), text, images }
+    const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}) }
     // Behind a message that waits to be passed it waits too: the session gets them in the order sent.
     if (images.length || passable().length || !pass(entry)) hold(entry)
     // Nothing works when the turn of the waiting ones was refused before: this message asks again.
     return deliver()
   }
-  const announce = ({ id, text, images }) => send({ type: 'waiting', id, text: withLabels(text, images.length), ...(images.length ? { images: images.length } : {}) })
+  const announce = ({ id, text, images, key }) => send({ type: 'waiting', id, text: withLabels(text, images.length),
+    ...(images.length ? { images: images.length } : {}), ...(key === undefined ? {} : { key }) })
   function hold(entry) {
     // Unread messages may come back and wait too.
     if (joined([...unread(), ...waiting, entry]).length > MESSAGE_LIMIT) {
@@ -385,18 +386,31 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       announce(entry)
     }
   }
-  // Returns the entry, for a caller that hands it to another engine with `carry`.
   function withdraw({ id }) {
     const entry = waiting.find(entry => entry.id === id)
     if (!entry) return
     leave(entry)
     passWaiting()
-    return entry
   }
-  // For the caller, not for a client: `entries` waited in another engine of this conversation.
-  async function carry(entries) {
+  // The three below are for the caller, not for a client.
+  // A message that waits, as its writer sent it: { text, photos }. undefined when it does not wait.
+  function waits(id) {
+    const entry = waiting.find(entry => entry.id === id)
+    return entry && { text: entry.text, photos: entry.images.map(({ mediaType, bytes }) => ({ mediaType, data: bytes.toString('base64') })) }
+  }
+  // Gives away what waits, and the images whose message is still to come, without a frame: the caller hands both to
+  // another engine of this conversation with `carry`.
+  function release() {
+    const given = { entries: waiting, images: staged }
+    waiting = []
+    staged = []
+    return given
+  }
+  // Takes what another engine released. Without it, what waits here is asked for again.
+  async function carry({ entries = [], images = [] } = {}) {
     if (disposed) return
     waiting.push(...entries)
+    staged.push(...images)
     entries.forEach(announce)
     return deliver()
   }
@@ -556,7 +570,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       if (message.type === 'withdraw') return withdraw(message)
       return submit(message)
     },
-    carry,
+    waits, release, carry,
     dispose() { disposed = true; waiting = []; clearTimeout(timer); unwatch(); active?.abort(); discovery.abort() },
   }
 }

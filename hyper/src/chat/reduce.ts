@@ -15,8 +15,8 @@ export type Plan = {
 };
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
 export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean; stopReason?: string };
-/** `photos`: those of a message this page sent. Its text then names none. */
-export type Waiting = { id: string; text: string; photos?: Attachment[] };
+/** `images`: how many it carries. `photos`: those, once this page has them. Its text then names none. */
+export type Waiting = { id: string; text: string; images?: number; photos?: Attachment[] };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };
@@ -60,7 +60,7 @@ export type Conversation = {
 export type ChatFrame =
   | { type: 'ready'; images?: ImageLimit; waiting?: boolean }
   /** With `text` a message starts to wait; then it is `withdrawn` or `delivered`. */
-  | { type: 'waiting'; id: string; text?: string; withdrawn?: boolean; delivered?: boolean }
+  | { type: 'waiting'; id: string; text?: string; images?: number; withdrawn?: boolean; delivered?: boolean }
   /** With `text` a message is passed to the working turn; then it is `read` or `returned` to wait under its id. */
   | { type: 'passed'; id: string; text?: string; read?: boolean; returned?: boolean }
   | { type: 'history'; messages: Message[]; updated?: boolean }
@@ -124,7 +124,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       if (frame.text === undefined) return { ...state, waiting: others };
       const at = state.returned?.includes(frame.id)
         ? others.filter(({ id }) => state.returned?.includes(id)).length : others.length;
-      return { ...state, waiting: others.toSpliced(at, 0, { id: frame.id, text: frame.text }) };
+      return { ...state, waiting: others.toSpliced(at, 0, { id: frame.id, text: frame.text, ...(frame.images ? { images: frame.images } : {}) }) };
     }
     case 'passed':
       if (frame.returned) {

@@ -14,7 +14,7 @@ import {
   type External, type ExternalActions, type ExternalHost,
 } from '../api/external';
 import {
-  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, pastPath,
+  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, readWaitingMessage, waitingPath, pastPath,
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
@@ -406,8 +406,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const settlement = new Map<string, ReturnType<typeof setTimeout>>();
   // By key, the last message the server took before a frame told what became of it.
   const unheard = new Map<string, Outgoing>();
-  // By waiting id, the photos of the messages this page sent. The server names photos and never sends them back.
+  // By waiting id, the messages with photos as they were written: this page sent them, or read them from their engine.
+  // The frames only count the photos.
   const waitingPhotos = new Map<string, Draft>();
+  // By waiting id, the reads on their way.
+  const photoReads = new Map<string, Promise<void>>();
   // By waiting id, the messages with photos the owner takes back here, until a frame or a page tells the end.
   const takenBackHere = new Map<string, { stream: string } & Draft>();
   // Commands a notice came for while they were on their way.
@@ -1331,6 +1334,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         if (message.stream === key && !conversation.waiting?.some((entry) => entry.id === id)) returnTakenBack(id);
       }
       flushPage(key, page);
+      readMissingPhotos(key);
       void postNextMessage(key);
       if (isViewed(key)) void refreshRunStatus();
     } catch (error) {
@@ -1706,8 +1710,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const current = generation;
     forgetPresses(stream, (other) => other === key);
     set({ pressed: { ...state.pressed, [stream]: [...state.pressed[stream] ?? [], key] }, sendError: false });
-    if (frame.type === 'withdraw') takeBackHere(stream, frame.id);
     try {
+      if (frame.type === 'withdraw') {
+        // Once taken back its photos are nowhere else, so without them it goes on waiting.
+        if (lacksPhotos(stream, frame.id)) await readPhotos(stream, frame.id);
+        if (current !== generation) return false;
+        takeBackHere(stream, frame.id);
+      }
       await postTo(stream, frame);
       return current === generation;
     } catch (error) {
@@ -1795,6 +1804,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     unheard.clear();
     noticed.clear();
     waitingPhotos.clear();
+    photoReads.clear();
     takenBackHere.clear();
   }
 
@@ -1848,6 +1858,33 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return { ...conversation, waiting: conversation.waiting.map((message) => ({ ...message, ...waitingPhotos.get(message.id) })) };
   }
 
+  // Another page sent it, or this one was loaded again since (ARCH-13). An external session may not read them, and gets no
+  // count of them (HYPER-32).
+  function lacksPhotos(key: string, id: string) {
+    const message = state.conversations[key]?.waiting?.find((entry) => entry.id === id);
+    return Boolean(message?.images && !message.photos && splitKey(key).id);
+  }
+
+  function readPhotos(key: string, id: string) {
+    const current = generation;
+    const { stream, id: conversation } = splitKey(key);
+    const read = photoReads.get(id) ?? transport.get(waitingPath(stream, conversation!, id)).then((data) => {
+      if (current !== generation) return;
+      const message = readWaitingMessage(data);
+      if (!message) throw new Error('unreadable');
+      if (!lacksPhotos(key, id)) return;
+      waitingPhotos.set(id, message);
+      set({ conversations: { ...state.conversations, [key]: withPhotos(state.conversations[key]) } });
+    }).finally(() => { if (photoReads.get(id) === read) photoReads.delete(id); });
+    photoReads.set(id, read);
+    return read;
+  }
+
+  // One that fails is read again when the message is taken back.
+  function readMissingPhotos(key: string) {
+    for (const { id } of state.conversations[key]?.waiting ?? []) if (lacksPhotos(key, id)) readPhotos(key, id).catch(() => {});
+  }
+
   function takeBackHere(stream: string, id: string) {
     const message = state.conversations[stream]?.waiting?.find((entry) => entry.id === id);
     if (!message || (!message.photos && !PHOTO_LABELS.test(message.text))) return;
@@ -1864,7 +1901,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const draft = draftOf(stream);
     set({
       ...draftPatch(stream, { text: [text, draft.text].filter(Boolean).join('\n'), photos: [...photos, ...draft.photos] }),
-      // Another page sent it, or this one was loaded again since.
+      // An external session, or a server that does not count them.
       ...(photos.length ? {} : { messageErrors: { ...state.messageErrors, [stream]: t(state.lang, 'photosNotHere') } }),
     });
   }
@@ -1898,6 +1935,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (command) noticed.add(command.id);
     set(patch);
     if (frame.type === 'waiting' && frame.withdrawn) returnTakenBack(frame.id);
+    if (frame.type === 'waiting' && frame.images) readMissingPhotos(stream);
     if (frame.type === 'waiting' && frame.delivered) {
       takenBackHere.delete(frame.id);
       waitingPhotos.delete(frame.id);

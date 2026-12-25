@@ -1674,6 +1674,41 @@ it.each(['still waits', 'is withdrawn', 'is withdrawn and its turn has ended'])(
   else expect(state()).toMatchObject({ drafts: { [key]: 'Look' }, attachments: { [key]: [photo] } });
 });
 
+it.each(['lobby', 'room:one'])('reads the photos of a waiting message this page did not send, and returns them when it is taken back: %s', async (stream) => {
+  let id = '';
+  const view = stream === 'lobby' ? { stream } : { stream, id: 'one' };
+  const page = await conversing({}, (server) => {
+    id = server.add(stream, [['Q', 'A']]);
+    server.say(stream, id, { type: 'ready', waiting: true });
+    server.say(stream, id, { type: 'start', text: 'Work', speaker: 'claude' });
+    server.say(stream, id, { type: 'waiting', id: 'w', text: 'Look\n[Image 1]', images: 1 });
+  });
+  const { server, store, state, gets } = page, key = `${stream}/${id}`;
+  const path = (waiting: string) => `/api/${stream === 'lobby' ? 'lobby' : 'rooms/one'}/conversations/${id}/waiting/${waiting}`;
+  server.waits.set(`${id}/w`, { text: 'Look', photos: [photo] });
+  await page.open(stream);
+  expect(state().conversations[key].waiting).toEqual([{ id: 'w', text: 'Look', images: 1, photos: [photo] }]);
+  // Another device sends one now. Its first read fails.
+  server.say(stream, id, { type: 'waiting', id: 'x', text: '[Image 1]', images: 1 });
+  await settled();
+  expect(state().conversations[key].waiting![1]).toEqual({ id: 'x', text: '[Image 1]', images: 1 });
+  const withdrawals = () => page.posts.filter(({ body }) => body.type === 'withdraw').map(({ body }) => body.id);
+  // Without its photos it is not taken back, and the page says so.
+  expect(await store.postFrame(view, { type: 'withdraw', id: 'x' })).toBe(false);
+  expect(withdrawals()).toEqual([]);
+  expect(state().pressErrors[key]).toHaveProperty('withdraw:x');
+  expect(state().conversations[key].waiting).toHaveLength(2);
+  server.waits.set(`${id}/x`, { text: '', photos: [photo, photo] });
+  expect(await store.postFrame(view, { type: 'withdraw', id: 'x' })).toBe(true);
+  expect(await store.postFrame(view, { type: 'withdraw', id: 'w' })).toBe(true);
+  expect(withdrawals()).toEqual(['x', 'w']);
+  expect(gets.filter((path) => path.includes('/waiting/'))).toEqual([path('w'), path('x'), path('x'), path('x')]);
+  server.say(stream, id, { type: 'waiting', id: 'x', withdrawn: true });
+  server.say(stream, id, { type: 'waiting', id: 'w', withdrawn: true });
+  expect(state()).toMatchObject({ drafts: { [key]: 'Look' }, attachments: { [key]: [photo, photo, photo] } });
+  expect(state().messageErrors[key]).toBeFalsy();
+});
+
 it('sends a command that was kept once the engine refused the message before it', async () => {
   const { store, first, send, frame, post } = await outboxStore();
   frame({ type: 'ready', waiting: true });

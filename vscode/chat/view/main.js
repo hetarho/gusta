@@ -136,7 +136,8 @@ function showQueued() {
 function cannotWait(text, images) {
   const waiting = state.waiting ?? []
   if (!state.canWait || !state.active && !waiting.length) return ''
-  if (images) return t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.')
+  // An older CLI refuses them.
+  if (images && !state.canWaitImages) return t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.')
   if (text.startsWith('/')) return state.active ? t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.') : ''
   // Passed messages that were not read may come back and wait too.
   const unread = state.messages.filter(({ passed }) => passed && !passed.read)
@@ -410,6 +411,16 @@ function restoreDraft(text) {
   input.focus()
 }
 
+// A withdrawn message returns with its images, ahead of those attached since.
+function restoreMessage({ text, images }) {
+  attached.unshift(...images.map(({ mediaType, data }) => {
+    const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0))
+    return { mediaType, data, url: URL.createObjectURL(new Blob([bytes], { type: mediaType })) }
+  }))
+  drawImages()
+  restoreDraft(text)
+}
+
 function render(next) {
   const reset = state.generation !== next.generation || state.trusted !== next.trusted
   const changed = state.language !== next.language
@@ -549,6 +560,7 @@ window.addEventListener('message', event => {
   if (message.type === 'state') render(message)
   if (message.type === 'focus') panel.chat()
   if (message.generation === state.generation) {
+    if (message.type === 'restore') restoreMessage(message)
     if (message.type === 'models') picker.receive(message.models)
     if (message.type === 'setup') setup.receive(message)
     if (message.type === 'choices') gallery.receive(message)

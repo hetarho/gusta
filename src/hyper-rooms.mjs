@@ -406,13 +406,16 @@ export function create(context) {
   }
 
   function drop(talk) {
-    const { session } = talk
-    talk.session = null
+    const { session, next } = talk
+    talk.session = talk.next = null
     Object.assign(talk, { turn: false, locked: false, approval: false, questions: false, seen: false })
     session?.engine?.dispose()
+    next?.engine?.dispose()
   }
 
   function onFrame(room, talk, session, frame) {
+    // It has not taken over yet: see `handOver`.
+    if (session.held) return void session.held.push(frame)
     if (talk.session !== session) return
     const { id, name } = room.project
     if (frame.type === 'questions' && frame.runs) {
@@ -577,16 +580,43 @@ export function create(context) {
 
   // Photos are only in the engine, so what waits with them stays there until nothing refuses it (ARCH-13).
   async function carryPhotos(room, talk, session) {
+    // They go with the others that wait.
+    if (talk.next) return
     await checkChosen(room, talk, true)
     const { provider, users } = await toolOf(room.project.root, ownerModels.chosen(talk.key))
     await fit(room, talk, { folder: session.folder, provider }, users)
     // A command can have begun meanwhile. Its end asks again.
-    if (talk.session !== session || talk.turn || !session.waiting.size) return
-    const text = waitingText(session)
-    const entries = Promise.all([...session.waiting.keys()].map(id => forward(room, talk, session, { type: 'withdraw', id })))
+    if (talk.session !== session || talk.turn || talk.next || !session.waiting.size) return
     // Not awaited: the engine that asks has to end its own turn first.
-    arrive(room, talk).then(async next => track(room, talk, next, next.engine.carry(await entries), true))
-      .catch(error => keepRefused(room, talk, text, error))
+    handOver(room, talk, session).catch(error => process.emitWarning(`What waits stays with its tool: ${error.code ?? error.name}`))
+  }
+
+  // Opens the engine of the chosen tool beside `old`, which stays the conversation's until the other one is ready. So an
+  // opening that fails loses nothing, and what waits can be read and taken back all the while.
+  async function handOver(room, talk, old) {
+    const next = talk.next = newSession(talk)
+    // Its frames count once it has taken over.
+    next.held = []
+    // As in `leaves`: the turn that just ended can still store the run it started.
+    const opening = Promise.all([...old.turns, new Promise(resolve => setImmediate(resolve))]).then(() => start(room, talk, next, true))
+    next.ready = opening
+    const error = await opening.then(() => null, error => error)
+    // The conversation left both.
+    if (talk.next !== next) return next.engine?.dispose()
+    talk.next = null
+    const again = next.chosen !== ownerModels.chosen(talk.key) || talk.locked || talk.approval
+    if (error || again || talk.turn || !old.waiting.size) {
+      next.engine?.dispose()
+      // The end of a turn asks by itself.
+      if (talk.turn || !old.waiting.size) return
+      return again ? track(room, talk, old, old.engine.carry(), true) : tellHeld(room, talk, error)
+    }
+    const given = old.engine.release(), { held } = next
+    drop(talk)
+    talk.session = next
+    next.held = null
+    for (const frame of held) onFrame(room, talk, next, frame)
+    track(room, talk, next, next.engine.carry(given), true)
   }
 
   // What waits with photos keeps waiting, and the conversation says why. The next message asks again.
@@ -664,7 +694,7 @@ export function create(context) {
     try {
       const { folder, problem } = await (users ? users.invoke('./hyper-workspaces.mjs', 'openWorkspace', root, talk.id) : workspaces.openWorkspace(root, talk.id))
       session.folder = folder
-      if (problem && talk.session === session) journal.append(room.place, 'frame', { type: 'notice', text: t(`The workspace of this conversation is ready, but its preparation did not finish. ${problem}`,
+      if (problem && owns(talk, session)) journal.append(room.place, 'frame', { type: 'notice', text: t(`The workspace of this conversation is ready, but its preparation did not finish. ${problem}`,
         `이 대화의 작업 공간은 만들었지만 준비 명령이 끝나지 않았습니다. ${problem}`) }, talk.id)
     } catch (error) {
       if (error.code !== 'NO_COMMIT') throw error
@@ -706,6 +736,12 @@ export function create(context) {
     throw Object.assign(new Error(unfitReason(t, { kit: now.kit, provider, shared })), { outside: unfitOutside(t) })
   }
 
+  // `turns`: frames that can run a turn, until the engine is done with them. `waiting`: id → { text, photos } of a
+  // message. `photosAt`: what the check of a message's first image returned. `held`: see `handOver`.
+  const newSession = talk => ({ chosen: ownerModels.chosen(talk.key), turns: new Set(), waiting: new Map() })
+  // `next`: the session of the engine that opens to take over.
+  const owns = (talk, session) => talk.session === session || talk.next === session
+
   async function start(room, talk, session, works) {
     const { id, root } = room.project
     // It would stop this conversation's first turn too.
@@ -714,7 +750,7 @@ export function create(context) {
     await place(room, talk, session, users, works)
     session.provider = provider
     // With another choice since, the devices already know the tool of the next turn.
-    if (talk.session === session && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
+    if (owns(talk, session) && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
     if (works) {
       try { await fit(room, talk, session, users) } catch (error) {
         // As without a commit: the conversation stays as it was.
@@ -727,7 +763,7 @@ export function create(context) {
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
-    if (talk.session !== session) throw new Error('The room was closed.')
+    if (!owns(talk, session)) throw new Error('The room was closed.')
     const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl,
       [PROJECT_ENV.conversation]: talk.id }
     const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
@@ -748,7 +784,7 @@ export function create(context) {
       }),
     })
     // The room was closed meanwhile.
-    if (talk.session !== session) session.engine.dispose()
+    if (!owns(talk, session)) session.engine.dispose()
     else settle(room, talk)
   }
 
@@ -769,9 +805,7 @@ export function create(context) {
       const opened = !talk.session
       if (opened) {
         if (!alive(room)) throw gone()
-        // `turns`: frames that can run a turn, until the engine is done with them. `waiting`: id → { text, photos } of a
-        // message. `photosAt`: what the check of a message's first image returned.
-        const session = talk.session = { chosen: ownerModels.chosen(talk.key), turns: new Set(), waiting: new Map() }
+        const session = talk.session = newSession(talk)
         talk.stopped = false
         session.ready = start(room, talk, session, works)
         session.ready.catch(error => {
@@ -965,6 +999,11 @@ export function create(context) {
       forward(room, talk, session, frame)
       return view(room, talk)
     },
+    async waiting(id, conversation, waiting) {
+      const talk = await target(await roomOf(id), conversation), message = talk.session?.engine?.waits(waiting)
+      if (!message) throw refuse(404, 'This message does not wait any more.')
+      return message
+    },
     // A new, empty conversation beside the others, or the open empty one (HYPER-27). Its first message opens an engine.
     // One from an external session is marked, and one from a trusted device can end the mark of the room (HYPER-33).
     async newConversation(id, { external = false } = {}) {
@@ -1089,11 +1128,12 @@ export function create(context) {
 }
 
 export function routes(context, service) {
-  const { rooms, roomFrame, newRoomConversation, roomModel, chooseRoomModel, report } = CONTRACT.routes
+  const { rooms, roomFrame, newRoomConversation, roomWaiting, roomModel, chooseRoomModel, report } = CONTRACT.routes
   return [
     { ...rooms, handler: () => service.list() },
     { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
     { ...newRoomConversation, handler: ({ params }) => service.newConversation(params.id) },
+    { ...roomWaiting, handler: ({ params }) => service.waiting(params.id, params.conversation, params.waiting) },
     { ...roomModel, handler: ({ params, query }) => service.model(params.id, query.get('conversation') ?? undefined) },
     { ...chooseRoomModel, handler: ({ params, body }) => service.chooseModel(params.id, body) },
     { ...report, handler: ({ params, query }) => service.report(params.id, params.name, query?.get('conversation') ?? undefined) },

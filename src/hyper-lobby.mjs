@@ -318,6 +318,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       talk.owned = true
       forward(talk, frame).then(() => { talk.owned = false })
     },
+    // A WaitingMessage. It opens no engine.
+    async waiting(conversation, id) {
+      return (await target(conversation)).engine?.waits(id) ?? refuse(404, 'This message does not wait any more.')
+    },
     // The tool and the model the owner chose for the administrator in a conversation (HYPER-38): a ModelState.
     async model(conversation) {
       const talk = await target(conversation)
@@ -376,6 +380,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
 export const routes = (context, lobby) => [
   { ...CONTRACT.routes.lobbyFrame, handler: ({ body }) => lobby.receive(body) },
   { ...CONTRACT.routes.newLobbyConversation, handler: () => lobby.newConversation() },
+  { ...CONTRACT.routes.lobbyWaiting, handler: ({ params }) => lobby.waiting(params.conversation, params.waiting) },
   { ...CONTRACT.routes.lobbyModel, handler: ({ query }) => lobby.model(query.get('conversation') ?? undefined) },
   { ...CONTRACT.routes.chooseLobbyModel, handler: ({ body }) => lobby.chooseModel(body) },
   ...handoverRoutes(context),
