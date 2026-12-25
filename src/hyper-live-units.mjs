@@ -35,8 +35,14 @@ export function unitParts(name) {
   return parts && { project: parts[1], version: parts[2], build: Boolean(parts[3]) }
 }
 
-// The shell of a running version: `$0` is the serve command and `$@` the command that keeps its output.
-const PIPED = '/bin/sh -c "$0" 2>&1 | exec "$@"'
+// The start of a running version: `$0` is the serve command and `$@` the command that keeps its output. The serve
+// command takes this process over, so its end is the unit's end even while a process it left behind holds the output.
+// The keeper runs beside it without the product's variables (`exec -c`), which could change how it runs. It says on
+// its descriptor 3 that it reads: systemd's SIGTERM, which follows the serve command's end, would end it before that.
+const SERVED = `exec 4>&1
+coproc gusta_keeper { exec -c "$@" 3>&1 >&4 4>&-; }
+read -r gusta_ready <&"\${gusta_keeper[0]}" || exit 1
+exec /bin/sh -c "$0" >&"\${gusta_keeper[1]}" 2>&1 4>&-`
 // Runs inside the unit as the project user, between the product and the output file that systemd opened for the unit.
 // It holds the file for writing only. A file that would pass the cap (its argument, in bytes) starts again with the
 // newest half of the output, from the start of a line: a saved value that was cut in two would escape its mask.
@@ -62,7 +68,9 @@ process.stdin.on('data', chunk => {
   size = held = tail.length
   kept = [tail]
   whole = true
-})`
+})
+fs.writeSync(3, '\\n')
+fs.closeSync(3)`
 
 const said = (argv, { code, stderr }) => `${argv[0]} ${argv[1].startsWith('-') ? '' : `${argv[1]} `}failed: ${String(stderr ?? '').trim().slice(-500) || `exit code ${code}`}`
 const shown = text => Object.fromEntries(text.split('\n').flatMap(entry => {
@@ -168,12 +176,14 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
       await admin([...await common({ unit, cwd, envFile, output }), '--property=Restart=always',
         `--property=StartLimitBurst=${LIVE.restartLimit}`, `--property=StartLimitIntervalSec=${LIVE.restartWindowMs}ms`,
         // PORT is set last, so a saved value of that name cannot move the product off the port the server asks.
-        '--', '/usr/bin/env', `PORT=${port}`, '/bin/sh', '-c', PIPED, command, `${server.copy}/bin/node`, '-e', KEEPER, String(LIVE.outputBytes)])
+        // -p: a saved BASH_ENV or SHELLOPTS is the product's and does not change the start itself.
+        '--', '/usr/bin/env', `PORT=${port}`, '/bin/bash', '-p', '-c', SERVED, command, `${server.copy}/bin/node`, '-e', KEEPER, String(LIVE.outputBytes)])
       return { ok: true, unit, output }
     }),
 
     /**
-     * Runs the build of a version in a unit of its own and waits for its end. `ok` is true for exit status 0.
+     * Runs the build of a version in a unit of its own and waits for its end. `ok` is true for exit status 0
+     * and a unit that is gone afterwards.
      * `output` is the end of what it printed, LIVE.recordBytes at most and not masked: the caller masks it before it
      * is kept or shown. `result` is systemd's word for how it ended (`exit-code`, `signal`, `timeout`…).
      * @param {{ project: string, version: string, cwd: string, command: string, envFile: string }} request
@@ -187,30 +197,36 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
         // The unit stays after its process so that its end can be read.
         await admin([...await common({ unit, cwd, envFile, output }), '--property=RemainAfterExit=yes',
           `--property=RuntimeMaxSec=${BUILD.limitMs}ms`, '--', '/bin/sh', '-c', command])
-        let ended
+        let ended, failure, left = ''
         try {
           for (let waited = 0; !ended && waited <= BUILD.limitMs + STOP_SEC * 1000; waited += BUILD.pollMs) {
             await sleep(BUILD.pollMs)
             const now = await state(unit)
             if (now.active === 'failed' || now.active === 'inactive' || now.sub === 'exited') ended = now
           }
-        } finally { await stopUnit(unit).catch(() => {}) }
+        } catch (error) { failure = error.message }
+        // What the build left running would go on beside the version, so a refused stop fails the build as well.
+        try { await stopUnit(unit) } catch (error) { left = `The unit of the build could not be stopped: ${error.message}` }
+        const because = reason => [reason, left].filter(Boolean).join(' ')
+        if (failure) return { ok: false, reason: because(failure) }
         const text = lastOf(output, LIVE.recordBytes)
-        if (!ended) return { ok: false, reason: 'The build did not end in its time.', output: text }
-        if (!ended.loaded) return { ok: false, reason: 'The build was stopped before its end.', output: text }
+        if (!ended) return { ok: false, reason: because('The build did not end in its time.'), output: text }
+        if (!ended.loaded) return { ok: false, reason: because('The build was stopped before its end.'), output: text }
         const { result, status: code } = ended
-        if (result === 'success' && code === 0) return { ok: true, code, result, output: text }
+        if (result === 'success' && code === 0) return left ? { ok: false, reason: left, code, result, output: text } : { ok: true, code, result, output: text }
         const reason = result === 'timeout' ? `The build was ended after ${BUILD.limitMs / 60_000} minutes.`
           : result === 'exit-code' ? `The build ended with exit status ${code}.` : `The build ended: ${result}.`
-        return { ok: false, reason, code: result === 'exit-code' ? code : null, result, output: text }
+        return { ok: false, reason: because(reason), code: result === 'exit-code' ? code : null, result, output: text }
       } finally { fs.rmSync(output, { force: true }) }
     }),
 
-    // `running`: systemd holds the unit up, a restart between two runs included. `keepsEnding`: it gave the unit up
-    // after too many starts, and the unit stays stopped until it is started here again.
+    // `running`: systemd holds the unit up, a restart between two runs included. The unit is `deactivating` until
+    // every process its last run left has ended. `keepsEnding`: systemd gave the unit up after too many starts, and it
+    // stays stopped until it is started here again. Only that leaves a unit that always restarts failed. systemd's
+    // result does not tell it, because it names how the last run ended when that was not with 0.
     running: name => answered(async () => {
-      const { active, sub, result, restarts } = await state(name)
-      return { ok: true, running: ['active', 'activating', 'reloading'].includes(active) && sub !== 'exited', keepsEnding: result === 'start-limit-hit', state: active, restarts }
+      const { active, sub, restarts } = await state(name)
+      return { ok: true, running: ['active', 'activating', 'deactivating', 'reloading'].includes(active) && sub !== 'exited', keepsEnding: sub === 'failed' && !unitParts(name).build, state: active, restarts }
     }),
 
     stop: name => answered(async () => {

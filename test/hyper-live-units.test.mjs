@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -32,6 +32,7 @@ function machine(t, { reply = () => {}, projectAccess } = {}) {
 // What `systemctl show` prints for a unit.
 const shown = state => ({ stdout: Object.entries({ LoadState: 'loaded', ActiveState: 'active', SubState: 'running', Result: 'success', ExecMainStatus: 0, NRestarts: 0, ...state }).map(([name, value]) => `${name}=${value}\n`).join('') })
 const asked = (argv, ...words) => words.every((word, at) => argv[at] === word)
+const servedOf = argv => argv[argv.indexOf('-p') + 2]
 const keeperOf = argv => ({ script: argv[argv.indexOf('-e') + 1], cap: argv.at(-1) })
 
 test('a product unit is named by its project and its version', () => {
@@ -62,7 +63,7 @@ test('a process unit starts as the project user with its port, its environment f
     `--property=EnvironmentFile=${envFile}`, `--property=StandardOutput=append:${output}`,
     `--setenv=PATH=${PATHS}`, '--working-directory=/srv/gusta/app-live/v1', '--expand-environment=no', '--quiet',
     '--property=Restart=always', `--property=StartLimitBurst=${LIVE.restartLimit}`, `--property=StartLimitIntervalSec=${LIVE.restartWindowMs}ms`,
-    '--', '/usr/bin/env', 'PORT=4710', '/bin/sh', '-c', '/bin/sh -c "$0" 2>&1 | exec "$@"', 'npm start -- "$PORT"',
+    '--', '/usr/bin/env', 'PORT=4710', '/bin/bash', '-p', '-c', servedOf(calls[1]), 'npm start -- "$PORT"',
     `${COPY}/bin/node`, '-e', script, String(LIVE.outputBytes)])
   assert.equal(cap, String(LIVE.outputBytes))
   // The unit goes on by itself: nothing waits for it and nothing collects it.
@@ -104,8 +105,57 @@ test('a start with a part missing or a wrong id is refused before the administra
 // Runs the script a unit would run, with `file` as its output as systemd opens it.
 function keep(script, cap, file, input) {
   const output = openSync(file, 'a')
-  try { return spawnSync(process.execPath, ['-e', script, String(cap)], { input, stdio: ['pipe', output, 'pipe'], encoding: 'utf8' }) } finally { closeSync(output) }
+  try { return spawnSync(process.execPath, ['-e', script, String(cap)], { input, stdio: ['pipe', output, 'pipe', 'pipe'], encoding: 'utf8' }) } finally { closeSync(output) }
 }
+
+// Runs the command line of a product unit as systemd does: the values in its environment, its output in a file. The
+// administrator's copy of node is this one. `ended` is the exit of the unit's main process, which ends the run.
+async function serve(t, { command, env = {} }) {
+  const { base, calls, units, request } = machine(t)
+  await units.start({ ...request('v1'), command })
+  const argv = calls[1].slice(calls[1].indexOf('--') + 1).map(word => word === `${COPY}/bin/node` ? process.execPath : word)
+  const file = path.join(base, 'unit.log'), output = openSync(file, 'a')
+  const unit = spawn(argv[0], argv.slice(1), { cwd: base, env: { PATH: process.env.PATH, ...env }, stdio: ['ignore', output, output], detached: true })
+  closeSync(output)
+  // As the end of a control group: whatever still runs goes with it.
+  const end = signal => { try { process.kill(-unit.pid, signal) } catch {} }
+  t.after(() => end('SIGKILL'))
+  const ended = new Promise(resolve => unit.on('exit', (code, signal) => resolve({ code, signal })))
+  const printed = async wanted => {
+    for (let tries = 0; tries < 200 && !readFileSync(file, 'utf8').includes(wanted); tries++) await new Promise(resolve => setTimeout(resolve, 25))
+    return readFileSync(file, 'utf8')
+  }
+  return { base, end, ended, printed }
+}
+const served = { skip: process.platform !== 'linux', timeout: 20_000 }
+
+test('the end of the serve command ends the unit while a process it left holds the output', served, async t => {
+  const { base, end, ended, printed } = await serve(t, { command: '(trap "" TERM; while [ ! -e go ]; do sleep 0.05; done; echo late) & echo up; echo wrong >&2; exit 7' })
+  // The left process ends only after `go`, so this wait would not end if the unit waited for it.
+  assert.deepEqual(await ended, { code: 7, signal: null })
+  // systemd now asks what is left to end. What it still prints is kept.
+  end('SIGTERM')
+  writeFileSync(path.join(base, 'go'), '')
+  assert.equal(await printed('late\n'), 'up\nwrong\nlate\n')
+})
+
+test('the output of a serve command that ends at once is kept', served, async t => {
+  const { end, ended, printed } = await serve(t, { command: 'echo no such script >&2; exit 127' })
+  assert.equal((await ended).code, 127)
+  end('SIGTERM')
+  assert.equal(await printed('script\n'), 'no such script\n')
+})
+
+test('the saved values reach the product and leave the keeping of its output alone', served, async t => {
+  const env = { NODE_OPTIONS: '--input-type=module', BASH_ENV: './absent', UID: '1234', API_KEY: SECRET, PORT: '1' }
+  const script = `import process from 'node:process'; const { NODE_OPTIONS, BASH_ENV, UID, API_KEY, PORT } = process.env; console.log(JSON.stringify({ NODE_OPTIONS, BASH_ENV, UID, API_KEY, PORT }))`
+  const { ended, printed } = await serve(t, { command: `'${process.execPath}' -e "$SCRIPT"; ls /proc/self/fd | tr '\\n' ' '; echo end`, env: { ...env, SCRIPT: script } })
+  assert.equal((await ended).code, 0)
+  const [values, open] = (await printed('end\n')).split('\n')
+  assert.deepEqual(JSON.parse(values), { ...env, PORT: '4710' })
+  // The product holds the keeper's pipe as its output alone: 3 is the listed folder itself.
+  assert.equal(open, '0 1 2 3 end')
+})
 
 test('the output file never passes its cap and keeps the newest whole lines', linux, async t => {
   const { base, calls, units, request } = machine(t)
@@ -169,6 +219,30 @@ test('a build unit runs to its end and returns its exit state and its output', l
   assert.equal(existsSync(output), false)
 })
 
+test('a build whose unit the administrator does not stop fails with that reason', linux, async t => {
+  let state
+  const { base, units, request } = machine(t, {
+    reply: argv => {
+      if (asked(argv, 'systemd-run')) writeFileSync(argv.find(word => word.startsWith('--property=StandardOutput=append:')).split(':')[1], 'built\n', { flag: 'a' })
+      if (asked(argv, 'systemctl', 'show')) return state ? shown(state) : { code: 1, stderr: 'no answer' }
+      if (asked(argv, 'systemctl', 'stop')) return { code: 1, stderr: 'Access denied\n' }
+    },
+  })
+  const left = 'The unit of the build could not be stopped: systemctl stop failed: Access denied'
+  state = { SubState: 'exited' }
+  assert.deepEqual(await units.build(request('v1')), { ok: false, reason: left, code: 0, result: 'success', output: 'built\n' })
+  state = { ActiveState: 'failed', SubState: 'failed', Result: 'exit-code', ExecMainStatus: 2 }
+  assert.deepEqual(await units.build(request('v1')), { ok: false, reason: `The build ended with exit status 2. ${left}`, code: 2, result: 'exit-code', output: 'built\n' })
+  state = undefined
+  const { ok, reason } = await units.build(request('v1'))
+  assert.equal(ok, false)
+  assert.match(reason, /^systemctl show failed: no answer The unit of the build could not be stopped: /)
+  // A unit that is gone needs no stop.
+  state = { LoadState: 'not-found', ActiveState: 'inactive', SubState: 'dead' }
+  assert.equal((await units.build(request('v1'))).reason, 'The build was stopped before its end.')
+  assert.equal(existsSync(path.join(base, 'live/app/output/v1.build.log')), false)
+})
+
 test('a build that cannot start or cannot be asked returns the reason and leaves no output file', linux, async t => {
   let refuse = 'systemd-run'
   const { base, calls, units, request } = machine(t, { reply: argv => argv[0] === refuse || argv[1] === refuse ? { code: 1, stderr: 'Failed to start transient service unit: no\n' } : undefined })
@@ -193,8 +267,15 @@ test('running, stop and list answer from what the administrator replies', async 
   // Between two runs systemd still holds the unit up.
   reply = () => shown({ ActiveState: 'activating', SubState: 'auto-restart', Result: 'exit-code', NRestarts: 2 })
   assert.deepEqual(await units.running(unit), { ok: true, running: true, keepsEnding: false, state: 'activating', restarts: 2 })
+  // So it does while a process the ended run left behind is being ended.
+  reply = () => shown({ ActiveState: 'deactivating', SubState: 'stop-sigterm', NRestarts: 2 })
+  assert.equal((await units.running(unit)).running, true)
   reply = () => shown({ ActiveState: 'failed', SubState: 'failed', Result: 'start-limit-hit', NRestarts: 5 })
   assert.deepEqual(await units.running(unit), { ok: true, running: false, keepsEnding: true, state: 'failed', restarts: 5 })
+  // systemd keeps the result of a last run that did not end with 0. A build that failed is no such unit.
+  reply = () => shown({ ActiveState: 'failed', SubState: 'failed', Result: 'exit-code', ExecMainStatus: 3, NRestarts: 5 })
+  assert.equal((await units.running(unit)).keepsEnding, true)
+  assert.equal((await units.running(unitName('app', 'v1', { build: true }))).keepsEnding, false)
   reply = () => shown({ LoadState: 'not-found', ActiveState: 'inactive', SubState: 'dead' })
   assert.deepEqual(await units.running(unit), { ok: true, running: false, keepsEnding: false, state: 'inactive', restarts: 0 })
   reply = () => ({ stdout: '' })
