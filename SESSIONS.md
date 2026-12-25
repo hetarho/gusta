@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T07:40Z | T386 | gusta-session-start-chatread-0ff4a635 | 8e1e401b010b | bfcc9483a52a968705cc203a |
+| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T07:42Z | - | gusta-session-start-chatread-0ff4a635 | 023e9af10f81 | bfcc9483a52a968705cc203a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -448,8 +448,10 @@ gusta-kind: sessions
 | T381 | chatread | gusta-session-start-chatread-0ff4a635 | 731dce26e8ce | 2026-12-25T07:18Z |
 | T385 | chatread | gusta-session-start-chatread-0ff4a635 | bc40522f61ad | 2026-12-25T07:30Z |
 | T382 | chatread | gusta-session-start-chatread-0ff4a635 | 833397f12c0c | 2026-12-25T07:40Z |
+| T386 | chatread | gusta-session-start-chatread-0ff4a635 | 023e9af10f81 | 2026-12-25T07:42Z |
 
 ## log
+- 261225 T386 done
 - 261225 T382 done
 - 261225 T385 done
 - 261225 T381 done
@@ -469,4 +471,3 @@ gusta-kind: sessions
 - 261225 T374 done
 - 261225 T369 done
 - 261225 T368 done
-- 261225 sketch chat-tables-photo-wait: ARCH r31 HYPER r28 → T368-T373, texture and version-move wait left open
