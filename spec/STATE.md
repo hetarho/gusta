@@ -45,7 +45,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | todo |
+| T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | doing@261225.progdash |
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 
 ## work

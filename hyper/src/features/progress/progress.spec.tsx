@@ -104,14 +104,14 @@ it('filters each part by its chips, each with its count, and opens a part at its
   for (const text of ['Questions: 2', 'Rights request · System package', 'Parked · 261224 · T001',
     'Waits for an answer · 261224 · T004', 'Night candidateYammy candidate']) expect(part().textContent).toContain(text);
   await choose('Kinds', 'Decided');
-  expect(rowTexts()).toEqual(['Decided entries in the inbox: 7']);
+  expect(rowTexts()).toEqual(['Decided entries in the inbox: 7Open inbox']);
   await choose('Kinds', 'Suggested');
   expect(part().textContent).toBe('No suggestion.');
 
   await choose('Summary', 'Can start');
   expect(texts(group('Kinds'))).toEqual(['Can start 1', 'Blocked 1']);
   expect(marked('Kinds')).toEqual(['Can start 1']);
-  expect(rowTexts()).toEqual(['T003 Ready one']);
+  expect(rowTexts()).toEqual(['T003 Ready oneStart']);
   await choose('Kinds', 'Blocked');
   expect(rowTexts()).toHaveLength(1);
   for (const text of ['T004 Held one', 'Waits for T002', 'Parked · Which one?', 'Held by other', 'Marked blocked · No key.']) {
@@ -207,9 +207,9 @@ it('leads from a question to its conversation and offers no other action in the 
   app.post.mockImplementation(async (path, body) => server.post(path, body as Record<string, unknown>) ?? {});
   await app.open(roomView);
   await app.click('Progress');
-  // The parked entry and the rights request without a conversation have no button.
+  // The question and the parked entry. The rights request without a conversation has no button.
   const buttons = [...part().querySelectorAll('button')];
-  expect(texts(buttons)).toEqual(['Answer']);
+  expect(texts(buttons)).toEqual(['Answer', 'Answer']);
   // A screen reader hears the row with the button.
   expect(host().querySelector(`[id="${buttons[0]!.getAttribute('aria-describedby')}"]`)!.textContent).toContain('Pick a colour');
   await press(buttons[0]);

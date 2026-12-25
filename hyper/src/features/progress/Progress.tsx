@@ -10,6 +10,7 @@ import type { RunSummary } from '../../chat/reduce';
 import { ageLabel, fill, t, type Language } from '../../i18n/strings';
 import { dayLabel, timeLabel } from '../notices/day';
 import { kindName } from '../rights/kinds';
+import { proposalKinds } from './picks';
 import type { ProgressReads, ReadFailure } from './reads';
 
 export const PROGRESS_VIEW = { refreshMs: 30_000 };
@@ -24,9 +25,6 @@ const holdReasons = {
   'session-working': 'holdSessionWorking', 'session-ended': 'holdSessionEnded', 'not-started': 'holdNotStarted',
   'waiting-pr': 'holdWaitingPr', 'waiting-push': 'holdWaitingPush', unknown: 'holdUnknown',
 } as const satisfies Record<HoldReason, string>;
-const proposalKinds = {
-  sketch: 'progressSketch', showcase: 'progressShowcase', yammy: 'progressYammy',
-} as const satisfies Record<ProgressProposal['kind'], string>;
 const taskGroups = [['working', 'progressWorking'], ['done', 'progressDone']] as const;
 
 /** The parts in the order of the summary, each with its kinds. The first kind is chosen when a part opens. */

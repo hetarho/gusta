@@ -48,18 +48,20 @@ function Entry({ lang, entry, online, confirm, quote }: {
   );
 }
 
-export function Inbox({ lang, project, connection, actions, unsaved, quote }: {
+export function Inbox({ lang, project, connection, actions, unsaved, kind, quote }: {
   lang: Language;
   project: string;
   connection: Connection;
   actions: InboxActions;
   /** The confirmations sent earlier that were not saved. */
   unsaved?: UnsavedEntries;
+  /** The kind that is chosen first. Without it every kind is shown. */
+  kind?: InboxKind;
   /** Closes the sheet and puts the words into the input box of the open conversation. */
   quote: (text: string) => void;
 }) {
   const online = connection === 'online';
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(kind ?? 'all');
   // What was read, by filter. A failed read leaves it as it is.
   const [lists, setLists] = useState<Partial<Record<Filter, List>>>({});
   const [counts, setCounts] = useState<InboxCounts | null>(null);
