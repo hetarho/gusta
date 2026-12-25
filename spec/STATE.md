@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T363 | Keep the publish settings of a workspace opened in the earlier format | HYPER | - | todo |
+| T363 | Keep the publish settings of a workspace opened in the earlier format | HYPER | - | doing@261225.lookmenu |
 | T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | todo |
 | T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
 

@@ -302,13 +302,18 @@ async function carriedFile(root) {
   return folder ? path.join(path.resolve(root, folder), CARRIED) : null
 }
 
-async function readCarried(root) {
-  const file = await carriedFile(root), text = file && await readOptional(file)
-  return text ? JSON.parse(text) : null
-}
-
 // The legacy cfg keys of STATE stand beside the settings under this prefix.
 const CFG = 'cfg.'
+
+// `state`: the worktree's own STATE. A file of the earlier format, {values: {key: {from, to}}, legacy}, comes back in the
+// current one. `legacy` false: the legacy cfg of STATE, whatever it says, does not count.
+async function readCarried(root, state) {
+  const file = await carriedFile(root), text = file && await readOptional(file)
+  if (!text) return null
+  const { values, legacy } = JSON.parse(text)
+  const dropped = legacy === false ? Object.entries(legacyCfg(state)).filter(([, value]) => value !== null) : []
+  return { values: { ...Object.fromEntries(dropped.map(([key, value]) => [CFG + key, { from: value, to: null }])), ...values } }
+}
 
 // Key → what its line says, valid or not.
 function lineValues({ text, state }) {
@@ -328,8 +333,9 @@ const rawFiles = async root => {
 
 // The settings and STATE of a checkout, with what it took over. `state` is good for the legacy cfg only.
 async function ownFiles(root, stateText, counts = () => true) {
-  const [files, carried] = await Promise.all([rawFiles(root), readCarried(root)])
+  const files = await rawFiles(root)
   if (stateText !== undefined) files.state = stateText
+  const carried = await readCarried(root, files.state)
   if (!carried) return files
   const now = lineValues(files), set = {}, unset = [], cfg = legacyCfg(files.state)
   let moved = false
@@ -346,12 +352,14 @@ async function ownFiles(root, stateText, counts = () => true) {
 }
 
 // Hands the saved settings of `folder` to the new worktree `target`, committed there or not. With `base`, the values both
-// started from, only what `folder` chose itself and `target` still has as it was.
+// started from, only what `folder` chose itself and `target` still has as it was. A line of `folder` that is hidden by a
+// value it took over is not such a choice.
 export async function carrySettings(target, folder, { base } = {}) {
-  const [raw, there, theirs, before] = await Promise.all([rawFiles(target), ownFiles(target), ownFiles(folder, undefined, base && (entry => entry.own)), readCarried(target)])
-  const mine = lineValues(raw), now = lineValues(there), saved = lineValues(theirs), values = { ...before?.values }
+  const [raw, there, theirs, chosen] = await Promise.all([rawFiles(target), ownFiles(target), ownFiles(folder), ownFiles(folder, undefined, entry => entry.own)])
+  const before = await readCarried(target, raw.state), values = { ...before?.values }
+  const [mine, now, saved, own] = [raw, there, theirs, chosen].map(lineValues)
   for (const key of new Set([...saved.keys(), ...now.keys()])) {
-    if (saved.get(key) === now.get(key) || (base && (saved.get(key) === base.get(key) || now.get(key) !== base.get(key)))) continue
+    if (saved.get(key) === now.get(key) || (base && (own.get(key) !== saved.get(key) || saved.get(key) === base.get(key) || now.get(key) !== base.get(key)))) continue
     const from = mine.get(key) ?? null, to = saved.get(key) ?? null
     if (from === to) delete values[key]
     else values[key] = { from, to, ...(base && { own: true }) }
@@ -372,7 +380,7 @@ export async function carrySessionSettings(target, source) {
 
 // A value chosen in the worktree itself takes the place of the one taken over.
 async function forgetCarried(root, keys) {
-  const carried = await readCarried(root), known = keys.filter(key => Object.hasOwn(carried?.values ?? {}, key))
+  const carried = await readCarried(root, (await rawFiles(root)).state), known = keys.filter(key => Object.hasOwn(carried?.values ?? {}, key))
   if (!known.length) return []
   for (const key of known) delete carried.values[key]
   await writeFile(await carriedFile(root), JSON.stringify(carried) + '\n')
