@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - fix -: completed · claude[default]/opus@high (c01659f38aed)
 - planning T444 T445 T446: completed · claude[default]/opus@high (bc9d401e7c26)
+- task T444: completed · claude[default]/opus@medium (ea98d3165a42)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -390,8 +391,10 @@ gusta-kind: report
 - 261225 parked T419: T419: review findings remain after 2 fix rounds (P2 src/conversations.mjs:442, P2 src/conversations.mjs:363); decide how to proceed
 - 261225 parked HYPER-48: T423 반영 뒤 소유자 확인: 휴대폰에서 배포 요청 카드의 커밋·명령이 잘리지 않는지, 배포를 누르면 바로 배포 중으로 바뀌는지, 끝난 카드가 대화 중간 제자리에 서는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked T423: T423: review findings remain after 2 fix rounds (P2 hyper/src/features/live/PublishCard.tsx:59); decide how to proceed
+- 261225 parked T444: T444 반영 뒤 소유자 확인: 휴대폰에서 네 테마의 유리와 벽, 긴 대화의 스크롤, 키보드가 열릴 때 탭 줄과 입력 상자, 상태 알약과 토스트가 어색하지 않은지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
+- review T444 (unit 3): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T448
 
 ## next
 - continue remaining work
