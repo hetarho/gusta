@@ -8,6 +8,7 @@ gusta-kind: report
 - task T368: completed · claude[default]/sonnet@high (0bb50329e8cf)
 - task T369: completed · claude[default]/opus@high (90c527f7806d)
 - task T374: completed · claude[default]/opus@high (bf17a4e631b4)
+- task T375: completed · claude[default]/opus@high (19185f0cf3d5)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -290,6 +291,7 @@ gusta-kind: report
 - 261225 decided T368: Q: name of a table's scroll frame and a row longer than the header → frame named by its column headers, table widened with empty header cells (alt: translated 'Table' label, extra cells dropped). Why: no new strings or files outside touches, and nothing the answer says is lost
 - 261225 decided HYPER-46 T369: T369: 사진이 든 대기 메시지가 GUSTA 버전 검사나 도구 변경 검사에서 거절되면 어떻게 남길까? 선택: 사진과 함께 계속 대기시키고 이유를 대화에 알린다. 다음 메시지를 보낼 때 다시 검사해 함께 전달하고, 철회하면 입력칸으로 돌아온다. 함께 대기하던 글 메시지도 같이 남는다. 대안: 글만 있는 메시지처럼 실패한 턴으로 대화에 남긴다. 이유: 사진은 서버 메모리에만 있고 기록에 저장하지 않아, 꺼내면 사진을 잃는다.
 - 261225 decided T374: 대기 중인 사진을 외부 세션도 읽게 할까? 선택: 신뢰 기기에만 새 조회 경로를 열고 외부 세션에는 닫아 둠. 대안: HYPER-32 허용 목록에 추가. 이유: 외부 세션이 읽는 범위를 넓히는 보안 정책이라 소유자 몫. 그 화면에 사진이 없으면 외부 세션의 철회는 지금처럼 글만 돌려주고 다시 첨부하라고 알림
+- 261225 decided T375: 외부 세션에서 다른 기기가 보낸 사진 대기 메시지를 철회하면? 선택: 철회하지 않고 계속 대기시키며 신뢰 기기에서 철회하라고 알림(T374의 글만 돌려주는 방식을 대체). 대안: HYPER-32 허용 목록에 사진 조회 추가. 이유: 사진을 잃지 않으면서 외부 세션이 읽는 범위를 넓히지 않음. 조회를 열지는 소유자 몫
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -325,6 +327,7 @@ gusta-kind: report
 - review T368 (unit 1): approved by codex/gpt-6.1-terra@high
 - review T369 (unit 2): changes_requested by codex/gpt-6.1-terra@ultra, 3 findings → T374
 - review T374 (unit 3): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T375
+- review T375 (unit 4): approved by codex/gpt-6.1-terra@ultra
 
 ## next
 - continue remaining work
