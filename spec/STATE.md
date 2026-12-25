@@ -51,7 +51,6 @@ gusta-registered: true
 | T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
 | T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
 | T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
-| T439 | Fix review findings of T423 | ARCH | - | doing@261225.live |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -65,6 +64,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T439
 - gusta-implement-task T415
 - gusta-implement-task T408
