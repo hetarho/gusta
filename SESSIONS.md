@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| restfin | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T12:54Z | T401 | gusta-session-start-restfin-6f6bfba4 | 19ab98b5d0ac | 841c992a1c743b33a62bbd5a |
+| restfin | srv2304254 | autopilot | 2026-12-25T12:17Z | 2026-12-25T12:54Z | - | gusta-session-start-restfin-6f6bfba4 | 19ab98b5d0ac | 841c992a1c743b33a62bbd5a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -454,8 +454,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T391 | restfin | gusta-session-start-restfin-6f6bfba4 | efe6a6de0c1c | 2026-12-25T12:29Z |
 | T400 | restfin | gusta-session-start-restfin-6f6bfba4 | 3ab3982504fa | 2026-12-25T12:42Z |
+| T401 | restfin | gusta-session-start-restfin-6f6bfba4 | 19ab98b5d0ac | 2026-12-25T12:54Z |
 
 ## log
+- 261225 T401 done
 - 261225 T400 done
 - 261225 gusta-update-ssot HYPER r34 HYPER-20✎, implemented by T400 (db4ed508)
 - 261225 T391 done
@@ -475,4 +477,3 @@ gusta-kind: sessions
 - 261225 T389 done
 - 261225 T371 review P2 closed: the finding asked for the owner answer on HYPER-47 r29, given 261225
 - 261225 HYPER-47 r29 kept as built: the owner asked that work goes on after an update as if there had been none; the reload waits until the typed text is sent or removed and nothing is stored on the device
-- 261225 T384 done
