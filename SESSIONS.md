@@ -440,6 +440,7 @@ gusta-kind: sessions
 - 261225 parked ARCH-18: 런타임 폴더의 비공개 파일(coord.json, 미리보기 기록, 검사 로그 등)을 그룹이 읽을 수 있게 넓힐까? 누가 읽는지는 보안 정책이라 정하지 않았다. 추천: 넓히지 않는다 — T397·T398은 파일 권한을 바꾸지 않고 해결하므로 이 답을 기다리지 않는다
 
 ## log
+- 261225 gusta-create-task ARCH r33: T397 T398 (cause reproduced: preferencePrompt in the server process)
 - 261225 release 0.25.12: version, changelog and lock
 - 261225 T383 review P1 fixed by T389 and T393, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T372 review P1 fixed by T390, approved by the reviewer (owner 261225: fix every remaining finding)
@@ -459,4 +460,3 @@ gusta-kind: sessions
 - 261225 T382 done
 - 261225 T385 done
 - 261225 T381 done
-- 261225 sketch chat-tables-photo-wait: stage 3, three texture prototypes for the hyper web client
