@@ -11,6 +11,7 @@ gusta-kind: report
 - task T392: completed · claude[default]/sonnet@high (94b39cf5bdec)
 - task T394: completed · claude[default]/opus@high (60743c84aec5)
 - task T395: completed · claude[default]/opus@high (0a2b4e671d88)
+- task T396: completed · claude[default]/sonnet@high (c401a7c65315)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -321,6 +322,7 @@ gusta-kind: report
 - 261225 decided HYPER-15: T394: 보조 글자색(muted)과 빛의 세기 → 글자색은 그대로 두고 빛을 4.5:1에 맞췄다. 시안은 muted를 #bcae98로 밝혔지만 그 토큰의 기본값은 서버 카탈로그에도 있어 이 태스크 범위 밖이다. 누름 표시는 투명도 0.75 → 0.9에 글자 아래를 어둡게 하는 방식으로 바꿨다(밝은 벽 위에서 눌린 글자 대비 유지). 방 목록에는 처마 빛만 있고 등은 없다 — HYPER-15가 로비와 방에만 요구하고 목록의 글은 가장 밝은 위 끝까지 올라간다 (alt: muted를 밝히고 빛을 시안만큼 세게)
 - 261225 decided HYPER-15: T395: 시안과 다르게 둔 것 → 놋쇠판 조각은 금색 대신 흑백 경사만 그려 테마의 강조색 위에 얹었다(소유자 테마의 버튼 글자 대비 유지). 보조 버튼은 시안의 밑줄이 아니라 HYPER-15대로 모두 표 모양이고, Yammy 버튼도 금색 채움에서 표 모양이 됐다. 로비 줄과 소유자 화면의 카드도 액자에 넣었고, 삭제 대기 줄은 반투명 대신 흐린 글자색으로 바꿨다 (alt: 시안의 금색 판 그대로 | Yammy 버튼을 놋쇠판으로)
 - 261225 decided HYPER-15: T395: 휴대폰 관찰 완료기준을 어떻게 닫나 → 관찰하지 않았으므로 소유자 인계 기준으로 고쳐 쓰고 확인할 일을 결정함에 남겼다 (alt: 소유자가 볼 때까지 태스크를 열어 둔다)
+- 261225 decided HYPER-15: T396: 테마 견본이 액자를 가지면 테마 카드 안의 액자가 되는 문제 → 견본만 액자에 넣고 테마 카드의 액자·종이 바탕을 뺐다. 선택한 견본은 강조색 테두리와 ✓로 알린다 (alt: 견본을 액자 없이 두기)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -358,6 +360,7 @@ gusta-kind: report
 - 261225 parked T391: T391: review findings remain after 2 fix rounds (P1 src/hyper-promote.mjs:55, P2 src/hyper-lobby.mjs:319); decide how to proceed
 - 261225 parked HYPER-15: T394 반영 뒤 소유자 확인: 휴대폰에서 로비와 방의 위쪽 빛이 같은지, 긴 대화가 끊김 없이 넘어가는지, 벽 무늬가 입력 상자와 상태 막대 경계에서 이어지는지, 버튼을 누를 때 반응이 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-15: T395 반영 뒤 소유자 확인: 휴대폰에서 액자 테두리가 또렷한지, 짧은 답이 답답해 보이지 않는지, 게임 버튼처럼 보이는 것이 없는지, 시트와 알림 패널 위쪽 금박 띠와 제목이 잘 보이는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 parked HYPER-15: T396 반영 뒤 소유자 확인: 휴대폰에서 설정의 네 견본이 각각 다른 벽으로 보이는지, 페어링·외부 화면의 등과 액자 속 사진, 빈 방 목록의 사진이 어색하지 않은지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
 - review T391 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 5 findings → T400
@@ -366,6 +369,7 @@ gusta-kind: report
 - review T392 (unit 4): approved by codex/gpt-6.1-terra@high
 - review T394 (unit 5): approved by codex/gpt-6.1-terra@ultra, 1 findings
 - review T395 (unit 6): approved by codex/gpt-6.1-terra@ultra
+- review T396 (unit 7): approved by codex/gpt-6.1-terra@high
 
 ## next
 - continue remaining work
