@@ -64,11 +64,21 @@ export function createChat({ root, project = root, whole = false, provider, env,
   let taking
   // The accepted message of a turn that has no answer yet, with the passed ones its session read.
   let unanswered
+  // What the session wrote in a turn that failed or was stopped, once it passed the check for secrets.
+  let written
   const t = translator(language)
   let calls = 0
   function local(text) {
     last = visible(text, t)
     return last
+  }
+  function checked(text, guard) {
+    if (!text) return undefined
+    try {
+      guard(text)
+      guard(clean(text))
+    } catch { return undefined }
+    return framed(spoken(text)) || undefined
   }
   async function ask(request, shared, signal, yammy = false, images = [], running, onReady) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
@@ -115,6 +125,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
       guard(text)
       guard(clean(text))
     } catch (error) {
+      written = checked(coordinator.written, guard)
       coordinator.clear?.()
       throw error
     }
@@ -154,7 +165,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
   // Images go only with a message to the coordinator, never with a command.
   // `running` goes with this one message and is not kept. `onReady` is called once `pass` can reach the session.
   async function turn(line, signal, expectedDecision, images = [], running, onReady) {
-    exchange = unanswered = undefined
+    exchange = unanswered = written = undefined
     const input = typedText(line)
     if (!input) return ''
     if (images.length && input.startsWith('/')) fail(t('Send images with a message, not a command.', '이미지는 명령이 아닌 메시지와 함께 보내세요.'))
@@ -236,6 +247,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     get history() { return exchange },
     // What to keep of a turn that failed or was stopped. Nothing for a refused message or a local command.
     get unanswered() { return unanswered && savedRequest(unanswered.request, unanswered.read) },
+    get written() { return written },
     get pending() { return Boolean(pending) },
     get proposal() {
       return pending && { action: pending.action, work: pending.work, preview: pending.preview }

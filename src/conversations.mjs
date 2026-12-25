@@ -15,6 +15,9 @@ export const CONVERSATION_LIMITS = Object.freeze({
   conversations: 40, turns: 80, bytes: 192 * 1024, text: 12000, listPage: 40, readPage: 40,
 })
 const ENDED = ['failed', 'stopped', 'cut']
+// The field of an ended turn with the answer text written until then, in the store and in the frames. It is absent
+// when there is none. It is no answer: no session gets it as context.
+export const WRITTEN = 'written'
 // How long a turn waits for another writer of its conversation before it stays in memory.
 const WRITE_WAIT_MS = 20000
 // A provider without a coordinator today. Its saved turns stay readable; `context()` leaves them out.
@@ -29,7 +32,7 @@ const validText = text => typeof text === 'string' && text && clean(text) === te
 const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
 const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
-  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended))
+  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended) && (turn[WRITTEN] === undefined || validText(turn[WRITTEN])))
 const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title))
 // A saved request never starts with `/`: only `/gusta-yammy` is a message, every other command is local. `command` restores it.
 const stored = turn => turn && yammyCommand.test(turn.request) ? { ...turn, request: turn.request.slice(1), command: true } : turn
@@ -320,10 +323,12 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       return history.previous !== last ? { ...turn, id: randomUUID() } : turn
     })
   }
-  // Keeps the owner's message of a turn without a whole answer. `at` is when the turn began: the same
-  // turn reported twice is kept once. The caller passes only a message that was accepted for sending.
-  async function appendEnded({ request, at = new Date().toISOString(), ended }) {
-    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended })
+  // Keeps the owner's message of a turn without a whole answer, and as `written` what was written of it. The caller
+  // has checked that text for secrets. `at` is when the turn began: the same turn reported twice is kept once.
+  // The caller passes only a message that was accepted for sending.
+  async function appendEnded({ request, at = new Date().toISOString(), ended, written }) {
+    const text = typeof written === 'string' ? clean(written) : ''
+    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended, ...(text ? { [WRITTEN]: text } : {}) })
     if (!ENDED.includes(ended) || !validLine(turn)) return
     await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
@@ -350,7 +355,8 @@ export async function openConversation(root, requested, { limits: chosen, keepId
     }
   }
   // One page of whole turns, the newest page first and oldest first within it. Null for a conversation
-  // the store does not have. A turn has `provider` and `answer`, or `ended`.
+  // the store does not have. A turn has `provider` and `answer`, or `ended` and maybe
+  // `written`.
   async function read(wanted, { limit = limits.readPage, before } = {}) {
     if (typeof wanted !== 'string' || !uuid.test(wanted)) return null
     let turns
@@ -364,7 +370,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
     return {
       turns: turns.slice(start, end).map(turn => ({
         id: turn.id, ...(turn.at ? { at: turn.at } : {}), request: shown(turn),
-        ...(turn.ended ? { ended: turn.ended } : { provider: turn.provider, answer: turn.answer }),
+        ...(turn.ended ? { ended: turn.ended, ...(turn[WRITTEN] ? { [WRITTEN]: turn[WRITTEN] } : {}) } : { provider: turn.provider, answer: turn.answer }),
       })),
       next: start > 0 ? turns[start].id : null,
     }

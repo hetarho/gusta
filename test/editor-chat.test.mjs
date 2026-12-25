@@ -1778,6 +1778,56 @@ test('a failed or stopped turn is saved for a whole client with its message and 
   assert.equal(await (await openConversation(root, conversation)).read(other), null)
 })
 
+test('the text written until a stop or a failure is in the last frame and in the saved turn, unless it holds a secret', async t => {
+  const { root, events, open, until, prompts } = await reportingChat(t)
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const bin = path.join(root, '../writing-bin')
+  await mkdir(bin)
+  // Writes the text named in the message, then fails or goes on until it is stopped.
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const prompt = ${claudePrompt}
+const texts = { half: ['Half an ', 'answer'], secret: ['The key is ${secret}'], ask: ['Go on?\\n\\n\`\`\`choices\\nyes\\nno\\n\`\`\`'], cut: ['Go on?\\n\\n\`\`\`choices\\nyes'], none: [] }
+for (const text of texts[prompt.split(' ').at(-1)]) console.log(JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } }))
+if (prompt.includes('User: fail')) setTimeout(() => process.exit(1), 50)
+else {
+  console.log(JSON.stringify({ type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'tool_use', name: 'Read' } } }))
+  setInterval(() => {}, 1000)
+}
+`, { mode: 0o755 })
+  const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GEMINI_API_KEY: secret, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' }
+  const session = await open('new', { ...PASSING, whole: true, env })
+  const { conversation } = events.find(event => event.type === 'ready')
+  const run = async (chat, text) => {
+    const from = events.length, turn = chat.send(text)
+    if (text.startsWith('stop')) {
+      await until(() => events.slice(from).some(event => event.type === 'progress' && event.activity))
+      await chat.receive({ type: 'interrupt' })
+    }
+    await turn
+    return events.findLast(event => event.type === 'answer')
+  }
+  const expected = [
+    ['stop half', 'stopped', 'Half an answer'], ['fail half', 'failed', 'Half an answer'],
+    ['stop secret', 'stopped', undefined], ['fail secret', 'failed', undefined], ['stop none', 'stopped', undefined],
+    ['stop ask', 'stopped', 'Go on?\n\n1. yes\n2. no'], ['stop cut', 'stopped', 'Go on?'],
+  ]
+  for (const [text, , written] of expected) {
+    const answer = await run(session, text)
+    assert.deepEqual([answer.error, answer.written, 'written' in answer, answer.choices], [true, written, written !== undefined, undefined], text)
+  }
+  assert.deepEqual((await turnsOf(root, conversation)).map(turn => [turn.request, turn.ended, turn.written]), expected)
+  session.dispose()
+  await open(conversation, { ...PASSING, whole: true, env })
+  assert.deepEqual(events.findLast(event => event.type === 'history').messages.slice(0, 3), [
+    { who: 'user', text: 'stop half', ended: 'stopped', written: 'Half an answer' }, { who: 'user', text: 'fail half', ended: 'failed', written: 'Half an answer' },
+    { who: 'user', text: 'stop secret', ended: 'stopped' }])
+  // A client that is not whole gets the frames it got before.
+  const plain = await open('new', { ...PASSING, env })
+  assert.ok(!('written' in await run(plain, 'stop half')))
+  assert.deepEqual(await prompts().catch(() => []), [])
+})
+
 test('a conversation of a project runs its coordinator in another folder', async t => {
   const { root, events, run, open, until, prompts } = await reportingChat(t)
   await vibeSettings({ root, set: ['yammy-level=quality'] })

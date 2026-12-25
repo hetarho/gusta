@@ -486,6 +486,30 @@ test('the real engine runs two new conversations at once under the ids of their 
   assert.deepEqual([await texts(one), await texts(two)], [['add login to shop', 'go on'], ['what is running', 'and now']])
 })
 
+test('a cut turn is saved with the last text the server holds of it, unless that holds a secret', async t => {
+  const engine = fakeEngine()
+  const { root, frames, start } = await lobby(t, { editorChat: engine.editorChat })
+  const secret = 'gemini-test-secret-0123456789abcdef', env = { GEMINI_API_KEY: secret }
+  const first = start(env), ids = []
+  for (const texts of [['Half', 'Half an ans'], ['The key is ' + secret], []]) {
+    if (ids.length) await first.startOver()
+    await first.post({ type: 'send', text: 'go' })
+    ids.push(first.conversations.last('lobby'))
+    // Another turn of this conversation ended before.
+    engine.opened.at(-1).emit({ type: 'progress', text: 'earlier' })
+    engine.answer(ids.at(-1))
+    await first.post({ type: 'send', text: 'on' })
+    for (const text of texts) engine.opened.at(-1).emit({ type: 'progress', text })
+  }
+  await first.service.dispose()
+  await first.conversations.dispose()
+  const second = start(env)
+  await second.service.dispose()
+  const turns = await Promise.all(ids.map(async id => (await (await openConversation(root, id)).read(id)).turns.map(({ id, at, ...turn }) => turn)))
+  assert.deepEqual(turns, [[{ request: 'on', ended: 'cut', written: 'Half an ans' }], [{ request: 'on', ended: 'cut' }], [{ request: 'on', ended: 'cut' }]])
+  assert.ok(frames.filter(({ data }) => data.cut).every(({ data }) => !('written' in data)))
+})
+
 test('a restart shows every open turn as cut in its own conversation and saves it so', async t => {
   const engine = fakeEngine()
   const { root, frames, journal, start } = await lobby(t, { editorChat: engine.editorChat })

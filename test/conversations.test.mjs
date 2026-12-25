@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { appendFile, mkdir, readFile, readdir, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { CONVERSATION_LIMITS, openConversation } from '../src/conversations.mjs'
+import { CONVERSATION_LIMITS, openConversation, WRITTEN } from '../src/conversations.mjs'
 import { controlTransaction } from '../src/loop-control.mjs'
 import { embeddedChat } from '../src/embedded-chat.mjs'
 import { fixture } from './helpers/work-fixture.mjs'
@@ -322,6 +322,24 @@ test('a turn without a whole answer is kept with how it ended and reaches no pro
   assert.deepEqual((await conversation.read(conversation.id)).turns.map(item => [item.request, item.ended]),
     [['hello', 'failed'], ['again', undefined], ['/gusta-yammy 1h', 'stopped'], ['cut off', 'cut']])
   assert.equal((await conversation.snapshot()).conversations[0].count, 1)
+})
+
+test('an ended turn keeps the text written until then, which reaches no provider and no snapshot', async t => {
+  const { root, file } = await project(t)
+  const conversation = await openConversation(root)
+  await say(conversation, 'first')
+  const before = [await conversation.context(root), await conversation.snapshot()]
+  await conversation.appendEnded({ request: 'one', ended: 'stopped', [WRITTEN]: '\tif (x)\nHalf an ans\n' })
+  for (const none of ['', ' \n', undefined, 7]) await conversation.appendEnded({ request: 'none', ended: 'cut', [WRITTEN]: none })
+  const read = async chat => (await chat.read(conversation.id)).turns.slice(1).map(({ id, at, ...turn }) => turn)
+  const kept = [{ request: 'one', ended: 'stopped', [WRITTEN]: '\tif (x)\nHalf an ans' }, ...Array(4).fill({ request: 'none', ended: 'cut' })]
+  assert.deepEqual(await read(conversation), kept)
+  assert.deepEqual([await conversation.context(root), await conversation.snapshot()].map(value => JSON.stringify(value).includes('Half')), [false, false])
+  assert.deepEqual(await conversation.context(root), before[0])
+  assert.deepEqual((await conversation.snapshot()).messages, before[1].messages)
+  // A record of an earlier version has no such field.
+  await appendFile(await file(conversation.id), JSON.stringify({ id: randomUUID(), at: '2026-12-24T01:00:00.000Z', request: 'earlier', ended: 'failed' }) + '\n')
+  assert.deepEqual(await read(await openConversation(root, conversation.id)), [...kept, { request: 'earlier', ended: 'failed' }])
 })
 
 test('two processes lose no turn, and a line that broke off is dropped', async t => {
