@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T348 | Show the install or update card in a held room | HYPER | T346 T347 | todo |
+| T348 | Show the install or update card in a held room | HYPER | T346 T347 | doing@261225.lookmenu |
 | T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
 
 ## work

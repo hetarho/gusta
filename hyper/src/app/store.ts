@@ -18,6 +18,7 @@ import {
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
+import { heldKit, kitPath, readKitChange, type KitChange } from '../api/kit';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
@@ -131,6 +132,13 @@ export type State = {
   modelChoices: Record<string, ModelChoice>;
   previews: Record<string, Preview[]>;
   previewErrors: Record<string, boolean>;
+  /** By project id, the install or update of its GUSTA as last read (HYPER-46). */
+  kits: Record<string, KitChange>;
+  /** By project id, one that this page saw end well: the room says what changed until the owner closes it. */
+  kitResults: Record<string, KitChange>;
+  /** By project id, the presses that wait for their answer, and why one was not taken. */
+  kitStarting: Record<string, boolean>;
+  kitRefusals: Record<string, true | string>;
   accounts: Account[] | null;
   accountsError: boolean;
   /** By project id, for the rooms this page opened. */
@@ -353,6 +361,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     latestNotice: '', places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
     modelChoices: {}, previews: {}, previewErrors: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
+    kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
     ownerScreens: [], additions: null, additionsError: false,
@@ -402,6 +411,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const imageQueues = new Map<string, Promise<void>>();
   const previewLoads = new Map<string, symbol>();
   const rightsLoads = new Map<string, symbol>();
+  // By project id, the read of its GUSTA change that is on its way, and the changes this page saw run.
+  const kitLoads = new Map<string, { pending: boolean }>();
+  const kitWatched = new Set<string>();
   let accountsLoad: symbol | undefined;
   let domainLoad: symbol | undefined;
   let externalLoad: symbol | undefined;
@@ -595,12 +607,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     noticeMarks = null;
     single = true;
     forgetConversations();
-    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads]) collection.clear();
+    for (const collection of [opened, told, staged, imageQueues, previewLoads, rightsLoads, kitLoads, kitWatched]) collection.clear();
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], latestNotice: '', view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {}, previews: {}, previewErrors: {},
+      kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, inboxWaiting: {}, inboxUnsaved: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
@@ -615,6 +628,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (event.kind === 'previews') onPreviews(event.data);
     if (event.kind === 'accounts' && accountsLoad) void loadAccounts();
     if (event.kind === 'rights') onRights(event.data);
+    // The transport's event type does not name this kind either. The journal replays old changes, so the event only says
+    // that there is something to read.
+    if ((event.kind as string) === 'kit') {
+      const id = (event as { data?: { id?: unknown } }).data?.id;
+      if (typeof id === 'string') void loadKit(id);
+    }
     if (event.kind === 'domain') onDomain(event.data);
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
@@ -823,7 +842,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
             set({ theme: serverTheme, themePending: false });
           }
           // No press stays in progress: the conversation the server sends after reconnecting decides.
-          set({ pressed: {} });
+          set({ pressed: {}, kitStarting: {} });
           for (const creation of creations.values()) creation.request = undefined;
           for (const [stream, id] of posting) {
             cancelSettlement(stream);
@@ -852,6 +871,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           void loadVersion();
           void loadUpgrade();
           if (state.view?.id) void loadRights(state.view.id);
+          for (const id of new Set([...kitWatched, ...Object.keys(state.kits)])) void loadKit(id);
           if (state.view && !state.view.screen) loadModel(shownKey(state, state.view.stream));
         }
       }
@@ -2194,6 +2214,74 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     void loadPreviews(change.project);
   }
 
+  function takeKit(project: string, change: KitChange) {
+    if (change.state === 'running') kitWatched.add(project);
+    const ended = change.state === 'done' && kitWatched.delete(project);
+    set({
+      kits: { ...state.kits, [project]: change },
+      ...(change.state === 'running' || ended ? { kitRefusals: without(state.kitRefusals, project) } : {}),
+      ...(ended ? { kitResults: { ...state.kitResults, [project]: change } } : {}),
+    });
+  }
+
+  // An external session has no route for it (HYPER-32). Changes told during a read share one more read.
+  async function loadKit(project: string) {
+    if (state.phase !== 'home' || state.external) return;
+    const running = kitLoads.get(project);
+    if (running) {
+      running.pending = true;
+      return;
+    }
+    const current = generation;
+    const load = { pending: false };
+    kitLoads.set(project, load);
+    try {
+      do {
+        load.pending = false;
+        const change = readKitChange(await transport.get(kitPath(project)));
+        if (current !== generation) return;
+        if (change) takeKit(project, change);
+      } while (load.pending);
+    } catch (error) {
+      if (current === generation && error instanceof HttpError && error.status === 401) unpair();
+    } finally {
+      if (kitLoads.get(project) === load) kitLoads.delete(project);
+    }
+  }
+
+  /** Installs or updates the GUSTA of a held room's project. The server answers when that has ended. */
+  async function changeKit(project: string) {
+    if (!canPost() || state.external || state.kitStarting[project]) return;
+    const current = generation;
+    kitWatched.add(project);
+    set({
+      kitStarting: { ...state.kitStarting, [project]: true },
+      kitRefusals: without(state.kitRefusals, project), kitResults: without(state.kitResults, project),
+    });
+    try {
+      const change = readKitChange(await transport.post(kitPath(project), {}));
+      if (current !== generation) return;
+      if (change) takeKit(project, change);
+      else await loadKit(project);
+      await refreshRooms();
+    } catch (error) {
+      if (current !== generation) return;
+      if (error instanceof HttpError && error.status === 401) return unpair();
+      // Without an answer the server's state decides, now or after reconnecting.
+      if (error instanceof HttpError) {
+        set({ kitRefusals: { ...state.kitRefusals, [project]: refusalText(error) || true } });
+      }
+      void loadKit(project);
+      void refreshRooms();
+    } finally {
+      if (current === generation) set({ kitStarting: without(state.kitStarting, project) });
+    }
+  }
+
+  function dismissKitResult(project: string) {
+    set({ kitResults: without(state.kitResults, project) });
+  }
+
   async function loadRights(project: string) {
     if (state.phase !== 'home') return;
     const current = generation;
@@ -2563,6 +2651,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
+    changeKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
@@ -2597,6 +2686,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         markRead(view.stream);
         if (single) opened.add(view.stream);
         if (view.id) void loadRights(view.id);
+        // A held room can have an install or update under way, or one that failed.
+        if (heldKit(state.rooms.find(({ id }) => id === view.id))) void loadKit(view.id!);
       }
       set({ view, sendError: false });
       updateUnread();

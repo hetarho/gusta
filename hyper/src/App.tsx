@@ -1,6 +1,7 @@
 import { PendingButton } from './ui/PendingButton';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { heldKit } from './api/kit';
 import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
 import { conversationRoom, openTabs, shownKey } from './app/places';
@@ -22,6 +23,7 @@ import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
 import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
+import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { yammyReason, YammyStart } from './features/yammy/YammyStart';
@@ -179,6 +181,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
 
   const reasonNotToStart = state.dev ? t(lang, 'devBanner')
     : state.connection === 'online' ? undefined : t(lang, state.connection);
+  // A held room starts nothing new, and what would start says why (HYPER-46).
+  const kit = heldKit(room);
+  const heldReason = kit && kitReason(lang, kit);
   // What leads into a conversation of a room turns it to its chat from its other views.
   function showChat(view: View) {
     if (!hasPanel(view.stream)) turn({ view, times: toChat + 1 });
@@ -296,8 +301,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
                           asked: inboxAsked === room.id, opened: () => askInbox(null),
                           quote: (text) => quoteInRoom(view, chatView, text) }}
-                        newReason={reasonNotToStart} startNew={() => startInRoom(view, room.id)}
-                        yammyReason={yammyReason(lang, state.dev, yammyWorking)} openYammy={() => openYammy(view, chatView)}
+                        newReason={state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart}
+                        startNew={() => startInRoom(view, room.id)}
+                        yammyReason={yammyReason(lang, state.dev, yammyWorking, heldReason)} openYammy={() => openYammy(view, chatView)}
                         past={pastOf(view.stream, () => showChat(view))} />
                     )}
                   </header>
@@ -345,7 +351,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure}
                             reduceMotion={Boolean(reduceMotion)} yammy={room && (
                               <YammyStart lang={lang} sheet={state.yammy[chatView.stream] ?? null}
-                                working={yammyWorking}
+                                working={yammyWorking} held={heldReason}
                                 online={state.connection === 'online'} dev={state.dev} sending={state.sending}
                                 open={() => openYammy(view, chatView)} start={(choices) => void store.startYammy(chatView, choices)}
                                 close={() => store.closeYammy(chatView.stream)} />)} />

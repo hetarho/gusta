@@ -62,15 +62,17 @@ function Form({ lang, info, choices, error, reason, disabled, start, close }: {
 }
 
 /** Why no run can start now, on the button above the input box and in the room's menu. */
-export const yammyReason = (lang: Language, dev: boolean, working: boolean) =>
-  dev ? t(lang, 'devBanner') : working ? t(lang, 'yammyBusy') : undefined;
+export const yammyReason = (lang: Language, dev: boolean, working: boolean, held?: string) =>
+  dev ? t(lang, 'devBanner') : held ?? (working ? t(lang, 'yammyBusy') : undefined);
 
-export function YammyStart({ lang, sheet, working, online, dev, sending, open, start, close }: {
-  lang: Language; sheet: YammySheet | null; working: boolean; online: boolean; dev: boolean; sending: boolean;
+export function YammyStart({ lang, sheet, working, held, online, dev, sending, open, start, close }: {
+  lang: Language; sheet: YammySheet | null; working: boolean;
+  /** Why the room is held (HYPER-46). */
+  held?: string; online: boolean; dev: boolean; sending: boolean;
   open: () => void; start: (choices: YammyChoices) => void; close: () => void;
 }) {
   const reasonId = useId();
-  const reason = yammyReason(lang, dev, working);
+  const reason = yammyReason(lang, dev, working, held);
   const title = t(lang, 'yammy');
   const error = sheet?.error ? typeof sheet.error === 'string' ? t(lang, sheet.error) : sheet.error.text : null;
   const closeButton = (action: () => void) => (

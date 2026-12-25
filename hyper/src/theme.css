@@ -233,6 +233,8 @@
   .room-text strong { @apply block truncate font-semibold; }
   .room-text small { @apply block truncate text-small text-muted; }
   .unread-dot { @apply size-2 shrink-0 rounded-full bg-accent; }
+  /* A held room on home (HYPER-46): the word says what to do, so colour is not the only difference. */
+  .kit-mark { @apply shrink-0 rounded-full border border-accent px-2 text-small text-accent; }
   .chevron { @apply text-muted; font-size: var(--size-icon); line-height: 1; }
   .pair-panel { @apply m-auto min-h-0 w-full max-w-sm space-y-3 overflow-y-auto px-6 py-8; }
   .pair-panel form { @apply mt-6 flex flex-col gap-2; }

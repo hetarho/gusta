@@ -1,8 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { recordOf } from '../app/places';
-import { isSendBlocked, shownConversation, type createStore, type State, type View } from '../app/store';
-import type { Room } from '../api/transport';
+import { isSendBlocked, isWorking, shownConversation, type createStore, type State, type View } from '../app/store';
+import { roomStream, type Room } from '../api/transport';
+import { heldKit, kitOf } from '../api/kit';
+import { KitCard } from '../features/kit/KitCard';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
 import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
@@ -89,8 +91,15 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const outbox = state.outbox[view.stream];
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(run);
+  // A held room starts nothing new (HYPER-46): the card takes the input box's place.
+  const project = view.id;
+  const kit = kitOf(room);
+  const kitHeld = Boolean(heldKit(room));
+  // The room's own state is the most urgent one, so a working conversation can stand behind a question.
+  const roomWorks = kitHeld && (isWorking(conversation, state.rooms.find(({ id }) => id === project))
+    || Object.values(state.places[roomStream(project!)]?.records ?? {}).some(({ state }) => state === 'working' || state === 'locked'));
   // An option answers only a free conversation: no turn works and no message waits to be delivered.
-  const held = blocked || Boolean(view.id && !room) || conversation.active || room?.state === 'working'
+  const held = kitHeld || blocked || Boolean(view.id && !room) || conversation.active || room?.state === 'working'
     || Boolean(conversation.waiting?.length) || isSendBlocked(conversation, room);
   // An older server refuses a message during a run, so there the run band takes the input box's place.
   const boxTaken = locked && !conversation.canWait;
@@ -101,7 +110,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   };
   const fill = (text: string) => store.editDraft(view.stream, text);
   const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
-  const suggestion = !external && !locked && !conversation.active && !conversation.approval && state.connection === 'online'
+  const suggestion = !external && !kitHeld && !locked && !conversation.active && !conversation.approval && state.connection === 'online'
     ? conversation.suggestion : undefined;
   const sheet = state.sheet?.stream === view.stream ? state.sheet : undefined;
   const rights = view.id ? state.rights[view.id] : undefined;
@@ -110,9 +119,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const voice = useVoice(secure ? speech : undefined, {
     lang,
     // Keep dictation separate from a message that is still being posted in this conversation.
-    open: !outbox?.some(({ state }) => state !== 'taken') && !boxTaken,
+    open: !outbox?.some(({ state }) => state !== 'taken') && !boxTaken && !kitHeld,
     // The settings sheet lies over the whole conversation, and a taken input box takes the indicator away.
-    covered: Boolean(sheet) || boxTaken,
+    covered: Boolean(sheet) || boxTaken || kitHeld,
     draft: () => store.getState().drafts[view.stream] ?? '',
     edit: fill,
     send: () => store.send(view),
@@ -179,7 +188,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       </>)}
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
       <motion.div layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
-        {boxTaken && sendError && <p className="error" role="alert">
+        {(boxTaken || kitHeld) && sendError && <p className="error" role="alert">
           {typeof sendError === 'string' ? sendError : t(lang, 'sendError')}
         </p>}
         {viewOnly(locked && !pressed.includes('dismissRun') && <RunBand lang={lang} run={run} disabled={blocked}
@@ -188,7 +197,18 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           stop={() => void store.postFrame(view, { type: 'stopRun' })}
           dismiss={() => void store.postFrame(view, { type: 'dismissRun' })} />)}
         {!locked && yammy}
-        {viewOnly(!boxTaken && <Composer lang={lang} draft={draft} error={pressError('interrupt', 'stopError') ?? sendError} edit={fill}
+        {project && viewOnly(<KitCard lang={lang} kit={kit} change={state.kits[project]} result={state.kitResults[project]}
+          starting={Boolean(state.kitStarting[project])} refusal={state.kitRefusals[project]} working={roomWorks}
+          online={!offline} external={external} press={() => void store.changeKit(project)}
+          dismiss={() => store.dismissKitResult(project)} />)}
+        {/* Without the input box a turn that works can still be stopped. */}
+        {kitHeld && conversation.active && viewOnly(
+          <div className="chat-actions mx-3 mb-2">
+            {pressError('interrupt', 'stopError') && <p className="error" role="alert">{pressError('interrupt', 'stopError')}</p>}
+            <button type="button" disabled={blocked || stopping}
+              onClick={() => void store.postFrame(view, { type: 'interrupt' })}>{t(lang, 'stop')}</button>
+          </div>)}
+        {viewOnly(!boxTaken && !kitHeld && <Composer lang={lang} draft={draft} error={pressError('interrupt', 'stopError') ?? sendError} edit={fill}
           disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => void store.send(view)}
           stop={() => void store.postFrame(view, { type: 'interrupt' })}
