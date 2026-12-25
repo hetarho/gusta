@@ -832,8 +832,8 @@
       "branch": "gusta-session-start-live-b7fb8955",
       "head": "320a1313946970b4d55d4c96dda9f66c5ab344a3",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-25T21:54:33.949Z",
+      "status": "working",
+      "at": "2026-12-25T22:19:21.274Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
