@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION room-live-hosting
-> st:ready@261225 | stage:3 | A room hosts the project's product on the server itself, under a domain of the owner's
+> st:converted@261225 | stage:3 | A room hosts the project's product on the server itself, under a domain of the owner's
 
 ## vision
 The owner: "Add a build or prod view at the far right, so the project can be hosted directly inside the VPS. A domain of its own can be registered too. For now it is registered with the key we already saved in the settings."
@@ -35,8 +35,8 @@ Core value: the owner sees the product running under their own name from the sam
 - -
 
 ## domains
-- [?] HYPER: a new decision for hosting a project's product, and HYPER-5 for where it listens
-- [?] ARCH: ARCH-21 (certificates and DNS records for a project's own host names with the saved token)
+- [o] HYPER: HYPER-48 (hosting a project's product in Live, publishing by the owner's press, host names, environment values), HYPER-10 and HYPER-7 (four views, removal closes the product). It listens through the preview listener, so HYPER-5 is unchanged →HYPER
+- [o] ARCH: ARCH-32 (service units, record, values file, listener routes, one proxy site per host name with the saved token of ARCH-21) →ARCH
 
 ## open
-- Does the coordinator publish by itself when the owner asks in the room, or does its request show a card the owner presses? (HYPER-48 holds it as [?])
+- -
