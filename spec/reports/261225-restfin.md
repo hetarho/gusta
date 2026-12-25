@@ -370,10 +370,12 @@ gusta-kind: report
 - review T394 (unit 5): approved by codex/gpt-6.1-terra@ultra, 1 findings
 - review T395 (unit 6): approved by codex/gpt-6.1-terra@ultra
 - review T396 (unit 7): approved by codex/gpt-6.1-terra@high
+- shared integration: held (-); full verification is not repeated automatically.
 - time: 1h12m — implementation 1h02m/7 (model 1h00m, task checks 3m), gate 0m, CI 0m, host 10m; slowest T401 16m; input 22.4M tokens, cache read 94%
 - task checks: 8 runs, 3m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-restfin-6f6bfba4 at bacca980ae2ac54a7122c3a18603897588e5d239
+- landing waits: held — The owner decides on the review findings of T391 (the parked inbox line) first.
+- session branch on origin: gusta-session-start-restfin-6f6bfba4 at bc7f656c1dc074e94447c6cfd0d4cbb62b61f100
