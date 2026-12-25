@@ -84,6 +84,7 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
             if (onReceive) return onReceive(frame, options.emit, options.conversation)
             if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
           },
+          carry: async entries => { engine.carried = entries; options.emit({ type: 'start', text: entries.map(({ text }) => text).join('\n\n') }) },
           dispose: () => { engine.disposed = true },
         }
       }),
@@ -579,6 +580,42 @@ test('a message that waits while the room becomes held starts no turn and stays 
     assert.match(answer.text, /GUSTA 0\.0\.1 is older than the server's/)
     assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later\n\nand this')
     assert.deepEqual([rooms.state(id), engines.length, engines[0].disposed], ['idle', 1, false])
+  }
+})
+
+const PHOTO = { id: 'p', text: 'look\n[Image 1]' }
+const photoWaits = emit => emit({ type: 'waiting', ...PHOTO, images: 1 })
+
+test('a waiting message with photos starts no turn in a held room, and keeps waiting with them and the reason', async t => {
+  const { id, root, rooms, received, frames, emit, say, asks } = waitingRoom(t)
+  await say('one')
+  await say('later')
+  photoWaits(emit)
+  lockKit(root, '0.0.1')
+  emit({ type: 'answer', text: 'done' })
+  assert.equal(await asks(), false)
+  assert.deepEqual(received.map(({ type }) => type), ['send', 'send'], 'nothing is withdrawn')
+  const notice = frames().at(-1)
+  assert.equal(notice.type, 'notice')
+  assert.match(notice.text, /GUSTA 0\.0\.1 is older than the server's.*\n\n.*stays here with its photos/s)
+  await assert.rejects(say('two'), { statusCode: 409, message: /is older/ })
+  // Updated: the next message reaches the engine that still has them, and it is asked again.
+  lockKit(root)
+  await rooms.receive(id, { type: 'runStatus' })
+  assert.equal(await asks(), true)
+})
+
+test('a message whose photos came during a turn that has ended is checked as new work', async t => {
+  for (const kit of ['0.0.1', SERVER_VERSION]) {
+    const { id, root, rooms, received, emit } = setup(t)
+    await rooms.receive(id, { type: 'send', text: 'one' })
+    await rooms.receive(id, { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' })
+    lockKit(root, kit)
+    emit({ type: 'answer', text: 'done' })
+    const sent = rooms.receive(id, { type: 'send', text: 'look', images: 1 })
+    if (kit === SERVER_VERSION) assert.equal((await sent).state, 'working')
+    else await assert.rejects(sent, { statusCode: 409, message: /is older than the server's/ })
+    assert.deepEqual(received.map(({ type }) => type), kit === SERVER_VERSION ? ['send', 'attach', 'send'] : ['send', 'attach'])
   }
 })
 
@@ -1657,6 +1694,35 @@ for (const usable of [true, false]) {
     assert.deepEqual([refused.type, refused.error], ['answer', true])
     assert.match(refused.text, /codex.*(not signed in|로그인되어 있지)/)
     assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
+  })
+}
+
+for (const usable of [true, false]) {
+  test(`what waits with photos ${usable ? 'goes to the tool chosen meanwhile with them' : 'keeps waiting with them when the chosen tool cannot run'}`, async t => {
+    const entry = { id: 'p', text: 'look', images: [{ mediaType: 'image/png' }] }
+    const { engines, received, emit, frames, log, opened, signedIn, say, choose } = twoTools(t, { onReceive: (frame, emit) => {
+      if (frame.type === 'send') emit({ type: 'start', text: frame.text })
+      if (frame.type !== 'withdraw') return
+      emit({ type: 'waiting', id: frame.id, withdrawn: true })
+      return entry
+    } })
+    await say('one')
+    photoWaits(emit)
+    await choose('codex')
+    if (!usable) signedIn.delete('codex')
+    emit({ type: 'answer', text: 'done' })
+    assert.deepEqual(received.map(({ type }) => type), ['send'], 'photos leave only after the checks')
+    assert.equal(await log.at(-1)[1].mayDeliver(), false)
+    if (!usable) {
+      assert.deepEqual([received.length, engines.length, engines[0].disposed], [1, 1, false])
+      assert.match(frames().at(-1).text, /codex.*(not signed in|로그인되어 있지)/)
+      return
+    }
+    for (let n = 0; !engines[1]?.carried; n++) {
+      assert.ok(n < 200, JSON.stringify(frames()))
+      await settled()
+    }
+    assert.deepEqual([opened().map(({ provider }) => provider), engines[1].carried, engines[0].disposed], [['claude', 'codex'], [entry], true])
   })
 }
 

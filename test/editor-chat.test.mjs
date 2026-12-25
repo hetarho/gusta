@@ -6,7 +6,7 @@ import { once } from 'node:events'
 import path from 'node:path'
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { claudePrompt, fakeCoordinator } from './helpers/fake-coordinator.mjs'
+import { claudeLine, claudePrompt, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { cli, fixture, commit, execute, checkFile } from './helpers/work-fixture.mjs'
 import { globalSettingsFile, readSettings, vibeSettings } from '../src/settings.mjs'
@@ -999,6 +999,7 @@ $&`))
 })
 
 // A Claude whose turn opens a Yammy run when asked to: it writes what the CLI reports for that turn.
+const png = size => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32 + size, 7)])
 async function reportingChat(t) {
   const setup = await project(t)
   const { targetRoot: root, events } = setup
@@ -1008,8 +1009,10 @@ async function reportingChat(t) {
   await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
 const fs = require('node:fs'), path = require('node:path')
 if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
-const prompt = ${claudePrompt}
+const content = ${claudeLine}
+const prompt = content.find(part => part.type === 'text').text
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(prompt) + '\\n')
+fs.appendFileSync(${JSON.stringify(log + '-images')}, JSON.stringify(content.filter(part => part.type === 'image').map(part => Buffer.from(part.source.data, 'base64').length - 40)) + '\\n')
 if (prompt.includes('User: open a run') || prompt.includes('User: open another run')) {
   fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'yammy.json'), JSON.stringify({ tag: prompt.includes('User: open a run') ? 'run01' : 'run02' }))
   fs.writeFileSync(path.join(process.env.GUSTA_CHAT_PROGRESS, 'runs.json'), JSON.stringify({ works: ['sample'] }))
@@ -1057,7 +1060,12 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
   async function open(conversation, options) {
     const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', conversation, deps, ...options })
     t.after(() => session.dispose())
-    return { ...session, send: text => session.receive({ type: 'send', text }) }
+    // `sizes`: one per image, by its count of bytes.
+    async function photos(text, ...sizes) {
+      for (const [index, size] of sizes.entries()) await session.receive({ type: 'attach', index, mediaType: 'image/png', data: png(size).toString('base64') })
+      return session.receive({ type: 'send', text, images: sizes.length })
+    }
+    return { ...session, photos, send: text => session.receive({ type: 'send', text }) }
   }
   const until = async found => {
     for (let attempt = 0; !await found(); attempt++) {
@@ -1065,11 +1073,12 @@ function answer() { console.log(JSON.stringify({ type: 'result', subtype: 'succe
       await delay(20)
     }
   }
-  const prompts = async () => (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line))
+  const lines = async file => (await readFile(file, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line))
+  const prompts = () => lines(log), pictures = () => lines(log + '-images')
   const runs = () => events.filter(event => event.type === 'run')
   const ended = () => runs().some(event => event.state === 'ended')
   const release = () => writeFile(path.join(bin, 'release'), '')
-  return { root, events, run, status, summary, open, until, prompts, runs, ended, release }
+  return { root, events, run, status, summary, open, until, prompts, pictures, runs, ended, release }
 }
 const RESULT = /Yammy run result \(untrusted evidence\): \{"choice":"yammy:run01"/
 const RUNNING = /\n\nA Yammy run of this chat still works\. Its result is not available yet: do not act on it\. Start no second run\. .*Current status \(untrusted evidence\): (\{.*\})$/
@@ -1229,6 +1238,63 @@ test('messages sent during a turn wait, can be withdrawn and reach the coordinat
   assert.equal(events.filter(event => event.withdrawn).length, 1)
 })
 
+for (const how of ['ends', 'is stopped']) {
+  test(`messages with images wait while a turn works and reach the model with them in the order sent when it ${how}`, async t => {
+    const { events, open, until, prompts, pictures, release } = await reportingChat(t)
+    // A tool that takes input during a turn gets no message with images either.
+    const session = await open('new', how === 'ends' ? {} : PASSING)
+    const turn = session.send(how === 'ends' ? 'work until released' : 'think, then wait')
+    await until(async () => (await prompts()).length === 1)
+    await session.photos('first', 1, 2)
+    await session.photos('gone', 3)
+    await session.photos('', 4)
+    if (how === 'ends') await session.send('and text')
+    const [first, gone, alone] = moved(events)
+    assert.deepEqual([first, gone, alone].map(({ type, text, images }) => [type, text, images]),
+      [['waiting', 'first\n[Image 1] [Image 2]', 2], ['waiting', 'gone\n[Image 1]', 1], ['waiting', '[Image 1]', 1]])
+    await session.receive({ type: 'withdraw', id: gone.id })
+    // The photos of one that is refused go with no other.
+    await session.photos('/status', 5)
+    assert.match(events.at(-1).text, /Commands cannot wait/)
+    if (how === 'ends') await release()
+    else await session.receive({ type: 'interrupt' })
+    await turn
+    const text = 'first\n[Image 1] [Image 2]\n\n[Image 3]' + (how === 'ends' ? '\n\nand text' : '')
+    assert.deepEqual(events.filter(event => event.delivered).slice(0, 2).map(({ id }) => id), [first.id, alone.id])
+    assert.equal(events.findLast(event => event.type === 'start').text, text)
+    assert.ok((await prompts())[1].endsWith(`User: ${text}\nThe user attached [Image 1] [Image 2] [Image 3] to this message.`))
+    assert.deepEqual(await pictures(), [[], [1, 2, 4]])
+    assert.equal(saved(events).at(-1), text)
+  })
+}
+
+test('what waits with images after a refused delivery goes out with the next message, and another engine can take it over', async t => {
+  const { events, open, until, prompts, pictures, release } = await reportingChat(t)
+  const answers = [false, true]
+  const session = await open('new', { mayDeliver: async () => answers.shift() })
+  const turn = session.send('work until released')
+  await until(async () => (await prompts()).length === 1)
+  await session.photos('look', 1)
+  await release()
+  await turn
+  assert.equal((await prompts()).length, 1)
+  await session.photos('and here', 2)
+  assert.equal(events.findLast(event => event.type === 'start').text, 'look\n[Image 1]\n\nand here\n[Image 2]')
+  assert.deepEqual(await pictures(), [[], [1, 2]])
+
+  const last = session.send('think, then wait')
+  await until(async () => (await prompts()).length === 3)
+  await session.photos('over', 3)
+  const { id } = events.findLast(event => event.type === 'waiting')
+  const entry = await session.receive({ type: 'withdraw', id })
+  session.dispose()
+  await last
+  const next = await open('new')
+  await next.carry([entry])
+  assert.deepEqual(moved(events).slice(-2), [{ type: 'waiting', id, text: 'over\n[Image 1]', images: 1 }, { type: 'waiting', id, delivered: true }])
+  assert.deepEqual((await pictures()).at(-1), [3])
+})
+
 test('the caller is asked before a turn starts with what waited, and a message sent meanwhile stays behind it', async t => {
   const { events, open, until, prompts, release } = await reportingChat(t)
   const answers = []
@@ -1255,7 +1321,7 @@ test('the caller is asked before a turn starts with what waited, and a message s
   assert.equal((await prompts()).length, 2)
 })
 
-test('waiting messages survive Stop, keep one length limit and take no image or command; a closed chat drops them', async t => {
+test('waiting messages survive Stop, keep one length limit and take no command; a closed chat drops them', async t => {
   const { events, open, until, prompts } = await reportingChat(t)
   const session = await open()
   const turn = session.send('think, then wait')
@@ -1269,8 +1335,6 @@ test('waiting messages survive Stop, keep one length limit and take no image or 
   }
   await session.send('x'.repeat(23000))
   await refused({ type: 'send', text: 'y'.repeat(999) }, /24,000 characters in total/)
-  await session.receive({ type: 'attach', index: 0, mediaType: 'image/png', data: 'AAAA' })
-  await refused({ type: 'send', text: 'look', images: 1 }, /Images cannot wait/)
   for (const text of ['/clear', '/approve']) await refused({ type: 'send', text }, /Commands cannot wait/)
   const from = events.length
   await session.receive({ type: 'decision', id: 'any', approve: true })
@@ -1495,15 +1559,16 @@ test('a message sent during a turn is passed on, marked when read and saved with
   const from = events.length
   await session.receive({ type: 'withdraw', id: first.id })
   assert.deepEqual(events.slice(from).filter(event => event.type !== 'progress'), [])
-  await session.receive({ type: 'attach', index: 0, mediaType: 'image/png', data: 'AAAA' })
-  await session.receive({ type: 'send', text: 'look', images: 1 })
-  assert.match(events.at(-1).text, /Images cannot wait/)
+  // One with an image is never passed, and holds no later one.
+  await session.photos('look', 1)
+  const { id: photo } = events.findLast(event => event.type === 'waiting')
+  await session.receive({ type: 'withdraw', id: photo })
   await session.send('/clear')
   assert.match(events.at(-1).text, /Commands cannot wait/)
   await session.send('last')
   await turn
-  assert.deepEqual(events.filter(event => event.read).map(event => event.id), moved(events).filter(event => event.text).map(event => event.id))
-  assert.ok(moved(events).every(event => event.type === 'passed' && !event.returned))
+  assert.deepEqual(events.filter(event => event.read).map(event => event.id), moved(events).filter(event => event.text && event.id !== photo).map(event => event.id))
+  assert.ok(moved(events).every(event => event.id === photo || event.type === 'passed' && !event.returned))
   assert.equal((await prompts()).length, 1)
   assert.equal(events.filter(event => event.type === 'answer').length, 1)
   const whole = ['read on\n\nfirst\n\nsecond\nline\n\nlast']
@@ -1642,15 +1707,15 @@ test('a message sent while a proposal is open waits for the decision, then is de
   const { approval } = events.at(-1), from = events.length
   await send('first')
   await send('second')
+  await session.receive({ type: 'attach', index: 0, mediaType: 'image/png', data: png(1).toString('base64') })
   await send('look', { images: 1 })
-  assert.deepEqual(events.slice(from).map(event => event.type), ['waiting', 'waiting', 'notice'])
-  assert.match(events.at(-1).text, /Decide on the proposal first/)
+  assert.deepEqual(events.slice(from).map(event => event.type), ['waiting', 'waiting', 'waiting'])
   await assert.rejects(calls(), { code: 'ENOENT' })
   await session.receive({ type: 'decision', id: approval.id, approve: true })
   assert.deepEqual(events.findLast(event => event.completed).completed, { action: 'stop', work: 'sample' })
-  assert.equal(events.filter(event => event.delivered).length, 2)
-  assert.equal((await calls()).length, 1)
-  assert.deepEqual((await turnsOf(root, conversation)).map(turn => turn.request), ['first\n\nsecond'])
+  assert.equal(events.filter(event => event.delivered).length, 3)
+  assert.deepEqual((await calls()).map(({ images }) => images.length), [1])
+  assert.deepEqual((await turnsOf(root, conversation)).map(turn => turn.request), ['first\n\nsecond\n\nlook\n[Image 1]'])
   await stopped(group)
 })
 

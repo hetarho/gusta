@@ -42,6 +42,10 @@ export function readImage({ mediaType, data } = {}) {
   return bytes.length > 12 && bytes.length <= IMAGE_LIMIT.bytes && SIGNATURES[mediaType](bytes) ? { mediaType, bytes } : null
 }
 
+// The transcript and the saved chat name each image as the CLIs do. `before`: the images named ahead of these.
+const withLabels = (text, count, before = 0) =>
+  [text, Array.from({ length: count }, (_, index) => `[Image ${before + index + 1}]`).join(' ')].filter(Boolean).join('\n')
+
 // Only the user-selected terminal cwd identifies the workspace. VS Code can
 // report a symlink or a Windows drive as /C:/... in a remote window.
 export async function checkChatFolder(requested, cwd) {
@@ -61,7 +65,7 @@ export async function checkChatFolder(requested, cwd) {
 // `runs`: the client places the questions of work runs itself (HYPER-39): the `questions` frame has `runs`.
 // `modelChoice()`: see src/embedded-chat.mjs.
 // `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
-// The caller then withdraws them.
+// The caller then withdraws them, or leaves them waiting: the next message or the end of the next turn asks again.
 // `project`: the folder the conversation belongs to, when its coordinator runs in another one, `targetRoot`: its
 // history, stored run and settings are used (HYPER-41).
 // `keepId`: see openConversation in src/conversations.mjs.
@@ -310,33 +314,37 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     return comparable === suggestion.value ? undefined : { ...suggestion, current }
   }
   // Messages that cannot be passed now, in the order sent. They live in this process only (ARCH-13).
-  // Frames: `waiting` { id, text }, then { id, withdrawn: true } or { id, delivered: true }. `delivered` says that
-  // the next turn starts with it, so a message passed to the working turn leaves the list as `withdrawn`.
+  // An entry keeps the images of its own message. They are never saved.
+  // Frames: `waiting` { id, text, images: how many }, then { id, withdrawn: true } or { id, delivered: true }.
+  // `delivered` says that the next turn starts with it, so a message passed to the working turn leaves the list as
+  // `withdrawn`.
   let waiting = []
   const joined = entries => entries.map(entry => entry.text).join('\n\n')
   // The working turn's own message and those passed to its session, in the order sent.
   // Frames: `passed` { id, text }, then { id, read: true } or { id, returned: true }, which starts to wait under its id.
   let sent = []
   const unread = () => sent.filter(entry => !entry.read)
-  function take(message) {
-    const refuse = text => send({ type: 'notice', text })
-    if (message.images && !active && chat.pending) return refuse(t('Images cannot wait. Decide on the proposal first.', '이미지는 대기할 수 없습니다. 제안을 먼저 결정하세요.'))
-    if (message.images) return refuse(t('Images cannot wait. Send them after the response ends.', '이미지는 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
+  // A message with images waits for the next turn and holds no other one.
+  const passable = () => waiting.filter(entry => !entry.images.length)
+  function take(message, images) {
     const text = typedText(message.text)
-    if (!text) return
+    if (!text && !images.length) return
     // Joined with other messages, a command would no longer be one.
-    if (text.startsWith('/')) return refuse(t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.'))
-    const entry = { id: randomUUID(), text }
-    // Behind waiting messages it waits too: the session gets the messages in the order sent.
-    if (waiting.length || !pass(entry)) hold(entry)
+    if (text.startsWith('/')) return send({ type: 'notice', text: t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.') })
+    const entry = { id: randomUUID(), text, images }
+    // Behind a message that waits to be passed it waits too: the session gets them in the order sent.
+    if (images.length || passable().length || !pass(entry)) hold(entry)
+    // Nothing works when the turn of the waiting ones was refused before: this message asks again.
+    return deliver()
   }
+  const announce = ({ id, text, images }) => send({ type: 'waiting', id, text: withLabels(text, images.length), ...(images.length ? { images: images.length } : {}) })
   function hold(entry) {
     // Unread messages may come back and wait too.
     if (joined([...unread(), ...waiting, entry]).length > MESSAGE_LIMIT) {
       return send({ type: 'notice', text: t('Waiting messages can contain up to 24,000 characters in total.', '대기 중인 메시지는 모두 합쳐 24,000자까지 보낼 수 있습니다.') })
     }
     waiting.push(entry)
-    send({ type: 'waiting', id: entry.id, text: entry.text })
+    announce(entry)
   }
   // Returns false when the message has to wait. `leave` is called first when it does not.
   function pass(entry, leave) {
@@ -359,27 +367,38 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     send({ type: 'passed', id: entry.id, text: entry.text })
     return true
   }
+  function leave(entry) {
+    waiting = waiting.filter(other => other !== entry)
+    send({ type: 'waiting', id: entry.id, withdrawn: true })
+  }
   // Called whenever the session may take what waits: once it is ready, and when a message in front was withdrawn.
   function passWaiting() {
-    const leave = () => send({ type: 'waiting', id: waiting.shift().id, withdrawn: true })
-    while (waiting.length && pass(waiting[0], leave));
+    for (const entry of passable()) if (!pass(entry, () => leave(entry))) return
   }
   // Ends the exchange of the turn: what its session has not read waits, ahead of the messages that already wait.
   function takeBack() {
     const returned = unread()
     sent = []
     waiting = [...returned, ...waiting]
-    for (const { id, text } of returned) {
-      send({ type: 'passed', id, returned: true })
-      send({ type: 'waiting', id, text })
+    for (const entry of returned) {
+      send({ type: 'passed', id: entry.id, returned: true })
+      announce(entry)
     }
   }
+  // Returns the entry, for a caller that hands it to another engine with `carry`.
   function withdraw({ id }) {
-    const index = waiting.findIndex(entry => entry.id === id)
-    if (index < 0) return
-    waiting.splice(index, 1)
-    send({ type: 'waiting', id, withdrawn: true })
+    const entry = waiting.find(entry => entry.id === id)
+    if (!entry) return
+    leave(entry)
     passWaiting()
+    return entry
+  }
+  // For the caller, not for a client: `entries` waited in another engine of this conversation.
+  async function carry(entries) {
+    if (disposed) return
+    waiting.push(...entries)
+    entries.forEach(announce)
+    return deliver()
   }
   // An open proposal refuses every message, so they wait for its decision too.
   let asking = false
@@ -392,14 +411,14 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       try { if (!await mayDeliver()) return } finally { asking = false }
       if (!ready()) return
     }
-    const delivered = waiting
+    const delivered = waiting, images = []
     waiting = []
-    await turn(joined(delivered), { delivered })
+    // The labels count through the whole turn.
+    const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
+    await turn(line, { images, delivered })
   }
   let staged = []
   function attach(message) {
-    // The message these images belong to is refused with its own notice.
-    if (active) return
     const image = staged.length < IMAGE_LIMIT.count && message.index === staged.length && readImage(message)
     if (image) staged.push(image)
     else {
@@ -412,14 +431,14 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     staged = []
     if (disposed) return
     // Between turns a message waits only for the decision on an open proposal, behind those that already do (ARCH-13).
-    // Images cannot wait and are refused. A command runs or is refused at once.
-    if (message.type === 'send' && typeof message.text === 'string' &&
-      (active || (chat.pending || waiting.length) && !message.text.trim().startsWith('/'))) return take(message)
-    if (active) return
+    // A command runs or is refused at once.
     if (message.type === 'send' && (message.images ?? 0) !== images.length) {
       send({ type: 'notice', text: t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.') })
       return
     }
+    if (message.type === 'send' && typeof message.text === 'string' &&
+      (active || (chat.pending || waiting.length) && !message.text.trim().startsWith('/'))) return take(message, images)
+    if (active) return
     let line = message.text
     if (message.type === 'decision') {
       if (!approval || message.id !== approval.id || typeof message.approve !== 'boolean') return
@@ -431,8 +450,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       line = message.approve ? '/approve' : '/cancel'
     } else if (message.type !== 'send' || typeof line !== 'string' || !line.trim() && !images.length) return
     const typed = typedText(line)
-    // The transcript and the saved chat name each image as the CLIs do.
-    line = [typed, images.map((image, index) => `[Image ${index + 1}]`).join(' ')].filter(Boolean).join('\n')
+    line = withLabels(typed, images.length)
     if (message.type === 'send' && line === '/approve') {
       send({ type: 'notice', text: t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.') })
       return
@@ -538,6 +556,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       if (message.type === 'withdraw') return withdraw(message)
       return submit(message)
     },
+    carry,
     dispose() { disposed = true; waiting = []; clearTimeout(timer); unwatch(); active?.abort(); discovery.abort() },
   }
 }

@@ -732,7 +732,7 @@ it.each([
   }
 });
 
-it('keeps the photos of a message sent during a turn', async () => {
+it('shows the photos of a message that waits for the end of a turn', async () => {
   const app = await mount({ prepare: async () => ({ image: { mediaType: 'image/png', data: 'AAAA' } }) });
   try {
     await app.open();
@@ -740,10 +740,12 @@ it('keeps the photos of a message sent during a turn', async () => {
     await act(async () => app.store.addImages(roomView.stream, [new Blob(['x'])]));
     await app.frame({ type: 'start', text: 'Request' });
     await app.click('Send');
-    expect(app.post).not.toHaveBeenCalled();
-    expect(app.host.querySelector('.composer [role="alert"]')!.textContent)
-      .toBe('Photos cannot wait. Send them after the response ends.');
-    expect(app.host.querySelectorAll('.attachments li')).toHaveLength(1);
+    await app.frame({ type: 'waiting', id: 'w', text: '[Image 1]' });
+    expect(app.host.querySelector('.composer [role="alert"]')).toBeNull();
+    expect(app.host.querySelectorAll('.composer .attachments li')).toHaveLength(0);
+    const waiting = app.host.querySelector('.waiting-message')!;
+    expect(waiting.querySelector('img')!.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(waiting.textContent).toBe('WaitingWithdraw');
   } finally {
     await app.unmount();
   }

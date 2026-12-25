@@ -1556,12 +1556,11 @@ it('checks a queued command against the turn that just started', async () => {
 });
 
 // The answer to a message can come before the frames of its turn, which travel on the event stream.
-it.each(['command', 'photo'])('keeps a %s until a frame tells what became of the message before it', async (kind) => {
-  const { store, first, photo, send, frame, post } = await outboxStore();
+it('keeps a command until a frame tells what became of the message before it', async () => {
+  const { store, first, send, frame, post } = await outboxStore();
   frame({ type: 'ready', waiting: true });
   expect(await send('Start a turn')).toBe(true);
-  if (kind === 'photo') await store.addImages(first.stream, [new Blob(['photo'])]);
-  const text = kind === 'photo' ? 'Look' : '/status';
+  const text = '/status';
   const refused = send(text);
   await settled();
   // An engine that opened for the first message sends these before the turn starts.
@@ -1574,9 +1573,105 @@ it.each(['command', 'photo'])('keeps a %s until a frame tells what became of the
   expect(await refused).toBe(false);
   expect(post).toHaveBeenCalledOnce();
   expect(store.getState()).toMatchObject({
-    outbox: {}, drafts: { [first.stream]: text }, attachments: { [first.stream]: kind === 'photo' ? [photo] : [] },
+    outbox: {}, drafts: { [first.stream]: text },
     messageErrors: { [first.stream]: expect.stringMatching(/cannot wait/) },
   });
+});
+
+it('sends a message with photos during a turn, shows them while it waits and returns both when it is taken back', async () => {
+  const { store, first, photo, send, frame, post } = await outboxStore();
+  const waiting = () => store.getState().conversations[first.stream].waiting;
+  frame({ type: 'ready', waiting: true });
+  // The frame that starts the turn is still on its way, and the photos do not wait for it here.
+  expect(await send('Start a turn')).toBe(true);
+  await store.addImages(first.stream, [new Blob(['one']), new Blob(['two'])]);
+  expect(await send('Look')).toBe(true);
+  expect(post.mock.calls.slice(1).map(([, body]) => body)).toEqual([
+    { type: 'attach', index: 0, ...photo }, { type: 'attach', index: 1, ...photo }, { type: 'send', text: 'Look', images: 2 },
+  ]);
+  frame({ type: 'start', text: 'Start a turn' });
+  frame({ type: 'waiting', id: 'w', text: 'Look\n[Image 1] [Image 2]' });
+  expect(store.getState()).toMatchObject({ outbox: {}, messageErrors: { [first.stream]: false } });
+  expect(waiting()).toEqual([{ id: 'w', text: 'Look', photos: [photo, photo] }]);
+  // A command sent now is refused as before.
+  expect(await send('/status')).toBe(false);
+  expect(store.getState().messageErrors[first.stream]).toMatch(/Commands cannot wait/);
+
+  store.editDraft(first.stream, 'typed since');
+  const newer = { mediaType: 'image/png', data: 'AAAA' };
+  await store.addImages(first.stream, [new Blob(['newer'])]);
+  expect(await store.postFrame(first, { type: 'withdraw', id: 'w' })).toBe(true);
+  expect(store.getState().drafts[first.stream]).toBe('typed since');
+  frame({ type: 'waiting', id: 'w', withdrawn: true });
+  expect(store.getState()).toMatchObject({
+    drafts: { [first.stream]: 'Look\ntyped since' }, attachments: { [first.stream]: [photo, photo, newer] },
+  });
+  expect(waiting()).toEqual([]);
+});
+
+it('returns no message that another page took back, that was delivered first or whose withdrawal was refused', async () => {
+  const { store, first, send, frame, holdPost } = await outboxStore();
+  frame({ type: 'ready', waiting: true });
+  frame({ type: 'start', text: 'Work' });
+  for (const [index, end] of (['other', 'delivered', 'refused'] as const).entries()) {
+    const id = `w${index}`;
+    await store.addImages(first.stream, [new Blob(['one'])]);
+    expect(await send(end)).toBe(true);
+    frame({ type: 'waiting', id, text: `${end}\n[Image 1]` });
+    if (end !== 'other') {
+      const request = holdPost();
+      const pressed = store.postFrame(first, { type: 'withdraw', id });
+      if (end === 'refused') request.reject(new HttpError(409, { error: 'The room was closed.' }));
+      else frame({ type: 'waiting', id, delivered: true });
+      request.resolve({});
+      await pressed;
+    }
+    frame({ type: 'waiting', id, withdrawn: true });
+    expect(store.getState()).toMatchObject({ drafts: { [first.stream]: '' }, attachments: { [first.stream]: [] } });
+  }
+});
+
+it('keeps the photos of a waiting message that moves to another engine, and says when this page does not have them', async () => {
+  const { store, first, photo, send, frame } = await outboxStore();
+  const waiting = () => store.getState().conversations[first.stream].waiting;
+  frame({ type: 'ready', waiting: true });
+  frame({ type: 'start', text: 'Work' });
+  await store.addImages(first.stream, [new Blob(['one'])]);
+  await send('Look');
+  frame({ type: 'waiting', id: 'w', text: 'Look\n[Image 1]' });
+  frame({ type: 'waiting', id: 'w', withdrawn: true });
+  frame({ type: 'ready', waiting: true });
+  frame({ type: 'waiting', id: 'w', text: 'Look\n[Image 1]' });
+  expect(waiting()).toEqual([{ id: 'w', text: 'Look', photos: [photo] }]);
+  // Sent by another device.
+  frame({ type: 'waiting', id: 'x', text: 'Theirs\n[Image 1] [Image 2]' });
+  expect(waiting()![1]).toEqual({ id: 'x', text: 'Theirs\n[Image 1] [Image 2]' });
+  await store.postFrame(first, { type: 'withdraw', id: 'x' });
+  frame({ type: 'waiting', id: 'x', withdrawn: true });
+  expect(store.getState().drafts[first.stream]).toBe('Theirs');
+  expect(store.getState().messageErrors[first.stream]).toMatch(/does not have the photos/);
+});
+
+it.each(['still waits', 'is withdrawn', 'is withdrawn and its turn has ended'])('keeps a message with photos over a lost connection when it %s', async (how) => {
+  let id = '';
+  const page = await conversing({ prepare: async () => ({ image: photo }) }, (server) => { id = server.add('lobby', [['Q', 'A']]); });
+  const { server, store, state } = page, key = `lobby/${id}`;
+  await page.open();
+  server.say('lobby', id, { type: 'ready', waiting: true });
+  server.say('lobby', id, { type: 'start', text: 'Work', speaker: 'claude' });
+  await store.addImages('lobby', [new Blob(['one'])]);
+  expect(await page.type('Look')).toBe(true);
+  server.say('lobby', id, { type: 'waiting', id: 'w', text: 'Look\n[Image 1]' });
+  page.hold(isFrame);
+  if (how !== 'still waits') void store.postFrame({ stream: 'lobby' }, { type: 'withdraw', id: 'w' });
+  await settled();
+  server.connect('lost');
+  if (how !== 'still waits') server.say('lobby', id, { type: 'waiting', id: 'w', withdrawn: true });
+  if (how.endsWith('ended')) server.say('lobby', id, { type: 'answer', text: 'Done' });
+  server.connect('online', true);
+  await settled();
+  if (how === 'still waits') expect(state().conversations[key].waiting).toEqual([{ id: 'w', text: 'Look', photos: [photo] }]);
+  else expect(state()).toMatchObject({ drafts: { [key]: 'Look' }, attachments: { [key]: [photo] } });
 });
 
 it('sends a command that was kept once the engine refused the message before it', async () => {

@@ -4,6 +4,7 @@ import { toldEnds } from '../features/rights/RightsCards';
 import { formatText, type ChipActions } from './format';
 import { transcriptText, type Outgoing } from '../app/outbox';
 import type { Conversation, Message } from './reduce';
+import type { Attachment } from '../features/attach/image';
 import { t, type Language } from '../i18n/strings';
 
 // How a turn without an answer ended (HYPER-25).
@@ -42,9 +43,10 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
       })}
       {conversation.partial && <article className="message">{formatText(conversation.partial, actions)}</article>}
       {conversation.error && <p className="error" role="alert">{conversation.error}</p>}
-      {conversation.waiting?.map(({ id, text }) => (
+      {conversation.waiting?.map(({ id, text, photos }) => (
         <article className="message owner-message waiting-message" aria-label={t(lang, 'you')} key={id}>
           {formatText(text, actions)}
+          <Photos lang={lang} photos={photos} />
           <div className="waiting-mark">
             <span>{t(lang, 'waitingToSend')}</span>
             <button type="button" disabled={!online} onClick={() => withdraw(id)}>{t(lang, 'withdraw')}</button>
@@ -57,17 +59,21 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
         return (
           <article className="message owner-message" aria-label={t(lang, 'you')} key={`outgoing-${id}`}>
             {formatText(state === 'taken' ? transcriptText(entry) : text, actions)}
-            {state !== 'taken' && photos.length > 0 && <ul className="attachments">
-              {photos.map(({ mediaType, data }, index) => (
-                <li key={index}><img src={`data:${mediaType};base64,${data}`} alt={`${t(lang, 'image')} ${index + 1}`} /></li>
-              ))}
-            </ul>}
+            {state !== 'taken' && <Photos lang={lang} photos={photos} />}
             {state !== 'taken' && <div className="waiting-mark">{t(lang, 'sendingMessage')}</div>}
           </article>
         );
       })}
     </div>
   );
+}
+
+function Photos({ lang, photos = [] }: { lang: Language; photos?: Attachment[] }) {
+  return photos.length > 0 && <ul className="attachments">
+    {photos.map(({ mediaType, data }, index) => (
+      <li key={index}><img src={`data:${mediaType};base64,${data}`} alt={`${t(lang, 'image')} ${index + 1}`} /></li>
+    ))}
+  </ul>;
 }
 
 // The options of a question (ARCH-23). Once a message follows it, they only show which one the owner answered.

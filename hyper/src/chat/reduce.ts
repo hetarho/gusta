@@ -1,4 +1,4 @@
-import type { ImageLimit } from '../features/attach/image';
+import type { Attachment, ImageLimit } from '../features/attach/image';
 
 /** `choices` are the options of a coordinator's question (ARCH-23). */
 export type Message = {
@@ -15,7 +15,8 @@ export type Plan = {
 };
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
 export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean; stopReason?: string };
-export type Waiting = { id: string; text: string };
+/** `photos`: those of a message this page sent. Its text then names none. */
+export type Waiting = { id: string; text: string; photos?: Attachment[] };
 export type RunSummary = { saved?: { title: string }[]; held?: { item: number; reason?: string }[]; unavailable?: boolean; limit?: string };
 type Options = { text: string; options: { label: string; text?: string }[] };
 type Approval = { id: string; action?: string; work?: string; preview?: string };

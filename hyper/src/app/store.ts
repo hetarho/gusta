@@ -42,7 +42,7 @@ import {
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 import { asTheme, readTheme, THEME_KEY, THEMES, type Theme } from '../api/theme';
-import { OUTBOX, frameText, matches, reconcile, returnDraft, type Outgoing } from './outbox';
+import { OUTBOX, frameText, matches, reconcile, returnDraft, transcriptText, type Outgoing } from './outbox';
 import {
   CONVERSATION_READ_KEY, isUnread, markConversationRead, parseConversationMarks, type ConversationMarks,
 } from './conversation-read';
@@ -277,12 +277,11 @@ export function isSendBlocked(conversation?: Conversation, room?: Room) {
 }
 
 // What the engine would refuse with a notice instead of keeping it waiting. Unposted, the draft and photos stay.
-function refusedToWait(conversation: Conversation | undefined, room: Room | undefined, text: string, images = 0) {
+function refusedToWait(conversation: Conversation | undefined, room: Room | undefined, text: string) {
   if (!conversation?.canWait) return undefined;
   const turn = conversation.active || room?.state === 'working';
   const waiting = conversation.waiting ?? [];
   if (!turn && !waiting.length) return undefined;
-  if (images) return 'waitImages';
   if (text.startsWith('/')) return turn ? 'waitCommand' : undefined;
   return [...waiting.map((message) => message.text), text].join('\n\n').length > MESSAGE_LENGTH ? 'waitTooLong' : undefined;
 }
@@ -303,6 +302,9 @@ function refusalText(error: HttpError) {
   const message = (error.data as { error?: unknown } | null)?.error;
   return typeof message === 'string' && message.trim() ? message : '';
 }
+
+// How the engine names the photos of a message that waits, behind its text.
+const PHOTO_LABELS = /(?:^|\n)\[Image 1\](?: \[Image \d+\])*$/;
 
 const LANGUAGE_KEY = 'hyper:language';
 const UPGRADE_CLOSED_KEY = 'hyper:upgrade-closed';
@@ -404,6 +406,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const settlement = new Map<string, ReturnType<typeof setTimeout>>();
   // By key, the last message the server took before a frame told what became of it.
   const unheard = new Map<string, Outgoing>();
+  // By waiting id, the photos of the messages this page sent. The server names photos and never sends them back.
+  const waitingPhotos = new Map<string, Draft>();
+  // By waiting id, the messages with photos the owner takes back here, until a frame or a page tells the end.
+  const takenBackHere = new Map<string, { stream: string } & Draft>();
   // Commands a notice came for while they were on their way.
   const noticed = new Set<number>();
   type Draft = ReturnType<typeof returnDraft>;
@@ -1314,12 +1320,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const seen = page.ready ? page.last : undefined;
       const conversation = conversationOfPage(turns, answer, state.conversations[key], seen);
       Object.assign(page, { turns, next: joint ? page.next : answer.next, last: Math.max(page.last, answer.at), ready: true });
-      set({ conversations: { ...state.conversations, [key]: conversation } });
+      set({ conversations: { ...state.conversations, [key]: withPhotos(conversation) } });
       setHistory(key, { page: 'ready', earlier: page.next ? 'more' : 'none' });
       // A device without marks counts what is there as read.
       if (!state.conversationMarks) setMarks({ before: answer.at, seen: {} });
       keepRecord(stream, { ...answer.conversation, open: state.places[stream]?.records[id]?.open ?? answer.conversation.open });
       if (seen !== undefined) settleByPage(key, answer, seen);
+      // The turn it waited for ended while the connection was lost: whatever became of it, nothing is lost here.
+      for (const [id, message] of takenBackHere) {
+        if (message.stream === key && !conversation.waiting?.some((entry) => entry.id === id)) returnTakenBack(id);
+      }
       flushPage(key, page);
       void postNextMessage(key);
       if (isViewed(key)) void refreshRunStatus();
@@ -1696,6 +1706,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const current = generation;
     forgetPresses(stream, (other) => other === key);
     set({ pressed: { ...state.pressed, [stream]: [...state.pressed[stream] ?? [], key] }, sendError: false });
+    if (frame.type === 'withdraw') takeBackHere(stream, frame.id);
     try {
       await postTo(stream, frame);
       return current === generation;
@@ -1705,6 +1716,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // Its frame, or a lost connection, can have taken the press back already.
       else if (state.pressed[stream]?.includes(key)) {
         const reason = error instanceof HttpError ? postRefusal(view, error) : true;
+        if (error instanceof HttpError && frame.type === 'withdraw') takenBackHere.delete(frame.id);
         forgetPresses(stream, (other) => other === key);
         set({ pressErrors: { ...state.pressErrors, [stream]: { ...state.pressErrors[stream], [key]: reason } } });
       }
@@ -1754,7 +1766,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (entry.origin === 'yammy' && isWorking(conversation, room)) return t(state.lang, 'yammyBusy');
     if (entry.photos.length > imageLimit(view.stream).count) return t(state.lang, 'sendImageCount');
     if (entry.text.length > MESSAGE_LENGTH) return t(state.lang, 'messageTooLong');
-    const refusal = refusedToWait(conversation, room, entry.text, entry.photos.length);
+    const refusal = refusedToWait(conversation, room, entry.text);
     return refusal ? t(state.lang, refusal) : false;
   }
 
@@ -1782,6 +1794,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     returned.clear();
     unheard.clear();
     noticed.clear();
+    waitingPhotos.clear();
+    takenBackHere.clear();
   }
 
   function acceptMessage(stream: string, id: number) {
@@ -1828,6 +1842,33 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  // The photos stay with their message also when the conversation is read again.
+  function withPhotos(conversation: Conversation): Conversation {
+    if (!conversation.waiting?.some(({ id, photos }) => !photos && waitingPhotos.has(id))) return conversation;
+    return { ...conversation, waiting: conversation.waiting.map((message) => ({ ...message, ...waitingPhotos.get(message.id) })) };
+  }
+
+  function takeBackHere(stream: string, id: string) {
+    const message = state.conversations[stream]?.waiting?.find((entry) => entry.id === id);
+    if (!message || (!message.photos && !PHOTO_LABELS.test(message.text))) return;
+    takenBackHere.set(id, { stream, text: message.text.replace(message.photos ? '' : PHOTO_LABELS, ''), photos: message.photos ?? [] });
+  }
+
+  // A message with photos that was taken back returns to the input box, ahead of what was typed since (HYPER-35).
+  function returnTakenBack(id: string) {
+    const message = takenBackHere.get(id);
+    if (!message) return;
+    takenBackHere.delete(id);
+    waitingPhotos.delete(id);
+    const { stream, text, photos } = message;
+    const draft = draftOf(stream);
+    set({
+      ...draftPatch(stream, { text: [text, draft.text].filter(Boolean).join('\n'), photos: [...photos, ...draft.photos] }),
+      // Another page sent it, or this one was loaded again since.
+      ...(photos.length ? {} : { messageErrors: { ...state.messageErrors, [stream]: t(state.lang, 'photosNotHere') } }),
+    });
+  }
+
   function receiveMessage(stream: string, frame: ChatFrame, conversation: Conversation) {
     // A passed message the turn gave back waits under its id. It left the outbox when it was passed.
     if (frame.type === 'waiting' && conversation.returned?.includes(frame.id)) {
@@ -1836,10 +1877,15 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const entries = state.outbox[stream] ?? [];
     const previous = returned.get(stream);
     const settled = reconcile(entries, frame);
-    const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: conversation } };
+    const late = previous && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame));
+    const own = settled ?? (late ? previous.entry : undefined);
+    if (frame.type === 'waiting' && own?.photos.length && transcriptText(own) === frameText(frame)) {
+      waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: own.photos });
+    }
+    const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: withPhotos(conversation) } };
     // The same text can have been sent again since it was returned. The frame then settles both.
     if (settled) patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
-    if (previous && (!settled || previous.entry.id < settled.id) && matches(previous.entry, frameText(frame))) {
+    if (late) {
       returned.delete(stream);
       const { text, photos } = draftOf(stream);
       if (text === previous.restored.text && photos === previous.restored.photos) {
@@ -1851,6 +1897,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const command = frame.type === 'notice' && entries.find((entry) => entry.state === 'posting' && entry.text.startsWith('/'));
     if (command) noticed.add(command.id);
     set(patch);
+    if (frame.type === 'waiting' && frame.withdrawn) returnTakenBack(frame.id);
+    if (frame.type === 'waiting' && frame.delivered) {
+      takenBackHere.delete(frame.id);
+      waitingPhotos.delete(frame.id);
+    }
     if (settled?.state === 'unsure') confirmMessage(stream, settled.id);
     const before = unheard.get(stream);
     if (before && (matches(before, frameText(frame)) || frame.type === 'notice' || frame.type === 'fatal')) {
@@ -1859,11 +1910,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
-  // During a turn the engine drops a command and photos with a notice alone. The answer for the message before them can
-  // come ahead of the frame that starts its turn, so they stay here until that frame, or go back when it does not come.
+  // During a turn the engine drops a command with a notice alone. The answer for the message before it can come ahead of
+  // the frame that starts its turn, so it stays here until that frame, or goes back when it does not come.
   function holdBack(stream: string, entry: Outgoing) {
-    if (!unheard.has(stream) || !(entry.photos.length || entry.text.startsWith('/'))) return false;
-    const reason = entry.origin === 'yammy' ? 'yammyBusy' : entry.photos.length ? 'waitImages' : 'waitCommand';
+    if (!unheard.has(stream) || !entry.text.startsWith('/')) return false;
+    const reason = entry.origin === 'yammy' ? 'yammyBusy' : 'waitCommand';
     settlement.set(stream, setTimeout(() => {
       unheard.delete(stream);
       failMessages(stream, entry, t(state.lang, reason));
