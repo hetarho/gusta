@@ -23,14 +23,13 @@ gusta-registered: true
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
 | past-choices-gallery | open@261225 |
-| chat-plain-ui | open@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 38 | 38 | - | 0 |
-| HYPER | 40 | 40 | - | 0 |
+| HYPER | 41 | 41 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,6 +46,9 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T447 | Fix review findings of T424 | ARCH | - | todo |
+| T444 | The web client wears the smoked glass of the kept prototype | HYPER | - | todo |
+| T445 | The owner's messages leave room at the left and the answers leave room at the right | HYPER | T444 | todo |
+| T446 | A new conversation is one press away in every view, and Live wears the same system | HYPER | T445 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -62,3 +64,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T447
 - gusta-implement-task T408
+- gusta-implement-task T444
