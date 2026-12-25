@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "tag": "progdash",
+  "branch": "gusta-session-start-progdash-e53c859b",
+  "host": "srv2304254",
+  "report": "spec/reports/261225-progdash.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T405",
+    "T406",
+    "T407",
+    "T409"
+  ],
+  "requiredVerificationTiers": true
+}
