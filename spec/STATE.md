@@ -43,7 +43,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T367 | Fix review findings of T365 | ARCH | - | todo |
+| T367 | Fix review findings of T365 | ARCH | - | doing@261225.lookmenu |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

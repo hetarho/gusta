@@ -711,6 +711,59 @@ test('a new message does not count on a read of the project that began while the
   assert.equal(received.length, 1)
 })
 
+test('a message whose turn moved the project to an older GUSTA without the skill of the tool is refused with the state of the project', async t => {
+  const refused = { statusCode: 409, message: /GUSTA 0\.0\.1 is older than the server's/, data: { state: 'idle', status: '' } }
+  for (const frame of [{ type: 'send', text: 'two' }, IMAGE, 'hand-over']) {
+    const { id, root, context, rooms, received, listed, emit } = setup(t)
+    const older = () => {
+      lockKit(root, '0.0.1')
+      rmSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
+      emit({ type: 'answer', text: 'done' })
+    }
+    if (frame === 'hand-over') {
+      // The turn of another device begins and ends after the check of the hand-over.
+      await rooms.receive(id, { type: 'runStatus' })
+      during(context, 'after the check', () => { emit({ type: 'start', text: 'of another device' }); older() })
+      await assert.rejects(rooms.send(id, 'from the lobby'), refused)
+    } else {
+      await rooms.receive(id, { type: 'send', text: 'one' })
+      during(context, 'after the check', older)
+      await assert.rejects(rooms.receive(id, frame), refused)
+    }
+    assert.deepEqual([received.length, listed().at(-1).kit.state], [1, 'older'])
+  }
+})
+
+test('a message whose turn removed only the skill of the tool is refused with that reason', async t => {
+  const { id, root, context, rooms, received, listed, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  during(context, 'after the check', () => {
+    rmSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
+    emit({ type: 'answer', text: 'done' })
+  })
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /^GUSTA is not installed for claude in this project\./ })
+  assert.deepEqual([received.length, listed().at(-1).kit.state], [1, 'current'])
+})
+
+test('a message into a turn that works does not wait for a read of the project, and is checked anew when the turn ends', { timeout: 10000 }, async t => {
+  const { id, root, context, rooms, received, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const { projectAccess } = context.deps, read = Promise.withResolvers(), begun = Promise.withResolvers()
+  context.deps.projectAccess = async () => ({ invoke: () => { begun.resolve(); return read.promise } })
+  // Another device opens the room.
+  const opening = rooms.kit(id)
+  await begun.promise
+  context.deps.projectAccess = projectAccess
+  assert.equal((await rooms.receive(id, { type: 'send', text: 'two' })).state, 'working')
+  assert.equal(received.length, 2)
+  lockKit(root, '0.0.1')
+  during(context, 'before the delivery', () => emit({ type: 'answer', text: 'done' }))
+  await assert.rejects(rooms.receive(id, { type: 'send', text: 'three' }), { statusCode: 409, message: /is older than the server's/ })
+  assert.equal(received.length, 2)
+  read.resolve(SERVER_VERSION)
+  assert.equal((await opening).state, 'older')
+})
+
 test('a newer project is not held, and one whose lock cannot be read is not either', async t => {
   const newer = setup(t, { kit: '999.0.0' })
   assert.equal((await newer.rooms.receive(newer.id, { type: 'send', text: 'hi' })).state, 'working')
@@ -744,9 +797,9 @@ test('a start reads the GUSTA of every project, and one that was added later is 
   await again.receive(id, { type: 'send', text: 'hi' })
   lockKit(root, '0.0.2')
   assert.deepEqual(await handler({ params: { id } }), { requests: [] })
-  // The message waits for that read, although an engine is open and the state known before was current.
+  await settled('older')
+  // Once that read has told every client, a message into the turn that works is refused too.
   await assert.rejects(again.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /GUSTA 0\.0\.2 is older/ })
-  assert.equal(listed().at(-1).kit.state, 'older')
 })
 
 test('a message for a tool the project has no GUSTA for is refused, and an external session reads no tool of it', async t => {
