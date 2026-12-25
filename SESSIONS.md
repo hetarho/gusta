@@ -494,6 +494,7 @@ gusta-kind: sessions
 | T414 | live | gusta-session-start-live-b7fb8955 | ddcc06a13953 | 2026-12-25T18:55Z |
 
 ## log
+- 261225 gusta-update-ssot + gusta-create-task: HYPER r39..r40 (HYPER-6 HYPER-48, preview limit removed) -> T432 T433; T408 wording follows, not part of this request
 - 261225 T414 done
 - 261225 T430 done
 - 261225 T429 done
@@ -513,4 +514,3 @@ gusta-kind: sessions
 - 261225 T407 done
 - 261225 T406 done
 - 261225 T409 done
-- 261225 gusta-update-ssot HYPER r37 (HYPER-48+ HYPER-10 HYPER-7), ARCH r34 (ARCH-32+); one [?] waits for the owner: who publishes on a room request
