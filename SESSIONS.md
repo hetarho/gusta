@@ -431,6 +431,7 @@ gusta-kind: sessions
 - 261225 decided ARCH-13: T383 touches에 src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 진행 프레임이 읽은 뒤의 글만 싣게 되어, 서버 재시작으로 끊긴 턴이 앞 부분의 답을 잃고 외부 세션에서도 그 답이 턴이 끝날 때까지 사라진다.
 - 261225 suggest ARCH-13: 도구를 쓰는 중에 읽은 메시지: Claude는 턴 끝에 결과 하나만 준다. 그래서 도구를 부르기 전에 쓴 글은 지금처럼 턴이 끝나면 답에서 빠지고, 그 앞뒤 메시지는 마지막 답 하나를 함께 가진다(T383, 답이 늘거나 줄지 않게 한 조건). 앞 메시지에 한 답이 그 글에만 있으면 끝난 뒤에는 보이지 않는다. 그 글을 메시지 아래에 남길지 /gusta sketch에서 정하기
 - 261225 decided T387: T387: how is a secret kept out of the working text while it is still being written? Chosen: hold back its beginning (8+ characters) at the end of a progress frame. Alternative: only the check of whole values, which leaves nearly the whole value in earlier frames and the journal.
+- 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
