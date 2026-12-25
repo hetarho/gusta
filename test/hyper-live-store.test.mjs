@@ -1,0 +1,321 @@
+import assert from 'node:assert/strict'
+import nodeFs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import * as storeModule from '../src/hyper-live-store.mjs'
+
+const { createLiveStore, LIVE, MASK } = storeModule
+
+const DIR = path.resolve('/state/gusta/hyper/live')
+const PROJECT = 'aaaaaaaaaaaa'
+const fail = code => Object.assign(new Error(code), { code })
+
+// Files by path. `cut` makes the next write stop half-way, as a full disk or a stopped server does.
+function memoryFs() {
+  const files = new Map(), folders = new Set()
+  const under = folder => [...files.keys(), ...folders].filter(file => file.startsWith(folder + path.sep))
+  return {
+    files,
+    cut: false,
+    mkdirSync(folder, { mode }) { for (let at = folder; !folders.has(at) && at !== path.dirname(at); at = path.dirname(at)) folders.add(at); this.lastFolderMode = mode },
+    readFileSync(file) { if (!files.has(file)) throw fail('ENOENT'); return files.get(file).text },
+    writeFileSync(file, text, { flag, mode }) {
+      if (flag === 'wx' && files.has(file)) throw fail('EEXIST')
+      if (this.cut) { files.set(file, { text: text.slice(0, text.length / 2), mode }); throw fail('ENOSPC') }
+      files.set(file, { text, mode })
+    },
+    renameSync(from, to) { if (!files.has(from)) throw fail('ENOENT'); files.set(to, files.get(from)); files.delete(from) },
+    readdirSync(folder) {
+      if (!folders.has(folder)) throw fail('ENOENT')
+      return [...new Set(under(folder).map(file => file.slice(folder.length + 1).split(path.sep)[0]))]
+    },
+    rmSync(target, { recursive } = {}) {
+      files.delete(target)
+      if (!recursive) return
+      for (const file of under(target)) { files.delete(file); folders.delete(file) }
+      folders.delete(target)
+    },
+  }
+}
+
+function setUp() {
+  const fs = memoryFs()
+  return { fs, store: createLiveStore({ deps: { fs, dir: DIR } }) }
+}
+
+const version = (n, more = {}) => ({ id: `v${n}`, commit: `c${n}`.padEnd(40, '0'), worktree: `/srv/live/${PROJECT}/v${n}`, port: 4000 + n, ...more })
+const record = () => ({
+  build: 'npm ci && npm run build', serve: 'node server.js',
+  versions: [version(1), version(2, { subject: 'Second', at: '2026-01-02T03:04:05.000Z' })],
+  published: 'v2', stopped: true, hosts: ['shop.example.com', 'www.shop.example.com'],
+})
+const everyText = fs => [...fs.files].map(([file, { text }]) => file + text).join('\n')
+
+test('LIVE holds the numbers of the hosted product', () => {
+  assert.deepEqual(LIVE, { keep: 5, answerMs: 60000, restartLimit: 5, restartWindowMs: 600000, recordBytes: 262144, outputBytes: 1048576 })
+})
+
+test('a record is read back unchanged, also by a store created later', () => {
+  const { fs, store } = setUp()
+  assert.deepEqual(store.read(PROJECT), { build: null, serve: null, versions: [], published: null, stopped: false, hosts: [] })
+  store.write(PROJECT, record())
+  assert.deepEqual(store.read(PROJECT), record())
+  assert.deepEqual(createLiveStore({ deps: { fs, dir: DIR } }).read(PROJECT), record())
+  assert.deepEqual(store.projects(), [PROJECT])
+  assert.equal(fs.files.get(path.join(DIR, PROJECT, 'record.json')).mode, 0o600)
+})
+
+test('a write that is cut leaves the earlier record whole', () => {
+  const { fs, store } = setUp()
+  store.write(PROJECT, record())
+  fs.cut = true
+  assert.throws(() => store.write(PROJECT, { ...record(), stopped: false, hosts: [] }), { code: 'ENOSPC' })
+  fs.cut = false
+  assert.deepEqual(store.read(PROJECT), record())
+  assert.deepEqual([...fs.files.keys()], [path.join(DIR, PROJECT, 'record.json')])
+  // The half-written file of a server that stopped at that moment is not in the way of the next write.
+  fs.files.set(path.join(DIR, PROJECT, 'record.json.tmp'), { text: '{"build":', mode: 0o600 })
+  store.write(PROJECT, { ...record(), stopped: false })
+  assert.equal(store.read(PROJECT).stopped, false)
+})
+
+test('a record that does not hold together is refused and the earlier one stays', () => {
+  const { store } = setUp()
+  store.write(PROJECT, record())
+  const wrong = [
+    { ...record(), published: 'v9' },
+    { ...record(), versions: [version(1), version(1)], published: 'v1' },
+    { ...record(), versions: [version(1, { port: 0 })], published: null },
+    { ...record(), versions: [version(1, { id: '../v1' })], published: null },
+    { ...record(), stopped: undefined },
+    { ...record(), hosts: [1] },
+    { ...record(), build: 1 },
+  ]
+  for (const next of wrong) assert.throws(() => store.write(PROJECT, next))
+  assert.throws(() => store.read('../other'), /id of a project/)
+  assert.deepEqual(store.read(PROJECT), record())
+})
+
+test('values are set, replaced and removed by name and the list has names only', () => {
+  const { fs, store } = setUp()
+  store.setValue(PROJECT, 'TOKEN', 'first-secret')
+  store.setValue(PROJECT, 'API_URL', 'https://api.example.com')
+  store.setValue(PROJECT, 'TOKEN', 'second-secret')
+  assert.deepEqual(store.names(PROJECT), ['API_URL', 'TOKEN'])
+  assert.doesNotMatch(everyText(fs), /first-secret/)
+  assert.equal(store.removeValue(PROJECT, 'API_URL'), true)
+  assert.equal(store.removeValue(PROJECT, 'API_URL'), false)
+  assert.deepEqual(store.names(PROJECT), ['TOKEN'])
+  assert.equal(fs.files.get(path.join(DIR, PROJECT, 'values.json')).mode, 0o600)
+  assert.equal(fs.lastFolderMode, 0o700)
+})
+
+test('no exported function returns a value', () => {
+  const { fs, store } = setUp()
+  const secret = 'S3CRET-value'
+  store.write(PROJECT, record())
+  const returned = [
+    store.setValue(PROJECT, 'TOKEN', secret), store.names(PROJECT), store.read(PROJECT), store.projects(), store.folder(PROJECT),
+    store.copyValues(PROJECT, 'v2'), store.copyFile(PROJECT, 'v2'), store.copyIsCurrent(PROJECT, 'v2'),
+    store.mask(PROJECT, `token=${secret}`), store.keep(PROJECT, version(3)), store.write(PROJECT, store.read(PROJECT)),
+    store.dropCopy(PROJECT, 'v1'), store.removeValue(PROJECT, 'TOKEN'), store.remove(PROJECT),
+  ]
+  assert.doesNotMatch(JSON.stringify(returned), /S3CRET/)
+  assert.deepEqual(Object.keys(store).sort(), [
+    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'keep', 'mask', 'names', 'projects', 'read', 'remove', 'removeValue', 'setValue', 'write',
+  ])
+  assert.deepEqual(Object.keys(storeModule).sort(), ['LIVE', 'MASK', 'createLiveStore'])
+  assert.equal(fs.files.size, 0)
+})
+
+test('a damaged values file is named without what it holds', () => {
+  const { fs, store } = setUp()
+  fs.files.set(path.join(DIR, PROJECT, 'values.json'), { text: 'S3CRET-value {', mode: 0o600 })
+  for (const call of [() => store.names(PROJECT), () => store.setValue(PROJECT, 'A', 'b'), () => store.mask(PROJECT, 'text'), () => store.copyValues(PROJECT, 'v1')]) {
+    assert.throws(call, error => /values\.json is damaged/.test(error.message) && !/S3CRET/.test(error.message))
+  }
+})
+
+test('the copy of one version is an environment file that a later edit does not change', () => {
+  const { fs, store } = setUp()
+  store.setValue(PROJECT, 'TOKEN', 'one')
+  store.setValue(PROJECT, 'QUOTED', 'a "b" \\ c $HOME #x')
+  store.setValue(PROJECT, 'EMPTY', '')
+  const file = store.copyValues(PROJECT, 'v1')
+  assert.equal(file, path.join(DIR, PROJECT, 'env', 'v1.env'))
+  assert.equal(file, store.copyFile(PROJECT, 'v1'))
+  const copy = 'EMPTY=""\nQUOTED="a \\"b\\" \\\\ c $HOME #x"\nTOKEN="one"\n'
+  assert.deepEqual(fs.files.get(file), { text: copy, mode: 0o600 })
+  assert.equal(store.copyIsCurrent(PROJECT, 'v1'), true)
+  assert.equal(store.copyIsCurrent(PROJECT, 'v2'), false)
+
+  store.setValue(PROJECT, 'TOKEN', 'two')
+  store.removeValue(PROJECT, 'QUOTED')
+  assert.equal(fs.files.get(file).text, copy)
+  assert.equal(store.copyIsCurrent(PROJECT, 'v1'), false)
+  assert.equal(fs.files.get(store.copyValues(PROJECT, 'v2')).text, 'EMPTY=""\nTOKEN="two"\n')
+  assert.equal(fs.files.get(file).text, copy)
+  store.setValue(PROJECT, 'TOKEN', 'one')
+  store.setValue(PROJECT, 'QUOTED', 'a "b" \\ c $HOME #x')
+  assert.equal(store.copyIsCurrent(PROJECT, 'v1'), true)
+
+  // A project without values still gives its version a file to name.
+  assert.deepEqual(fs.files.get(store.copyValues('bbbbbbbbbbbb', 'v1')), { text: '', mode: 0o600 })
+  assert.throws(() => store.copyValues(PROJECT, '../v1'), /id of a version/)
+})
+
+test('a value with a line break and a name that is no variable name are refused with a reason', () => {
+  const { fs, store } = setUp()
+  for (const value of ['a\nb', 'a\rb', 'a\0b']) {
+    assert.throws(() => store.setValue(PROJECT, 'TOKEN', value), error => error.statusCode === 400 && /TOKEN has a line break/.test(error.message) && !error.message.includes(value))
+  }
+  for (const name of ['', '1A', 'A-B', 'A B', 'A=B', 'A\nB', 'É', undefined]) {
+    assert.throws(() => store.setValue(PROJECT, name, 'value'), error => error.statusCode === 400 && /name of a value/.test(error.message))
+  }
+  assert.throws(() => store.setValue(PROJECT, 'TOKEN', 7), { statusCode: 400 })
+  assert.equal(fs.files.size, 0)
+  // A name that an object would take for its own machinery is a value like any other.
+  store.setValue(PROJECT, '__proto__', 'inherited')
+  assert.deepEqual(store.names(PROJECT), ['__proto__'])
+  assert.equal(fs.files.get(store.copyValues(PROJECT, 'v1')).text, '__proto__="inherited"\n')
+})
+
+test('the mask replaces every saved value whatever its length', () => {
+  const { store } = setUp()
+  const text = 'a=1 key=abc long=abcdef dot=a.c|x again=abc'
+  assert.equal(store.mask(PROJECT, text), text)
+  store.setValue(PROJECT, 'EMPTY', '')
+  assert.equal(store.mask(PROJECT, text), text)
+  store.setValue(PROJECT, 'ONE', '1')
+  store.setValue(PROJECT, 'KEY', 'abc')
+  store.setValue(PROJECT, 'LONG', 'abcdef')
+  store.setValue(PROJECT, 'DOT', 'a.c|x')
+  assert.equal(store.mask(PROJECT, text), `a=${MASK} key=${MASK} long=${MASK} dot=${MASK} again=${MASK}`)
+  assert.equal(store.mask(PROJECT, 'a text without them: abd, axc'), 'a text without them: abd, axc')
+  assert.equal(store.mask(PROJECT, ''), '')
+  // A value that is part of the mask does not break the mask of another one.
+  store.setValue(PROJECT, 'PART', 'mask')
+  assert.equal(store.mask(PROJECT, 'abc mask'), `${MASK} ${MASK}`)
+})
+
+test('the mask leaves no part of saved values that overlap in the text', () => {
+  const { store } = setUp()
+  store.setValue(PROJECT, 'ORIGIN', 'https://example.test')
+  store.setValue(PROJECT, 'ENDPOINT', 'example.test/api/fake-credential')
+  assert.equal(store.mask(PROJECT, 'at https://example.test/api/fake-credential now'), `at ${MASK} now`)
+  assert.equal(store.mask(PROJECT, 'https://example.test, example.test/api/fake-credential'), `${MASK}, ${MASK}`)
+  // A chain of three, one inside another, and one that overlaps itself.
+  for (const [name, value] of [['A', 'one-two'], ['B', 'two-three'], ['C', 'three-four'], ['D', 'wo'], ['E', 'xyx']]) store.setValue(PROJECT, name, value)
+  assert.equal(store.mask(PROJECT, '<one-two-three-four> <xyxyx>'), `<${MASK}> <${MASK}>`)
+  // Values that only touch are masked one by one.
+  assert.equal(store.mask(PROJECT, 'one-twoxyx'), MASK + MASK)
+})
+
+test('the mask takes a very large value beside a short one', () => {
+  const { store } = setUp()
+  const large = 'setting-(['.repeat(26_215)
+  assert.ok(large.length > 262_144)
+  store.setValue(PROJECT, 'LARGE', large)
+  store.setValue(PROJECT, 'TOKEN', 'tk1')
+  assert.equal(store.mask(PROJECT, 'unrelated text'), 'unrelated text')
+  assert.equal(store.mask(PROJECT, `a ${large} b tk1 c`), `a ${MASK} b ${MASK} c`)
+})
+
+test('the mask covers a value that only the copy of a kept version still holds', () => {
+  const { store } = setUp()
+  store.setValue(PROJECT, 'TOKEN', 'old "quoted" \\ value')
+  store.setValue(PROJECT, 'GONE', 'removed-later')
+  store.copyValues(PROJECT, 'v1')
+  store.setValue(PROJECT, 'TOKEN', 'new-value')
+  store.removeValue(PROJECT, 'GONE')
+  assert.equal(store.mask(PROJECT, 'old "quoted" \\ value, removed-later, new-value.'), `${MASK}, ${MASK}, ${MASK}.`)
+  store.dropCopy(PROJECT, 'v1')
+  assert.equal(store.mask(PROJECT, 'removed-later, new-value.'), `removed-later, ${MASK}.`)
+})
+
+test('keeping a version beyond LIVE.keep returns what dropped out, oldest first, and never the published one', () => {
+  const { fs, store } = setUp()
+  store.setValue(PROJECT, 'TOKEN', 'secret')
+  store.write(PROJECT, { ...record(), versions: [], published: null })
+  for (let n = 1; n <= LIVE.keep; n += 1) {
+    store.copyValues(PROJECT, `v${n}`)
+    assert.deepEqual(store.keep(PROJECT, version(n)), [])
+  }
+  assert.equal(store.read(PROJECT).published, `v${LIVE.keep}`)
+  assert.deepEqual(store.read(PROJECT).versions, [1, 2, 3, 4, 5].map(n => version(n)))
+
+  // A return to the oldest one: it is the newest and the published one from then on.
+  assert.deepEqual(store.keep(PROJECT, version(1, { port: 4100 })), [])
+  assert.deepEqual(store.read(PROJECT).versions.map(kept => kept.id), ['v2', 'v3', 'v4', 'v5', 'v1'])
+  assert.equal(store.read(PROJECT).versions.at(-1).port, 4100)
+  assert.equal(store.read(PROJECT).published, 'v1')
+
+  assert.deepEqual(store.keep(PROJECT, version(6)), [version(2)])
+  assert.equal(fs.files.has(store.copyFile(PROJECT, 'v2')), false)
+  assert.equal(fs.files.has(store.copyFile(PROJECT, 'v3')), true)
+
+  // The published one is the oldest now and stays when versions are kept without being published.
+  store.write(PROJECT, { ...store.read(PROJECT), published: 'v3' })
+  assert.deepEqual(store.keep(PROJECT, version(7), { publish: false }), [version(4)])
+  assert.deepEqual(store.keep(PROJECT, version(8), { publish: false }), [version(5)])
+  const kept = store.read(PROJECT)
+  assert.deepEqual(kept.versions.map(({ id }) => id), ['v3', 'v1', 'v6', 'v7', 'v8'])
+  assert.equal(kept.published, 'v3')
+  assert.deepEqual([kept.build, kept.serve, kept.stopped, kept.hosts], [record().build, record().serve, true, record().hosts])
+
+  // More than one over the limit, as after a lowered limit: all of them, oldest first.
+  store.write(PROJECT, { ...kept, versions: [...kept.versions, version(9), version(10)] })
+  assert.deepEqual(store.keep(PROJECT, version(11)), [version(3), version(1, { port: 4100 }), version(6)])
+  assert.throws(() => store.keep(PROJECT, version(12, { port: 'x' })), /needs its port/)
+  assert.equal(store.read(PROJECT).versions.length, LIVE.keep)
+})
+
+test("removing a project's record removes its values file and every copy", () => {
+  const { fs, store } = setUp()
+  const other = 'bbbbbbbbbbbb'
+  for (const project of [PROJECT, other]) {
+    store.write(project, record())
+    store.setValue(project, 'TOKEN', 'secret')
+    store.copyValues(project, 'v1')
+    store.copyValues(project, 'v2')
+  }
+  assert.deepEqual(store.projects(), [PROJECT, other])
+  store.remove(PROJECT)
+  assert.deepEqual([...fs.files.keys()].filter(file => file.includes(PROJECT)), [])
+  assert.deepEqual(store.projects(), [other])
+  assert.deepEqual(store.names(PROJECT), [])
+  assert.equal(store.read(PROJECT).published, null)
+  assert.equal(store.mask(PROJECT, 'secret'), 'secret')
+  assert.deepEqual(store.names(other), ['TOKEN'])
+  assert.equal(fs.files.size, 4)
+  store.remove(PROJECT)
+})
+
+test('on a real disk the folder is under the state folder and the files are private', { skip: process.platform === 'win32' }, t => {
+  const state = nodeFs.mkdtempSync(path.join(os.tmpdir(), 'gusta-live-store-'))
+  t.after(() => nodeFs.rmSync(state, { recursive: true, force: true }))
+  const store = createLiveStore({ env: { XDG_STATE_HOME: state } })
+  const folder = path.join(state, 'gusta/hyper/live', PROJECT)
+  assert.equal(store.folder(PROJECT), folder)
+  assert.deepEqual(store.projects(), [])
+  assert.equal(store.mask(PROJECT, 'nothing saved'), 'nothing saved')
+
+  store.write(PROJECT, record())
+  store.setValue(PROJECT, 'TOKEN', 'secret')
+  store.setValue(PROJECT, 'TOKEN', 'secret "two"')
+  const copy = store.copyValues(PROJECT, 'v1')
+  store.copyValues(PROJECT, 'v1')
+  const mode = file => nodeFs.statSync(file).mode & 0o777
+  assert.deepEqual([path.join(folder, 'record.json'), path.join(folder, 'values.json'), copy].map(mode), [0o600, 0o600, 0o600])
+  assert.deepEqual([folder, path.dirname(copy)].map(mode), [0o700, 0o700])
+  assert.equal(nodeFs.readFileSync(copy, 'utf8'), 'TOKEN="secret \\"two\\""\n')
+  assert.deepEqual(nodeFs.readdirSync(folder).sort(), ['env', 'record.json', 'values.json'])
+  assert.deepEqual(store.read(PROJECT), record())
+  assert.equal(store.mask(PROJECT, 'it says secret "two"'), `it says ${MASK}`)
+  assert.deepEqual(store.projects(), [PROJECT])
+
+  store.remove(PROJECT)
+  assert.equal(nodeFs.existsSync(folder), false)
+  assert.deepEqual(store.projects(), [])
+})

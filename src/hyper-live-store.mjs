@@ -1,0 +1,223 @@
+// What a project hosts on this server and the environment values its product needs (ARCH-32), one folder per project
+// in the server's state. A value leaves this module in one way only: inside an environment file that the service user
+// alone reads. No function returns one.
+import nodeFs from 'node:fs'
+import path from 'node:path'
+import { hyperStateDir } from './hyper-contract.mjs'
+
+// The numbers of the hosted product. Other modules name them.
+// `keep`: versions kept per project. `answerMs`: how long a publishing waits for a version's first answer.
+// `restartLimit` within `restartWindowMs`: starts after which a unit that keeps ending is left stopped.
+// `recordBytes`: cap of one build record. `outputBytes`: cap of one version's output file.
+export const LIVE = { keep: 5, answerMs: 60_000, restartLimit: 5, restartWindowMs: 600_000, recordBytes: 262_144, outputBytes: 1_048_576 }
+// What stands for a saved value in a text.
+export const MASK = '[masked]'
+
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+// Ids become file names here and unit names elsewhere.
+const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+const COPY = '.env'
+
+const refuse = message => Object.assign(new Error(message), { statusCode: 400 })
+const missing = error => error.code === 'ENOENT'
+
+function checkId(what, id) {
+  if (typeof id !== 'string' || !ID.test(id)) throw new Error(`The id of a ${what} has letters, digits, - and _ only, 64 at most.`)
+  return id
+}
+
+/**
+ * @typedef {object} LiveVersion Further fields are stored as given.
+ * @property {string} id
+ * @property {string} commit
+ * @property {string} worktree
+ * @property {number} port
+ *
+ * @typedef {object} LiveRecord Further fields are stored as given.
+ * @property {string | null} build the command that builds the product
+ * @property {string | null} serve the command that serves it
+ * @property {LiveVersion[]} versions the kept ones, oldest first
+ * @property {string | null} published the id of one of `versions`
+ * @property {boolean} stopped whether the owner stopped the product
+ * @property {string[]} hosts the owner's host names
+ */
+const emptyRecord = () => ({ build: null, serve: null, versions: [], published: null, stopped: false, hosts: [] })
+
+function checkVersion(version) {
+  checkId('version', version?.id)
+  if (typeof version.commit !== 'string' || !version.commit) throw new Error(`The version ${version.id} needs its commit.`)
+  if (typeof version.worktree !== 'string' || !version.worktree) throw new Error(`The version ${version.id} needs its worktree.`)
+  if (!Number.isInteger(version.port) || version.port < 1 || version.port > 65535) throw new Error(`The version ${version.id} needs its port.`)
+}
+
+function checkRecord(record) {
+  const command = value => value === null || typeof value === 'string'
+  if (!record || !command(record.build) || !command(record.serve)) throw new Error('The build and serve commands of a hosted product are text or null.')
+  if (!Array.isArray(record.versions)) throw new Error('A hosted product needs the list of its kept versions.')
+  record.versions.forEach(checkVersion)
+  const ids = record.versions.map(version => version.id)
+  if (new Set(ids).size !== ids.length) throw new Error('Two kept versions of a hosted product have the same id.')
+  if (record.published !== null && !ids.includes(record.published)) throw new Error('The published version of a hosted product is not one of its kept versions.')
+  if (typeof record.stopped !== 'boolean') throw new Error('A hosted product is stopped or it is not.')
+  if (!Array.isArray(record.hosts) || record.hosts.some(host => typeof host !== 'string')) throw new Error('The host names of a hosted product are a list of names.')
+}
+
+// One line of a systemd environment file, quoted as a room's launch quotes its own (src/hyper-launch.mjs).
+const line = ([name, value]) => `${name}="${value.replace(/[\\"]/g, '\\$&')}"\n`
+const environment = values => [...values].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(line).join('')
+const valuesOf = text => text.split('\n').flatMap(entry => {
+  const quoted = /^[^=]+="(.*)"$/.exec(entry)
+  return quoted ? [quoted[1].replace(/\\([\\"])/g, '$1')] : []
+})
+
+// `text` with one MASK for each stretch that the occurrences of `saved` cover. Occurrences that overlap are one
+// stretch, so no end of either stays. A plain search: a pattern of the values has a size limit and an error that quotes them.
+function maskSpans(text, saved) {
+  const spans = []
+  for (const value of saved) {
+    for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) spans.push([at, at + value.length])
+  }
+  spans.sort(([a], [b]) => a - b)
+  let masked = '', done = 0
+  for (let i = 0; i < spans.length;) {
+    const start = spans[i][0]
+    let end = spans[i][1]
+    for (i += 1; i < spans.length && spans[i][0] < end; i += 1) end = Math.max(end, spans[i][1])
+    masked += text.slice(done, start) + MASK
+    done = end
+  }
+  return masked + text.slice(done)
+}
+
+/**
+ * `deps.fs` is node:fs or a stand-in for it, `deps.dir` the folder that holds one subfolder per project.
+ * Every function is synchronous and reads the files anew, so two holders of one folder see the same state.
+ */
+export function createLiveStore({ env = process.env, deps = {} } = {}) {
+  const fs = deps.fs ?? nodeFs
+  const dir = deps.dir ?? path.join(hyperStateDir(env), 'live')
+
+  // A version's build record and output file belong here too: `remove` takes the whole folder.
+  const folder = project => path.join(dir, checkId('project', project))
+  const recordFile = project => path.join(folder(project), 'record.json')
+  const valuesFile = project => path.join(folder(project), 'values.json')
+  const copies = project => path.join(folder(project), 'env')
+  const copyFile = (project, version) => path.join(copies(project), checkId('version', version) + COPY)
+
+  // The earlier file stays whole until the new one is complete.
+  function store(file, text) {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+    const draft = `${file}.tmp`
+    fs.rmSync(draft, { force: true })
+    try {
+      fs.writeFileSync(draft, text, { flag: 'wx', mode: 0o600 })
+      fs.renameSync(draft, file)
+    } catch (error) {
+      try { fs.rmSync(draft, { force: true }) } catch { /* The next write removes it. */ }
+      throw error
+    }
+  }
+
+  const readText = file => {
+    try { return fs.readFileSync(file, 'utf8') } catch (error) { if (missing(error)) return null; throw error }
+  }
+
+  // The parser's own message quotes the file, which may hold a value.
+  function parsed(file, fallback) {
+    const stored = readText(file)
+    if (stored === null) return fallback
+    let value
+    try { value = JSON.parse(stored) } catch { /* Refused below. */ }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${file} is damaged.`)
+    return value
+  }
+
+  /** @returns {LiveRecord} */
+  const read = project => ({ ...emptyRecord(), ...parsed(recordFile(project), {}) })
+
+  /** @param {LiveRecord} record */
+  function write(project, record) {
+    checkRecord(record)
+    store(recordFile(project), JSON.stringify(record) + '\n')
+  }
+
+  const values = project => new Map(Object.entries(parsed(valuesFile(project), {})))
+  const saveValues = (project, next) => store(valuesFile(project), JSON.stringify(Object.fromEntries(next)) + '\n')
+
+  function copyTexts(project) {
+    let names
+    try { names = fs.readdirSync(copies(project)) } catch (error) { if (missing(error)) return []; throw error }
+    return names.filter(name => name.endsWith(COPY)).map(name => readText(path.join(copies(project), name)) ?? '')
+  }
+
+  const dropCopy = (project, version) => fs.rmSync(copyFile(project, version), { force: true })
+
+  return {
+    folder,
+    read,
+    write,
+
+    // Ids of the projects that have a folder here.
+    projects() {
+      try { return fs.readdirSync(dir).filter(name => ID.test(name)).sort() } catch (error) { if (missing(error)) return []; throw error }
+    },
+
+    /**
+     * Keeps `version` as the newest one, in place of a kept one with its id. Returns the versions that dropped out,
+     * oldest first, after their copies of the values are gone. The published one never drops out.
+     * @param {LiveVersion} version
+     * @param {{ publish?: boolean }} [options] false keeps the version without publishing it
+     * @returns {LiveVersion[]}
+     */
+    keep(project, version, { publish = true } = {}) {
+      const record = read(project)
+      const versions = [...record.versions.filter(kept => kept.id !== version.id), version]
+      const published = publish ? version.id : record.published
+      const dropped = versions.filter(kept => kept.id !== published).slice(0, Math.max(0, versions.length - LIVE.keep))
+      write(project, { ...record, versions: versions.filter(kept => !dropped.includes(kept)), published })
+      for (const { id } of dropped) dropCopy(project, id)
+      return dropped
+    },
+
+    names: project => [...values(project).keys()].sort(),
+
+    setValue(project, name, value) {
+      if (typeof name !== 'string' || !NAME.test(name)) throw refuse('The name of a value has letters, digits and _ only and does not start with a digit.')
+      if (typeof value !== 'string') throw refuse(`The value of ${name} must be text.`)
+      if (/[\r\n\0]/.test(value)) throw refuse(`The value of ${name} has a line break, which an environment file cannot hold.`)
+      saveValues(project, values(project).set(name, value))
+    },
+
+    // Whether there was a value of that name.
+    removeValue(project, name) {
+      const next = values(project)
+      if (!next.delete(name)) return false
+      saveValues(project, next)
+      return true
+    },
+
+    // Writes the values as they are now into the environment file of one version and returns that file's path.
+    // A later change of the project's values does not reach it.
+    copyValues(project, version) {
+      const file = copyFile(project, version)
+      store(file, environment(values(project)))
+      return file
+    },
+    copyFile,
+    dropCopy,
+
+    // false once the project's values differ from the copy of that version, and without a copy.
+    copyIsCurrent: (project, version) => readText(copyFile(project, version)) === environment(values(project)),
+
+    // `text` with every saved value of the project replaced, those of the kept copies included: a version that runs
+    // may still print a value the owner has replaced since.
+    mask(project, text) {
+      const saved = new Set([...values(project).values(), ...copyTexts(project).flatMap(valuesOf)])
+      saved.delete('')
+      return maskSpans(text, saved)
+    },
+
+    // The record, the values, every copy and whatever else the project's folder holds.
+    remove: project => fs.rmSync(folder(project), { recursive: true, force: true }),
+  }
+}
