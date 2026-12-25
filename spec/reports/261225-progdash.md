@@ -8,6 +8,7 @@ gusta-kind: report
 - task T405: completed · claude[default]/opus@medium (9aaec5d3fef4)
 - task T409: completed · claude[default]/opus@high (6597a1257c44)
 - task T406: completed · claude[default]/sonnet@high (54d3a52a61ac)
+- task T407: completed · claude[default]/opus@medium (44920c5546f1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -323,6 +324,7 @@ gusta-kind: report
 - 261225 decided HYPER-20 T404: T402 뒤에 남는 HYPER-20 차이를 묻는 주차 줄의 (3)은 더는 맞지 않는다. T404부터 이전 버전의 서버에서 떠나는 이동도 돌고 있는 프로젝트의 GUSTA 설치·업데이트가 끝날 때까지 기다린다. 소유자가 정할 것은 (1)과 (2)뿐이다. 주차 줄은 소유자의 질문이라 고치지 않고 두었다. 대안: 줄을 지우고 다시 쓰기
 - 261225 decided T405 HYPER-42 HYPER-32: T405: 외부 세션도 같은 진행 필드를 받아야 하는데 외부 허용 목록(src/hyper-external-allow.mjs)이 touches에 없었다 → 그 파일과 영향받은 테스트 세 개를 touches에 더해 이 태스크에서 이름을 적은 필드만 통과시켰다 (alt: 후속 태스크로 분리). 이유: 완료기준과 HYPER-42가 범위 안 방의 진행을 외부 세션에 보인다고 이미 정했다. 결정·제안 항목의 글은 싣지 않고 개수만 보낸다
 - 261225 decided HYPER-42 T406: T406: 결정·제안만 있는 To choose도 열 때 행이 있는 부분으로 칠까 → 친다 (HYPER-42 문구 그대로, 첫 칩은 비어 있다고 말한다). 요약 수는 각 부분 첫 칩의 수다 (대안: 결정·제안은 열 부분을 고를 때 빼기 / Running 요약에 태스크·반영까지 합치기)
+- 261225 decided HYPER-42 T407: T407: 결정함 시트를 고른 종류로 여는 일과 방 화면 연결에 필요한 파일(hyper/src/App.tsx, RoomMenu.tsx, Inbox.tsx, progress.spec.tsx)이 touches에 없었다 → 같은 태스크에 더해 고쳤다 (alt: 후속 태스크로 분리). 연결이 끊겼거나 dev일 때는 새 대화 버튼처럼 시작과 제안 고르기 버튼을 보이지 않는다 (alt: 흐리게 보이기). 빈 대화가 이미 열려 있으면 새 대화 버튼처럼 그 대화를 쓰고, 입력칸에 있던 글 뒤에 요청을 붙인다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -367,6 +369,7 @@ gusta-kind: report
 - review T405 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 4 findings → T409
 - review T409 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T406 (unit 3): approved by codex/gpt-6.1-terra@high
+- review T407 (unit 4): approved by codex/gpt-6.1-terra@max, 2 findings
 
 ## next
 - continue remaining work
