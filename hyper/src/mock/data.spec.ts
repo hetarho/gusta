@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  liveBuildPath, liveChangePath, liveHostPath, liveHostsPath, livePath, liveValuePath, liveValuesPath, readBuild, readHosts,
+  readLive, readValueNames,
+} from '../api/live';
+import { answerPublishPath, publishesPath, readPublishes } from '../api/publish';
+import { roomStream, type HyperEvent } from '../api/transport';
+import { publishEnd } from '../features/live/PublishCard';
 import { initialState } from './data';
+import { createEngine } from './engine';
+import { createMockTransport } from './transport';
 
 describe('mock modes', () => {
   it('starts the empty mode without projects or rooms', () => {
@@ -7,5 +16,92 @@ describe('mock modes', () => {
     expect(state.projects).toEqual([]);
     expect(state.rooms).toEqual({});
     expect(state.lobby).toEqual({ messages: [], notices: [] });
+    expect(state.live).toEqual({});
+  });
+});
+
+describe('mock Live', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function mock() {
+    const engine = createEngine('default');
+    const transport = createMockTransport(engine);
+    const live = async (project: string) => readLive(await transport.get(livePath(project)))!;
+    const requests = async (project: string) => readPublishes(await transport.get(publishesPath(project)))!;
+    return { engine, transport, live, requests };
+  }
+  const published = () => vi.advanceTimersByTimeAsync(10_000);
+
+  it('holds a running product, a failed publishing and a project that is not set up', async () => {
+    const { transport, live, requests } = mock();
+    const shop = await live('shop');
+    expect(shop).toMatchObject({ state: 'running', running: true });
+    expect(shop.addresses).toHaveLength(3);
+    expect(shop.versions.filter((version) => !version.published)).toHaveLength(3);
+    const hosts = readHosts(await transport.get(liveHostsPath('shop')))!;
+    expect(hosts.names.map(({ host }) => host)).toEqual(['shop.example.com', 'store.example.com']);
+    const notes = await live('notes');
+    expect(notes).toMatchObject({ state: 'failed', lastBuild: { ok: false } });
+    expect(readBuild(await transport.get(liveBuildPath('notes', notes.lastBuild!.version)))!.output).toContain('error');
+    for (const project of ['game', 'api']) expect(await live(project)).toMatchObject({ state: 'not set up', commands: false });
+    expect((await requests('shop')).map(({ state }) => state)).toEqual(['waiting']);
+  });
+
+  it('publishes through publishing to running and tells each change', async () => {
+    const { transport, live, requests } = mock();
+    const events: HyperEvent[] = [];
+    const stop = transport.events([roomStream('shop')], 0, (event) => events.push(event), () => {});
+    const answer = readLive(await transport.post(liveChangePath('shop', 'publish'), {}))!;
+    expect(answer).toMatchObject({ state: 'publishing', step: 'prepare' });
+    expect((await requests('shop'))[0].state).toBe('overtaken');
+    await expect(transport.post(liveChangePath('shop', 'publish'), {})).rejects.toMatchObject({ status: 409 });
+    await published();
+    const after = await live('shop');
+    expect(after).toMatchObject({ state: 'running', step: null, ahead: 0 });
+    expect(after.versions).toHaveLength(5);
+    expect(events.map((event) => event.kind as string)).toEqual(expect.arrayContaining(['live', 'publish']));
+    stop();
+  });
+
+  it('returns, stops and starts', async () => {
+    const { transport, live } = mock();
+    await transport.post(liveChangePath('shop', 'return:shop-v2'), {});
+    await published();
+    expect((await live('shop')).versions.find((version) => version.published)!.id).toBe('shop-v2');
+    expect((await live('shop')).ahead).toBe(4);
+    expect(readLive(await transport.post(liveChangePath('shop', 'stop'), {}))).toMatchObject({ state: 'stopped', running: false });
+    expect(readLive(await transport.post(liveChangePath('shop', 'start'), {}))).toMatchObject({ state: 'running', running: true });
+    await expect(transport.post(liveChangePath('game', 'publish'), {})).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('keeps value names only, and connects and removes a host name', async () => {
+    const { transport, live } = mock();
+    const set = readValueNames(await transport.post(liveValuesPath('shop'), { name: 'API_URL', value: 'kept-nowhere' }));
+    expect(set).toContain('API_URL');
+    expect((await live('shop')).valuesNewer).toBe(true);
+    expect(JSON.stringify(createEngine('default').getState().live)).not.toContain('kept-nowhere');
+    expect(readValueNames(await transport.del(liveValuePath('shop', 'API_URL')))).not.toContain('API_URL');
+    expect(readValueNames(await transport.get(liveValuesPath('shop')))).toEqual(['PAYMENT_KEY', 'SHOP_TITLE']);
+
+    const added = readHosts(await transport.post(liveHostsPath('shop'), { host: 'new.example.com' }))!;
+    expect(added.names.at(-1)).toMatchObject({ host: 'new.example.com', state: 'connecting' });
+    await published();
+    expect((await live('shop')).addresses).toContain('https://new.example.com/');
+    const removed = readHosts(await transport.del(liveHostPath('shop', 'new.example.com')))!;
+    expect(removed.names).toHaveLength(2);
+    await expect(transport.post(liveHostsPath('shop'), { host: 'shop.example.org' })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('ends the waiting card as published when publish is pressed', async () => {
+    const { engine, transport, live, requests } = mock();
+    const [waiting] = await requests('shop');
+    await transport.post(answerPublishPath('shop', waiting.id), { answer: 'publish' });
+    expect((await requests('shop'))[0].state).toBe('publishing');
+    await published();
+    expect((await requests('shop'))[0].state).toBe('published');
+    expect((await live('shop')).commit!.id).toBe(waiting.commit);
+    const last = engine.getState().rooms.shop!.timeline.at(-1)!;
+    expect(last.type === 'message' && publishEnd({ who: 'assistant', text: last.message.text })).toBe(waiting.id);
   });
 });

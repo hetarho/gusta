@@ -4,6 +4,7 @@ import type {
   Message,
   MessageAuthor,
   MockMode,
+  MockProduct,
   MockState,
   Notice,
   Preview,
@@ -302,6 +303,86 @@ const lobbyMessages: Message[] = [
   message('lobby-4', 'hyper', 2, '**퍼즐 게임** 방에 요청을 넣었습니다. 코디네이터가 바로 시작했습니다.', { routedTo: 'game' }),
 ];
 
+/** The zone of the preview domain: a host name of the owner's lies inside it. */
+export const hostZone = 'example.com';
+
+export const baseAddress = (projectId: string) => `https://live--${projectId}.preview.${hostZone}/`;
+
+export const notSetUp: MockProduct = {
+  live: {
+    hosting: true, reason: '', state: 'not set up', running: false, commands: false, commit: null, ahead: null,
+    versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, step: null, changing: null,
+  },
+  base: null,
+  hosts: [],
+  values: [],
+  log: [],
+  outputs: {},
+  requests: [],
+};
+
+const iso = (minutes: number) => new Date(ago(minutes)).toISOString();
+const version = (id: string, commit: string, subject: string, minutes: number, published = false) =>
+  ({ id, commit, subject, publishedAt: iso(minutes), published });
+const buildOutput = 'npm ci\nadded 212 packages\nnpm run build\nbuild finished';
+
+const shopLog = [
+  { id: '1a4f9c02d7e8', subject: '상품 목록 화면 추가' },
+  { id: '5be03d91a6c4', subject: '장바구니 담기' },
+  { id: '8c27e5f4b019', subject: '결제 화면 연결' },
+  { id: 'b6d1480a3f72', subject: '배송비 표시' },
+  { id: 'd93a7b2c5e10', subject: '합계 영역 고정' },
+  { id: 'f04c8e6a91bd', subject: '빈 장바구니 안내' },
+];
+
+const products: Record<string, MockProduct> = {
+  // Running, with two host names, three earlier versions and a request to publish that waits.
+  shop: {
+    live: {
+      ...notSetUp.live,
+      state: 'running', running: true, commands: true, ahead: 2,
+      commit: { id: shopLog[3].id, subject: shopLog[3].subject, publishedAt: iso(300) },
+      versions: [
+        version('shop-v1', shopLog[0].id, shopLog[0].subject, 4300),
+        version('shop-v2', shopLog[1].id, shopLog[1].subject, 2900),
+        version('shop-v3', shopLog[2].id, shopLog[2].subject, 1500),
+        version('shop-v4', shopLog[3].id, shopLog[3].subject, 300, true),
+      ],
+      lastBuild: { version: 'shop-v4', commit: shopLog[3].id, ok: true, reason: '', at: iso(300) },
+    },
+    base: baseAddress('shop'),
+    hosts: [
+      { host: `shop.${hostZone}`, state: 'connected', reason: '' },
+      { host: `store.${hostZone}`, state: 'connected', reason: '' },
+    ],
+    values: ['PAYMENT_KEY', 'SHOP_TITLE'],
+    log: shopLog,
+    outputs: { 'shop-v1': buildOutput, 'shop-v2': buildOutput, 'shop-v3': buildOutput, 'shop-v4': buildOutput },
+    requests: [{
+      id: 'publish-1', conversation: null, commit: shopLog[5].id, subject: shopLog[5].subject, ahead: 2,
+      commands: null, state: 'waiting', reason: '',
+    }],
+  },
+  // The last publishing failed; the version before it stays up.
+  notes: {
+    ...notSetUp,
+    live: {
+      ...notSetUp.live,
+      state: 'failed', running: true, commands: true, ahead: 1,
+      commit: { id: '2e8b6c41f9a3', subject: '메모 검색 속도 개선', publishedAt: iso(1400) },
+      versions: [version('notes-v1', '2e8b6c41f9a3', '메모 검색 속도 개선', 1400, true)],
+      lastBuild: { version: 'notes-v2', commit: '7d15a9e3c04b', ok: false, reason: 'The build command ended with code 1.', at: iso(25) },
+    },
+    base: baseAddress('notes'),
+    log: [{ id: '2e8b6c41f9a3', subject: '메모 검색 속도 개선' }, { id: '7d15a9e3c04b', subject: '태그로 걸러 보기' }],
+    outputs: {
+      'notes-v1': buildOutput,
+      'notes-v2': "npm ci\nadded 180 packages\nnpm run build\nsrc/filter.ts(12,7): error TS2304: Cannot find name 'tags'.",
+    },
+  },
+  game: notSetUp,
+};
+
 export function initialState(mode: MockMode): MockState {
   const base: MockState = {
     connection: { state: 'online', since: MOCK_START },
@@ -310,12 +391,13 @@ export function initialState(mode: MockMode): MockState {
     lobby: { messages: lobbyMessages, notices },
     accounts,
     usage,
+    live: products,
   };
   switch (mode) {
     case 'empty':
-      return { ...base, projects: [], rooms: {}, lobby: { messages: [], notices: [] } };
+      return { ...base, projects: [], rooms: {}, lobby: { messages: [], notices: [] }, live: {} };
     case 'slow':
-      return { connection: { state: 'connecting', since: MOCK_START }, projects: [], rooms: {}, lobby: { messages: [], notices: [] }, accounts: [], usage: [] };
+      return { connection: { state: 'connecting', since: MOCK_START }, projects: [], rooms: {}, lobby: { messages: [], notices: [] }, accounts: [], usage: [], live: {} };
     case 'error':
       return {
         ...base,
