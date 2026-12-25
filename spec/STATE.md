@@ -55,6 +55,9 @@ gusta-registered: true
 | T347 | Install or update a project's GUSTA from its room without a model | ARCH HYPER | T346 | todo |
 | T348 | Show the install or update card in a held room | HYPER | T346 T347 | todo |
 | T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
+| T363 | Keep the publish settings of a workspace opened in the earlier format | HYPER | - | todo |
+| T364 | Releasing one legacy key keeps every other effective setting | HYPER | T363 | todo |
+| T365 | A message sent into a turn that has ended is checked as new work | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -69,3 +72,4 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T338 T341 T342 T344 T346
+- gusta-implement-task T363
