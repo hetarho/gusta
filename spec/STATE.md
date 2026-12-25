@@ -44,6 +44,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T349 | Describe themes, the room menu, settings, the inbox and the install card in the guides | HYPER | T340 T343 T345 T348 | todo |
+| T362 | Fix phase 7 gate failure | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -57,4 +58,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T362
 - gusta-implement-task T349
