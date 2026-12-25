@@ -45,7 +45,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T405 | Progress read tells what can start, what blocks and what waits for a choice | HYPER ARCH | - | todo |
+| T405 | Progress read tells what can start, what blocks and what waits for a choice | HYPER ARCH | - | doing@261225.progdash |
 | T406 | Progress shows four counts, one part at a time and chips for kinds | HYPER ARCH | T405 | todo |
 | T407 | A pick in Progress opens a conversation with the request prepared | HYPER ARCH | T406 | todo |
 

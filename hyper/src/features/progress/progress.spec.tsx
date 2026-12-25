@@ -211,11 +211,32 @@ it('shows the latest report as before with a server that has no progress route',
   expect(app.button('Back to the list')).toBeUndefined();
 });
 
+it('reads what can start, what blocks and what waits for a choice, and refuses an answer with a part of it', () => {
+  const old = full();
+  expect(readProgress(old)).toMatchObject({ holding: 3, proposals: [], waiting: { entries: [] }, tasks: { ready: [], blocked: [] } });
+  const entry = { id: 'w1', date: '261224', refs: ['T004'], text: 'Which one?' };
+  const proposal = { kind: 'yammy', id: 'yammy:night', title: 'night' };
+  const blocked = { id: 'T004', title: null, tasks: ['T003'], entries: ['w1'], session: null, marked: false };
+  const ready = [{ id: 'T003', title: null }];
+  const answer = { ...old, holding: 5, inbox: { decided: 7, suggest: 2 }, proposals: [proposal, { kind: 'other', id: 'x' }],
+    waiting: { ...old.waiting, entries: [entry] }, tasks: { ...old.tasks, ready, blocked: [blocked] } };
+  expect(readProgress(answer)).toMatchObject({ holding: 5, inbox: { decided: 7, suggest: 2 }, proposals: [proposal],
+    waiting: { entries: [entry] }, tasks: { ready, blocked: [blocked] } });
+  for (const wrong of [undefined, null, 'x', {}, -1]) {
+    for (const key of ['holding', 'inbox', 'proposals']) expect(readProgress({ ...answer, [key]: wrong })).toBeUndefined();
+    expect(readProgress({ ...answer, waiting: { ...answer.waiting, entries: wrong } })).toBeUndefined();
+    for (const key of ['ready', 'blocked']) {
+      expect(readProgress({ ...answer, tasks: { ...answer.tasks, [key]: wrong } })).toBeUndefined();
+    }
+  }
+});
+
 it('trusts no field of an answer and keeps older report rows over a new first page', () => {
   expect(readProgress({ at: 'now' })).toBeUndefined();
   expect(readProgress({ waiting: { questions: [{ title: 'No id' }, null] }, running: {}, tasks: {}, landing: {
     count: 'two', running: 'other', holds: [{ reason: 'new-reason' }] } })).toEqual({
-    at: '', waiting: { questions: [], rights: [], parked: [] }, running: [], tasks: { working: [], done: [], left: [] },
+    at: '', holding: 0, waiting: { questions: [], rights: [], parked: [], entries: [] }, inbox: { decided: 0, suggest: 0 },
+    proposals: [], running: [], tasks: { working: [], done: [], left: [], ready: [], blocked: [] },
     landing: { count: 0, running: null, tag: null, holds: [{ reason: 'unknown', tag: null, detail: null }] },
   });
   const [c, b, a] = ['c', 'b', 'a'].map((name, index) => row(name, name, `2026-01-0${3 - index}T00:00:00.000Z`));

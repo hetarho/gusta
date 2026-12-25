@@ -69,6 +69,14 @@ test('progress and report pages expose named fields and only readable conversati
     landing: { count: 1, running: null, tag: null, holds: [{ reason: 'waiting', tag: null, detail: null }] },
   })
   assert.deepEqual(filterAnswer('roomProgress', progress, GRANT).waiting.count, 1)
+  const blocked = { id: 'T002', title: 'Next', tasks: ['T001'], entries: ['p'], session: null, marked: false }, proposal = { kind: 'sketch', id: 'sketch:a', title: 'A' }
+  const now = filterAnswer('roomProgress', { ...progress, holding: 9, proposals: [{ ...proposal, ...extra }], inbox: { decided: 1, suggest: 2, ...extra },
+    waiting: { ...progress.waiting, entries: [{ ...parked, id: 'w' }] },
+    tasks: { ...progress.tasks, ready: [{ id: 'T003', title: null, ...extra }], blocked: [{ ...blocked, ...extra }] } }, GRANT, new Set(['c']))
+  // The rows of conversations it cannot read are not counted.
+  assert.deepEqual([now.holding, now.waiting.count, now.proposals, now.inbox], [5, 3, [proposal], { decided: 1, suggest: 2 }])
+  assert.deepEqual(now.waiting.entries, [{ id: 'w', date: 'today', text: 'held', refs: ['A'] }])
+  assert.deepEqual([now.tasks.ready, now.tasks.blocked], [[{ id: 'T003', title: null }], [blocked]])
   assert.deepEqual(filterAnswer('roomReports', { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', ...extra }], next: 'cursor', ...extra }, GRANT),
     { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
 })

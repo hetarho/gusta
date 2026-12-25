@@ -5,6 +5,7 @@ import { readdir, realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
+import { inboxPage } from './hyper-inbox.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { openReport, REPORT, reportConversations } from './hyper-rooms.mjs'
 import { findWorkspace } from './hyper-workspaces.mjs'
@@ -163,6 +164,16 @@ export async function readProject(root) {
   return projectParts({ status, inbox, loops, workers, groups, scouts, titles, now: new Date().toISOString() })
 }
 
+// The proposals without a choice, as this clone last fetched them. It runs as the project user when there is one.
+export async function readProposals(root) {
+  const { choices } = await import('./choices.mjs')
+  return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true })).groups)
+}
+
+// Pure.
+export const openProposals = groups => groups.filter(({ selected, discarded }) => !selected.length && !discarded)
+  .map(({ kind, id, title }) => ({ kind, id, title }))
+
 const session = ({ kind, tag, task, question, tool, model, account, startedAt, seenAt }) => ({
   kind, tag: text(tag), task: text(task), question: text(question), tool: text(tool), model: text(model), account: text(account),
   startedAt: iso(startedAt), seenAt: iso(seenAt),
@@ -182,7 +193,7 @@ function runningSessions({ others, loops, workers, scouts, now }) {
   return [...own, ...registered, ...workers.map(session), ...scouts.map(scout => session({ ...scout, kind: 'scout', tag: null, seenAt: now }))]
 }
 
-function taskGroups({ status, sessions, titles }) {
+function taskGroups({ status, sessions, titles, entries }) {
   const rows = list(status.remaining), landed = new Set(list(status.held).filter(({ reason }) => reason === 'landed').map(({ id }) => id))
   const named = new Map(rows.map(({ id, title }) => [id, title]))
   const task = id => ({ id, title: text(named.get(id)) ?? text(titles[id]) })
@@ -190,7 +201,23 @@ function taskGroups({ status, sessions, titles }) {
   const working = new Set([...sessions.filter(({ kind }) => kind !== 'reviewer').map(entry => entry.task),
     ...rows.filter(({ st }) => st?.startsWith('doing@')).map(({ id }) => id)].filter(id => id && !done.has(id) && !landed.has(id)))
   const left = rows.map(({ id }) => id).filter(id => !done.has(id) && !working.has(id) && !landed.has(id))
-  return { count: working.size + done.size + left.length, working: [...working].map(task), done: [...done].map(task), left: left.map(task) }
+  const known = new Map(rows.map(row => [row.id, row]))
+  // A task that nothing here knows any more was archived, so it is landed.
+  const unlanded = id => done.has(id) || working.has(id) || known.has(id) && !landed.has(id)
+  const claims = new Map(list(status.held).filter(({ reason }) => reason === 'claimed').map(({ id, tag }) => [id, tag]))
+  const blocks = id => ({
+    tasks: (text(known.get(id).dep) ?? '').split(/[\s,]+/).filter(dep => dep && unlanded(dep)),
+    entries: entries.filter(({ refs }) => refs.includes(id)).map(entry => entry.id),
+    session: text(claims.get(id)),
+    marked: Boolean(known.get(id).st?.startsWith('blocked@')),
+  })
+  const ready = [], blocked = []
+  for (const id of left) {
+    const by = blocks(id)
+    if (by.tasks.length || by.entries.length || by.session || by.marked) blocked.push({ ...task(id), ...by })
+    else ready.push(task(id))
+  }
+  return { count: working.size + done.size + left.length, working: [...working].map(task), done: [...done].map(task), left: left.map(task), ready, blocked }
 }
 
 const CHECKING = ['preparing', 'checking']
@@ -236,10 +263,12 @@ function waitingFor({ participants, sessions, groups, unlanded, held, hold }) {
 
 // Pure: only the named fields leave the project's records, and a missing one is an empty part.
 export function projectParts({ status = {}, inbox, loops = [], workers = [], groups = [], scouts = [], titles = {}, now }) {
-  const parked = list(inbox).filter(({ kind }) => kind === 'parked').map(({ id, date, refs, text }) => ({ id, date, refs: list(refs), text }))
+  const ofKind = name => list(inbox).filter(({ kind }) => kind === name).map(({ id, date, refs, text }) => ({ id, date, refs: list(refs), text }))
+  const parked = ofKind('parked'), entries = ofKind('waiting')
+  const { decided, suggest } = inboxPage(list(inbox)).counts
   const sessions = runningSessions({ others: list(status.others), loops, workers, scouts, now })
-  const tasks = taskGroups({ status, sessions, titles })
-  return { parked, running: { count: sessions.length, sessions }, tasks, landing: landingState({ status, sessions, groups, count: tasks.done.length }) }
+  const tasks = taskGroups({ status, sessions, titles, entries: [...parked, ...entries] })
+  return { parked, entries, inbox: { decided, suggest }, running: { count: sessions.length, sessions }, tasks, landing: landingState({ status, sessions, groups, count: tasks.done.length }) }
 }
 
 export function create({ env, journal, services, clock = Date.now, deps = {} }) {
@@ -249,7 +278,8 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
 
   async function project(root) {
     const users = await access()
-    return users ? users.invoke('./hyper-progress.mjs', 'readProject', root) : (deps.readProject ?? readProject)(root)
+    return Promise.all(Object.entries({ readProject, readProposals }).map(([name, own]) =>
+      users ? users.invoke('./hyper-progress.mjs', name, root) : (deps[name] ?? own)(root)))
   }
 
   async function openQuestions(id, rights) {
@@ -271,8 +301,10 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
     const at = new Date(clock()).toISOString()
     const rights = (services.rights?.list(id).requests ?? []).filter(({ state }) => state === 'waiting')
       .map(({ id, conversation, kind, reason, at }) => ({ id, conversation, kind, reason, at }))
-    const [questions, { parked, ...parts }] = await Promise.all([services.conversations ? openQuestions(id, rights) : [], project(root)])
-    return { at, waiting: { count: questions.length + rights.length + parked.length, questions, rights, parked }, ...parts }
+    const [questions, [{ parked, entries, ...parts }, proposals]] = await Promise.all([services.conversations ? openQuestions(id, rights) : [], project(root)])
+    // An older client shows this count, and it has no rows for what was added later.
+    const count = questions.length + rights.length + parked.length
+    return { at, holding: count + entries.length + proposals.length, waiting: { count, questions, rights, parked, entries }, proposals, ...parts }
   }
 
   async function limited(entry) {

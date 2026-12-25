@@ -94,16 +94,22 @@ function roomProgress(value, readable = new Set()) {
     .map(row => pick(row, ['conversation', 'title', 'status', 'at', 'count', 'work']))
   const rights = waiting.rights.filter(row => readable.has(row.conversation))
     .map(row => pick(row, ['id', 'conversation', 'kind', 'reason', 'at']))
-  const parked = waiting.parked.map(row => ({ ...pick(row, ['id', 'date', 'text']), refs: row.refs.filter(ref => typeof ref === 'string') }))
+  const entry = row => ({ ...pick(row, ['id', 'date', 'text']), refs: row.refs.filter(ref => typeof ref === 'string') })
+  const parked = waiting.parked.map(entry), count = questions.length + rights.length + parked.length
   const task = row => pick(row, ['id', 'title'])
+  // An older production server, asked by a development one, answers without these.
+  const added = value.proposals !== undefined
+  const entries = added && waiting.entries.map(entry), proposals = added && value.proposals.map(row => pick(row, ['kind', 'id', 'title']))
   return {
     ...pick(value, ['at']),
-    waiting: { count: questions.length + rights.length + parked.length, questions, rights, parked },
+    ...(added && { holding: count + entries.length + proposals.length, proposals, inbox: pick(value.inbox, ['decided', 'suggest']) }),
+    waiting: { count, questions, rights, parked, ...(added && { entries }) },
     running: { ...pick(value.running, ['count']), sessions: value.running.sessions.map(row => ({
       ...pick(row, ['kind', 'tag', 'task', 'question', 'tool', 'model', 'startedAt', 'seenAt']),
       ...(typeof row.account === 'string' || row.account === null ? { account: row.account } : {}),
     })) },
-    tasks: { ...pick(value.tasks, ['count']), working: value.tasks.working.map(task), done: value.tasks.done.map(task), left: value.tasks.left.map(task) },
+    tasks: { ...pick(value.tasks, ['count']), working: value.tasks.working.map(task), done: value.tasks.done.map(task), left: value.tasks.left.map(task),
+      ...(added && { ready: value.tasks.ready.map(task), blocked: value.tasks.blocked.map(row => pick(row, ['id', 'title', 'tasks', 'entries', 'session', 'marked'])) }) },
     landing: { ...pick(value.landing, ['count', 'running', 'tag']), holds: value.landing.holds.map(row => pick(row, ['reason', 'tag', 'detail'])) },
   }
 }

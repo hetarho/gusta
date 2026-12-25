@@ -69,7 +69,7 @@ function serve(t) {
   const branch = { state: { landed: false } }
   const answers = {
     installedVersion: () => SERVER_VERSION, identityEnvironment: () => ({}), preferencePrompt: () => '',
-    readProject: () => projectParts({}), readReports: () => [],
+    readProject: () => projectParts({}), readProposals: () => [], readReports: () => [],
     syncInbox: () => null, readInbox: () => ({ counts: {}, entries: [], next: null }), confirmEntry: () => ({ already: false }),
     branchState: () => branch.state, removeTree: () => null,
     readProjectFiles: async () => ({ text: await readFile(settings, 'utf8'), state: null }),
@@ -142,7 +142,7 @@ test('progress, reports, the inbox and the settings page are read and changed', 
     await page.project(id), await page.saveProject(id, { key: 'yammy-level', value: 'ux' })]
   assert.equal(answers.at(-1).settings.find(({ key }) => key === 'yammy-level').value, 'ux')
   assert.match(readFileSync(settings, 'utf8'), /^- yammy-level: ux/m)
-  for (const name of ['readProject', 'readReports', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
+  for (const name of ['readProject', 'readProposals', 'readReports', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
   clean(answers)
 })
 
