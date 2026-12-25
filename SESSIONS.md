@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| glasslk | srv2304254 | autopilot | 2026-12-25T21:44Z | 2026-12-25T22:17Z | T449 | gusta-session-start-glasslk-8e2bfc37 | 0cea4c346049 | e90df757b85de2ffb0fceb06 |
+| glasslk | srv2304254 | autopilot | 2026-12-25T21:44Z | 2026-12-25T22:20Z | - | gusta-session-start-glasslk-8e2bfc37 | 03a5230ef869 | e90df757b85de2ffb0fceb06 |
 | live | srv2304254 | autopilot | 2026-12-25T22:19Z | 2026-12-25T22:19Z | - | gusta-session-start-live-b7fb8955 | 06c90290c239 | a41820ed606a6d44b5cd8511 |
 
 ## inbox
@@ -551,8 +551,10 @@ gusta-kind: sessions
 | T448 | glasslk | gusta-session-start-glasslk-8e2bfc37 | de5fc35ec829 | 2026-12-25T22:02Z |
 | T445 | glasslk | gusta-session-start-glasslk-8e2bfc37 | 1f33632c6496 | 2026-12-25T22:05Z |
 | T446 | glasslk | gusta-session-start-glasslk-8e2bfc37 | 5d512ad6c209 | 2026-12-25T22:09Z |
+| T449 | glasslk | gusta-session-start-glasslk-8e2bfc37 | 03a5230ef869 | 2026-12-25T22:20Z |
 
 ## log
+- 261225 T449 done
 - 261225 T423 review findings accepted as notes by the owner (261226): one P2 on the unconfirmed warning after a lost answer and a refused retry; no further fix round
 - 261225 T419 review findings accepted as notes by the owner (261226): two P2 on where the end line stands when a conversation is reopened; no further fix round
 - 261225 T446 done
@@ -572,4 +574,3 @@ gusta-kind: sessions
 - 261225 ab chat-plain-ui-2: keep b as sketch/chat-plain-ui — Smoked glass panes over the lit wall: three glass densities for levels, Chrome-like conversation ta…
 - 261225 T441 done
 - 261225 T415 done
-- 261225 T440 done
