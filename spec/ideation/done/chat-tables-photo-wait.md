@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION chat-tables-photo-wait
-> st:converted@261225 | stage:4 | The chat reads and behaves like Codex or Claude Code on a phone, and the app has the texture of the site's wallpapers
+> st:converted@261225 | stage:3 | The chat reads and behaves like Codex or Claude Code on a phone, and the app has the texture of the site's wallpapers
 
 ## vision
 The owner reads answers on a phone and measures the chat against Codex and Claude Code. A table was shown as its written text, a message with photos was refused while a turn worked, a device kept an older client after an upgrade, history seemed to load from the first message and stayed behind, a room had no visible button for a new conversation, and photographs took space at the top of the lobby and in an empty conversation. The owner also finds that the themes change colours only and wants the surfaces to have texture.
