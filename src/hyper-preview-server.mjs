@@ -3,7 +3,7 @@
 // It must never import the control server. Whatever it does not recognise is a 404.
 import { lookup } from 'node:dns/promises'
 import http from 'node:http'
-import { BlockList, isIP } from 'node:net'
+import { BlockList, connect as dial, isIP } from 'node:net'
 import path from 'node:path'
 import { pipeline } from 'node:stream'
 import { SkillPackageError } from './errors.mjs'
@@ -144,9 +144,10 @@ function refuseSocket(socket, status, text) {
  * @param {object} options
  * @param {object} options.settings its `hyper-preview-base` may be a getter; `rebind` follows a change
  * @param {{route: (label: string) => {id: string, port: number} | undefined, touch: (id: string) => void}} options.previews
- * @param {(asked: {label: string} | {host: string}) => Promise<{project: string, port?: number, stopped?: boolean, down?: boolean} | undefined>} [options.product]
+ * @param {(asked: {label: string} | {host: string}) => Promise<{project: string, port?: number, stopped?: boolean, holds?: (from: number) => Promise<boolean>} | undefined>} [options.product]
  *   the product with that label under the public base, or with that host name of the owner's. Without a port nothing
- *   is published, the owner stopped it (`stopped`) or its own process does not listen on its port (`down`).
+ *   is published or the owner stopped it (`stopped`). `holds` tells whether the connection to the port that has this
+ *   local port is the product's own.
  */
 export function createPreviewServer({ previews, product, settings, deps = {} }) {
   // `settings` is read at each use: the public base can change while the listener runs.
@@ -180,16 +181,34 @@ export function createPreviewServer({ previews, product, settings, deps = {} }) 
     const found = await product(label === null ? { host } : { label })
     if (!found) return undefined
     if (found.stopped) return { refusal: [503, PRODUCT_STOPPED] }
-    if (found.down) return { refusal: [502, PRODUCT_NO_ANSWER] }
     if (!found.port) return { refusal: [404, PRODUCT_UNPUBLISHED] }
-    return { id: `product:${found.project}`, port: found.port, ownHost: label === null, headers: productHeaders(req), noAnswer: PRODUCT_NO_ANSWER, touch() {} }
+    return { id: `product:${found.project}`, port: found.port, holds: async from => found.holds(from), ownHost: label === null, headers: productHeaders(req), noAnswer: PRODUCT_NO_ANSWER, touch() {} }
   }
 
   // Where a request goes: {id, port, headers, …}, or {refusal: [status, text]}. A product comes first.
   const find = async req => await findProduct(req).catch(() => undefined) ?? findPreview(req) ?? { refusal: [404, NO_PREVIEW] }
 
-  // One connection per request, so nothing a visitor sends can reach the next visitor's request.
-  const connect = (req, port, headers) => http.request({ host: LOOPBACK, port, method: req.method, path: req.url, headers, agent: false })
+  // An open connection to a product that is the product's own, or null. Checked on the connection itself and before a
+  // byte is sent: another program can take the port at any time, but not this connection.
+  async function dialProduct({ port, holds }) {
+    const socket = dial({ host: LOOPBACK, port })
+    const connected = await new Promise(resolve => socket.on('connect', () => resolve(true)).on('error', () => resolve(false)))
+    const held = connected && await holds(socket.localPort).catch(() => false)
+    if (held && !socket.destroyed) return socket
+    socket.destroy()
+    return null
+  }
+
+  // The request to a preview or a product that is not sent yet, or null when a product does not answer or the visitor
+  // left. One connection per request, so nothing a visitor sends can reach the next visitor's request.
+  async function connect(req, visitor, target, headers) {
+    const options = { host: LOOPBACK, port: target.port, method: req.method, path: req.url, headers }
+    if (!target.holds) return http.request({ ...options, agent: false })
+    const socket = await dialProduct(target)
+    if (socket && !visitor.destroyed) return http.request({ ...options, createConnection: () => socket })
+    socket?.destroy()
+    return null
+  }
 
   async function onRequest(req, res) {
     const target = await find(req)
@@ -198,7 +217,8 @@ export function createPreviewServer({ previews, product, settings, deps = {} }) 
     if (res.destroyed) return
     target.touch()
     track(target.id, res)
-    const upstream = connect(req, target.port, target.headers)
+    const upstream = await connect(req, res, target, target.headers)
+    if (!upstream) return refuse(res, 502, target.noAnswer)
     upstream.on('response', answer => {
       // A status such as 099 parses but cannot be sent on. Nor can every reason phrase, so it stays behind.
       try { res.writeHead(answer.statusCode, responseHeaders(answer, target)) }
@@ -222,7 +242,8 @@ export function createPreviewServer({ previews, product, settings, deps = {} }) 
     const headers = { ...target.headers, connection: 'Upgrade', upgrade: 'websocket' }
     delete headers['content-length']
     delete headers['transfer-encoding']
-    const upstream = connect(req, target.port, headers)
+    const upstream = await connect(req, socket, target, headers)
+    if (!upstream) return refuseSocket(socket, 502, target.noAnswer)
     let answered = false
     // The bytes are joined only after a 101. Before that they could carry requests past `find`.
     upstream.on('upgrade', (answer, peer, first) => {

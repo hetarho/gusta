@@ -15,6 +15,9 @@ const BUILD = { limitMs: 1_800_000, pollMs: 1_000 }
 const STOP_SEC = 10
 // How long the listing of a port may take. A visitor waits for it.
 const LISTED_MS = 5_000
+// Every TCP socket of this machine on a port, each with the control group it was opened in. No administrator rights.
+export const portListing = port => ['ss', '-H', '-tan', '--cgroup', `sport = :${port}`]
+const NO_LISTING = 'The server needs `ss` with its --cgroup option to tell whose the port of a product is. Install or update the system package iproute2 (iproute on Fedora). gusta hyper doctor checks it.'
 const NO_USERS = `This server has no ${HYPER_USERS.project} user, so it hosts nothing. Run gusta hyper.`
 
 // Ids as the store checks them (src/hyper-live-store.mjs). None has a dot, which separates the parts of a unit name.
@@ -91,7 +94,7 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
   const sleep = deps.sleep ?? pause
   const call = deps.run ?? run
   const folder = deps.folder ?? createLiveStore({ env }).folder
-  // Unit and port → the listing of that port that runs now.
+  // Port → {running, next}: the listing of it that runs now and the one that starts after that.
   const listings = new Map()
   let users
 
@@ -163,15 +166,27 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
     await (await access()).admin(['systemctl', 'reset-failed', unit])
   }
 
-  // Whether every socket that listens on the port was opened in the unit. The kernel keeps the control group a socket
-  // was opened in, and `ss` tells it without administrator rights. The whole path counts: the project user can have a
-  // unit of the same name in its own manager. A second listener can share the port and take some of its requests.
-  async function listens(unit, port) {
-    const listed = await call('ss', ['-H', '-ltn', '--cgroup', `sport = :${port}`], { timeout: LISTED_MS })
-    if (listed.code !== 0) throw new Error(said(['ss', '-ltn'], listed))
-    const group = `/system.slice/${unit}`
-    const groups = listed.stdout.split('\n').filter(line => line.trim()).map(line => /\scgroup:(\S+)/.exec(line)?.[1] ?? '')
-    return groups.length > 0 && groups.every(found => found === group || found.startsWith(`${group}/`))
+  // The sockets of a port now: {state, from, group}. `from` is the port at the other end of a connection.
+  async function list(port) {
+    const [command, ...args] = portListing(port), listed = await call(command, args, { timeout: LISTED_MS })
+    // The first line alone: an ss that does not know an option prints its whole usage after it.
+    if (listed.code !== 0) throw new Error(`${said([command, ...args], { ...listed, stderr: listed.stderr.trim().split('\n')[0] })}. ${NO_LISTING}`)
+    return listed.stdout.split('\n').filter(line => line.trim()).map(line => {
+      const [state, , , , peer] = line.trim().split(/\s+/)
+      return { state, from: Number(/:(\d+)$/.exec(peer)?.[1]), group: /\scgroup:(\S+)/.exec(line)?.[1] ?? '' }
+    })
+  }
+  // A listing that starts after this call, so that it knows a connection opened before it. Calls that come together
+  // share one, and one runs at a time for a port: visitors must not start a process each.
+  function sockets(port) {
+    const turn = listings.get(port) ?? {}
+    listings.set(port, turn)
+    turn.next ??= Promise.resolve(turn.running).catch(() => {}).then(() => {
+      turn.running = turn.next
+      turn.next = undefined
+      return list(port)
+    }).finally(() => { if (!turn.next) listings.delete(port) })
+    return turn.next
   }
 
   return {
@@ -246,12 +261,20 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
       return { ok: true, running: ['active', 'activating', 'deactivating', 'reloading'].includes(active) && sub !== 'exited', keepsEnding: sub === 'failed' && !unitParts(name).build, state: active, restarts }
     }),
 
-    // `held`: the unit listens on the port and nothing else does. Requests that come together share one listing, so
-    // that visitors start one process at a time.
-    holds: (name, port) => answered(async () => {
-      const key = `${productUnit(name)} ${port}`
-      if (!listings.has(key)) listings.set(key, listens(name, port).finally(() => listings.delete(key)))
-      return { ok: true, held: await listings.get(key) }
+    // `held`: the unit listens on the port and nothing else does. With `from`, the local port of a connection to it
+    // that is open already, that connection is the unit's too. It then stays so: when the unit ends, the connection
+    // is reset, and whatever takes the port gets nothing of it.
+    // The whole path of a control group counts: the project user can have a unit of the same name in its own manager.
+    holds: (name, port, from) => answered(async () => {
+      const group = `/system.slice/${productUnit(name)}`, found = await sockets(port)
+      const own = socket => socket.group === group || socket.group.startsWith(`${group}/`)
+      const listening = found.filter(({ state }) => state === 'LISTEN')
+      const connected = found.filter(socket => socket.state !== 'LISTEN' && socket.from === from)
+      // A listener that waits for the first data (TCP_DEFER_ACCEPT) leaves the connection in SYN-RECV, which has no
+      // group. It belongs to one of the listeners and ends with it.
+      const held = listening.length > 0 && listening.every(own)
+        && (from === undefined || (connected.length > 0 && connected.every(socket => socket.state === 'SYN-RECV' || own(socket))))
+      return { ok: true, held }
     }),
 
     stop: name => answered(async () => {

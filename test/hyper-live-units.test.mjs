@@ -308,7 +308,7 @@ test('running, stop and list answer from what the administrator replies', async 
 test('a unit holds a port while every socket that listens there was opened in it', async t => {
   let listing = '', code = 0
   const asked = []
-  const { calls, units } = machine(t, { run: async (command, args) => { asked.push([command, ...args]); return { code, stdout: listing, stderr: code ? 'ss: no such option\n' : '' } } })
+  const { calls, units } = machine(t, { run: async (command, args) => { asked.push([command, ...args]); return { code, stdout: listing, stderr: code ? `ss: no such option\nUsage: ss [ OPTIONS ]\n${'       --more\n'.repeat(99)}` : '' } } })
   const unit = unitName('app', 'v1'), own = `/system.slice/${unit}`
   const listed = (...groups) => groups.map(group => `LISTEN 0      511    127.0.0.1:4710 0.0.0.0:* ${group && `cgroup:${group}`}\n`).join('')
   for (const [held, ...groups] of [
@@ -321,7 +321,7 @@ test('a unit holds a port while every socket that listens there was opened in it
     listing = listed(...groups)
     assert.deepEqual(await units.holds(unit, 4710), { ok: true, held }, listing)
   }
-  assert.deepEqual(asked[0], ['ss', '-H', '-ltn', '--cgroup', 'sport = :4710'])
+  assert.deepEqual(asked[0], ['ss', '-H', '-tan', '--cgroup', 'sport = :4710'])
   // Requests that come together share a listing. A later one gets a new one.
   asked.length = 0
   listing = listed(own)
@@ -330,10 +330,53 @@ test('a unit holds a port while every socket that listens there was opened in it
   await units.holds(unit, 4710)
   assert.equal(asked.length, 2)
   code = 1
-  assert.deepEqual(await units.holds(unit, 4710), { ok: false, reason: 'ss failed: ss: no such option' })
+  const refused = await units.holds(unit, 4710)
+  assert.equal(refused.ok, false)
+  assert.match(refused.reason, /^ss failed: ss: no such option\. The server needs .*--cgroup.*iproute2.*gusta hyper doctor/)
   assert.equal((await units.holds('ssh.service', 22)).ok, false)
   // The administrator is not asked.
   assert.deepEqual(calls, [])
+})
+
+test('an open connection is the unit\'s when it was accepted in the unit, whoever has the port by then', async t => {
+  let listing = ''
+  const { units } = machine(t, { run: async () => ({ code: 0, stdout: listing, stderr: '' }) })
+  const unit = unitName('app', 'v1'), own = `cgroup:/system.slice/${unit}`, other = 'cgroup:/system.slice/gusta-room-0a.service'
+  const listener = group => `LISTEN 0      511    127.0.0.1:4710 0.0.0.0:* ${group}\n`
+  const connection = (from, group, state = 'ESTAB') => `${state}  0      0      127.0.0.1:4710 127.0.0.1:${from} ${group}\n`
+  for (const [held, ...lines] of [
+    [true, listener(own), connection(50001, own)], [true, listener(own), connection(50002, other), connection(50001, own)],
+    [true, `LISTEN 0 511 *:4710 *:* ${own}\n`, `ESTAB 0 0 [::ffff:127.0.0.1]:4710 [::ffff:127.0.0.1]:50001 ${own}\n`],
+    // Another program took the connection, and the unit has the port again. Or the other way round.
+    [false, listener(own), connection(50001, other)], [false, listener(other), connection(50001, own)],
+    // The connection is gone, another visitor's is there, or nobody listens any more.
+    [false, listener(own)], [false, listener(own), connection(50002, own)], [false, connection(50001, own)],
+    // A listener that waits for the first data.
+    [true, listener(own), connection(50001, '', 'SYN-RECV')], [false, listener(own), listener(other), connection(50001, '', 'SYN-RECV')],
+    [false, listener(own), connection(50001, '', 'TIME-WAIT')],
+  ]) {
+    listing = lines.join('')
+    assert.deepEqual(await units.holds(unit, 4710, 50001), { ok: true, held }, listing)
+  }
+})
+
+test('a listing that began before a connection was opened does not answer for it', async t => {
+  const running = [], own = `cgroup:/system.slice/${unitName('app', 'v1')}`
+  const { units } = machine(t, { run: () => new Promise(resolve => running.push(lines => resolve({ code: 0, stdout: [`LISTEN 0 1 127.0.0.1:4710 0.0.0.0:* ${own}`, ...lines].join('\n'), stderr: '' }))) })
+  const line = from => `ESTAB 0 0 127.0.0.1:4710 127.0.0.1:${from} ${own}`
+  const ask = from => units.holds(unitName('app', 'v1'), 4710, from), settle = () => new Promise(resolve => setImmediate(resolve))
+  const first = ask(50001)
+  await settle()
+  const later = [ask(50002), ask(50003)]
+  await settle()
+  assert.equal(running.length, 1)
+  running[0]([line(50001)])
+  assert.deepEqual(await first, { ok: true, held: true })
+  await settle()
+  // Those that waited share the next one.
+  assert.equal(running.length, 2)
+  running[1]([line(50002), line(50003)])
+  assert.deepEqual(await Promise.all(later), Array(2).fill({ ok: true, held: true }))
 })
 
 test('a failing administrator call returns a reason and throws nothing', async t => {

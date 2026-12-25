@@ -9,6 +9,7 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { CLIENT_DIST, loadModule } from './hyper-contract.mjs'
 import { networkStatus } from './hyper-network.mjs'
 import { containerStatus } from './hyper-containers.mjs'
+import { portListing } from './hyper-live-units.mjs'
 import { connectedSites } from './hyper-sites.mjs'
 import { HYPER_RUNTIME, HYPER_USERS } from './hyper-users.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
@@ -80,6 +81,12 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
     const enabled = linger.code === 0 && linger.stdout.trim() === 'yes'
     row('linger', enabled ? 'ready' : 'missing', enabled ? 'Lingering is enabled.' : 'Enable lingering with loginctl enable-linger for this user.', enabled ? 'lingering이 활성화되었습니다.' : '이 사용자에게 loginctl enable-linger를 실행하세요.')
   } else row('systemd', 'ready', 'User services are unsupported here; use gusta hyper serve.', '이 시스템은 사용자 서비스를 지원하지 않습니다. gusta hyper serve를 사용하세요.')
+  if (platform === 'linux') {
+    // An older ss refuses the option even when nothing uses the port.
+    const [command, ...args] = portListing(1), listed = (await call(command, args)).code === 0
+    row('port-owner', listed ? 'ready' : 'missing', listed ? 'The server can tell whose the port of a hosted product is.' : 'Install or update the system package iproute2 (iproute on Fedora), so that ss with its --cgroup option is on PATH. Until then no hosted product is published or answers.',
+      listed ? '호스팅한 제품의 포트가 누구 것인지 확인할 수 있습니다.' : '시스템 패키지 iproute2(Fedora에서는 iproute)를 설치하거나 업데이트해 --cgroup 옵션이 있는 ss가 PATH에 있게 하세요. 그 전에는 호스팅한 제품을 게시할 수 없고 제품 주소가 응답하지 않습니다.')
+  }
   const canAccess = deps.access ?? access
   const available = async (file, mode) => { try { await canAccess(file, mode); return true } catch { return false } }
   const client = await available(CLIENT_DIST, constants.R_OK)
@@ -196,8 +203,10 @@ async function gitRows({ call, platform, users, uid, row }) {
 }
 
 // The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions
-// lack an account. Without the Git host's client the server works too: that sign-in can be skipped.
-export const blockingRows = rows => agentRows(rows).filter(row => row.id !== 'git-client')
+// lack an account. Without the Git host's client the server works too: that sign-in can be skipped. So it does
+// without telling whose a port is, which only a hosted product needs.
+const NOT_BLOCKING = ['git-client', 'port-owner']
+export const blockingRows = rows => agentRows(rows).filter(row => !NOT_BLOCKING.includes(row.id))
 // The rows the first run has the agent install. The other two are the server's own to settle, and the start of the
 // server renews its copy, so neither stops it.
 const NOT_INSTALLED = ['account-profiles', 'project-runtime']

@@ -60,6 +60,8 @@ Do only the steps it shows as yours:
 
 `gusta hyper doctor` reports each requirement as `ready`, `missing` or `owner-only` without calling a model.
 
+Hosting a project's product also needs `ss` with its `--cgroup` option, from the system package `iproute2` (`iproute` on Fedora). The first run installs it when it is missing. On a server set up earlier, `gusta hyper doctor` reports `port-owner` as `missing`: the server works, but no product is published and a product's address answers 502. Install or update the package, for example with `sudo apt-get install -y iproute2`. The next request works without a restart.
+
 ## Pair your phone
 
 Put the phone on the same private network, open the HTTPS address shown with the code and enter the code. It works once, for 10 minutes. A paired device can show a code for another one in Settings. On the server, `gusta hyper pair` prints a new code, `gusta hyper devices` lists devices and `gusta hyper devices revoke <id>` removes one.
@@ -339,6 +341,8 @@ gusta hyper
 - 미리보기 도메인을 쓰려면 DNS 토큰을 만듭니다.
 
 `gusta hyper doctor`는 모델을 부르지 않고 항목마다 `ready`, `missing`, `owner-only`를 알려 줍니다.
+
+프로젝트의 제품을 호스팅하려면 `--cgroup` 옵션이 있는 `ss`도 필요합니다. 시스템 패키지 `iproute2`(Fedora에서는 `iproute`)에 들어 있고, 없으면 첫 실행이 설치합니다. 전에 설정한 서버에 없으면 `gusta hyper doctor`가 `port-owner`를 `missing`으로 알려 줍니다. 이때 서버는 작동하지만 제품을 게시할 수 없고 제품 주소는 502로 답합니다. `sudo apt-get install -y iproute2`처럼 패키지를 설치하거나 업데이트하세요. 다시 시작하지 않아도 다음 요청부터 작동합니다.
 
 ### 휴대폰 연결하기
 

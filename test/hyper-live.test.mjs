@@ -38,7 +38,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
       return answer
     },
     running: async name => ({ ok: true, running: world.up.has(name), keepsEnding: world.keepsEnding.has(name) }),
-    holds: async (name, port) => world.holds(name, port),
+    holds: async (...asked) => world.holds(...asked),
     stop: async name => { said('stop', name, store.read('app').published); world.up.delete(name); return { ok: true } },
     list: async (prefix = UNIT_PREFIX) => ({ ok: true, units: [...world.up].filter(name => name.startsWith(prefix)).sort() }),
   }
@@ -624,6 +624,7 @@ test('stop, start and a unit that keeps ending are told, the last one once', asy
 
 test('a product is found by its label and host names while it is published, and keeps its label', async t => {
   const { store, world, live, publish, context } = await machine(t)
+  const routed = async asked => { const { holds, ...found } = await live.route(asked) ?? {}; return found.project && found }
   const projects = [{ id: 'app', name: 'My App', root: ROOT }, { id: 'two', name: 'my-app', root: ROOT }]
   context.services.projects = { find: async id => projects.find(project => project.id === id), list: async () => projects }
   context.services.previews = { productAddress: label => world.noBase ? null : `https://${label}.preview.example.com` }
@@ -637,7 +638,7 @@ test('a product is found by its label and host names while it is published, and 
   const first = await publish()
   store.write('app', { ...store.read('app'), hosts: ['shop.example.org'] })
   const found = { project: 'app', stopped: false, port: 4700 }
-  assert.deepEqual([await live.route({ label }), await live.route({ host: 'shop.example.org' }), await live.route({ host: 'example.org' })], [found, found, undefined])
+  assert.deepEqual([await routed({ label }), await routed({ host: 'shop.example.org' }), await routed({ host: 'example.org' })], [found, found, undefined])
   assert.deepEqual((await live.state('app')).addresses, [`https://${label}.preview.example.com`])
   world.noBase = true
   assert.deepEqual((await live.state('app')).addresses, [])
@@ -649,7 +650,7 @@ test('a product is found by its label and host names while it is published, and 
   assert.deepEqual([(await live.route({ label })).project, (await live.route({ label: `${label}-2` })).project], ['app', 'two'])
   world.tips.remote = B
   await publish()
-  assert.deepEqual(await live.route({ label }), { ...found, port: 4702 })
+  assert.deepEqual(await routed({ label }), { ...found, port: 4702 })
   assert.deepEqual([4700, 4701, 4702].map(live.holdsPort), [false, true, true])
   await live.returnTo('app', first.version)
   assert.equal((await live.route({ label })).port, 4703)
@@ -662,29 +663,30 @@ test('a product is found by its label and host names while it is published, and 
   assert.equal((await live.route({ host: 'shop.example.org' })).project, 'app')
 })
 
-test('a product whose unit does not hold its port is not reached, whatever listens there', async t => {
+test('a connection to a product is told to be its own only while its unit holds it', async t => {
   const { store, world, live, publish } = await machine(t)
   const first = await publish(), unit = unitName('app', first.version), asked = { label: 'live--app' }
   store.write('app', { ...store.read('app'), hosts: ['shop.example.org'] })
-  const down = { project: 'app', stopped: false, down: true }
   const checks = []
-  world.holds = (name, port) => { checks.push([name, port]); return { ok: true, held: world.up.has(name) } }
-  assert.equal((await live.route(asked)).port, 4700)
+  world.holds = (...asked) => { checks.push(asked); return { ok: true, held: world.up.has(unit) } }
+  const routes = [await live.route(asked), await live.route({ host: 'shop.example.org' })]
+  // Finding the product checks nothing yet: only an open connection can be told to be the product's.
+  assert.deepEqual([routes.map(({ port }) => port), checks], [[4700, 4700], []])
+  assert.equal(await routes[0].holds(50001), true)
   // The unit was given up after too many starts, and another program answers on the port it left.
   world.up.delete(unit)
   world.keepsEnding.add(unit)
-  assert.equal(await world.answers(4700), true)
-  assert.deepEqual([await live.route(asked), await live.route({ host: 'shop.example.org' })], [down, down])
-  assert.deepEqual(checks, Array(3).fill([unit, 4700]))
+  for (const route of routes) assert.equal(await route.holds(50002), false)
+  assert.deepEqual(checks, [[unit, 4700, 50001], [unit, 4700, 50002], [unit, 4700, 50002]])
   // It is reached again once its own unit is back.
   world.up.add(unit)
-  assert.equal((await live.route(asked)).port, 4700)
-  // A port that cannot be checked is not reached either, which is told once.
+  assert.equal(await routes[0].holds(50003), true)
+  // A connection that cannot be checked is not used either, which is told once.
   const told = [], hear = warning => told.push(warning.message)
   process.on('warning', hear)
   t.after(() => process.off('warning', hear))
   world.holds = () => ({ ok: false, reason: 'spawn ss ENOENT' })
-  assert.deepEqual([await live.route(asked), await live.route(asked)], [down, down])
+  for (const route of routes) assert.equal(await route.holds(50004), false)
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(told.filter(text => text.includes('spawn ss ENOENT')).length, 1)
 })

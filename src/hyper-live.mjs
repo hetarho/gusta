@@ -358,9 +358,9 @@ export async function create({ env, services, clock, journal, deps: injected }) 
 
   /**
    * For the preview listener: the product with that label under the preview base or that host name of the owner's.
-   * `port` is there only while a version is published, the owner has not stopped it and its unit alone listens there.
-   * `down` tells that the last of these is not so or not known: whatever takes the port of a product that ended must
-   * not be reached.
+   * `port` is there only while a version is published and the owner has not stopped it. Whatever takes the port of a
+   * product that ended must not be reached: a request may be sent only over a connection to it for which
+   * `holds(<the connection's local port>)` answered true. It answers false as well when that cannot be told.
    * @param {{ label?: string, host?: string }} asked
    */
   async function route({ label, host }) {
@@ -368,10 +368,13 @@ export async function create({ env, services, clock, journal, deps: injected }) 
     const answer = async (project, record) => {
       const version = record.stopped ? null : publishedOf(record)
       if (!version) return { project, stopped: record.stopped }
-      const { held, reason } = await units.holds(unitName(project, version.id), version.port)
-      // Once for each reason: the requests of visitors must not fill the log.
-      if (reason && reason !== unchecked) warn('The port of a product was not checked, so no visitor reaches it', unchecked = reason)
-      return { project, stopped: false, ...(held ? { port: version.port } : { down: true }) }
+      const holds = async from => {
+        const { held, reason } = await units.holds(unitName(project, version.id), version.port, from)
+        // Once for each reason: the requests of visitors must not fill the log.
+        if (reason && reason !== unchecked) warn('The port of a product was not checked, so no visitor reaches it', unchecked = reason)
+        return held === true
+      }
+      return { project, stopped: false, port: version.port, holds }
     }
     const found = records().find(({ record }) => label ? record.label === label : record.hosts.includes(host))
     if (found) return answer(found.project, found.record)

@@ -244,7 +244,7 @@ async function withProduct(t, found, respond = (req, res) => res.end('product'),
   const server = createPreviewServer({
     settings: { ...SETTINGS, 'hyper-preview-base': base },
     previews: { route: label => { previewed.push(label) }, touch() {} },
-    product: async query => { asked.push(query); return found(query, port) },
+    product: async query => { asked.push(query); const one = found(query, port); return one?.port ? { holds: async () => true, ...one } : one },
   })
   const listen = await server.listen()
   t.after(async () => { await server.close(); upstream.closeAllConnections(); upstream.close() })
@@ -298,9 +298,9 @@ test('a cookie of a product loses its Domain under the preview base alone', asyn
 })
 
 test('a stopped product, one with nothing published and one that does not answer say so', async t => {
-  const answers = { stopped: { project: 'aaa', stopped: true }, empty: { project: 'aaa' }, down: { project: 'aaa', stopped: false, down: true }, silent: { project: 'aaa', port: 1 } }
+  const answers = { stopped: { project: 'aaa', stopped: true }, empty: { project: 'aaa' }, silent: { project: 'aaa', port: 1 } }
   const { listen, seen } = await withProduct(t, ({ label, host }) => answers[(label ?? host).replace('live--', '').split('.')[0]])
-  for (const [name, status, text] of [['stopped', 503, /is stopped/], ['empty', 404, /Nothing is published/], ['down', 502, /product does not answer/], ['silent', 502, /product does not answer/]]) {
+  for (const [name, status, text] of [['stopped', 503, /is stopped/], ['empty', 404, /Nothing is published/], ['silent', 502, /product does not answer/]]) {
     for (const host of [`live--${name}.preview.example.com`, `${name}.example.org`]) {
       const answer = await get(listen, '/api/', { host })
       assert.equal(answer.status, status, host)
@@ -310,6 +310,45 @@ test('a stopped product, one with nothing published and one that does not answer
     }
   }
   assert.deepEqual(seen, [])
+})
+
+test('a product gets a request only over a connection that is its own, whoever takes its port', async t => {
+  // Another program has the port from the moment the product was found.
+  const got = [], sockets = [], ports = [], foreign = net.createServer(socket => { sockets.push(socket); ports.push(socket.remotePort); socket.on('error', () => {}).on('data', chunk => got.push(String(chunk))); socket.write('HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nsecret') })
+  await new Promise(resolve => foreign.listen(0, '127.0.0.1', resolve))
+  t.after(() => { for (const socket of sockets) socket.destroy(); foreign.close() })
+  const checked = []
+  const answers = { taken: async from => { checked.push(from); return false }, unknown: async () => { throw new Error('ss failed') }, unchecked: undefined }
+  const { listen } = await withProduct(t, ({ label }) => ({ project: 'aaa', port: foreign.address().port, holds: answers[label.replace('live--', '')] }))
+  for (const name of Object.keys(answers)) {
+    const host = `live--${name}.preview.example.com`
+    const answer = await get(listen, '/', { method: 'POST', body: 'private', host })
+    assert.deepEqual([answer.status, answer.text], [502, 'The product does not answer.\n'], name)
+    assert.match(await raw(listen, handshake('/').replace('feat--shop.preview.example.com', host)).closed, /^HTTP\/1\.1 502 [^]*does not answer/)
+  }
+  assert.deepEqual(got, [])
+  // What was checked are the connections themselves.
+  assert.deepEqual(checked, ports.slice(0, 2))
+})
+
+test('a product that ends after its connection was checked loses the request, and what takes its port gets nothing', async t => {
+  const got = []
+  let product, accepted
+  const start = (port, onSocket) => new Promise(resolve => { const server = net.createServer(onSocket).listen(port, '127.0.0.1', () => resolve(server)) })
+  product = await start(0, socket => { accepted = socket.on('error', () => {}) })
+  const { port } = product.address()
+  let next
+  const { listen } = await withProduct(t, () => ({ project: 'aaa', port, holds: async () => {
+    // Between the check and the request the product ends and another program listens on its port.
+    while (!accepted) await new Promise(resolve => setImmediate(resolve))
+    accepted.resetAndDestroy()
+    await new Promise(resolve => product.close(resolve))
+    next = await start(port, socket => { got.push('connected'); socket.on('error', () => {}).on('data', chunk => got.push(String(chunk))) })
+    return true
+  } }))
+  t.after(() => next.close())
+  assert.equal((await get(listen, '/', { method: 'POST', body: 'private', host: PRODUCT_HOSTS[0] })).status, 502)
+  assert.deepEqual(got, [])
 })
 
 test('other hosts, a failed lookup and a server without a public base reach no product', async t => {
