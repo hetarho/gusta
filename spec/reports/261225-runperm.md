@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-runperm
-> mode:autopilot | host:srv2304254 | from:2026-12-25T11:16:52.338Z | to:2026-12-25T11:51:58.544Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T11:16:52.338Z | to:- | push:-
 
 ## done
 - planning T397 T398: completed · claude[default]/opus@high (0f8bcb6a514c)
