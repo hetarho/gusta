@@ -139,7 +139,7 @@ import { fileURLToPath } from 'node:url'
  * @typedef {{text: string, photos: {mediaType: string, data: string}[]}} WaitingMessage
  *   `GET …/conversations/:conversation/waiting/:waiting`: a message that waits in the open engine, as its writer sent it, by the
  *   `id` of its `waiting` frame. `data` is base64. 404 when it does not wait there. No journal holds the photos, and
- *   a file only from a stop of the server until the message is delivered or withdrawn (src/hyper-waiting.mjs).
+ *   a file only from a move or a stop of the server until the message is delivered or withdrawn (src/hyper-waiting.mjs).
  *
  * `POST …/conversations/:conversation` takes `{open: boolean}` and answers the ConversationRecord.
  * `POST …/conversation` begins a new conversation, or goes to the open empty one, and answers its ConversationRecord.

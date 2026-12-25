@@ -19,7 +19,7 @@ import { createHyperServer } from '../src/hyper-server.mjs'
 import { projectAccess } from '../src/hyper-users.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
-import { waitingFile } from '../src/hyper-waiting.mjs'
+import { leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import { refusedGit } from './helpers/project-user.mjs'
 import { filterEvent } from '../src/hyper-external-allow.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
@@ -1681,6 +1681,91 @@ test('while no turn may start a room keeps a message without an engine, and an o
   await again.deliverKept()
   for (let n = 0; turns.length < 4; n++) { assert.ok(n < 100); await settled() }
   assert.deepEqual(turns[3], { conversation: c, texts: ['over it'], photos: [] })
+})
+
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('a photo')])
+const photo = { type: 'attach', mediaType: 'image/png', data: PNG.toString('base64') }
+
+test('a message with photos that meets the start of a move while its engine opens waits with them, whether the restart comes or not', async t => {
+  for (const restarts of [true, false]) {
+    const { turns, engine } = keepingEngine(), gate = { shut: true }
+    const { id, context, rooms, restart, frames } = setup(t, { engine: async options => {
+      if (gate.shut) await new Promise(resolve => { gate.open = resolve })
+      return engine(options)
+    } })
+    let paused = false, begin
+    const begins = new Promise(resolve => { begin = resolve })
+    context.services.owner = { paused: () => paused, pausing: () => begins }
+    // The engine opens for the first photo, and the owner moves now.
+    const first = rooms.receive(id, { ...photo, index: 0 })
+    for (let n = 0; !gate.open; n++) { assert.ok(n < 100); await settled() }
+    paused = true
+    begin()
+    await first
+    await rooms.receive(id, { ...photo, index: 1 })
+    await rooms.receive(id, { type: 'send', text: 'look', images: 2 })
+    const [shown] = waits(frames())
+    assert.deepEqual([shown.text, shown.images, turns.length], ['look\n[Image 1] [Image 2]', 2, 0])
+    assert.equal((await rooms.waiting(id, undefined, shown.id)).photos[1].data, photo.data)
+    let server = rooms
+    gate.shut = false
+    if (restarts) {
+      const stopped = rooms.dispose()
+      gate.open()
+      await stopped
+      server = await restart()
+    } else gate.open()
+    await settled()
+    assert.equal(turns.length, 0, 'nothing starts before the move is over')
+    paused = false
+    await server.deliverKept()
+    for (let n = 0; !turns.length; n++) { assert.ok(n < 100); await settled() }
+    await settled()
+    assert.deepEqual(turns.map(({ texts, photos }) => [texts, photos]), [[['look'], [PNG.toString(), PNG.toString()]]])
+    assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
+    await server.dispose()
+  }
+})
+
+test('photos kept without an engine go to the one that opens for the rest of their message', async t => {
+  const given = []
+  const { id, context, rooms } = setup(t, { engine: async ({ emit, conversation }) => {
+    emit({ type: 'ready', conversation })
+    return { waits() {}, park: () => [], dispose() {}, carry: async ({ entries, images }) => { given.push([entries.length, images.length]) },
+      async receive(frame) {
+        given.push(frame.type)
+        if (frame.type === 'send') emit({ type: 'start', text: frame.text })
+      } }
+  } })
+  let paused = true
+  context.services.owner = { paused: () => paused, pausing: async () => {} }
+  await rooms.receive(id, { ...photo, index: 0 })
+  assert.deepEqual(given, [])
+  paused = false
+  await rooms.receive(id, { ...photo, index: 1 })
+  await rooms.receive(id, { type: 'send', text: 'look', images: 2 })
+  assert.deepEqual(given, [[0, 1], 'attach', 'send'])
+})
+
+test('what an earlier version showed as cut comes back with its photos for the owner to take back, and no turn takes it', async t => {
+  const { turns, engine } = keepingEngine()
+  const { id, context, rooms, restart, last, frames } = setup(t, { engine })
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.receive(id, { type: 'send', text: 'look', photos: ['a photo'] })
+  await rooms.dispose()
+  leaveAsCut({ env: context.env })
+  const before = frames().length, again = await restart()
+  const [shown] = waits(frames().slice(before))
+  assert.equal(shown.text, 'look\n[Image 1]')
+  assert.match(frames().findLast(({ type }) => type === 'notice').text, /not sent by themselves/)
+  await again.deliverKept()
+  await again.receive(id, { type: 'send', text: 'new' })
+  await settled()
+  assert.deepEqual(turns.map(({ texts }) => texts), [['one'], ['new']])
+  assert.equal(Buffer.from((await again.waiting(id, last(), shown.id)).photos[0].data, 'base64').toString(), 'a photo')
+  await again.receive(id, { type: 'withdraw', id: shown.id })
+  assert.deepEqual(frames().at(-1), { type: 'waiting', id: shown.id, withdrawn: true })
+  assert.equal(existsSync(waitingFile(context.env, 'rooms')), false)
 })
 
 test('a new message goes out behind what waited over the restart, and removing the project drops that', async t => {

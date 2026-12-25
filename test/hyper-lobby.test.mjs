@@ -16,7 +16,7 @@ import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 import { setUiLanguage } from '../src/ui-language.mjs'
 import { waitingFrame } from '../src/editor-chat.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
-import { waitingFile } from '../src/hyper-waiting.mjs'
+import { leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { create as createLobby, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
@@ -348,6 +348,54 @@ test('before a restart the lobby starts no turn, opens no engine and keeps what 
   owner.on = false
   assert.equal(opened[0].paused(), false)
   await stop(next.service, next.conversations)
+})
+
+test('the lobby keeps a message with photos that meets the start of a move while its engine opens, and hands it to that engine', async t => {
+  const { opened, editorChat: open } = fakeEngine(), carried = []
+  let finish, begin
+  const begins = new Promise(resolve => { begin = resolve }), owner = { on: false, paused: () => owner.on, pausing: () => begins }
+  const { frames, start } = await lobby(t, { editorChat: async options => {
+    await new Promise(resolve => { finish = resolve })
+    return { ...await open(options), carry: async ({ entries = [], images = [] } = {}) => { carried.push([entries.map(({ text, images }) => [text, images.length]), images.length]) } }
+  } })
+  const { service, post, waiting, conversations } = start(process.env, { owner })
+  const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('a photo')])
+  const photo = { type: 'attach', mediaType: 'image/png', data: bytes.toString('base64') }
+  const first = post({ ...photo, index: 0 })
+  for (let n = 0; !finish; n++) { assert.ok(n < 200); await delay(5) }
+  owner.on = true
+  begin()
+  await first
+  await post({ type: 'send', text: 'look', images: 1 })
+  const { data: { id, images } } = frames.findLast(({ data }) => data.type === 'waiting')
+  assert.deepEqual([images, opened.length, service.answering()], [1, 0, []])
+  assert.deepEqual((await waiting(conversations.last('lobby'), id)).photos, [{ mediaType: 'image/png', data: photo.data }])
+  // The photo of a message that is still to come goes along.
+  await post({ ...photo, index: 0 })
+  finish()
+  for (let n = 0; !carried.length; n++) { assert.ok(n < 200); await delay(5) }
+  assert.deepEqual(carried, [[[['look', 1]], 1]])
+})
+
+test('the lobby shows what an earlier version left as cut, gives it to no engine and lets the owner take it back beside one', async t => {
+  const { opened, editorChat: open } = fakeEngine(), carried = [], owner = { on: true, paused: () => owner.on }
+  const { frames, start } = await lobby(t, { editorChat: async options => ({ ...await open(options), carry: async given => { carried.push(given) } }) })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: 'one' })
+  const conversation = first.conversations.last('lobby')
+  await stop(first.service, first.conversations)
+  leaveAsCut({ env: process.env })
+  owner.on = false
+  const next = start(process.env, { owner }), { id } = frames.findLast(({ data }) => data.type === 'waiting').data
+  assert.match(frames.findLast(({ data }) => data.type === 'notice').data.text, /not sent by themselves/)
+  await next.service.deliverKept()
+  assert.equal(opened.length, 0)
+  await next.post({ type: 'models', conversation })
+  assert.deepEqual([opened.length, carried], [1, []])
+  assert.equal((await next.waiting(conversation, id)).text, 'one')
+  await next.post({ type: 'withdraw', id, conversation })
+  assert.deepEqual(frames.at(-1).data, { type: 'waiting', id, withdrawn: true })
+  await assert.rejects(readFile(waitingFile(process.env, 'lobby')), { code: 'ENOENT' })
 })
 
 test('a turn that starts with waiting messages is the owner\'s own', async t => {

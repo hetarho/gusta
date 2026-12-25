@@ -1,6 +1,7 @@
 // Fixed owner commands: only the owner's snapshot moves, never memory or project work.
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import nodeFs from 'node:fs'
 import * as fs from 'node:fs/promises'
 import { homedir, uptime } from 'node:os'
 import path from 'node:path'
@@ -10,8 +11,10 @@ import { callLocal } from './hyper-cli.mjs'
 import { CONTRACT, hyperStateDir, serverFile } from './hyper-contract.mjs'
 import { devAddress, startDev, stopDev } from './hyper-dev.mjs'
 import { checkProjectRuntime } from './hyper-doctor.mjs'
+import { createJournal } from './hyper-journal.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { stableCommand, writeHyperUnit } from './hyper-service.mjs'
+import { openTurns } from './hyper-turns.mjs'
 import { discardUpgradeCandidate, previousVersionFile, readUpgradeCandidate, readUpgradeRun, recordReporter, reportMove, teller, upgradeBackupFile, upgradeCandidateFile, UpgradeRefusal, writeRecord } from './hyper-upgrade.mjs'
 import { handToServiceUser, HYPER_RUNTIME, projectAccess, run, servicePath } from './hyper-users.mjs'
 import { leaveAsCut } from './hyper-waiting.mjs'
@@ -41,11 +44,23 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // Whether prod says that a conversation of the lobby or of a room answers a message. `move`: what prod tells the clients
 // of the move that asks. With it, "no" also means that prod starts no turn any more. A prod that does not run has no
-// open answer. null: it runs and did not say.
+// open answer. An earlier version does not know the question or counts the lobby alone: its journal tells, but it goes on
+// starting turns. null: prod runs and nothing says.
 async function answersOpen({ call, env, files, alive, move }) {
   const signal = AbortSignal.timeout(PROMOTE.askMs)
-  try { return (await call(CONTRACT.localRoutes.owner, { answering: true, ...(move && { move }) }, { env, signal }))?.answering === true }
+  let said
+  try { said = await call(CONTRACT.localRoutes.owner, { answering: true, ...(move && { move }) }, { env, signal }) }
   catch { return await prodRuns({ env, files, alive }) ? null : false }
+  if (said?.answering === true) return true
+  return said?.answering === false && said.rooms === true ? false : turnsInJournal(env)
+}
+
+// Whether the journal of the running server has a turn without an end. null: it cannot be read now. The server writes
+// it meanwhile, so nothing here may cut its last line.
+function turnsInJournal(env) {
+  const fs = { ...nodeFs, mkdirSync() {}, truncateSync() {} }
+  try { return openTurns(createJournal({ dir: path.join(hyperStateDir(env), 'events'), fs }), () => true).length > 0 }
+  catch (error) { return error.code === 'ENOENT' && error.syscall === 'scandir' ? false : null }
 }
 
 // By the record of the server, which a killed one leaves behind.

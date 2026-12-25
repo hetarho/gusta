@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -8,7 +8,7 @@ import { createJournal } from '../src/hyper-journal.mjs'
 import { create as createOwnerView, routes as ownerRoutes } from '../src/hyper-owner-view.mjs'
 import { checkPromotion, deliversWaiting, keepVersion, ownerCLI, PROMOTE, runVersionWatcher, transactionFile } from '../src/hyper-promote.mjs'
 import { endCutTurns } from '../src/hyper-turns.mjs'
-import { keptMessages, waitingFile } from '../src/hyper-waiting.mjs'
+import { keptMessages, leaveAsCut, waitingFile } from '../src/hyper-waiting.mjs'
 import { readUpgradeCandidate, upgradeCandidateFile, upgradeRunFile, versionRoot } from '../src/hyper-upgrade.mjs'
 
 async function fixture(t) {
@@ -429,18 +429,20 @@ test('from the go for a move on no turn starts, and a move that stops without a 
   open.rooms = ['r1']
   const asking = { from: '1.0.0', to: '2.0.0', undo: false }, first = service.answering(asking)
   open.rooms = []
-  assert.deepEqual(await first, { answering: true })
+  assert.deepEqual(await first, { answering: true, rooms: true })
   assert.equal(service.paused(), false)
   open.lobby = []
   context.services.conversations.list = list
-  assert.deepEqual(await service.answering(), { answering: false })
+  assert.deepEqual(await service.answering(), { answering: false, rooms: true })
   assert.equal(service.paused(), false, 'a command that only asks holds nothing')
-  assert.deepEqual(await service.answering(asking), { answering: false })
-  assert.equal(service.paused(), true)
+  let told = false
+  service.pausing().then(() => { told = true })
+  assert.deepEqual(await service.answering(asking), { answering: false, rooms: true })
+  assert.deepEqual([service.paused(), told], [true, true])
   open.lobby = ['l2']
-  assert.deepEqual(await service.answering(asking), { answering: false }, 'a go is not taken back')
+  assert.deepEqual(await service.answering(asking), { answering: false, rooms: true }, 'a go is not taken back')
   stopped()
-  for (let n = 0; delivered.length < 2; n++) { assert.ok(n < 200); await new Promise(resolve => setImmediate(resolve)) }
+  for (let n = 0; delivered.length < 2; n++) { assert.ok(n < 400); await new Promise(resolve => setTimeout(resolve, 5)) }
   assert.deepEqual([service.paused(), moves().at(-1)], [false, { state: 'idle' }])
 })
 
@@ -460,7 +462,9 @@ test('a version that knows no waiting messages shows them as cut by the stop, in
   const journal = createJournal({ dir }), entry = (id, text, photo) => ({ id, text, images: photo ? [{ mediaType: 'image/png', bytes: Buffer.from('photo') }] : [] })
   journal.append('room:p1', 'frame', { type: 'start', text: 'one', speaker: 'claude' }, 'r1')
   journal.append('room:p1', 'frame', { type: 'progress', text: 'Half' }, 'r1')
-  const steps = []
+  const steps = [], call = f.deps.callLocal
+  // The owner let the move cut that turn.
+  f.deps.callLocal = async (route, body, options) => body?.answering ? { answering: false, rooms: true } : call(route, body, options)
   f.deps.deliversWaiting = async executable => { steps.push(executable); return false }
   f.deps.callSystem = async (_command, args) => {
     const verb = args.find(arg => ['stop', 'start', 'restart'].includes(arg)), waits = await access(waitingFile(f.env, 'rooms')).then(() => true, () => false)
@@ -473,8 +477,19 @@ test('a version that knows no waiting messages shows them as cut by the stop, in
     return { code: 0, stdout: '', stderr: '' }
   }
   assert.equal((await ownerCLI('owner', ['undo'], f.deps)).state, 'kept')
-  assert.deepEqual(steps, [null, ['stop', false], ['start', false]])
-  await assert.rejects(access(waitingFile(f.env, 'lobby')), { code: 'ENOENT' })
+  assert.deepEqual(steps, [null, ['stop', false], ['start', true]])
+  // The version cannot deliver them, so they stay whole for the next one that can: for the owner, and for no turn.
+  const rooms = keptMessages({ env: f.env, name: 'rooms' }), lobby = keptMessages({ env: f.env, name: 'lobby' })
+  assert.deepEqual([rooms.due('p1/r1'), rooms.due('p1/r2'), lobby.due('l1')], [[], [], []])
+  assert.deepEqual(rooms.find('p1/r1', 'a').images, [{ mediaType: 'image/png', bytes: Buffer.from('photo') }])
+  assert.deepEqual(rooms.frames('p1/r1').map(({ type, id }) => [type, id]), [['waiting', 'a'], ['waiting', 'b'], ['notice', undefined]])
+  // A second move back shows them no second time.
+  const size = createJournal({ dir }).since(0).length
+  leaveAsCut({ env: f.env })
+  assert.equal(createJournal({ dir }).since(0).length, size)
+  for (const id of ['a', 'b']) rooms.gone('p1/r1', id)
+  rooms.gone('p1/r2', 'c')
+  await assert.rejects(access(waitingFile(f.env, 'rooms')), { code: 'ENOENT' })
   // What every version does with the turns that a stop cut.
   const after = createJournal({ dir }), saved = []
   const cut = endCutTurns(after, () => true, { env: f.env, conversationOf: () => null, foldersOf: async turn => { saved.push([turn.stream, turn.conversation, turn.request]); return null } })
@@ -510,7 +525,33 @@ test('what waited over the restart is held until the move is over, and not for g
   assert.equal(clock, 5 * PROMOTE.pollMs + 2 * PROMOTE.startCheckMs)
 })
 
-test('a prod that does not run, an older one and one where only a run works hold nothing back', async t => {
+test('an earlier prod that does not know the question or counts the lobby alone holds the move while its journal has an open turn', async t => {
+  for (const said of [{ ok: true }, { answering: false }, undefined]) {
+    const f = await versionFixture(t), call = f.deps.callLocal, dir = path.join(hyperStateDir(f.env), 'events')
+    const journal = createJournal({ dir }), tell = frame => journal.append('room:p1', 'frame', frame, 'r1')
+    tell({ type: 'start', text: 'one', speaker: 'claude' })
+    f.deps.callLocal = async (route, body, options) => body?.answering ? said : call(route, body, options)
+    f.deps.alive = () => true
+    const turn = lobbyTurnless(f)
+    assert.equal((await ownerCLI('owner', ['keep'], f.deps)).state, 'held')
+    // The server is in the middle of a line. The look at it must not cut that.
+    const file = path.join(dir, (await readdir(dir))[0]), whole = await readFile(file, 'utf8')
+    await writeFile(file, `${whole}{"id":2,`)
+    let polls = 0
+    const result = await turn.watch({ sleep: async ms => {
+      assert.equal(f.restarts.length, 0)
+      assert.equal(await readFile(file, 'utf8'), `${whole}{"id":2,`)
+      if (++polls === 3) {
+        await writeFile(file, whole)
+        tell({ type: 'answer', text: 'done' })
+      }
+      await f.deps.sleep(ms)
+    } })
+    assert.deepEqual([result.state, polls, f.restarts.length], ['kept', 3, 1])
+  }
+})
+
+test('a prod that does not run, an older one without an open turn and one where only a run works hold nothing back', async t => {
   const working = { rooms: { answering: () => [], list: () => [{ state: 'locked' }] }, lobby: { answering: () => [] } }
   const { context, service, moves } = await prod(t, await versionFixture(t), { lobby: [], rooms: [] })
   Object.assign(context.services, working)
@@ -526,12 +567,12 @@ test('a prod that does not run, an older one and one where only a run works hold
   }
   context.services.lobby = { answering: () => ['l1'] }
   const told = moves().length
-  assert.deepEqual(await route.handler({ body: { answering: true } }), { answering: true })
+  assert.deepEqual(await route.handler({ body: { answering: true } }), { answering: true, rooms: true })
   assert.equal(moves().length, told, 'a command that only asks tells nobody')
   // A server without a lobby and without rooms.
   delete context.services.lobby
   delete context.services.rooms
-  assert.deepEqual(await route.handler({ body: { answering: true } }), { answering: false })
+  assert.deepEqual(await route.handler({ body: { answering: true } }), { answering: false, rooms: true })
 })
 
 test('a watcher that ended while it waited goes on with the same wait and restarts prod once', async t => {

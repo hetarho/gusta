@@ -79,7 +79,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   const arriving = new Set()
   // What waited when the server stopped, by conversation, until its engine has delivered it.
   const kept = keptMessages({ env, name: STREAM })
-  const showKept = id => { for (const entry of kept.of(id)) journal.append(STREAM, 'frame', waitingFrame(entry), id) }
+  const showKept = id => { for (const frame of kept.frames(id)) journal.append(STREAM, 'frame', frame, id) }
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
@@ -286,8 +286,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       conversation: talk.id, keepId: true, whole: true, lobby: true, paused, limitsDirectory: lobbyDirectory(cleaned), access: 'bypass', accepts: ['choices', 'passed', 'model'] })
     if (disposed) opened.dispose()
     talk.engine = opened
-    const entries = kept.of(talk.id)
-    if (entries.length && !disposed) work(talk, opened.carry({ entries }))
+    const entries = kept.due(talk.id), images = kept.release(talk.id)
+    if ((entries.length || images.length) && !disposed) work(talk, opened.carry({ entries, images }))
     return opened
   }
   // A failed opening is tried again with the next message.
@@ -301,6 +301,19 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     const done = working.catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
     frames.add(done)
     return done
+  }
+  // Keeps a message or its image for the next server when a restart is near and no engine is open: one that opens could
+  // outlast this server. Returns whether it did.
+  function keep(talk, frame) {
+    if (talk.engine || disposed || !paused()) return false
+    if (frame.type === 'attach') kept.attach(talk.id, frame)
+    else {
+      const entry = frame.type === 'send' && kept.take(talk.id, frame)
+      if (!entry) return false
+      journal.append(STREAM, 'frame', waitingFrame(entry), talk.id)
+    }
+    talk.attached = frame.type === 'attach'
+    return true
   }
   // The clients dropped them with the earlier server.
   kept.keys().forEach(showKept)
@@ -322,13 +335,16 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         // A closed conversation is a tab again before its engine opens.
         if (message) conversations.used(STREAM, talk.id)
         // No engine has these, and none is opened for them.
-        if (!talk.engine && !disposed) {
-          if (frame.type === 'withdraw' && kept.find(talk.id, frame.id)) {
-            kept.gone(talk.id, frame.id)
-            return void journal.append(STREAM, 'frame', { type: 'waiting', id: frame.id, withdrawn: true }, talk.id)
-          }
-          const entry = message && paused() && kept.take(talk.id, frame)
-          if (entry) return void journal.append(STREAM, 'frame', waitingFrame(entry), talk.id)
+        const waits = frame.type === 'withdraw' && kept.find(talk.id, frame.id)
+        if (waits && !disposed && (waits.left || !talk.engine)) {
+          kept.gone(talk.id, frame.id)
+          return void journal.append(STREAM, 'frame', { type: 'waiting', id: frame.id, withdrawn: true }, talk.id)
+        }
+        if (keep(talk, frame)) return
+        // The move can begin while the engine opens.
+        if (message || frame.type === 'attach') {
+          await Promise.race([ready(talk), services.owner?.pausing?.() ?? ready(talk)])
+          if (keep(talk, frame)) return
         }
         await ready(talk)
       } finally { arriving.delete(way) }
@@ -368,7 +384,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     async deliverKept() {
       if (disposed) return
       for (const talk of talks.values()) if (talk.engine) work(talk, Promise.resolve(talk.engine.carry?.()))
-      await Promise.allSettled(kept.keys().map(id => ready(talkOf(id))))
+      await Promise.allSettled(kept.keys().filter(id => kept.due(id).length).map(id => ready(talkOf(id))))
     },
     // Work the server hands to the administrator, in the conversation used last. It is not the owner's message.
     // Resolves to whether the lobby took it: false while that conversation answers another message, or the lobby stops.

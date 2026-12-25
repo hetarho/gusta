@@ -192,7 +192,7 @@ export function create(context) {
   // What waits outside an engine shows as waiting too.
   function showKept(key) {
     const [id, conversation] = key.split('/')
-    for (const entry of kept.of(key)) journal.append(placeOf(id), 'frame', waitingFrame(entry), conversation)
+    for (const frame of kept.frames(key)) journal.append(placeOf(id), 'frame', frame, conversation)
   }
 
   // The folders of a conversation whose kits can hold a secret: its project and its workspace, if it has one (HYPER-41).
@@ -673,7 +673,7 @@ export function create(context) {
   let delivering = false
   // Opens the engine of each conversation of the project that has such messages. It takes them, and asks `mayDeliver`.
   async function deliverKept(id) {
-    const keys = kept.keys().filter(key => key.startsWith(`${id}/`))
+    const keys = kept.keys().filter(key => key.startsWith(`${id}/`) && kept.due(key).length)
     if (!keys.length) return
     const room = await roomOf(id).catch(() => null)
     if (!room) return
@@ -690,8 +690,21 @@ export function create(context) {
   }
   // Called for an engine that may work. One that already has them is given none.
   function giveKept(room, talk, session) {
-    const entries = kept.of(talk.key).filter(({ id }) => !session.waiting.has(id))
-    if (entries.length) track(room, talk, session, session.engine.carry({ entries }), true)
+    const entries = kept.due(talk.key).filter(({ id }) => !session.waiting.has(id)), images = kept.release(talk.key)
+    if (entries.length || images.length) track(room, talk, session, session.engine.carry({ entries, images }), true)
+  }
+
+  // Keeps a message or its image for the next server when a restart is near and no engine is open: one that opens could
+  // outlast this server. Returns whether it did.
+  function keep(room, talk, frame) {
+    if (talk.session?.engine || disposed || !paused()) return false
+    if (frame.type === 'attach') {
+      kept.attach(talk.key, frame)
+      return true
+    }
+    const entry = frame.type === 'send' && kept.take(talk.key, frame)
+    if (entry) journal.append(room.place, 'frame', waitingFrame(entry), talk.id)
+    return Boolean(entry)
   }
 
   function takeWaiting(room, talk, session) {
@@ -1053,12 +1066,7 @@ export function create(context) {
       }
       // Not in the step above: the removal of a project waits for that one, and a slow read must not hold it.
       if (!begun && await restsHeld(room, talk, frame)) return view(room, talk)
-      // Opening an engine could outlast the server.
-      const entry = frame.type === 'send' && paused() && !disposed && !talk.session?.engine && kept.take(talk.key, frame)
-      if (entry) {
-        journal.append(room.place, 'frame', waitingFrame(entry), talk.id)
-        return view(room, talk)
-      }
+      if (keep(room, talk, frame)) return view(room, talk)
       const ready = async () => {
         if (begins(talk)) return arrive(room, talk)
         const session = await open(room, talk, works)
@@ -1070,9 +1078,15 @@ export function create(context) {
       const stale = () => starts(talk, frame) && (!works || begins(talk)) && !stands(talk, checked)
       let session
       for (;;) {
-        session = await ready().catch(error => unlessStale(error, stale())).catch(error => {
+        const opening = ready().catch(error => unlessStale(error, stale())).catch(error => {
           throw external && error.outside ? refuse(409, error.outside, error.data) : error
         })
+        // The move can begin while the engine opens. The engine takes what is kept if it still comes to that.
+        if (works) {
+          await Promise.race([opening, context.services.owner?.pausing?.() ?? opening])
+          if (keep(room, talk, frame)) return view(room, talk)
+        }
+        session = await opening
         // While it opened, a trusted device can have closed it and ended the mark with a new conversation.
         mark(talk)
         if (session && !stale()) break

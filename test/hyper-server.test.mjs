@@ -494,16 +494,16 @@ test('a move that waits is told to a paired device, and only its press starts it
   const trusted = { headers: await pair() }
   assert.equal((await call('POST', '/api/move', trusted)).status, 409)
   writeFileSync(transactionFile(env), '{}')
-  assert.deepEqual(await asks(), { answering: true })
+  assert.deepEqual(await asks(), { answering: true, rooms: true })
   for (const method of ['GET', 'POST']) {
     assert.equal((await call(method, '/api/move')).status, 401)
     assert.equal((await call(method, '/api/move', { headers: { 'x-gusta-local': 'x', 'x-gusta-project': 'x' } })).status, 401)
   }
   const conversations = [{ project: null, conversation: { id: 'l1', title: '' } }]
   assert.deepEqual((await call('GET', '/api/move', trusted)).json(), { state: 'waiting', ...versions, conversations })
-  assert.deepEqual(await asks(), { answering: true })
+  assert.deepEqual(await asks(), { answering: true, rooms: true })
   assert.deepEqual((await call('POST', '/api/move', trusted)).json(), { state: 'starting', ...versions, conversations })
-  assert.deepEqual(await asks(), { answering: false })
+  assert.deepEqual(await asks(), { answering: false, rooms: true })
 })
 
 test('what waited over a restart is delivered once the move is over, and not by a server that stops', async t => {

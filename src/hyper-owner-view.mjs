@@ -56,6 +56,11 @@ export async function create(context) {
   // Set while no turn may start, because a restart would cut it: from the go for a move on (`restarts`), and on the next
   // server until the start check is over. The lobby and the rooms ask `paused`, and what is sent meanwhile waits.
   let hold = context.instance === 'prod' && await fs.access(transactionFile(context.env)).then(() => true, () => false) ? { restarts: false } : null
+  // `begins` resolves when no turn may start, for what is under way then.
+  let begin, begins
+  const listen = () => { begins = new Promise(resolve => { begin = resolve }) }
+  listen()
+  if (hold) begin()
   // Resolves when no move is at work. A new version that fails its start check goes back with another restart, which
   // would cut the turns that begin before it. A move that is stuck holds nothing longer than two start checks.
   async function moveOver() {
@@ -66,12 +71,16 @@ export async function create(context) {
       await sleep(PROMOTE.pollMs)
     }
     // The go for a move can have come meanwhile, with a hold of its own.
-    if (hold === mine) hold = null
+    if (hold && hold === mine) {
+      hold = null
+      listen()
+    }
   }
   // In one step with the last look at the open answers, so that no turn begins between it and the restart.
   function letRestart() {
     if (hold?.restarts) return
     hold = { restarts: true }
+    begin()
     // Only a move that stopped without a restart gets here.
     moveOver().then(async () => {
       if (hold) return
@@ -117,17 +126,19 @@ export async function create(context) {
     },
     moveOver,
     paused: () => Boolean(hold),
+    pausing: () => begins,
     // Whether a move has to wait. `asking`: what its watcher says of it, { from, to, undo }. Without it nobody is told.
+    // `rooms` says that the answer counts the rooms too: an earlier version asked the lobby alone.
     async answering(asking) {
       const open = openAnswers()
-      if (!asking) return { answering: open.length > 0 }
+      if (!asking) return { answering: open.length > 0, rooms: true }
       const conversations = await withTitles(open)
       const { from = null, to = null, undo = false } = asking
       // Looked at again: a turn can have begun and the owner can have pressed meanwhile. A go is not taken back.
       const answering = !hold?.restarts && openAnswers().length > 0
       if (!answering) letRestart()
       tellMove({ state: answering ? 'waiting' : 'starting', from, to, undo, conversations })
-      return { answering }
+      return { answering, rooms: true }
     },
     async theme() {
       // `read` gives only values that passed validateTheme, else null.
