@@ -1,25 +1,13 @@
 // The hosted product of each project (ARCH-32, HYPER-48): publishing a commit of the release branch, returning to a
 // kept version, stopping and starting the product, and bringing it back when the server starts.
-// This module has no route. Every operation takes a project id and answers `{ ok: true, … }` or `{ ok: false, reason }`
-// without throwing. `refused: true` marks a request that changed nothing, such as one made during a publishing.
-// No answer holds a saved value: reasons and build records are masked by the store.
-//
-// The state of a project:
-//   hosting      false on a server without the project user, with `reason`
-//   state        `publishing`, `stopped`, `failed`, `running` or `not set up`. `failed`: the last publishing failed, or
-//                the published version is not up. `running` tells whether the published version is up either way.
-//   commands     whether the build and the serve command are kept
-//   commit       {id, subject, at, publishedAt, version} of the published version, or null
-//   ahead        commits of the release branch that the published one lacks. With a remote its branch counts, asked
-//                ASK.freshMs ago at most. null when nothing is published, the remote did not answer or Git cannot tell.
-//   versions     the kept ones, oldest first: {id, commit, subject, committedAt, publishedAt, published}
-//   lastBuild    {version, commit, ok, reason, at} of the last publishing, or null
-//   valuesNewer  the saved values differ from the copy the published version runs with
-//   keepsEnding  the published version was left stopped after too many starts
-//   publishing   {step, commit} while a version is published or returned to. Steps: prepare, build, start.
-import { rm } from 'node:fs/promises'
+// The changes of a product take a project id and answer `{ ok: true, … }` or `{ ok: false, reason }` without throwing.
+// `refused: true` marks a request that changed nothing, such as one made during a publishing.
+// No answer and no event holds a saved value: reasons, build records and output are masked by the store. The state, the
+// routes and the `live` event are described at LiveState in src/hyper-contract.mjs.
+import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
+import { CONTRACT, notHosting } from './hyper-contract.mjs'
 import { createLiveStore, LIVE } from './hyper-live-store.mjs'
 import { createLiveUnits, unitName, unitPrefix } from './hyper-live-units.mjs'
 import { freePort } from './hyper-preview-cli.mjs'
@@ -35,6 +23,13 @@ const WAIT = { pollMs: 500, probeMs: 2000 }
 // `freshMs`: how long the answer of a remote about its release branch counts for the state. `stateMs`: how long the
 // state waits for one. `publishMs`: how long a publishing does.
 const ASK = { freshMs: 15_000, stateMs: 10_000, publishMs: 300_000 }
+// How often the server asks whether a published version was left stopped, which nothing else tells it.
+const WATCH_MS = 30_000
+// The newest lines of a version's output that one read answers.
+const OUTPUT_LINES = 200
+const PUBLISHING = 'being published'
+// What a `live` event calls the end of a change, done or failed. Removing a project tells nothing.
+const ENDS = { [PUBLISHING]: ['published', 'failed'], 'being stopped': ['stopped', 'stop-failed'], 'being started': ['started', 'start-failed'] }
 const HASH = /^[0-9a-f]{7,64}$/
 // The build record of a publishing that failed. Version ids never have a dot.
 const FAILED = 'failed.attempt'
@@ -56,6 +51,12 @@ const projectGit = users => async (cwd, args, allowed = [], { limitMs } = {}) =>
 // `git` is projectGit unless it is injected.
 export const DEFAULTS = {
   freePort, sleep: pause,
+  // Calls `work` again and again, and returns the function that ends it.
+  every: (ms, work) => {
+    const timer = setInterval(work, ms)
+    timer.unref()
+    return () => clearInterval(timer)
+  },
   // Whether the version on that port answers `/` with a status below 500.
   probe: async port => (await probeView(`http://127.0.0.1:${port}/`, WAIT.probeMs)).ok,
   settings: async root => (await readSettings({ root })).values,
@@ -65,6 +66,8 @@ export const DEFAULTS = {
 }
 
 const refuse = message => Object.assign(new Error(message), { refused: true })
+// The refusal of a route.
+const answerWith = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const isCommand = value => typeof value === 'string' && value.trim() !== ''
 const warn = (what, error) => process.emitWarning(`${what} (${error?.code ?? error?.message ?? error}).`)
 
@@ -77,7 +80,7 @@ function capped(text) {
 }
 
 /** @param {import('./hyper-contract.mjs').HyperContext} context */
-export async function create({ env, services, clock, deps: injected }) {
+export async function create({ env, services, clock, journal, deps: injected }) {
   // Other services share `deps`, so the overrides of this one sit under its own name.
   const deps = { ...DEFAULTS, ...injected?.live }
   const store = deps.store ?? createLiveStore({ env })
@@ -93,6 +96,17 @@ export async function create({ env, services, clock, deps: injected }) {
   const busy = new Map()
   // ref of a project → {at, answered}: the last fetch of its release branch, and whether the remote answered it.
   const fetches = new Map()
+  // Projects whose published version was told to keep ending.
+  const ending = new Set()
+
+  // A journal that cannot be written does not end a change of a product.
+  function tell(project, change, data = {}) {
+    try { journal.append(`room:${project}`, 'live', { change, ...data }) } catch (error) { warn('A change of a product was not told', error) }
+  }
+  function stepTo(project, progress, step) {
+    progress.step = step
+    tell(project, 'publishing', { step, commit: progress.commit })
+  }
 
   const buildFile = (project, name) => path.join(store.folder(project), 'build', `${name}.json`)
   const saveBuild = (project, name, { output, reason, ...record }) => atomicJSON(buildFile(project, name),
@@ -139,9 +153,15 @@ export async function create({ env, services, clock, deps: injected }) {
     if (running) return { ok: false, refused: true, reason: `The product is ${running.what} now. Try again when that has ended.` }
     const progress = { what, step: 'prepare', commit: null }
     busy.set(project, progress)
-    try { return await work(progress) }
-    catch (error) { return { ok: false, ...(error.refused ? { refused: true } : {}), reason: masked(project, error.message) } }
-    finally { busy.delete(project) }
+    ending.delete(project)
+    if (what === PUBLISHING) stepTo(project, progress, 'prepare')
+    const answer = await work(progress)
+      .catch(error => ({ ok: false, ...(error.refused ? { refused: true } : {}), reason: masked(project, error.message) }))
+    // Before the event: a client reads the state when it gets one.
+    busy.delete(project)
+    const { ok, refused, ...told } = answer, [done, failed] = ENDS[what] ?? []
+    if (refused ? what === PUBLISHING : done) tell(project, refused ? 'refused' : ok ? done : failed, told)
+    return answer
   }
 
   const publishedOf = record => record.versions.find(version => version.id === record.published) ?? null
@@ -188,13 +208,13 @@ export async function create({ env, services, clock, deps: injected }) {
   /**
    * Publishes the tip of the release branch, or the commit `commit` names when it is on that branch.
    * `commands` {build, serve} are used for this publishing and kept once it has taken over.
-   * `onStep({step, commit})` is called at each step.
+   * `onStep({step, commit})` is called when the build and when the start begins. A request is refused before the first.
    */
-  const publish = (project, { commit: named, commands, onStep } = {}) => alone(project, 'being published', async progress => {
+  const publish = (project, { commit: named, commands, onStep } = {}) => alone(project, PUBLISHING, async progress => {
     const before = store.read(project)
     const build = commands?.build ?? before.build, serve = commands?.serve ?? before.serve
     if (!isCommand(build) || !isCommand(serve)) throw refuse('The product has no build and serve command yet. Ask the coordinator of the project to host it.')
-    const step = name => { progress.step = name; onStep?.({ step: name, commit: progress.commit }) }
+    const step = name => { stepTo(project, progress, name); onStep?.({ step: name, commit: progress.commit }) }
     const root = await rootOf(project)
     const { branch, tip } = await release(root, { freshMs: 0, limitMs: ASK.publishMs })
     let commit = tip
@@ -209,10 +229,10 @@ export async function create({ env, services, clock, deps: injected }) {
     let id = stamp
     for (let n = 2; taken.has(id); n += 1) id = `${stamp}-${n}`
     progress.commit = commit
-    step('build')
     const version = { id, commit, worktree: path.join(await deps.treeHome(root, git), `live-${id}`), serve, subject, committedAt, publishedAt: at }
     await git(root, ['worktree', 'prune'])
     await git(root, ['worktree', 'add', '--quiet', '--detach', version.worktree, commit])
+    step('build')
     let output = '', reason
     try {
       const envFile = store.copyValues(project, id)
@@ -229,8 +249,9 @@ export async function create({ env, services, clock, deps: injected }) {
     if (reason) {
       // Masked while the copy of the values that the build saw is still there.
       await saveBuild(project, FAILED, { version: id, commit, ok: false, reason, at, output }).catch(error => warn('The build record was not kept', error))
+      const told = masked(project, reason)
       await discard(project, root, version)
-      return { ok: false, reason: store.mask(project, reason), version: id, commit }
+      return { ok: false, reason: told, version: id, commit }
     }
     await swap(project, root, before, version, commands && { build, serve })
     await saveBuild(project, id, { version: id, commit, ok: true, reason: null, at, output }).catch(error => warn('The build record was not kept', error))
@@ -241,12 +262,13 @@ export async function create({ env, services, clock, deps: injected }) {
   // Gives the address to a kept version: started on a new port and swapped as a new version is, without a build.
   // It runs with the copy of the values it was built with and its own serve command. The commands kept for the next
   // publishing stay as they are.
-  const returnTo = (project, id) => alone(project, 'being published', async progress => {
+  const returnTo = (project, id) => alone(project, PUBLISHING, async progress => {
     const before = store.read(project), kept = before.versions.find(version => version.id === id)
     if (!kept) throw refuse('That version is not kept.')
     if (before.published === id) throw refuse('That version is the published one.')
     const root = await rootOf(project)
-    Object.assign(progress, { step: 'start', commit: kept.commit })
+    progress.commit = kept.commit
+    stepTo(project, progress, 'start')
     const version = { ...kept, port: await deps.freePort(env), publishedAt: now() }
     const reason = await startBeside(project, version)
     if (reason) {
@@ -320,7 +342,7 @@ export async function create({ env, services, clock, deps: injected }) {
   async function currentTip(project) {
     // A publishing may wait for the remote longer than a reader should.
     const change = busy.get(project)
-    if (change?.what === 'being published' && change.step === 'prepare') return null
+    if (change?.what === PUBLISHING && change.step === 'prepare') return null
     try {
       const root = await rootOf(project)
       return { root, ...await release(root, { freshMs: ASK.freshMs, limitMs: ASK.stateMs }) }
@@ -328,8 +350,7 @@ export async function create({ env, services, clock, deps: injected }) {
   }
 
   async function state(project) {
-    const none = { state: 'not set up', running: false, commands: false, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null }
-    if (!hosting) return { hosting: false, reason: NO_USERS, ...none }
+    if (!hosting) return notHosting(NO_USERS)
     // Asked first: the product may change while the remote answers.
     const current = store.read(project).published ? await currentTip(project) : null
     const record = store.read(project), published = publishedOf(record), change = busy.get(project)
@@ -342,16 +363,17 @@ export async function create({ env, services, clock, deps: injected }) {
       ? await git(current.root, ['rev-list', '--count', `${published.commit}..${current.tip}`]).then(count => Number(count.trim()), () => null) : null
     return {
       hosting: true,
-      state: change?.what === 'being published' ? 'publishing' : !published && !last ? 'not set up' : published && record.stopped ? 'stopped'
+      state: change?.what === PUBLISHING ? 'publishing' : !published && !last ? 'not set up' : published && record.stopped ? 'stopped'
         : last?.ok === false || !running ? 'failed' : 'running',
-      running, commands,
+      // Nothing routes a product yet.
+      running, addresses: [], commands,
       commit: published && { id: published.commit, subject: published.subject, at: published.committedAt, publishedAt: published.publishedAt, version: published.id },
       ahead: Number.isInteger(ahead) ? ahead : null,
       versions: record.versions.map(({ id, commit, subject, committedAt, publishedAt }) => ({ id, commit, subject, committedAt, publishedAt, published: id === record.published })),
-      lastBuild: last && { version: last.version, commit: last.commit, ok: last.ok, reason: last.reason, at: last.at },
+      lastBuild: last && { version: last.version, commit: last.commit, ok: last.ok, reason: last.reason && masked(project, last.reason), at: last.at },
       valuesNewer: Boolean(published) && !store.copyIsCurrent(project, published.id),
       keepsEnding: Boolean(unit?.ok && unit.keepsEnding),
-      publishing: change?.what === 'being published' ? { step: change.step, commit: change.commit } : null,
+      publishing: change?.what === PUBLISHING ? { step: change.step, commit: change.commit } : null,
     }
   }
 
@@ -363,7 +385,81 @@ export async function create({ env, services, clock, deps: injected }) {
     return record && { ...record, reason: record.reason && store.mask(project, record.reason), output: store.mask(project, String(record.output ?? '')) }
   }
 
+  // The newest lines of what the published version printed, oldest first. A line without its end is left out: a value
+  // that is only half written would escape its mask.
+  async function output(project) {
+    const version = store.read(project).published
+    if (!version) return { version: null, lines: [] }
+    const text = await readFile(units.outputFile(project, version), 'utf8').catch(error => { if (error.code === 'ENOENT') return ''; throw error })
+    const lines = text.split('\n').slice(0, -1).slice(-OUTPUT_LINES).map(line => `${line}\n`).join('')
+    return { version, lines: store.mask(project, capped(lines)).split('\n').slice(0, -1) }
+  }
+
+  const valueNames = project => store.names(project)
+
+  // Both throw a refusal of the store's and answer the names there are then.
+  function changeValues(project, change) {
+    if (!hosting) throw answerWith(409, NO_USERS)
+    change()
+    tell(project, 'values')
+    return valueNames(project)
+  }
+  const setValue = (project, name, value) => changeValues(project, () => store.setValue(project, name, value))
+  const removeValue = (project, name) => changeValues(project, () => {
+    if (!store.removeValue(project, name)) throw answerWith(404, 'There is no value of that name.')
+  })
+
+  // Tells once that the unit of a published version was left stopped after too many starts.
+  async function watch() {
+    for (const project of store.projects()) {
+      try {
+        const { published, stopped } = store.read(project)
+        if (!published || stopped || busy.has(project) || ending.has(project)) continue
+        const unit = await units.running(unitName(project, published))
+        // A change that began meanwhile tells its own end.
+        if (!unit.ok || !unit.keepsEnding || busy.has(project) || ending.has(project) || store.read(project).published !== published) continue
+        ending.add(project)
+        tell(project, 'keeps-ending', { version: published, reason: 'The product kept ending when it was started.' })
+      } catch (error) { warn(`The product of project ${project} was not checked`, error) }
+    }
+  }
+
   if (hosting) await restore().catch(error => warn('The hosted products were not restored', error))
 
-  return { hosting, state, publish, returnTo, stop, start, remove, buildRecord }
+  const unwatch = hosting ? deps.every(WATCH_MS, watch) : null
+
+  return { hosting, state, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, setValue, removeValue, dispose: () => unwatch?.() }
+}
+
+/** @returns {import('./hyper-contract.mjs').HyperRoute[]} */
+export function routes({ services }, service) {
+  const route = (name, answer) => ({ ...CONTRACT.routes[name], handler: async ({ params, body }) => {
+    if ((await services.projects?.find(params.id))?.id !== params.id) throw answerWith(404, 'The server has no project of that id.')
+    return answer(params.id, params, body)
+  } })
+  const accept = ({ ok, refused, reason }) => { if (!ok) throw answerWith(refused ? 409 : 424, reason) }
+  const change = (name, run) => route(name, async (id, params) => {
+    accept(await run(id, params))
+    return service.state(id)
+  })
+  // A build can take longer than a phone keeps a request open.
+  const begin = id => new Promise(resolve => {
+    service.publish(id, { onStep: () => resolve({ ok: true }) }).then(resolve)
+  })
+  return [
+    route('live', id => service.state(id)),
+    change('publishLive', begin),
+    change('returnLive', (id, { version }) => service.returnTo(id, version)),
+    change('stopLive', id => service.stop(id)),
+    change('startLive', id => service.start(id)),
+    route('liveValues', id => ({ names: service.valueNames(id) })),
+    route('setLiveValue', (id, _params, body) => ({ names: service.setValue(id, body?.name, body?.value) })),
+    route('removeLiveValue', (id, { name }) => ({ names: service.removeValue(id, name) })),
+    route('liveBuild', async (id, { version }) => {
+      const record = await service.buildRecord(id, version)
+      if (!record) throw answerWith(404, 'No build record of that version is kept.')
+      return record
+    }),
+    route('liveOutput', id => service.output(id)),
+  ]
 }

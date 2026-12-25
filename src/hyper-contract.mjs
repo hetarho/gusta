@@ -251,6 +251,35 @@ import { fileURLToPath } from 'node:url'
  * `POST /api/rooms/:id/inbox/:entry` takes no body, takes the entry out and answers `{already}`: true when it was settled before.
  * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424) and `waiting` (409, it needs an answer).
  *
+ * @typedef {object} LiveState what a project hosts (HYPER-48): `GET /api/rooms/:id/live`. It holds no saved value.
+ * @property {boolean} hosting false on a server without the project user and on dev, with `reason`
+ * @property {string} [reason]
+ * @property {string} state one of CONTRACT.liveStates. `failed`: the last publishing failed, or the published version is not up.
+ * @property {boolean} running whether the published version is up, whatever `state` says
+ * @property {string[]} addresses the URLs that open the product, the first one first. Empty until one is connected.
+ * @property {boolean} commands whether the build and the serve command are kept
+ * @property {{id: string, subject: string, at: string, publishedAt: string, version: string} | null} commit the published one
+ * @property {number | null} ahead commits of the release branch that the published one lacks. With a remote its branch counts,
+ *   asked seconds ago at most. null when nothing is published, the remote did not answer or Git cannot tell.
+ * @property {{id: string, commit: string, subject: string, committedAt: string, publishedAt: string, published: boolean}[]} versions
+ *   the kept ones, oldest first
+ * @property {{version: string, commit: string, ok: boolean, reason: string | null, at: string} | null} lastBuild of the last publishing
+ * @property {boolean} valuesNewer the saved values differ from the copy the published version runs with
+ * @property {boolean} keepsEnding the published version was left stopped after too many starts
+ * @property {{step: string, commit: string | null} | null} publishing while a version is published or returned to. `step` is
+ *   one of CONTRACT.liveSteps.
+ *
+ * `POST …/live/publish`, `…/live/versions/:version` (return to a kept version), `…/live/stop` and `…/live/start` take no body
+ * and answer the LiveState. Publishing answers once the build begins, and its end comes as an event. The others answer at
+ * their end. A refusal is 409 when nothing was changed and 424 when the change failed.
+ * `GET …/live/values` answers `{names}`. `POST …/live/values` takes `{name, value}` and `DELETE …/live/values/:name` nothing,
+ * and both answer `{names}` as they are then. `GET …/live/builds/:version` answers `{version, commit, ok, reason, at, output}`, and
+ * `GET …/live/output` `{version, lines}` of the published version, `version` null without one. Both are masked.
+ *
+ * A `live` event on the project's `room:` stream tells a change, and a client reads the state again. Its data is
+ * `{change, step?, commit?, version?, reason?}`, `change` one of CONTRACT.liveChanges. `publishing` comes at each step. It ends
+ * with `published`, `failed` or `refused`, which changed nothing. `reason` is masked.
+ *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number}) => Promise<{id: string, url: string}>} open
  * @property {(id: string) => Promise<void>} close
@@ -307,6 +336,11 @@ export const THEMES = CONTRACT.themes
 export const INBOX_VIEW = CONTRACT.inboxView
 // The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).
 export const RIGHTS_FINISHED = new Set(['refused', 'done', 'failed', 'interrupted'])
+// The LiveState of a server that hosts nothing.
+export const notHosting = reason => ({
+  hosting: false, reason, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null,
+  versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null,
+})
 export const CLIENT_DIST = path.join(packageRoot, 'hyper', 'dist')
 // The name of the client build in `dist`, which that client also holds (HYPER-47). Undefined when it was built without one.
 export async function clientBuild(dist, fs) {

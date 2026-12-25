@@ -156,6 +156,18 @@ test('dev serves working-tree data, shares prod devices, forwards reads and refu
     assert.equal(response.statusCode, 409, name)
     assert.match(response.json().error, /view-only/, name)
   }
+  // Dev holds no product and does not show prod's as its own (ARCH-32).
+  const live = Object.entries(CONTRACT.routes).filter(([, { path }]) => path.startsWith('/api/rooms/:id/live')), before = forwarded.length
+  assert.equal(live.length, 10)
+  for (const [name, route] of live) {
+    const response = await call(route.method, route.path.replaceAll(/:[^/]+/g, 'one'), { headers: { cookie }, ...(route.method === 'GET' ? {} : { body: {} }) })
+    const { hosting, state, reason, error } = response.json()
+    if (name === 'live') assert.deepEqual([response.statusCode, hosting, state], [200, false, 'not set up'])
+    else assert.equal(response.statusCode, 409, name)
+    assert.match(name === 'live' ? reason : error, /^Nothing is hosted here/, name)
+  }
+  assert.equal((await call('GET', '/api/rooms/one/live')).statusCode, 401)
+  assert.equal(forwarded.length, before, 'prod is not asked')
   for (const name of ['push', 'subscribePush', 'unsubscribePush']) assert.ok(CONTRACT.routes[name] && !DEV_ROUTES[name], name)
   await assert.rejects(readFile(path.join(hyperStateDir(f.env), 'push.json')), { code: 'ENOENT' })
   for (const url of ['/local/status', '/project/rights', '/api/unknown']) assert.equal((await call('GET', url, { headers: { cookie } })).statusCode, 409)

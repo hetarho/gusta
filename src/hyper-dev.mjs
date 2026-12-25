@@ -5,7 +5,7 @@ import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONTRACT, hyperStateDir, ownerDir, serverFile } from './hyper-contract.mjs'
+import { CONTRACT, hyperStateDir, notHosting, ownerDir, serverFile } from './hyper-contract.mjs'
 import { networkCommand } from './hyper-network.mjs'
 import { openOwner } from './hyper-owner.mjs'
 import { SERVICE, writeHyperUnit } from './hyper-service.mjs'
@@ -15,6 +15,9 @@ import { effectiveSettings, readGlobalSettings, SETTINGS } from './settings.mjs'
 export const PROTOCOL = 1
 export const SUPPORTED_PROTOCOLS = [PROTOCOL]
 
+// The routes of the hosted product. Dev answers them itself: prod's product is not shown as if dev held it (ARCH-32).
+const LIVE_ROUTES = Object.keys(CONTRACT.routes).filter(name => /^\/api\/rooms\/:id\/live(?:\/|$)/.test(CONTRACT.routes[name].path))
+
 // All other contract routes and all local/project routes are refused.
 export const DEV_ROUTES = {
   session: 'own', ownerScreens: 'own', additions: 'own',
@@ -23,6 +26,7 @@ export const DEV_ROUTES = {
   domain: 'prod', version: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
   lobbyConversations: 'prod', lobbyConversation: 'prod', roomConversations: 'prod', roomConversation: 'prod',
   lobbyWaiting: 'prod', roomWaiting: 'prod',
+  ...Object.fromEntries(LIVE_ROUTES.map(name => [name, 'own'])),
 }
 
 // Per SERVICES entry: reads go to prod except the owner's working-tree data.
@@ -53,6 +57,12 @@ export const DEV_SERVICES = {
 const unit = 'gusta-hyper-dev.service'
 const viewOnly = 'The dev instance is view-only.'
 export const devRefusal = () => Object.assign(new Error(viewOnly), { statusCode: 409 })
+
+const NOT_HOSTED = 'Nothing is hosted here: the dev instance holds no product. The production control plane does.'
+export const devLiveRoutes = LIVE_ROUTES.map(name => ({ ...CONTRACT.routes[name], handler: () => {
+  if (name === 'live') return notHosting(NOT_HOSTED)
+  throw Object.assign(new Error(NOT_HOSTED), { statusCode: 409 })
+} }))
 
 export function validateHyperPorts(settings) {
   const keys = ['hyper-port', 'hyper-dev-port', 'hyper-preview-port', 'hyper-external-port']

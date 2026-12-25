@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { create } from '../src/hyper-live.mjs'
+import { CONTRACT } from '../src/hyper-contract.mjs'
+import { create, routes } from '../src/hyper-live.mjs'
 import { createLiveStore, LIVE, MASK } from '../src/hyper-live-store.mjs'
 import { UNIT_PREFIX, unitName } from '../src/hyper-live-units.mjs'
 
@@ -57,11 +58,14 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
     if (command === 'worktree' && rest[0] === 'remove') world.trees.delete(rest.at(-1))
     return ''
   }
+  const events = []
   const context = {
     env: {}, clock: () => world.time,
+    journal: { append: (stream, kind, data) => { events.push({ stream, kind, data }); return events.length } },
     services: { projects: { find: async id => id === 'app' ? { id: 'app', name: 'App', root } : undefined } },
     deps: { projectAccess, live: {
       store, units, git, settings: async () => world.settings, treeHome: async () => TREES, freePort: async () => world.nextPort++,
+      every: (ms, work) => { world.watch = work; return () => { world.watch = null } },
       sleep: async ms => { world.time += ms }, probe: async port => world.answers(port),
     } },
   }
@@ -73,7 +77,7 @@ async function machine(t, { projectAccess = async () => ({}), prepare = () => {}
   // A publishing a second later, so that its version has an id of its own.
   const publish = (...args) => { world.time += 1000; return live.publish('app', ...args) }
   const calls = kind => world.asked.filter(([name]) => name === kind).map(([, ...rest]) => rest)
-  return { base, store, world, live, publish, calls, context }
+  return { base, store, world, live, publish, calls, context, events }
 }
 
 test('publishing builds the remote tip in a worktree of its own and swaps only after the new version answered', async t => {
@@ -309,12 +313,12 @@ test('a server without the second user hosts nothing and says so', async t => {
 
 test('the state of a project tells what the view shows and holds no value', async t => {
   const { store, world, live, publish } = await machine(t)
-  assert.deepEqual(await live.state('app'), { hosting: true, state: 'not set up', running: false, commands: true, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null })
+  assert.deepEqual(await live.state('app'), { hosting: true, state: 'not set up', running: false, addresses: [], commands: true, commit: null, ahead: null, versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null })
   world.build = async () => ({ ok: true, output: `token ${SECRET}\n` })
   const first = await publish(), unit = unitName('app', first.version)
   const version = { id: first.version, commit: A, subject: 'Subject of aaaa', committedAt: '2026-12-24T09:00:00+00:00', publishedAt: '2026-12-25T10:00:01.000Z' }
   assert.deepEqual(await live.state('app'), {
-    hosting: true, state: 'running', running: true, commands: true,
+    hosting: true, state: 'running', running: true, addresses: [], commands: true,
     commit: { id: A, subject: version.subject, at: version.committedAt, publishedAt: version.publishedAt, version: first.version },
     ahead: 3, versions: [{ ...version, published: true }],
     lastBuild: { version: first.version, commit: A, ok: true, reason: null, at: version.publishedAt },
@@ -435,4 +439,132 @@ test('every Git command runs as the project user from its first call, against a 
   world.time += 20_000
   assert.equal((await live.state('app')).ahead, null)
   assert.deepEqual(await publish({ commit: 'f'.repeat(40) }), { ok: false, refused: true, reason: 'The release branch main could not be fetched from origin.' })
+})
+
+// Calls the routes as the server does: the value answered, or the refusal with its status.
+function caller(context, live) {
+  const table = routes(context, live)
+  assert.deepEqual(table.map(({ method, path }) => `${method} ${path}`).sort(),
+    Object.values(CONTRACT.routes).filter(({ path }) => path.startsWith('/api/rooms/:id/live')).map(({ method, path }) => `${method} ${path}`).sort())
+  return async (name, { body, ...params } = {}) => {
+    const { method, path } = CONTRACT.routes[name]
+    try { return await table.find(route => route.method === method && route.path === path).handler({ params: { id: 'app', ...params }, body }) }
+    catch (error) { return { status: error.statusCode, error: error.message } }
+  }
+}
+// Until the publishing that a route began has ended.
+async function settled(live) {
+  while ((await live.state('app')).publishing) await new Promise(resolve => setImmediate(resolve))
+}
+const changes = events => events.map(({ data }) => data.step ? `${data.change} ${data.step}` : data.change)
+
+test('no route and no event gives a saved value, and the build record and the output come masked', async t => {
+  const { store, world, live, context, events } = await machine(t)
+  const call = caller(context, live), answers = []
+  const ask = async (...args) => { const answer = await call(...args); answers.push(answer); return answer }
+  assert.deepEqual(await ask('setLiveValue', { body: { name: 'TOKEN', value: 'tok "9\\z"' } }), { names: ['API_KEY', 'TOKEN'] })
+  assert.deepEqual(await ask('liveValues'), { names: ['API_KEY', 'TOKEN'] })
+  for (const body of [undefined, { name: SECRET, value: 'x' }, { name: 'A', value: `${SECRET}\n` }, { name: 'A' }]) assert.equal((await ask('setLiveValue', { body })).status, 400)
+  assert.deepEqual(await ask('liveOutput'), { version: null, lines: [] })
+
+  world.build = async () => ({ ok: true, output: `key=${SECRET}\n` })
+  assert.equal((await ask('publishLive')).hosting, true)
+  await settled(live)
+  const { commit: { version } } = await ask('live')
+  assert.equal((await ask('liveBuild', { version })).output, `key=${MASK}\n`)
+  const file = path.join(store.folder('app'), 'output', `${version}.log`)
+  assert.deepEqual(await ask('liveOutput'), { version, lines: [] })
+  mkdirSync(path.dirname(file), { recursive: true })
+  // The last line is still being written, and half a value has no mask.
+  writeFileSync(file, `${'old\n'.repeat(300)}with ${SECRET}\n\nand tok "9\\z"\nhalf ${SECRET.slice(0, -1)}`)
+  const { lines } = await ask('liveOutput')
+  assert.deepEqual([lines.length, lines.slice(-4)], [200, ['old', `with ${MASK}`, '', `and ${MASK}`]])
+
+  // A reason that quotes a value the owner replaced during the build.
+  world.build = async () => { store.setValue('app', 'API_KEY', 'replaced'); return { ok: false, reason: `bad ${SECRET}`, output: SECRET } }
+  world.time += 1000
+  await ask('publishLive')
+  await settled(live)
+  const { lastBuild } = await ask('live')
+  assert.deepEqual([lastBuild.ok, lastBuild.reason, events.at(-1).data.reason], [false, `bad ${MASK}`, `bad ${MASK}`])
+  await ask('liveBuild', { version: lastBuild.version })
+  for (const name of ['stopLive', 'startLive']) assert.equal((await ask(name)).hosting, true)
+  assert.equal((await ask('returnLive', { version })).status, 409)
+  assert.deepEqual(await ask('removeLiveValue', { name: 'TOKEN' }), { names: ['API_KEY'] })
+  assert.equal((await ask('removeLiveValue', { name: 'TOKEN' })).status, 404)
+  assert.equal((await ask('liveBuild', { version: '../values' })).status, 404)
+  const told = JSON.stringify([answers, events])
+  for (const value of [SECRET, 'replaced', 'tok "9\\z"', JSON.stringify('tok "9\\z"').slice(1, -1)]) assert.equal(told.includes(value), false, value)
+  for (const name of Object.keys(CONTRACT.routes).filter(name => CONTRACT.routes[name].path.startsWith('/api/rooms/:id/live'))) {
+    assert.deepEqual(await call(name, { id: 'other', version, name: 'API_KEY', body: { name: 'A', value: 'b' } }), { status: 404, error: 'The server has no project of that id.' }, name)
+  }
+  assert.deepEqual(store.names('app'), ['API_KEY'])
+})
+
+test('a publishing answers once its build begins, and its events tell each step and the end', async t => {
+  const { world, live, context, events } = await machine(t)
+  const call = caller(context, live)
+  let built
+  world.build = () => new Promise(resolve => { built = resolve })
+  const begun = await call('publishLive')
+  assert.deepEqual([begun.state, begun.publishing], ['publishing', { step: 'build', commit: A }])
+  assert.deepEqual(changes(events), ['publishing prepare', 'publishing build'])
+  assert.deepEqual(await call('stopLive'), { status: 409, error: 'The product is being published now. Try again when that has ended.' })
+  built({ ok: true, output: '' })
+  await settled(live)
+  const { version } = (await call('live')).commit
+  assert.deepEqual(changes(events), ['publishing prepare', 'publishing build', 'publishing start', 'published'])
+  assert.deepEqual(events.at(-1), { stream: 'room:app', kind: 'live', data: { change: 'published', version, commit: A } })
+
+  // Refused before the build: the press gets the reason.
+  events.length = 0
+  world.offline = true
+  assert.deepEqual(await call('publishLive'), { status: 409, error: 'The release branch main could not be fetched from origin.' })
+  assert.deepEqual(changes(events), ['publishing prepare', 'refused'])
+  world.offline = false
+
+  events.length = 0
+  world.time += 1000
+  world.build = async () => ({ ok: true, output: '' })
+  await call('publishLive')
+  await settled(live)
+  events.length = 0
+  assert.equal((await call('returnLive', { version })).commit.version, version)
+  assert.deepEqual(changes(events), ['publishing prepare', 'publishing start', 'published'])
+  world.answers = async () => false
+  const newest = (await call('live')).versions.find(kept => !kept.published).id
+  assert.equal((await call('returnLive', { version: newest })).status, 424)
+  assert.equal(events.at(-1).data.change, 'failed')
+  for (const { data } of events) assert.ok(CONTRACT.liveChanges.includes(data.change) && (!data.step || CONTRACT.liveSteps.includes(data.step)))
+})
+
+test('stop, start and a unit that keeps ending are told, the last one once', async t => {
+  const { world, live, publish, context, events } = await machine(t)
+  const call = caller(context, live)
+  assert.equal((await call('stopLive')).status, 409)
+  assert.deepEqual(events, [])
+  const { version } = await publish(), unit = unitName('app', version)
+  events.length = 0
+  assert.equal((await call('stopLive')).state, 'stopped')
+  await world.watch()
+  assert.equal((await call('startLive')).state, 'running')
+  assert.deepEqual(changes(events), ['stopped', 'started'])
+
+  events.length = 0
+  await world.watch()
+  world.up.delete(unit)
+  world.keepsEnding.add(unit)
+  await world.watch()
+  await world.watch()
+  assert.deepEqual(events.map(({ data }) => [data.change, data.version]), [['keeps-ending', version]])
+  // The owner starts it again, and it ends as before.
+  await call('startLive')
+  await world.watch()
+  assert.deepEqual(changes(events), ['keeps-ending', 'started', 'keeps-ending'])
+  world.up.clear()
+  world.start = async () => ({ ok: false, reason: 'systemd-run failed' })
+  assert.deepEqual(await call('startLive'), { status: 424, error: 'systemd-run failed' })
+  assert.deepEqual(events.at(-1).data, { change: 'start-failed', reason: 'systemd-run failed' })
+  live.dispose()
+  assert.equal(world.watch, null)
 })

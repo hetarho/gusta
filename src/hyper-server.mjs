@@ -10,7 +10,7 @@ import path from 'node:path'
 import { IMAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { CLIENT_DIST, clientBuild, CONTRACT, hyperStateDir, INSTANCE_ENV, loadModule, LOCAL_TOKEN_HEADER, PROJECT_TOKEN_HEADER, serverFile, SERVICES } from './hyper-contract.mjs'
-import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
+import { createDevOwner, DEV_ROUTES, DEV_SERVICES, devLiveRoutes, devRefusal, forwardDevRead, PROTOCOL, validateHyperPorts } from './hyper-dev.mjs'
 import { createJournal } from './hyper-journal.mjs'
 import { createExternalListener } from './hyper-external-listener.mjs'
 import { serveHttps } from './hyper-network.mjs'
@@ -400,6 +400,7 @@ export async function createHyperServer({ env = process.env, root, settings, ins
         { method: 'GET', path: CONTRACT.assets.ownerTheme, raw: true, handler: async () => ({ type: 'text/css; charset=utf-8', body: await owner.theme() }) },
         { ...CONTRACT.routes.ownerScreens, handler: () => owner.screens() },
         { ...CONTRACT.routes.additions, handler: () => owner.additions() },
+        ...devLiveRoutes,
       ])
       fs.mkdirSync(hyperStateDir(env), { recursive: true, mode: 0o700 })
     } else {
