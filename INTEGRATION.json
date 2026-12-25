@@ -716,10 +716,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-lookmenu-5f74bff1",
-      "head": "e2e761854febc0e6af3f44c190e224f5971bcab5",
+      "head": "db5dca9095db2435ac2f58a8f9910ed2512272cc",
       "land": "main",
-      "status": "landed",
-      "at": "2026-12-25T01:57:40.340Z",
+      "status": "working",
+      "at": "2026-12-25T03:22:41.614Z",
       "agentChecks": [],
       "verificationCommands": [],
       "landed": "e2e761854febc0e6af3f44c190e224f5971bcab5"
