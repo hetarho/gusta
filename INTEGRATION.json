@@ -740,10 +740,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-chatread-0ff4a635",
-      "head": "b93dce20bf45913b293ca959d08190ccfcae0869",
+      "head": "7aa1ec4993e7f8ec1c11d3d9be52d3888cebdd69",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-25T08:41:23.685Z",
+      "status": "working",
+      "at": "2026-12-25T08:48:38.621Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
