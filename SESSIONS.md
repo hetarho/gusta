@@ -423,7 +423,6 @@ gusta-kind: sessions
 - 261225 decided ARCH-13: T383 touches에 src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 진행 프레임이 읽은 뒤의 글만 싣게 되어, 서버 재시작으로 끊긴 턴이 앞 부분의 답을 잃고 외부 세션에서도 그 답이 턴이 끝날 때까지 사라진다.
 - 261225 suggest ARCH-13: 도구를 쓰는 중에 읽은 메시지: Claude는 턴 끝에 결과 하나만 준다. 그래서 도구를 부르기 전에 쓴 글은 지금처럼 턴이 끝나면 답에서 빠지고, 그 앞뒤 메시지는 마지막 답 하나를 함께 가진다(T383, 답이 늘거나 줄지 않게 한 조건). 앞 메시지에 한 답이 그 글에만 있으면 끝난 뒤에는 보이지 않는다. 그 글을 메시지 아래에 남길지 /gusta sketch에서 정하기
 - 261225 decided T387: T387: how is a secret kept out of the working text while it is still being written? Chosen: hold back its beginning (8+ characters) at the end of a progress frame. Alternative: only the check of whole values, which leaves nearly the whole value in earlier frames and the journal.
-- 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
 - 261225 parked ARCH-13: T384 반영 뒤 소유자 확인: 휴대폰에서 한 턴이 진행되는 동안 메시지 세 개를 보내고, 각 답이 그 메시지 아래에 보이는지, 턴이 끝난 뒤와 대화를 다시 연 뒤에도 같은 순서인지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 suggest ARCH-23: 대화를 다시 읽으면 마지막이 아닌 답의 선택지는 저장된 원문 그대로(choices 코드 블록) 보인다. 턴 기록을 보낼 때 선택지를 목록이나 누를 수 없는 버튼으로 바꿔 보여 주기 (T384 전부터 있던 동작)
 - 261225 decided ARCH-13: T384의 반영 뒤 휴대폰 확인 기준을 태스크 안에서 어떻게 닫나 → 선택: 관찰하지 않았다고 적고 소유자에게 넘기는 기준으로 고쳐 씀(result와 보류 항목에 확인 방법). 대안: 확인할 때까지 태스크를 열어 둠. 이유: 반영 뒤에만 볼 수 있고 T190·T194·T200도 같은 방식이다.
@@ -457,6 +456,7 @@ gusta-kind: sessions
 | T390 | chatread | gusta-session-start-chatread-0ff4a635 | 76eb3ab0b001 | 2026-12-25T09:36Z |
 
 ## log
+- 261225 T383 review P1 fixed by T389 and T393, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T372 review P1 fixed by T390, approved by the reviewer (owner 261225: fix every remaining finding)
 - 261225 T390 done
 - 261225 T393 done
@@ -476,4 +476,3 @@ gusta-kind: sessions
 - 261225 T381 done
 - 261225 sketch chat-tables-photo-wait: stage 3, three texture prototypes for the hyper web client
 - 261225 sketch chat-tables-photo-wait: ARCH r32 ARCH-13, HYPER r30 HYPER-25 -> T381-T384; texture and version move still open
-- 261225 sketch chat-tables-photo-wait: questions and answers stack like a chat, start
