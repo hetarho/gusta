@@ -26,6 +26,7 @@ gusta-kind: report
 - task T387: completed · claude[default]/opus@high (a818e313f8a2)
 - task T388: completed · claude[default]/opus@high (e21d41874d6d)
 - task T384: completed · claude[default]/opus@high (3a4d43e33bbe)
+- task T389: completed · claude[default]/opus@xhigh (28a856e83cc7)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -320,6 +321,8 @@ gusta-kind: report
 - 261225 decided ARCH-13: T383 touches에 src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 진행 프레임이 읽은 뒤의 글만 싣게 되어, 서버 재시작으로 끊긴 턴이 앞 부분의 답을 잃고 외부 세션에서도 그 답이 턴이 끝날 때까지 사라진다.
 - 261225 decided T387: T387: how is a secret kept out of the working text while it is still being written? Chosen: hold back its beginning (8+ characters) at the end of a progress frame. Alternative: only the check of whole values, which leaves nearly the whole value in earlier frames and the journal.
 - 261225 decided ARCH-13: T384의 반영 뒤 휴대폰 확인 기준을 태스크 안에서 어떻게 닫나 → 선택: 관찰하지 않았다고 적고 소유자에게 넘기는 기준으로 고쳐 씀(result와 보류 항목에 확인 방법). 대안: 확인할 때까지 태스크를 열어 둠. 이유: 반영 뒤에만 볼 수 있고 T190·T194·T200도 같은 방식이다.
+- 261225 decided ARCH-13: T389 touches에 src/secret-guard.mjs, src/tui-coordinator.mjs, src/hyper-turns.mjs를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: src/chat.mjs 안에서만 고치기. 이유: 턴의 글 전체를 순서대로 가진 기록이 조정자(tui-coordinator)에 있고, 비밀 값의 위치는 검사(secret-guard)만 알며, 서버 재시작으로 끊긴 턴도 같은 검사를 써야 새 우회로가 남지 않는다.
+- 261225 decided HYPER-25: T389 비밀 값 검사: 읽은 메시지를 사이에 두고 값 전체가 나뉘어 적힌 턴을 어떻게 끝내나 → 선택: 한 답에 값 전체가 있을 때처럼 턴을 실패로 끝내고, 값이 걸친 부분의 글은 남기지 않는다. 대안: 걸친 부분만 빼고 답을 보내기. 이유: 끝난 답은 값 전체가 있을 때만 실패한다는 지금 규칙과 같다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -355,6 +358,7 @@ gusta-kind: report
 - 261225 parked T371: T371: review findings remain after 2 fix rounds (P2 spec/tasks/done/T380.review-t371.md:20); decide how to proceed
 - 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
 - 261225 parked ARCH-13: T384 반영 뒤 소유자 확인: 휴대폰에서 한 턴이 진행되는 동안 메시지 세 개를 보내고, 각 답이 그 메시지 아래에 보이는지, 턴이 끝난 뒤와 대화를 다시 연 뒤에도 같은 순서인지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261225 parked HYPER-25: T389 CLI 터미널 채팅(src/tui-chat.mjs의 progress)은 작업 중인 글을 비밀 값 검사 없이 소유자 자신의 터미널에 그린다. 보내거나 저장하지는 않는다. chat.openText를 거치게 할지 소유자가 정한다. 추천: 거치게 하기
 
 ## checks
 - review T368 (unit 1): approved by codex/gpt-6.1-terra@high
@@ -382,6 +386,7 @@ gusta-kind: report
 - shared integration: integration-failed (9fcfe4908f6cc12ef783a53e258cfc147db2de84); full verification is not repeated automatically.
 - time: 1h28m — implementation 1h15m/8 (model 1h10m, task checks 5m), gate 0m, CI 0m, host 13m; slowest T383 19m; input 6.8M tokens, cache read 93%
 - task checks: 19 runs, 5m
+- review T389 (unit 1): changes_requested by codex/gpt-6.2-sol@xhigh, 2 findings → T393
 
 ## next
 - loop stopped: integration-waiting — 공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요
