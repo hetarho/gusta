@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261225-chatread
-> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:2026-12-25T07:02:06.639Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-25T05:35:31.566Z | to:- | push:-
 
 ## done
 - task T368: completed · claude[default]/sonnet@high (0bb50329e8cf)
