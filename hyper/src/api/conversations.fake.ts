@@ -10,6 +10,8 @@ type Place = { all: Map<string, Saved>; tabs: string[]; last: string | null };
 export function conversationServer(streams: string[], { pageSize = 2 } = {}) {
   const places = new Map<string, Place>(streams.map((stream) => [stream, { all: new Map(), tabs: [], last: null }]));
   const journal: HyperEvent[] = [];
+  /** By `<conversation>/<waiting id>`, the messages that wait in an engine. */
+  const waits = new Map<string, { text: string; photos: { mediaType: string; data: string }[] }>();
   let count = 0;
   let deliver: ((event: HyperEvent) => void) | undefined;
   let connection: ((state: Connection) => void) | undefined;
@@ -69,6 +71,8 @@ export function conversationServer(streams: string[], { pageSize = 2 } = {}) {
 
   /** Undefined for a path that is not about conversations. */
   function get(path: string): unknown {
+    const [, waiting] = /^\/api\/(?:lobby|rooms\/[^/]+)\/conversations\/([^/]+\/waiting\/[^/]+)$/.exec(path) ?? [];
+    if (waiting) return waits.get(waiting.replace('/waiting/', '/'));
     const asked = parse(path);
     if (!asked || asked.rest !== 'conversations') return undefined;
     const { place, conversation, query } = asked;
@@ -121,7 +125,7 @@ export function conversationServer(streams: string[], { pageSize = 2 } = {}) {
   }
 
   return {
-    add, say, get, post,
+    add, say, get, post, waits,
     /** The page's event stream, from the first event on. It replays what came while it was cut. */
     listen(onEvent: (event: HyperEvent) => void, onState: (state: Connection) => void) {
       deliver = onEvent;

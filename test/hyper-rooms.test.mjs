@@ -84,6 +84,13 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
             if (onReceive) return onReceive(frame, options.emit, options.conversation)
             if (frame.type === 'send') options.emit({ type: 'start', text: frame.text })
           },
+          // `engine.given`: what the engine holds, as the real one releases it.
+          waits: id => engine.given?.entries.find(entry => entry.id === id),
+          release: () => engine.given,
+          carry: async given => {
+            engine.carried = given ?? 'asked again'
+            if (given) options.emit({ type: 'start', text: given.entries.map(({ text }) => text).join('\n\n') })
+          },
           dispose: () => { engine.disposed = true },
         }
       }),
@@ -579,6 +586,42 @@ test('a message that waits while the room becomes held starts no turn and stays 
     assert.match(answer.text, /GUSTA 0\.0\.1 is older than the server's/)
     assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later\n\nand this')
     assert.deepEqual([rooms.state(id), engines.length, engines[0].disposed], ['idle', 1, false])
+  }
+})
+
+const PHOTO = { id: 'p', text: 'look\n[Image 1]' }
+const photoWaits = emit => emit({ type: 'waiting', ...PHOTO, images: 1 })
+
+test('a waiting message with photos starts no turn in a held room, and keeps waiting with them and the reason', async t => {
+  const { id, root, rooms, received, frames, emit, say, asks } = waitingRoom(t)
+  await say('one')
+  await say('later')
+  photoWaits(emit)
+  lockKit(root, '0.0.1')
+  emit({ type: 'answer', text: 'done' })
+  assert.equal(await asks(), false)
+  assert.deepEqual(received.map(({ type }) => type), ['send', 'send'], 'nothing is withdrawn')
+  const notice = frames().at(-1)
+  assert.equal(notice.type, 'notice')
+  assert.match(notice.text, /GUSTA 0\.0\.1 is older than the server's.*\n\n.*stays here with its photos/s)
+  await assert.rejects(say('two'), { statusCode: 409, message: /is older/ })
+  // Updated: the next message reaches the engine that still has them, and it is asked again.
+  lockKit(root)
+  await rooms.receive(id, { type: 'runStatus' })
+  assert.equal(await asks(), true)
+})
+
+test('a message whose photos came during a turn that has ended is checked as new work', async t => {
+  for (const kit of ['0.0.1', SERVER_VERSION]) {
+    const { id, root, rooms, received, emit } = setup(t)
+    await rooms.receive(id, { type: 'send', text: 'one' })
+    await rooms.receive(id, { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' })
+    lockKit(root, kit)
+    emit({ type: 'answer', text: 'done' })
+    const sent = rooms.receive(id, { type: 'send', text: 'look', images: 1 })
+    if (kit === SERVER_VERSION) assert.equal((await sent).state, 'working')
+    else await assert.rejects(sent, { statusCode: 409, message: /is older than the server's/ })
+    assert.deepEqual(received.map(({ type }) => type), kit === SERVER_VERSION ? ['send', 'attach', 'send'] : ['send', 'attach'])
   }
 })
 
@@ -1659,6 +1702,83 @@ for (const usable of [true, false]) {
     assert.equal((await (await openConversation(root, last(), { keepId: true })).read(last())).turns.at(-1).request, 'later')
   })
 }
+
+// A turn of Claude is over while a message with photos waits, and Codex was chosen meanwhile.
+async function photosForCodex(t, options) {
+  const given = { entries: [{ id: 'p', text: 'look', images: [{ mediaType: 'image/png' }] }], images: ['staged'] }
+  const room = twoTools(t, options), { rooms, id, last, engines, emit, say, choose } = room
+  await say('one')
+  photoWaits(emit)
+  engines[0].given = given
+  await choose('codex')
+  const asks = room.log.at(-1)[1].mayDeliver
+  const until = async found => {
+    for (let n = 0; !found(); n++) {
+      assert.ok(n < 200, JSON.stringify(room.frames()))
+      await settled()
+    }
+  }
+  return { ...room, given, asks, until, photos: conversation => rooms.waiting(id, conversation ?? last(), 'p'),
+    answer: async () => { emit({ type: 'answer', text: 'done' }); return asks() } }
+}
+
+test('what waits with photos goes to the tool chosen meanwhile with them, once its engine is open', async t => {
+  let open
+  const { id, rooms, engines, received, frames, opened, given, answer, until, photos } = await photosForCodex(t, {
+    onOpen: ({ provider }) => provider === 'codex' ? new Promise(resolve => { open = resolve }) : undefined })
+  assert.equal(await answer(), false)
+  await until(() => open)
+  // Until then it is where it was: it can be read there, and nothing says that it left.
+  const before = frames()
+  assert.equal(await photos(), given.entries[0])
+  assert.deepEqual([received.map(({ type }) => type), engines[0].disposed, before.at(-1).type], [['send'], false, 'answer'])
+  open()
+  await until(() => engines[1].carried)
+  assert.deepEqual([opened().map(({ provider }) => provider), engines[1].carried, engines.map(({ disposed }) => disposed)], [['claude', 'codex'], given, [true, false]])
+  assert.deepEqual(frames().slice(before.length).map(({ type }) => type), ['ready', 'start'])
+  assert.equal(rooms.state(id), 'working')
+  await assert.rejects(photos(), { statusCode: 404 })
+  await assert.rejects(photos('00000000-0000-4000-8000-000000000000'), { statusCode: 404 })
+})
+
+for (const how of ['cannot run', 'does not open']) {
+  test(`what waits with photos keeps waiting with them and the reason when the chosen tool ${how}`, async t => {
+    const { id, rooms, engines, received, frames, signedIn, given, say, choose, answer, until, photos } = await photosForCodex(t, {
+      onOpen: ({ provider, emit }) => {
+        if (provider !== 'codex') return
+        emit({ type: 'ready', conversation: 'c1' })
+        throw new Error('no start')
+      } })
+    if (how === 'cannot run') signedIn.delete('codex')
+    assert.equal(await answer(), false)
+    await until(() => frames().at(-1).type === 'notice')
+    assert.match(frames().at(-1).text, how === 'cannot run' ? /codex.*(not signed in|로그인되어 있지)/ : /^no start\n\n.*stays here with its photos/s)
+    assert.deepEqual([received.map(({ type }) => type), engines[0].disposed, rooms.state(id), await photos()], [['send'], false, 'idle', given.entries[0]])
+    assert.deepEqual(frames().filter(({ type }) => ['ready', 'fatal'].includes(type)).length, 1)
+    // The tool it waits in is chosen again: the next message reaches it.
+    await choose('claude')
+    await say('two')
+    assert.equal(received.at(-1).text, 'two')
+  })
+}
+
+test('what waits with photos stays while a turn that began before the new engine opened works, and asks again after another choice', async t => {
+  for (const what of ['turn', 'choice', 'withdrawn', 'closed']) {
+    let open
+    const { id, rooms, engines, choose, answer, until } = await photosForCodex(t, {
+      onOpen: ({ provider }) => provider === 'codex' ? new Promise(resolve => { open = resolve }) : undefined })
+    await answer()
+    await until(() => open)
+    if (what === 'turn') engines[0].emit({ type: 'start', text: '/status' })
+    if (what === 'choice') await choose('claude')
+    if (what === 'withdrawn') engines[0].emit({ type: 'waiting', id: 'p', withdrawn: true })
+    if (what === 'closed') await rooms.close(id)
+    open()
+    await until(() => engines[1].disposed)
+    await settled()
+    assert.deepEqual([engines[0].disposed, engines[0].carried, engines[1].carried], [what === 'closed', what === 'choice' ? 'asked again' : undefined, undefined], what)
+  }
+})
 
 test('what still waits is kept with the reason when the project has no GUSTA for the chosen tool, and only a trusted device reads the tool', async t => {
   const { id, root, context, engines, emit, frames, last, say, choose } = twoTools(t, { onReceive: (frame, emit) => {

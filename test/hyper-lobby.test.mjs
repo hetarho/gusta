@@ -75,11 +75,11 @@ async function lobby(t, deps = {}) {
       const { method, path } = CONTRACT.routes[name]
       const route = routes(context, service).find(entry => entry.path === path)
       assert.equal(route.method, method)
-      return (body, query = '') => route.handler({ body, query: new URLSearchParams(query) })
+      return (body, query = '', params = {}) => route.handler({ body, params, query: new URLSearchParams(query) })
     }
     // `turn`: of the conversation used last.
     return { service, conversations, turn: () => service.turn(conversations.last('lobby')),
-      post: mounted('lobbyFrame'), startOver: mounted('newLobbyConversation'), model: mounted('lobbyModel') }
+      post: mounted('lobbyFrame'), startOver: mounted('newLobbyConversation'), model: mounted('lobbyModel'), waiting: (conversation, waiting) => mounted('lobbyWaiting')(undefined, '', { conversation, waiting }) }
   }
   const started = () => journal.since(0, ['lobby']).findLast(({ data }) => data.type === 'start').id
   return { root, journal, frames, records, started, start, stops }
@@ -112,7 +112,7 @@ function fakeEngine() {
       let working = false
       const end = options.emit
       options.emit = frame => { if (frame.type === 'answer') working = false; end(frame) }
-      return { dispose() { disposals++ }, async receive(frame) {
+      return { dispose() { disposals++ }, waits: id => id === 'w-later' ? { text: 'later', photos: [] } : undefined, async receive(frame) {
         received.push([conversation, frame])
         if (frame.type === 'send' && working) emit({ type: 'waiting', id: `w-${frame.text}`, text: frame.text })
         else if (frame.type === 'send') { working = true; emit({ type: 'start', text: frame.text, speaker: 'claude' }) }
@@ -369,10 +369,12 @@ const until = async (holds, what) => { for (let n = 0; !holds(); n++) { assert.o
 test('while one conversation answers a new one starts, and each keeps its frames, waiting messages, proposal and Stop', async t => {
   const engine = fakeEngine()
   const { frames, records, start } = await lobby(t, { editorChat: engine.editorChat })
-  const { service, conversations, post, startOver } = start()
+  const { service, conversations, post, startOver, waiting } = start()
   await post({ type: 'send', text: 'one' })
   const first = conversations.last('lobby')
   const second = (await startOver()).id
+  await assert.rejects(waiting(second, 'w-later'), { statusCode: 404 })
+  assert.equal(engine.opened.length, 1, 'a read opens no engine')
   assert.notEqual(second, first)
   assert.deepEqual([(await startOver()).id, engine.opened.length], [second, 1], 'the empty one is used again and opens no engine')
   await post({ type: 'send', text: 'two' })
@@ -380,6 +382,8 @@ test('while one conversation answers a new one starts, and each keeps its frames
   await post({ type: 'send', text: 'later', conversation: first })
   assert.deepEqual(engine.received.map(([id, { conversation, text }]) => [id, conversation, text]),
     [[first, undefined, 'one'], [second, undefined, 'two'], [first, undefined, 'later']])
+  assert.deepEqual(await waiting(first, 'w-later'), { text: 'later', photos: [] })
+  await assert.rejects(waiting(first, 'w-other'), { statusCode: 404 })
   const turns = [first, second].map(id => service.turn(id))
   assert.ok(turns[0].id < turns[1].id)
 

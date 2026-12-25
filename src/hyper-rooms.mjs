@@ -406,13 +406,16 @@ export function create(context) {
   }
 
   function drop(talk) {
-    const { session } = talk
-    talk.session = null
+    const { session, next } = talk
+    talk.session = talk.next = null
     Object.assign(talk, { turn: false, locked: false, approval: false, questions: false, seen: false })
     session?.engine?.dispose()
+    next?.engine?.dispose()
   }
 
   function onFrame(room, talk, session, frame) {
+    // It has not taken over yet: see `handOver`.
+    if (session.held) return void session.held.push(frame)
     if (talk.session !== session) return
     const { id, name } = room.project
     if (frame.type === 'questions' && frame.runs) {
@@ -446,7 +449,7 @@ export function create(context) {
         if (frame.text !== undefined) session.taken?.()
         if (frame.type === 'waiting') {
           if (frame.text === undefined) session.waiting.delete(frame.id)
-          else session.waiting.set(frame.id, frame.text)
+          else session.waiting.set(frame.id, { text: frame.text, photos: frame.images > 0 })
         }
         break
       case 'answer':
@@ -536,10 +539,11 @@ export function create(context) {
   }
 
   // The owner's tool is never left for another one, so a message for it is refused with the reason (HYPER-38).
-  async function checkChosen(room, talk) {
+  // `leaving`: what waits is about to go to that tool.
+  async function checkChosen(room, talk, leaving = false) {
     const chosen = ownerModels.chosen(talk.key), { root } = room.project
     // A message into a working engine goes to its tool.
-    if (!chosen || inUse(talk) && !(talk.locked && !talk.turn && talk.session?.provider === chosen)) return
+    if (!chosen || !leaving && inUse(talk) && !(talk.locked && !talk.turn && talk.session?.provider === chosen)) return
     const [users, policy, t] = [await access(), await policyOf(root), translator(await readUiLanguage())]
     const refuseFor = (reason, until) => { throw refuse(409, chosenRefusal(t, chosen, reason, until), view(room, talk)) }
     if (users && closedToProjects(chosen)) refuseFor(closedToProjects(chosen))
@@ -564,13 +568,71 @@ export function create(context) {
   function carryWaiting(room, talk, session) {
     // During a run and before an open proposal the engine goes on, and what waits stays with it.
     if (!session.waiting.size || talk.locked || talk.approval || session.chosen === ownerModels.chosen(talk.key)) return
+    // Photos leave only after the checks. The engine asks for them next.
+    if (hasPhotos(session)) return
     const text = takeWaiting(room, talk, session)
     checkKit(room, talk).then(() => arrive(room, talk)).then(next => forward(room, talk, next, { type: 'send', text }))
       .catch(error => keepRefused(room, talk, text, error))
   }
 
+  const waitingText = session => [...session.waiting.values()].map(({ text }) => text).join('\n\n')
+  const hasPhotos = session => [...session.waiting.values()].some(({ photos }) => photos)
+
+  // Photos are only in the engine, so what waits with them stays there until nothing refuses it (ARCH-13).
+  async function carryPhotos(room, talk, session) {
+    // They go with the others that wait.
+    if (talk.next) return
+    await checkChosen(room, talk, true)
+    const { provider, users } = await toolOf(room.project.root, ownerModels.chosen(talk.key))
+    await fit(room, talk, { folder: session.folder, provider }, users)
+    // A command can have begun meanwhile. Its end asks again.
+    if (talk.session !== session || talk.turn || talk.next || !session.waiting.size) return
+    // Not awaited: the engine that asks has to end its own turn first.
+    handOver(room, talk, session).catch(error => process.emitWarning(`What waits stays with its tool: ${error.code ?? error.name}`))
+  }
+
+  // Opens the engine of the chosen tool beside `old`, which stays the conversation's until the other one is ready. So an
+  // opening that fails loses nothing, and what waits can be read and taken back all the while.
+  async function handOver(room, talk, old) {
+    const next = talk.next = newSession(talk)
+    // Its frames count once it has taken over.
+    next.held = []
+    // As in `leaves`: the turn that just ended can still store the run it started.
+    const opening = Promise.all([...old.turns, new Promise(resolve => setImmediate(resolve))]).then(() => start(room, talk, next, true))
+    next.ready = opening
+    const error = await opening.then(() => null, error => error)
+    // The conversation left both.
+    if (talk.next !== next) return next.engine?.dispose()
+    talk.next = null
+    const again = next.chosen !== ownerModels.chosen(talk.key) || talk.locked || talk.approval
+    if (error || again || talk.turn || !old.waiting.size) {
+      next.engine?.dispose()
+      // The end of a turn asks by itself.
+      if (talk.turn || !old.waiting.size) return
+      return again ? track(room, talk, old, old.engine.carry(), true) : tellHeld(room, talk, error)
+    }
+    const given = old.engine.release(), { held } = next
+    drop(talk)
+    talk.session = next
+    next.held = null
+    for (const frame of held) onFrame(room, talk, next, frame)
+    track(room, talk, next, next.engine.carry(given), true)
+  }
+
+  // What waits with photos keeps waiting, and the conversation says why. The next message asks again.
+  async function tellHeld(room, talk, error) {
+    if (!alive(room)) return
+    const t = translator(await readUiLanguage())
+    const stays = t('What waits stays here with its photos. It goes out with your next message, or you can take it back.',
+      '대기 중인 메시지는 사진과 함께 여기에 남아 있습니다. 다음 메시지와 함께 전달되며, 철회할 수도 있습니다.')
+    const { outside } = error
+    for (const frame of [{ type: 'notice', text: `${error.message}\n\n${stays}`, ...(outside && { private: true }) }, ...(outside ? [{ type: 'notice', text: outside }] : [])]) {
+      journal.append(room.place, 'frame', frame, talk.id)
+    }
+  }
+
   function takeWaiting(room, talk, session) {
-    const text = [...session.waiting.values()].join('\n\n')
+    const text = waitingText(session)
     for (const id of [...session.waiting.keys()]) forward(room, talk, session, { type: 'withdraw', id })
     return text
   }
@@ -591,9 +653,16 @@ export function create(context) {
   async function mayDeliver(room, talk, session) {
     try {
       await checkKit(room, talk)
+      // During a run the engine goes on, as in `carryWaiting`.
+      if (hasPhotos(session) && !talk.locked && await outmoded(room, talk, session)) {
+        await carryPhotos(room, talk, session)
+        return false
+      }
       await fit(room, talk, session, await access())
     } catch (error) {
-      if (talk.session === session && session.waiting.size) await keepRefused(room, talk, takeWaiting(room, talk, session), error)
+      if (talk.session !== session || !session.waiting.size) return false
+      if (hasPhotos(session)) await tellHeld(room, talk, error)
+      else await keepRefused(room, talk, takeWaiting(room, talk, session), error)
       return false
     }
     if (talk.session !== session) return false
@@ -625,7 +694,7 @@ export function create(context) {
     try {
       const { folder, problem } = await (users ? users.invoke('./hyper-workspaces.mjs', 'openWorkspace', root, talk.id) : workspaces.openWorkspace(root, talk.id))
       session.folder = folder
-      if (problem && talk.session === session) journal.append(room.place, 'frame', { type: 'notice', text: t(`The workspace of this conversation is ready, but its preparation did not finish. ${problem}`,
+      if (problem && owns(talk, session)) journal.append(room.place, 'frame', { type: 'notice', text: t(`The workspace of this conversation is ready, but its preparation did not finish. ${problem}`,
         `이 대화의 작업 공간은 만들었지만 준비 명령이 끝나지 않았습니다. ${problem}`) }, talk.id)
     } catch (error) {
       if (error.code !== 'NO_COMMIT') throw error
@@ -667,6 +736,12 @@ export function create(context) {
     throw Object.assign(new Error(unfitReason(t, { kit: now.kit, provider, shared })), { outside: unfitOutside(t) })
   }
 
+  // `turns`: frames that can run a turn, until the engine is done with them. `waiting`: id → { text, photos } of a
+  // message. `photosAt`: what the check of a message's first image returned. `held`: see `handOver`.
+  const newSession = talk => ({ chosen: ownerModels.chosen(talk.key), turns: new Set(), waiting: new Map() })
+  // `next`: the session of the engine that opens to take over.
+  const owns = (talk, session) => talk.session === session || talk.next === session
+
   async function start(room, talk, session, works) {
     const { id, root } = room.project
     // It would stop this conversation's first turn too.
@@ -675,7 +750,7 @@ export function create(context) {
     await place(room, talk, session, users, works)
     session.provider = provider
     // With another choice since, the devices already know the tool of the next turn.
-    if (talk.session === session && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
+    if (owns(talk, session) && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
     if (works) {
       try { await fit(room, talk, session, users) } catch (error) {
         // As without a commit: the conversation stays as it was.
@@ -688,7 +763,7 @@ export function create(context) {
     const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...rest } = env
     const language = await readUiLanguage()
     // The project can have been removed meanwhile. It gets no token then.
-    if (talk.session !== session) throw new Error('The room was closed.')
+    if (!owns(talk, session)) throw new Error('The room was closed.')
     const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl,
       [PROJECT_ENV.conversation]: talk.id }
     const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
@@ -709,7 +784,7 @@ export function create(context) {
       }),
     })
     // The room was closed meanwhile.
-    if (talk.session !== session) session.engine.dispose()
+    if (!owns(talk, session)) session.engine.dispose()
     else settle(room, talk)
   }
 
@@ -730,8 +805,7 @@ export function create(context) {
       const opened = !talk.session
       if (opened) {
         if (!alive(room)) throw gone()
-        // `turns`: frames that can run a turn, until the engine is done with them. `waiting`: id → text of a message.
-        const session = talk.session = { chosen: ownerModels.chosen(talk.key), turns: new Set(), waiting: new Map() }
+        const session = talk.session = newSession(talk)
         talk.stopped = false
         session.ready = start(room, talk, session, works)
         session.ready.catch(error => {
@@ -762,11 +836,15 @@ export function create(context) {
     }
   }
 
-  function forward(room, talk, session, frame) {
-    const done = Promise.resolve(session.engine.receive(frame))
+  const forward = (room, talk, session, frame) =>
+    track(room, talk, session, session.engine.receive(frame), ['send', 'decision'].includes(frame.type))
+
+  // `turns`: what the engine does can run a turn.
+  function track(room, talk, session, work, turns) {
+    const done = Promise.resolve(work)
     done.catch(error => failed(room, talk, session, error))
     frames.add(done)
-    if (['send', 'decision'].includes(frame.type)) {
+    if (turns) {
       const over = done.catch(() => {}).then(() => { session.turns.delete(over) })
       session.turns.add(over)
     }
@@ -876,12 +954,14 @@ export function create(context) {
       if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
       const room = await roomOf(id), works = MESSAGE_FRAMES.includes(frame.type)
       const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
-      // Images stay in the engine that got the first of them, and so does their message.
-      const begins = frame.type === 'send' ? !(frame.images > 0) : frame.type === 'attach' && frame.index === 0
+      // Images stay in the engine that got the first of them, and so does their message, which was checked with it. When
+      // a turn that worked then has ended, that check does not count for the turn the message starts now (HYPER-46).
+      const begins = talk => frame.type === 'send' ? !(frame.images > 0) || !stands(talk, talk.session?.photosAt)
+        : frame.type === 'attach' && frame.index === 0
       let begun = false, checked
       const talk = await target(room, conversation, async talk => {
         begun = starts(talk, frame)
-        if (begun) checked = await checkKit(room, talk, works && !begins)
+        if (begun) checked = await checkKit(room, talk, works && !begins(talk))
         mark(talk)
         // A closed conversation is a tab again before its engine opens.
         if (works) conversations.used(room.place, talk.id)
@@ -889,14 +969,14 @@ export function create(context) {
       // Not in the step above: the removal of a project waits for that one, and a slow read must not hold it.
       if (!begun && await restsHeld(room, talk, frame)) return view(room, talk)
       const ready = async () => {
-        if (begins) return arrive(room, talk)
+        if (begins(talk)) return arrive(room, talk)
         const session = await open(room, talk, works)
         // An approval starts work in the folder too.
         if (begun && !works) await refit(room, talk, session)
         return session
       }
-      // The turn it was meant for can have ended. The rest of a message with images was checked with its first image.
-      const stale = () => starts(talk, frame) && (!works || begins) && !stands(talk, checked)
+      // The turn it was meant for can have ended.
+      const stale = () => starts(talk, frame) && (!works || begins(talk)) && !stands(talk, checked)
       let session
       for (;;) {
         session = await ready().catch(error => unlessStale(error, stale())).catch(error => {
@@ -907,6 +987,7 @@ export function create(context) {
         if (session && !stale()) break
         checked = await checkAgain(room, talk)
       }
+      if (frame.type === 'attach' && frame.index === 0) session.photosAt = checked
       // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
       if (frame.type === 'send' && !busy(talk)) {
         const { ok, ...now } = await deliver(room, talk, session, frame)
@@ -917,6 +998,11 @@ export function create(context) {
       // A decision runs a whole turn. Its frames report the result.
       forward(room, talk, session, frame)
       return view(room, talk)
+    },
+    async waiting(id, conversation, waiting) {
+      const talk = await target(await roomOf(id), conversation), message = talk.session?.engine?.waits(waiting)
+      if (!message) throw refuse(404, 'This message does not wait any more.')
+      return message
     },
     // A new, empty conversation beside the others, or the open empty one (HYPER-27). Its first message opens an engine.
     // One from an external session is marked, and one from a trusted device can end the mark of the room (HYPER-33).
@@ -1042,11 +1128,12 @@ export function create(context) {
 }
 
 export function routes(context, service) {
-  const { rooms, roomFrame, newRoomConversation, roomModel, chooseRoomModel, report } = CONTRACT.routes
+  const { rooms, roomFrame, newRoomConversation, roomWaiting, roomModel, chooseRoomModel, report } = CONTRACT.routes
   return [
     { ...rooms, handler: () => service.list() },
     { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
     { ...newRoomConversation, handler: ({ params }) => service.newConversation(params.id) },
+    { ...roomWaiting, handler: ({ params }) => service.waiting(params.id, params.conversation, params.waiting) },
     { ...roomModel, handler: ({ params, query }) => service.model(params.id, query.get('conversation') ?? undefined) },
     { ...chooseRoomModel, handler: ({ params, body }) => service.chooseModel(params.id, body) },
     { ...report, handler: ({ params, query }) => service.report(params.id, params.name, query?.get('conversation') ?? undefined) },

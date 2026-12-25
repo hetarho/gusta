@@ -5,6 +5,8 @@ const { choiceBridge } = require('./choices.cjs')
 const { displayLanguage } = require('./language.cjs')
 const { connectChat } = require('./channel.cjs')
 
+// Room for the labels of eight images, the most a CLI announces.
+const IMAGE_LABELS = 100
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const tools = ['claude', 'codex', 'agy']
 // What the coordinator is doing, as src/chat-activity.mjs names it. Anything else shows as waiting.
@@ -73,13 +75,22 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
   let folder, channel, gallery, generation = 0, disposed = false
   const blank = () => ({ conversations: [], messages: [], revision: 0, approval: null, canShare: false, active: false,
     provider: null, connection: 'idle', error: '', partial: '', activity: '', startedAt: 0, snapshot: null, suggestion: null, run: null, cli: null,
-    canWait: false, waiting: [] })
+    canWait: false, canWaitImages: false, waiting: [] })
   let state = blank()
   let updatedAt = 0
   // The last request a coordinator received: a suggestion belongs to it.
   let asked = ''
   // Passed messages the ending turn gave back unread: they wait ahead of the others, in the order sent.
   let returned = []
+  // The images of a message return to the composer when it is withdrawn, and only this side still has them (ARCH-13).
+  // `sentImages`: by the key of its `send`, until its `waiting` frame. `waitingImages`: by its id in that frame.
+  // Neither is part of the state: every render would post them again.
+  let sentKey = 0
+  const sentImages = new Map(), waitingImages = new Map()
+  function forgetImages() {
+    sentImages.clear()
+    waitingImages.clear()
+  }
 
   function render() {
     if (disposed) return
@@ -154,7 +165,10 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.project = event.name
         // Waiting messages live in the engine: a new one holds none.
         state.canWait = event.waiting === true
+        // An older CLI refuses images while it works.
+        state.canWaitImages = event.waitingImages === true
         state.waiting = []
+        forgetImages()
         break
       case 'history': {
         if (!state.history || event.conversation !== state.conversation || !Array.isArray(event.conversations)) return
@@ -204,11 +218,19 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         break
       // With `text` a message starts to wait. Then it is withdrawn or delivered.
       case 'waiting': {
-        const { id, text, withdrawn, delivered } = event
+        const { id, text, withdrawn, delivered, key } = event
         if (!state.canWait || !uuid(id)) return
         const others = state.waiting.filter(entry => entry.id !== id)
-        if (withdrawn === true || delivered === true) state.waiting = others
-        else if (typeof text === 'string' && text && text.length <= 24000) {
+        if (withdrawn === true || delivered === true) {
+          const taken = waitingImages.get(id)
+          waitingImages.delete(id)
+          state.waiting = others
+          if (taken && withdrawn === true) post({ type: 'restore', generation, ...taken })
+        // The labels of its images stand behind the text.
+        } else if (typeof text === 'string' && text && text.length <= 24000 + (event.images > 0 ? IMAGE_LABELS : 0)) {
+          if (sentImages.has(key)) waitingImages.set(id, sentImages.get(key))
+          // The CLI takes messages in order, so what became of the earlier ones is known.
+          for (const sent of sentImages.keys()) if (sent <= key) sentImages.delete(sent)
           const at = returned.includes(id) ? others.filter(entry => returned.includes(entry.id)).length : others.length
           state.waiting = [...others.slice(0, at), { id, text }, ...others.slice(at)]
         } else return
@@ -288,6 +310,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
         state.canShare = false
         state.run = null
         state.waiting = []
+        forgetImages()
         unmark()
         state.error = event.text
         state.cli = event.cli ?? null
@@ -305,6 +328,7 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
 
   function close() {
     generation++
+    forgetImages()
     onQuestions(null)
     channel?.dispose()
     channel = undefined
@@ -438,7 +462,13 @@ function chatController({ vscode, cli, protocol, refresh, post, onQuestions = ()
       // Each image travels in its own frame, ahead of the message it belongs to.
       for (const [index, image] of images.entries()) if (channel.send({ type: 'attach', index, ...image }) === false) return
       // The engine drops what is around the text and keeps the indent of its first line: it can be code.
-      channel.send({ type: 'send', text: message.text.trimEnd(), ...(images.length ? { images: images.length } : {}), ...(key ? { expectedDecision: key } : {}) })
+      const text = message.text.trimEnd(), keeps = images.length > 0 && state.canWaitImages
+      if (keeps) {
+        // Most begin a turn at once and never wait. Those before the last few are settled.
+        sentImages.set(++sentKey, { text, images })
+        sentImages.delete(sentKey - 4)
+      }
+      channel.send({ type: 'send', text, ...(images.length ? { images: images.length } : {}), ...(keeps ? { key: sentKey } : {}), ...(key ? { expectedDecision: key } : {}) })
     }
     if (message.type === 'decision' && state.approval && state.approval.id === message.id && typeof message.approve === 'boolean') {
       channel.send({ type: 'decision', id: message.id, approve: message.approve })

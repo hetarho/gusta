@@ -254,7 +254,7 @@ function controller(folders = [local]) {
   })
   const current = () => state.at(-1)
   const send = (type, extra) => chat.receive({ type, generation: current().generation, ...extra })
-  return { chat, handlers, sent, closed, actions, current, send, workspace, notices, vscode, openings }
+  return { chat, states: state, handlers, sent, closed, actions, current, send, workspace, notices, vscode, openings }
 }
 
 test('decision indicators survive hidden views, hide question text and reset with the connection', async () => {
@@ -915,6 +915,39 @@ test('during a turn the host sends a message, tracks the waiting ones and takes 
   c.emit({ type: 'waiting', id: first, text: 'left over' })
   c.emit({ type: 'fatal', text: 'gone' })
   assert.deepEqual(c.current().waiting, [])
+  c.chat.dispose()
+})
+
+test('a message with images waits when the CLI keeps them, and a withdraw gives its text and images back once', async () => {
+  const c = await waitingController(), image = { mediaType: 'image/png', data: 'iVBORw0KGgo=' }, other = { ...image, data: 'iVBORw0KGgoA' }
+  const limits = { count: 4, bytes: 1000 }
+  const restored = () => c.states.filter(({ type }) => type === 'restore')
+  // An older CLI keeps text alone: its messages carry no key.
+  c.emit({ type: 'ready', provider: 'claude', waiting: true, images: limits })
+  assert.equal(c.current().canWaitImages, false)
+  await c.send('submit', { text: 'old', images: [image] })
+  assert.deepEqual(c.sent.at(-1)[1], { type: 'send', text: 'old', images: 1 })
+  c.emit({ type: 'ready', provider: 'claude', waiting: true, waitingImages: true, images: limits })
+  assert.equal(c.current().canWaitImages, true)
+  c.emit({ type: 'start', text: 'question', speaker: 'claude' })
+  const keys = []
+  for (const [text, images] of [['look', [image, other]], ['look', [other]]]) {
+    await c.send('submit', { text, images })
+    const { key, ...frame } = c.sent.at(-1)[1]
+    assert.deepEqual(frame, { type: 'send', text, images: images.length })
+    keys.push(key)
+  }
+  assert.notEqual(keys[0], keys[1])
+  c.emit({ type: 'waiting', id: first, text: 'look\n[Image 1] [Image 2]', images: 2, key: keys[0] })
+  c.emit({ type: 'waiting', id: second, text: 'x'.repeat(24000) + '\n[Image 1]', images: 1, key: keys[1] })
+  assert.deepEqual(c.current().waiting.map(({ id }) => id), [first, second])
+  assert.equal(JSON.stringify(c.current()).includes(image.data), false, 'no render posts the images again')
+  await c.send('withdraw', { id: first })
+  assert.equal(restored().length, 0, 'not before the engine gave it up')
+  c.emit({ type: 'waiting', id: first, withdrawn: true })
+  c.emit({ type: 'waiting', id: first, withdrawn: true })
+  c.emit({ type: 'waiting', id: second, delivered: true })
+  assert.deepEqual(restored(), [{ type: 'restore', generation: c.states.at(-1).generation, text: 'look', images: [image, other] }])
   c.chat.dispose()
 })
 

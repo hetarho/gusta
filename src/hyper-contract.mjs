@@ -63,6 +63,7 @@ import { fileURLToPath } from 'node:url'
  * @property {(id: string, frame: object, options?: {external?: boolean}) => Promise<{state: RoomState, status: string}>} receive
  *   takes a client frame with its `conversation` and answers the state of that conversation. `external`: a command of an
  *   external session, which marks the conversation and the room (HYPER-33)
+ * @property {(id: string, conversation: string, waiting: string) => Promise<WaitingMessage>} waiting opens no engine
  * @property {(id: string, options?: {external?: boolean}) => Promise<ConversationRecord>} newConversation
  * @property {(id: string, name: string, on: boolean, conversation?: string) => Promise<void>} flag something waits for the
  *   owner outside the engine
@@ -104,6 +105,10 @@ import { fileURLToPath } from 'node:url'
  * @property {HyperEvent[]} standing on the newest page: the frames from before `frames` that still hold (`ready`, `plan`,
  *   `questions`, `run`, `waiting`) and the `answer` of the last saved turn, for its buttons and its proposal
  * @property {HyperEvent[]} frames on the newest page: the frames since the last turn in `turns`, without `history` frames
+ *
+ * @typedef {{text: string, photos: {mediaType: string, data: string}[]}} WaitingMessage
+ *   `GET …/conversations/:conversation/waiting/:waiting`: a message that waits in the open engine, as its writer sent it, by the
+ *   `id` of its `waiting` frame. `data` is base64. 404 when it does not wait there. No journal and no file holds the photos.
  *
  * `POST …/conversations/:conversation` takes `{open: boolean}` and answers the ConversationRecord.
  * `POST …/conversation` begins a new conversation, or goes to the open empty one, and answers its ConversationRecord.

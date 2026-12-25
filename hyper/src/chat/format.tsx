@@ -5,12 +5,16 @@ const LIST = /^(?:([-*])|(\d+)\.)\s+(.+)$/;
 const FENCE = /^\s*```/;
 // The line under a table header: dashes, optionally aligned, split by pipes.
 const TABLE_RULE = /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?)?\s*$/;
+// An escaped character, an inline code span or a pipe: only a pipe on its own splits cells.
+const CELL_PART = /\\.|`[^`\n]+`|\|/g;
 
 export type ChipActions = { copy?: (text: string) => void; fill?: (text: string) => void };
 
 type Span = { kind: 'text' | 'code' | 'strong' | 'link'; text: string };
+type Align = 'left' | 'center' | 'right' | undefined;
 type Block =
-  | { kind: 'code' | 'table' | 'heading' | 'paragraph'; text: string }
+  | { kind: 'code' | 'heading' | 'paragraph'; text: string }
+  | { kind: 'table'; header: string[]; align: Align[]; rows: string[][] }
   | { kind: 'list'; items: { number?: number; text: string }[] };
 
 function spans(text: string): Span[] {
@@ -37,6 +41,29 @@ function inline(text: string, actions?: ChipActions): ReactNode[] {
   });
 }
 
+/** The trimmed cells of a table line, without its outer pipes. */
+function cells(line: string): string[] {
+  const row = line.trim();
+  const cuts = [...row.matchAll(CELL_PART)].filter(([part]) => part === '|').map((match) => match.index);
+  const edges = [-1, ...cuts, row.length];
+  const found = edges.slice(1).map((end, at) => row.slice(edges[at] + 1, end));
+  if (cuts[0] === 0) found.shift();
+  if (cuts.at(-1) === row.length - 1) found.pop();
+  return found.map((cell) => cell.trim().replaceAll('\\|', '|'));
+}
+
+function table(head: string, rule: string, body: string[]): Block {
+  const rows = [cells(head), ...body.map(cells)];
+  // A longer row widens the table, so that nothing the answer says is left out.
+  const width = Math.max(...rows.map((row) => row.length));
+  const [header, ...rest] = rows.map((row) => [...row, ...Array<string>(width - row.length).fill('')]);
+  const align = cells(rule).map((mark): Align => {
+    if (mark.endsWith(':')) return mark.startsWith(':') ? 'center' : 'right';
+    return mark.startsWith(':') ? 'left' : undefined;
+  });
+  return { kind: 'table', header, align, rows: rest };
+}
+
 export function parseText(text: string): Block[] {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const startsTable = (at: number) => lines[at].includes('|') && TABLE_RULE.test(lines[at + 1] ?? '');
@@ -52,9 +79,10 @@ export function parseText(text: string): Block[] {
       if (index < lines.length) index++;
       blocks.push({ kind: 'code', text: code.join('\n') });
     } else if (startsTable(index - 1)) {
-      const rows = [line];
-      while (index < lines.length && lines[index].includes('|')) rows.push(lines[index++]);
-      blocks.push({ kind: 'table', text: rows.join('\n') });
+      const rule = lines[index++];
+      const body = [];
+      while (index < lines.length && lines[index].includes('|')) body.push(lines[index++]);
+      blocks.push(table(line, rule, body));
     } else if (heading) {
       blocks.push({ kind: 'heading', text: heading[1] });
     } else if (item) {
@@ -78,9 +106,26 @@ export function parseText(text: string): Block[] {
   return blocks;
 }
 
+function drawTable({ header, align, rows }: Extract<Block, { kind: 'table' }>, key: number, actions?: ChipActions) {
+  // The column names name the frame, so it needs no words of its own in either language.
+  const name = header.map(plainText).filter(Boolean).join(', ') || 'Table';
+  const style = (column: number) => align[column] && { textAlign: align[column] };
+  return (
+    <div className="table-frame" key={key} role="group" aria-label={name} tabIndex={0}>
+      <table>
+        <thead><tr>{header.map((cell, column) => <th key={column} scope="col" style={style(column)}>{inline(cell, actions)}</th>)}</tr></thead>
+        <tbody>{rows.map((row, at) => (
+          <tr key={at}>{row.map((cell, column) => <td key={column} style={style(column)}>{inline(cell, actions)}</td>)}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
 export function formatText(text: string, actions?: ChipActions): ReactNode[] {
   return parseText(text).map((block, key) => {
     if (block.kind === 'code') return <pre key={key}><code>{block.text}</code></pre>;
+    if (block.kind === 'table') return drawTable(block, key, actions);
     if (block.kind === 'heading') return <h3 key={key}>{inline(block.text, actions)}</h3>;
     if (block.kind !== 'list') return <p key={key}>{inline(block.text, actions)}</p>;
     const start = block.items[0].number;

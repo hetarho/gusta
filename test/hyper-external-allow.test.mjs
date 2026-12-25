@@ -23,7 +23,7 @@ const REFUSED = [
   'push', 'subscribePush', 'unsubscribePush',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
-  'openLobbyConversation', 'openRoomConversation', 'chooseTheme',
+  'openLobbyConversation', 'openRoomConversation', 'lobbyWaiting', 'roomWaiting', 'chooseTheme',
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting',
   'roomInbox', 'confirmInboxEntry', 'roomKit', 'changeRoomKit',
 ]

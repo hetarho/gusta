@@ -1,6 +1,7 @@
 // The conversations of the lobby and of each room (HYPER-39, HYPER-40): the server's records and pages, checked, and
 // the names this page keeps them under. A place is named by its stream.
 import { emptyConversation, reduceConversation, type ChatFrame, type Conversation, type Message } from '../chat/reduce';
+import type { Attachment } from '../features/attach/image';
 import { lobbyStream, roomStates, roomStream, routes, type RoomState } from './transport';
 
 export type ConversationRecord = {
@@ -44,8 +45,8 @@ export function splitKey(key: string): { stream: string; id?: string } {
   return at > 0 && (UUID.test(id) || TEMPORARY.test(id)) ? { stream: key.slice(0, at), id } : { stream: key };
 }
 
-type LobbyRoute = 'newLobbyConversation' | 'lobbyConversations' | 'lobbyConversation' | 'openLobbyConversation';
-type RoomRoute = 'newRoomConversation' | 'roomConversations' | 'roomConversation' | 'openRoomConversation';
+type LobbyRoute = 'newLobbyConversation' | 'lobbyConversations' | 'lobbyConversation' | 'openLobbyConversation' | 'lobbyWaiting';
+type RoomRoute = 'newRoomConversation' | 'roomConversations' | 'roomConversation' | 'openRoomConversation' | 'roomWaiting';
 const pathOf = (stream: string, lobby: LobbyRoute, room: RoomRoute) => stream === lobbyStream ? routes[lobby].path
   : routes[room].path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
 
@@ -61,6 +62,8 @@ export function pagePath(stream: string, id: string, before?: string) {
 }
 export const setOpenPath = (stream: string, id: string) =>
   pathOf(stream, 'openLobbyConversation', 'openRoomConversation').replace(':conversation', encodeURIComponent(id));
+export const waitingPath = (stream: string, id: string, waiting: string) => pathOf(stream, 'lobbyWaiting', 'roomWaiting')
+  .replace(':conversation', encodeURIComponent(id)).replace(':waiting', encodeURIComponent(waiting));
 
 const fields = (data: unknown) => (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
 const textOf = (value: unknown) => typeof value === 'string' ? value : '';
@@ -74,6 +77,14 @@ export function readConversationRecord(data: unknown): ConversationRecord | unde
     id, title: textOf(title), state: roomStates.find((entry) => entry === state) ?? 'idle', status: textOf(status),
     open: open === true, at: textOf(at), result: eventId(result),
   };
+}
+
+/** A message that waits in the engine, as its writer sent it. */
+export function readWaitingMessage(data: unknown): { text: string; photos: Attachment[] } | undefined {
+  const { text, photos } = fields(data);
+  if (typeof text !== 'string' || !Array.isArray(photos) || !photos.length) return undefined;
+  const read = photos.map(fields).map(({ mediaType, data }) => ({ mediaType: textOf(mediaType), data: textOf(data) }));
+  return read.every(({ mediaType, data }) => mediaType && data) ? { text, photos: read } : undefined;
 }
 
 export function readConversationList(data: unknown): ConversationList | undefined {

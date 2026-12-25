@@ -285,6 +285,12 @@
   .message pre { @apply overflow-x-auto rounded-lg bg-panel p-2; }
   .message ol, .chat-card ol { @apply list-decimal pl-5; }
   .message ul, .chat-card ul { @apply list-disc pl-5; }
+  /* A wide table scrolls in its own frame. Its words stay whole, so Korean wraps between words. */
+  .table-frame { @apply max-w-full overflow-x-auto overscroll-x-contain; overflow-wrap: normal; word-break: keep-all; }
+  .table-frame table { @apply w-full border-collapse; }
+  .table-frame :is(th, td) { @apply px-2 py-1 text-left align-top; }
+  .table-frame th { @apply font-semibold text-muted; }
+  .table-frame tbody tr { @apply border-t border-edge; }
   .code-chip { @apply rounded bg-raised px-1 text-accent; }
   .chat-card { @apply mx-3 mt-2 space-y-1 text-small; }
   .progress-bar { @apply h-1 w-full overflow-hidden rounded-full bg-edge; }
