@@ -432,6 +432,7 @@ gusta-kind: sessions
 - 261225 suggest ARCH-13: 도구를 쓰는 중에 읽은 메시지: Claude는 턴 끝에 결과 하나만 준다. 그래서 도구를 부르기 전에 쓴 글은 지금처럼 턴이 끝나면 답에서 빠지고, 그 앞뒤 메시지는 마지막 답 하나를 함께 가진다(T383, 답이 늘거나 줄지 않게 한 조건). 앞 메시지에 한 답이 그 글에만 있으면 끝난 뒤에는 보이지 않는다. 그 글을 메시지 아래에 남길지 /gusta sketch에서 정하기
 - 261225 decided T387: T387: how is a secret kept out of the working text while it is still being written? Chosen: hold back its beginning (8+ characters) at the end of a progress frame. Alternative: only the check of whole values, which leaves nearly the whole value in earlier frames and the journal.
 - 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
+- 261225 parked ARCH-13: T384 반영 뒤 소유자 확인: 휴대폰에서 한 턴이 진행되는 동안 메시지 세 개를 보내고, 각 답이 그 메시지 아래에 보이는지, 턴이 끝난 뒤와 대화를 다시 연 뒤에도 같은 순서인지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## unlanded
 | id | tag | branch | commit | at |
