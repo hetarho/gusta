@@ -488,6 +488,7 @@ gusta-kind: sessions
 - 261225 suggest HYPER-34: T420: 게시 카드가 누름을 기다려도 기기 알림은 오지 않는다(HYPER-34의 종류가 아님). 권한 요청처럼 기기 알림을 보낼지 /gusta sketch에서 정하기를 추천
 - 261225 suggest T420: 기준 커밋에서도 실패하는 테스트 6개(맡김 단위 환경에서 실행): hyper-notices의 rejected sign-in, editor-chat의 coordinator outside the worker policy, hyper-accounts-view 3개, hyper-rooms의 real engine of the chosen tool. 마감 전체 검사에서 다시 확인하고 실패하면 수정 태스크로
 - 261225 decided T421 HYPER-48: T421에서 정한 것 넷. (1) App.tsx를 고치지 않으려고 라이브의 데이터를 이미 방에 내려가는 store.progress 안의 live로 넘긴다 (alt: App.tsx에 prop 추가). (2) 화면 이름의 한국어는 '라이브'다 (alt: 한국어 화면에도 Live). 이유: 다른 화면 이름도 한국어이고 한국어 화면에 영어가 남지 않는지 보는 검사가 있다. (3) 저절로 멈춘 제품에도 중지 대신 시작을 보이고, 중지된 제품에도 마지막 배포의 실패 이유를 남긴다 (alt: 중지 상태에서만 시작, 실패 상태에서만 이유). (4) 화면이 네 개가 되어 진행 화면 테스트의 기대값 한 줄을 고치고 touches에 더했다
+- 261225 decided T437: 중지가 실패하면 제품 상태를 어떻게 둘까? 선택: 중지 표시를 되돌려 실제 상태(운영 중 또는 실패)를 보여 준다. 대안: 중지됨으로 두고 실패만 알린다. 이유: 확인된 성공 뒤에만 중지됨이라고 말해야 한다. 중지 도중 서버가 재시작되면 이전처럼 중지를 마저 끝낸다
 
 ## unlanded
 | id | tag | branch | commit | at |
