@@ -17,6 +17,7 @@ The owner reads answers on a phone. A table in an answer is shown as its written
 - [x] Each table row as a card with the column names as labels ← the owner chose sideways scroll
 - [o] Entering a conversation shows its newest messages first, in the lobby as in a room; earlier ones are read on going back. It never fills from the first message on ← the owner: loading from the first message gets cut midway and leaves old history on screen
 - [o] A room has a visible button for a new conversation, as the lobby has ← the owner: "the button is only in the lobby"; today the room offers it only inside its menu sheet
+- [o] The top of the lobby shows no photograph ← the owner: "it only takes up space"
 - [o] An empty conversation shows no photograph ← the owner: "why is there a TV in an empty chat, remove it"
 - [o] The chat should feel like Codex or Claude Code: the owner's stated measure for chat behaviour, to be used for open choices in this sketch
 
@@ -37,7 +38,7 @@ The owner reads answers on a phone. A table in an answer is shown as its written
 - [o] ARCH-13: a message with photos waits like a message that cannot be passed; a command still does not wait
 - [o] HYPER-11 HYPER-35: the waiting message shows its photos; withdrawing or a refusal returns them to the input box
 - [o] HYPER-27 HYPER-43: the new conversation button stands in the room's header again, beside the menu
-- [o] HYPER-15: no photograph in an empty conversation; the other places keep theirs
+- [o] HYPER-15: no photograph in an empty conversation or at the top of the lobby; the pairing page, the external page and an empty list keep theirs
 - [?] HYPER-39 HYPER-40: newest messages first on entry (whether the client in force already does this is being scouted)
 - [?] HYPER-9: a client older than the server reloads itself; index.html is not stored
 - [?] HYPER-20: a version move waits for room answers as for the lobby's
