@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lookmenu | srv2304254 | autopilot | 2026-12-25T03:32Z | 2026-12-25T03:32Z | T363 | gusta-session-start-lookmenu-5f74bff1 | 723a9d8c8e73 | b59350b3d664b55f12383a7b |
+| lookmenu | srv2304254 | autopilot | 2026-12-25T03:32Z | 2026-12-25T03:40Z | - | gusta-session-start-lookmenu-5f74bff1 | 6269ca3518b8 | b59350b3d664b55f12383a7b |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -408,7 +408,13 @@ gusta-kind: sessions
 - 261225 suggest T364: T364 기획 중 재현: 프로젝트가 저장한 push: false를 물려받은 작업 공간에서 `gusta migrate`를 돌리면, 물려받은 값을 보지 않고 STATE의 예전 push·plan을 옮겨 spec/SETTINGS.md에 push: true를 쓴다(src/migrate.mjs branch-settings). 이번 요청의 세 지적 밖이라 태스크로 만들지 않았다. 추천: T364 뒤 migrate도 작업 공간의 실제 값으로 옮기는 태스크를 만든다
 - 261225 decided T363: 예전 형식 파일의 물려받은 값은 누가 골랐는지 기록이 없는데 어떻게 읽나 → 지금처럼 프로젝트 폴더에서 온 값으로 읽고 한계에 적는다 (대안: 그 대화가 고른 값으로 본다). 이유: 새 세션은 프로젝트 폴더에 저장된 설정으로 시작한다(HYPER-44)
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T363 | lookmenu | gusta-session-start-lookmenu-5f74bff1 | 6269ca3518b8 | 2026-12-25T03:40Z |
+
 ## log
+- 261225 T363 done
 - 261225 owner chose: land the pre-fix candidate on local main first, then run T363 T364 T365
 - 261225 gusta-create-task T363 T364 T365 (review findings of T341, T346)
 - 261225 gusta-create-task review findings T341 T346 start
@@ -428,4 +434,3 @@ gusta-kind: sessions
 - 261225 T344 done
 - 261225 T343 done
 - 261225 T355 done
-- 261225 T342 done
