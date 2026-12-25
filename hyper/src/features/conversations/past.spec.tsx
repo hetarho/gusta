@@ -47,7 +47,7 @@ async function mount(server: ReturnType<typeof conversationServer>, { language =
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => root.render(<App store={store} />));
-  const button = () => host.querySelector<HTMLButtonElement>('.tab-fold [aria-haspopup="dialog"]')!;
+  const button = () => host.querySelector<HTMLButtonElement>('.tab-strip [aria-haspopup="dialog"]')!;
   const sheet = () => document.querySelector<HTMLElement>('.sheet-backdrop:not([inert]) [role="dialog"]');
   const titles = () => [...sheet()!.querySelectorAll('.past-title')].map((title) => title.textContent);
   const press = (target: HTMLElement) => act(async () => target.click());
@@ -107,7 +107,7 @@ it.each(places)('lists every conversation of %s from the end of the tab line, mo
   // Beside the line that scrolls, so it keeps its place.
   const line = app.host.querySelector('.conversation-tabs')!;
   expect(line.contains(app.button())).toBe(false);
-  expect(line.parentElement!.lastElementChild!.contains(app.button())).toBe(true);
+  expect(line.closest('.tab-line')!.lastElementChild!.contains(app.button())).toBe(true);
   await app.press(app.button());
   expect(app.sheet()!.getAttribute('aria-label')).toBe('Past conversations');
   expect(app.titles()).toEqual(['Open', 'Closed']);

@@ -187,6 +187,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // A held room starts nothing new, and what would start says why (HYPER-46).
   const kit = heldKit(room);
   const heldReason = kit && kitReason(lang, kit);
+  const newReason = state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart;
   // What leads into a conversation of a room turns it to its chat from its other views.
   function showChat(view: View) {
     if (!hasPanel(view.stream)) turn({ view, times: toChat + 1 });
@@ -249,13 +250,23 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       },
     };
   }
-  function tabLine(stream: string) {
+  // The plus after the tabs. An older server has one conversation for each place and no tabs: there it stands in the header.
+  function newConversation(view: View) {
+    if (view.stream === lobbyStream) {
+      return !external && <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />;
+    }
+    // An external session starts one too: its allow-list names it for every room it sees (HYPER-32).
+    return room && <NewConversation lang={lang} reason={newReason} start={() => startInRoom(view, room.id)} />;
+  }
+  function tabLine(view: View) {
+    const { stream } = view;
     // An external session closes no tab, and of the lobby it only reads the open ones (HYPER-32).
     const readOnly = Boolean(external) && stream === lobbyStream;
     return (
       <Tabs state={state} stream={stream} show={(id) => store.showConversation(stream, id)} readOnly={readOnly}
         close={external ? undefined : (id) => void store.closeConversation(stream, id)}
         dismissTab={() => store.dismissTabError(stream)} dismissNew={() => store.dismissConversationError(stream)}
+        add={newConversation(view)}
         end={readOnly ? undefined : <PastConversations {...pastOf(stream)} />} />
     );
   }
@@ -275,7 +286,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
       )}
       {state.phase === 'home' && (
         <>
-          {state.connection !== 'online' && <p className="banner" role="status">{t(lang, state.connection)}</p>}
+          {state.connection !== 'online' && <p className="banner connection-banner" role="status">{t(lang, state.connection)}</p>}
           {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
           <UnsavedConfirmations lang={lang} rooms={state.rooms} unsaved={state.inboxUnsaved} openInbox={openInbox}
             dismiss={store.inboxActions.dismissFailures} />
@@ -306,19 +317,15 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
-                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 text-small" onClick={() => void store.startUpgrade()}
+                      <PendingButton lang={lang} pending={state.upgradeStarting} type="button" className="w-auto px-2 type-secondary font-medium" onClick={() => void store.startUpgrade()}
                         disabled={state.upgradeStarting || state.connection !== 'online'}>
                         {fill(t(lang, 'upgradeTo'), { version: offered })}
                       </PendingButton>
                     )}
-                    {view.stream === lobbyStream && !external && (
-                      <NewConversation lang={lang} reason={reasonNotToStart} start={() => void store.newLobbyConversation()} />
-                    )}
-                    {/* An external session starts one too: its allow-list names it for every room it sees (HYPER-32). */}
-                    {room && chatView && (<>
-                      <NewConversation lang={lang} reason={state.dev ? reasonNotToStart : heldReason ?? reasonNotToStart}
-                        start={() => startInRoom(view, room.id)} />
+                    {!view.screen && !state.places[view.stream] && newConversation(view)}
+                    {room && chatView && (
                       <RoomMenu lang={lang} external={Boolean(external)}
+                        newReason={newReason} startNew={() => startInRoom(view, room.id)}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
@@ -327,7 +334,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           quote: (text) => quoteInRoom(view, chatView, text) }}
                         yammyReason={yammyReason(lang, state.dev, yammyWorking, heldReason)} openYammy={() => openYammy(view, chatView)}
                         past={pastOf(view.stream, () => showChat(view))} />
-                    </>)}
+                    )}
                   </header>
                   {view.screen === 'settings' ? (
                     <>
@@ -368,7 +375,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       previews={state.previews[view.id]} previewsFailed={Boolean(state.previewErrors[view.id])}
                       online={state.connection === 'online'} loadPreviews={store.loadPreviews}
                       chat={<>
-                        {tabLine(view.stream)}
+                        {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
                           <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure}
                             reduceMotion={Boolean(reduceMotion)} yammy={room && (
@@ -383,7 +390,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
                   ) : (
                     <>
-                      {(!external || external.lobby) && tabLine(lobbyStream)}
+                      {(!external || external.lobby) && tabLine(view)}
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
                       <Lobby lang={lang} notices={state.notices} unread={state.unreadNotices} read={store.readNotice}
                         open={openView} upgrade={external ? undefined : {

@@ -254,3 +254,20 @@ it('answers a press by tone, and by scale only without reduced motion, never on 
   expect(moving).toContain(active[1]);
   expect(theme.replace(moving, '')).not.toMatch(/\bscale:/);
 });
+
+it.each([['far', 200, true], ['a little', 30, false]])('follows a push down on its mark and closes when it goes %s', async (_name, way, closes) => {
+  const close = vi.fn();
+  await render(<Sheet title="A sheet" close={close} dismissable><p>Words</p></Sheet>);
+  const grip = dialog()!.querySelector('.sheet-grip')!;
+  const point = (type: string, y: number, timeStamp: number) => act(async () => {
+    const event = new MouseEvent(type, { bubbles: true, clientY: y });
+    Object.defineProperties(event, { isPrimary: { value: true }, pointerId: { value: 1 }, timeStamp: { value: timeStamp } });
+    grip.dispatchEvent(event);
+  });
+  await point('pointerdown', 100, 10);
+  await point('pointermove', 100 + way, 500);
+  expect(dialog()!.style.transform).toBe(`translateY(${way}px)`);
+  await point('pointerup', 100 + way, 1000);
+  expect(close).toHaveBeenCalledTimes(closes ? 1 : 0);
+  if (!closes) expect(dialog()!.style.transform).toBe('');
+});

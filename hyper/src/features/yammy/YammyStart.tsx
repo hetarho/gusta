@@ -5,6 +5,7 @@ import type { YammySheet } from '../../app/store';
 import { fill, t, type Language } from '../../i18n/strings';
 import { SparkIcon } from '../../chat/icons';
 import { Sheet } from '../accounts/Sheet';
+import { Toast } from '../../chat/Toast';
 import { levelName } from '../setup/SettingCard';
 import { hourChoices, textLimit, type YammyChoices, type YammySetup } from './message';
 
@@ -73,6 +74,9 @@ export function YammyStart({ lang, sheet, working, held, online, dev, sending, o
 }) {
   const reasonId = useId();
   const reason = yammyReason(lang, dev, working, held);
+  // A work going on is a passing notice: the line keeps saying what a run does. Another press tells it again.
+  const busy = reason !== undefined && !dev && !held;
+  const [told, tell] = useState(0);
   const title = t(lang, 'yammy');
   const error = sheet?.error ? typeof sheet.error === 'string' ? t(lang, sheet.error) : sheet.error.text : null;
   const closeButton = (action: () => void) => (
@@ -83,13 +87,15 @@ export function YammyStart({ lang, sheet, working, held, online, dev, sending, o
 
   return (
     <>
-      <div className="yammy-fold"><div className="yammy-line">
+      <div className="yammy-line">
         <button type="button" className="yammy-button" aria-disabled={reason ? true : undefined}
-          aria-describedby={reasonId} onClick={() => { if (!reason) open(); }}>
+          aria-describedby={reasonId} onClick={() => { if (!reason) open(); else if (busy) tell(told + 1); }}>
           <SparkIcon />{t(lang, 'yammyAction')}
         </button>
-        <span id={reasonId}>{reason ?? t(lang, 'yammyDescription')}</span>
-      </div></div>
+        <span id={reasonId} className={busy ? 'sr-only' : undefined}>{reason ?? t(lang, 'yammyDescription')}</span>
+        {busy && <span aria-hidden="true">{t(lang, 'yammyDescription')}</span>}
+      </div>
+      {busy && <Toast key={told} lang={lang} passing>{reason}</Toast>}
       {sheet ? createPortal(
         <Sheet title={title} close={close} dismissable>
           {sheet.info ? (

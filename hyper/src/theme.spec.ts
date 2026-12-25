@@ -1,21 +1,13 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 // @ts-expect-error jsdom ships no types.
 import { JSDOM } from 'jsdom';
-import { createElement, type ReactElement } from 'react';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import contract from '@contract';
-import { Messages } from './chat/Messages';
-import { Plan } from './chat/Plan';
-import { Question } from './chat/Question';
-import type { Conversation } from './chat/reduce';
-import { AddAccount } from './features/accounts/AddAccount';
-import { KitCard } from './features/kit/KitCard';
-import { Screen } from './owner/Screen';
 import { ExternalEnter } from './screens/ExternalEnter';
-import { Home } from './screens/Home';
 import { Pair } from './screens/Pair';
 
 // Settings imports sheets that listen on the document when they are read.
@@ -33,11 +25,13 @@ const ofTheme = (name: string) => declared(theme.match(
   new RegExp(`:root\\[data-theme="${name}"\\], \\.theme-sample\\[data-theme="${name}"\\] \\{([^}]*)\\}`),
 )?.[1] ?? '');
 const { names, default: fallback } = contract.themes;
+/** The client's warning colour: one for every theme, and no colour of the owner's catalogue. */
+const CAUTION = theme.match(/--tone-caution:\s*([^;]+);/)?.[1] ?? '';
 
 type Colour = readonly number[];
 
 function colour(tokens: Record<string, string>, name: string): Colour {
-  const hex = tokens[`color-${name}`]?.match(/^#([\da-fA-F]{6})$/)?.[1];
+  const hex = (name === 'caution' ? CAUTION : tokens[`color-${name}`])?.match(/^#([\da-fA-F]{6})$/)?.[1];
   if (!hex) throw new Error(`--color-${name} is not a 6-digit hex token`);
   return [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16));
 }
@@ -58,8 +52,9 @@ const ratio = (a: Colour, b: Colour) => {
 const contrast = (tokens: Record<string, string>, a: string, b: string) => ratio(colour(tokens, a), colour(tokens, b));
 
 const drawnOn = [
-  ...['ink', 'muted', 'accent', 'warning', 'positive'].flatMap((text) => ['canvas', 'panel', 'raised'].map((surface) => [text, surface])),
+  ...['ink', 'muted', 'accent', 'warning', 'caution', 'positive'].flatMap((text) => ['canvas', 'panel', 'raised'].map((surface) => [text, surface])),
   ['on-accent', 'accent'],
+  ['on-accent', 'caution'],
   ['on-accent', 'positive'],
 ];
 
@@ -85,17 +80,22 @@ it.each(names.flatMap((name) => drawnOn.map(([text, surface]) => [name, text, su
   });
 
 // The staging (HYPER-15). The spots are read from the decoded images: of the tile its lightest and darkest, and of the cornice, for each
-// stretch of it, the one that is lightest over the shaded wall, with its alpha. `LIT_FROM` is where the stretches begin, in CSS px from
+// stretch of it, the one that is lightest over the shaded wall, with its alpha. The lit wall has one brightest and one darkest spot, for any
+// text at any height. `LIT_FROM` is where the stretches begin, in CSS px from
 // the top. A changed image has a new name and needs new values.
 const LIT_FROM = [0, 4, 8, 12, 16, 24, 40, 64, 96];
-const IMAGES: Record<string, { tile: string; lightest: Colour; darkest: Colour; cornice: string; lit: Colour[] }> = {
-  walnut: { tile: 'wall-walnut.a19a9420.webp', lightest: [54, 37, 27], darkest: [12, 4, 0], cornice: 'cornice-walnut.caeffea7.webp',
+const IMAGES: Record<string, { litWall: string; bright: Colour; dark: Colour; tile: string; lightest: Colour; darkest: Colour; cornice: string; lit: Colour[] }> = {
+  walnut: { litWall: 'lit-walnut.c6c858a8.webp', bright: [63, 47, 30], dark: [0, 0, 0],
+    tile: 'wall-walnut.a19a9420.webp', lightest: [54, 37, 27], darkest: [12, 4, 0], cornice: 'cornice-walnut.caeffea7.webp',
     lit: [[178, 141, 115, 1], [138, 107, 77, 1], [105, 78, 58, 1], [85, 63, 43, 1], [75, 58, 38, 1], [59, 43, 32, 1], [53, 41, 29, 1], [52, 39, 30, 0.945], [43, 33, 23, 0.525]] },
-  midnight: { tile: 'wall-midnight.273751b7.webp', lightest: [30, 42, 65], darkest: [0, 10, 24], cornice: 'cornice-midnight.4aa567c8.webp',
+  midnight: { litWall: 'lit-midnight.a139b891.webp', bright: [42, 54, 61], dark: [0, 0, 6],
+    tile: 'wall-midnight.273751b7.webp', lightest: [30, 42, 65], darkest: [0, 10, 24], cornice: 'cornice-midnight.4aa567c8.webp',
     lit: [[122, 154, 184, 1], [86, 113, 143, 1], [58, 84, 109, 1], [44, 66, 86, 1], [36, 56, 75, 1], [28, 44, 59, 1], [23, 35, 47, 1], [15, 27, 37, 0.929], [4, 5, 12, 0]] },
-  forest: { tile: 'wall-forest.791917ed.webp', lightest: [33, 45, 29], darkest: [4, 15, 2], cornice: 'cornice-forest.2c67a926.webp',
+  forest: { litWall: 'lit-forest.fc28063b.webp', bright: [47, 53, 33], dark: [0, 0, 0],
+    tile: 'wall-forest.791917ed.webp', lightest: [33, 45, 29], darkest: [4, 15, 2], cornice: 'cornice-forest.2c67a926.webp',
     lit: [[142, 150, 115, 1], [104, 114, 81, 1], [78, 87, 59, 1], [59, 68, 40, 1], [52, 60, 37, 1], [40, 48, 27, 1], [37, 42, 24, 1], [35, 40, 22, 0.945], [28, 32, 19, 0.525]] },
-  ebony: { tile: 'wall-ebony.354943fb.webp', lightest: [34, 34, 34], darkest: [5, 5, 5], cornice: 'cornice-ebony.f37a1b3d.webp',
+  ebony: { litWall: 'lit-ebony.31a298e9.webp', bright: [52, 50, 46], dark: [0, 0, 0],
+    tile: 'wall-ebony.354943fb.webp', lightest: [34, 34, 34], darkest: [5, 5, 5], cornice: 'cornice-ebony.f37a1b3d.webp',
     lit: [[139, 139, 139, 1], [112, 112, 112, 1], [84, 84, 84, 1], [71, 71, 71, 1], [65, 65, 65, 1], [56, 56, 56, 1], [48, 48, 48, 1], [42, 42, 42, 0.91], [35, 35, 35, 0.49]] },
 };
 // The grain is black and white in a low alpha.
@@ -132,16 +132,23 @@ it.each(names)('draws a wall tile and a cornice of its own for %s, named by thei
   }
 });
 
+it.each(names)('hangs %s under the lamp with a photograph of its own wall, named by its content', (name) => {
+  const { litWall } = IMAGES[name];
+  const own = name === fallback ? /\n  :root \{([^}]*--photo-entry[^}]*)\}/ : new RegExp(`:root\\[data-theme="${name}"\\] \\{([^}]*--photo-entry[^}]*)\\}`);
+  expect(own.exec(theme)?.[1]).toContain(`--wall-lit: url('/walls/${litWall}');`);
+  const bytes = readFileSync(new URL(`../public/walls/${litWall}`, import.meta.url));
+  expect(litWall).toBe(`lit-${name}.${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.webp`);
+});
+
 it('stands every view before the same wall, in the same light', () => {
   // The room list is in the shell. The lobby, a room with its views and Settings are each a conversation with one scrolling list.
-  const wall = staged('.shell, .conversation, .chat-input');
+  const wall = staged('.shell, .conversation');
   for (const layer of ['wall-shade', 'tile-wall']) expect(wall).toContain(`var(--${layer})`);
-  const band = staged('.shell::before, .conversation::before');
-  for (const layer of ['band-visor', 'cornice']) expect(band).toContain(`var(--${layer})`);
-  expect(staged('.chat-scroll')).toContain('var(--light-pool)');
+  // By the width and from the top: the keyboard does not move it.
+  expect(staged('.shell::before, .conversation::before')).toContain('background: var(--wall-lit) 0 var(--band-top, 0px) / 100% auto no-repeat;');
   expect(staged('.chat-scroll::before')).toContain('var(--light-air)');
-  // No view changes them for itself. A theme sample draws the wall and the band again, and the two pages without a list the pool.
-  for (const [layer, uses] of [['tile-wall', 2], ['cornice', 2], ['light-pool', 2], ['light-air', 1]] as const) {
+  // No view changes them for itself. A theme sample draws the tile again, with the cornice as its light.
+  for (const [layer, uses] of [['wall-lit', 1], ['tile-wall', 2], ['cornice', 1], ['light-air', 1]] as const) {
     expect(rules.split(`var(--${layer})`), layer).toHaveLength(uses + 1);
   }
 });
@@ -159,25 +166,43 @@ it('gives the light no space, lets it rise once and keeps the staging still', ()
   expect(Number(rising[2])).toBeLessThanOrEqual(0.6);
   // Named there and where its frames are, so nowhere outside the query.
   expect(rules.match(/lights-up/g)).toHaveLength(2);
-  expect(rules).not.toMatch(/background-attachment|background:[^;]*\b(?:fixed|local)\b|bg-(?:fixed|local)\b|(?<![\w-])(?:backdrop-)?(?:filter|blur)(?![\w])/);
-  const staging = rules.slice(rules.indexOf('.shell, .conversation, .chat-input {'));
+  expect(rules).not.toMatch(/background-attachment|background:[^;]*\b(?:fixed|local)\b|bg-(?:fixed|local)\b/);
+  // The one blur is the glass's own.
+  // Besides it only the @supports query names a blur.
+  expect(rules.match(/blur\((?!1px)/g)).toHaveLength(1);
+  expect(shared('glass-filter')).toMatch(/^blur\(16px\)/);
+  for (const [, value] of rules.matchAll(/(?<![(\w-])(?:-webkit-)?backdrop-filter: ([^;)]+\)?);/g)) {
+    expect(['var(--glass-filter)', 'none']).toContain(value);
+  }
+  const staging = rules.slice(rules.indexOf('.shell, .conversation {'));
   expect(staging).toContain('--tile-paper');
-  // Nor does a mark of work: it moves once and then stands.
-  expect(rules).not.toContain('infinite');
-  expect(rules.match(/animation: (?:pending-spin|progress-run) 0\.6s ease-out;/g)).toHaveLength(3);
+  // What repeats is a mark of work, and it does so evenly and without an end (T425).
+  const endless = rules.match(/[^\n]*infinite[^\n]*/g)!;
+  expect(endless).toHaveLength(5);
+  for (const line of endless) expect(line).toMatch(/animation: (?:pending-spin 1s linear|progress-run 1\.6s ease-in-out) infinite;/);
+});
+
+it('keeps the marks of a working conversation turning for as long as the work lasts', () => {
+  // The spinner of the status, of a run and of the plan turns whatever the device asks for: nothing else says that the work goes on.
+  expect(bodies('.status-spinner')).toContain('animation: pending-spin 1s linear infinite;');
+  expect(bodies('.sheet li[data-state="current"] .plan-mark::after')).toContain('animation: pending-spin 1s linear infinite;');
+  expect(rules).toContain('  .tab-mark[data-state="working"] { animation: pending-spin 1s linear infinite; }');
+  // One name, one definition, and nothing that would end or hold it.
+  expect(rules.match(/@keyframes pending-spin \{ to \{ transform: rotate\(360deg\); \} \}/g)).toHaveLength(1);
+  expect(rules).not.toMatch(/animation-(?:iteration-count|play-state|duration)|animation: none/);
 });
 
 it('leaves the surface colour where a tile or a cornice has not loaded', () => {
-  const papers = ['.message', '.chat-card', '.lobby-row', '.screen-card', '.notice-card', '.sheet', '.notice-panel'];
+  const papers = ['.lobby-row', '.screen-card', '.notice-card', '.notice-panel'];
   // The cornice lies on the first two, whose wall is under it.
-  for (const selector of ['.shell', '.conversation', '.chat-input', ...papers]) {
+  for (const selector of ['.shell', '.conversation', '.chat-input', '.message', '.chat-card', '.sheet', ...papers]) {
     expect(rules.split(`\n  ${selector} {`)[1]?.split('}')[0], selector).toMatch(/(?<![\w:-])bg-(?:panel|canvas)(?![\w/-])/);
   }
-  const paper = staged(papers.join(', ').replace('.message', '.message:not(.owner-message)'));
+  const paper = staged(papers.join(', '));
   expect(paper).toContain('background-image: var(--tile-paper);');
   expect(shared('tile-paper')).toBe(`url('/walls/${PAPER.file}')`);
   // A `background` there would take the colour away.
-  expect(paper + staged('.shell, .conversation, .chat-input')).not.toMatch(/background:/);
+  expect(paper + staged('.shell, .conversation')).not.toMatch(/background:/);
 });
 
 it('lays code and tables flat, over the light and with a scroll of their own', () => {
@@ -209,18 +234,25 @@ const visor = (at: number) => {
   return a + (b - a) * (at - from) / (to - from);
 };
 
-const drawing = (piece: string) =>
-  readFileSync(new URL(`../public${shared(`piece-${piece}`).slice(5, -2)}`, import.meta.url), 'utf8');
-const hex = (value: string): Colour => [...value.length === 3 ? value.replace(/./g, '$&$&') : value]
-  .join('').match(/../g)!.map((channel) => parseInt(channel, 16));
-/** The fill of a ticket. */
-const fillOf = (piece: string): [Colour, number] => {
-  const [, fill, alpha] = drawing(piece).match(/fill="#(\w+)" fill-opacity="([\d.]+)"/)!;
-  return [hex(fill), Number(alpha)];
+/** A colour and its alpha as a theme draws it: a role, `transparent` or a `color-mix` of those. */
+function paint(tokens: Record<string, string>, value: string): [Colour, number] {
+  if (value === 'transparent') return [BLACK, 0];
+  const role = /^var\(--(?:color|tone)-([\w-]+)\)$/.exec(value)?.[1];
+  if (role) return [colour(tokens, role), 1];
+  const [, first, share, second] = /^color-mix\(in srgb, (.+) (\d+)%, (transparent|var\(--(?:color|tone)-[\w-]+\))\)$/.exec(value)!;
+  const parts = [[paint(tokens, first), Number(share) / 100], [paint(tokens, second), 1 - Number(share) / 100]] as const;
+  const alpha = parts.reduce((sum, [[, own], part]) => sum + own * part, 0);
+  return [BLACK.map((_, at) => parts.reduce((sum, [[of, own], part]) => sum + of[at] * own * part, 0) / alpha), alpha];
+}
+const GLASS = ['thin', 'mid', 'dense', 'gold', 'caution'] as const;
+/** Each glass twice: solid, where nothing blurs or the owner wants no transparency, and see-through. */
+const glass = (name: string) => {
+  const seen = [...rules.matchAll(new RegExp(`--glass-${name}:\\s*(color-mix[^;]+);`, 'g'))].map(([, value]) => value);
+  expect(seen, name).toHaveLength(1);
+  return [shared(`solid-${name}`), ...seen];
 };
-/** What the plate lays over the accent. */
-const sheen = () => [...drawing('plate').matchAll(/stop-color="#(\w+)" stop-opacity="([\d.]+)"/g)]
-  .map(([, tone, alpha]): [Colour, number] => [hex(tone), Number(alpha)]);
+/** The brightest spot of the sheen on a pane, read from the decoded image: its colour and its alpha. */
+const SHEEN = { file: 'glass-sheen.db9a8138.webp', tone: [255, 238, 208], alpha: 19 / 255 };
 
 /** Every ratio of a theme with its place, the least first. */
 function measured(name: string) {
@@ -228,67 +260,93 @@ function measured(name: string) {
   const of = (role: string) => colour(tokens, role);
   const image = IMAGES[name];
   const [, shade] = strength('wall-shade');
-  const [pool, poolAlpha] = strength('light-pool');
   const [air, airAlpha] = strength('light-air');
   const press = theme.match(/:active \{ opacity: ([\d.]+); box-shadow: inset 0 0 0 100vmax rgb\(0 0 0 \/ ([\d.]+)\); \}/)!;
   const [pressed, dark] = press.slice(1).map(Number);
   const found: [number, string][] = [];
 
-  // `lamp` is the reflection over the text, `tint` what a pressed control lays over its label, and `fill` its own surface.
-  const see = (place: string, text: string, ground: Colour, { lamp = true, tint = 0, fill }: { lamp?: boolean; tint?: number; fill?: Colour } = {}) => {
+  // `lamp` is the reflection over the text and `fill` the surface of its own that it stands on.
+  const see = (place: string, text: string, ground: Colour, { lamp = true, fill }: { lamp?: boolean; fill?: Colour } = {}) => {
     const lit = (seen: Colour) => lamp ? over(air, airAlpha, seen) : seen;
-    const label = over(of('ink'), tint, of(text));
-    if (!tint) found.push([ratio(lit(label), lit(fill ?? ground)), `${text} on ${place}`]);
-    const under = over(of('ink'), tint, over(BLACK, dark, fill ?? ground));
+    const label = of(text);
+    found.push([ratio(lit(label), lit(fill ?? ground)), `${text} on ${place}`]);
+    const under = over(BLACK, dark, fill ?? ground);
     found.push([ratio(lit(over(label, pressed, ground)), lit(over(under, pressed, ground))), `pressed ${text} on ${place}`]);
   };
 
   const texts = ['ink', 'muted', 'accent', 'warning', 'positive'];
-  // The cornice at each height, and the wall below it.
+  // The cornice at each height, as a sample in Settings shows it.
   const shaded = (spot: Colour) => over(BLACK, shade, spot);
   const band = (at: number) => {
     const spot = image.lit[LIT_FROM.findLastIndex((from) => from <= at)];
     return over(BLACK, visor(at), over(spot, spot[3], shaded(image.lightest)));
   };
   const heights = Array.from({ length: parseFloat(shared('band-height')) * PX }, (_, at) => at);
-  const walls: [string, Colour][] = [
-    ['the lightest wall', shaded(image.lightest)], ['the darkest wall', shaded(image.darkest)],
-  ];
-  // Rows scroll up to the top edge of the room list, so any text can be at any height of the cornice.
   for (const at of heights) for (const text of texts) see(`the cornice at ${at} px`, text, band(at), { lamp: false });
-  // The lamp hangs under the header, where the cornice is weaker.
-  const header = 2.75 * PX;
-  for (const at of heights.filter((height) => height >= header)) walls.push([`the lamp over the cornice at ${at} px`, band(at)]);
+  // The wall under the lamp, and the dim tile that one which has not loaded leaves. Any text can be at any height of them.
+  const walls: [string, Colour][] = [
+    ['the brightest lit wall', image.bright], ['the darkest lit wall', image.dark],
+    ['the lightest dim wall', shaded(image.lightest)], ['the darkest dim wall', shaded(image.darkest)],
+  ];
   for (const [place, wall] of walls) {
-    for (const text of texts) see(place, text, over(pool, poolAlpha, wall));
-    see(place, 'on-accent', over(pool, poolAlpha, wall), { fill: of('accent') });
+    for (const text of texts) see(place, text, wall);
+    see(place, 'on-accent', wall, { fill: of('accent') });
   }
-  // The line under a conversation's title is a button that also lays a tenth of ink over itself (ModelChoice.tsx).
-  const titleLine = (2.75 - 2.25) / 2 * PX + 1.25 * PX;
-  for (const at of heights.filter((height) => height >= titleLine)) see(`the title's line at ${at} px`, 'muted', band(at), { lamp: false, tint: 0.1 });
 
-  // A ticket has the drawing's fill over what it lies on. The plate has the accent, and white or black of the drawing over it.
-  const tickets = (place: string, ground: Colour, lamp: boolean) => {
-    for (const [piece, labels] of [['ticket', ['ink', 'accent', 'warning']], ['ticket-lit', ['accent']], ['ticket-dim', ['muted']]] as const) {
-      const [fill, alpha] = fillOf(piece);
-      for (const text of labels) see(`a ${piece} on ${place}`, text, ground, { lamp, fill: over(fill, alpha, ground) });
+  // Glass. A blur only evens out what is behind, so the lightest spot of that is the bound. The conversation passes behind the input box
+  // and what floats over it: there it can be a gold button or a white photograph.
+  // The lit surface under the tabs, over the light of the lamp or without it. The muted tone is not written on it.
+  const stage = paint(tokens, shared('stage'))[0];
+  const quiet = paint(tokens, shared('tone-quiet'))[0];
+  for (const text of ['ink', 'accent', 'warning']) see('the lit surface under the tabs', text, stage);
+  found.push([ratio(over(air, airAlpha, quiet), over(air, airAlpha, stage)), 'quiet text on the lit surface under the tabs']);
+  // The strip of the tabs, with the fill of a tab that is not shown and without it.
+  const [strip, dim] = paint(tokens, shared('strip'));
+  const [tab, faint] = strength('tab-fill');
+  for (const [place, wall] of walls) {
+    const ground = over(strip, dim, wall);
+    for (const text of ['ink', 'muted', 'accent']) {
+      see(`the strip on ${place}`, text, ground, { lamp: false });
+      see(`a recessed tab on ${place}`, text, over(tab, faint, ground), { lamp: false });
     }
-  };
-  for (const [place, wall] of walls) tickets(place, over(pool, poolAlpha, wall), true);
-  for (const at of heights) tickets(`the cornice at ${at} px`, band(at), false);
-  for (const [tone, alpha] of sheen()) see('the plate', 'on-accent', of('panel'), { fill: over(tone, alpha, of('accent')) });
-  const [well, wellAlpha] = strength('light-well');
-  for (const text of ['ink', 'muted', 'accent', 'warning']) see('the input box', text, over(well, wellAlpha, of('canvas')), { lamp: false });
+  }
+  walls.push(['the lit surface under the tabs', stage]);
+  const passing: [string, Colour][] = [...walls, ['a gold button', of('accent')], ['a white photograph', [255, 255, 255]]];
+  const all = ['ink', 'muted', 'accent', 'warning', 'caution'];
+  const [fill, share] = paint(tokens, shared('fill-button'));
+  const [well, depth] = paint(tokens, shared('fill-well'));
+  const smoke = Number(/ brightness\(([\d.]+)\)$/.exec(shared('glass-filter'))![1]);
+  for (const kind of GLASS) {
+    for (const [form, value] of glass(kind).entries()) {
+      const [tone, alpha] = paint(tokens, value);
+      // Muted text on the gold tint takes the ink, and a warning's glass holds no accent.
+      const written = kind === 'gold' ? ['ink', 'accent', 'warning', 'caution'] : kind === 'caution' ? ['ink', 'muted', 'warning', 'caution'] : all;
+      const floats = kind !== 'thin' && kind !== 'gold';
+      for (const [place, wall] of floats ? passing : walls) {
+        // The lamp's reflection is over the list alone, not over what floats above it.
+        const lamp = !passing.slice(walls.length).some(([name]) => name === place);
+        // What scrolls has no live blur, and with it no smoke: the bare wall is behind it.
+        const pane = over(tone, alpha, kind === 'thin' || kind === 'gold' ? wall : wall.map((value) => value * smoke));
+        const where = `${form ? 'see-through' : 'solid'} ${kind} glass on ${place}`;
+        const grounds: [string, Colour][] = [[where, pane]];
+        if (kind === 'thin' || kind === 'mid' || kind === 'dense') grounds.push([`the sheen of ${where}`, over(SHEEN.tone, SHEEN.alpha, pane)]);
+        for (const [spot, ground] of grounds) {
+          for (const text of written) see(spot, text, ground, { lamp });
+          if (kind === 'gold' || kind === 'caution') continue;
+          for (const text of ['ink', 'accent']) see(`a button on ${spot}`, text, ground, { lamp, fill: over(fill, share, ground) });
+          see(`a filled pill on ${spot}`, 'on-accent', ground, { lamp, fill: of('accent') });
+          for (const text of ['ink', 'muted', 'accent']) see(`a well in ${spot}`, text, over(well, depth, ground), { lamp });
+        }
+      }
+    }
+  }
 
-  const [work, workAlpha] = strength('light-work');
-  const lit = (ground: Colour) => over(work, workAlpha, ground);
-  for (const [paper, surface, light] of [['paper', 'panel', (ground: Colour) => ground], ['the latest answer', 'panel', lit], ['a notice card', 'canvas', (ground: Colour) => ground]] as const) {
-    for (const [spot, [r, g, b, alpha]] of [['lightest', PAPER.lightest], ['darkest', PAPER.darkest]] as const) {
-      const ground = light(over([r, g, b], alpha, of(surface)));
-      tickets(`the ${spot} grain of ${paper}`, ground, true);
-      for (const text of texts) see(`the ${spot} grain of ${paper}`, text, ground);
-      for (const fill of ['accent', 'positive']) see(`the ${spot} grain of ${paper}`, 'on-accent', ground, { fill: of(fill) });
-      for (const text of texts) see(`a raised part of ${paper}`, text, ground, { fill: of('raised') });
+  for (const [r, g, b, alpha] of [PAPER.lightest, PAPER.darkest]) {
+    for (const surface of ['panel', 'canvas']) {
+      const ground = over([r, g, b], alpha, of(surface));
+      for (const text of texts) see(`the grain on ${surface}`, text, ground);
+      for (const fill of ['accent', 'positive']) see(`the grain on ${surface}`, 'on-accent', ground, { fill: of(fill) });
+      for (const text of texts) see(`a raised part of the grain on ${surface}`, text, ground, { fill: of('raised') });
     }
   }
   for (const text of texts) {
@@ -298,117 +356,81 @@ function measured(name: string) {
   return found.sort(([a], [b]) => a - b);
 }
 
-it.each(names)('%s: keeps every text readable on the wall, the light and the paper (WCAG AA)', (name) => {
+it.each(names)('%s: keeps every text readable on the wall, the light, the paper and the glass (WCAG AA)', (name) => {
   const [[least, place]] = measured(name);
   expect(least, place).toBeGreaterThanOrEqual(4.5);
 });
 
-// What is made of image pieces (HYPER-15). jsdom applies no stylesheet: the rules are read, and their selectors are tried on the components.
-const PIECES = { frame: 'svg', plate: 'svg', ticket: 'svg', 'ticket-lit': 'svg', 'ticket-dim': 'svg', gilt: 'webp' };
-const FRAMED = '.message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card, .theme-sample, .photo';
-const UNFRAMED = '.chat-card .message, .sheet .message, .screen-card .screen-card, .chat-card:has(> .theme-samples)';
-const TICKETS = '.choices > *, .chat-actions button:not(.primary, .theme-sample, .setting-back, .underline), .home-actions button, .notice-next button, .yammy-button';
 /** The selector lists of the rules that name a token. */
 const users = (name: string) => [...rules.matchAll(/^ {2}([^\s{][^{]*) \{([^}]*)\}/gm)]
   .filter(([, , body]) => body.includes(`var(--${name})`)).map(([, selectors]) => selectors);
+const bodies = (selector: string) => rules.split(`\n  ${selector} {`).slice(1).map((after) => after.split('}')[0]).join('\n');
 
-it.each(Object.entries(PIECES))('names the %s piece by its content, under 4 KB', (piece, type) => {
-  const [, file, hash] = shared(`piece-${piece}`).match(/^url\('\/walls\/([\w-]+\.([\da-f]{8})\.\w+)'\)$/)!;
-  expect(file.endsWith(`.${type}`)).toBe(true);
-  const bytes = readFileSync(new URL(`../public/walls/${file}`, import.meta.url));
-  expect(hash).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8));
-  expect(bytes.length).toBeLessThan(4 * 1024);
+it('draws no image frame: the light over the list is the only border image', () => {
+  expect(rules).not.toMatch(/piece-(?:frame|plate|ticket)/);
+  expect([...rules.matchAll(/border-image[\w-]*:/g)]).toHaveLength(1);
+  expect(rules).not.toMatch(/clip-path|mask(?:-image)?:/);
 });
 
-it('draws one frame around answers and cards, and shows the latest answer by light only', () => {
-  expect(users('piece-frame')).toEqual([FRAMED]);
-  const frame = staged(FRAMED);
-  // Three units of the drawing are one px, so 24 of them are 8 whole px. The frame is over the hairline, not in place of it.
-  expect(frame).toContain('border-image: var(--piece-frame) 24 / 8px;');
-  expect(frame).toContain('border-radius: 0;');
-  expect(FRAMED).toContain('.message:not(.owner-message)');
-  // The frame is 3px wide and 1px of it was the border before. The text gives up the other 2px and no more.
-  expect(shared('frame-reach')).toBe('2px');
-  expect(staged('.message:not(.owner-message), .chat-card'))
-    .toContain('padding: calc(var(--space-bubble-y) + var(--frame-reach)) calc(var(--space-bubble-x) + var(--frame-reach));');
-  const latest = staged('.message-list > :nth-last-child(1 of .message:not(.owner-message))');
-  expect([...latest.matchAll(/^\s*([\w-]+):/gm)].map(([, property]) => property).filter((property) => !property.startsWith('background-'))).toEqual(['box-shadow']);
+it.each([
+  ['.message:not(.owner-message)', 'glass-thin'], ['.owner-message', 'glass-gold'], ['.chat-stage + .chat-input', 'glass-mid'], ['.chat-card', 'glass-mid'],
+  ['.status-pill', 'glass-dense'], ['.toast', 'glass-dense'], ['.toast-coin', 'glass-caution'], ['.sheet', 'glass-dense'],
+])('lays %s on %s', (selector, token) => {
+  expect(users(token).some((list) => list.split(', ').includes(selector))).toBe(true);
 });
 
-it('leaves a hairline, the surface and the same size where a piece has not loaded', () => {
-  const bodies = (selector: string) => rules.split(`\n  ${selector} {`).slice(1).map((after) => after.split('}')[0]).join('\n');
-  for (const selector of ['.message, .chat-card', '.lobby-row', '.screen-card', '.notice-card', '.chat-actions .theme-sample', '.photo', '.primary', '.sheet', TICKETS]) {
-    expect(bodies(selector), selector).toMatch(/ border border-edge[ ;]/);
-  }
-  expect(bodies('.primary')).toMatch(/ bg-accent /);
-  // The width of a border image takes no space. A border that is as wide as the piece would be a thick line without it.
-  for (const piece of ['frame', 'plate', 'ticket']) for (const user of users(`piece-${piece}`)) {
-    expect(bodies(user), user).not.toMatch(/border(?:-\w+)?-width|border: /);
-  }
-  // The other uses change the source only.
-  for (const piece of ['ticket-lit', 'ticket-dim']) {
-    expect(users(`piece-${piece}`)).toHaveLength(1);
-    expect(bodies(users(`piece-${piece}`)[0])).toContain(`border-image-source: var(--piece-${piece});`);
-  }
-  const rail = staged('.sheet::before, .notice-panel::before');
-  expect(rail).toContain('height: var(--gilt-height);');
-  expect(rail).toContain('0 1px var(--color-edge)');
+it('blurs only behind what the conversation passes under, and nothing that scrolls (HYPER-15)', () => {
+  const surfaces = users('glass-filter');
+  expect(surfaces).toEqual(['.chat-input, .status-pill, .toast, .toast-coin, .sheet']);
 });
 
-it('hangs no framed box inside a framed box', () => {
-  expect(staged(UNFRAMED)).toContain('border-image-source: none;');
-  const none = () => {};
-  const conversation = { messages: [
-    { who: 'user', text: 'Ask' }, { who: 'agent', text: 'One\n\n| a |\n|---|\n| 1 |', choices: ['Yes', 'No'] },
-  ], partial: 'More' } as unknown as Conversation;
-  const screen = { format: 1, catalog: 1, id: 'sample', title: 'Sample', parts: [
-    { id: 'root', part: 'card', children: ['inner'] }, { id: 'inner', part: 'card', children: ['text'] }, { id: 'text', part: 'text', text: 'Body' },
-  ] };
-  const drawn: Record<string, ReactElement> = {
-    Messages: createElement(Messages, { lang: 'en', conversation, actions: {}, online: true, withdraw: none, choose: none }),
-    Question: createElement(Question, { lang: 'en', approval: { id: 'a', action: 'Run' } as never, questions: [{ text: 'Which?', options: [{ label: 'One' }] }] as never,
-      disabled: false, decide: async () => true, fill: none }),
-    Plan: createElement(Plan, { lang: 'en', snapshot: { plan: { steps: ['a', 'b'], completed: 1 } } as never }),
-    KitCard: createElement(KitCard, { lang: 'en', kit: { state: 'missing' } as never, starting: true, working: false, online: true, external: false, press: none, dismiss: none }),
-    AddAccount: createElement(AddAccount, { lang: 'en', tools: ['claude'], online: true, add: none as never }),
-    Home: createElement(Home, { lang: 'en', rooms: [], screens: [], unread: {}, latestNotice: '', navigate: none, external: null, logout: async () => true }),
-    Screen: createElement(Screen, { lang: 'en', definition: screen, sources: { rooms: [] }, onAction: none, onLink: none, disabled: false } as never),
-    Settings: settings('walnut'),
-    Pair: pairing,
-    ExternalEnter: external,
-  };
-  for (const [name, element] of Object.entries(drawn)) {
-    const { document } = new JSDOM(renderToStaticMarkup(element)).window;
-    const framed = ([...document.querySelectorAll(FRAMED)] as Element[]).filter((box) => !box.matches(UNFRAMED));
-    expect(framed.length, name).toBeGreaterThan(0);
-    for (const box of framed) expect(framed.filter((outer) => outer !== box && outer.contains(box)), name).toEqual([]);
-    for (const owner of document.querySelectorAll('.owner-message')) expect(owner.matches(FRAMED)).toBe(false);
+it('is solid where the owner asks for less transparency, and draws its sheen from one image', () => {
+  const [, solid] = /@media \(prefers-reduced-transparency: reduce\) \{\s*:root \{([^}]*)\}/.exec(rules)!;
+  for (const kind of GLASS) expect(solid).toContain(`--glass-${kind}: var(--solid-${kind});`);
+  expect(shared('glass-sheen')).toBe(`url('/walls/${SHEEN.file}')`);
+  const bytes = readFileSync(new URL(`../public/walls/${SHEEN.file}`, import.meta.url));
+  expect(SHEEN.file.split('.')[1]).toBe(createHash('sha256').update(bytes).digest('hex').slice(0, 8));
+});
+
+it('ends the list above the input box that the conversation passes behind, and above the status', () => {
+  expect(bodies('.chat-stage + .chat-input')).toContain('margin-top: calc(0px - var(--console-height, 0px));');
+  // The room of the status is always kept, so the conversation does not move when work starts or ends.
+  expect(bodies('.chat-stage .chat-scroll')).toMatch(/--list-foot: calc\(var\(--console-height, 0px\) \+ var\(--size-status\) [^;]*; padding-bottom: var\(--list-foot\);/);
+  expect(rules).not.toMatch(/:has\([^)]*(?:status-pill|toast-coin|status-spinner)/);
+  // Nothing of the status or the toasts is a part of the list.
+  expect(bodies('.status-dock')).toContain(' absolute ');
+  expect(bodies('.toasts')).toContain(' absolute ');
+});
+
+it('keeps a tone for warnings that the accent does not come near', () => {
+  for (const name of names) {
+    const [caution, accent] = ['caution', 'accent'].map((role) => colour(ofTheme(name), role));
+    expect(Math.hypot(...caution.map((value, at) => value - accent[at]))).toBeGreaterThan(70);
   }
 });
 
-it('makes the main action a plate, and choices and secondary buttons tickets', () => {
-  expect(users('piece-plate')).toEqual(['.primary']);
-  expect(users('piece-ticket')).toEqual([TICKETS]);
-  expect(users('piece-ticket-lit')).toEqual(['.chat-actions.choices > .chosen, .chat-actions button[aria-pressed="true"]:not(.theme-sample)']);
-  // What cannot be chosen is quieter by its ink and its ticket. The faint tone of a disabled button would take the contrast away.
-  expect(staged('.chat-actions.choices > :not(button:enabled, .chosen)')).toMatch(/text-muted opacity-100;[^]*var\(--piece-ticket-dim\)/);
+it('rounds surfaces and buttons plainly, and fills the main action', () => {
+  for (const selector of ['.message:not(.owner-message)', '.owner-message', '.chat-card']) {
+    expect(bodies(selector), selector).toContain('border-radius: var(--radius-glass);');
+  }
+  expect(rule('.primary')).toContain('border-radius: calc(var(--size-target) / 2);');
+  expect(rule('.primary')).toMatch(/ bg-accent /);
+  // One filled action at a time: the Yammy button is tinted glass.
+  expect(rule('.yammy-button')).toMatch(/ text-accent .*border-radius: calc\(var\(--size-target\) \/ 2\);/);
+  // What cannot be chosen is quieter by its ink and its fill. The faint tone of a disabled button would take the contrast away.
+  expect(staged('.chat-actions.choices > :not(button:enabled, .chosen)')).toContain('text-muted opacity-100');
 });
 
-it('recesses the input box over a gold line that is brighter on focus, and underlines the chosen tab in gold', () => {
-  const composer = staged('.composer');
-  expect(composer).toMatch(/--lip: color-mix\(in srgb, var\(--color-accent\) \d\d%, transparent\);/);
-  expect(composer).toMatch(/box-shadow: inset 0 \d/);
-  expect(staged('.composer:has(textarea:focus)')).toContain('--lip: var(--color-accent);');
-  expect(staged('.room-tabs button[aria-pressed="true"], .conversation-tab[data-shown="true"], .notice-tabs button[aria-selected="true"]'))
-    .toMatch(/var\(--color-accent\)[^;]* 0 100% \/ 100% 2px no-repeat;/);
+it('gives every view, sheet and panel a target of 44 px', () => {
+  expect(shared('size-touch')).toBe('max(2.75rem, var(--size-target))');
+  expect(staged('.room-index, .conversation, .sheet, .notice-panel')).toContain('--size-target: var(--size-touch);');
 });
 
-it('gilds one rail at the top of a sheet and of the notice panel and nothing else', () => {
-  expect(users('piece-gilt')).toEqual(['.sheet::before, .notice-panel::before']);
-  expect(rules.split('var(--piece-gilt)')).toHaveLength(2);
+it('gilds the notice panel and nothing else', () => {
+  expect(users('piece-gilt')).toEqual(['.notice-panel::before']);
   expect(rules.split('gilt-cap')).toHaveLength(2);
-  expect(staged('.sheet > h2::before, .sheet > h2::after, .notice-bar h2::before, .notice-bar h2::after'))
-    .toMatch(/linear-gradient\(90deg, color-mix\(in srgb, var\(--color-accent\) 60%, transparent\), transparent\)/);
+  const [, file, hash] = shared('piece-gilt').match(/^url\('\/walls\/([\w-]+\.([\da-f]{8})\.webp)'\)$/)!;
+  expect(hash).toBe(createHash('sha256').update(readFileSync(new URL(`../public/walls/${file}`, import.meta.url))).digest('hex').slice(0, 8));
 });
 
 it('draws progress as a groove that the accent fills smoothly', () => {
@@ -431,7 +453,7 @@ const external = createElement(ExternalEnter, {
   lang: 'en', mode: { state: 'none', notice: null, error: null, entering: false } as never, onEnter: () => {},
 });
 
-it.each(names)('draws each sample with its own wall, band and frame while %s is chosen', (chosen) => {
+it.each(names)('draws each sample with its own wall and band while %s is chosen', (chosen) => {
   const { document } = new JSDOM(`<html data-theme="${chosen}"><body>${renderToStaticMarkup(settings(chosen))}</body></html>`).window;
   const samples = [...document.querySelectorAll('.theme-sample')] as Element[];
   expect(samples.map((sample) => sample.getAttribute('data-theme'))).toEqual([...names]);
@@ -444,9 +466,6 @@ it.each(names)('draws each sample with its own wall, band and frame while %s is 
         .toEqual([[IMAGES[names[index]].tile, IMAGES[names[index]].cornice][at]]);
     }
   }
-  for (const sample of samples) expect(sample.matches(FRAMED)).toBe(true);
-  // The card of the samples has no frame around theirs.
-  expect(samples[0].closest('.chat-card')!.matches(UNFRAMED)).toBe(true);
 });
 
 it('lights a sample as the top of a view is lit, so that its text is measured with the view', () => {
@@ -462,10 +481,9 @@ it('hangs a lamp over the pairing page and the external page, where a room has i
     expect(document.querySelector('.shell')!.matches(PAGE_LAMP.replace('::after', ''))).toBe(true);
   }
   const lamp = staged(PAGE_LAMP);
-  expect(lamp).toMatch(/pointer-events-none absolute inset-x-0 -z-1;/);
-  // Below the header's height the measurement has the pool over every spot of the band.
+  expect(lamp).toMatch(/pointer-events-none absolute inset-x-0 -z-1 h-px;/);
   expect(lamp).toContain('top: calc(env(safe-area-inset-top) + var(--size-header));');
-  expect(lamp).toContain('var(--light-pool)');
+  expect(lamp).toContain('var(--light-sill)');
 });
 
 it('leaves every token and colour to the owner\'s own stylesheet, which is in no layer', () => {
@@ -526,15 +544,40 @@ it('names the text, spacing and control sizes as tokens and widens the shell fro
   expect(theme).not.toMatch(/(?:html|:root)\s*\{[^}]*font-size:/);
 });
 
+it('writes every text of every view in one scale, which follows the owner\'s text tokens', () => {
+  const rem = (name: string) => Number(token(name)!.replace('rem', ''));
+  const size = (name: string): number => {
+    const value = token(name)!;
+    const [, of, sign, step] = /^(?:calc\()?var\(--([\w-]+)\)(?: ([+-]) ([\d.]+)rem\))?$/.exec(value) ?? [];
+    return of ? (of.startsWith('type-') ? size(of) : rem(of)) + Number(`${sign ?? '+'}${step ?? 0}`) : NaN;
+  };
+  // CSS px at the default setting.
+  expect(Object.fromEntries(['display', 'heading-1', 'heading-2', 'body', 'secondary', 'caption', 'code'].map((name) => [name, size(`type-${name}`) * 16])))
+    .toEqual({ display: 20, 'heading-1': 19, 'heading-2': 17, body: 15, secondary: 13, caption: 12, code: 13 });
+  expect(token('type-body-leading')).toBe('calc(var(--leading-body) + 0.1)');
+  expect(token('type-input')).toBe('max(1rem, var(--type-body))');
+  // Each step states its size and its line height, and no rule or component takes a size past the scale.
+  const steps = [...theme.matchAll(/^@utility (type-[\w-]+) \{([^}]*)\}/gm)];
+  expect(steps).toHaveLength(10);
+  for (const [, name, body] of steps) expect(body, name).toMatch(/font-size: var\(--type-[\w-]+\); line-height: /);
+  const past = /(?<![\w-])(?:text-(?:body|small|title|heading|answer)|leading-(?:tight|snug|normal|relaxed|body))(?![\w-])/;
+  const layers = rules.slice(rules.indexOf('@layer base {', rules.indexOf('--type-input:')));
+  expect(layers).not.toMatch(past);
+  // A mark or a chip in a line follows that line, and so do the glyphs, which are drawings.
+  for (const [, value] of layers.matchAll(/font-size: ([^;]+);/g)) expect(value).toMatch(/^(?:0\.875em|var\(--type-caption\)|(?:calc\()?var\(--size-icon\).*)$/);
+  const files = readdirSync(new URL('./', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((file) => /(?<!\.spec)\.tsx$/.test(file));
+  expect(files.filter((file) => past.test(readFileSync(new URL(file, import.meta.url), 'utf8')))).toEqual([]);
+});
+
 const rule = (selector: string) => theme.split('\n').find((line) => line.trimStart().startsWith(`${selector} {`)) ?? '';
 
 it.each([
-  ['body', ['text-body', 'leading-body']],
+  ['body', ['type-body']],
   ['button, input, textarea', ['min-height: var(--size-target);']],
-  ['input, textarea, select', ['font-size: var(--text-body);']],
+  ['input, textarea, select', ['type-input']],
   ['.conversation-heading', ['min-height: var(--size-header);']],
-  ['.conversation-heading h1', ['text-title']],
-  ['.conversation-heading p', ['text-small']],
+  ['.conversation-heading h1', ['type-heading-2']],
+  ['.conversation-heading p', ['type-caption']],
   ['.conversation-heading button', ['w-(--size-target)', 'var(--size-icon)']],
   ['.message, .chat-card', ['px-(--space-bubble-x)', 'py-(--space-bubble-y)']],
 ])('sizes %s from the tokens', (selector, parts) => {
@@ -547,14 +590,14 @@ it('states no text or control size of its own and keeps no px floor', () => {
   expect(theme).not.toMatch(/(?<![\w-])(?:min-height|height|font-size):[^;}]*\dpx/);
 });
 
-it('draws titles of --text-heading and larger in the display face and the rest in the text face', () => {
+it('draws the titles of a page, a sheet and an empty view in the display face and the rest in the text face', () => {
   for (const selector of ['h1', '.sheet h2', '.empty-line, .notice-empty']) {
-    expect(rule(selector)).toContain('font-display');
-    expect(rule(selector)).toContain('text-heading');
+    expect(rule(selector)).toContain('type-display');
   }
-  // The header's title is 16 px: it keeps the text face.
-  expect(rule('.conversation-heading h1')).toContain('font-sans');
-  expect(theme.match(/(?<![\w-])font-display(?![\w:-])/g)).toHaveLength(3);
+  // The header's title is smaller: it keeps the text face.
+  expect(rule('.conversation-heading h1')).toContain('font-family: var(--font-sans)');
+  expect(theme.match(/(?<![\w-])font-family: var\(--font-display\)/g)).toHaveLength(1);
+  expect(theme.match(/@apply [^;]*type-display/g)).toHaveLength(3);
 });
 
 it('caps message text by the line length and the shell by its width', () => {
@@ -573,10 +616,10 @@ it('keeps the empty input box within 6rem and its tools at the token sizes', () 
   expect(rule('.attachments button')).toContain('size-(--size-target)');
   const field = theme.match(/\.composer textarea \{([^}]*)\}/)![1];
   expect(field).toContain('border-0');
-  expect(field).toContain('padding-block: calc((var(--size-target) - var(--text-body) * var(--leading-body)) / 2);');
-  expect(field).toContain('max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--text-body) * var(--leading-body));');
+  expect(field).toContain('padding-block: calc((var(--size-target) - var(--type-input) * var(--leading-body)) / 2);');
+  expect(field).toContain('max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--type-input) * var(--leading-body));');
   // The padding makes one line exactly a tool high, if the text itself fits in that height.
-  expect(rem('text-body') * Number(token('leading-body'))).toBeLessThanOrEqual(rem('size-target'));
+  expect(Number(token('leading-body'))).toBeLessThanOrEqual(rem('size-target'));
   const border = 1 / 16;
   expect(2 * rem('size-target') + 2 * rem('space-tools') + 2 * border).toBeLessThanOrEqual(6);
 });

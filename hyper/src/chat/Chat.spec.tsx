@@ -77,6 +77,8 @@ async function openNotices() {
   return noticePanel()!;
 }
 
+const openStatus = (host: HTMLElement) => act(async () => host.querySelector<HTMLButtonElement>('.status-open')!.click());
+
 it('renders history, streamed text, a plan, approval choices and a fatal error', async () => {
   await renderApp(async ({ host, store, frame, post }) => {
     await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
@@ -86,7 +88,8 @@ it('renders history, streamed text, a plan, approval choices and a fatal error',
     await frame({ type: 'plan', snapshot: { plan: { steps: ['Verify scope'], completed: 0 } } });
     expect(host.textContent).toContain('Earlier message');
     expect(host.textContent).toContain('Live response');
-    expect(host.textContent).toContain('Verify scope');
+    await openStatus(host);
+    expect(document.body.querySelector('[role="dialog"]')!.textContent).toContain('Verify scope');
     await frame({ type: 'answer', text: '', approval: { id: 'proposal', preview: 'Reply to question\nOption A' } });
     const preview = host.querySelector('.approval-preview')!;
     expect(preview.textContent).toBe('Reply to question\nOption A');
@@ -332,7 +335,7 @@ it('opens a notice report inside its room and formats the response as read-only 
     await act(async () => panelButton('Report').click());
     expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
     expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Progress');
-    expect(host.querySelector('article h3')?.textContent).toBe('Findings');
+    expect(host.querySelector('article h4')?.textContent).toBe('Findings');
     expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
     expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
     expect(host.querySelector('article.message script')).toBeNull();
@@ -360,7 +363,10 @@ it('shows the plan count over a named bar and marks finished, current and later 
     await frame({ type: 'start', text: 'Proceed' });
     const steps = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
     await frame({ type: 'plan', snapshot: { plan: { steps, completed: 3 } } });
-    const card = () => host.querySelector('.chat-scroll [aria-label="Plan"]')!;
+    await openStatus(host);
+    // The steps are in the sheet, outside the scrolling conversation.
+    expect(host.querySelector('.chat-scroll [aria-label="Plan"]')).toBeNull();
+    const card = () => document.body.querySelector('[role="dialog"] [aria-label="Plan"]')!;
     const bar = () => card().querySelector('[role="progressbar"]');
     const values = () => ['aria-label', 'aria-valuenow', 'aria-valuemax'].map((name) => bar()?.getAttribute(name));
     expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan3/7');
@@ -398,11 +404,12 @@ it('shows turn activity and timing during a quiet tool call', async () => {
     } finally {
       clock.mockRestore();
     }
-    const activity = host.querySelector('.chat-scroll [role="status"]');
+    expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
+    const activity = host.querySelector('.status-pill [role="status"]');
     expect(activity?.textContent).toBe('Reading files');
     expect(activity?.parentElement?.textContent).toMatch(/Elapsed 12s.*Time since last output 4s/);
     await frame({ type: 'answer', text: 'Finished' });
-    expect(host.querySelector('.chat-scroll [role="status"]')).toBeNull();
+    expect(host.querySelector('.status-pill')).toBeNull();
   });
 });
 
@@ -821,7 +828,7 @@ it.each([
 });
 
 const stopButton = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('.composer [aria-label="Stop"]')!;
-const workingLine = (host: HTMLElement) => host.querySelector('.chat-scroll .chat-card [role="status"]')?.textContent;
+const workingLine = (host: HTMLElement) => host.querySelector('.status-pill [role="status"]')?.textContent;
 
 it.each([['en', 'Stop', 'Working', 'Stopping'], ['ko', '중지', '작업 중', '중지하는 중']])(
   'shows a pressed Stop in the working line until the turn ends (%s)', async (language, stop, working, stopping) => {
@@ -1190,7 +1197,7 @@ it.each([['en', 'This conversation may be behind. Trying again…'], ['ko', '이
       [path]: { conversation: record, turns: [{ id: 't1', request: 'Q1', answer: 'A1' }], next: null, at: 1, standing: [], frames: [] },
     };
     const app = await mount({ answers, language });
-    const lines = () => [...app.host.querySelectorAll('.chat-scroll [role="status"]')].filter(({ textContent }) => textContent === line);
+    const lines = () => [...app.host.querySelectorAll('.toasts [role="status"]')].filter(({ textContent }) => textContent === line);
     try {
       await app.open({ stream: 'lobby' });
       expect(app.host.querySelector('.chat-scroll')!.textContent).toContain('A1');
@@ -1210,3 +1217,32 @@ it.each([['en', 'This conversation may be behind. Trying again…'], ['ko', '이
       await app.unmount();
     }
   });
+
+it('invites into an empty conversation until something is said', async () => {
+  const app = await mount();
+  try {
+    await app.open(roomView);
+    const invitation = () => app.host.querySelector('.empty-talk')?.textContent;
+    expect(invitation()).toContain('Start with one sentence');
+    await app.frame({ type: 'start', text: 'Proceed' }, roomView.stream);
+    expect(invitation()).toBeUndefined();
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('names the current step in the status and takes the status away with the turn', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'start', text: 'Proceed' });
+    expect(host.querySelector('.status-step')).toBeNull();
+    await frame({ type: 'plan', snapshot: { plan: { steps: ['One', 'Two'], completed: 1 } } });
+    expect(host.querySelector('.status-step')!.textContent).toBe('Two');
+    expect(host.querySelector('.plan-ring')!.textContent).toBe('1/2');
+    // It stands outside the list, with a spinner of its own.
+    expect(host.querySelector('.chat-scroll .status-spinner')).toBeNull();
+    expect(host.querySelector('.status-pill .status-spinner')).not.toBeNull();
+    await frame({ type: 'answer', text: 'Done' });
+    expect(host.querySelector('.status-pill')).toBeNull();
+  });
+});

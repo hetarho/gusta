@@ -17,12 +17,12 @@ export const PARTS: Record<PartName, (part: PartProps) => ReactNode> = {
   column: ({ children }) => <div className="flex min-w-0 flex-col gap-3">{children}</div>,
   row: ({ children }) => <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>,
   card: ({ children }) => <div className="screen-card">{children}</div>,
-  heading: ({ props }) => <h2 className="min-w-0 text-title font-semibold wrap-anywhere">{props.text}</h2>,
+  heading: ({ props }) => <h2 className="min-w-0 type-heading-2 wrap-anywhere">{props.text}</h2>,
   text: ({ props }) => (
     <p className={`max-w-(--measure) min-w-0 whitespace-pre-wrap wrap-anywhere ${props.tone === 'muted' ? 'text-muted' : ''}`}>{props.text}</p>
   ),
   badge: ({ props }) => (
-    <span className={`w-fit min-w-0 rounded-lg bg-raised px-2 text-small wrap-anywhere ${badgeTones[props.tone ?? 'normal']}`}>{props.text}</span>
+    <span className={`w-fit min-w-0 rounded-lg bg-raised px-2 type-caption wrap-anywhere ${badgeTones[props.tone ?? 'normal']}`}>{props.text}</span>
   ),
   divider: () => <hr className="w-full border-edge" />,
   list: ({ children }) => (

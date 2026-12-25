@@ -1,6 +1,6 @@
 /* The look follows the wallpapers of the GUSTA site, walnut unless the owner chose another. Every colour, typeface, text size, spacing and
    control size is a token here. Sizes are rem, so they follow the text size setting of the device and the browser.
-   The staging is a gallery at night: the wall, the light, the paper and what is made of image pieces are at the end of this file. */
+   The staging is a gallery at night: the wall and the light are at the end of this file, and after them the smoked glass that lies over them. */
 /* The bundled faces (SIL OFL 1.1, texts in public/fonts). Vite copies the files into the build.
    JetBrains Mono has no cyrillic-ext face: Vite would inline a file that small as a data: URL, which the server refuses. */
 @font-face {
@@ -111,6 +111,42 @@
   --shell-max: 430px;
 }
 
+/* The one type scale. Every text of every view takes one of these, each a size, a line height and, for a heading, a weight. They follow the
+   owner's text tokens above, so one change there still restyles the whole client.
+     type-display    20 / 1.3   serif  the title of a sheet and of a page, the line of an empty view
+     type-heading-1  19 / 1.35  700    the first heading of an answer or a report, a count
+     type-heading-2  17 / 1.35  650    the title of a header, the second heading
+     type-heading-3  15 / 1.6   650    the title of a card or a row, the third heading, the status
+     type-body       15 / 1.6          what is read, and what a button does
+     type-secondary  13 / 1.5          what stands beside it: a time, a state, a hint, a tab, a view, a filter
+     type-caption    12 / 1.4          the line under a title, a badge, a count in a ring
+     type-code       13 / 1.6   mono   code
+     type-number     20 / 1.3   mono   a code to compare or to type on another device
+     type-input      16 / 1.5          a field, below which a phone zooms to it */
+@utility type-display { font-family: var(--font-display); font-size: var(--type-display); line-height: 1.3; font-weight: 600; }
+@utility type-heading-1 { font-size: var(--type-heading-1); line-height: 1.35; font-weight: 700; letter-spacing: -0.012em; }
+@utility type-heading-2 { font-size: var(--type-heading-2); line-height: 1.35; font-weight: 650; letter-spacing: -0.008em; }
+@utility type-heading-3 { font-size: var(--type-body); line-height: var(--type-body-leading); font-weight: 650; }
+@utility type-body { font-size: var(--type-body); line-height: var(--type-body-leading); }
+@utility type-secondary { font-size: var(--type-secondary); line-height: 1.5; }
+@utility type-caption { font-size: var(--type-caption); line-height: 1.4; }
+@utility type-code { font-size: var(--type-code); line-height: 1.6; }
+@utility type-number { font-family: var(--font-mono); font-size: var(--type-display); line-height: 1.3; letter-spacing: 0.1em; }
+@utility type-input { font-size: var(--type-input); line-height: var(--leading-body); }
+@layer base {
+  :root {
+    --type-display: var(--text-heading);
+    --type-heading-1: calc(var(--text-heading) - 0.0625rem);
+    --type-heading-2: calc(var(--text-title) + 0.0625rem);
+    --type-body: calc(var(--text-body) + 0.0625rem);
+    --type-body-leading: calc(var(--leading-body) + 0.1);
+    --type-secondary: calc(var(--text-small) + 0.0625rem);
+    --type-caption: var(--text-small);
+    --type-code: var(--type-secondary);
+    --type-input: max(1rem, var(--type-body));
+  }
+}
+
 @layer base {
   /* The themes. The root element names the chosen one; a sample in Settings names its own. Walnut repeats
      the values above for its sample. The owner's own stylesheet is in no layer and wins over these. */
@@ -126,7 +162,7 @@
     --color-on-accent: #1f1912;
     /* Derived: the client's own tones. */
     --color-warning: #ffc3ad;
-    --color-positive: #a9c99a;
+      --color-positive: #a9c99a;
     --color-scrim: rgb(0 0 0 / 0.6);
   }
   :root[data-theme="midnight"], .theme-sample[data-theme="midnight"] {
@@ -141,7 +177,7 @@
     --color-on-accent: #1f1912;
     /* Derived: the client's own tones. */
     --color-warning: #ffbfb0;
-    --color-positive: #a3cbb0;
+      --color-positive: #a3cbb0;
     --color-scrim: rgb(0 0 0 / 0.6);
   }
   :root[data-theme="forest"], .theme-sample[data-theme="forest"] {
@@ -156,7 +192,7 @@
     --color-on-accent: #1f1912;
     /* Derived: the client's own tones. */
     --color-warning: #ffc3a6;
-    --color-positive: #b6d597;
+      --color-positive: #b6d597;
     --color-scrim: rgb(0 0 0 / 0.6);
   }
   :root[data-theme="ebony"], .theme-sample[data-theme="ebony"] {
@@ -171,26 +207,31 @@
     --color-on-accent: #1f1912;
     /* Derived: the client's own tones. */
     --color-warning: #ffc0ac;
-    --color-positive: #aac79e;
+      --color-positive: #aac79e;
     --color-scrim: rgb(0 0 0 / 0.6);
   }
-  /* The photographs of each theme (HYPER-15). A name in walls/ carries a hash of its content, so the server lets it be cached for good.
+  /* The photographs of each theme (HYPER-15), and its wall under the lamp: the same wall with the light that falls on it, for a phone's height.
+     No text needs a shade on it: its brightest spot carries the muted tone. A name in walls/ carries a hash of its content, so the server lets it be cached for good.
      An unknown theme draws walnut's, as its colours do. */
   :root {
     --photo-entry: url('/walls/hall-walnut.f585e1a0.webp');
     --photo-empty: url('/walls/start-walnut.eacef69d.webp');
+    --wall-lit: url('/walls/lit-walnut.c6c858a8.webp');
   }
   :root[data-theme="midnight"] {
     --photo-entry: url('/walls/hall-midnight.c85cacc9.webp');
     --photo-empty: url('/walls/start-midnight.86c2ae6c.webp');
+    --wall-lit: url('/walls/lit-midnight.a139b891.webp');
   }
   :root[data-theme="forest"] {
     --photo-entry: url('/walls/hall-forest.30914226.webp');
     --photo-empty: url('/walls/start-forest.bf2c0f36.webp');
+    --wall-lit: url('/walls/lit-forest.fc28063b.webp');
   }
   :root[data-theme="ebony"] {
     --photo-entry: url('/walls/hall-ebony.9c10be96.webp');
     --photo-empty: url('/walls/start-ebony.28e1b9c5.webp');
+    --wall-lit: url('/walls/lit-ebony.31a298e9.webp');
   }
   /* The wall of each theme, a tile cut from the site's evenly lit wall, and its cornice, the lit top of that wall fading out downwards. The
      tile has the tone of the theme's panel colour, which one that has not loaded leaves. A sample in Settings names its own. An unknown
@@ -211,17 +252,9 @@
     --tile-wall: url('/walls/wall-ebony.354943fb.webp');
     --cornice: url('/walls/cornice-ebony.f37a1b3d.webp');
   }
-  /* The pieces that frames, plates and tickets are made of, the same in every theme. An image in border-image reads no token: its lines are
-     the site's gold or black and white, and the theme's own surface shows through its middle. Three units of a drawing are one CSS px. */
+  /* The gilt rail of the notice panel. */
   :root {
-    --piece-frame: url('/walls/frame.7ed9db8b.svg');
-    --piece-plate: url('/walls/plate.5ad20e6d.svg');
-    --piece-ticket: url('/walls/ticket.c6e36f24.svg');
-    --piece-ticket-lit: url('/walls/ticket-lit.dd196d30.svg');
-    --piece-ticket-dim: url('/walls/ticket-dim.4da3cd2e.svg');
     --piece-gilt: url('/walls/gilt-cap.4709ee3a.webp');
-    /* The frame is 3px wide. It lies over the hairline and reaches this far over the inner margin. */
-    --frame-reach: 2px;
     --gilt-height: 8px;
   }
   /* The light and the paper, the same in every theme. theme.spec.ts computes the contrast of the text from these strengths and from the
@@ -235,24 +268,20 @@
     --wall-shade: linear-gradient(rgb(0 0 0 / 0.28) 0 0);
     --wall-wings: linear-gradient(90deg, rgb(0 0 0 / 0.35), transparent 36% 64%, rgb(0 0 0 / 0.35));
     --wall-floor: linear-gradient(to top, rgb(0 0 0 / 0.3), transparent);
-    /* Holds the cornice under the brightness that text on it can bear. */
+    /* On a sample in Settings. It holds the cornice under the brightness that text on it can bear. */
     --band-visor: linear-gradient(rgb(0 0 0 / 0.65), rgb(0 0 0 / 0.61) 0.25rem, rgb(0 0 0 / 0.47) 0.5rem, rgb(0 0 0 / 0.34) 0.75rem, rgb(0 0 0 / 0.28) 1.5rem, rgb(0 0 0 / 0.28) 5rem, transparent);
     --band-height: 9.375rem;
-    /* The lamp: a pool on the wall behind the cards, and its weaker reflection over them. */
-    --light-pool: radial-gradient(ellipse 60% 12rem at 50% 0, rgb(255 223 165 / 0.06), transparent);
+    /* The lamp's reflection over what passes under it. */
     --light-air: radial-gradient(ellipse 65% 100% at 50% 0, rgb(255 236 200 / 0.045), transparent);
-    /* On the latest answer, and up from the lower lip of the input box. */
-    --light-work: radial-gradient(ellipse 60% 8rem at 50% 0, rgb(255 236 200 / 0.05), transparent);
-    --light-well: radial-gradient(ellipse 60% 1.5rem at 50% 100%, rgb(255 226 170 / 0.08), transparent);
     --shadow-frame: 0 1px 2px rgb(0 0 0 / 0.6), 0 0.375rem 0.625rem -0.25rem rgb(0 0 0 / 0.66);
     --shadow-lit: var(--shadow-frame), 0 -0.25rem 0.875rem -0.25rem rgb(255 226 170 / 0.16);
     --light-sill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 60%, transparent) 50%, transparent);
   }
   html { color-scheme: dark; }
   @media (width >= 768px) { :root { --shell-max: 760px; } }
-  body { @apply bg-canvas text-ink font-sans text-body leading-body antialiased; }
+  body { @apply bg-canvas text-ink font-sans type-body antialiased; }
   button, input, textarea { min-height: var(--size-target); }
-  input, textarea, select { font-size: var(--text-body); }
+  input, textarea, select { @apply type-input; }
   button:not(:disabled) { cursor: pointer; }
   /* A press answers by tone and, unless motion is reduced, by scale. It darkens what lies under the label, so that the label stays readable
      on the lit wall. The browser's own flash would also mark a disabled button. */
@@ -263,7 +292,7 @@
     button:not(:disabled, [aria-disabled="true"]):active { scale: 0.97; }
   }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  h1 { @apply font-display text-heading font-semibold; }
+  h1 { @apply type-display; }
   input, textarea { @apply rounded-lg border border-edge bg-canvas px-3 py-2; }
 }
 
@@ -275,49 +304,49 @@
   .navigation { @apply relative flex min-h-0 flex-1 flex-col; }
   .room-index { @apply min-h-0 flex-1 overflow-y-auto; }
   .page-heading { @apply px-5 pt-7 pb-4; }
-  .page-heading p { @apply mb-1 text-small text-muted; }
+  .page-heading p { @apply mb-1 type-secondary text-muted; }
   .room-list { @apply m-0 list-none space-y-1 px-3 pb-4; }
   .room-row {
     @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-raised focus-visible:bg-raised;
   }
   .lobby-row { @apply mb-3 border border-edge bg-panel; }
-  .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-raised text-small font-semibold text-ink; }
+  .room-mark { @apply grid size-10 shrink-0 place-items-center rounded-full bg-raised type-secondary font-semibold text-ink; }
   .lobby-row .room-mark { @apply text-accent; }
   .room-text { @apply min-w-0 flex-1; }
   .room-text strong { @apply block truncate font-semibold; }
-  .room-text small { @apply block truncate text-small text-muted; }
+  .room-text small { @apply block truncate type-secondary text-muted; }
   .unread-dot { @apply size-2 shrink-0 rounded-full bg-accent; }
   /* A held room on home (HYPER-46): the word says what to do, so colour is not the only difference. */
-  .kit-mark { @apply shrink-0 rounded-full border border-accent px-2 text-small text-accent; }
+  .kit-mark { @apply shrink-0 rounded-full border border-accent px-2 type-caption text-accent; }
   .chevron { @apply text-muted; font-size: var(--size-icon); line-height: 1; }
   .pair-panel { @apply m-auto min-h-0 w-full max-w-sm space-y-3 overflow-y-auto px-6 py-8; }
   .pair-panel form { @apply mt-6 flex flex-col gap-2; }
-  .pair-panel > p { @apply text-small text-muted; }
-  .primary { @apply border border-edge bg-accent px-4 font-semibold text-on-accent disabled:opacity-45; }
-  .banner { @apply border-b border-edge px-5 py-2 text-small text-accent; }
-  .error { @apply text-small text-warning; }
+  .pair-panel > p { @apply type-secondary text-muted; }
+  .primary { @apply border border-edge bg-accent px-4 font-semibold text-on-accent disabled:opacity-45; border-radius: calc(var(--size-target) / 2); }
+  .banner { @apply border-b border-edge px-5 py-2 type-secondary text-accent; }
+  .error { @apply text-warning; }
   .error span { @apply block; }
   .conversation { @apply relative z-10 flex h-full min-h-0 w-full flex-1 flex-col bg-panel; touch-action: pan-y; }
-  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-transparent px-2 py-0.5; min-height: var(--size-header); }
+  .conversation-heading { @apply flex items-center shrink-0 gap-2 border-b border-transparent px-2; min-height: var(--size-header); }
   .conversation-heading button { @apply w-(--size-target) rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
-  .conversation-heading h1 { @apply font-sans text-title leading-tight tracking-tight; }
-  .conversation-heading p { @apply text-small leading-tight text-muted; }
+  .conversation-heading h1 { @apply type-heading-2; font-family: var(--font-sans); }
+  .conversation-heading p { @apply type-caption text-muted; }
   /* The corners follow the round send button at the padding's distance. */
   .composer { @apply mx-3 mb-2 border border-edge bg-canvas p-(--space-tools); border-radius: calc(var(--size-target) / 2 + var(--space-tools)); }
   .composer:has(textarea:focus-visible) { outline: 2px solid var(--color-accent); }
-  .composer > p { @apply px-2 py-1 text-small; }
+  .composer > p { @apply px-2 py-1 type-secondary; }
   /* One line is as high as a tool. The field grows to --input-lines-max lines and then scrolls. */
   .composer textarea {
     @apply block w-full resize-none overflow-y-auto border-0 bg-transparent px-2;
     outline: none;
-    padding-block: calc((var(--size-target) - var(--text-body) * var(--leading-body)) / 2);
-    max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--text-body) * var(--leading-body));
+    padding-block: calc((var(--size-target) - var(--type-input) * var(--leading-body)) / 2);
+    max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--type-input) * var(--leading-body));
   }
   .composer textarea::placeholder { @apply text-muted; }
   .tool-row { @apply flex items-center gap-(--space-tools); }
   .tool { @apply grid size-(--size-target) shrink-0 place-items-center rounded-full text-accent hover:bg-raised disabled:opacity-45; }
   .tool-send { @apply bg-accent text-on-accent hover:bg-accent; }
-  .tool-status { @apply min-w-0 flex-1 truncate text-small text-muted; }
+  .tool-status { @apply min-w-0 flex-1 truncate type-caption text-muted; }
   .tool-reason { @apply block truncate px-1 text-center; }
   .icon { @apply size-(--size-icon); }
   .tool[aria-pressed="true"] { @apply bg-raised inset-ring inset-ring-accent; }
@@ -329,10 +358,10 @@
 
 @layer components {
   .room-tabs { @apply flex shrink-0 gap-2 border-b border-transparent px-3; }
-  .room-tabs button { @apply flex-1 text-small text-muted; }
+  .room-tabs button { @apply flex-1 type-secondary text-muted; }
   .message-list { @apply space-y-3 px-3 pt-3; }
   .message, .chat-card { @apply min-w-0 rounded-xl border border-edge px-(--space-bubble-x) py-(--space-bubble-y); overflow-wrap: anywhere; max-width: var(--measure); }
-  .message { @apply space-y-2 bg-panel; }
+  .message { @apply bg-panel; }
   .owner-message { @apply ml-auto w-fit bg-raised; max-width: min(90%, var(--measure)); }
   .message p { white-space: pre-wrap; }
   /* Code and tables lie flat: a plain surface that is over the lamp's reflection too. */
@@ -348,22 +377,23 @@
   /* A card of the owner's screens. */
   .screen-card { @apply min-w-0 space-y-3 rounded-xl border border-edge bg-panel px-3 py-2; }
   .code-chip { @apply rounded bg-raised px-1 text-accent; }
-  .chat-card { @apply mx-3 mt-3 space-y-1 bg-panel text-small; }
+  .chat-card { @apply mx-3 mt-3 space-y-1 bg-panel; }
   .progress-bar { @apply h-1.5 w-full overflow-hidden rounded-full bg-canvas; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.9), 0 1px var(--color-edge); }
   .progress-bar > span { @apply block h-full rounded-full bg-accent; }
-  /* Of unknown length: a faint full one that reads as no share. It fills the groove once. */
+  /* Of unknown length: a faint full one that reads as no share. It runs through the groove for as long as the work lasts. */
   .progress-bar:not([aria-valuenow]) > span { @apply opacity-45; }
   @media (prefers-reduced-motion: no-preference) {
     .progress-bar > span { transition: width 0.2s ease-out; }
-    .progress-bar:not([aria-valuenow]) > span { animation: progress-run 0.6s ease-out; }
+    .progress-bar:not([aria-valuenow]) > span { animation: progress-run 1.6s ease-in-out infinite; }
   }
-  @keyframes progress-run { from { transform: translateX(-100%); } }
+  @keyframes progress-run { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .plan-panel { @apply space-y-2; }
   .plan-heading { @apply flex items-baseline justify-between gap-2; }
-  .chat-card .plan-steps { @apply list-none pl-0; }
+  .plan-panel .plan-steps { @apply list-none space-y-2 pl-0; }
   .plan-steps li { @apply flex gap-2; }
   .plan-steps li[data-state="later"] { @apply text-muted; }
   .plan-mark { @apply w-3 shrink-0 text-center; }
-  .chat-card [aria-current="step"] { @apply font-semibold text-accent; }
+  .plan-panel [aria-current="step"] { @apply font-semibold text-accent; }
   /* Signed in is filled, signed out is outlined and unknown is plain, so colour is never the only difference. */
   .sign-in-state { @apply inline-block; }
   .sign-in-state[data-state="in"] { @apply rounded border border-positive bg-positive px-1 font-semibold text-on-accent; }
@@ -375,9 +405,11 @@
   .chat-actions button:has(.pending-button-label) { display: inline-grid; align-items: center; }
   .pending-button-mark { display: inline-block; }
   @media (prefers-reduced-motion: no-preference) {
-    .pending-button-mark { animation: pending-spin 0.6s ease-out; }
+    .pending-button-mark { animation: pending-spin 1s linear infinite; }
   }
   @keyframes pending-spin { to { transform: rotate(360deg); } }
+  /* The status and the current step say that work goes on, so they turn for as long as it does. */
+  .status-spinner { @apply size-4 shrink-0 rounded-full border-2 border-accent; border-top-color: transparent; animation: pending-spin 1s linear infinite; }
   .chat-actions { @apply flex flex-wrap gap-2; }
   .chat-actions button, .chat-actions a, .chat-card > a { @apply inline-flex min-h-(--size-target) items-center px-3; }
   .chat-actions a, .chat-card > a { @apply px-2 text-accent underline; }
@@ -385,61 +417,61 @@
   .chat-actions button:disabled:not(.chosen, [aria-busy="true"]) { @apply opacity-45; }
   .chat-actions button[aria-busy="true"] { @apply opacity-100; }
   .lobby-notices { @apply shrink-0 border-b border-edge; }
-  .lobby-notices summary { @apply min-h-(--size-target) cursor-pointer px-3 py-2 text-small; }
+  .lobby-notices summary { @apply min-h-(--size-target) cursor-pointer px-3 py-2 type-secondary; }
   .notice-list { @apply max-h-[50dvh] overflow-y-auto pb-3; }
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
-  .chat-input { @apply shrink-0 bg-panel; }
-  .yammy-fold, .tab-fold { display: grid; grid-template-rows: 1fr; opacity: 1; }
-  .yammy-line { @apply mx-3 mb-2 flex min-w-0 items-center gap-2 text-small text-muted; overflow: hidden; }
+  .chat-input { @apply relative z-10 shrink-0 bg-panel; }
+  .yammy-line { @apply mx-3 flex min-w-0 items-center gap-3 pb-2 type-secondary text-muted; }
   .yammy-line span { min-width: 0; overflow-wrap: anywhere; }
-  .yammy-button { @apply inline-flex shrink-0 items-center gap-1 px-3 font-semibold text-accent aria-disabled:opacity-45; white-space: nowrap; min-height: var(--size-target); }
-  @media (pointer: coarse) { .chat-input:has(textarea:focus) .yammy-fold, .conversation:has(.composer textarea:focus) .tab-fold { grid-template-rows: 0fr; opacity: 0; visibility: hidden; } }
-  @media (prefers-reduced-motion: no-preference) { .yammy-fold, .tab-fold { transition: grid-template-rows 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s; } }
+  .yammy-button { @apply inline-flex shrink-0 items-center gap-1.5 border px-4 font-semibold text-accent aria-disabled:opacity-45; border-radius: calc(var(--size-target) / 2); white-space: nowrap; min-height: var(--size-target); }
   .approval-preview { white-space: pre-wrap; }
-  .run-band { @apply flex items-center justify-between gap-3 border-t border-edge p-3 text-small; }
+  .run-band { @apply mx-3 mb-2 flex items-center justify-between gap-3 pl-1 type-secondary; }
   .run-band [role="status"] { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
+  .run-band strong { @apply block type-heading-3; }
   .run-band p { @apply text-muted; }
   .run-band button { @apply min-w-(--size-target) justify-center; }
-  .passed-mark { @apply text-right text-small text-muted; }
-  .waiting-mark { @apply flex items-center justify-end gap-2 text-small text-muted; }
+  .passed-mark { @apply text-right type-secondary text-muted; }
+  .waiting-mark { @apply flex items-center justify-end gap-2 type-secondary text-muted; }
   .waiting-mark button { @apply min-w-(--size-target) rounded-lg px-2 text-accent; }
 }
 
 @layer components {
   .home-actions { @apply mt-3 flex gap-2; }
-  .home-actions button { @apply px-3 text-small text-accent; }
+  .home-actions button { @apply px-4 type-secondary font-medium text-accent; }
   .attachments { @apply flex flex-wrap gap-(--space-tools) p-1; }
   .attachments li { @apply relative; width: calc(var(--size-target) + var(--space-tools)); aspect-ratio: 1; }
   .attachments img { @apply size-full rounded-lg border border-edge object-cover; }
   /* The pressing area covers most of the preview and only its corner is drawn. */
   .attachments button { @apply absolute top-0 right-0 flex size-(--size-target) items-start justify-end; }
   .attachments button span { @apply grid size-(--size-icon) place-items-center rounded-full bg-canvas/80 leading-none; }
-  /* The options under a question: one above the other on a phone. The answered one has a check mark and the light. */
+  /* The options under a question: short ones in two columns, long ones one above the other. The answered one has a check mark and the gold. */
   .choices { @apply flex-col; }
   @media (width >= 768px) { .choices { @apply flex-row; } }
   .choices > * { @apply flex min-h-(--size-target) items-center gap-1 px-3 py-1 text-left; overflow-wrap: anywhere; }
   .choices > .chosen { @apply font-semibold; }
+  .choices[data-layout="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choices[data-layout="grid"] > * { @apply justify-center text-center; }
+  .choices[data-layout="grid"] > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* The four counts of Progress stand side by side, the name over the number (HYPER-42). */
   .chat-actions.progress-summary { @apply grid grid-cols-4; }
   .chat-actions.progress-summary button { @apply flex-col justify-center px-1 text-center; }
-  .preview-row { @apply space-y-1; }
-  .preview-row + .preview-row { @apply mt-2 border-t border-edge pt-2; }
   .sheet-backdrop { @apply fixed inset-0 z-20 flex items-end justify-center; }
   /* Beside the panel, so that it fades alone. A press on it is one on the backdrop. */
   .sheet-scrim { @apply pointer-events-none absolute inset-0 bg-scrim; }
   .sheet {
-    @apply relative max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto border border-edge bg-panel p-4 text-small shadow-surface;
+    @apply relative max-h-[90dvh] w-full max-w-(--shell-max) space-y-3 overflow-y-auto border border-edge bg-panel p-4 shadow-surface;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
-  .sheet h2 { @apply font-display text-heading font-semibold; }
+  .sheet h2 { @apply type-display; }
   /* Project settings is a tall sheet, also while its rows are read. */
   .sheet:has(> .settings-list) { @apply h-[90dvh]; }
   .settings-list { @apply space-y-3; }
-  .settings-list h3 { @apply font-semibold text-muted; }
+  .settings-list h3 { @apply type-secondary font-semibold text-muted; }
   .settings-list ul { @apply list-none pl-0; }
   .setting-row { @apply space-y-1 border-t border-edge py-3; overflow-wrap: anywhere; }
   .setting-head { @apply flex flex-wrap items-baseline justify-between gap-2; }
-  .setting-head code, .setting-line, .setting-note, .setting-status { @apply text-muted; }
+  .setting-head code, .setting-line, .setting-note, .setting-status { @apply type-secondary text-muted; }
   .setting-status { @apply animate-[notice-in_0.15s_ease-out]; }
   .setting-field { @apply flex flex-wrap items-center justify-between gap-2; }
   .settings-list form.setting-field { @apply space-y-0; }
@@ -453,23 +485,23 @@
   .chat-actions .setting-back { @apply px-2 text-accent underline; }
   .setting-confirm { @apply space-y-2 rounded-lg border border-accent p-3; }
   /* A row of the room's menu. A dimmed one keeps its reason readable. */
-  .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-body hover:bg-raised; outline-offset: -2px; }
+  .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-raised; outline-offset: -2px; }
   .menu-row .icon { @apply shrink-0 text-accent; }
   .menu-row[aria-disabled="true"] > :not(.menu-text), .menu-row[aria-disabled="true"] .menu-name { @apply opacity-45; }
   .menu-text { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
   .menu-text > span { @apply block; }
-  .menu-reason { @apply text-small text-muted; }
-  .menu-badge { @apply shrink-0 rounded-full border border-warning px-2 text-small text-warning; }
+  .menu-reason { @apply type-secondary text-muted; }
+  .menu-badge { @apply shrink-0 rounded-full border border-warning px-2 type-caption text-warning; }
   /* The inbox is a tall sheet: its filter stays in place and its entries scroll (HYPER-45). */
   .sheet:has(> .inbox) { @apply flex h-[90dvh] flex-col; }
   .inbox { @apply flex min-h-0 flex-1 flex-col gap-2 outline-none; }
   .inbox-list { @apply min-h-0 flex-1 overflow-y-auto; overflow-anchor: none; }
   .inbox-list ul { @apply list-none pl-0; }
   .inbox-row { @apply space-y-1 border-t border-edge py-3; overflow-wrap: anywhere; }
-  .inbox-meta { @apply flex flex-wrap items-baseline gap-2 text-muted; }
+  .inbox-meta { @apply flex flex-wrap items-baseline gap-2 type-secondary text-muted; }
   .inbox-kind { @apply font-semibold; }
   .inbox-row[data-kind="waiting"] .inbox-kind { @apply text-warning; }
-  .inbox-text { @apply block w-full rounded-lg text-left text-body -outline-offset-2; white-space: pre-wrap; }
+  .inbox-text { @apply block w-full rounded-lg text-left -outline-offset-2; white-space: pre-wrap; }
   .inbox-unsaved { @apply shrink-0 border-b border-edge px-5 py-2 animate-[notice-in_0.15s_ease-out]; overflow-wrap: anywhere; }
   .inbox-held { @apply shrink-0 items-center justify-between animate-[notice-in_0.15s_ease-out]; }
   /* The last row of buttons, not a row of choices in a fieldset. */
@@ -477,7 +509,7 @@
   .sheet form, .sheet label, .interpretation, .setup-tools { @apply space-y-1; }
   .sheet form { @apply space-y-3; }
   .sheet label, .sheet textarea { @apply block w-full; }
-  .sheet fieldset legend { @apply mb-1 text-muted; }
+  .sheet fieldset legend { @apply mb-1 type-secondary text-muted; }
   .setup-tools select { @apply block w-full rounded-lg border border-edge bg-canvas px-3; min-height: var(--size-target); }
   .setup-request { @apply text-muted; overflow-wrap: anywhere; }
   .theme-samples { @apply grid grid-cols-2 gap-2; }
@@ -502,9 +534,9 @@
 
 /* The room notices: the lobby's line and the panel it opens. */
 @layer components {
-  .notice-line { @apply flex w-full items-center gap-2 px-3 py-2 text-left text-small; animation: notice-in 0.15s ease-out; }
-  .notice-line[data-unread="false"] { @apply text-muted; }
-  .notice-badge { @apply rounded-full bg-accent px-2 font-semibold text-on-accent; animation: notice-in 0.15s ease-out; }
+  .notice-line { @apply flex w-full items-center gap-2 px-3 py-2 text-left type-secondary; animation: notice-in 0.15s ease-out; }
+  .notice-line[data-unread="false"] { color: var(--tone-quiet); }
+  .notice-badge { @apply rounded-full bg-accent px-2 type-caption font-semibold text-on-accent; animation: notice-in 0.15s ease-out; }
   @keyframes notice-in { from { opacity: 0; } }
   .notice-backdrop {
     @apply fixed inset-0 z-20 flex items-start justify-center;
@@ -519,10 +551,10 @@
     padding-top: env(safe-area-inset-top);
   }
   .notice-bar { @apply flex shrink-0 items-center justify-between gap-2; min-height: var(--size-header); }
-  .notice-bar h2 { @apply text-title font-semibold; }
+  .notice-bar h2 { @apply type-heading-2; }
   .notice-bar .tool { margin-right: calc(var(--spacing) * -2); }
   .notice-tabs { @apply mb-3 flex shrink-0 gap-1 rounded-xl border border-edge bg-canvas p-1; }
-  .notice-tabs button { @apply flex-1 rounded-lg px-2 text-small text-muted; }
+  .notice-tabs button { @apply flex-1 rounded-lg px-2 type-secondary text-muted; }
   .notice-tabs button[aria-selected="true"] { @apply font-semibold; }
   .notice-view { @apply flex min-h-44 flex-col; }
   /* As wide as the panel, where a card that leaves is cut off. The space below shows the edges of the cards behind. */
@@ -530,31 +562,31 @@
   .notice-place { @apply flex min-h-0 grow flex-col; }
   /* As high as the top card, whatever its own text needs. */
   .notice-place:not([data-depth="0"]) { @apply absolute inset-x-4 top-0 bottom-4; }
-  .notice-card { @apply flex min-h-0 grow flex-col border border-edge bg-canvas select-none; padding: calc(var(--spacing) * 4 + var(--frame-reach)); touch-action: pan-y; }
+  .notice-card { @apply flex min-h-0 grow flex-col border border-edge bg-canvas select-none; border-radius: var(--radius-glass); padding: calc(var(--spacing) * 4); touch-action: pan-y; }
   .notice-place:not([data-depth="0"]) .notice-card { @apply shadow-none; }
   /* Sideways belongs to the swipe. A scroller does not take this over from the card around it. */
   .notice-scroll { @apply -mx-2 min-h-0 overflow-y-auto overscroll-contain px-2; touch-action: pan-y; }
   .notice-head { @apply flex items-center gap-3; }
   .notice-who { @apply flex flex-wrap items-center gap-x-2; }
   .notice-who strong { @apply min-w-0 max-w-full whitespace-normal; overflow-wrap: anywhere; }
-  .notice-status { @apply rounded-full border border-edge px-2 text-small text-muted; }
+  .notice-status { @apply rounded-full border border-edge px-2 type-caption text-muted; }
   .notice-status[data-tone="warning"] { @apply border-warning text-warning; }
   .notice-status[data-tone="positive"] { @apply border-positive text-positive; }
-  .notice-time { @apply ml-auto text-small text-muted; }
-  .notice-summary { @apply text-body; max-width: var(--measure); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .notice-time { @apply ml-auto type-secondary text-muted; }
+  .notice-summary { max-width: var(--measure); overflow-wrap: anywhere; white-space: pre-wrap; }
   .notice-card .notice-summary { @apply mt-3; }
   .notice-links { @apply mt-2 flex flex-wrap gap-2; }
   .notice-card .notice-links { margin-inline: calc(var(--spacing) * -2); }
-  .notice-links button, .notice-links a { @apply inline-flex min-h-(--size-target) max-w-full items-center rounded-lg px-2 text-left text-small text-accent hover:bg-raised; overflow-wrap: anywhere; outline-offset: -2px; }
+  .notice-links button, .notice-links a { @apply inline-flex min-h-(--size-target) max-w-full items-center rounded-lg px-2 text-left font-medium text-accent hover:bg-raised; overflow-wrap: anywhere; outline-offset: -2px; }
   .notice-links a { @apply underline; }
-  .notice-next { @apply mt-2 flex shrink-0 items-center justify-between gap-2 text-small text-muted; }
-  .notice-next button { @apply px-4 font-semibold text-accent; }
+  .notice-next { @apply mt-2 flex shrink-0 items-center justify-between gap-2 type-secondary text-muted; }
+  .notice-next button { @apply px-4 type-body font-semibold text-accent; }
   .notice-empty { @apply m-auto flex items-center gap-2 text-muted; animation: notice-in 0.15s ease-out; }
   /* The line of an empty state is a title. */
-  .empty-line, .notice-empty { @apply font-display text-heading font-semibold; }
+  .empty-line, .notice-empty { @apply type-display; }
   .notice-empty .icon { @apply text-positive; }
   .notice-days { @apply min-h-0 overflow-y-auto; }
-  .notice-days h3 { @apply pt-2 pb-1 text-small text-muted; }
+  .notice-days h3 { @apply pt-2 pb-1 type-secondary font-semibold text-muted; }
   .notice-days li { @apply border-t border-edge; }
   .notice-row { @apply flex w-full items-center gap-3 py-2 text-left; outline-offset: -2px; }
   .notice-whole { @apply pb-3; }
@@ -563,42 +595,96 @@
   .notice-grip::before { content: ""; @apply h-1 w-10 rounded-full bg-edge; }
 }
 
-/* The open conversations: one line that scrolls sideways. */
+/* The open conversations, as the tabs of a browser. A dark strip lies over the wall. The shown tab is of the same lit surface as the content
+   under it and opens into it without a line between them. The others are recessed: darker, with the shadow of that surface on their foot. */
+@layer base {
+  :root {
+    --stage: color-mix(in srgb, var(--color-raised) 87%, var(--color-accent));
+    --stage-edge: rgb(255 240 214 / 0.2);
+    --strip: color-mix(in srgb, var(--color-canvas) 72%, transparent);
+    --strip-foot: linear-gradient(to top, var(--stage-edge) 1px, rgb(0 0 0 / 0.34) 1px, transparent 0.625rem);
+    --tab-fill: rgb(255 240 214 / 0.055);
+    --tab-width: 13rem;
+    --tab-least: 8rem;
+    --tab-least-shown: 9rem;
+    --radius-tab: 0.75rem;
+  }
+}
 @layer components {
-  .tab-fold { @apply shrink-0; }
+  .tab-strip { @apply relative mt-1 shrink-0; }
+  .room-tabs + .tab-strip { @apply mt-2; }
+  /* The lit surface falls from the strip and fades into the wall. It lies behind whatever stands under the tabs. */
+  .tab-strip::after {
+    content: ""; @apply pointer-events-none absolute inset-x-0 top-full -z-1 h-64;
+    background-image: linear-gradient(var(--stage), color-mix(in srgb, var(--stage) 46%, transparent) 38%, transparent);
+  }
+  .tab-line { @apply flex min-w-0 items-stretch pt-1.5; background-color: var(--strip); box-shadow: inset 0 1px 0 rgb(0 0 0 / 0.4), inset 0 0.5rem 0.75rem -0.5rem rgb(0 0 0 / 0.6); }
+  /* The line along the content runs under everything of the strip but the shown tab. */
+  .conversation-tabs::before, .conversation-tab:not([data-shown="true"]), .tab-new, .tab-rest, .tab-end { background-image: var(--strip-foot); background-repeat: repeat-x; }
+  /* As wide as its tabs, and no wider than the strip leaves. */
+  .tab-window { @apply relative flex min-w-0; flex: 0 1 auto; }
   .conversation-tabs {
-    @apply relative flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-transparent px-2;
+    @apply relative flex min-w-0 flex-nowrap items-stretch overflow-x-auto overflow-y-hidden overscroll-x-contain;
+    flex: 0 1 auto;
     touch-action: pan-x;
     scrollbar-width: none;
   }
-  /* As high as with a tab, so that the first list does not move the conversation. */
-  .conversation-tabs::before { content: ""; @apply w-0 shrink-0; height: calc(var(--size-target) + var(--spacing) * 2); }
-  .conversation-tab { @apply flex shrink-0 items-center rounded-lg text-small text-muted; }
-  .conversation-tab[data-shown="true"] { @apply font-semibold; }
-  .conversation-tab button { @apply rounded-lg; min-width: var(--size-target); outline-offset: -2px; }
-  .conversation-tab [role="tab"] { @apply flex items-center gap-2 pl-2; }
-  .conversation-tab [role="tab"]:last-child { @apply pr-2; }
-  .tab-title { @apply max-w-40 truncate; }
-  .tab-close { @apply grid shrink-0 place-items-center text-muted hover:bg-raised disabled:opacity-45; font-size: var(--size-icon); line-height: 1; }
+  /* The room before the first tab. As high as a tab, so that the first list does not move the conversation. */
+  .conversation-tabs::before { content: ""; @apply w-2 shrink-0; min-height: calc(var(--size-target) + var(--spacing) / 4); }
+  /* Tabs lie under the ends of the line while it can be scrolled there. */
+  .tab-window[data-before]::before, .tab-window[data-after]::after {
+    content: ""; @apply pointer-events-none absolute inset-y-0 z-1 w-4;
+    background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-canvas) 85%, transparent), transparent);
+  }
+  .tab-window[data-before]::before { @apply left-0; }
+  .tab-window[data-after]::after { @apply right-0; transform: scaleX(-1); }
+  .conversation-tab {
+    @apply relative flex shrink items-stretch border border-b-0 border-transparent type-secondary font-medium text-muted;
+    width: var(--tab-width);
+    min-width: var(--tab-least);
+    border-radius: var(--radius-tab) var(--radius-tab) 0 0;
+    background-color: var(--tab-fill);
+  }
+  .conversation-tab[data-shown="true"] { @apply font-semibold text-ink; min-width: var(--tab-least-shown); border-color: var(--stage-edge); background-color: var(--stage); }
+  @media (hover: hover) { .conversation-tab:not([data-shown="true"]):hover { @apply text-ink; background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); } }
+  /* A thin line between two that are recessed. */
+  .conversation-tab:not([data-shown="true"]) + .conversation-tab:not([data-shown="true"])::before {
+    content: ""; @apply pointer-events-none absolute -left-px w-px; inset-block: 28%;
+    background-color: color-mix(in srgb, var(--color-ink) 34%, transparent);
+  }
+  .conversation-tab button { min-width: var(--size-target); border-radius: inherit; outline-offset: -3px; }
+  .conversation-tab [role="tab"] { @apply flex min-w-0 flex-1 items-center gap-1.5 pl-2 text-left; }
+  .conversation-tab [role="tab"]:last-child { @apply pr-2.5; }
+  .tab-title { @apply min-w-0 flex-1 truncate; }
+  /* As wide as a finger. Its left part reaches over the end of the title's button, so the title keeps that room. */
+  .conversation-tab .tab-close { @apply grid shrink-0 place-items-center disabled:opacity-45; margin-left: calc(var(--spacing) * -3.5); padding-left: calc(var(--spacing) * 2.5); }
+  .tab-close > span { @apply grid size-6 place-items-center rounded-full; }
+  .tab-close .icon { @apply size-3.5; }
+  @media (hover: hover) { .tab-close:enabled:hover > span { background-color: color-mix(in srgb, var(--color-ink) 16%, transparent); } }
+  /* One place for the mark of a tab, whatever it says, so a title does not move when work starts or ends. */
+  .tab-slot { @apply grid size-4 shrink-0 place-items-center; }
+  .tab-slot > .icon { @apply size-3.5 opacity-70; }
+  .tab-new, .tab-end { @apply grid shrink-0 place-items-center; }
+  .tab-rest { @apply min-w-0 flex-1; }
   /* A ring works, a filled mark with a question sign needs an answer, a square is stopped and a dot is unread. */
-  .tab-mark { @apply grid size-4 shrink-0 place-items-center rounded-full text-small leading-none font-semibold; }
+  .tab-mark { @apply grid size-4 shrink-0 place-items-center rounded-full font-semibold; font-size: var(--type-caption); line-height: 1; }
   .tab-mark[data-state="working"] { @apply border-2 border-accent; border-top-color: transparent; }
   .tab-mark[data-state="question"] { @apply bg-warning text-on-accent; }
-  .tab-mark[data-state="stopped"] { @apply size-3 rounded-none bg-muted; }
+  .tab-mark[data-state="stopped"] { @apply size-2.5 rounded-none bg-muted; }
   .tab-mark[data-state="unread"] { @apply size-2 bg-positive; }
   @media (prefers-reduced-motion: no-preference) {
     .conversation-tabs { scroll-behavior: smooth; }
-    .tab-mark[data-state="working"] { animation: pending-spin 0.6s ease-out; }
+    .tab-mark[data-state="working"] { animation: pending-spin 1s linear infinite; }
   }
   .tab-error { @apply flex shrink-0 items-center justify-between gap-2 border-b border-edge px-3; }
-  .tab-error p { min-width: 0; overflow-wrap: anywhere; }
-  .tab-error button { @apply shrink-0 rounded-lg px-2 text-small text-accent; }
+  .tab-error p { @apply type-secondary; min-width: 0; overflow-wrap: anywhere; }
+  .tab-error button { @apply shrink-0 rounded-lg px-2 font-medium text-accent; }
 }
 
 /* The wallpaper photographs (HYPER-15). Each hangs in a box of its own: only the edge of its frame lies on it and no text does, so no scrim
    is needed. As a background, one that does not load leaves the surface colour and no broken image. */
 @layer components {
-  .photo { @apply shrink-0 border border-edge bg-panel bg-cover bg-center bg-no-repeat; }
+  .photo { @apply shrink-0 rounded-xl border border-edge bg-panel bg-cover bg-center bg-no-repeat; }
   .photo-entry { @apply aspect-[3/2] w-full; background-image: var(--photo-entry); }
   /* The empty room list. */
   .photo-empty {
@@ -611,9 +697,9 @@
 }
 
 /* The gallery at night (HYPER-15). The wall lies on the boxes that do not scroll, so what scrolls passes over a wall that stands still.
-   It hangs from the bottom edge of the screen, and the input box draws the same piece of it. */
+   Under the photograph lies the dim tile, which one that has not loaded or a taller screen leaves. */
 @layer components {
-  .shell, .conversation, .chat-input {
+  .shell, .conversation {
     background-image: var(--wall-wings), var(--wall-floor), var(--wall-shade), var(--tile-wall);
     background-position: 0 0, 0 var(--wall-foot, 100%), 0 0, 0 var(--wall-foot, 100%);
     background-size: 100% 100%, 100% 12rem, 100% 100%, var(--tile-size) auto;
@@ -621,100 +707,72 @@
   }
   /* The shell reaches under the status bar and the home bar. A conversation begins and ends inside them. */
   .conversation { --wall-foot: calc(100% + env(safe-area-inset-bottom)); --band-top: calc(0px - env(safe-area-inset-top)); }
-  /* The lit band behind the header and the tabs. It is the light of the room list too, whose rows scroll up to its edge. */
+  /* The wall under the lamp. It hangs from the top by the width, so a keyboard that opens covers its foot and moves nothing. */
   .shell::before, .conversation::before {
-    content: ""; @apply pointer-events-none absolute inset-x-0 top-0 -z-1;
-    height: var(--band-height);
-    background: var(--band-visor) 0 var(--band-top, 0px) / 100% 100% no-repeat, var(--cornice) 0 var(--band-top, 0px) / 100% 100% no-repeat;
+    content: ""; @apply pointer-events-none absolute inset-0 -z-1;
+    background: var(--wall-lit) 0 var(--band-top, 0px) / 100% auto no-repeat;
   }
-  /* The lamp hangs at the lower edge of the header, whatever its height is. The pool stands still behind the cards. The reflection over them
-     is the outset of a sticky line, which is no overflow: it takes no space and does not lengthen what scrolls. */
-  .chat-scroll { background: var(--light-pool) no-repeat; }
+  /* The lamp's edge under the header, and its reflection over what passes below it. That is the outset of a sticky line, which is no
+     overflow: it takes no space and does not lengthen what scrolls. */
   .chat-scroll::before {
     content: ""; @apply pointer-events-none sticky top-0 z-1 -mb-px block h-px;
     background-image: var(--light-sill);
     border-image: var(--light-air) 0 fill / 0 / 0 0 12rem 0;
   }
+  /* The shown tab opens into the content: no line lies between them. */
+  .tab-strip ~ * .chat-scroll::before { background-image: none; }
   /* The pairing page and the external page have no header and no scrolling list. Their lamp hangs where a room's does. */
   .shell:has(> .pair-panel)::after {
-    content: ""; @apply pointer-events-none absolute inset-x-0 -z-1;
+    content: ""; @apply pointer-events-none absolute inset-x-0 -z-1 h-px;
     top: calc(env(safe-area-inset-top) + var(--size-header));
-    height: 12rem;
-    background: var(--light-sill) 0 0 / 100% 1px no-repeat, var(--light-pool) no-repeat;
+    background: var(--light-sill);
   }
   /* The light rises once, when its view is entered. */
   @media not (prefers-reduced-motion: reduce) {
     .shell::before, .conversation::before, .chat-scroll::before, .shell:has(> .pair-panel)::after { animation: lights-up 0.5s ease-out; }
   }
   @keyframes lights-up { from { opacity: 0; } }
-  /* Paper. The owner's messages are a plain raised surface. */
-  .message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card, .sheet, .notice-panel {
+  /* Paper, on what is not glass. */
+  .lobby-row, .screen-card, .notice-card, .notice-panel {
     background-image: var(--tile-paper);
     background-size: var(--grain-size);
   }
 }
 
-/* What is made of the image pieces (HYPER-15). A piece is drawn over a hairline and the surface, inside the box: while it has not loaded
-   those two are left, and no box has another size. The width of a piece is a whole number of px, so that its lines stay sharp. */
+/* Cards, buttons and fields are plain rounded rectangles and pills (HYPER-15). */
 @layer components {
-  .message:not(.owner-message), .chat-card, .lobby-row, .screen-card, .notice-card, .theme-sample, .photo {
-    border-image: var(--piece-frame) 24 / 8px;
-    border-radius: 0;
-    box-shadow: var(--shadow-frame);
-  }
-  .message:not(.owner-message), .chat-card { padding: calc(var(--space-bubble-y) + var(--frame-reach)) calc(var(--space-bubble-x) + var(--frame-reach)); }
-  /* The latest answer has the light. Its frame is the same. */
-  .message-list > :nth-last-child(1 of .message:not(.owner-message)) {
-    background-image: var(--light-work), var(--tile-paper);
-    background-size: 100% 100%, var(--grain-size);
-    background-repeat: no-repeat, repeat;
-    box-shadow: var(--shadow-lit);
-  }
+  .lobby-row, .screen-card, .notice-card, .theme-sample, .photo { box-shadow: var(--shadow-frame); }
   /* A photograph is the one work of its page and has the light. */
   .photo { box-shadow: var(--shadow-lit); }
-  /* No frame inside a frame: a report lies on the paper of its card, the lines of a sign-in in their sheet, and the card of the theme
-     samples gives its frame up to them. */
-  .chat-card .message, .sheet .message, .screen-card .screen-card, .chat-card:has(> .theme-samples) {
-    border-image-source: none;
-    background-image: none;
-    box-shadow: none;
+  .chat-actions .theme-sample { @apply rounded-xl; }
+  /* No card inside a card. */
+  .screen-card .screen-card { box-shadow: none; }
+  /* Choices and secondary buttons are glass pills. A link stays a link. A button of more than one line is a rounded rectangle. */
+  .choices > *, .chat-actions button:not(.primary, .theme-sample, .setting-back, .underline), .home-actions button, .notice-next button {
+    @apply border;
+    border-color: var(--edge-mid);
+    border-radius: calc(var(--size-target) / 2);
+    background-color: var(--fill-button);
   }
-  .chat-card .message { @apply border-0 bg-transparent p-0; }
-  .chat-card:has(> .theme-samples) { @apply border-transparent bg-transparent; }
-  /* The main action is a brass plate: a bevel over the accent. The corners of the fill are those of the drawing. */
-  .primary { border-radius: 4px; border-image: var(--piece-plate) 24 fill / 8px; }
-  /* Choices and secondary buttons are tickets without a fill of their own, which would show in the notches. A link stays a link. */
-  .choices > *, .chat-actions button:not(.primary, .theme-sample, .setting-back, .underline), .home-actions button, .notice-next button, .yammy-button {
-    @apply rounded-lg border border-edge;
-    border-image: var(--piece-ticket) 24 fill / 8px;
-  }
+  /* What can be chosen has the gold on its edge, a full finger's height and a soft shadow, so it reads as something to press. */
+  .chat-actions.choices > * { @apply px-4 py-2; min-height: var(--size-choice); border-radius: calc(var(--size-choice) / 2); }
+  .chat-actions.choices > button:enabled { border-color: var(--edge-gold); box-shadow: var(--depth-control); @apply font-medium; }
   /* One that cannot be chosen is quieter and stays readable. */
-  .chat-actions.choices > :not(button:enabled, .chosen) { @apply text-muted opacity-100; border-image-source: var(--piece-ticket-dim); }
-  .chat-actions.choices > .chosen, .chat-actions button[aria-pressed="true"]:not(.theme-sample) { @apply text-accent; border-image-source: var(--piece-ticket-lit); }
-  /* The chosen tab has a gold line under it. */
-  .room-tabs button[aria-pressed="true"], .conversation-tab[data-shown="true"], .notice-tabs button[aria-selected="true"] {
+  .chat-actions.choices > :not(button:enabled, .chosen) { @apply text-muted opacity-100; border-color: var(--edge-thin); background-color: transparent; }
+  .chat-actions.choices > .chosen, .chat-actions button[aria-pressed="true"]:not(.theme-sample) { @apply text-accent; border-color: var(--edge-gold); background-color: var(--glass-gold); }
+  /* The chosen view of the notices has a gold line under it. */
+  .notice-tabs button[aria-selected="true"] {
     @apply text-accent;
     background: linear-gradient(90deg, transparent, var(--color-accent) 25% 75%, transparent) 0 100% / 100% 2px no-repeat;
   }
-  /* A well: dark under its upper edge, lit from its lower lip. The line is brighter while the box is written in. */
-  .composer {
-    --lip: color-mix(in srgb, var(--color-accent) 45%, transparent);
-    background-image: linear-gradient(90deg, transparent, var(--lip) 30% 70%, transparent), var(--light-well);
-    background-position: 0 100%;
-    background-size: 100% 1px, 100% 100%;
-    background-repeat: no-repeat;
-    box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.8);
-  }
-  .composer:has(textarea:focus) { --lip: var(--color-accent); }
   /* The gilt rail, the only gilt of the client. */
-  .sheet::before, .notice-panel::before {
+  .notice-panel::before {
     content: ""; @apply pointer-events-none block shrink-0;
     height: var(--gilt-height);
     margin: 0 calc(var(--spacing) * -4) var(--spacing);
     background: var(--piece-gilt) 0 0 / 100% 100% no-repeat;
     box-shadow: 0 1px var(--color-edge), 0 0.25rem 0.5rem rgb(0 0 0 / 0.4);
   }
-  .sheet::before { margin-block: calc(var(--spacing) * -4) calc(var(--spacing) * 4); }
   /* The title stands between two rules that fade out. In the panel it is centred beside the close button. */
   .sheet > h2, .notice-bar h2 { @apply flex min-w-0 items-center gap-3 text-center; overflow-wrap: anywhere; }
   .notice-bar h2 { @apply flex-1; padding-left: var(--size-target); }
@@ -723,4 +781,327 @@
     background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 60%, transparent), transparent);
   }
   .sheet > h2::before, .notice-bar h2::before { transform: scaleX(-1); }
+}
+
+/* Smoked glass over the lit wall. Three densities are three levels: thin for the answers, mid for what the owner works with (the input
+   box, the cards, the views), dense for what lies on top (the status, toasts, sheets). Two are tinted: gold is the owner's own message and
+   what is chosen, ember is a warning and nothing else. The light comes from above, so every pane has a bright upper edge and a dark foot.
+   What scrolls has no live blur: its panes stand before a wall that is even, and a long conversation stays smooth. Only what the conversation
+   passes behind blurs it. Where the browser cannot do that, or the owner asks for less transparency, each is solid. */
+@layer base {
+  :root {
+    /* The client's warning colour, apart from the gold. */
+    --tone-caution: #ff9b57;
+    /* Quieter than the ink, and readable on the lit surface under the tabs, where the muted tone is not. */
+    --tone-quiet: color-mix(in srgb, var(--color-ink) 60%, var(--color-muted));
+    --solid-thin: color-mix(in srgb, var(--color-panel) 60%, var(--color-canvas));
+    --solid-mid: var(--color-panel);
+    --solid-dense: color-mix(in srgb, var(--color-raised) 50%, var(--color-panel));
+    --solid-gold: color-mix(in srgb, color-mix(in srgb, var(--color-accent) 62%, var(--tone-caution)) 30%, var(--color-canvas));
+    --solid-caution: color-mix(in srgb, var(--tone-caution) 20%, var(--color-canvas));
+    --glass-thin: var(--solid-thin);
+    --glass-mid: var(--solid-mid);
+    --glass-dense: var(--solid-dense);
+    --glass-gold: var(--solid-gold);
+    --glass-caution: var(--solid-caution);
+    /* Smoked: it darkens what is behind it, so that a bright thing passing there takes no contrast from the text. */
+    --glass-filter: blur(16px) saturate(1.3) brightness(0.5);
+    /* The lamp on a pane: a glow under its upper edge and two slanting streaks. */
+    --glass-sheen: url('/walls/glass-sheen.db9a8138.webp');
+    --sheen-size: 100% 13.75rem;
+    /* What is cut into a pane: the input box, code and tables. And a button on a pane. */
+    --fill-well: color-mix(in srgb, var(--color-canvas) 72%, transparent);
+    --fill-button: color-mix(in srgb, var(--color-raised) 60%, transparent);
+    /* The edges: above, at the sides, below. */
+    --edge-thin: rgb(255 240 214 / 0.17) rgb(255 240 214 / 0.08) rgb(255 240 214 / 0.04);
+    --edge-mid: rgb(255 240 214 / 0.24) rgb(255 240 214 / 0.11) rgb(255 240 214 / 0.06);
+    --edge-dense: rgb(255 240 214 / 0.32) rgb(255 240 214 / 0.14) rgb(255 240 214 / 0.07);
+    --edge-gold: color-mix(in srgb, var(--color-accent) 62%, transparent) color-mix(in srgb, var(--color-accent) 42%, transparent) color-mix(in srgb, var(--color-accent) 30%, transparent);
+    --edge-caution: color-mix(in srgb, var(--tone-caution) 90%, transparent) color-mix(in srgb, var(--tone-caution) 65%, transparent) color-mix(in srgb, var(--tone-caution) 50%, transparent);
+    /* How far a pane stands off the wall. */
+    --depth-control: 0 1px 3px rgb(0 0 0 / 0.4);
+    --depth-thin: 0 0.375rem 1rem -0.375rem rgb(0 0 0 / 0.55);
+    --depth-dense: 0 1px 2px rgb(0 0 0 / 0.5), 0 0.75rem 1.75rem -0.25rem rgb(0 0 0 / 0.7);
+    --depth-console: 0 -0.5rem 1.75rem -0.5rem rgb(0 0 0 / 0.65);
+    --radius-glass: 1.25rem;
+    --radius-well: 0.75rem;
+    --radius-console: 1.625rem;
+    --space-answer-y: 0.875rem;
+    --space-answer-x: 1rem;
+    /* A finger's size in every view, sheet and panel. A choice and the status are larger. */
+    --size-touch: max(2.75rem, var(--size-target));
+    --size-choice: 3rem;
+    --size-status: 3.25rem;
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    :root {
+      --glass-thin: color-mix(in srgb, color-mix(in srgb, var(--color-panel) 60%, var(--color-canvas)) 82%, transparent);
+      --glass-mid: color-mix(in srgb, var(--color-panel) 88%, transparent);
+      --glass-dense: color-mix(in srgb, color-mix(in srgb, var(--color-raised) 50%, var(--color-panel)) 92%, transparent);
+      --glass-gold: color-mix(in srgb, color-mix(in srgb, color-mix(in srgb, var(--color-accent) 62%, var(--tone-caution)) 30%, var(--color-canvas)) 88%, transparent);
+      --glass-caution: color-mix(in srgb, color-mix(in srgb, var(--tone-caution) 20%, var(--color-canvas)) 92%, transparent);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    :root {
+      --glass-thin: var(--solid-thin);
+      --glass-mid: var(--solid-mid);
+      --glass-dense: var(--solid-dense);
+      --glass-gold: var(--solid-gold);
+      --glass-caution: var(--solid-caution);
+    }
+  }
+}
+
+@layer components {
+  .room-index, .conversation, .sheet, .notice-panel { --size-target: var(--size-touch); }
+
+  /* The panes that the conversation passes behind. */
+  .chat-input, .status-pill, .toast, .toast-coin, .sheet {
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+  .message:not(.owner-message) {
+    border-color: var(--edge-thin);
+    border-radius: var(--radius-glass);
+    padding: var(--space-answer-y) var(--space-answer-x);
+    background-color: var(--glass-thin);
+    box-shadow: var(--depth-thin);
+  }
+  /* The latest answer has the light. */
+  .message-list > :nth-last-child(1 of .message:not(.owner-message)) {
+    border-color: var(--edge-mid);
+    background-image: var(--glass-sheen);
+    background-size: var(--sheen-size);
+    background-repeat: no-repeat;
+  }
+  .owner-message {
+    border-color: var(--edge-gold);
+    border-radius: var(--radius-glass);
+    padding: calc(var(--spacing) * 2.5) var(--space-answer-x);
+    max-width: min(86%, var(--measure));
+    background-color: var(--glass-gold);
+    box-shadow: var(--depth-thin);
+  }
+  /* The muted tone does not hold on the gold tint. */
+  .owner-message :is(.waiting-mark, .passed-mark) { color: var(--color-ink); }
+  /* How a turn without an answer ended is no quiet mark. */
+  .message .ended-mark { @apply text-left font-medium; color: var(--tone-caution); }
+  /* A card asks the owner for something: a denser pane than an answer's. */
+  .chat-card { border-color: var(--edge-mid); border-radius: var(--radius-glass); padding: var(--space-answer-y) var(--space-answer-x); background-color: var(--glass-mid); box-shadow: var(--depth-thin); }
+  .chat-card > * + * { margin-top: calc(var(--spacing) * 2); }
+  .chat-card > strong:first-child { @apply block type-heading-3; }
+  /* A warning, and what failed, is ember glass. */
+  .chat-card.caution-card, .chat-card.error, .chat-card:has(> .error:first-child), .message-list > .error, .composer > .error, .chat-input > .error {
+    @apply border;
+    border-color: var(--edge-caution);
+    background-color: var(--glass-caution);
+  }
+  .message-list > .error { border-radius: var(--radius-glass); padding: var(--space-answer-y) var(--space-answer-x); }
+  .composer > .error, .chat-input > .error { @apply mb-1 px-3 py-2; border-radius: var(--radius-well); }
+  .chat-input > .error { @apply mx-3 mb-2; }
+  .caution-title { @apply flex items-start gap-2 text-ink; }
+  .caution-title > .icon { @apply mt-[0.2em] shrink-0; color: var(--tone-caution); }
+  /* No surface inside a surface: a report lies on its card, the lines of a sign-in in their sheet, a card in the glass of the input box. */
+  .chat-card .message, .sheet .message, .chat-input .chat-card {
+    @apply border-0 bg-transparent p-0;
+    background-image: none;
+    box-shadow: none;
+  }
+  .chat-input .chat-card { @apply px-1; }
+  .chat-input .chat-card.caution-card { @apply border p-3; background-color: var(--glass-caution); }
+  .chat-card:has(> .theme-samples) { @apply border-transparent bg-transparent; box-shadow: none; }
+
+  /* The text of an answer: one scale, more room before a part than inside it. */
+  .message > * + * { margin-top: calc(var(--spacing) * 3); }
+  .message :is(p, li, h2, h3, h4, h5, blockquote) { word-break: keep-all; overflow-wrap: anywhere; }
+  .message :is(h2, h3, h4, h5) { text-wrap: balance; }
+  .message :is(h2, h3) { @apply type-heading-1; }
+  .message h4 { @apply type-heading-2; }
+  .message h5 { @apply type-heading-3 text-accent; }
+  .message > :is(h2, h3, h4):not(:first-child) { margin-top: calc(var(--spacing) * 6); }
+  .message > h5:not(:first-child) { margin-top: calc(var(--spacing) * 5); }
+  .message > :is(h2, h3, h4, h5) + * { margin-top: calc(var(--spacing) * 2); }
+  .message > :is(p, ul, ol) { text-wrap: pretty; }
+  .message > :is(ul, ol) { padding-left: 1.375rem; }
+  .message li + li, .message li > :is(ul, ol) { margin-top: calc(var(--spacing) * 1.5); }
+  /* A list inside a list: closer in, and its mark is a ring. */
+  .message li > :is(ul, ol) { padding-left: 1.125rem; }
+  .message li > ul { list-style-type: circle; }
+  .message li { padding-left: var(--spacing); }
+  .message li::marker { color: var(--color-accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .message blockquote { @apply border-l-2 border-accent pl-4; white-space: pre-wrap; color: var(--tone-quiet); }
+  .message strong { font-weight: 650; }
+  /* Code and tables are cut into the pane. */
+  .message pre, .table-frame { border-radius: var(--radius-well); box-shadow: inset 0 0 0 1px rgb(255 240 214 / 0.09), inset 0 2px 6px rgb(0 0 0 / 0.5); }
+  .message > :is(pre, .table-frame):not(:first-child), .message > :is(pre, .table-frame) + * { margin-top: calc(var(--spacing) * 4); }
+  .message > pre { @apply px-4 py-3 type-code; tab-size: 2; overscroll-behavior-x: contain; }
+  .message .table-frame :is(th, td) { @apply px-3 py-2 type-secondary; }
+  .message .table-frame th { @apply whitespace-nowrap; background-color: color-mix(in srgb, var(--color-ink) 7%, transparent); }
+  .message .table-frame td:first-child { @apply font-medium; }
+  .code-chip { @apply px-1.5 py-0.5 text-accent; font-size: 0.875em; background-color: color-mix(in srgb, var(--color-canvas) 55%, transparent); box-shadow: inset 0 0 0 1px var(--color-edge); overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  /* A command in the text can be pressed. It is as high as the line and its pressing area is a finger's. */
+  button.code-chip { @apply relative inline text-left; min-height: 0; line-height: inherit; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+  button.code-chip::after { content: ""; @apply absolute inset-x-0; inset-block: calc((1lh - var(--size-touch)) / 2); }
+  /* The text goes on: a still mark behind its last word. */
+  .written-message > p:last-child::after { content: ""; @apply ml-1 inline-block rounded-full bg-accent align-middle; width: 0.5em; height: 0.5em; }
+  .message > .choices { margin-top: calc(var(--spacing) * 4); }
+
+  /* A view with nothing in it: the lit wall and one line on it, the same in every view of a room. */
+  .chat-scroll:has(.empty-talk) { @apply flex flex-col; }
+  .empty-talk { @apply m-auto px-8 text-center; }
+  .empty-talk > * + * { @apply mt-2; color: var(--tone-quiet); word-break: keep-all; text-wrap: balance; }
+
+  /* The conversation goes on behind the input box, and what floats over it stands above that box. */
+  .chat-stage { @apply relative flex min-h-0 flex-1 flex-col; }
+  /* The room of the status is kept while nothing works too: what comes or goes there moves no word of the conversation. */
+  .chat-stage .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--size-status) + var(--spacing) * 5); padding-bottom: var(--list-foot); scroll-padding-block: 1rem var(--list-foot); }
+  .status-dock { @apply pointer-events-none absolute inset-x-3 z-10 flex flex-col gap-2; bottom: calc(var(--console-height, 0px) + var(--spacing) * 2); }
+  .status-row { @apply mx-auto flex w-full items-center justify-end gap-2; max-width: 32rem; }
+  .status-pill {
+    @apply pointer-events-auto relative flex min-w-0 flex-1 items-center gap-3 border pr-3 pl-5 type-secondary text-muted;
+    min-height: var(--size-status);
+    border-color: var(--edge-dense);
+    border-radius: calc(var(--size-status) / 2);
+    background: var(--glass-sheen) 0 0 / var(--sheen-size) no-repeat var(--glass-dense);
+    box-shadow: var(--depth-dense);
+  }
+  .status-text { @apply min-w-0 flex-1; }
+  .status-line { @apply flex min-w-0 items-baseline gap-2; }
+  .status-label { @apply min-w-0 truncate type-heading-3 text-ink; }
+  .status-time { @apply shrink-0; }
+  .status-step { @apply block truncate; }
+  .status-pill > .icon { @apply shrink-0 text-accent; }
+  .status-open { @apply absolute inset-0; border-radius: inherit; }
+  .plan-ring { @apply relative grid size-10 shrink-0 place-items-center type-caption font-semibold text-ink; }
+  .plan-ring svg { @apply absolute inset-0 size-full -rotate-90; }
+  .plan-ring circle { fill: none; stroke: color-mix(in srgb, var(--color-ink) 16%, transparent); stroke-width: 3; }
+  .plan-ring .plan-ring-done { stroke: var(--color-accent); stroke-linecap: round; }
+  .plan-ring .plan-ring-done[data-empty] { stroke: transparent; }
+  @media (prefers-reduced-motion: no-preference) { .plan-ring .plan-ring-done { transition: stroke-dasharray 0.4s ease-out; } }
+
+  /* Toasts: capsules at the top. A warning then rests as a coin beside the status, and its words come back above the coin. */
+  .toasts { @apply pointer-events-none absolute inset-x-3 top-2 z-10 flex flex-col items-center gap-2; }
+  .toasts-again { @apply flex flex-col items-end gap-2; }
+  .toast-coins { @apply flex shrink-0 gap-2; }
+  .toast {
+    @apply pointer-events-auto flex max-w-full items-center gap-3 border py-1.5 pr-5 pl-2 text-ink;
+    min-height: var(--size-choice);
+    border-color: var(--edge-dense);
+    border-radius: calc(var(--size-choice) / 2);
+    background-color: var(--glass-dense);
+    box-shadow: var(--depth-dense);
+  }
+  .toast-mark { @apply grid size-8 shrink-0 place-items-center rounded-full text-ink; background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); }
+  .toast p { @apply min-w-0; overflow-wrap: anywhere; word-break: keep-all; }
+  .toast[data-tone="caution"], .toast-coin { border-color: var(--edge-caution); background-color: var(--glass-caution); }
+  .toast[data-tone="caution"] .toast-mark { @apply text-on-accent; background-color: var(--tone-caution); }
+  .toast:has(.toast-close) { @apply gap-2 pr-0.5; }
+  .toast-close { @apply grid size-(--size-target) shrink-0 place-items-center rounded-full text-ink; font-size: calc(var(--size-icon) * 1.15); line-height: 1; }
+  .toast-coin { @apply pointer-events-auto grid size-(--size-choice) place-items-center rounded-full border; color: var(--tone-caution); box-shadow: var(--depth-dense); }
+  .toast-coin[aria-expanded="true"] { @apply text-on-accent; background-color: var(--tone-caution); }
+  /* Over a chat the connection is a toast. The banner stays for a screen reader. */
+  .shell:has(.chat-stage) > .connection-banner { @apply sr-only; }
+
+  /* The glass of the input box, from side to side and down behind the home bar. The conversation passes behind it. */
+  .chat-stage + .chat-input {
+    @apply border-t pt-2;
+    margin-top: calc(0px - var(--console-height, 0px));
+    margin-bottom: calc(0px - env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--spacing) * 2 + env(safe-area-inset-bottom));
+    border-color: var(--edge-dense);
+    border-radius: var(--radius-console) var(--radius-console) 0 0;
+    background: var(--glass-sheen) 0 0 / var(--sheen-size) no-repeat var(--glass-mid);
+    box-shadow: var(--depth-console);
+  }
+  .yammy-button { border-color: var(--edge-gold); background-color: var(--glass-gold); }
+  /* The field is cut into it. */
+  .composer {
+    @apply mb-0;
+    border-color: rgb(255 240 214 / 0.07) rgb(255 240 214 / 0.1) rgb(255 240 214 / 0.18);
+    background-color: var(--fill-well);
+    box-shadow: inset 0 2px 8px rgb(0 0 0 / 0.55);
+  }
+  .composer textarea { @apply px-3; }
+  .composer:has(textarea:focus) { border-color: var(--color-accent); }
+  .tool:not(.tool-send, [aria-pressed="true"]) { background-color: color-mix(in srgb, var(--color-ink) 8%, transparent); }
+  .conversation-heading .tool:not([aria-pressed="true"]) { background-color: transparent; }
+  /* Stop is there while something works. */
+  .tool-stop:enabled { @apply text-ink; background-color: color-mix(in srgb, var(--color-ink) 18%, transparent); }
+  .tool-send:enabled { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), var(--depth-control); }
+
+  /* The views of a room: a switch, no tabs. One pill of glass, a drawing and a word for each view, and one gold light that moves between them. */
+  .room-tabs { @apply relative mx-3 gap-0 border p-0.5; border-color: var(--edge-mid); border-radius: calc(var(--size-target) / 2 + 3px); background-color: var(--glass-mid); }
+  .room-tabs button { @apply relative flex min-w-0 items-center justify-center gap-1.5 rounded-full px-1 font-medium; }
+  .room-tabs button .icon { @apply size-4 shrink-0; }
+  .room-tabs button[aria-pressed="true"] { @apply font-semibold text-accent; }
+  .room-tab-lit { @apply absolute inset-y-0.5 left-0.5 rounded-full border; width: calc((100% - var(--spacing)) / var(--of)); transform: translateX(calc(100% * var(--at))); border-color: var(--edge-gold); background-color: var(--glass-gold); }
+  @media (prefers-reduced-motion: no-preference) { .room-tab-lit { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); } }
+  .tab-new .tool, .tab-end .tool { background-color: transparent; }
+
+  /* A row of Previews and of Progress: a title, what stands beside it, and its one button at the right. */
+  .chat-card .view-list { @apply list-none pl-0; }
+  .view-list > li + li, .preview-row + .preview-row { @apply border-t border-edge; }
+  .view-row { @apply flex items-center gap-3 py-3; overflow-wrap: anywhere; }
+  .view-list > li:first-child > .view-row, .view-list > .view-row:first-child, .chat-card > .preview-row:first-child { @apply pt-0; }
+  .view-list > li:last-child > .view-row, .view-list > .view-row:last-child, .chat-card > .preview-row:last-child { @apply pb-0; }
+  .session-row { @apply space-y-1 py-3; }
+  .view-words { @apply min-w-0 flex-1; }
+  .view-words strong { @apply block type-heading-3; }
+  button.view-row { @apply w-full rounded-lg text-left -outline-offset-2; }
+  .view-group > h3 { @apply type-secondary font-semibold text-muted; }
+  .view-group + .view-group { @apply mt-4; }
+  .chat-card > .preview-row { @apply mt-0; }
+  .chat-card > strong + .preview-row { @apply mt-1; }
+  /* The state of a preview has a mark before its words: open is filled, what ended is a ring, what failed has the warning's colour. */
+  .preview-state::before { content: ""; @apply mr-1.5 inline-block size-2 rounded-full border border-muted align-baseline; }
+  .preview-state[data-state="open"]::before { @apply border-positive bg-positive; }
+  .preview-state[data-state="failed"] { color: var(--tone-caution); }
+  .preview-state[data-state="failed"]::before { border-color: var(--tone-caution); background-color: var(--tone-caution); }
+  .chat-actions .open-link { @apply gap-1.5 border px-4 font-medium no-underline; border-color: var(--edge-gold); border-radius: calc(var(--size-target) / 2); background-color: var(--fill-button); box-shadow: var(--depth-control); }
+  .open-link .icon { @apply size-4; }
+  .progress-read { @apply mx-3 mt-3 type-secondary text-muted; }
+  /* The four counts are one pane, and the chosen one has the light, as a chosen view has. */
+  .chat-actions.progress-summary { @apply mx-3 mt-2 gap-0.5 border p-1; border-color: var(--edge-mid); border-radius: var(--radius-glass); background-color: var(--glass-mid); box-shadow: var(--depth-thin); }
+  .chat-actions.progress-summary button { @apply border-transparent bg-transparent py-1.5 type-secondary font-medium text-muted; border-radius: calc(var(--radius-glass) - 5px); }
+  .progress-count { @apply type-heading-1 text-ink tabular-nums; }
+  .chat-actions.progress-summary button[aria-pressed="true"] { @apply text-accent; border-color: var(--edge-gold); background-color: var(--glass-gold); }
+  .progress-summary button[aria-pressed="true"] .progress-count { @apply text-accent; }
+  /* The filters under them, and those of the inbox and the settings. */
+  .setting-choices button { @apply type-secondary font-medium; }
+  .progress-kinds { @apply mt-2 px-3; }
+
+  /* A sheet. Its mark can be pushed down. */
+  .sheet {
+    border-color: var(--edge-dense);
+    border-bottom-width: 0;
+    border-radius: var(--radius-console) var(--radius-console) 0 0;
+    background: var(--glass-sheen) 0 0 / var(--sheen-size) no-repeat var(--glass-dense);
+    box-shadow: var(--shadow-surface);
+  }
+  .sheet-grip { @apply -mx-4 -mt-4 mb-0 grid cursor-grab place-items-center; height: calc(var(--size-target) * 0.75); touch-action: none; }
+  .sheet-grip::before { content: ""; @apply h-1 w-10 rounded-full; background-color: color-mix(in srgb, var(--color-ink) 35%, transparent); }
+  .wide-action > button { @apply flex-1 justify-center font-semibold; }
+
+  /* The plan in its sheet: what goes on now, how far it is, and the steps on one line from the first to the last. */
+  .plan-now { @apply flex flex-wrap items-center gap-x-3 gap-y-2 p-4; border-radius: var(--radius-glass); background-color: var(--fill-well); box-shadow: inset 0 0 0 1px rgb(255 240 214 / 0.09); }
+  .plan-now strong { @apply min-w-0 flex-1 type-heading-2; overflow-wrap: anywhere; }
+  .plan-now dl { @apply flex w-full flex-wrap gap-x-6 gap-y-1 type-secondary; }
+  .plan-now dl > div { @apply flex gap-2; }
+  .plan-now dt { @apply text-muted; }
+  .plan-now dd { @apply m-0 font-medium; }
+  .sheet .plan-panel { @apply space-y-3 px-1 pt-1; }
+  /* The sheet's title already says it. */
+  .sheet .plan-heading strong { @apply sr-only; }
+  .sheet .plan-heading span { @apply type-heading-2; }
+  .sheet .plan-panel .plan-steps { @apply space-y-0 pt-1; }
+  .sheet .plan-steps li { @apply relative gap-3 pb-4; }
+  .sheet .plan-steps li:last-child { @apply pb-1; }
+  .sheet .plan-steps li:not(:last-child)::before { content: ""; @apply absolute bottom-0; left: calc(var(--spacing) * 3 - 1px); top: calc(var(--spacing) * 6); width: 2px; background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }
+  .sheet .plan-steps li[data-state="done"]:not(:last-child)::before { background-color: color-mix(in srgb, var(--color-accent) 55%, transparent); }
+  .sheet .plan-mark { @apply relative grid size-6 shrink-0 place-items-center rounded-full type-caption; }
+  .sheet li[data-state="done"] .plan-mark { @apply bg-accent font-semibold text-on-accent; }
+  .sheet li[data-state="current"] .plan-mark { @apply text-accent; }
+  /* The current step turns as the status does. */
+  .sheet li[data-state="current"] .plan-mark::after { content: ""; @apply absolute inset-0 rounded-full border-2 border-accent; border-top-color: transparent; animation: pending-spin 1s linear infinite; }
 }

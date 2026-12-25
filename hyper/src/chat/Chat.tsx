@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { recordOf } from '../app/places';
 import { isSendBlocked, isWorking, shownConversation, type createStore, type State, type View } from '../app/store';
 import { roomStream, type Room } from '../api/transport';
@@ -14,17 +14,20 @@ import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
 import { fill as fillText, t } from '../i18n/strings';
+import { EmptyView } from '../ui/EmptyView';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
-import { Plan } from './Plan';
 import { Question } from './Question';
 import { RunSummaryDetails } from './Report';
-import { TurnActivity } from './TurnActivity';
+import { StatusDock } from './StatusDock';
+import { Toast, ToastPlace } from './Toast';
 import { RunBand } from './RunBand';
 import { emptyConversation, type Message } from './reduce';
 
 /** How close to the top of the list the page before it is asked for. */
 const NEAR_TOP = 80;
+/** A connection that comes back sooner than this is not worth a warning. */
+const LINK_MS = 1000;
 
 export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy }: {
   store: ReturnType<typeof createStore>; state: State;
@@ -35,6 +38,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const external = Boolean(state.external);
   const conversation = shownConversation(state, view.stream) ?? emptyConversation;
   const transcript = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLDivElement>(null);
+  const [toastTop, setToastTop] = useState<HTMLElement | null>(null);
+  const [toastAgain, setToastAgain] = useState<HTMLElement | null>(null);
+  const [toastCoins, setToastCoins] = useState<HTMLElement | null>(null);
+  const toastPlaces = useMemo(() => ({ top: toastTop, again: toastAgain, coins: toastCoins }), [toastTop, toastAgain, toastCoins]);
   const follow = useRef(true);
   // The view's stream is the key of the shown conversation.
   const history = state.histories[view.stream];
@@ -45,6 +53,13 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   // The line above the messages about the earlier ones.
   const above = earlier === 'loading' || earlier === 'failed' ? earlier : undefined;
   const drawn = useRef<{ first?: Message; height: number; above?: string }>(undefined);
+  // The conversation goes on behind the glass of the input box, so the list ends with as much room as that is high.
+  function measureInput() {
+    const box = input.current;
+    box?.parentElement?.style.setProperty('--console-height', `${box.offsetHeight}px`);
+  }
+  // Before the effect below, which goes to the end of the list.
+  useLayoutEffect(measureInput, []);
   useLayoutEffect(() => {
     const list = transcript.current;
     if (!list) return;
@@ -66,12 +81,17 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   }
   // A list that is not filled brings no scroll event.
   useEffect(loadNearTop, [earlier, state.connection]);
-  // The keyboard opening or the input box growing changes the height of the list without a new message.
+  // The keyboard opening or the input box growing changes the height of the list, or of its end, without a new message.
   useEffect(() => {
     const list = transcript.current;
     if (!list || !('ResizeObserver' in window)) return;
-    const observer = new ResizeObserver(() => { if (follow.current) list.scrollTop = list.scrollHeight; });
+    const observer = new ResizeObserver(() => {
+      measureInput();
+      if (follow.current) list.scrollTop = list.scrollHeight;
+      if (drawn.current) drawn.current.height = list.scrollHeight;
+    });
     observer.observe(list);
+    if (input.current) observer.observe(input.current);
     return () => observer.disconnect();
   }, []);
   const offline = state.connection !== 'online';
@@ -129,30 +149,29 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const voiceStatusId = useId();
   const voiceUnavailable = !secure ? 'voiceNeedsHttps' : speech ? undefined : 'voiceUnsupported';
   const viewOnly = (content: ReactNode) => state.dev && view.id ? <fieldset disabled className="contents">{content}</fieldset> : content;
+  const plan = conversation.active ? conversation.plan : undefined;
+  const nothingYet = (!history || history.page === 'ready') && !conversation.messages.length && !conversation.partial && !conversation.active
+    && !conversation.waiting?.length && !outbox?.length && !conversation.approval && !conversation.questions && !conversation.error
+    && !locked && !kitHeld && !requests.length;
   return (
-    <>
+    <ToastPlace.Provider value={toastPlaces}>
       {viewOnly(<>
       {children}
       {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
         marked={!external && rights.external}
         online={state.connection === 'online'} withdraw={store.withdrawRights} />}
+      </>)}
+      {/* The conversation, with what floats over it: toasts at its top, and the status with the resting warnings at its end. */}
+      <div className="chat-stage">
+      {viewOnly(<>
       {/* The reading place is kept here, so the browser's own anchoring would move it twice. */}
       <div ref={transcript} className="chat-scroll [overflow-anchor:none]" onScroll={({ currentTarget }) => {
         follow.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
         if (drawn.current) drawn.current.height = currentTarget.scrollHeight;
         loadNearTop();
       }}>
-        {/* It stays in view and takes no height, so it moves no reading place. */}
-        {history?.behind && <div className="sticky top-0 z-10 h-0">
-          <p className="truncate border-b border-edge bg-panel px-3 py-1 text-small text-muted" role="status">
-            {t(lang, 'conversationBehind')}
-          </p>
-        </div>}
         {unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
         {unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}
-        {above === 'loading' && <p className="chat-card animate-[notice-in_0.15s_ease-out]" role="status">
-          {t(lang, 'earlierLoading')}
-        </p>}
         {above === 'failed' && (
           <section className="chat-card animate-[notice-in_0.15s_ease-out]">
             <p className="error" role="alert">{t(lang, 'earlierError')}</p>
@@ -161,6 +180,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
             </div>
           </section>
         )}
+        {nothingYet && <EmptyView line={t(lang, 'emptyTalk')} hint={view.id && t(lang, 'emptyTalkRoom')} />}
         <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, fill: draftCommand }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
@@ -169,14 +189,12 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
             <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
-        {conversation.turn && <TurnActivity lang={lang} turn={conversation.turn} stopping={stopping} />}
         {!locked && !conversation.active && conversation.showRunSummary && conversation.report && (
           <section className="chat-card run-summary" aria-label={t(lang, 'runEnded')}>
             <strong>{t(lang, 'runEnded')}</strong>
             <RunSummaryDetails summary={conversation.report} lang={lang} />
           </section>
         )}
-        {conversation.active && conversation.plan && <Plan lang={lang} snapshot={conversation.plan} />}
         <Question lang={lang} approval={conversation.approval} questions={conversation.questions}
           disabled={blocked || boxTaken || conversation.active} fill={fill}
           decide={(id, approve) => store.postFrame(view, { type: 'decision', id, approve })} />
@@ -192,8 +210,23 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           answer={external ? undefined : store.answerRights} />}
       </div>
       </>)}
+      <div className="toasts" ref={setToastTop} />
+      <div className="status-dock">
+        <div className="toasts-again" ref={setToastAgain} />
+        <div className="status-row">
+          <AnimatePresence>
+            {(conversation.turn || plan) && <StatusDock key="status" lang={lang} turn={conversation.turn} plan={plan} stopping={stopping} />}
+          </AnimatePresence>
+          <div className="toast-coins" ref={setToastCoins} />
+        </div>
+      </div>
+      {/* The shell's banner says it to a screen reader, in every view. */}
+      {state.connection !== 'online' && <Toast key={state.connection} lang={lang} tone="caution" told after={LINK_MS}>{t(lang, state.connection)}</Toast>}
+      {history?.behind && <Toast lang={lang} tone="caution">{t(lang, 'conversationBehind')}</Toast>}
+      {above === 'loading' && <Toast lang={lang}>{t(lang, 'earlierLoading')}</Toast>}
+      </div>
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
-      <motion.div layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
+      <motion.div ref={input} layout={!reduceMotion} layoutDependency={locked} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
         {(boxTaken || kitHeld) && sendError && <p className="error" role="alert">
           {typeof sendError === 'string' ? sendError : t(lang, 'sendError')}
         </p>}
@@ -230,6 +263,6 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       </motion.div>
       {viewOnly(sheet && <SettingSheet lang={lang} sheet={sheet} edit={store.editSheet}
         save={() => void store.saveSheet()} close={store.closeSheet} />)}
-    </>
+    </ToastPlace.Provider>
   );
 }

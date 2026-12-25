@@ -13,6 +13,7 @@ export function RunBand({ lang, run, disabled, stopping, error, stop, dismiss }:
     ? clockLabel(lang, deadline) : '';
   return (
     <div className="run-band">
+      {!unreadable && <span className="status-spinner" aria-hidden="true" />}
       <div role="status">
         <strong>{t(lang, stopping ? 'stopping' : 'locked')}</strong>
         <p>{unreadable ? unreadable.reason : [

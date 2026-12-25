@@ -110,10 +110,15 @@ it.each(places)('shows every open conversation of %s with its title and its stat
   const marks = [...app.host.querySelectorAll<HTMLElement>('.tab-mark')];
   expect(marks.map(({ dataset }) => dataset.state)).toEqual(['working', 'question', 'stopped', 'unread']);
   expect(marks.every((mark) => mark.getAttribute('aria-hidden') === 'true')).toBe(true);
+  // The marks and the still drawing of the others have one place, so that no title moves when work starts or ends.
+  expect(app.tabs().every((tab) => tab.firstElementChild!.className === 'tab-slot' && tab.firstElementChild!.childElementCount === 1)).toBe(true);
   // One line, right under the header or the views of the room.
-  const line = app.host.querySelector('.tab-fold')!;
+  const line = app.host.querySelector('.tab-strip')!;
   expect(line.previousElementSibling!.className).toBe(view.id ? 'room-tabs' : 'conversation-heading');
   expect(line.querySelector('[role="tablist"]')!.getAttribute('aria-label')).toBe('Open conversations');
+  // After the tabs the plus, and at the end the past conversations.
+  expect([...line.querySelectorAll('.tab-new button, .tab-end button')].map((button) => button.getAttribute('aria-label')))
+    .toEqual(['New conversation', 'Past conversations']);
   // A result is read once its conversation is shown.
   await app.press(app.tab('Reads'));
   expect(app.tab('Reads').textContent).toBe('Reads');
@@ -215,6 +220,19 @@ it('moves the focus with the arrow keys and shows a conversation on a press only
   expect(app.shown()).toBe('First');
 });
 
+it.each(places)('keeps the tab line of %s with the new tab selected while the text field has the focus', async (_name, view) => {
+  const { server } = twoTabs(view.stream);
+  app = await mount(server);
+  await app.open(view);
+  // The second press finds the empty conversation shown and keeps its field.
+  for (let press = 0; press < 2; press++) {
+    app.draft().focus();
+    await app.press(app.control('New conversation'));
+    const line = app.host.querySelector('.tab-strip')!;
+    expect(line.querySelector('[role="tab"][aria-selected="true"] .tab-title')!.textContent).toBe('New conversation');
+  }
+});
+
 it('keeps the input box and its focus when the server names a new conversation', async () => {
   const { server } = twoTabs(lobbyStream);
   app = await mount(server);
@@ -292,6 +310,7 @@ it('brings the shown tab into view inside the line', async () => {
   const isTab = (element: HTMLElement) => element.classList.contains('conversation-tab');
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(WIDTH);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH * 1.5);
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(WIDTH * 3);
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
     return isTab(this) ? [...this.parentElement!.children].indexOf(this) * WIDTH : 0;
   });
@@ -301,13 +320,18 @@ it('brings the shown tab into view inside the line', async () => {
   await app.open({ stream: lobbyStream });
   const line = () => app.host.querySelector('.conversation-tabs')!;
   expect(line().scrollLeft).toBe(150);
+  // The stylesheet draws the tabs under the edge where the line goes on.
+  const ends = () => ['data-before', 'data-after'].map((end) => line().parentElement!.hasAttribute(end));
+  expect(ends()).toEqual([true, false]);
   await app.press(app.tab('First'));
   expect(line().scrollLeft).toBe(0);
   await app.press(app.tab('Second'));
-  expect(line().scrollLeft).toBe(50);
+  // Beside a tab in the middle its neighbours stay in sight a little.
+  expect(line().scrollLeft).toBe(74);
+  expect(ends()).toEqual([true, true]);
 });
 
-it('draws one line that scrolls, folds with the keyboard and differs by shape and colour', () => {
+it('draws one line that scrolls, stays in sight, turns while it works and differs by shape and colour', () => {
   const theme = readFileSync('src/theme.css', 'utf8');
   const rule = (selector: string) => {
     const at = theme.indexOf(`  ${selector} {`);
@@ -315,17 +339,24 @@ it('draws one line that scrolls, folds with the keyboard and differs by shape an
     return theme.slice(at, theme.indexOf('}', at));
   };
   expect(rule('.conversation-tabs')).toMatch(/flex-nowrap .*overflow-x-auto/);
-  expect(rule('.conversation-tab')).toContain('shrink-0');
-  // The base rule gives every button the height of --size-target, 36 CSS px.
+  // A tab gives way down to its least width, and then the line scrolls.
+  expect(rule('.conversation-tab')).toMatch(/ shrink [^]*width: var\(--tab-width\);\s*min-width: var\(--tab-least\);\s*border-radius: var\(--radius-tab\) var\(--radius-tab\) 0 0;/);
+  // The base rule gives every button the height of --size-target.
   expect(rule('.conversation-tab button')).toContain('min-width: var(--size-target)');
-  expect(theme).toMatch(/@media \(pointer: coarse\) \{[^\n]*\.conversation:has\(\.composer textarea:focus\) \.tab-fold \{ grid-template-rows: 0fr;/);
+  // Neither the tab line nor the Yammy line gives way to the focus, the pointer or the keyboard.
+  const lines = /\.(?:tab-strip|tab-line|tab-window|conversation-tabs|yammy-fold|yammy-line)(?![\w-])/;
+  const rules = theme.replace(/\/\*[^]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g)!.filter((found) => lines.test(found.split('{')[0]));
+  expect(rules.length).toBeGreaterThan(0);
+  for (const found of rules) {
+    expect(found).not.toMatch(/:focus|:has\(|visibility|opacity|grid-template|display: none|(?<![\w-])(?:height|max-height): 0/);
+  }
   const marks = ['working', 'question', 'stopped', 'unread'].map((state) => rule(`.tab-mark[data-state="${state}"]`));
   const colours = marks.map((mark) => /(?:border|bg)-(accent|warning|muted|positive)/.exec(mark)![1]);
   expect(new Set(colours).size).toBe(4);
-  // The ring turns only without reduced motion.
-  const moving = theme.slice(theme.lastIndexOf('@media (prefers-reduced-motion: no-preference)'));
-  expect(moving).toContain('.tab-mark[data-state="working"] { animation:');
-  expect(marks[0]).not.toContain('animation');
+  // The ring turns evenly and without an end, and only without reduced motion.
+  const turning = /@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]*\{[^{}]*\})*?\s*\.tab-mark\[data-state="working"\] \{ animation: pending-spin [\d.]+s linear infinite; \}/;
+  expect(theme).toMatch(turning);
+  expect(theme.match(/\.tab-mark[^{}]*\{[^}]*animation/g)).toHaveLength(1);
 });
 
 it('speaks Korean', async () => {

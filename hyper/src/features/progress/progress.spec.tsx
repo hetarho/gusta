@@ -233,7 +233,7 @@ it('opens a report from its row, leads back to the rows and reads more of them w
   const list = host().querySelector<HTMLElement>('.chat-scroll')!;
   Object.defineProperty(list, 'scrollTop', { value: 950, writable: true });
   await act(async () => list.dispatchEvent(new Event('scroll', { bubbles: true })));
-  expect(texts([...part().querySelectorAll('li button > span:first-child')])).toEqual(['Later', 'Earlier']);
+  expect(texts([...part().querySelectorAll('li button strong')])).toEqual(['Later', 'Earlier']);
   expect(texts(group('Kinds'))).toEqual(['Reports 2']);
 
   await press(part().querySelector('li button'));

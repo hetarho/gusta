@@ -53,7 +53,7 @@ export function Composer({ lang, draft, disabled, error, edit, send, stop, stopD
         </div>
         {/* Voice has the line: the reason stays Stop's description. */}
         {stopReason && statusShown && <span id={reasonId} className="sr-only">{stopReason}</span>}
-        <button className="tool" type="button" aria-label={t(lang, 'stop')} aria-describedby={stopReason ? reasonId : undefined}
+        <button className="tool tool-stop" type="button" aria-label={t(lang, 'stop')} aria-describedby={stopReason ? reasonId : undefined}
           disabled={stopDisabled} onClick={stop}><StopIcon /></button>
         <button className="tool tool-send" aria-label={t(lang, 'send')} disabled={blocked}><SendIcon /></button>
       </div>

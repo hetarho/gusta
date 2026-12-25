@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReportResult } from '../api/reports';
+import { EmptyView } from '../ui/EmptyView';
 import { formatText } from './format';
 import type { RunSummary } from './reduce';
 import { t, type Language } from '../i18n/strings';
@@ -45,11 +46,11 @@ export function RunSummaryDetails({ summary, lang }: { summary: RunSummary; lang
 export function Report({ summary, roomId, name, load, lang }: {
   summary?: RunSummary; roomId: string; name?: string; load: ReportLoader; lang: Language;
 }) {
+  if (!summary && !name) return <EmptyView line={t(lang, 'noReport')} hint={t(lang, 'noReportHint')} />;
   return (
     <section className="chat-card">
       {summary && <RunSummaryDetails summary={summary} lang={lang} />}
       {name && <ReportContent key={name} roomId={roomId} name={name} lang={lang} load={load} />}
-      {!summary && !name && <p>{t(lang, 'noReport')}</p>}
     </section>
   );
 }

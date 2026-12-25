@@ -62,7 +62,7 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
   return (
     <>
       {typeof conversation?.title === 'string' && conversation.title && (
-        <p className="notice-conversation truncate text-small text-muted">{conversation.title}</p>
+        <p className="notice-conversation truncate type-secondary text-muted">{conversation.title}</p>
       )}
       <p className="notice-summary">{summary}</p>
       {(view || accounts || previews.length > 0) && (

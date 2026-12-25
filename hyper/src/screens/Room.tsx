@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Preview } from '../api/previews';
 import type { ReportLoader } from '../chat/Report';
+import { PreviewsIcon, ProgressIcon, TalkIcon } from '../chat/icons';
 import type { RunSummary } from '../chat/reduce';
 import { Previews } from '../features/previews/Previews';
 import { Progress, type ProgressPicks } from '../features/progress/Progress';
@@ -8,6 +9,7 @@ import type { ProgressReads } from '../features/progress/reads';
 import { t, type Language } from '../i18n/strings';
 
 const views = ['chat', 'previews', 'progress'] as const;
+const icons = { chat: TalkIcon, previews: PreviewsIcon, progress: ProgressIcon } as const;
 
 export function Room({ lang, chat, summary, roomId, roomState, requestedReport, latestReport, loadReport,
   previews, previewsFailed, online, loadPreviews, progress, picks, openConversation }: {
@@ -21,9 +23,16 @@ export function Room({ lang, chat, summary, roomId, roomState, requestedReport, 
   return (
     <>
       <nav className="room-tabs" aria-label={t(lang, 'roomViews')}>
-        {views.map((view) => <button key={view} aria-pressed={selected === view} onClick={() => select(view)}>
-          {t(lang, view)}
-        </button>)}
+        {/* One light that moves to the chosen view. */}
+        <span className="room-tab-lit" aria-hidden="true" style={{ '--at': views.indexOf(selected), '--of': views.length } as CSSProperties} />
+        {views.map((view) => {
+          const Icon = icons[view];
+          return (
+            <button key={view} type="button" aria-pressed={selected === view} onClick={() => select(view)}>
+              <Icon /><span className="truncate">{t(lang, view)}</span>
+            </button>
+          );
+        })}
       </nav>
       {selected === 'chat' && chat}
       {selected === 'previews' && <Previews lang={lang} roomId={roomId} rows={previews} failed={previewsFailed}

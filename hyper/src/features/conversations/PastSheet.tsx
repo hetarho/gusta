@@ -70,8 +70,8 @@ export function usePastSheet({ state, stream, load, show }: Past) {
                       show(record.id);
                       setOpen(false);
                     }}>
-                    <span className="past-title block truncate text-body font-semibold">{titleOf(lang, record)}</span>
-                    <span className="flex flex-wrap items-center gap-x-2 text-muted">
+                    <span className="past-title block truncate font-semibold">{titleOf(lang, record)}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 type-secondary text-muted">
                       <span className="past-time">{timeOf(lang, record.at)}</span>
                       {mark && (
                         <span className="past-state flex items-center gap-1">
@@ -116,7 +116,7 @@ export function PastConversations(props: Past) {
   useEffect(() => { if (online) request(false); }, [online]);
 
   return (
-    <div className="flex shrink-0 items-center border-b border-l border-edge px-1">
+    <div className="tab-end">
       <button type="button" className="tool relative -outline-offset-2" aria-haspopup="dialog"
         aria-label={marked ? `${label}, ${t(lang, 'pastNeedsOwner')}` : label}
         onClick={start}>

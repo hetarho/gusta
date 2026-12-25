@@ -97,7 +97,7 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
       <p>
         {/* A line of text, not one of the header's square buttons. Its pressing area is the whole title block. */}
         <button ref={line} type="button" aria-label={text} aria-haspopup="dialog"
-          className="block min-h-0 w-full text-left text-small leading-tight text-muted hover:bg-transparent after:absolute after:inset-0 after:rounded-lg active:after:bg-ink/10"
+          className="block min-h-0 w-full text-left type-caption text-muted hover:bg-transparent after:absolute after:inset-0 after:rounded-lg"
           onClick={() => {
             setPressed(true);
             if (!saved) load();

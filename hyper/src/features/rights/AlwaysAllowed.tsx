@@ -21,7 +21,7 @@ export function AlwaysAllowed({ lang, project, kinds, marked, online, withdraw }
   }
 
   const mark = marked && (
-    <p className="lobby-notices external-mark px-3 py-2 text-small" role="status">
+    <p className="lobby-notices external-mark px-3 py-2 type-secondary" role="status">
       {fill(t(lang, 'externalMark'), { button: t(lang, 'newConversation') })}
     </p>
   );
