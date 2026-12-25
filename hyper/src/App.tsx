@@ -21,6 +21,7 @@ import { ModelLine } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
+import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { yammyReason, YammyStart } from './features/yammy/YammyStart';
@@ -48,6 +49,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
   const [turned, turn] = useState<{ view: View; times: number } | null>(null);
   const toChat = turned && turned.view === view ? turned.times : 0;
+  // The room whose inbox is to open once its menu is on the screen.
+  const [inboxAsked, askInbox] = useState<string | null>(null);
   // A button of an owner's screen waits like the lobby's own send button.
   const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
   // What a pressed notification asked for, until the rooms are there to open it.
@@ -198,6 +201,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     showChat(view);
     store.quoteInDraft(chat.stream, text);
   }
+  function openInbox(id: string) {
+    const found = state.rooms.find((entry) => entry.id === id);
+    if (!found) return;
+    openView({ stream: roomStream(found.id), id: found.id, title: found.name });
+    askInbox(id);
+  }
   function openLobbySetting(key: string) {
     openView({ stream: lobbyStream });
     void store.openSetting({ stream: lobbyStream }, key);
@@ -242,6 +251,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
         <>
           {state.connection !== 'online' && <p className="banner" role="status">{t(lang, state.connection)}</p>}
           {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
+          <UnsavedConfirmations lang={lang} rooms={state.rooms} unsaved={state.inboxUnsaved} openInbox={openInbox}
+            dismiss={store.inboxActions.dismissFailure} />
           <div className="navigation">
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (
@@ -283,6 +294,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
                           waiting: state.inboxWaiting[room.id], unsaved: state.inboxUnsaved[room.id],
+                          asked: inboxAsked === room.id, opened: () => askInbox(null),
                           quote: (text) => quoteInRoom(view, chatView, text) }}
                         newReason={reasonNotToStart} startNew={() => startInRoom(view, room.id)}
                         yammyReason={yammyReason(lang, state.dev, yammyWorking)} openYammy={() => openYammy(view, chatView)}

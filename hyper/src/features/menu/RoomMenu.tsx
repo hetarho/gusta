@@ -57,6 +57,8 @@ export function RoomMenu({ lang, external, settings, inbox, newReason, startNew,
   inbox: {
     project: string; connection: Connection; actions: InboxActions; roomState?: string;
     waiting?: number; unsaved?: string;
+    /** Another part of the client asks for the sheet. `opened` takes the request back. */
+    asked: boolean; opened: () => void;
     /** Puts words into the input box of the open conversation and shows it. */
     quote: (text: string) => void;
   };
@@ -72,6 +74,11 @@ export function RoomMenu({ lang, external, settings, inbox, newReason, startNew,
   useEffect(() => {
     if (!external && connection === 'online') void actions.load(project, 'waiting');
   }, [external, connection, project, roomState]);
+  useEffect(() => {
+    if (!inbox.asked) return;
+    if (!external) setOpen('inbox');
+    inbox.opened();
+  }, [inbox.asked]);
   const close = () => setOpen(null);
   // The menu leaves first, so the next sheet returns the focus to the menu button.
   const leaveFor = (action: () => void) => () => {

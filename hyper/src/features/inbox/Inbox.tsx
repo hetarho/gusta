@@ -5,6 +5,7 @@ import { INBOX_KINDS, type InboxActions, type InboxCounts, type InboxEntry, type
 import type { Connection } from '../../api/transport';
 import { fill, t, type Language } from '../../i18n/strings';
 import { dayLabel } from '../notices/day';
+import { unsavedText } from './UnsavedConfirmations';
 
 /** How close to the end of the list the next page is asked for. */
 const NEAR_END = 96;
@@ -143,7 +144,7 @@ export function Inbox({ lang, project, connection, actions, unsaved, quote }: {
       </div>
       {!online && <p role="status">{t(lang, connection)}</p>}
       {unsaved !== undefined && (
-        <p className="error" role="alert">{[t(lang, 'inboxUnsaved'), unsaved].filter(Boolean).join(' ')}</p>
+        <p className="error" role="alert">{unsavedText(lang, unsaved)}</p>
       )}
       <div key={filter} ref={list} className="inbox-list" onScroll={loadNear}>
         {rows.length > 0 && (

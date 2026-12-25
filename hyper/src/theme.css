@@ -407,6 +407,7 @@
   .inbox-kind { @apply font-semibold; }
   .inbox-row[data-kind="waiting"] .inbox-kind { @apply text-warning; }
   .inbox-text { @apply block w-full rounded-lg text-left text-body -outline-offset-2; white-space: pre-wrap; }
+  .inbox-unsaved { @apply shrink-0 border-b border-edge px-5 py-2 animate-[notice-in_0.15s_ease-out]; overflow-wrap: anywhere; }
   .inbox-held { @apply shrink-0 items-center justify-between animate-[notice-in_0.15s_ease-out]; }
   /* The last row of buttons, not a row of choices in a fieldset. */
   .sheet > .chat-actions:last-child, .sheet > form > .chat-actions:last-child { @apply justify-end; }

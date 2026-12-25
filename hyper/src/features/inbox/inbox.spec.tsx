@@ -194,6 +194,43 @@ it('shows a confirmation that was refused with its reason, and the entry again',
   expect(dialog().querySelector('[role="alert"]')).toBeNull();
 });
 
+it('tells a refused confirmation after the sheet closed and leads back to its entry', async () => {
+  await start();
+  app!.post.mockImplementation(async () => { throw new HttpError(424, { error: 'The record is locked.' }); });
+  await openInbox();
+  await press(button('Confirm', rowOf(DECIDED)));
+  await press(button('Close'));
+  expect(dialog()).toBeNull();
+  expect(app!.host.querySelector('.inbox-unsaved [role="alert"]')!.textContent)
+    .toBe('Sample project: A confirmation may not have been saved. The record is locked.');
+  await app!.click('Open Inbox');
+  expect(texts()).toContain(DECIDED);
+
+  app!.post.mockImplementation(async () => ({ already: false }));
+  await press(button('Confirm', rowOf(DECIDED)));
+  await press(button('Close'));
+  expect(posted()).toEqual([`${PATH}/a2`, `${PATH}/a2`]);
+  expect(app!.host.querySelector('.inbox-unsaved')).toBeNull();
+  // The request for the sheet was used up.
+  expect(dialog()).toBeNull();
+});
+
+it('tells a confirmation that got no answer on the home screen, opens the inbox of its room, and can be closed', async () => {
+  await start();
+  app!.post.mockImplementation(async () => { throw new TypeError('offline'); });
+  await openInbox();
+  await press(button('Confirm', rowOf(DECIDED)));
+  await act(async () => app!.store.navigate(null));
+  expect(app!.host.querySelector('.inbox-unsaved [role="alert"]')!.textContent)
+    .toBe('Sample project: A confirmation may not have been saved.');
+  await app!.click('Open Inbox');
+  expect(app!.store.getState().view?.id).toBe('sample');
+  expect(texts()).toContain(DECIDED);
+  await press(button('Close'));
+  await press(button('Close', app!.host.querySelector('.inbox-unsaved')!));
+  expect(app!.host.querySelector('.inbox-unsaved')).toBeNull();
+});
+
 it.each([
   ['Answer', WAITING],
   ['Change', DECIDED],
