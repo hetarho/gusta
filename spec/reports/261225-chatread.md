@@ -24,6 +24,7 @@ gusta-kind: report
 - task T386: completed · claude[default]/opus@high (01a96e54c0d0)
 - task T383: completed · claude[default]/opus@xhigh (6620e272ebd4)
 - task T387: completed · claude[default]/opus@high (a818e313f8a2)
+- task T388: completed · claude[default]/opus@high (e21d41874d6d)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -350,6 +351,7 @@ gusta-kind: report
 - 261225 parked T372: T372: review findings remain after 2 fix rounds (P1 T377 hyper/src/app/store.ts:2005); decide how to proceed
 - 261225 parked HYPER-47 T380: HYPER-47 r29 소유자 승인 확인: 외부 세션에서 글이나 사진을 입력하던 중 서버가 다른 버전으로 바뀌면 어떻게 할까? 지금 구현은 자동 결정(T379)이며 소유자 승인 기록이 없다. 기기에 아무것도 남기지 않고, 보내거나 지울 때까지 새로고침을 미룬다. HYPER-31의 저장 금지는 그대로다. 선택: 이대로 승인(추천) / 탭 저장소에 잠시 저장하도록 HYPER-31 완화 / 초안을 버리고 바로 새로고침
 - 261225 parked T371: T371: review findings remain after 2 fix rounds (P2 spec/tasks/done/T380.review-t371.md:20); decide how to proceed
+- 261225 parked T383: T383: review findings remain after 2 fix rounds (P1 src/chat.mjs:202); decide how to proceed
 
 ## checks
 - review T368 (unit 1): approved by codex/gpt-6.1-terra@high
@@ -373,6 +375,7 @@ gusta-kind: report
 - review T386 (unit 4): approved by codex/gpt-6.1-terra@ultra
 - review T383 (unit 5): changes_requested by codex/gpt-6.2-sol@xhigh, 3 findings → T387
 - review T387 (unit 6): changes_requested by codex/gpt-6.1-terra@ultra, 2 findings → T388
+- review T388 (unit 7): changes_requested by codex/gpt-6.1-terra@ultra, 1 findings → parked
 
 ## next
 - loop stopped: scope-done
