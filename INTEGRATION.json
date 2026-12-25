@@ -766,6 +766,22 @@
       "verificationCommands": [],
       "reason": "scope-done",
       "landed": "8129afbc68fb7d673a0f2028ca641578b9a494da"
+    },
+    "e9c90c23bf2895a0ad89c60a": {
+      "id": "e9c90c23bf2895a0ad89c60a",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "hdrmodel",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-hdrmodel-ce13f972",
+      "head": "8129afbc68fb7d673a0f2028ca641578b9a494da",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-25T12:17:19.297Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
