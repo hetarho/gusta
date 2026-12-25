@@ -344,9 +344,10 @@ gusta-kind: report
 - review T397 (unit 2): approved by codex/gpt-6-luna@max, 1 findings
 - review T398 (unit 3): not-run by codex/gpt-6.1-terra@max (signal)
 - task checks: 2 runs, 0m
-- time: 0m — gate 0m, CI 0m, host 0m
+- shared integration: landed (8129afbc68fb7d673a0f2028ca641578b9a494da); full verification is not repeated automatically.
+- time: 6m — gate 0m, CI 0m, host 6m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-runperm-75e4b877 at 632e8072fe734255ed6ce5912ae4cffba52a6a17
+- session branch on origin: gusta-session-start-runperm-75e4b877 at 8129afbc68fb7d673a0f2028ca641578b9a494da
