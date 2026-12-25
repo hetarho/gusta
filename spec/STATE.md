@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T447 | Fix review findings of T424 | ARCH | - | todo |
 | T444 | The web client wears the smoked glass of the kept prototype | HYPER | - | todo |
 | T445 | The owner's messages leave room at the left and the answers leave room at the right | HYPER | T444 | todo |
 | T446 | A new conversation is one press away in every view, and Live wears the same system | HYPER | T445 | todo |
@@ -62,6 +61,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T447
 - gusta-implement-task T408
 - gusta-implement-task T444

@@ -25,11 +25,23 @@ const previews = ({ rooms }: MockState, project: string) => (rooms[project]?.pre
 
 const livePath = /^\/api\/rooms\/([^/]+)\/live(?:\/(.*))?$/;
 
-const liveState = ({ live: { step, ...live }, base, hosts }: MockProduct) => ({
-  ...live,
-  publishing: step && { step },
-  addresses: [...(base ? [base] : []), ...hosts.filter(({ state }) => state === 'connected').map(({ host }) => `https://${host}/`)],
-});
+function lastBuild({ live, builds, failed }: MockProduct) {
+  const newest = live.versions.at(-1);
+  const build = failed ?? (newest && builds[newest.id]);
+  if (!build) return null;
+  const { output: _, ...result } = build;
+  return result;
+}
+
+const liveState = (product: MockProduct) => {
+  const { live: { step, ...live }, base, hosts } = product;
+  return {
+    ...live,
+    lastBuild: lastBuild(product),
+    publishing: step && { step },
+    addresses: [...(base ? [base] : []), ...hosts.filter(({ state }) => state === 'connected').map(({ host }) => `https://${host}/`)],
+  };
+};
 
 /** The answer of a Live route (HYPER-48). `name` and `rest` are the parts of the path after `live`. */
 function liveRoute(engine: MockEngine, method: 'GET' | 'POST' | 'DELETE', project: string, parts: string[], body: unknown) {
@@ -61,12 +73,10 @@ function liveRoute(engine: MockEngine, method: 'GET' | 'POST' | 'DELETE', projec
       engine.removeHost(project, rest);
       return hosts();
     case 'GET builds/*': {
-      const { live, outputs } = engine.product(project);
-      const kept = live.versions.find(({ id }) => id === rest);
-      const result = live.lastBuild?.version === rest ? live.lastBuild
-        : kept && { version: rest, commit: kept.commit, ok: true, reason: '', at: kept.publishedAt };
-      if (!result) throw new HttpError(404, null);
-      return { ...result, output: outputs[rest] ?? '' };
+      const { builds, failed } = engine.product(project);
+      const build = failed?.version === rest ? failed : builds[rest];
+      if (!build) throw new HttpError(404, null);
+      return build;
     }
     case 'GET requests': return { requests: engine.product(project).requests };
     case 'POST requests/*': return done(engine.answerPublish(project, rest, sent.answer ?? 'not-now'), () => ({}));

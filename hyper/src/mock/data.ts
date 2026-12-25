@@ -1,3 +1,4 @@
+import type { LiveVersion } from '../api/live';
 import type {
   Account,
   Link,
@@ -311,13 +312,14 @@ export const baseAddress = (projectId: string) => `https://live--${projectId}.pr
 export const notSetUp: MockProduct = {
   live: {
     hosting: true, reason: '', state: 'not set up', running: false, commands: false, commit: null, ahead: null,
-    versions: [], lastBuild: null, valuesNewer: false, keepsEnding: false, step: null, changing: null,
+    versions: [], valuesNewer: false, keepsEnding: false, step: null, changing: null,
   },
   base: null,
   hosts: [],
   values: [],
   log: [],
-  outputs: {},
+  builds: {},
+  failed: null,
   requests: [],
 };
 
@@ -325,6 +327,9 @@ const iso = (minutes: number) => new Date(ago(minutes)).toISOString();
 const version = (id: string, commit: string, subject: string, minutes: number, published = false) =>
   ({ id, commit, subject, publishedAt: iso(minutes), published });
 const buildOutput = 'npm ci\nadded 212 packages\nnpm run build\nbuild finished';
+/** Each version was built when it was published. */
+const buildsOf = (versions: LiveVersion[]) => Object.fromEntries(versions.map(({ id, commit, publishedAt }) =>
+  [id, { version: id, commit, ok: true, reason: '', at: publishedAt, output: buildOutput }]));
 
 const shopLog = [
   { id: '1a4f9c02d7e8', subject: '상품 목록 화면 추가' },
@@ -335,6 +340,23 @@ const shopLog = [
   { id: 'f04c8e6a91bd', subject: '빈 장바구니 안내' },
 ];
 
+const shopVersions = [
+  version('shop-v1', shopLog[0].id, shopLog[0].subject, 4300),
+  version('shop-v2', shopLog[1].id, shopLog[1].subject, 2900),
+  version('shop-v3', shopLog[2].id, shopLog[2].subject, 1500),
+  version('shop-v4', shopLog[3].id, shopLog[3].subject, 300, true),
+];
+
+const notesLog = [
+  { id: 'a90c3f5d1b62', subject: '메모 고정하기' },
+  { id: '2e8b6c41f9a3', subject: '메모 검색 속도 개선' },
+  { id: '7d15a9e3c04b', subject: '태그로 걸러 보기' },
+];
+const notesVersions = [
+  version('notes-v1', notesLog[0].id, notesLog[0].subject, 2800),
+  version('notes-v2', notesLog[1].id, notesLog[1].subject, 1400, true),
+];
+
 const products: Record<string, MockProduct> = {
   // Running, with two host names, three earlier versions and a request to publish that waits.
   shop: {
@@ -342,13 +364,7 @@ const products: Record<string, MockProduct> = {
       ...notSetUp.live,
       state: 'running', running: true, commands: true, ahead: 2,
       commit: { id: shopLog[3].id, subject: shopLog[3].subject, publishedAt: iso(300) },
-      versions: [
-        version('shop-v1', shopLog[0].id, shopLog[0].subject, 4300),
-        version('shop-v2', shopLog[1].id, shopLog[1].subject, 2900),
-        version('shop-v3', shopLog[2].id, shopLog[2].subject, 1500),
-        version('shop-v4', shopLog[3].id, shopLog[3].subject, 300, true),
-      ],
-      lastBuild: { version: 'shop-v4', commit: shopLog[3].id, ok: true, reason: '', at: iso(300) },
+      versions: shopVersions,
     },
     base: baseAddress('shop'),
     hosts: [
@@ -357,27 +373,28 @@ const products: Record<string, MockProduct> = {
     ],
     values: ['PAYMENT_KEY', 'SHOP_TITLE'],
     log: shopLog,
-    outputs: { 'shop-v1': buildOutput, 'shop-v2': buildOutput, 'shop-v3': buildOutput, 'shop-v4': buildOutput },
+    builds: buildsOf(shopVersions),
+    failed: null,
     requests: [{
       id: 'publish-1', conversation: null, commit: shopLog[5].id, subject: shopLog[5].subject, ahead: 2,
       commands: null, state: 'waiting', reason: '',
     }],
   },
-  // The last publishing failed; the version before it stays up.
+  // The last publishing failed; the version before it stays up, and an earlier one is kept.
   notes: {
     ...notSetUp,
     live: {
       ...notSetUp.live,
       state: 'failed', running: true, commands: true, ahead: 1,
-      commit: { id: '2e8b6c41f9a3', subject: '메모 검색 속도 개선', publishedAt: iso(1400) },
-      versions: [version('notes-v1', '2e8b6c41f9a3', '메모 검색 속도 개선', 1400, true)],
-      lastBuild: { version: 'notes-v2', commit: '7d15a9e3c04b', ok: false, reason: 'The build command ended with code 1.', at: iso(25) },
+      commit: { id: notesLog[1].id, subject: notesLog[1].subject, publishedAt: iso(1400) },
+      versions: notesVersions,
     },
     base: baseAddress('notes'),
-    log: [{ id: '2e8b6c41f9a3', subject: '메모 검색 속도 개선' }, { id: '7d15a9e3c04b', subject: '태그로 걸러 보기' }],
-    outputs: {
-      'notes-v1': buildOutput,
-      'notes-v2': "npm ci\nadded 180 packages\nnpm run build\nsrc/filter.ts(12,7): error TS2304: Cannot find name 'tags'.",
+    log: notesLog,
+    builds: buildsOf(notesVersions),
+    failed: {
+      version: 'notes-v3', commit: notesLog[2].id, ok: false, reason: 'The build command ended with code 1.', at: iso(25),
+      output: "npm ci\nadded 180 packages\nnpm run build\nsrc/filter.ts(12,7): error TS2304: Cannot find name 'tags'.",
     },
   },
   game: notSetUp,

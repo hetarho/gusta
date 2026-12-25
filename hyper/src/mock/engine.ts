@@ -365,25 +365,37 @@ export function createEngine(mode: MockMode) {
     });
   }
 
-  function publishCommit(id: string, commit: string, subject: string, done: () => void) {
-    runPublishing(id, () => {
-      const at = new Date(now()).toISOString();
-      const version = nextId(`${id}-v`);
-      patchProduct(id, (current) => ({
-        base: current.base ?? baseAddress(id),
-        outputs: { ...current.outputs, [version]: 'npm run build\nbuild finished' },
+  /** The version becomes the newest one with a new time, whether it was built now or kept, and no failure is left. */
+  function takeOver(id: string, { version, commit, subject }: { version: string; commit: string; subject: string }) {
+    const publishedAt = new Date(now()).toISOString();
+    patchProduct(id, (current) => {
+      const versions = [
+        ...current.live.versions.filter((item) => item.id !== version).map((item) => ({ ...item, published: false })),
+        { id: version, commit, subject, publishedAt, published: true },
+      ].slice(-KEPT_VERSIONS);
+      return {
+        failed: null,
+        builds: Object.fromEntries(Object.entries(current.builds).filter(([build]) => versions.some((item) => item.id === build))),
         live: {
           ...current.live,
-          state: 'running', step: null, running: true, valuesNewer: false, keepsEnding: false,
-          commit: { id: commit, subject, publishedAt: at },
+          state: 'running', step: null, running: true, keepsEnding: false,
+          commit: { id: commit, subject, publishedAt },
           ahead: aheadOf(current, commit),
-          versions: [
-            ...current.live.versions.map((item) => ({ ...item, published: false })),
-            { id: version, commit, subject, publishedAt: at, published: true },
-          ].slice(-KEPT_VERSIONS),
-          lastBuild: { version, commit, ok: true, reason: '', at },
+          versions,
         },
-      }));
+      };
+    });
+  }
+
+  function publishCommit(id: string, commit: string, subject: string, done: () => void) {
+    runPublishing(id, () => {
+      const version = nextId(`${id}-v`);
+      const build = {
+        version, commit, ok: true, reason: '', at: new Date(now()).toISOString(), output: 'npm run build\nbuild finished',
+      };
+      patchProduct(id, ({ base, builds }) => ({ base: base ?? baseAddress(id), builds: { ...builds, [version]: build } }));
+      patchLive(id, { valuesNewer: false });
+      takeOver(id, { version, commit, subject });
       done();
     });
   }
@@ -406,16 +418,9 @@ export function createEngine(mode: MockMode) {
     const version = product(id).live.versions.find((item) => item.id === versionId);
     const refusal = refusePublishing(id);
     if (refusal || !version) return refusal ?? 'That version is not kept.';
+    if (version.published) return 'That version is the published one.';
     overtake(id);
-    runPublishing(id, () => patchProduct(id, (current) => ({
-      live: {
-        ...current.live,
-        state: 'running', step: null, running: true, keepsEnding: false,
-        commit: { id: version.commit, subject: version.subject, publishedAt: new Date(now()).toISOString() },
-        ahead: aheadOf(current, version.commit),
-        versions: current.live.versions.map((item) => ({ ...item, published: item.id === versionId })),
-      },
-    })));
+    runPublishing(id, () => takeOver(id, { version: version.id, commit: version.commit, subject: version.subject }));
   }
 
   function toggleLive(id: string, running: boolean): string | undefined {

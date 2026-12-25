@@ -66,13 +66,32 @@ describe('mock Live', () => {
 
   it('returns, stops and starts', async () => {
     const { transport, live } = mock();
+    const before = await live('shop');
     await transport.post(liveChangePath('shop', 'return:shop-v2'), {});
     await published();
-    expect((await live('shop')).versions.find((version) => version.published)!.id).toBe('shop-v2');
-    expect((await live('shop')).ahead).toBe(4);
+    const returned = await live('shop');
+    expect(returned.versions.map(({ id }) => id)).toEqual(['shop-v1', 'shop-v3', 'shop-v4', 'shop-v2']);
+    expect(returned.versions.filter((version) => version.published).map(({ id }) => id)).toEqual(['shop-v2']);
+    expect(returned.versions.at(-1)!.publishedAt).toBe(returned.commit!.publishedAt);
+    expect(Date.parse(returned.commit!.publishedAt)).toBeGreaterThan(Date.parse(before.commit!.publishedAt));
+    // It was not built again.
+    expect(returned.lastBuild).toMatchObject({ version: 'shop-v2', ok: true, at: before.versions[1].publishedAt });
+    expect(returned.ahead).toBe(4);
     expect(readLive(await transport.post(liveChangePath('shop', 'stop'), {}))).toMatchObject({ state: 'stopped', running: false });
     expect(readLive(await transport.post(liveChangePath('shop', 'start'), {}))).toMatchObject({ state: 'running', running: true });
     await expect(transport.post(liveChangePath('game', 'publish'), {})).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('leaves no failed build after a return to a kept version', async () => {
+    const { transport, live } = mock();
+    const { lastBuild: failed } = await live('notes');
+    await expect(transport.post(liveChangePath('notes', 'return:notes-v2'), {})).rejects.toMatchObject({ status: 409 });
+    await transport.post(liveChangePath('notes', 'return:notes-v1'), {});
+    await published();
+    const after = await live('notes');
+    expect(after).toMatchObject({ state: 'running', lastBuild: { version: 'notes-v1', ok: true, reason: '' } });
+    await expect(transport.get(liveBuildPath('notes', failed!.version))).rejects.toMatchObject({ status: 404 });
+    expect(readBuild(await transport.get(liveBuildPath('notes', 'notes-v1')))).toMatchObject({ ok: true, commit: after.commit!.id });
   });
 
   it('keeps value names only, and connects and removes a host name', async () => {
