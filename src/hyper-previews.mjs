@@ -5,8 +5,8 @@
 //   {failed: {project, name, reason}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
-// {closed: {id, project, kind, name, reason}} with reason `closed`, `limit` or `gone`. A branch preview whose
-// branch is gone or landed is `closed`. A preview the limit stops is told in its room too.
+// {closed: {id, project, kind, name, reason}} with reason `closed` or `gone`. A branch preview whose
+// branch is gone or landed is `closed`.
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdir, readFile, rm } from 'node:fs/promises'
@@ -19,7 +19,6 @@ import { createPreviewServer, previewAddress, productAddress, PRODUCT_LABEL } fr
 import { projectAccess } from './hyper-users.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
-import { readUiLanguage, translator } from './ui-language.mjs'
 import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 
@@ -113,7 +112,6 @@ export async function create({ env, root, settings: initial, journal, services, 
   const settings = { ...initial, get 'hyper-preview-base'() { return base } }
   const file = path.join(hyperStateDir(env), 'previews.json')
   const entries = new Map((await readJSON(file) ?? []).map(entry => [entry.id, entry]))
-  const limit = Number(settings['hyper-preview-limit'])
   const now = () => new Date(clock()).toISOString()
   let listenPort
   let saving = Promise.resolve()
@@ -218,15 +216,6 @@ export async function create({ env, root, settings: initial, journal, services, 
     if (changed) await save()
   }
 
-  async function tellStopped(stopped) {
-    if (!stopped.length) return
-    const t = translator(await readUiLanguage())
-    for (const { project, name } of stopped) {
-      services.rooms?.tell?.(project, t(`The preview ${name} was stopped. The server keeps at most ${limit} open and this one was idle the longest.`,
-        `미리보기 ${name}을(를) 중지했습니다. 서버는 최대 ${limit}개를 열어 두며, 이 미리보기가 가장 오래 쓰이지 않았습니다.`))
-    }
-  }
-
   const service = {
     get port() { return listenPort },
 
@@ -245,7 +234,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       if (branch?.gone) throw refusal(409, `The project has no branch ${preview.name}.`)
       await prune(isSame)
 
-      // No await until the new entry is set, so calls at the same time cannot pass the limit together.
+      // No await until the new entry is set, so calls at the same time see each other's port and label.
       const others = [...entries.values()]
       const same = others.findIndex(isSame)
       const [known] = same < 0 ? [] : others.splice(same, 1)
@@ -253,9 +242,6 @@ export async function create({ env, root, settings: initial, journal, services, 
       if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves another preview.`)
       // The port answers for this preview now, so the server registered there before is gone.
       for (const entry of others.filter(entry => entry.port === preview.port)) remove(others.splice(others.indexOf(entry), 1)[0], 'gone')
-      others.sort((a, b) => Date.parse(a.lastSeenAt) - Date.parse(b.lastSeenAt))
-      const evicted = others.splice(0, Math.max(0, others.length + 1 - limit))
-      for (const entry of evicted) remove(entry, 'limit')
       const entry = {
         id: known?.id ?? randomBytes(6).toString('hex'),
         ...preview,
@@ -270,7 +256,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       entries.set(entry.id, entry)
       if (known && known.port !== entry.port) server.drop(entry.id)
       journal.append('system', 'previews', { opened: view(entry) })
-      await Promise.all([save(), tellStopped(evicted), ...evicted.map(stopProcess)])
+      await save()
       return view(entry)
     },
 
