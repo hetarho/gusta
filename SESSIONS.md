@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T08:35Z | T384 | gusta-session-start-chatread-0ff4a635 | 61803c80b6d8 | bfcc9483a52a968705cc203a |
+| chatread | srv2304254 | autopilot | 2026-12-25T05:35Z | 2026-12-25T08:39Z | - | gusta-session-start-chatread-0ff4a635 | 396c622354fc | bfcc9483a52a968705cc203a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -459,8 +459,10 @@ gusta-kind: sessions
 | T383 | chatread | gusta-session-start-chatread-0ff4a635 | 3c42d9852433 | 2026-12-25T07:57Z |
 | T387 | chatread | gusta-session-start-chatread-0ff4a635 | 48ac4aab7efe | 2026-12-25T08:11Z |
 | T388 | chatread | gusta-session-start-chatread-0ff4a635 | 71a6ec34a424 | 2026-12-25T08:27Z |
+| T384 | chatread | gusta-session-start-chatread-0ff4a635 | 396c622354fc | 2026-12-25T08:39Z |
 
 ## log
+- 261225 T384 done
 - 261225 T388 done
 - 261225 ab chat-texture: keep c as sketch/chat-texture — Wall tile on background and header with light from above, paper-grain panels
 - 261225 T387 done
@@ -480,4 +482,3 @@ gusta-kind: sessions
 - 261225 T373 done
 - 261225 T377 done
 - 261225 T376 done
-- 261225 T372 done
