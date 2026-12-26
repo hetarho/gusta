@@ -994,10 +994,11 @@
       "branch": "gusta-session-start-a9395a2c-37b62714",
       "head": "a80c9fde80fdc6202ed5f87b0190d079d887145a",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T06:42:12.026Z",
+      "status": "paused",
+      "at": "2026-12-26T06:42:13.777Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "04ec9b58c13a7c8173fe859a": {
       "id": "04ec9b58c13a7c8173fe859a",
@@ -1017,7 +1018,54 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b26aea36-3df2-4a58-b66f-857e4f1a8723",
+    "owner": "a9395a2c",
+    "ownerId": "b0fabb04763426c9de3fb550",
+    "via": "merge",
+    "land": "main",
+    "base": "7e15a3e6f93c83146562d23cc170df55f78642cd",
+    "closing": {
+      "branch": "main-next",
+      "tip": "a80c9fde80fdc6202ed5f87b0190d079d887145a"
+    },
+    "at": "2026-12-26T06:42:13.777Z",
+    "deadline": "2026-12-26T14:10:54.121Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1765716
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T06:42:13.777Z",
+    "cohort": [
+      {
+        "id": "b0fabb04763426c9de3fb550",
+        "tag": "a9395a2c",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-a9395a2c-37b62714",
+        "head": "a80c9fde80fdc6202ed5f87b0190d079d887145a",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "04ec9b58c13a7c8173fe859a",
+        "tag": "scouteff",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-scouteff-bf581ef0",
+        "head": "34376af1a1bd7c0b83166d6a4b2c6afe137d1030",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "9ca496c6-d3b7-465a-ada8-d3c37a5fe8da",
