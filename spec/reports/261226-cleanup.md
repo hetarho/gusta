@@ -13,6 +13,7 @@ gusta-kind: report
 - task T503: completed · claude/sonnet@high → claude[default] (1916b4bbd27d)
 - task T408: completed · claude/opus@high → claude[default] (4eb00e5e6211)
 - task T507: completed · claude[default] (8131d2409938)
+- task T508: completed · claude[default] (4c58c4aa58d1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -437,6 +438,7 @@ gusta-kind: report
 - 261225 parked HYPER-15: T446 반영 뒤 소유자 확인: 휴대폰에서 (1) 대화 탭 줄이 옆으로 잘 밀리는지, (2) iOS와 Android에서 키보드가 열렸을 때 입력 상자와 대화가 가려지지 않는지, (3) 네 테마 모두 글이 잘 읽히는지, (4) 작업 중 표시가 끊김 없이 도는지, (5) 뷰가 네 개일 때(Live가 들어온 뒤) 머리줄에서 방 이름의 첫 글자들과 고른 뷰가 보이고 뷰 전환이 옆으로 밀리는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261226 parked T408: T408: review findings remain after 2 fix rounds (P1 T508 · src/vibe-ab.mjs:1270, src/vibe-ab-remote.mjs:103–106, P2 T508 · src/choice-catalog.mjs:205–210, src/vibe-ab.mjs:1221, P2 T508 · src/vibe-ab.mjs:954–95); decide how to proceed
 
 ## checks
 - review T494 (unit 1): changes_requested by codex, 3 findings → T505
@@ -447,6 +449,7 @@ gusta-kind: report
 - review T503 (unit 6): approved by codex, 1 findings
 - review T408 (unit 7): changes_requested by codex, 4 findings → T507
 - review T507 (unit 8): changes_requested by codex, 2 findings → T508
+- review T508 (unit 9): changes_requested by codex, 3 findings → parked
 
 ## next
 - continue remaining work
