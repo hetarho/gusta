@@ -549,6 +549,7 @@ gusta-kind: sessions
 | T477 | acctrch | gusta-session-start-acctrch-ba19be95 | 3c317cfd7f42 | 2026-12-26T09:48Z |
 
 ## log
+- 261226 sketch turn-wait-view done: ARCH r42 HYPER r49, T478-T483
 - 261226 T477 done
 - 261226 sketch turn-wait-view start
 - 261226 T473 done
@@ -568,4 +569,3 @@ gusta-kind: sessions
 - 261226 T463 done
 - 261226 sketch kit-update-reaches-land: HYPER r47 HYPER-46✎ → T467 T468 T469
 - 261226 gusta-create-task HYPER start
-- 261226 gusta-update-ssot HYPER start
