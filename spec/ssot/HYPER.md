@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r49 | One always-on server commands every project and administers itself from the owner's phone.
+> r50 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -544,6 +544,11 @@ gusta-first: [1, 2, 5]
   - It changes only GUSTA's own files in the project and commits them alone on the branch the folder is on. It deletes nothing the owner wrote.
   - When the folder is on another branch than the land branch, the land branch gets the same files in a commit of their own too. A project without a land branch keeps the commit on the folder's branch alone. ← every other conversation gets GUSTA from the land branch
   - When the land branch cannot take them, the folder's commit stays, and the card says that the land branch was not reached and why.
+  - Before it writes a commit on the local land branch, the update takes what the remote land branch already carries. ← a second commit of the same update apart from the remote one has to be merged later
+    - A local land branch that the remote one is ahead of moves on to it first, and the folder that has it checked out follows. It moves only forward, never by a merge.
+    - When the land branch then has the same lock and files that the update would write, no commit is made there, and the room is no longer held.
+    - When the local land branch holds commits that the remote one lacks, or the remote cannot be read, the update commits as without a remote →=ARCH-2.
+    - A project without a remote land branch is updated as before.
   - The commits are published only as the project's push setting says.
   - When one of those files has an uncommitted change, nothing is touched and the card says which file. A failure leaves the room held, shows the reason and keeps the button.
   - A project that never held a spec is only installed. Its first setup happens in the conversation.
@@ -655,7 +660,7 @@ gusta-first: [1, 2, 5]
 - room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
-- kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → success ⇒ commit on the folder's branch and the land branch, input box | failure ⇒ reason, card stays
+- kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
@@ -675,6 +680,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r50 261226 HYPER-46✎ The update committed on the local land branch whatever the remote one held → it takes the remote land branch first and commits nothing where that already has the same lock and files.
 - r49 261226 HYPER-36✎ The plan showed the coordinator's steps alone → also each delegated task with its phase and count under the current step. A turn waiting for background work said that it answers → says that it waits, with the time waited. One turn's answers in one message → separate answers with their times.
 - r48 261226 HYPER-10✎ HYPER-13✎ One state and one sign-in button per account → an account with two sign-ins shows a line for the lobby and a line for rooms. A lobby-only tool chosen in a room was refused as unusable there → the room names the missing sign-in for rooms.
 - r47 261226 HYPER-46✎ The update committed on the folder's branch alone → on the land branch too. A workspace with work that has not landed refused the message → takes GUSTA's files from the land branch in a commit of their own.
