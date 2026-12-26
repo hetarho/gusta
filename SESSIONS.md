@@ -532,6 +532,7 @@ gusta-kind: sessions
 | T461 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 2026-12-26T05:40Z |
 
 ## log
+- 261226 gusta-create-task T463 T464: room unread without a notice (follow-up of T461)
 - 261226 T461 done
 - 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
 - 261226 sketch model-control-at-input: HYPER r45 (HYPER-23 HYPER-38 HYPER-39 HYPER-50), T459 T460
@@ -551,4 +552,3 @@ gusta-kind: sessions
 - 261226 sketch delegated-default-model: ARCH r39 HYPER r43 -> T452 T453 T454
 - 261226 sketch delegated-default-model start
 - 261226 release 0.26.0: main 6fdc6ae5 pushed, CI passed, @haeram/gusta@0.26.0 on npm
-- 261225 T451 done
