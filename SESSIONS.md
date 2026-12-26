@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ce6ad357 | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:40Z | T461 | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 8b0f7f86cd92b31a34352f66 |
+| ce6ad357 | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:40Z | - | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 8b0f7f86cd92b31a34352f66 |
 | inmodel | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:36Z | T459 | gusta-session-start-inmodel-458cad6b | 42ea259843b7 | 8a3461b5b00cbd2799822f5a |
 
 ## inbox
@@ -524,7 +524,13 @@ gusta-kind: sessions
 - 261226 suggest ARCH-5: move task check `bash /tmp/t458-check.sh` to the final gate (ARCH batch): it averaged 61s over 2 runs
 - 261226 decided T459: 입력 상자로 옮기는 데 필요한 파일이 touches에 없었다 → Chat.tsx(슬롯 전달)·theme.css(실제 스타일)·theme.spec.ts를 touches에 더함 (대안: React context로 Chat.tsx를 피하고 CSS는 tailwind.css에 둠). 이유: impl notes가 prop 주입을 요구하고 스타일 정본은 theme.css다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T461 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 2026-12-26T05:40Z |
+
 ## log
+- 261226 T461 done
 - 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
 - 261226 sketch model-control-at-input: HYPER r45 (HYPER-23 HYPER-38 HYPER-39 HYPER-50), T459 T460
 - 261226 gusta-update-ssot HYPER r45: lobby notices only for what the owner has to know, mark all read
@@ -544,4 +550,3 @@ gusta-kind: sessions
 - 261226 sketch delegated-default-model start
 - 261226 release 0.26.0: main 6fdc6ae5 pushed, CI passed, @haeram/gusta@0.26.0 on npm
 - 261225 T451 done
-- 261225 T450 done
