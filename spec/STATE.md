@@ -46,7 +46,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
-| T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
+| T462 | The notice panel marks all notices read with one button | HYPER | - | doing@261226.ce6ad357 |
 | T463 | The room list carries the last result of each room | HYPER | - | todo |
 | T464 | A room turns unread from its results | HYPER | T463 | todo |
 

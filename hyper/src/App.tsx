@@ -406,6 +406,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       {(!external || external.lobby) && tabLine(view)}
                       {/* Outside the chat: dev disables the chat, and the notices only lead elsewhere. */}
                       <Lobby lang={lang} notices={state.notices} unread={state.unreadNotices} read={store.readNotice}
+                        readAll={store.readAllNotices}
                         open={openView} upgrade={external ? undefined : {
                         upgrade, version, dev: state.dev, closed: state.upgradeClosed, refusal: state.upgradeRefusal,
                         starting: state.upgradeStarting, online: state.connection === 'online',

@@ -55,7 +55,7 @@ import {
 } from './conversation-read';
 import { conversationRoom, emptyRecord, placeTabs, recordOf, shownKey, tabToShow, withList, type Place } from './places';
 import { UNNAMED_BUILD, type ClientBuild, type Handover } from './client-build';
-import { NOTICE_READ_KEY, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
+import { NOTICE_READ_KEY, markAllNoticesRead, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
 export type View = {
   stream: string; id?: string; title?: string; report?: string;
@@ -3373,6 +3373,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     readNotice(notice: Notice) {
       if (!noticeMarks) return;
       noticeMarks = markNoticeRead(noticeMarks, notice, state.notices);
+      keep(NOTICE_READ_KEY, JSON.stringify(noticeMarks));
+      set({ unreadNotices: state.notices.filter((item) => !noticeIsRead(noticeMarks!, item)) });
+    },
+    readAllNotices() {
+      if (!noticeMarks) return;
+      noticeMarks = markAllNoticesRead(noticeMarks, state.notices);
       keep(NOTICE_READ_KEY, JSON.stringify(noticeMarks));
       set({ unreadNotices: state.notices.filter((item) => !noticeIsRead(noticeMarks!, item)) });
     },
