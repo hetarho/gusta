@@ -23,6 +23,7 @@ gusta-registered: true
 | account-reach | ready@261226 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
 | past-choices-gallery | open@261225 |
+| cleanup-on-land | open@261226 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
