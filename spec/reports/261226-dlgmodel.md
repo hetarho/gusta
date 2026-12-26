@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-dlgmodel
-> mode:autopilot | host:srv2304254 | from:2026-12-26T03:34:08.761Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T03:34:08.761Z | to:2026-12-26T05:07:36.804Z | push:-
 
 ## done
 - task T452: completed · claude[default]/opus@medium (c295a8c35a32)
@@ -412,6 +412,10 @@ gusta-kind: report
 - review T453 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T454 (unit 4): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T458
 - review T458 (unit 5): approved by codex/gpt-6.1-terra@ultra
+- time: 1h33m — implementation 1h21m/5 (model 56m, task checks 25m), gate 0m, CI 0m, host 13m; slowest T454 29m; input 7.7M tokens, cache read 95%
+- task checks: 9 runs, 25m; avg over 60s: `bash /tmp/t458-check.sh` avg 61s ×2 — suggested for the batch gate (inbox)
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-dlgmodel-c67cb602 at 81261fc70341dd98b71256f416e89e99eadd7070
