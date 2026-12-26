@@ -315,6 +315,11 @@ test('vibe inbox rewrite: 저장된 줄의 본문만 한 번의 쓰기로 바꾸
   const none = await rewrite([`${decided.id} again`, `${parked.id} wait — until@here: \`true\``, `${other.id} tidy the fixtures`])
   assert.deepEqual([none.ok, none.replaced, none.skipped.map((entry) => entry.reason), none.coordination.changed], [true, [], ['missing', 'format', 'duplicate'], false])
   assert.equal(await commits(root), count)
+  // 절 뒤에 설명이 붙은 본문은 완성된 줄의 host·명령을 바꾸므로 그 항목만 건너뛰고, 나머지는 바뀐다.
+  const held = result.replaced[1].newId
+  const mixed = await rewrite([`${held} 설명 — until@other: \`true\` (예시)`, `${other.id} 다른 제안`])
+  assert.deepEqual([mixed.replaced.map((entry) => entry.line), mixed.skipped], [['- 261013 suggest -: 다른 제안'], [{ id: held, reason: 'format' }]])
+  assert.ok((await sessions(root)).inbox.includes(second))
   // 같은 id 두 번, id 없는 줄, 빈 파일, --file 없음은 호출을 거절하고 아무것도 쓰지 않는다.
   const after = await commits(root)
   await assert.rejects(rewrite([`${parked.id} one`, `${parked.id} two`]), (error) => /같은 id가 두 번/.test(error.message) && error.details[0] === parked.id)

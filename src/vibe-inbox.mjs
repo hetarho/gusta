@@ -97,11 +97,15 @@ async function backend(options, command, injected) {
 const UNTIL_TAIL = / — until@\S+: `.+`$/
 function rewritten(line, text) {
   const [entry] = inboxEntries([line])
-  const clause = waitOf(entry) ? entry.text.slice(waitOf(entry).what.length) : ''
+  const saved = waitOf(entry)
   const words = text.replace(UNTIL_TAIL, '').trim()
-  const next = rewriteLine(line, `${words}${clause}`)
+  const next = rewriteLine(line, `${words}${saved ? entry.text.slice(saved.what.length) : ''}`)
   // A clause the saved line never had would turn the line into a wait.
-  if (!next || !words || (!clause && waitOf({ text }))) return { reason: 'format' }
+  if (!next || !words || (!saved && waitOf({ text }))) return { reason: 'format' }
+  // The finished line is read the way the loop host reads it: text that holds a clause
+  // before its end would run another command on another host.
+  const wait = waitOf(inboxEntries([next])[0])
+  if (wait?.host !== saved?.host || wait?.command !== saved?.command) return { reason: 'format' }
   return next === line.trim() ? { reason: 'unchanged' } : { next }
 }
 async function rewrite(options, target) {
