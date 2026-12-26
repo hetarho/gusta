@@ -578,6 +578,7 @@ gusta-kind: sessions
 - 261226 decided T535: T535: 알림을 누르면 외부 접속 구역을 어떻게 여나? → 서비스 워커가 방 없는 알림에 open: external을 싣고, 열린 클라이언트에는 메시지로, 없으면 /?open=external로 알린다. 클라이언트는 설정 화면을 열고 외부 접속 구역까지 그 화면만 스크롤한다. 이 연결은 touches 밖 hyper/src/App.tsx에 더했다 (대안: touches 안의 포트만 만들고 연결은 T537에 넘기기). 이유: touches 안에서는 화면을 열 수 없고, T537은 이 진입이 이미 있다고 적었다. 푸시 서비스가 외부 서비스보다 먼저 만들어지므로 외부 서비스가 요청 시점에 services.push를 부른다
 - 261226 decided T524: T524: hyper-tools-update를 on/off 글자로 저장하면서 스위치로 보이게 하려면? → 레지스트리는 on|off만 받고, src/hyper-settings.mjs가 on|off 키도 스위치로 내보내며 웹의 true/false를 on/off로 바꿔 저장한다(touches에 src/hyper-settings.mjs 추가, 웹 클라이언트는 그대로). 대안: 다른 켬·끔 키처럼 true|false로 저장. 이유: HYPER-51과 완료기준이 값을 on·off로 정했고, 스위치 판정은 true|false 키만 알았다
 - 261226 decided T536: T536: Reconnect를 어떻게 연결하나? → touches 안에서 enterExternal()을 코드 없이 부르면 재연결 요청으로 하고(App.tsx 미변경), 세션이 끝나면 세션 상태를 한 번 읽어 Reconnect 제공 여부를 정한다. 요청이 403이면 버튼을 거두고 그 밖의 실패는 남긴다 (대안: 별도 store 함수와 App.tsx 배선). 이유: App.tsx·transport.ts가 touches 밖이다
+- 261226 decided T525: T525: 도구 업데이트 hold 동안 무엇을 어떻게 기다리게 할까? 선택: (1) 메시지는 이동(HYPER-20) 때와 같은 경로로 대기 목록에 남고 hold가 풀리면 스스로 전달. (2) 제안 승인과 /명령은 엔진이 거절하므로 방·로비가 화면 표시 없이 잡아 두었다가 풀리면 다시 넣는다 (alt: 엔진처럼 다시 보내라고 안내). (3) 로그인 시작 요청은 hold가 풀릴 때까지 응답을 미룬다 (alt: 새 대기 상태를 계약에 추가). 이유: 보낸 것을 잃지 않고 touches 밖의 계약·클라이언트를 바꾸지 않는다. 서버 전체 조회는 owner.working(), hold는 owner.hold(tools)이며 이동 hold와 따로 풀린다
 
 ## unlanded
 | id | tag | branch | commit | at |
