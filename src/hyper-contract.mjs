@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url'
  * @property {string} state one of CONTRACT.kitChanges. `idle`, without another field: none ran since the server's start
  * @property {'install' | 'update'} action
  * @property {string | null} from the version before, null for an install
- * @property {string} to the server's version
+ * @property {string} to the server's version, or the newer one that the project turned out to have and kept
  * @property {string} at when it started or ended
  * @property {string} [commit] `done`: the commit with GUSTA's own files
  * @property {string} [publish] `done`: one of CONTRACT.kitPublishing. `off`: the project's push setting publishes nothing from

@@ -131,22 +131,36 @@ async function entriesOf(git, commit) {
 
 // Before a commit is written on the local land branch, the branch takes what the remote one already carries (HYPER-46).
 // It moves only forward and never by a merge, and the folder that has it checked out follows. A remote that cannot be
-// read or has no such branch, a local branch with commits of its own and a changed file in the way of the move all leave
-// the branch and that folder as they were: the update then commits as without a remote. It never throws.
+// read or has no such branch and a local branch with commits of its own leave the branch and that folder as they were:
+// the update then commits as without a remote, and the answer is null. So do changes in that folder in the way of the
+// move, but no commit belongs on the branch then: the answer is {files, detail} with the files of the move that have
+// them, also files of the project that are not GUSTA's, and the line of Git. It never throws.
 async function followRemote(root, session) {
   const { remote } = session, { land } = session.branches
-  if (!remote || !land) return
+  if (!remote || !land) return null
   const git = gitAt(root), ref = `refs/heads/${land}`, tracking = `refs/remotes/${remote}/${land}`
+  let tip, theirs, holder
   try {
-    const tip = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+    tip = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
     await fetchTracking(args => runRemote(session, args), remote, ref, tracking)
-    const theirs = await git(['rev-parse', '--verify', '--quiet', `${tracking}^{commit}`])
-    if (theirs === tip) return
+    theirs = await git(['rev-parse', '--verify', '--quiet', `${tracking}^{commit}`])
+    if (theirs === tip) return null
     await git(['merge-base', '--is-ancestor', tip, theirs])
-    const holder = session.workspace.git.worktrees.find(({ branch, prunable }) => branch === land && !prunable)
-    if (holder) await gitAt(holder.path)(['merge', '--quiet', '--ff-only', '--no-overwrite-ignore', theirs])
-    else await git(['update-ref', ref, theirs, tip])
-  } catch {}
+    holder = session.workspace.git.worktrees.find(({ branch, prunable }) => branch === land && !prunable)
+    if (!holder) await git(['update-ref', ref, theirs, tip])
+  } catch { return null }
+  if (!holder) return null
+  const there = gitAt(holder.path)
+  try { await there(['merge', '--quiet', '--ff-only', '--no-overwrite-ignore', theirs]) } catch (error) {
+    // Among the files that the move writes: a change, and a file that no commit has, also one that the project ignores.
+    const files = await (async () => {
+      const moved = (await git(['diff', '--name-only', '-z', '--no-renames', tip, theirs])).split('\0').filter(Boolean)
+      const status = await there(['--literal-pathspecs', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored', '--no-renames', '--', ...moved])
+      return status.split('\0').filter(Boolean).map(row => row.slice(3)).filter(name => moved.includes(name))
+    })().catch(() => [])
+    return { files, detail: oneLine(error) }
+  }
+  return null
 }
 
 // Gives the land branch GUSTA's files as the folder's commit has them, in a commit of their own and without a checkout
@@ -158,7 +172,9 @@ async function reachLand(root, { session, commit, names, message, version }) {
   const refused = (landReason, landFiles = []) => ({ land: 'refused', landReason, landFiles, landBranch: land })
   let scratch
   try {
-    await followRemote(root, session)
+    const held = await followRemote(root, session)
+    // A commit on the branch as it is would stand apart from the remote one.
+    if (held) return { ...held.files.length ? refused('uncommitted', held.files) : { land: 'refused' }, landDetail: held.detail }
     const tip = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => null)
     if (!tip) return refused('no-branch')
     const theirs = await entriesOf(git, tip), ours = await entriesOf(git, commit)
@@ -318,16 +334,26 @@ export async function takeFiles(folder, land) {
 // one. `layout` is for a project without GUSTA. A project that has it keeps the agents its lock names. It answers
 // {commit, publish, land, ...} with `land` null or as reachLand says, or {refused, files?, detail?}. On the land branch
 // the folder first moves on to what the remote one carries: when that has the same lock and files, nothing is committed
-// and `commit` is that tip. After a refusal, and after an error it throws, the folder is as before, but for that move.
-// `broken` alone says that it is not.
+// and `commit` is that tip. A folder whose GUSTA is newer than `version`, as after such a move, keeps it: nothing is
+// installed or committed, and `installed` names its version. After a refusal, and after an error it throws, the folder
+// is as before, but for that move. A change in the way of the move is refused as `uncommitted` with nothing moved.
+// `broken` alone says that the folder is not as before.
 export async function changeKit(root, { version, layout }) {
   // The package on disk can be another version after an update of the server that waits for its restart.
   if ((await getPackageInfo()).version !== version) return { refused: 'version' }
   const git = gitAt(root), session = await vibeSession({ targetRoot: root }, { unborn: true }), { branch, remote } = session
   if (!branch || await gitOperation(root)) return { refused: 'branch' }
   // Before the plan, which is made on the files the move leaves.
-  if (branch === session.branches.land) await followRemote(root, session)
-  const { files } = await readLock(root), first = !Object.keys(files).length
+  const held = branch === session.branches.land ? await followRemote(root, session) : null
+  if (held) return held.files.length ? { refused: 'uncommitted', files: held.files } : { refused: 'failed', detail: held.detail }
+  const head = await git(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null), ref = `refs/heads/${branch}`
+  const publishes = Boolean(remote) && session.target === branch
+  const { files, packageVersion } = await readLock(root), first = !Object.keys(files).length
+  // The server's version would take the project back (HYPER-46: a newer one is not held).
+  if (!first && SEMVER.test(packageVersion ?? '') && compareVersions(packageVersion, version) > 0) {
+    const alone = publishes && await remoteTip(session, ref).then(tip => tip === head, () => false)
+    return { commit: head, publish: alone ? 'published' : publishes ? 'apart' : 'off', land: null, installed: packageVersion }
+  }
   const options = { targetRoot: root, agents: first && layout ? [layout] : undefined }
 
   // A conflict names its file before the first colon.
@@ -342,8 +368,6 @@ export async function changeKit(root, { version, layout }) {
   if (uncommitted.length) return { refused: 'uncommitted', files: uncommitted }
   if (plan.conflicts) return { refused: 'changed', files: plan.conflicts }
 
-  const head = await git(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null), ref = `refs/heads/${branch}`
-  const publishes = Boolean(remote) && session.target === branch
   // Another commit on one side alone is not this action's to publish or to take in.
   const alone = publishes && head !== null && await remoteTip(session, ref) === head
 
@@ -412,8 +436,9 @@ function refusalText(t, { refused, files = [], detail }) {
   return {
     'not-held': () => t('The GUSTA of this project needs no install and no update.', '이 프로젝트의 GUSTA는 설치하거나 업데이트할 필요가 없습니다.'),
     working: () => t('A turn or a run works in this room. Try again when it has ended.', '이 방에서 작업이 진행 중입니다. 끝난 뒤 다시 누르세요.'),
-    uncommitted: () => t(`Nothing was changed. These GUSTA files have changes that are not committed: ${named}. Commit or undo them first.`,
-      `아무것도 바꾸지 않았습니다. 커밋하지 않은 변경이 있는 GUSTA 파일: ${named}. 먼저 커밋하거나 되돌리세요.`),
+    // Files of GUSTA, or files of the project in the way of the move on to the remote land branch.
+    uncommitted: () => t(`Nothing was changed. These files have changes that are not committed: ${named}. Commit or undo them first.`,
+      `아무것도 바꾸지 않았습니다. 커밋하지 않은 변경이 있는 파일: ${named}. 먼저 커밋하거나 되돌리세요.`),
     changed: () => t(`Nothing was changed. These files are not as GUSTA installed them: ${named}. Move your changes elsewhere first.`,
       `아무것도 바꾸지 않았습니다. GUSTA가 설치한 내용과 다른 파일: ${named}. 먼저 바꾼 내용을 다른 곳으로 옮기세요.`),
     branch: () => t('Nothing was changed. The project folder is on no branch, or a merge or rebase is not finished there.',
@@ -457,6 +482,8 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
     })().catch(error => ({ refused: 'unknown', detail: oneLine(error) }))
     if (!result.refused) {
       const { commit, publish, land } = result
+      // The project had a newer GUSTA after all, and kept it.
+      if (result.installed) change.to = result.installed
       const landDetail = result.landReason ? landText(translator(await readUiLanguage()), result, server) : result.landDetail
       return tell(id, { state: 'done', ...change, commit, publish, land, ...landDetail && { landDetail } })
     }
