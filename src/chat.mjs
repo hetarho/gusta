@@ -109,12 +109,11 @@ function withoutLetters(text, [written, seen]) {
 }
 // The answers of a turn: [{ messages, text, at }], the messages its session read together, what it wrote next and when
 // (ARCH-13). An answer that followed the end of background work has no message. None for a turn of one message and one
-// answer. Without any text the parts still tell the messages apart. A turn whose answers all followed a message is saved
-// as before, without the times.
+// answer. Without any text the parts still tell the messages apart. A turn of one answer is saved as before, without its time.
 // `parts`: how many messages each has, its checked text, its time, and its `start` if a result began it.
 function turnParts(messages, parts) {
   if (parts.length < 2 && messages.length < 2) return undefined
-  const timed = parts.some(({ start }) => start)
+  const timed = parts.filter(({ text }) => text).length > 1
   let from = 0
   return parts.map(({ messages: count, text, at }) => ({ messages: messages.slice(from, from += count), ...(text ? { text, ...(timed && at ? { at } : {}) } : {}) }))
 }

@@ -134,8 +134,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       const said = messages.map(message => ({ who: 'user', text: message })), lines = toldMessages(told)
       // Only the last answer has the turn's choices (ARCH-13).
       if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text: index < last ? listed(text) : text, ...(at ? { at } : {}) }] : [])]
-      // The lines stand above the text, so it is a message of its own.
-      if (lines.length && text) return [...said, ...lines, { who: 'assistant', text, ended }]
+      // The lines stand above the text, so it is a message of its own. So is the text of a part that no message brought.
+      if (text && (lines.length || !said.length)) return [...said, ...lines, { who: 'assistant', text, ended }]
+      if (!said.length) return lines
       return [...said.slice(0, -1), { ...said.at(-1), ended, ...(text ? { [WRITTEN]: text } : {}) }, ...lines]
     })]
   }

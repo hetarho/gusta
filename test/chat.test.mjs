@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
-import { createChat } from '../src/chat.mjs'
+import { createChat, keptTurn } from '../src/chat.mjs'
+import { agentGuard } from '../src/secret-guard.mjs'
 import { terminalSession } from '../src/orchestrator.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { renderIntake } from '../src/toolkit-doc.mjs'
@@ -197,8 +198,13 @@ test('each answer of a turn is saved by itself with its time, also one that no m
   assert.deepEqual(chat.history.parts, [{ messages: ['one'], text: 'Started.', at: '2026-01-01T10:00:00.000Z' }, { messages: [], text: 'Done.', at: '2026-01-01T10:05:00.000Z' }])
   assert.deepEqual(chat.history.starts, ['2026-01-01T10:00:00.000Z'])
   assert.equal(chat.history.answer, 'Started.\n\nDone.')
-  // One answer to one message, and answers that all followed a message: saved as before.
+  // One answer to one message: saved as before.
   Object.assign(coordinator, { answers: [{ messages: 1, text: 'Started.\n\nDone.', at: '2026-01-01T10:00:00.000Z' }] })
   await chat.turn('two')
   assert.ok(!('parts' in chat.history))
+  // T488: answers that each followed a message have their times too, and one answer to several messages has none.
+  const [first, second] = ['2026-01-01T11:00:00.000Z', '2026-01-01T11:05:00.000Z'], guard = await agentGuard([root], {})
+  assert.deepEqual(keptTurn(['one', 'two'], [{ messages: 1, text: 'First.', at: first }, { messages: 1, text: 'Second.', at: second }], guard).parts,
+    [{ messages: ['one'], text: 'First.', at: first }, { messages: ['two'], text: 'Second.', at: second }])
+  assert.deepEqual(keptTurn(['one', 'two'], [{ messages: 2, text: 'Both.', at: first }], guard).parts, [{ messages: ['one', 'two'], text: 'Both.' }])
 })

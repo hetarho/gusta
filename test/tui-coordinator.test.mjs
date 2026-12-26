@@ -26,6 +26,9 @@ async function conversation(t, options = {}, extra = {}) {
 // ARCH-23
 const marking = /^When you ask the user a yes\/no question or one that takes one answer out of 2 to 6, .*language is `choices`.*\n/m
 
+// The parts without the time each answer was written: tests of the texts leave it to those of the times.
+const untimed = parts => parts.map(({ at, ...part }) => part)
+
 test('a coordinator under the hyper orchestrator learns the preview command once, on its first turn', async t => {
   const line = /^This conversation runs under the hyper orchestrator\..*`gusta hyper preview start --branch <branch> --command '<serve command using \$PORT>'`.*address it prints\.\n/m
   const [first, second] = await conversation(t, {}, { GUSTA_HYPER: '1' })
@@ -652,7 +655,7 @@ test('an ended turn keeps its parts, the last one with the text it was writing',
   await turn.send(writes('Then ha'))
   controller.abort()
   await assert.rejects(answer, { name: 'AbortError' })
-  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'First.' }, { messages: ['two'], text: 'Looking.' }, { messages: ['three'], text: 'Then ha' }])
+  assert.deepEqual(untimed(chat.parts), [{ messages: ['one'], text: 'First.' }, { messages: ['two'], text: 'Looking.' }, { messages: ['three'], text: 'Then ha' }])
   assert.equal(chat.written, joinedParts(chat.parts, 'text'))
   // A failed result keeps what was written, where it was written. The last message can be without text.
   const failed = await start('one')
@@ -676,7 +679,7 @@ test('an ended turn keeps its parts, the last one with the text it was writing',
   later.turn.end(1)
   await assert.rejects(later.answer)
   assert.deepEqual(told, ['Looking.', 'Second.'])
-  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'Looking.' }, { messages: ['two'], text: 'Second.' }, { messages: ['three'] }])
+  assert.deepEqual(untimed(chat.parts), [{ messages: ['one'], text: 'Looking.' }, { messages: ['two'], text: 'Second.' }, { messages: ['three'] }])
   assert.equal(chat.written, 'Looking.\n\nSecond.')
   // Nothing written: the messages are still told apart.
   const silent = await start('one')
@@ -704,7 +707,7 @@ test('a part that holds a secret is neither told nor kept', async t => {
   turn.end(1)
   await assert.rejects(answer)
   assert.deepEqual(before, ['First.', undefined])
-  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'First.' }, { messages: ['two'] }, { messages: ['three'], text: 'Then ha' }])
+  assert.deepEqual(untimed(chat.parts), [{ messages: ['one'], text: 'First.' }, { messages: ['two'] }, { messages: ['three'], text: 'Then ha' }])
 })
 
 test('a secret that is still being written is neither told with a read nor kept, also between terminal codes', async t => {
@@ -723,7 +726,7 @@ test('a secret that is still being written is neither told with a read nor kept,
     turn.end(1)
     await assert.rejects(answer)
     assert.deepEqual(before, ['The key is'])
-    assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'The key is' }, { messages: ['two'], text: 'Then' }])
+    assert.deepEqual(untimed(chat.parts), [{ messages: ['one'], text: 'The key is' }, { messages: ['two'], text: 'Then' }])
     assert.equal(chat.written, 'The key is\n\nThen')
   }
   // Every frame of a coloured secret that arrives letter by letter, then what follows an ordinary coloured text.
@@ -740,7 +743,7 @@ test('a secret that is still being written is neither told with a read nor kept,
   await turn.result('Done.')
   turn.end(0)
   await answer
-  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'It begins with gemini-test' }, { messages: ['two'], text: 'Done.' }])
+  assert.deepEqual(untimed(chat.parts), [{ messages: ['one'], text: 'It begins with gemini-test' }, { messages: ['two'], text: 'Done.' }])
 })
 
 // The progress of a played turn as the two kinds of client are sent it: the text after the last read, and all of it.
@@ -841,7 +844,7 @@ test('a finished turn fails on a whole secret that a read split, and on nothing 
     assert.deepEqual([chat.written, chat.parts], [undefined, [{ messages: ['one'] }, { messages: ['two'] }]])
   }
   assert.equal(await run([result('It begins with ' + secret.slice(0, 12))], 'Done.'), `It begins with ${secret.slice(0, 12)}\n\nDone.`)
-  assert.deepEqual(chat.parts, [{ messages: ['one'], text: 'It begins with ' + secret.slice(0, 12) }, { messages: ['two'], text: 'Done.' }])
+  assert.deepEqual(untimed(chat.parts), [{ messages: ['one'], text: 'It begins with ' + secret.slice(0, 12) }, { messages: ['two'], text: 'Done.' }])
 })
 
 test('a private key block goes on after a read until its end line', async t => {
@@ -914,7 +917,7 @@ test('a finished answer that replaces the beginning of a secret does not hide it
   assert.equal(frames.at(-1)[0], 'More')
   clean.turn.end(1)
   await assert.rejects(clean.answer)
-  assert.deepEqual([clean.told, chat.written, chat.parts], [['Done.'], 'Done.\n\nMore', [{ messages: ['one'], text: 'Done.' }, { messages: ['two'], text: 'More' }]])
+  assert.deepEqual([clean.told, chat.written, untimed(chat.parts)], [['Done.'], 'Done.\n\nMore', [{ messages: ['one'], text: 'Done.' }, { messages: ['two'], text: 'More' }]])
 })
 
 test('the end of a secret stays out of the progress of agy and Codex, which have only the end of the text', async t => {

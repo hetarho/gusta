@@ -67,6 +67,9 @@ const stopped = async group => {
   }
 }
 
+// The parts without the time each answer was written: tests of the texts leave it to those of the times.
+const untimed = parts => parts.map(({ at, ...part }) => part)
+
 test('the framed editor protocol handles split lines, Unicode, terminal control codes and hostile text as data', () => {
   const messages = []
   const decode = chatDecoder(message => messages.push(message))
@@ -1954,11 +1957,13 @@ test('each answer of a turn is sent and saved with the messages it followed (ARC
     ['text', 'About two.'], ['passed', 'last'], ['read', 'About two.' + list]])
   const answer = frames.at(-1)
   assert.deepEqual([answer.type, answer.text, answer.choices], ['answer', `About one.\n\nAbout two.${block}\n\nAbout last.`, ['yes', 'no']])
-  assert.deepEqual(answer.parts, [{ messages: ['one'], text: 'About one.' }, { messages: ['two'], text: 'About two.' + list }, { messages: ['last'], text: 'About last.' }])
+  // Each answer has the time it was written, also when a message brought it (T488).
+  assert.ok(answer.parts.every(({ at }) => Number.isFinite(Date.parse(at))) && answer.parts[0].at <= answer.parts[2].at)
+  assert.deepEqual(untimed(answer.parts), [{ messages: ['one'], text: 'About one.' }, { messages: ['two'], text: 'About two.' + list }, { messages: ['last'], text: 'About last.' }])
 
   const stopped = await run(session, ['one', 'two', 'three'], true)
   const parts = [{ messages: ['one'], text: 'About one.' }, { messages: ['two'], text: 'About two.' + list }, { messages: ['three'], text: 'About three.' }]
-  assert.deepEqual([stopped.at(-1).error, stopped.at(-1).parts], [true, parts])
+  assert.deepEqual([stopped.at(-1).error, untimed(stopped.at(-1).parts)], [true, parts])
   assert.match(stopped.at(-1).written, /^About one\.[^]*About three\.$/)
   // One message: no parts, and the frames of before.
   const alone = await run(session, ['last'])
@@ -1968,14 +1973,15 @@ test('each answer of a turn is sent and saved with the messages it followed (ARC
   assert.deepEqual([first.request, first.answer], ['one\n\ntwo\n\nlast', `About one.\n\nAbout two.${block}\n\nAbout last.${block}`])
   assert.deepEqual(first.parts.map(part => part.messages), [['one'], ['two'], ['last']])
   assert.equal(first.parts.map(part => part.text).join('\n\n'), first.answer)
-  assert.deepEqual([second.request, second.ended, second.written, second.parts], ['one\n\ntwo\n\nthree', 'stopped', stopped.at(-1).written, parts])
+  assert.deepEqual([second.request, second.ended, second.written, untimed(second.parts)], ['one\n\ntwo\n\nthree', 'stopped', stopped.at(-1).written, parts])
+  assert.ok(first.parts.every(({ at }) => Number.isFinite(Date.parse(at))))
   assert.ok(!('parts' in third))
   session.dispose()
   await open(conversation, { accepts: ['passed'], whole: true, env })
   const said = events.findLast(event => event.type === 'history').messages
   assert.deepEqual(said.slice(0, 6).map(({ who, text }) => [who, text]), [['user', 'one'], ['claude', 'About one.'], ['user', 'two'], ['claude', 'About two.' + list],
     ['user', 'last'], ['claude', 'About last.' + list]])
-  assert.deepEqual(said.slice(6, 11), [{ who: 'user', text: 'one' }, { who: 'assistant', text: 'About one.' }, { who: 'user', text: 'two' },
+  assert.deepEqual(said.slice(6, 11).map(({ at, ...message }) => message), [{ who: 'user', text: 'one' }, { who: 'assistant', text: 'About one.' }, { who: 'user', text: 'two' },
     { who: 'assistant', text: 'About two.' + list }, { who: 'user', text: 'three', ended: 'stopped', written: 'About three.' }])
 
   // A client that is not whole gets what it got before, and the record has the parts.
@@ -2044,6 +2050,20 @@ test('an answer before the end of background work and the one after it are sent,
   const said = events.findLast(event => event.type === 'history').messages
   assert.deepEqual(said, [{ who: 'user', text: 'one' }, { who: 'claude', text: 'Started.\n\n1. wait\n2. stop', at: turn.parts[0].at },
     { who: 'claude', text: 'It is done.', at: turn.parts[1].at, choices: ['yes', 'no'] }])
+})
+
+// T488
+test('a turn cut after its background work is listed with the earlier answer and what it was writing (ARCH-13)', async t => {
+  const setup = await project(t)
+  const { targetRoot: root, events } = setup
+  const { env } = await fakeCoordinator(root, 'claude')
+  const store = await openConversation(root, 'new')
+  const at = '2026-01-01T10:00:00.000Z'
+  await store.appendEnded({ request: 'one', at, ended: 'cut', written: 'Started.\n\nIt is', parts: [{ messages: ['one'], text: 'Started.', at }, { messages: [], text: 'It is' }], starts: [at] })
+  const session = await editorChat({ ...setup, env, provider: 'claude', conversation: store.id, whole: true })
+  t.after(() => session.dispose())
+  assert.deepEqual(events.findLast(event => event.type === 'history').messages,
+    [{ who: 'user', text: 'one' }, { who: 'assistant', text: 'Started.', at }, { who: 'assistant', text: 'It is', ended: 'cut' }])
 })
 
 test('the text of a working turn is sent without a secret, also after a read and while the secret is being written', async t => {
