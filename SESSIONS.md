@@ -535,6 +535,7 @@ gusta-kind: sessions
 - 261226 decided T467: land 브랜치에 있는 GUSTA 파일을 폴더 커밋으로 그냥 덮을까? → 소유자가 고친 파일, 서버보다 새 GUSTA, 폴더에 없는 도구의 GUSTA가 있으면 land는 그대로 두고 이유를 알린다 (alt: 그대로 덮어쓴다). 이유: HYPER-46의 소유자가 쓴 것은 지우지 않는다
 - 261226 decided T467: land 커밋의 push가 거절되면? → 로컬 land 커밋은 남기고 land=committed에 landDetail로 이유를 싣는다. 다음 반영 때 함께 올라간다 (alt: 폴더 쪽처럼 로컬 커밋도 되돌리기). 이유: 다른 대화는 로컬 land 브랜치에서 GUSTA를 받는다. T469 카드는 committed일 때 landDetail을 보여 주지 않는다
 - 261226 decided T468 HYPER-46: T468: 이전에 가져온 GUSTA 커밋을 작업 공간의 변경으로 볼까? → 보지 않는다: 갈라진 뒤 land 브랜치가 가졌던 내용과 같으면 다시 가져온다 (alt: merge-base와 다르면 모두 거절). 이유: 그대로 두면 다음 업데이트부터 거절된다
+- 261226 suggest HYPER-29: T468 중 확인: test/hyper-notices.test.mjs의 로그인 거절 알림 테스트가 이 기기에서 시작 커밋 소스로도 실패한다(로비 알림이 없음). 원인 확인 태스크 추천
 
 ## unlanded
 | id | tag | branch | commit | at |
