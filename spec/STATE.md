@@ -29,8 +29,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 43 | 43 | - | 0 |
-| HYPER | 50 | 50 | - | 0 |
+| ARCH | 44 | 44 | - | 0 |
+| HYPER | 51 | 51 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,6 +47,17 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T504 | Fix review findings of T492 | ARCH | - | todo |
+| T493 | One reading of whether work has landed | ARCH | - | todo |
+| T494 | A hand-over to a working room opens a new conversation | HYPER ARCH | - | todo |
+| T495 | Every way a preview closes removes its worktree, and a land-branch preview ends | HYPER ARCH | T408 T493 | todo |
+| T496 | The server removes a conversation's workspace once its work has landed | HYPER ARCH | T493 | todo |
+| T497 | The room lists workspaces that hold work not landed, and the owner removes one | HYPER ARCH | T496 | todo |
+| T498 | One removal covers every kind of worktree GUSTA creates | HYPER ARCH | T493 | todo |
+| T499 | The hyper server runs the removal for every project at its start and every hour | HYPER ARCH | T496 T498 T500 | todo |
+| T500 | Run records are removed 14 days after their work landed, and Git's maintenance runs | ARCH | T498 | todo |
+| T501 | A probe of a tool is killed when it ignores its time limit | ARCH | - | todo |
+| T502 | An upgrade keeps the running version and the one before it | HYPER ARCH | - | todo |
+| T503 | Tests leave no process and no folder behind | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -63,3 +74,5 @@ gusta-registered: true
 - gusta-implement-task T504
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
+- gusta-implement-task T493
+- gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
