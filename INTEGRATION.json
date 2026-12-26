@@ -1090,8 +1090,8 @@
       "host": "srv2304254",
       "pid": 916376
     },
-    "phase": "checking",
-    "signal": "2026-12-26T11:06:16.567Z",
+    "phase": "failed",
+    "signal": "2026-12-26T11:11:51.277Z",
     "cohort": [
       {
         "id": "69c52022aa1d396b9bce2f67",
@@ -1106,14 +1106,99 @@
       }
     ],
     "candidate": "3e180d0eb7f1aa66954cb42471e4600c8a8763f6",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 332214,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "2f8820dd72b43b4b8054e1dfb09fad9a3d6037c0",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "3e180d0eb7f1aa66954cb42471e4600c8a8763f6",
+        "tree": "4aa02928c22fd4a105d2ce230e4bf15e8ff47555",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log",
+        "tail": [
+          "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+          "    generatedMessage: true,",
+          "    code: 'ERR_ASSERTION',",
+          "    actual: [ { tool: 'claude', label: 'default', loggedIn: true, identifier: null, sides: null, usage: null, usageReason: 'no-report-yet' }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, sides: null, usage: 41.6, usageAt: '2026-12-26T11:06:52.091Z' } ],",
+          "    expected: [ { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null, usageReason: 'no-report-yet' }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6, usageAt: '2026-12-26T11:06:52.091Z' } ],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "3e180d0eb7f1aa66954cb42471e4600c8a8763f6",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 332214,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "2f8820dd72b43b4b8054e1dfb09fad9a3d6037c0",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "3e180d0eb7f1aa66954cb42471e4600c8a8763f6",
+            "tree": "4aa02928c22fd4a105d2ce230e4bf15e8ff47555",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log",
+            "tail": [
+              "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+              "    generatedMessage: true,",
+              "    code: 'ERR_ASSERTION',",
+              "    actual: [ { tool: 'claude', label: 'default', loggedIn: true, identifier: null, sides: null, usage: null, usageReason: 'no-report-yet' }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, sides: null, usage: 41.6, usageAt: '2026-12-26T11:06:52.091Z' } ],",
+              "    expected: [ { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null, usageReason: 'no-report-yet' }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6, usageAt: '2026-12-26T11:06:52.091Z' } ],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-26T11:11:51.277Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-ceff61a2-aa90-406e-8f9d-3709c6b75597",
     "branch": "integration/ceff61a2-aa90-406e-8f9d-3709c6b75597",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
