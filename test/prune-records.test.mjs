@@ -85,6 +85,27 @@ test('a file written after the landing keeps the folder 14 more days, and work r
   assert.deepEqual([result.removed, left(root, ['loops/touched', 'loops/resumed'])], [2, []])
 })
 
+test('work resumed and landed again within the 14 days is kept 14 days from its second landing', async (t) => {
+  const root = await runtime(t)
+  await loop(root, 'again', OLD, { sessionWorkspace: { branch: 'r' } })
+  let state = 'landed'
+  const run = (at) => pruneRecords({ runtime: root, now: () => at, branchState: async () => state })
+  const mark = path.join(root, 'loops/again', LANDED_MARK)
+  await run(NOW)
+  state = 'ahead'
+  let result = await run(NOW + DAY)
+  assert.deepEqual([result.removed, result.keptUnlanded, existsSync(mark)], [0, 0, false])
+  state = 'landed'
+  await run(NOW + 13 * DAY)
+  assert.equal(existsSync(mark), true)
+  result = await run(NOW + 15 * DAY)
+  assert.deepEqual([result.removed, existsSync(path.join(root, 'loops/again'))], [0, true])
+  result = await run(NOW + 13 * DAY + RECORD_KEEP_MS - DAY)
+  assert.equal(result.removed, 0)
+  result = await run(NOW + 13 * DAY + RECORD_KEEP_MS + DAY)
+  assert.deepEqual([result.removed, existsSync(path.join(root, 'loops/again'))], [1, false])
+})
+
 test('a branch Git cannot judge keeps its loop folder', async (t) => {
   const root = await runtime(t)
   await loop(root, 'unknown', OLD, { sessionWorkspace: { branch: 's' } })

@@ -50,8 +50,15 @@ export async function pruneRecords({ runtime, now = Date.now, live = async () =>
     const branch = manifest.sessionWorkspace?.branch ?? manifest.sessionBranch?.branch ?? null
     const mark = path.join(folder, LANDED_MARK)
     const marked = branch ? await lstat(mark).then(() => true, () => false) : false
-    // A folder dated by its landing waits out its days without another question.
-    if (!old(size) && (!branch || marked)) continue
+    if (!old(size)) {
+      if (!branch) continue
+      if (marked) {
+        // A folder dated by its landing waits out its days. Work resumed within them ends that date here,
+        // so a landing inside the same days dates the folder again instead of leaving the first mark.
+        if (!['landed', 'missing'].includes(await branchState(branch))) await rm(mark, { force: true })
+        continue
+      }
+    }
     if (await live(entry.name, manifest)) continue
     if (branch) {
       if (!['landed', 'missing'].includes(await branchState(branch))) {
