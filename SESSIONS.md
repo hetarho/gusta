@@ -562,6 +562,7 @@ gusta-kind: sessions
 - 261226 parked T408: T408: review findings remain after 2 fix rounds (P1 T508 · src/vibe-ab.mjs:1270, src/vibe-ab-remote.mjs:103–106, P2 T508 · src/choice-catalog.mjs:205–210, src/vibe-ab.mjs:1221, P2 T508 · src/vibe-ab.mjs:954–95); decide how to proceed
 - 261226 decided T495: T495 미리보기 닫힘 판단 세 가지 → (1) 소유자가 직접 닫은 미리보기는 방에 알리지 않는다(스스로 닫힌 것만 한 줄, alt: 직접 닫은 것도 알림). (2) land 브랜치가 로컬과 원격에 따로 있으면 그중 하나라도 landed라고 읽히면 landed로 본다(이전 규칙 유지, alt: 로컬만). (3) 열 때 비어 있던 브랜치에 커밋이 생기면 그때부터 보통 브랜치처럼 반영되면 닫는다(alt: 계속 24시간 규칙만). 이전 버전이 남긴 항목은 ahead가 false였으면 열 때 비어 있던 것으로 읽는다.
 - 261226 suggest HYPER-6: T495: test/hyper-preview-cli.test.mjs는 process.env를 그대로 넘겨, 프로젝트 세션 안에서 돌리면 가짜가 아닌 실제 orchestrator의 프로젝트 채널로 요청한다(이 세션에서 한 번 실제 서버에 feat/cart·broken 시작 실패가 전달됐다). 테스트 env에서 GUSTA_HYPER_* 채널 변수를 지우는 작은 태스크를 추천. 또 이전 버전이 닫으면서 남긴, 기록은 있고 등록 항목은 없는 미리보기 worktree는 시작 때 정리 대상이 아니다(기록 없는 것만 지운다) → 필요하면 별도 태스크
+- 261226 decided T496: T496: 반영된 작업 공간을 지운 뒤 같은 대화의 새 브랜치 이름을 어떻게 정할까 → 프로젝트 Git 설정(gusta-chat.<8자>.round)에 지운 횟수를 남기고 다음 작업 공간은 gusta-chat-<8자>-2, -3 순으로 만든다. 폴더 경로는 그대로 쓴다 (alt: 같은 이름 재사용 / 시각을 붙인 이름). 이유: 원격에 이전 브랜치가 남아 있을 수 있고, 지운 뒤에는 Git에 흔적이 없어 횟수를 따로 적어야 한다. 메시지 때의 정리는 방마다 10분에 한 번만, 그 메시지를 기다리게 하지 않고 돈다 (alt: 메시지마다 실행). 이유: 작업 공간마다 Git을 여러 번 부른다. 반환값에 freed(지운 용량)와 why(남긴 이유)를 더했다 — T497·T499가 쓴다
 
 ## unlanded
 | id | tag | branch | commit | at |
