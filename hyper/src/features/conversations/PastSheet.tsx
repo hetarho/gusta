@@ -3,18 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { pastConversations, pastNeedsOwner, type State } from '../../app/store';
-import { t, type Language } from '../../i18n/strings';
+import { t } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
-import { dayLabel, timeLabel } from '../notices/day';
+import { dayTimeLabel } from '../notices/day';
 import { stateTexts, tabState, titleOf } from './Tabs';
 
 /** How close to the end of the list the next page is asked for. */
 const NEAR_END = 96;
-
-function timeOf(lang: Language, at: string) {
-  const day = dayLabel(lang, at, new Date());
-  return day && `${day} ${timeLabel(lang, at)}`;
-}
 
 type Past = {
   state: State; stream: string;
@@ -72,7 +67,7 @@ export function usePastSheet({ state, stream, load, show }: Past) {
                     }}>
                     <span className="past-title block truncate font-semibold">{titleOf(lang, record)}</span>
                     <span className="flex flex-wrap items-center gap-x-2 type-secondary text-muted">
-                      <span className="past-time">{timeOf(lang, record.at)}</span>
+                      <span className="past-time">{dayTimeLabel(lang, record.at)}</span>
                       {mark && (
                         <span className="past-state flex items-center gap-1">
                           <span className="tab-mark" data-state={mark} aria-hidden="true">{mark === 'question' && '?'}</span>

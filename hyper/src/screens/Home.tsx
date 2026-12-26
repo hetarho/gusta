@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { heldKit } from '../api/kit';
 import { lobbyStream, roomStream, type Room } from '../api/transport';
 import { orderRooms, ownerView, type ExternalMode, type OwnerScreen, type View } from '../app/store';
+import { dayTimeLabel } from '../features/notices/day';
 import { lengthLabel, fill, roomStatusLabel, t, type Language } from '../i18n/strings';
 
 // What replaces the header's screens in an external session: what this page is, its end and the way out.
@@ -66,13 +67,19 @@ export function Home({ lang, rooms, screens, unread, latestNotice, navigate, ext
         </li>
         {orderRooms(rooms, unread).map((room) => {
           const held = heldKit(room);
+          // A server that does not tell the time gets no words about it.
+          const chat = room.lastChat === null ? t(lang, 'pastEmpty') : room.lastChat && dayTimeLabel(lang, room.lastChat);
           return (
             <li key={room.id}>
               <button className="room-row" onClick={() => navigate({ stream: roomStream(room.id), id: room.id, title: room.name })}>
                 <span className="room-mark" aria-hidden="true">{Array.from(room.name)[0]?.toUpperCase()}</span>
                 <span className="room-text">
                   <strong>{room.name}</strong>
-                  <small>{roomStatusLabel(lang, room)}</small>
+                  {/* The status gives way first: the time is shown whole (HYPER-10). */}
+                  <span className="flex gap-2">
+                    <small className="min-w-0">{roomStatusLabel(lang, room)}</small>
+                    {chat && <span className="room-time ml-auto shrink-0 whitespace-nowrap type-secondary text-muted">{chat}</span>}
+                  </span>
                 </span>
                 {held && <span className="kit-mark">{t(lang, held.state === 'missing' ? 'kitInstall' : 'kitUpdate')}</span>}
                 {unread[room.id] && <span className="unread-dot" role="img" aria-label={t(lang, 'unread')} />}

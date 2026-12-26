@@ -379,7 +379,9 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
     if (state === 'working' || state === 'locked') return 1;
     return unread[id] ? 2 : 3;
   };
-  return [...rooms].sort((a, b) => rank(a) - rank(b));
+  // Times are ISO strings of one form. A room without one stands last.
+  const at = ({ lastChat }: Room) => lastChat ?? '';
+  return [...rooms].sort((a, b) => rank(a) - rank(b) || at(b).localeCompare(at(a)));
 }
 
 export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>,
@@ -1689,11 +1691,22 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  // Home moves a room up without reading the list. An empty conversation has no title, and the time it was opened.
+  function raiseLastChat(stream: string, { title, at }: ConversationRecord) {
+    const chatted = state.rooms.find(({ id }) => roomStream(id) === stream);
+    if (!chatted || chatted.lastChat === undefined || !title || at <= (chatted.lastChat ?? '')) return;
+    set({ rooms: state.rooms.map((room) => room === chatted ? { ...room, lastChat: at } : room) });
+    // A list that is being read can be older than this message.
+    if (roomRefresh?.generation === generation) roomRefresh.pending = true;
+  }
+
   // The journal replays earlier states, so the server's list has the last word on its tabs.
   function onConversation(stream: string, data: unknown) {
-    const place = state.places[stream];
     const record = readConversationRecord(data);
-    if (!place || !record || (data as { removed?: unknown }).removed) return;
+    if (!record || (data as { removed?: unknown }).removed) return;
+    raiseLastChat(stream, record);
+    const place = state.places[stream];
+    if (!place) return;
     const tab = place.order.includes(record.id) || place.opening.includes(record.id);
     if (!tab) keepRecord(stream, record);
     const past = state.past[stream];

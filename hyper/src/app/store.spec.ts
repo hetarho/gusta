@@ -20,6 +20,95 @@ it('prioritizes questions, active work and unread results in order', () => {
   expect(rooms[0].id).toBe('idle');
 });
 
+it('puts the room with the latest last chat first within each group', () => {
+  const room = (id: string, state: Room['state'], lastChat?: string | null): Room =>
+    ({ id, name: id, state, status: '', lastChat });
+  const early = '2026-01-01T00:00:00.000Z', late = '2026-01-02T00:00:00.000Z';
+  const rooms = [
+    room('none', 'idle', null), room('old', 'idle', early), room('absent', 'idle'), room('new', 'idle', late),
+    room('old-too', 'idle', early), room('unread', 'idle', early), room('unread-new', 'idle', late),
+    room('working', 'working'), room('locked', 'locked', early), room('question', 'question', early),
+    room('question-new', 'question', late),
+  ];
+  expect(orderRooms(rooms, { unread: true, 'unread-new': true }).map(({ id }) => id)).toEqual([
+    'question-new', 'question', 'locked', 'working', 'unread-new', 'unread', 'new', 'old', 'old-too', 'none', 'absent',
+  ]);
+});
+
+const chatAt = (hour: number) => `2026-01-01T0${hour}:00:00.000Z`;
+
+async function chattedRooms(rooms: Room[]) {
+  let emit!: Parameters<Transport['events']>[2];
+  let roomReads = 0;
+  let answer = async () => rooms;
+  const store = createStore({
+    get: async <T,>(path: string) => {
+      if (path === '/api/session') return { paired: true } as T;
+      if (path !== '/api/rooms') return [] as T;
+      roomReads += 1;
+      return await answer() as T;
+    },
+    post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+  });
+  await store.start();
+  await settled();
+  let id = 0;
+  return {
+    store,
+    reads: () => roomReads,
+    answerWith: (next: () => Promise<Room[]>) => { answer = next; },
+    order: () => orderRooms(store.getState().rooms, {}).map((room) => [room.id, room.lastChat]),
+    event: (kind: 'conversations' | 'rooms', room: string, data: unknown) =>
+      emit({ id: ++id, stream: `room:${room}`, kind, data } as HyperEvent),
+    chat: (room: string, title: string, at: string) => emit({
+      id: ++id, stream: `room:${room}`, kind: 'conversations',
+      data: { id: conversationId(1), title, state: 'idle', status: '', open: true, at },
+    }),
+  };
+}
+
+const twoRooms = (): Room[] => [
+  { id: 'first', name: 'First', state: 'idle', status: '', lastChat: chatAt(3) },
+  { id: 'second', name: 'Second', state: 'idle', status: '', lastChat: null },
+];
+
+it('moves a room up at a newer message of a conversation it has not opened, without reading the room list', async () => {
+  const { chat, order, reads } = await chattedRooms(twoRooms());
+  const before = reads();
+  chat('second', 'Hello', chatAt(2));
+  expect(order()).toEqual([['first', chatAt(3)], ['second', chatAt(2)]]);
+  chat('second', 'Hello', chatAt(4));
+  expect(order()).toEqual([['second', chatAt(4)], ['first', chatAt(3)]]);
+  // An empty conversation has the time it was opened, and an older message is not the last one.
+  chat('first', '', chatAt(5));
+  chat('second', 'Hello', chatAt(1));
+  expect(order()).toEqual([['second', chatAt(4)], ['first', chatAt(3)]]);
+  expect(reads()).toBe(before);
+});
+
+it('shows no time from an event where the server sends none in its list', async () => {
+  const { chat, order } = await chattedRooms([{ id: 'first', name: 'First', state: 'idle', status: '' }]);
+  chat('first', 'Hello', chatAt(2));
+  expect(order()).toEqual([['first', undefined]]);
+});
+
+it('reads the room list again when a newer message arrives while it is being read', async () => {
+  const { chat, event, order, reads, answerWith } = await chattedRooms(twoRooms());
+  let release!: (rooms: Room[]) => void;
+  answerWith(() => new Promise((resolve) => { release = resolve; }));
+  event('rooms', 'second', null);
+  await settled();
+  const before = reads();
+  chat('second', 'Hello', chatAt(4));
+  answerWith(async () => twoRooms().map((room) => room.id === 'second' ? { ...room, lastChat: chatAt(4) } : room));
+  release(twoRooms());
+  await settled();
+  expect(reads()).toBe(before + 1);
+  expect(order()).toEqual([['second', chatAt(4)], ['first', chatAt(3)]]);
+});
+
 it('keeps a draft and sends nothing while disconnected, then allows an explicit send', async () => {
   let connection!: Parameters<Transport['events']>[3];
   const post = vi.fn(async () => ({}));
