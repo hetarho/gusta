@@ -49,9 +49,12 @@ export function UpgradeNotice({ lang, upgrade, version, dev, online, starting, c
   const step = state === 'moving' ? heldLine ?? t(lang, awaiting ? 'upgradeAwaitingAnswer' : 'upgradeMoving')
     : t(lang, steps[upgrade?.step as keyof typeof steps] ?? 'upgradeInstall');
   const address = safeLink(waiting?.address);
+  // What runs or waits for an answer stays.
+  const closable = !busy && !waiting && (ended || offered || refusal !== null);
+  const updates = offered && !dev;
 
   return (
-    <section className="chat-card shrink-0" aria-label="GUSTA">
+    <section className={`chat-card relative shrink-0${closable ? ' pr-12' : ''}`} aria-label="GUSTA">
       {offered && <p><strong>{fill(t(lang, 'upgradeAvailable'), { version: offered })}</strong></p>}
       <div role="status">
         {busy && (
@@ -85,19 +88,22 @@ export function UpgradeNotice({ lang, upgrade, version, dev, online, starting, c
           {refusal && <p className="approval-preview">{refusal}</p>}
         </div>
       )}
-      <div className="chat-actions">
-        {offered && !dev && (
-          <PendingButton lang={lang} pending={starting} type="button" className="primary" disabled={!online || starting} onClick={start}>
-            {t(lang, 'upgradeNow')}
-          </PendingButton>
-        )}
-        {address && <a href={address} target="_blank" rel="noopener noreferrer">{t(lang, 'upgradeDevLink')}</a>}
-        {/* What runs or waits for an answer stays. */}
-        {!busy && !waiting && (ended || offered || refusal !== null) && (
-          <button type="button" className="min-w-(--size-target) justify-center" aria-label={t(lang, 'upgradeClose')}
-            onClick={() => close(ended ? to : newer ?? closed)}>×</button>
-        )}
-      </div>
+      {(updates || address) && (
+        <div className="chat-actions">
+          {updates && (
+            <PendingButton lang={lang} pending={starting} type="button" className="primary" disabled={!online || starting} onClick={start}>
+              {t(lang, 'upgradeNow')}
+            </PendingButton>
+          )}
+          {address && <a href={address} target="_blank" rel="noopener noreferrer">{t(lang, 'upgradeDevLink')}</a>}
+        </div>
+      )}
+      {/* The close mark sits in the card's corner, beside the words it closes, and takes no row of its own. */}
+      {closable && (
+        <button type="button" className="absolute top-1 right-1 mt-0 grid size-(--size-target) place-items-center rounded-full text-muted hover:bg-raised"
+          style={{ fontSize: 'var(--size-icon)', lineHeight: 1 }} aria-label={t(lang, 'upgradeClose')}
+          onClick={() => close(ended ? to : newer ?? closed)}>×</button>
+      )}
     </section>
   );
 }
