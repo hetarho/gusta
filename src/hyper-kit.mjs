@@ -225,9 +225,10 @@ async function lockAt(git, commit) {
 // The trailer that marks a commit of takeFiles. It names the commit of the land branch that the files came from.
 const TAKEN_FROM = 'GUSTA-Land'
 
-// The paths that the takes on this branch wrote, each with what the newest one took there. A commit with the same content
-// but without the mark is the workspace's own. So is a path of a marked commit that reads otherwise than the land branch
-// had it: the commit was amended. A take from before the last merge of the land branch (`base`) counts no more.
+// GUSTA's files as the takes on this branch left them: each path with what the newest take had there from the land branch.
+// A commit with the same content but without the mark is the workspace's own. So is what an amended take has otherwise,
+// also a file that it no longer changes. That is why the paths come from the locks and not from what the commit changed.
+// A take from before the last merge of the land branch (`base`) counts no more.
 async function takenSince(git, base, land) {
   const marked = await git(['log', '--date-order', '--no-merges', `--format=%H %(trailers:key=${TAKEN_FROM},valueonly,separator=%x20)`, `${base}..HEAD`])
   const takes = marked.split('\n').map(line => line.split(' ')).filter(([, from]) => from), took = new Map()
@@ -235,9 +236,11 @@ async function takenSince(git, base, land) {
   const landed = new Set((await git(['rev-list', `${base}..${land}`])).split('\n'))
   for (const [commit, from] of takes) {
     if (!landed.has(from)) continue
-    const source = await entriesOf(git, from)
-    const wrote = await git(['--literal-pathspecs', 'diff-tree', '-r', '-z', '--name-only', '--no-commit-id', '--no-renames', commit, '--', ...OWN_TOPS])
-    for (const name of wrote.split('\0').filter(Boolean)) if (!took.has(name)) took.set(name, idOf(source.get(name)))
+    const source = await entriesOf(git, from), before = await entriesOf(git, `${commit}^`)
+    const names = [LOCK_FILE]
+    if (source.has(LOCK_FILE)) names.push(...Object.keys((await lockAt(git, from)).files))
+    if (before.has(LOCK_FILE)) names.push(...Object.keys((await lockAt(git, `${commit}^`)).files))
+    for (const name of names) if (!took.has(name)) took.set(name, idOf(source.get(name)))
   }
   return took
 }
@@ -259,7 +262,7 @@ export async function takeFiles(folder, land) {
     const head = await entriesOf(git, 'HEAD'), base = await git(['merge-base', land, 'HEAD'])
     const took = await takenSince(git, base, land)
     const differing = (await git(['--literal-pathspecs', 'diff', '--name-only', '-z', '--no-renames', base, 'HEAD', ...tops])).split('\0').filter(Boolean)
-    // What a take wrote is no change of the workspace, and undoing it is one.
+    // What a take left is no change of the workspace, and anything else at its paths is one.
     const committed = [...new Set([...differing, ...took.keys()])].filter(name => took.get(name) !== idOf(head.get(name)))
     // Ignored files too: a checkout would write over them. Only where GUSTA's files can be, since the rest of a tool's
     // folder can hold much that is ignored. A top that is no folder stands in the way itself.

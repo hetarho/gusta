@@ -558,6 +558,11 @@ test('a commit of the workspace is its own change, also when the land branch onc
   await write(SKILL, 'new\n', folder)
   await git(folder, 'commit', '-qa', '--amend', '--no-edit')
   await refusedAsItIs('in the amended commit of the take')
+  await git(folder, 'reset', '-q', '--hard', taken)
+  await write(SKILL, 'old\n', folder)
+  await git(folder, 'commit', '-qa', '--amend', '--no-edit')
+  assert.equal(await git(folder, 'diff', '--name-only', start, 'HEAD', '--', SKILL), '')
+  await refusedAsItIs('in the amended commit of the take that leaves the file as it was before')
 
   // Undone, the next take goes on. After a merge of the land branch an earlier take says nothing any more.
   await git(folder, 'reset', '-q', '--hard', taken)
@@ -570,6 +575,43 @@ test('a commit of the workspace is its own change, also when the land branch onc
   await update('last\n')
   assert.ok((await take()).commit)
   assert.equal(await readFile(path.join(folder, SKILL), 'utf8'), 'last\n')
+})
+
+test('an amended take that keeps a removed file or leaves out a new one is a change of the workspace', async t => {
+  const { root, write, folder, conversation } = await behind(t, ownWork)
+  const start = await git(folder, 'rev-parse', 'HEAD'), take = () => workspacesModule.takeKit(root, conversation)
+  assert.ok((await take()).commit)
+  const taken = await git(folder, 'rev-parse', 'HEAD')
+  await putKit(write, root, SERVER_VERSION, { [SKILL]: 'newer\n', [RUN_SKILL]: 'run again\n', [OLD_SKILL]: 'back\n' })
+  await commitAll(root, 'update again')
+  for (const [name, amend] of [
+    [OLD_SKILL, () => git(folder, 'checkout', '-q', start, '--', OLD_SKILL)],
+    [RUN_SKILL, () => git(folder, 'rm', '-q', RUN_SKILL)],
+  ]) {
+    await amend()
+    await git(folder, 'commit', '-q', '--amend', '--no-edit')
+    const amended = await git(folder, 'rev-parse', 'HEAD')
+    assert.deepEqual(await take(), { refused: 'changed', files: [name] })
+    assert.equal(await git(folder, 'rev-parse', 'HEAD'), amended)
+    await git(folder, 'reset', '-q', '--hard', taken)
+  }
+  assert.ok((await take()).commit, 'the take as it was made is no change')
+})
+
+test('a workspace without GUSTA takes it, and the next update too', async t => {
+  const { root, write, send, another } = await setup(t)
+  await send()
+  await git(root, 'rm', '-rq', '--ignore-unmatch', '.claude', '.gusta-lock.json')
+  await write('bare.txt', 'x')
+  await commitAll(root, 'without GUSTA')
+  const conversation = await another(), { folder } = await workspacesModule.openWorkspace(root, conversation)
+  await ownWork(folder, { write })
+  for (const text of ['new\n', 'newer\n']) {
+    await putKit(write, root, SERVER_VERSION, { [SKILL]: text })
+    await commitAll(root, `update to ${text}`)
+    assert.ok((await workspacesModule.takeKit(root, conversation)).commit, text)
+    assert.equal(await readFile(path.join(folder, SKILL), 'utf8'), text)
+  }
 })
 
 test('a take that fails leaves the folder as it was and says why', async t => {
