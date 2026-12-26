@@ -30,20 +30,23 @@ export function startOf(role, difficulty = null) {
   return own && (STARTS.difficulty[difficulty] ?? own)
 }
 // A coordinator runs the first allowed tool at its own setting. Its fallbacks after the other tools' own
-// settings sit nearest this score, the middle of both scales. It is also the level of a route without one.
+// settings sit nearest this score, the middle of both scales. It is also the level a tool without one is raised from.
 export const DEFAULT_SCORE = capability(2, 'high')
 
 const scoreOf = ({ tool, model, effort }) => tool && model && effort ? capability(familyTier(tool, model).tier, effort) : null
 const costOf = ({ tool, model, effort }) => costOrder(familyTier(tool, model).tier, effort)
 const same = (a, b) => a.tool === b.tool && (a.model ?? null) === (b.model ?? null) && (a.effort ?? null) === (b.effort ?? null)
 // Whether an option may follow the avoided routes: on another tool at their level or above, or on one of
-// their tools above it. A tool at its own setting (no score) counts when it is another tool.
+// their tools above it. A tool at its own setting (no score) counts when it is another tool. An avoided route
+// without a score sets no level for another tool, and counts as the default one on its own tool.
 export function above(avoid) {
-  const level = Math.max(...avoid.map((route) => scoreOf(route) ?? DEFAULT_SCORE)), tools = new Set(avoid.map((route) => route.tool))
+  const level = Math.max(...avoid.map((route) => scoreOf(route) ?? -Infinity)), tools = new Set(avoid.map((route) => route.tool))
+  const unknown = new Set(avoid.filter((route) => scoreOf(route) === null).map((route) => route.tool))
   return (option) => {
     const score = scoreOf(option)
     if (avoid.some((route) => same(route, option))) return false
-    return score === null ? !tools.has(option.tool) : tools.has(option.tool) ? score > level : score >= level
+    if (!tools.has(option.tool)) return score === null || score >= level
+    return score !== null && score > (unknown.has(option.tool) ? Math.max(level, DEFAULT_SCORE) : level)
   }
 }
 // A block names a tool, optionally one model family or one exact model·effort. A model-less option

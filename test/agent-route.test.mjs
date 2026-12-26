@@ -377,6 +377,29 @@ test('자체 설정에서 빈손으로 끝난 세션 다음은 다른 도구, �
   }
 })
 
+test('혼합 설정: 자체 설정 세션이 빈손으로 끝나면 다른 도구가 그 설정대로 이어받고, 다른 도구가 없을 때만 반복한다', () => {
+  const claude = { tool: 'claude', model: null, effort: null }
+  const terra = (...efforts) => catalog(BOTH, { codex: { ...CODEX, models: [{ model: 'terra', efforts, context: null, priority: 0 }] } })
+  const route = (input) => routeAgent({ role: 'scout', policy: policy(BOTH), models: chosen('codex:difficulty'), avoid: [claude], ...input })
+  // Codex at its start (terra@medium), whatever else it lists and however low that is.
+  for (const efforts of [['medium'], ['medium', 'high']]) for (const models of ['codex:difficulty', 'codex:terra']) {
+    const got = route({ catalog: terra(...efforts), models: chosen(models) })
+    assert.deepEqual([label(got), got.source], ['codex/terra@medium', 'escalated'], `${models} ${efforts}`)
+  }
+  for (const role of DELEGATED) for (const recommended of [null, 'claude/opus@high']) for (const recovery of [false, true]) assert.equal(label(route({ role, recommended, recovery, catalog: terra('medium') })), 'codex/terra@medium')
+  // Without another tool: the same setting again.
+  for (const input of [{ policy: policy(['claude']) }, { blocked: [{ tool: 'codex' }] }]) {
+    const got = route({ catalog: terra('medium'), ...input })
+    assert.deepEqual([label(got), got.source], ['claude', 'own'])
+  }
+  // Once Codex came to nothing too, it is raised from its own level, else the first tool repeats.
+  const both = [claude, { tool: 'codex', model: 'terra', effort: 'medium' }]
+  assert.equal(label(route({ catalog: terra('medium', 'high'), avoid: both })), 'codex/terra@high')
+  assert.equal(label(route({ catalog: terra('medium'), avoid: both })), 'claude')
+  // The other way round: the tool at its own setting follows.
+  assert.equal(label(route({ catalog: terra('medium'), policy: policy(['codex', 'claude']), avoid: [both[1]] })), 'claude')
+})
+
 test('도구를 고정한 자체 설정 실행은 카탈로그를 읽지 않는다', async () => {
   const route = (explicit) => routeNamed({ policy: policy(BOTH), models: chosen('-'), explicit }, () => assert.fail('no catalog read'))
   assert.deepEqual([label(await route({ tool: 'claude' })), label(await route({ tool: 'claude', model: 'opus' }))], ['claude', 'claude/opus'])
