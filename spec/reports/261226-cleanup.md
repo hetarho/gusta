@@ -23,6 +23,7 @@ gusta-kind: report
 - task T512: completed · claude[default] (7bfe499eeab1)
 - task T497: completed · claude/opus@high → claude[default] (4a5033d08977)
 - task T513: completed · claude[default] (b62a95a3a02e)
+- task T514: completed · claude[default] (09de7b8d7d2c)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -451,6 +452,7 @@ gusta-kind: report
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 parked T408: T408: review findings remain after 2 fix rounds (P1 T508 · src/vibe-ab.mjs:1270, src/vibe-ab-remote.mjs:103–106, P2 T508 · src/choice-catalog.mjs:205–210, src/vibe-ab.mjs:1221, P2 T508 · src/vibe-ab.mjs:954–95); decide how to proceed
+- 261226 parked T497: T497: review findings remain after 2 fix rounds (P1 T514 · src/hyper-workspaces.mjs:170–172); decide how to proceed
 
 ## checks
 - review T494 (unit 1): changes_requested by codex, 3 findings → T505
@@ -471,6 +473,7 @@ gusta-kind: report
 - review T512 (unit 16): approved by codex
 - review T497 (unit 17): changes_requested by codex, 4 findings → T513
 - review T513 (unit 18): changes_requested by codex, 2 findings → T514
+- review T514 (unit 19): changes_requested by codex, 1 findings → parked
 
 ## next
 - continue remaining work
