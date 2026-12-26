@@ -1046,10 +1046,11 @@
       "branch": "gusta-session-start-rvtiers-9c947c47",
       "head": "b5842702f1c316767df1632e8005a6154ee1ae5d",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T09:20:16.146Z",
+      "status": "paused",
+      "at": "2026-12-26T09:20:17.988Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
