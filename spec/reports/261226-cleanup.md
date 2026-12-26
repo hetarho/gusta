@@ -16,6 +16,7 @@ gusta-kind: report
 - task T508: completed · claude[default] (4c58c4aa58d1)
 - task T493: completed · claude/opus@high → claude[default] (c02ef5acf33d)
 - task T509: completed · claude[default] (879f182f0fa7)
+- task T495: completed · claude/opus@high → claude[default] (bc89457284b2)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -396,6 +397,7 @@ gusta-kind: report
 - 261226 decided T494: T494 touches에 test/hyper-e2e.test.mjs를 더했다. 선택: 같은 태스크에서 기대값을 고침(잠긴 방 넘김은 이제 새 대화로 가고, 커밋 없는 프로젝트라 HYPER-41 이유로 거절). 대안: 후속 태스크. 이유: 이전 거절 문장을 단언해 이 변경으로 반드시 깨진다.
 - 261226 decided T408: T408: 선택 기록이 프리뷰를 마지막으로 연 시각보다 오래됐으면 닫을까? → 닫지 않는다. 선택 뒤 같은 이름으로 다시 연 비교는 새로 볼 것이 있다고 보고, 옛 기록으로 새 변형을 지우지 않는다 (alt: 기록이 있으면 항상 닫고 지운다). 고르지 않은 변형은 로컬 worktree와 브랜치만 지우고 원격 사본은 vibe ab keep이나 stop --remove가 지운다. 미커밋 변경이 있는 변형이 있으면 그 비교는 아무것도 지우지 않는다
 - 261226 decided T507: T507: 미선택 변형의 원격 브랜치는 이 기기가 가진 tip과 원격 tip이 같을 때만 lease로 삭제하고, 삭제한 변형의 tip은 기기 기록에 남겨 선택 기록의 source를 유지한다. 대안: 기록을 다시 게시해 source를 새로 계산(저장된 선택이 무효가 됨)
+- 261226 decided T495: T495 미리보기 닫힘 판단 세 가지 → (1) 소유자가 직접 닫은 미리보기는 방에 알리지 않는다(스스로 닫힌 것만 한 줄, alt: 직접 닫은 것도 알림). (2) land 브랜치가 로컬과 원격에 따로 있으면 그중 하나라도 landed라고 읽히면 landed로 본다(이전 규칙 유지, alt: 로컬만). (3) 열 때 비어 있던 브랜치에 커밋이 생기면 그때부터 보통 브랜치처럼 반영되면 닫는다(alt: 계속 24시간 규칙만). 이전 버전이 남긴 항목은 ahead가 false였으면 열 때 비어 있던 것으로 읽는다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -454,6 +456,7 @@ gusta-kind: report
 - review T508 (unit 9): changes_requested by codex, 3 findings → parked
 - review T493 (unit 10): changes_requested by codex, 1 findings → T509
 - review T509 (unit 11): approved by codex
+- review T495 (unit 12): changes_requested by codex, 3 findings → T510
 
 ## next
 - continue remaining work
