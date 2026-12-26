@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION inbox-owner-language
-> st:open@261226 | stage:0 | The owner reads every waiting question in the language they chose
+> st:ready@261226 | stage:3 | The owner reads every waiting question in the language they chose
 
 ## vision
 The owner said on 261226: the Progress screen has piled up and they cannot tell what to do. Their request, in their words: save questions only in the language the user chose, or else build a translation feature.
@@ -10,12 +10,14 @@ Measured on 261226 in this project (cfg.lang ko): the inbox holds 562 lines, all
 No rule names the language of an inbox line today: FORMAT gives cfg.lang to interviews, confirmations and reports, and the unit prompt (`skills/gusta-start/references/unit.md`) asks for one inbox line without naming a language.
 
 ## explored
-- [?] Write every new inbox line in cfg.lang: a rule in FORMAT and in the texts every delegated session reads ← no model call, and it stops new lines in another language; it does not change the 133 lines already saved
-- [?] Translate on the screen: the Progress screen shows a line in the owner's language and keeps the original ← it covers the lines already saved and a later change of language; it needs a model call, and the server reads Progress without a model today (HYPER-42)
-- [?] Translate the saved lines once with a command ← it covers the 133 lines; it rewrites lines on the coordination branch and changes their ids
+- [o] Write every new inbox line in cfg.lang, and translate the saved lines once on the owner's request ← the owner chose it on 261226 over the rule alone and over translation on the screen; it removes the cause and the lines already saved without a model call at every read
+- [x] The rule for new lines alone ← not chosen; the 133 saved lines in English would stay
+- [x] Translate on the screen ← not chosen; it adds a model call to the read of Progress, which has none today (HYPER-42)
+- [?] The Progress screen separates what needs the owner's answer from what is only a record
 
 ## shape
-- -
+- Stages 2 and 3 were skipped: the chosen direction has no screen to compare.
+- The translation is a session's work, and the CLI only replaces the text of the lines in one write.
 
 ## views
 - -
@@ -24,8 +26,8 @@ No rule names the language of an inbox line today: FORMAT gives cfg.lang to inte
 - -
 
 ## domains
-- [?] FORMAT language rule (cfg.lang) and the inbox line, the unit prompt, HYPER-42 (Progress reads without a model).
+- [o] ARCH: the language of an inbox line and the translation of saved lines →ARCH-35
+- [?] HYPER: HYPER-42 and HYPER-45, if the screen separates answers from records
 
 ## open
-- Which direction: the rule for new lines only, the rule plus one translation of the saved lines, or translation on the screen?
 - "Cannot tell what to do" is a second problem beside the language: 388 of the 562 lines are decided lines that already went ahead with the recommendation, and only 42 parked lines hold work. Does the owner want the screen to separate what needs an answer from what is only a record?

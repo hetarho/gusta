@@ -25,14 +25,14 @@ gusta-registered: true
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
 | agent-tool-updates | ready@261226 |
-| inbox-owner-language | open@261226 |
+| inbox-owner-language | ready@261226 |
 | external-reconnect | open@261226 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 44 | 44 | - | 0 |
+| ARCH | 45 | 45 | - | 0 |
 | HYPER | 52 | 52 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -55,6 +55,9 @@ gusta-registered: true
 | T528 | A failed or returned tool update posts a notice | HYPER | T527 | todo |
 | T529 | The lobby's Settings shows the agent tools and updates them at a press | HYPER | T527 T528 | todo |
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
+| T531 | A session writes the text of an inbox line in cfg.lang | ARCH | - | todo |
+| T532 | `vibe inbox rewrite` replaces the text of saved inbox lines | ARCH | - | todo |
+| T533 | A request to translate the inbox is carried out by a session through `vibe inbox rewrite` | ARCH | T532 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -71,4 +74,6 @@ gusta-registered: true
 - gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
 - gusta-sketch agent-tool-updates (four recommendations in HYPER-51 wait for the owner)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
+- gusta-implement-task T531 (inbox language: T531 T532 first, then T533; after landing the owner asks for the translation of the saved lines)
+- gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
