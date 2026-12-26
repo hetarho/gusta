@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-lockfix
-> mode:autopilot | host:srv2304254 | from:2026-12-26T15:11:26.660Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T15:11:26.660Z | to:2026-12-26T15:23:58.482Z | push:-
 
 ## done
 - planning T491 T492: completed · claude[default] (61c551754cf9)
@@ -439,6 +439,10 @@ gusta-kind: report
 - review T491 (unit 2): approved by codex
 - review T492 (unit 3): changes_requested by codex, 2 findings → T504
 - review T504 (unit 4): approved by codex
+- time: 13m — planning 2m/1, implementation 8m/3 (model 7m, task checks 1m), gate 0m, CI 0m, host 2m; slowest T492 4m; input 2.6M tokens, cache read 90%
+- task checks: 5 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-lockfix-0fa0a286 at 8738c7a70efbd6797ae0c77db3df56e7a47ddb08
