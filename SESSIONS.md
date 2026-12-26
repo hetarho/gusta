@@ -560,19 +560,11 @@ gusta-kind: sessions
 | T473 | acctrch | gusta-session-start-acctrch-ba19be95 | bc9d4c0e8f93 | 2026-12-26T09:25Z |
 | T477 | acctrch | gusta-session-start-acctrch-ba19be95 | 3c317cfd7f42 | 2026-12-26T09:48Z |
 | T474 | acctrch | gusta-session-start-acctrch-ba19be95 | ab6562ecd0a1 | 2026-12-26T10:03Z |
-| T478 | waitview | gusta-session-start-waitview-e9798664 | 84b370a68576 | 2026-12-26T10:05Z |
 | T484 | acctrch | gusta-session-start-acctrch-ba19be95 | de53a5077aeb | 2026-12-26T10:10Z |
 | T486 | acctrch | gusta-session-start-acctrch-ba19be95 | 163708d1551e | 2026-12-26T10:13Z |
-| T485 | waitview | gusta-session-start-waitview-e9798664 | b562c6046909 | 2026-12-26T10:18Z |
 | T475 | acctrch | gusta-session-start-acctrch-ba19be95 | 0af9e22bee72 | 2026-12-26T10:18Z |
-| T479 | waitview | gusta-session-start-waitview-e9798664 | 1de23adf8032 | 2026-12-26T10:21Z |
-| T480 | waitview | gusta-session-start-waitview-e9798664 | 7b705e79cb73 | 2026-12-26T10:24Z |
 | T476 | acctrch | gusta-session-start-acctrch-ba19be95 | 4feb6ad53156 | 2026-12-26T10:26Z |
-| T481 | waitview | gusta-session-start-waitview-e9798664 | e1d623dac999 | 2026-12-26T10:26Z |
 | T487 | acctrch | gusta-session-start-acctrch-ba19be95 | 083ac6212d0c | 2026-12-26T10:28Z |
-| T482 | waitview | gusta-session-start-waitview-e9798664 | a772b42ac91e | 2026-12-26T10:32Z |
-| T483 | waitview | gusta-session-start-waitview-e9798664 | d853489dfaa3 | 2026-12-26T10:50Z |
-| T488 | waitview | gusta-session-start-waitview-e9798664 | 4083fc7171e3 | 2026-12-26T10:58Z |
 | T489 | acctrch | gusta-session-start-acctrch-ba19be95 | ecc249e3d1b2 | 2026-12-26T11:04Z |
 
 ## log
