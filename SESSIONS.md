@@ -569,6 +569,7 @@ gusta-kind: sessions
 - 261226 decided T499: T499 runs on codex instead of claude[default]: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261226 decided T499: 실행 기록 정리를 따로 호출할까? vibePrune이 이미 같은 사용자로 기록을 지우고 합산하므로 한 번만 호출한다(대안: 기록을 다시 순회). 구현 메모에 명시한 agent-adapter의 PID 기록 한 줄은 touches에서 누락되어 결과에 명시한다.
 - 261226 decided T518: T518: GUSTA가 마지막으로 push한 커밋을 어디에 남기고 무엇을 GUSTA의 push로 볼까 → clone 안의 ref(refs/gusta/pushed/<remote>/<branch>)에 GUSTA 코드가 push에 성공한 직후에만 기록하고, 작업 공간에서 직접 친 git push(소유자든 모델의 턴이든)는 기록이 없으므로 원격 브랜치를 남긴다 (alt: Git 설정 키에 기록 / reflog에 push한 주체를 함께 판별). 이유: reflog는 누가 push했는지 구분하지 못하고, ref는 모든 worktree가 함께 보며 한 번에 쓰인다. GUSTA 코드가 이 브랜치를 push하는 곳이 없으면 소유자의 제거는 항상 원격을 남기고 REMOTE_KEPT로 답한다. 바꾸려면 /gusta sketch.
+- 261226 decided T519: T519: 닫힌 비교의 마지막 정리(keep)에서 바뀐 원격 변형이 남을 때 원격 record 브랜치를 어떻게 할까 → 남긴 변형이 하나라도 있으면 record도 남겨 다른 기기가 이어받을 수 있게 하고, 남긴 브랜치를 결과에 알린다 (alt: record는 항상 지우고 변형 브랜치만 남김). 다른 기기의 resume은 로컬 브랜치가 원격 record의 tip과 같을 때만 닫힌 상태를 받아 로컬 worktree·브랜치를 지우고, 다르면 로컬 작업으로 남기며 자동 게시는 하지 않는다 (alt: 닫힌 상태만 기록하고 로컬 브랜치는 그대로 둠). 이유: ARCH-33은 바뀐 원격 브랜치와 정하지 않은 작업을 지우지 않는다. 바꾸려면 /gusta sketch.
 
 ## unlanded
 | id | tag | branch | commit | at |
