@@ -46,6 +46,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T519 | A closed comparison keeps changed remote variants to its end, asks again after a new publish, and is taken over by another device | ARCH HYPER | - | todo |
+| T520 | Fix review findings of T518 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,6 +60,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T520
 - gusta-implement-task T519
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
