@@ -505,6 +505,7 @@ gusta-kind: sessions
 - 261225 decided T450: Which side of the descriptor test to change? The test, not the keeper: in production the service manager starts the product, so a descriptor of the asking process cannot reach it. Alternative: close every descriptor above 2 in the start of the unit.
 - 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 - 261225 suggest T450: test/hyper-live-units.test.mjs: under heavy load (eight parallel copies of the hyper-live tests) the test of a left process that holds the output fails because printed() waits 5 s only; recommended: a longer wait in that helper
+- 261226 suggest -: 0.26.0 릴리스 뒤 후속(소유자 결정 261225~26): (1) test/hyper-live-units.test.mjs의 'the end of the serve command ends the unit' 테스트가 강한 부하에서 흔들린다 — 도우미가 5초만 기다림(T450 limits). (2) Live 탭에 새 디자인(smoked glass)이 아직 입혀지지 않았다 — T446 때 그 폴더가 checkout에 없었다. (3) 값·도메인 삭제 전 확인을 넣을지 미정(T422 decided fa01e69c).
 
 ## log
 - 261225 T451 done
