@@ -1008,6 +1008,23 @@ test('a project room opens a tool with a sign-in of its own only when the projec
   assert.equal(both.log[0][1].provider, 'agy')
 })
 
+test('automatic takes the first tool of the policy with an allowed account that is signed in', { skip: process.platform === 'win32' }, async t => {
+  async function opened(agents, states, options = {}) {
+    const room = setup(t, { orchestrator: 'off', accountSignIn: async tool => states[tool], ...options })
+    writeFileSync(path.join(room.root, 'spec/SETTINGS.md'), `# SETTINGS\n\n- agents: ${agents}\n`)
+    await room.rooms.receive(room.id, { type: 'models' })
+    return room.log[0][1].provider
+  }
+  const project = (...own) => projectUser(t, {}, own).options
+  assert.equal(await opened('claude,agy', { claude: false }, project('agy')), 'agy')
+  assert.equal(await opened('claude,agy', { claude: true }, project('agy')), 'claude')
+  assert.equal(await opened('claude,agy', { claude: null }, project('agy')), 'agy', 'a tool that does not say comes after one that is signed in')
+  assert.equal(await opened('claude,codex', { claude: false, codex: true }, project()), 'codex')
+  assert.equal(await opened('claude,codex', { claude: false, codex: true }), 'codex', 'the same without the two users')
+  assert.equal(await opened('claude,codex', { claude: false, codex: null }), 'codex')
+  assert.equal(await opened('claude,codex', { claude: false, codex: false }), 'claude')
+})
+
 test('without the two users a room starts under the caller elsewhere and in a declared development run only', async t => {
   const call = async () => ({ code: 2, stdout: '', stderr: '' }) // This machine knows neither account.
   const started = async (platform, dev) => {

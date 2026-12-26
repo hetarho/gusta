@@ -543,16 +543,28 @@ export function create(context) {
     const users = await access()
     const { settings, values } = await readSettings({ root })
     const policy = policyFromSettings(settings), launcher = launcherOf(users), entries = accounts()
-    const asked = tool => [tool, allowedLabels(policy, tool, entries), launcher.signedIn]
     // Without an explicit tool the engine opens read-only.
-    let provider = chosen ?? (AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : null)
-    if (!provider) {
-      // The first tool of the policy that rooms are not known to be signed out of.
-      for (const tool of policy.tools) if (!launcher || !await closedToProjects(...asked(tool))) { provider = tool; break }
-      provider ??= policy.tools[0]
-    }
-    if (launcher) await refuseLobbyTool(...asked(provider))
+    const provider = chosen ?? (AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : await automaticTool(policy, users, entries))
+    if (launcher) await refuseLobbyTool(provider, allowedLabels(policy, provider, entries), launcher.signedIn)
     return { provider, users, values }
+  }
+
+  // Whose sign-in a session of the tool runs on: the project user's own, or the one the server has too.
+  const signInOf = (tool, users) => users && !sharedSignIn(tool) ? launcherOf(users).signedIn : signIn
+
+  // The first tool of the policy with an allowed account that is signed in. Without one, the first that does not say,
+  // then the first that opens at all: its turn shows what is wrong.
+  async function automaticTool(policy, users, entries) {
+    let best = policy.tools[0], most = -1
+    for (const tool of policy.tools) {
+      const labels = allowedLabels(policy, tool, entries), ask = signInOf(tool, users)
+      if (!labels.length) continue
+      const states = await Promise.all(labels.map(label => ask(tool, label).catch(() => null)))
+      if (states.includes(true)) return tool
+      const rank = states.includes(null) ? 2 : ask === signIn ? 1 : 0
+      if (rank > most) [best, most] = [tool, rank]
+    }
+    return best
   }
 
   // For `ownerModels`, which asks for automatic only: the tool of the conversation's open engine, else the one the next
@@ -594,7 +606,7 @@ export function create(context) {
     const refuseFor = (reason, until) => { throw refuse(409, chosenRefusal(t, chosen, reason, until), view(room, talk)) }
     const labels = allowedLabels(policy, chosen, accounts())
     if (!policy.tools.includes(chosen) || !labels.length) refuseFor('not-allowed')
-    const asks = users && !sharedSignIn(chosen) ? launcherOf(users).signedIn : signIn
+    const asks = signInOf(chosen, users)
     const directory = users ? limitsDirectory : await limitsRuntime(root), now = clock()
     // A limit of one model family leaves the others.
     const held = (directory ? activeLimits(await readLimits(directory), now) : [])

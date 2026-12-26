@@ -48,7 +48,7 @@ gusta-registered: true
 | T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
 | T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
-| T477 | Fix review findings of T473 | ARCH | - | todo |
+| T477 | Fix review findings of T473 | ARCH | - | doing@261226.acctrch |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

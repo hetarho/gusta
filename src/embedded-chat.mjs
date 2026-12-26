@@ -52,6 +52,8 @@ export function embeddedChat({ root, project = root, whole, orchestrator: provid
     const policy = policyFromSettings(settings)
     const exclusions = policy.excludedAccounts?.filter(id => id.startsWith(provider + '/'))
     if (!entries.length && !exclusions?.length && !checkSignIn) return { tool: provider, account }
+    // The launcher refuses a sign-in of the project user's own that ended, before the tool can report it.
+    if (launcher && !sharedSignIn(provider)) chooseAccount.outdate()
     const dir = await runtime(), now = Date.now()
     const limits = dir ? await readLimits(dir) : { entries: [] }
     const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }

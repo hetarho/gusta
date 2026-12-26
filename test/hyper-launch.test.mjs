@@ -149,6 +149,23 @@ test('a room picks the account that the project user is signed in to, whatever t
   assert.deepEqual(started, [['agy', 'team']])
 })
 
+test('a room leaves an account whose own sign-in ended between two turns', linux, async t => {
+  const { base, env } = machine(t), before = process.env.XDG_CONFIG_HOME
+  t.after(() => { if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before })
+  process.env.XDG_CONFIG_HOME = path.join(base, 'config')
+  await addAccount('agy', 'team', { place: null })
+  const root = path.join(base, 'app'), started = [], signedIn = new Set(['default', 'team'])
+  mkdirSync(root)
+  const launcher = { outside: base, signedIn: async (tool, label) => signedIn.has(label), preferences: async () => null,
+    prepare: async ({ account = 'default' }) => { started.push(account); throw new Error('no process in this test') } }
+  const chat = embeddedChat({ root, env, orchestrator: 'agy', limitsDirectory: path.join(base, 'limits'), launcher })
+  const turn = () => assert.rejects(chat.turn('Go', new AbortController().signal), /no process/)
+  await turn()
+  signedIn.delete('default')
+  await turn()
+  assert.deepEqual(started, ['default', 'team'])
+})
+
 test('only an account whose sign-in is shared starts a session of a tool that shares it', linux, async t => {
   const { base, folder, launcher, prepare } = machine(t)
   await assert.rejects(prepare({ account: 'other' }), /claude\/other is not shared/)
