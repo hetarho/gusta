@@ -46,6 +46,10 @@ async function stop(service, conversations) {
   await conversations.dispose()
 }
 
+// A fixture process stays until the test process is gone, then ends by itself (ARCH-34): a killed test runs no hook.
+const ENDS_WITH_THE_TEST = `const startedBy = Number(process.env.GUSTA_TEST_PID) || process.ppid
+setInterval(() => { try { process.kill(startedBy, 0) } catch { process.exit() } }, 1000)`
+
 async function lobby(t, deps = {}) {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-lobby-')))
   const saved = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
@@ -65,10 +69,11 @@ async function lobby(t, deps = {}) {
   // Hooks run in the order they were added. A service still writes until it is disposed, so the folder goes last.
   const stops = []
   t.after(async () => {
-    try { await Promise.all(stops.map(stop => stop())) } finally {
-      for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
-      await rm(temporary, { recursive: true, force: true })
-    }
+    // Every stop ends before the folder goes, also when one throws: a service that still writes would make it again (ARCH-34).
+    const failed = (await Promise.allSettled(stops.map(stop => stop()))).find(({ status }) => status === 'rejected')
+    for (const [key, value] of saved) value === undefined ? delete process.env[key] : process.env[key] = value
+    await rm(temporary, { recursive: true, force: true })
+    if (failed) throw failed.reason
   })
   function start(env = process.env, others) {
     const conversations = conversationsModule.create({ ...context, env, services: {} })
@@ -1116,9 +1121,9 @@ test('stopping the lobby ends the agent of its turn, also one that ignores the s
   await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
 process.on('SIGTERM', () => {})
 require('node:fs').writeFileSync(${JSON.stringify(started)}, String(process.pid))
-setInterval(() => {}, 1000)
+${ENDS_WITH_THE_TEST}
 `, { mode: 0o755 })
-  const { service, post } = start({ ...process.env, PATH: bin + path.delimiter + process.env.PATH })
+  const { service, post } = start({ ...process.env, GUSTA_TEST_PID: String(process.pid), PATH: bin + path.delimiter + process.env.PATH })
   await post({ type: 'send', text: 'hello' })
   let pid
   for (let n = 0; !pid; n++) {

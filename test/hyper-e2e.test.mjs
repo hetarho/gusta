@@ -37,6 +37,11 @@ const SETTINGS = {
 }
 
 // The project registry and the local calls read this machine's folders, so the test gets its own.
+// A fixture process stays until the test process is gone, then ends by itself (ARCH-34): a killed test runs no hook.
+// The detached one has another parent, so both read the test's pid from the environment.
+const ENDS_WITH_THE_TEST = `const startedBy = Number(process.env.GUSTA_TEST_PID) || process.ppid
+setInterval(() => { try { process.kill(startedBy, 0) } catch { process.exit() } }, 1000)`
+
 function machine(t) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-hyper-')))
   const saved = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
@@ -238,24 +243,32 @@ setInterval(() => {}, 1000)
 })
 
 test('stopping the server ends the coordinator but not the work it detached', { timeout: 20000, skip: process.platform === 'win32' }, async t => {
+  // Registered before the folder's removal and before anything starts, and read here: a failure in between still ends both.
+  let pids
+  t.after(() => {
+    let started = []
+    try { started = JSON.parse(readFileSync(pids, 'utf8')) } catch { /* Neither started. */ }
+    for (const pid of started) try { process.kill(pid, 'SIGKILL') } catch { /* It is gone. */ }
+  })
   const { base, root } = machine(t)
-  const bin = path.join(base, 'bin'), pids = path.join(base, 'pids')
+  const bin = path.join(base, 'bin')
+  pids = path.join(base, 'pids')
   mkdirSync(bin)
   // The real engine starts this coordinator, which starts work of its own and stays in its turn.
   writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
 const { spawn } = require('node:child_process')
-const work = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' })
+const ends = ${JSON.stringify(ENDS_WITH_THE_TEST)}
+const work = spawn(process.execPath, ['-e', ends], { detached: true, stdio: 'ignore' })
 require('node:fs').writeFileSync(${JSON.stringify(pids)} + '.tmp', JSON.stringify([process.pid, work.pid]))
 require('node:fs').renameSync(${JSON.stringify(pids)} + '.tmp', ${JSON.stringify(pids)})
-setInterval(() => {}, 1000)
+eval(ends)
 `, { mode: 0o755 })
-  const { server, call, pair } = await serve(t, { root, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH } })
+  const { server, call, pair } = await serve(t, { root, env: { ...process.env, GUSTA_TEST_PID: String(process.pid), PATH: bin + path.delimiter + process.env.PATH } })
   await pair()
   const { body: { id } } = await call('POST', '/api/projects', { name: 'app' })
   assert.equal((await call('POST', `/api/rooms/${id}/frame`, { type: 'send', text: 'go' })).body.state, 'working')
   while (!existsSync(pids)) await delay(20)
   const [coordinator, work] = JSON.parse(readFileSync(pids, 'utf8'))
-  t.after(() => { try { process.kill(work, 'SIGKILL') } catch { /* It is gone. */ } })
   const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
   await server.close()
   while (alive(coordinator)) await delay(20)

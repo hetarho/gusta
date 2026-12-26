@@ -7,8 +7,10 @@ import test from 'node:test'
 
 import { checkSkills, installedAgents, installSkills, LOCK_FILE, packageVersions, SkillPackageError } from '../src/index.mjs'
 
-async function createFixture() {
+// The folder goes with the test that made it, also when that test fails (ARCH-34).
+async function createFixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-installer-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
   const skillsRoot = path.join(root, 'source')
   const targetRoot = path.join(root, 'target')
   const skillRoot = path.join(skillsRoot, 'create-plan')
@@ -27,8 +29,8 @@ async function createFixture() {
   return { root, skillsRoot, targetRoot, skillRoot }
 }
 
-test('새 프로젝트에 Claude, Codex와 공용 스킬을 설치한다', async () => {
-  const fixture = await createFixture()
+test('새 프로젝트에 Claude, Codex와 공용 스킬을 설치한다', async t => {
+  const fixture = await createFixture(t)
   const result = await installSkills({
     skillsRoot: fixture.skillsRoot,
     targetRoot: fixture.targetRoot,
@@ -85,8 +87,7 @@ test('Codex에는 두 진입점만 보이고 두 진입점에서 내부 스킬�
 })
 
 test('Codex 갱신은 잠금 파일에 기록된 내부 스킬만 옮기며 로컬 수정과 다른 도구를 보존한다', async (t) => {
-  const fixture = await createFixture()
-  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const fixture = await createFixture(t)
   const { targetRoot, skillRoot } = fixture
   const codex = { ...fixture, agents: ['codex'] }
   const old = path.join(targetRoot, '.codex/skills/create-plan')
@@ -124,8 +125,7 @@ test('Codex 갱신은 잠금 파일에 기록된 내부 스킬만 옮기며 로�
 })
 
 test('Codex 내부 경로의 심볼릭 링크는 --force로도 따라가지 않는다', async (t) => {
-  const { targetRoot, root } = await createFixture()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  const { targetRoot, root } = await createFixture(t)
   await mkdir(path.join(targetRoot, '.codex'))
   await symlink(root, path.join(targetRoot, '.codex/gusta'), 'junction')
   const options = { targetRoot, agents: ['codex'], force: true }
@@ -133,8 +133,8 @@ test('Codex 내부 경로의 심볼릭 링크는 --force로도 따라가지 않�
   await assert.rejects(checkSkills(options), /심볼릭 링크/)
 })
 
-test('패키지가 설치한 변경 전 파일은 다음 버전으로 자동 갱신한다', async () => {
-  const fixture = await createFixture()
+test('패키지가 설치한 변경 전 파일은 다음 버전으로 자동 갱신한다', async t => {
+  const fixture = await createFixture(t)
   await installSkills({
     skillsRoot: fixture.skillsRoot,
     targetRoot: fixture.targetRoot,
@@ -155,8 +155,8 @@ test('패키지가 설치한 변경 전 파일은 다음 버전으로 자동 갱
   assert.equal((await checkSkills(fixture)).ok, true)
 })
 
-test('소비자 프로젝트의 로컬 수정은 --force 없이는 덮어쓰지 않는다', async () => {
-  const fixture = await createFixture()
+test('소비자 프로젝트의 로컬 수정은 --force 없이는 덮어쓰지 않는다', async t => {
+  const fixture = await createFixture(t)
   await installSkills({
     skillsRoot: fixture.skillsRoot,
     targetRoot: fixture.targetRoot,
@@ -185,8 +185,8 @@ test('소비자 프로젝트의 로컬 수정은 --force 없이는 덮어쓰지 
   assert.match(await readFile(installedSkill, 'utf8'), /Create plan/)
 })
 
-test('잠금 파일의 대상 밖 경로를 거부한다', async () => {
-  const fixture = await createFixture()
+test('잠금 파일의 대상 밖 경로를 거부한다', async t => {
+  const fixture = await createFixture(t)
   await writeFile(
     path.join(fixture.targetRoot, LOCK_FILE),
     `${JSON.stringify({
@@ -208,8 +208,8 @@ test('잠금 파일의 대상 밖 경로를 거부한다', async () => {
   )
 })
 
-test('0.5 → 0.6 lock upgrades both agents and new references without overwriting project FORMAT', async () => {
-  const fixture = await createFixture()
+test('0.5 → 0.6 lock upgrades both agents and new references without overwriting project FORMAT', async t => {
+  const fixture = await createFixture(t)
   await mkdir(path.join(fixture.targetRoot, 'spec'), { recursive: true })
   const format = path.join(fixture.targetRoot, 'spec/FORMAT.md')
   await writeFile(format, '# Project notation\ncustom contracts\n')
@@ -224,8 +224,8 @@ test('0.5 → 0.6 lock upgrades both agents and new references without overwriti
   assert.equal((await checkSkills(fixture)).ok, true)
 })
 
-test('CRLF checkouts match LF skills while real edits still block automatic updates', async () => {
-  const fixture = await createFixture()
+test('CRLF checkouts match LF skills while real edits still block automatic updates', async t => {
+  const fixture = await createFixture(t)
   await installSkills(fixture)
   const local = path.join(fixture.targetRoot, '.claude/skills/create-plan/SKILL.md')
   const crlf = (await readFile(local, 'utf8')).replaceAll('\n', '\r\n')
@@ -240,8 +240,8 @@ test('CRLF checkouts match LF skills while real edits still block automatic upda
   await assert.rejects(installSkills(fixture), /충돌/)
 })
 
-test('partial upgrades keep the version of an unselected agent even on legacy locks', async () => {
-  const fixture = await createFixture()
+test('partial upgrades keep the version of an unselected agent even on legacy locks', async t => {
+  const fixture = await createFixture(t)
   const file = path.join(fixture.targetRoot, LOCK_FILE)
   const check = () => packageVersions({ targetRoot: fixture.targetRoot }, { view: async () => '1.1.0' })
   await installSkills({ ...fixture, agents: ['claude', 'codex'], packageVersion: '1.0.0' })
@@ -258,8 +258,7 @@ test('partial upgrades keep the version of an unselected agent even on legacy lo
 })
 
 test('공용 설치로 전환하면 Codex의 중복 진입점만 정리하고 수정본과 관리 밖 파일을 보존한다', async t => {
-  const fixture = await createFixture()
-  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const fixture = await createFixture(t)
   const file = path.join(fixture.targetRoot, '.codex/skills/create-plan/SKILL.md')
   const note = path.join(path.dirname(file), 'notes.md')
   await installSkills({ ...fixture, agents: ['codex'] })
@@ -286,8 +285,7 @@ const installFixture = (fixture, packageVersion = '1.0.0') =>
 test('two installs of one version at different times write byte-identical locks without a clock value', async (t) => {
   const locks = []
   for (const now of ['2026-01-01T00:00:00.000Z', '2027-06-15T12:34:56.789Z']) {
-    const fixture = await createFixture()
-    t.after(() => rm(fixture.root, { recursive: true, force: true }))
+    const fixture = await createFixture(t)
     t.mock.timers.enable({ apis: ['Date'], now: new Date(now) })
     await installFixture(fixture)
     t.mock.timers.reset()
@@ -303,8 +301,7 @@ test('two installs of one version at different times write byte-identical locks 
 })
 
 test('the next install drops installedAt from an older lock and leaves an up-to-date lock unwritten', async (t) => {
-  const fixture = await createFixture()
-  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const fixture = await createFixture(t)
   const lockPath = path.join(fixture.targetRoot, LOCK_FILE)
   await installFixture(fixture)
   const written = await readFile(lockPath, 'utf8')
@@ -325,8 +322,7 @@ test('the next install drops installedAt from an older lock and leaves an up-to-
 })
 
 test('two branches that install the same version over an older lock merge without a lock conflict', async (t) => {
-  const fixture = await createFixture()
-  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const fixture = await createFixture(t)
   const git = (...args) => execFileSync('git', [
     '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args,
   ], { cwd: fixture.targetRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })

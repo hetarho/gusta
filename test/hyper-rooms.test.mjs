@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import test, { after } from 'node:test'
 import { openConversation } from '../src/conversations.mjs'
 import { create as accountsView } from '../src/hyper-accounts-view.mjs'
 import { editorChat, waitingFrame } from '../src/editor-chat.mjs'
@@ -45,13 +45,22 @@ const plainFolders = {
   },
 }
 
+// A folder goes also when a dispose throws (ARCH-34). A hook that throws skips the test's later hooks, and what those
+// would have stopped writes the folder again. So the hook of a folder never throws: the file fails at its end instead.
+const disposeFailures = []
+after(() => {
+  // A file run on its own counts no failure for this hook, so the exit code says it too.
+  if (disposeFailures.length) process.exitCode = 1
+  if (disposeFailures.length) throw new AggregateError(disposeFailures.map(({ error }) => error), `a dispose threw in: ${disposeFailures.map(({ name }) => name).join(' | ')}`)
+})
+
 // `onReceive(frame, emit)` plays the engine. By default a message starts a turn that stays open.
 // The rooms run under this account, as in a declared development run. `projectAccess` replaces that.
 function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orchestrator = 'claude', projectAccess = async () => null, sharedSignIns, engine, accountSignIn = async () => false, agentCatalog = async () => assert.fail('no list is read without a choice') } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-')))
   const services = []
   t.after(async () => {
-    for (const service of services) await service.dispose()
+    for (const service of services) await Promise.resolve().then(() => service.dispose()).catch(error => disposeFailures.push({ name: t.name, error }))
     rmSync(base, { recursive: true, force: true })
   })
   const root = path.join(base, 'app')
