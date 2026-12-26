@@ -491,10 +491,11 @@ gusta-kind: report
 - review T516 (unit 23): changes_requested by codex, 1 findings → T517
 - review T517 (unit 24): approved by codex
 - review T499 (unit 1): approved by claude[default], 2 findings
-- time: 4m — implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T499 2m
+- shared integration: landed (ef5e743942c952f6b7f5e8be24c83dd538838eb7); full verification is not repeated automatically.
+- time: 11m — implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 8m; slowest T499 2m
 - task checks: 4 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-cleanup-220737c0 at fdc8c61721ffc9914fa42198bf7fa3e21729730c
+- session branch on origin: gusta-session-start-cleanup-220737c0 at 26993d483ad97a7d8ddd02df3d2b59ec838c3edc
