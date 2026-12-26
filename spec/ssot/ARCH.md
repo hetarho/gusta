@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r40 | Development and verification rules for the GUSTA kit.
+> r41 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -131,6 +131,11 @@ gusta-first: [1, 3, 5]
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
   - Every agent tool GUSTA runs can hold accounts. A tool that cannot keep a second profile has one account.
   - GUSTA runs the tool's own sign-in inside its terminal screen and relays it to the hyper orchestrator's web client: the owner opens the sign-in link and enters the code on a device of their own. GUSTA never reads, stores or shows a credential.
+  - On a server with the two users, an account of a tool whose sign-in cannot be shared →=ARCH-18 has one sign-in for the lobby and one for project sessions. It stays one account with one label.
+    - The owner starts each sign-in from the accounts view. The view shows the state and the identifier of each.
+    - A lobby session counts the lobby's sign-in. A project session counts the one for project sessions.
+    - Where such a tool is signed in for the lobby alone, a project session reports it as not signed in for project sessions and names the accounts view. It never reports it as not installed. ← the owner sees the account signed in and needs the missing step
+    - Removing the account ends it for both users, and what the second user stored for it is deleted. ← a removed account must leave no sign-in within reach of a project
   - The accounts view shows each account's label and the identifier the tool reports for it.
   - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
@@ -157,7 +162,10 @@ gusta-first: [1, 3, 5]
   - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
   - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
   - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
-  - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. A tool whose sign-in cannot be shared runs in the lobby alone. ← the rest of a profile holds settings that would give a project a way to administrator rights
+  - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. ← the rest of a profile holds settings that would give a project a way to administrator rights
+    - A tool whose sign-in cannot be shared apart from its profile keeps two sign-ins for an account: one of the service user for the lobby and one of the second user for project sessions. Nothing of that account is shared between the two users. ← sharing its whole profile would share those settings
+    - The owner signs in to each of the two →=ARCH-16. Each works without the other: an account signed in for project sessions alone serves every room and not the lobby.
+    - The sign-in for project sessions runs as the second user, and what it stores belongs to the second user.
   - A project's folder belongs to the second user. The server reads it to show its state, progress and reports, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
   - The server opens a file of a project's runtime folder, and changes a file of the project, as the second user, so that no file there needs a wider mode for it. ← a session writes private files there: the recent choices hold the owner's answers, and only the second user reads them
     - Exception: the server itself watches the work record (`state.json`), which is written readable for the group. ← it is looked at every few seconds, and a process for each look costs more than it protects
@@ -330,6 +338,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r41 261226 ARCH-16✎ ARCH-18✎ A tool whose sign-in cannot be shared ran in the lobby alone → it keeps a second sign-in of the second user for project sessions, which the owner starts from the accounts view.
 - r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.
 - r39 261226 ARCH-9✎ ARCH-15✎ Delegated sessions by difficulty unless one model is chosen → at the tool's own setting by default, with by difficulty and one model as the other choices. Model names alone → with their version where the tool reports one.
 - r38 261225 ARCH-1✎ ARCH-32✎ A port checked before the connection → the open connection itself is checked before the request is sent. The tool that tells whose a port is was unstated → `ss` with `--cgroup`, reported by the setup check and installed by the first run.
