@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T05:04Z | T458 | gusta-session-start-dlgmodel-c67cb602 | c828c3c0468a | 76d8b0db5f7ce7c53f03cd00 |
+| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T05:06Z | - | gusta-session-start-dlgmodel-c67cb602 | 785de3baa21f | 76d8b0db5f7ce7c53f03cd00 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -530,8 +530,10 @@ gusta-kind: sessions
 | T456 | lobbysrt | gusta-session-start-lobbysrt-6ce641eb | dad88c1c72f1 | 2026-12-26T04:56Z |
 | T454 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | a72b3ccf81d2 | 2026-12-26T04:59Z |
 | T457 | lobbysrt | gusta-session-start-lobbysrt-6ce641eb | 3b8733ce6592 | 2026-12-26T05:00Z |
+| T458 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 785de3baa21f | 2026-12-26T05:06Z |
 
 ## log
+- 261226 T458 done
 - 261226 T457 done
 - 261226 T454 done
 - 261226 T456 done
@@ -551,4 +553,3 @@ gusta-kind: sessions
 - 261225 T419 review findings accepted as notes by the owner (261226): two P2 on where the end line stands when a conversation is reopened; no further fix round
 - 261225 T446 done
 - 261225 T445 done
-- 261225 T448 done
