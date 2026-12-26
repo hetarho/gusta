@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lockfix | srv2304254 | autopilot | 2026-12-26T15:11Z | 2026-12-26T15:20Z | T504 | gusta-session-start-lockfix-0fa0a286 | 91435763a80f | bb90ee147bbaa300149d28ed |
+| lockfix | srv2304254 | autopilot | 2026-12-26T15:11Z | 2026-12-26T15:23Z | - | gusta-session-start-lockfix-0fa0a286 | 91435763a80f | bb90ee147bbaa300149d28ed |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -563,8 +563,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T491 | lockfix | gusta-session-start-lockfix-0fa0a286 | 72b660c66462 | 2026-12-26T15:14Z |
 | T492 | lockfix | gusta-session-start-lockfix-0fa0a286 | cf1be744d29c | 2026-12-26T15:19Z |
+| T504 | lockfix | gusta-session-start-lockfix-0fa0a286 | 91435763a80f | 2026-12-26T15:23Z |
 
 ## log
+- 261226 T504 done
 - 261226 T492 done
 - 261226 T491 done
 - 261226 sketch cleanup-on-land: ARCH r43 HYPER r50, T493-T503 created; lobby rights left open
@@ -584,4 +586,3 @@ gusta-kind: sessions
 - 261226 T481 done
 - 261226 T476 done
 - 261226 T480 done
-- 261226 T479 done
