@@ -25,9 +25,9 @@ The owner asked on 261226: in external access, a session that was connected once
 - -
 
 ## domains
-- [?] HYPER-31: an ended session comes back by approval alone; the external page keeps a reconnect mark besides the session's cookie
-- [?] HYPER-34: a notification for an external approval that waits
-- [?] ARCH-22: what the external listener keeps and answers for a reconnect request
+- [?] HYPER: HYPER-31, an ended session comes back by approval alone; the external page keeps a reconnect mark besides the session's cookie
+- [?] HYPER: HYPER-34, a notification for an external approval that waits
+- [?] ARCH: ARCH-22, what the external listener keeps and answers for a reconnect request
 
 ## open
 - Which ends allow a reconnect (proposed: an idle end only) and for how long (proposed: 24 hours)?
