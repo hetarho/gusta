@@ -2,6 +2,10 @@
 import type { Answer } from '../../api/accounts';
 import type { Language } from '../../i18n/strings';
 
+/** A place of the client that a notification without a room opens: the external access section (HYPER-52). */
+export type PushPlace = 'external';
+export const isPushPlace = (value: unknown): value is PushPlace => value === 'external';
+
 export type PushPermission = 'default' | 'granted' | 'denied';
 export type PushPort = {
   permission: () => PushPermission;
@@ -13,6 +17,8 @@ export type PushPort = {
   unsubscribe: () => Promise<void>;
   /** The rooms and conversations of the notifications pressed while this page is open. */
   onOpenRoom: (open: (room: string, conversation?: string) => void) => () => void;
+  /** The places of the notifications pressed while this page is open. */
+  onOpenPlace: (open: (place: PushPlace) => void) => () => void;
 };
 
 export type PushScope = {
@@ -27,6 +33,11 @@ export function browserPush(scope = window as unknown as PushScope): PushPort | 
   const workers = scope.navigator.serviceWorker;
   if (!notifications || !manager || !workers) return undefined;
   const subscription = async () => (await workers.getRegistration('/'))?.pushManager.getSubscription();
+  function onMessage(receive: (event: MessageEvent) => void) {
+    workers!.addEventListener('message', receive);
+    workers!.startMessages?.();
+    return () => workers!.removeEventListener('message', receive);
+  }
   return {
     permission: () => notifications.permission,
     requestPermission: () => notifications.requestPermission(),
@@ -42,16 +53,14 @@ export function browserPush(scope = window as unknown as PushScope): PushPort | 
     async unsubscribe() {
       await (await subscription())?.unsubscribe();
     },
-    onOpenRoom(open) {
-      const receive = ({ data }: MessageEvent) => {
-        if (typeof data?.room !== 'string') return;
-        if (typeof data.conversation === 'string') open(data.room, data.conversation);
-        else open(data.room);
-      };
-      workers.addEventListener('message', receive);
-      workers.startMessages?.();
-      return () => workers.removeEventListener('message', receive);
-    },
+    onOpenRoom: (open) => onMessage(({ data }) => {
+      if (typeof data?.room !== 'string') return;
+      if (typeof data.conversation === 'string') open(data.room, data.conversation);
+      else open(data.room);
+    }),
+    onOpenPlace: (open) => onMessage(({ data }) => {
+      if (isPushPlace(data?.open)) open(data.open);
+    }),
   };
 }
 
@@ -89,6 +98,7 @@ export function createPushControl(port: PushPort, requests: PushRequests, langua
   return {
     permission: port.permission,
     onOpenRoom: port.onOpenRoom,
+    onOpenPlace: port.onOpenPlace,
     read: () => requests.load(),
 
     turnOn(): Promise<PushChange> {

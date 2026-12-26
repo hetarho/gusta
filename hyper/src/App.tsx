@@ -9,6 +9,7 @@ import { fitAboveKeyboard } from './app/keyboard';
 import { conversationRoom, openTabs, shownKey } from './app/places';
 import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
+import { isPushPlace, type PushPlace } from './features/push/push';
 import { Screen } from './owner/Screen';
 import { Accounts } from './screens/Accounts';
 import { Additions } from './screens/Additions';
@@ -63,6 +64,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const requestBlocked = state.dev || state.connection !== 'online' || state.sending || isSendBlocked(shownConversation(state, lobbyStream));
   // What a pressed notification asked for, until the rooms are there to open it.
   const asked = useRef<{ room: string; conversation?: string } | null>(null);
+  const askedPlace = useRef<PushPlace | null>(null);
+  // Whether the screen that opens next is to show the asked place.
+  const revealPlace = useRef(false);
 
   useEffect(() => {
     void store.start();
@@ -71,16 +75,18 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
 
   useEffect(() => fitAboveKeyboard(window), []);
 
-  // The worker opens a new client at `?room=<id>&conversation=<id>`: read both once and take them out of the address.
+  // The worker opens a new client at `?room=<id>&conversation=<id>` or `?open=<place>`: read them once and take them out
+  // of the address.
   useEffect(() => {
     const url = new URL(window.location.href);
     const room = url.searchParams.get('room');
     const conversation = url.searchParams.get('conversation') ?? undefined;
-    if (room === null && conversation === undefined) return;
-    url.searchParams.delete('room');
-    url.searchParams.delete('conversation');
+    const place = url.searchParams.get('open');
+    if (room === null && conversation === undefined && place === null) return;
+    for (const name of ['room', 'conversation', 'open']) url.searchParams.delete(name);
     window.history.replaceState(window.history.state, '', url);
     if (room !== null) asked.current = { room, conversation };
+    else if (isPushPlace(place)) askedPlace.current = place;
   }, []);
 
   // A room that is no longer there opens home.
@@ -94,7 +100,30 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     else store.navigate(null);
   }
 
-  useEffect(openAsked, [state.phase]);
+  // The external access section is in Settings (HYPER-52). An external session has no such notification.
+  function openAskedPlace() {
+    if (store.getState().phase !== 'home' || askedPlace.current === null) return;
+    askedPlace.current = null;
+    openView({ stream: 'settings', screen: 'settings' });
+    revealPlace.current = true;
+  }
+  // Only the screen scrolls: `scrollIntoView` would also move the view that slides in around it.
+  useEffect(() => {
+    if (!revealPlace.current || view?.screen !== 'settings') return;
+    revealPlace.current = false;
+    const section = [...document.querySelectorAll<HTMLElement>('section[aria-label]')]
+      .find((entry) => entry.getAttribute('aria-label') === t(lang, 'externalAccess'));
+    let scroller = section?.parentElement;
+    while (scroller && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement;
+    if (section && scroller) scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  });
+
+  useEffect(() => { openAsked(); openAskedPlace(); }, [state.phase]);
+
+  useEffect(() => store.push?.onOpenPlace((place) => {
+    askedPlace.current = place;
+    openAskedPlace();
+  }), [store]);
 
   useEffect(() => store.push?.onOpenRoom((room, conversation) => {
     asked.current = { room, conversation };

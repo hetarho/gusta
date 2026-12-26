@@ -151,6 +151,22 @@ test('a notification carries the conversation id and never its title, and replac
     { title: project.name, body: 'A turn failed', room: project.id, conversation })))
 })
 
+test('a reconnect request is sent once to every device in its language, with nothing of the request', async t => {
+  const { context, push, calls } = open(t)
+  const devices = { one: browser('one'), two: browser('two') }
+  push.subscribe('one', { subscription: devices.one.subscription, language: 'en' })
+  push.subscribe('two', { subscription: devices.two.subscription, language: 'ko' })
+  const before = context.journal.since(0).length
+  push.reconnectAsked()
+  await settle()
+  assert.deepEqual(calls.map(({ url }) => url), [devices.one.subscription.endpoint, devices.two.subscription.endpoint])
+  // One topic and one place: a later one replaces the earlier one. No project, number, label or scope.
+  assert.deepEqual(calls.map(({ headers }) => headers.topic), ['external', 'external'])
+  assert.deepEqual(devices.one.read(calls[0].body), { title: 'External access', body: 'An external device asks to reconnect', open: 'external' })
+  assert.deepEqual(devices.two.read(calls[1].body), { title: '외부 접속', body: '외부 기기가 다시 연결을 요청합니다', open: 'external' })
+  assert.equal(context.journal.since(0).length, before, 'no event enters the journal')
+})
+
 test('nothing else is sent', async t => {
   const { context, push, frame, sent, notices, project, room } = open(t)
   push.subscribe('one', { subscription: browser('one').subscription, language: 'en' })

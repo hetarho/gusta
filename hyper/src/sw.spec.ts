@@ -25,8 +25,8 @@ function worker(clients: Client[] = []) {
   return {
     scope, listeners,
     push: (payload: unknown) => dispatch('push', { data: { json: () => payload } }),
-    async press(room: string, conversation?: string) {
-      const notification = { data: { room, conversation }, close: vi.fn() };
+    async press(room?: string, conversation?: string, open?: string) {
+      const notification = { data: { room, conversation, open }, close: vi.fn() };
       await dispatch('notificationclick', { notification });
       return notification;
     },
@@ -92,4 +92,34 @@ it('opens a new client at the conversation when none is open', async () => {
   const { scope, press } = worker();
   await press('sample', 'a talk');
   expect(scope.clients.openWindow).toHaveBeenCalledWith('/?room=sample&conversation=a%20talk');
+});
+
+const reconnect = { title: 'External access', body: 'An external device asks to reconnect', open: 'external' };
+
+it('shows one notification for reconnect requests, a later one in place of the earlier', async () => {
+  const { scope, push } = worker([client('hidden')]);
+  await push(reconnect);
+  await push(reconnect);
+  expect(scope.registration.showNotification.mock.calls.map((call) => (call as unknown[])[1])).toEqual(Array(2).fill({
+    body: reconnect.body, tag: 'external', renotify: true, icon: '/icon-192.png', data: { open: 'external' },
+  }));
+});
+
+it('shows no reconnect notification while a client window is in the foreground', async () => {
+  const { scope, push } = worker([client('visible')]);
+  await push(reconnect);
+  expect(scope.registration.showNotification).not.toHaveBeenCalled();
+});
+
+it('opens the place of a pressed notification without a room', async () => {
+  const open = client('hidden');
+  const focused = worker([open]);
+  await focused.press(undefined, undefined, 'external');
+  expect(open.postMessage).toHaveBeenCalledWith({ open: 'external' });
+  expect(open.focus).toHaveBeenCalled();
+  expect(focused.scope.clients.openWindow).not.toHaveBeenCalled();
+
+  const closed = worker();
+  await closed.press(undefined, undefined, 'external');
+  expect(closed.scope.clients.openWindow).toHaveBeenCalledWith('/?open=external');
 });

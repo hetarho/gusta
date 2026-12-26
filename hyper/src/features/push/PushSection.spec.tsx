@@ -22,7 +22,8 @@ afterEach(async () => {
 });
 
 function fakeBrowser(permission: PushPermission = 'default', answer: PushPermission = 'granted') {
-  const state = { permission, subscribed: false, open: undefined as Parameters<PushPort['onOpenRoom']>[0] | undefined };
+  const state = { permission, subscribed: false, open: undefined as Parameters<PushPort['onOpenRoom']>[0] | undefined,
+    place: undefined as Parameters<PushPort['onOpenPlace']>[0] | undefined };
   const port = {
     permission: () => state.permission,
     requestPermission: vi.fn(async () => (state.permission = answer)),
@@ -30,6 +31,7 @@ function fakeBrowser(permission: PushPermission = 'default', answer: PushPermiss
     subscribe: vi.fn(async (_key: string) => { state.subscribed = true; return subscription; }),
     unsubscribe: vi.fn(async () => { state.subscribed = false; }),
     onOpenRoom: (open: Parameters<PushPort['onOpenRoom']>[0]) => { state.open = open; return () => { state.open = undefined; }; },
+    onOpenPlace: (open: Parameters<PushPort['onOpenPlace']>[0]) => { state.place = open; return () => { state.place = undefined; }; },
   } satisfies PushPort;
   return { port, state };
 }
@@ -215,6 +217,24 @@ it('opens the room of the address once and takes it out of the address', async (
   expect(app.heading()).toBe('Other project');
 });
 
+it('opens Settings, where the external access section is, for the place of the address or of a pressed notification', async () => {
+  window.history.replaceState(null, '', '/?open=external');
+  const first = await mount();
+  expect(window.location.search).toBe('');
+  expect(first.store.getState().view?.screen).toBe('settings');
+  expect(first.host.querySelector('section[aria-label="External access"]')).not.toBeNull();
+
+  window.history.replaceState(null, '', '/?open=accounts');
+  const unknown = await mount();
+  expect(window.location.search).toBe('');
+  expect(unknown.store.getState().view).toBeNull();
+
+  const { port, state } = fakeBrowser('granted');
+  const open = await mount({ push: port });
+  await act(async () => state.place!('external'));
+  expect(open.store.getState().view?.screen).toBe('settings');
+});
+
 it('opens home when the room of the address is no longer there', async () => {
   window.history.replaceState(null, '', '/?room=gone');
   const app = await mount();
@@ -291,6 +311,14 @@ it('registers the worker and subscribes only when asked to', async () => {
   events.dispatchEvent(new MessageEvent('message', { data: { room: 'sample' } }));
   stop();
   events.dispatchEvent(new MessageEvent('message', { data: { room: 'other' } }));
+  expect(open.mock.calls).toEqual([['sample']]);
+
+  const place = vi.fn();
+  const stopPlace = push.onOpenPlace(place);
+  for (const data of [{ open: 'external' }, { open: 'accounts' }, { room: 'sample' }, null]) events.dispatchEvent(new MessageEvent('message', { data }));
+  stopPlace();
+  events.dispatchEvent(new MessageEvent('message', { data: { open: 'external' } }));
+  expect(place.mock.calls).toEqual([['external']]);
   expect(open.mock.calls).toEqual([['sample']]);
   expect(browserPush({ navigator: {} })).toBeUndefined();
 });
