@@ -524,7 +524,6 @@ gusta-kind: sessions
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 decided T465 T463 T464: T461 리뷰의 P1(일반 답변이 방을 읽지 않음으로 표시하지 않음)을 T465에서 고칠까? T465에서는 고치지 않고 이미 기획된 T463·T464에 맡긴다. 대안: T465에서 함께 구현. 이유: 같은 통합 브랜치에 있고 범위가 겹친다. 두 태스크가 끝나기 전에 T461만 land되면 읽지 않음 표시가 빠진다
 - 261226 decided T466: T461 리뷰의 P1을 T466에서 어떻게 닫을까? 선택: T463·T464의 코드를 T466에서 함께 구현. 대안: 다시 두 태스크로 미루기. 이유: 리뷰가 연기만으로는 결함이 풀리지 않는다고 했고 변경이 작다. T463·T464는 확인 후 마감만 남는다
-- 261226 parked T461: T461: review findings remain after 2 fix rounds (P2 src/hyper-conversations.mjs:294); decide how to proceed
 - 261226 decided T462: T462 touches에 알림 패널의 prop 전달 파일이 빠져 있다. 어떻게 잇나 → App.tsx·Lobby.tsx를 touches에 더하고 readAll prop만 전달한다 (alt: 패널에서 read를 알림마다 호출). 이유: impl notes의 store 동작 하나로 읽음 표시를 한 번에 저장한다
 
 ## unlanded
@@ -536,6 +535,7 @@ gusta-kind: sessions
 | T462 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 4980852abc8e | 2026-12-26T05:52Z |
 
 ## log
+- 261226 T461 review P2 (unread result lost after journal rotation past 20000 events and a restart) accepted by the owner as a note at alpha: not fixed, integration proceeds
 - 261226 T462 done
 - 261226 T466 done
 - 261226 T460 done
@@ -555,4 +555,3 @@ gusta-kind: sessions
 - 261226 T456 done
 - 261226 HYPER r44: HYPER-10 HYPER-32 → T456 T457
 - 261226 gusta-update-ssot HYPER start
-- 261226 T453 done
