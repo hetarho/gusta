@@ -28,8 +28,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 41 | 41 | - | 0 |
-| HYPER | 48 | 48 | - | 0 |
+| ARCH | 42 | 42 | - | 0 |
+| HYPER | 49 | 49 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +48,12 @@ gusta-registered: true
 | T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
 | T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
+| T478 | Delegated work reports each task and its phase to the turn's plan | ARCH | - | todo |
+| T479 | The plan shows delegated tasks under its current step | HYPER ARCH | T478 | todo |
+| T480 | A session that waits for its background work is named as waiting | ARCH | - | todo |
+| T481 | The pill and the sheet say that the turn waits and for how long | HYPER ARCH | T480 | todo |
+| T482 | Text held back by the update limit is still sent | ARCH | - | todo |
+| T483 | Each answer of a turn is shown and saved by itself with its time | ARCH HYPER | T480 T482 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -64,3 +70,4 @@ gusta-registered: true
 - gusta-implement-task T474 T476
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
+- gusta-implement-task T478

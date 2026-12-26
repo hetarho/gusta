@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r41 | Development and verification rules for the GUSTA kit.
+> r42 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -41,6 +41,11 @@ gusta-first: [1, 3, 5]
   - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
 - ARCH-8 [o] Show the current turn's plan in Chat from files on the project machine.
   - Derive percentages from completed steps and a known total. Keep task integration and verification separate. Report elapsed time and the age of the last update when a tool is quiet.
+  - Delegated work that a turn waits for (`vibe loop`, `work run`) reports itself to the turn's plan: the command that runs it writes each running task, its phase and the number of finished tasks out of all, at every change of phase. ← the coordinator's session is idle while it waits and hears of a task only after its review
+    - The phases are implementation, review, integration and verification.
+    - No model is called for it, and the coordinator's own plan steps stay as written.
+    - A verification that a delegated session runs names its task in the plan.
+    - Failing to write it never fails the delegated work.
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
@@ -82,6 +87,11 @@ gusta-first: [1, 3, 5]
     - A message sent while the turn starts is passed when the session is ready. A message sent while the turn closes starts the next turn at once.
     - A message that waits does not hold a later one: the later message is passed when it can be, after the waiting ones were passed in the order sent.
   - The mark on the message tells the owner which of the two happened.
+  - A session that has answered and waits for work it started in the background is waiting, not answering. Chat names that state, and the time it shows then is the time waited.
+  - Each answer of a turn is shown and saved as an answer of its own with the time it was written, in the order written, whether a message or the end of background work brought it. ← reports of different moments joined into one read as one answer that contradicts itself
+    - The last answer alone carries the turn's choices.
+    - A turn saved by an earlier version keeps its one answer.
+  - Text is never dropped by the limit on how often the screen is updated: all that the session has written is on the screen within one second of its last output.
   - Stopping the turn keeps the waiting messages. They are delivered after the stop.
   - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
   - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
@@ -338,6 +348,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r42 261226 ARCH-8✎ ARCH-13✎ Delegated work as one step of the coordinator's plan → reported per task with its phase and count by the command that runs it. A session waiting for background work read as answering → named as waiting. One turn's answers joined → each by itself with its time. Throttled text could stay off the screen → shown within one second.
 - r41 261226 ARCH-16✎ ARCH-18✎ A tool whose sign-in cannot be shared ran in the lobby alone → it keeps a second sign-in of the second user for project sessions, which the owner starts from the accounts view.
 - r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.
 - r39 261226 ARCH-9✎ ARCH-15✎ Delegated sessions by difficulty unless one model is chosen → at the tool's own setting by default, with by difficulty and one model as the other choices. Model names alone → with their version where the tool reports one.
