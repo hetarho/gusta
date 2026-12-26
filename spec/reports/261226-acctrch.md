@@ -439,10 +439,12 @@ gusta-kind: report
 - review T475 (unit 4): approved by codex
 - review T476 (unit 5): changes_requested by codex, 1 findings → T487
 - review T487 (unit 6): approved by codex
-- time: 30m — implementation 26m/6 (model 22m, task checks 4m), gate 0m, CI 0m, host 4m; slowest T476 7m; input 8.6M tokens, cache read 95%
+- shared integration: held (-); full verification is not repeated automatically.
+- time: 30m — implementation 26m/6 (model 22m, task checks 4m), gate 0m, CI 0m, host 5m; slowest T476 7m; input 8.6M tokens, cache read 95%
 - task checks: 8 runs, 4m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-acctrch-ba19be95 at 5b0087b0b34ef962e60cb9459b953b39acb6b0f9
+- landing waits: held — The owner decides on the review findings of T474 (the parked inbox line) first.
+- session branch on origin: gusta-session-start-acctrch-ba19be95 at c81251386d9fca0abc1b956f33ef17b3db14df50
