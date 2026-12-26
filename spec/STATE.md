@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T526 | Agent tool versions are read, and a tool that stayed behind is updated the vendor's way | HYPER ARCH | - | todo |
+| T526 | Agent tool versions are read, and a tool that stayed behind is updated the vendor's way | HYPER ARCH | - | doing@261226.atu1 |
 | T527 | The server checks its agent tools each hour and updates on the owner's command | HYPER | T524 T525 T526 | todo |
 | T528 | A tool that stays behind or stops working after an update posts a notice | HYPER | T527 | todo |
 | T529 | The lobby's Settings shows each agent tool's version and updates at a press | HYPER | T527 T528 | todo |

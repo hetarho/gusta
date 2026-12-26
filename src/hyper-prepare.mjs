@@ -8,10 +8,22 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 
 // The unattended installations of docs/design-notes.md "Agent tool profile exploration". ~/.local/bin is on the
 // service user's PATH.
+const NPM = 'npm install -g --prefix "$HOME/.local"'
+const PACKAGES = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex' }
 export const INSTALL = {
-  claude: 'npm install -g --prefix "$HOME/.local" @anthropic-ai/claude-code',
-  codex: 'npm install -g --prefix "$HOME/.local" @openai/codex',
+  claude: `${NPM} ${PACKAGES.claude}`,
+  codex: `${NPM} ${PACKAGES.codex}`,
   agy: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
+}
+
+// How the server updates a tool it installed as above (HYPER-51), and where its newest version is read
+// (docs/design-notes.md "Agent tool updates"). An npm install is updated through npm, to the version that was read:
+// the same command as the first install with that version, so neither can drift and none installs an earlier one.
+// agy has no package: its own command takes the newest version, and its manifest is asked for the server's platform.
+export const UPDATE = {
+  claude: { package: PACKAGES.claude, command: version => `${INSTALL.claude}@${version}` },
+  codex: { package: PACKAGES.codex, command: version => `${INSTALL.codex}@${version}` },
+  agy: { manifest: platform => `https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/${platform}.json`, command: () => 'agy update' },
 }
 
 // GitHub's package source and the broken system versions are as https://github.com/cli/cli/blob/trunk/docs/install_linux.md
