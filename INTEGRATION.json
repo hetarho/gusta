@@ -1014,7 +1014,66 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "9ca496c6-d3b7-465a-ada8-d3c37a5fe8da",
+    "owner": "ce6ad357",
+    "ownerId": "8b0f7f86cd92b31a34352f66",
+    "via": "merge",
+    "land": "main",
+    "base": "27de4e9f9340714b0a71bbdaf2c1834cec34eeb5",
+    "upstream": "bb2d649fa6b0b53b07e9a7b0747fed30642c6370",
+    "closing": {
+      "branch": "main-next",
+      "tip": "ca1b748c736d2ed5a2f4e6dcd637a0ba55a0b1fb"
+    },
+    "at": "2026-12-26T06:19:41.002Z",
+    "deadline": "2026-12-26T07:19:33.352Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1863238
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T06:19:41.002Z",
+    "cohort": [
+      {
+        "id": "8b0f7f86cd92b31a34352f66",
+        "tag": "ce6ad357",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-ce6ad357-88222062",
+        "head": "ca1b748c736d2ed5a2f4e6dcd637a0ba55a0b1fb",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "8a3461b5b00cbd2799822f5a",
+        "tag": "inmodel",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-inmodel-458cad6b",
+        "head": "27de4e9f9340714b0a71bbdaf2c1834cec34eeb5",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "b0fabb04763426c9de3fb550",
+        "tag": "a9395a2c",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-a9395a2c-37b62714",
+        "head": "4d2487f17dc29fc0b7ca913714180bce1c036540",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "c2765530-43dd-4dce-9cfc-ec5f3b99a3d8",
