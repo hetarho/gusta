@@ -500,16 +500,20 @@ gusta-kind: report
 - review T516 (unit 23): changes_requested by codex, 1 findings → T517
 - review T517 (unit 24): approved by codex
 - review T499 (unit 1): approved by claude[default], 2 findings
-- shared integration: landed (ef5e743942c952f6b7f5e8be24c83dd538838eb7); full verification is not repeated automatically.
 - review T518 (unit 2): changes_requested by codex, 1 findings → T520
 - review T520 (unit 3): approved by codex
 - review T519 (unit 4): changes_requested by codex, 3 findings → T521
 - review T521 (unit 5): changes_requested by codex, 2 findings → T522
 - review T522 (unit 6): approved by codex
-- time: 38m — planning 3m/1, implementation 32m/5 (model 28m, task checks 4m), gate 0m, CI 0m, host 4m; slowest T518 12m; input 7.4M tokens, cache read 94%
+- shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-738dcdf0-8ad1-4dca-be47-9ef339aca92f.log)
+- shared integration: integration-failed (179ab87fa2f81e8dc099218b9efb7e3baab8b2d3); full verification is not repeated automatically.
+- time: 45m — planning 3m/1, implementation 32m/5 (model 28m, task checks 4m), gate 0m, CI 0m, host 10m; slowest T518 12m; input 7.4M tokens, cache read 94%
 - task checks: 9 runs, 4m
 
 ## next
-- loop stopped: scope-done
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-cleanup-220737c0 at 272d5ce27201c5ee3424f83c30103cb86cfbd299
+- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
+- verification: 1 rounds, 1 failed; pending repair: T523; code pushed: false
+- priority task: T523
+- landing waits: integration-failed (gate 12f48d15-65c5-4bff-b1a7-18feb5576c5f) — The host queued T523 for a fresh unit. Follow continuation to resume within the original deadline.
+  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-738dcdf0-8ad1-4dca-be47-9ef339aca92f.log)
+- session branch on origin: gusta-session-start-cleanup-220737c0 at 54bbc123fae9f99c0443b5ee595a6c1eff95165f
