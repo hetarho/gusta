@@ -930,6 +930,9 @@
   .message:not(.owner-message) + .owner-message { margin-top: calc(var(--spacing) * 4); }
   .chat-card > * + * { margin-top: calc(var(--spacing) * 2); }
   .chat-card > strong:first-child { @apply block type-heading-3; }
+  /* A card that can be closed has its close mark in its corner, and its words leave that corner free. */
+  .chat-card:has(> .card-close) { @apply relative; padding-right: calc(var(--size-target) + var(--spacing) * 2); }
+  .chat-card > .card-close { @apply absolute top-1 right-1 mt-0 grid size-(--size-target) place-items-center rounded-full text-muted hover:bg-raised; font-size: var(--size-icon); line-height: 1; }
   /* A warning, and what failed, is ember glass. */
   .chat-card.caution-card, .chat-card.error, .chat-card:has(> .error:first-child), .message-list > .error, .composer > .error, .chat-input > .error {
     @apply border;
