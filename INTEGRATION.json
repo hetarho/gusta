@@ -1070,8 +1070,8 @@
       "host": "srv2304254",
       "pid": 4163223
     },
-    "phase": "checking",
-    "signal": "2026-12-26T09:30:52.177Z",
+    "phase": "failed",
+    "signal": "2026-12-26T09:36:32.442Z",
     "cohort": [
       {
         "id": "4a85187ddc40623c1f7418ad",
@@ -1096,7 +1096,7 @@
         "timedOut": false,
         "cancelled": false,
         "stale": false,
-        "ms": 341688,
+        "ms": 337825,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "b4fb09ec679d9d20507df4fa985b1fae40d58c87",
@@ -1104,15 +1104,15 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "b5842702f1c316767df1632e8005a6154ee1ae5d",
-        "tree": "d1544971176a12366753e4ef0b5920703c799962",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-693e91ae-96d6-495e-8cc7-742849154198.log",
+        "commit": "391179f58224b30c22ae679143e183f38cc2428b",
+        "tree": "b0ccc2744c7adcb0f4827fa6c43e730711de76e6",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-96853bb0-d471-408e-8004-c69a4c108ce7.log",
         "tail": [
           "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
           "    generatedMessage: true,",
           "    code: 'ERR_ASSERTION',",
-          "    actual: '// T001',",
-          "    expected: 'changed',",
+          "    actual: 'up\\nwrong\\n',",
+          "    expected: 'up\\nwrong\\nlate\\n',",
           "    operator: 'strictEqual',",
           "    diff: 'simple'",
           "  }"
@@ -1171,6 +1171,50 @@
           }
         ],
         "at": "2026-12-26T09:26:08.227Z"
+      },
+      {
+        "candidate": "391179f58224b30c22ae679143e183f38cc2428b",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 337825,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "b4fb09ec679d9d20507df4fa985b1fae40d58c87",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "391179f58224b30c22ae679143e183f38cc2428b",
+            "tree": "b0ccc2744c7adcb0f4827fa6c43e730711de76e6",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-96853bb0-d471-408e-8004-c69a4c108ce7.log",
+            "tail": [
+              "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+              "    generatedMessage: true,",
+              "    code: 'ERR_ASSERTION',",
+              "    actual: 'up\\nwrong\\n',",
+              "    expected: 'up\\nwrong\\nlate\\n',",
+              "    operator: 'strictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-26T09:36:32.442Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-e7ee8bee-028a-4861-8314-dc40aeecc0c0",
