@@ -542,6 +542,7 @@ gusta-kind: sessions
 - 261226 decided T469: T469: 클라이언트 판독기가 land·landDetail을 버려 touches에 hyper/src/api/kit.ts를 더했다 (alt: limits에만 남기기). 이유: 이 파일 없이는 카드가 값을 받지 못한다
 - 261226 decided T473: 방에서 계정을 고르는 코드(src/embedded-chat.mjs)가 T473 touches 밖인데 고칠까? → touches에 넣고 고쳤다 (alt: limits에만 남기기). 이유: 그대로 두면 방이 로비의 로그인으로 계정을 골라 목표가 깨진다. 자동 선택은 정책 순서에서 방에 로그인된 첫 도구다
 - 261226 suggest T477: test/hyper-lobby.test.mjs 실행이 가짜 claude --version 프로세스를 끝내지 않고 남긴다. 이 호스트에 약 75개, 가장 오래된 것은 이틀 가까이 됐다. 테스트가 끝날 때 정리하도록 고치는 태스크를 추천한다
+- 261226 decided T474: T474 방용 로그인 구현 판단: (1) 프로젝트 사용자 폴더 삭제가 실패하면 계정은 이미 등록에서 빠진 채 500과 안내문으로 답한다 (alt: 폴더를 먼저 지우고 실패하면 계정을 남긴다 - 기본 계정·미등록 검증 전에 지우게 됨). (2) 방 쪽 식별자는 launcher.status의 출력을 accountIdentity의 기존 판독기에 넘겨 읽는다 (alt: 판독 정규식을 뷰에 복제). (3) 알림(hyper-notices)은 touches 밖이라 side별로 나누지 않았다: 한쪽 로그인이 다른 쪽 알림도 지운다 - 후속 태스크 후보
 
 ## unlanded
 | id | tag | branch | commit | at |
