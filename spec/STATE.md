@@ -46,6 +46,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T499 | The hyper server runs the removal for every project at its start and every hour | HYPER ARCH | T496 T498 T500 | todo |
+| T517 | Fix review findings of T516 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,6 +60,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T517
 - gusta-implement-task T499
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
