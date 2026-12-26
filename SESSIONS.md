@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| acctrch | srv2304254 | autopilot | 2026-12-26T09:19Z | 2026-12-26T09:35Z | T477 | gusta-session-start-acctrch-ba19be95 | 43074affb1df | 69c52022aa1d396b9bce2f67 |
+| acctrch | srv2304254 | autopilot | 2026-12-26T09:19Z | 2026-12-26T09:48Z | - | gusta-session-start-acctrch-ba19be95 | 3c317cfd7f42 | 69c52022aa1d396b9bce2f67 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -545,8 +545,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T473 | acctrch | gusta-session-start-acctrch-ba19be95 | bc9d4c0e8f93 | 2026-12-26T09:25Z |
+| T477 | acctrch | gusta-session-start-acctrch-ba19be95 | 3c317cfd7f42 | 2026-12-26T09:48Z |
 
 ## log
+- 261226 T477 done
 - 261226 sketch turn-wait-view start
 - 261226 T473 done
 - 261226 docs history: review and coding measured by model class (review-tiers)
@@ -566,4 +568,3 @@ gusta-kind: sessions
 - 261226 sketch kit-update-reaches-land: HYPER r47 HYPER-46✎ → T467 T468 T469
 - 261226 gusta-create-task HYPER start
 - 261226 gusta-update-ssot HYPER start
-- 261226 sketch kit-update-reaches-land start
