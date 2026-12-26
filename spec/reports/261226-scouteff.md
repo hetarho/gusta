@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-scouteff
-> mode:autopilot | host:srv2304254 | from:2026-12-26T06:11:05.535Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T06:11:05.535Z | to:2026-12-26T06:19:59.315Z | push:-
 
 ## done
 - planning T470: completed · claude[default]/opus@high (719456b88a14)
@@ -417,6 +417,10 @@ gusta-kind: report
 
 ## checks
 - review T470 (unit 2): approved by codex/gpt-6.1-terra@high
+- time: 9m — planning 2m/1 (model 2m, task checks 0m), implementation 5m/1 (model 5m, task checks 0m), gate 0m, CI 0m, host 2m; slowest T470 5m; input 4.2M tokens, cache read 94%
+- task checks: 3 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-scouteff-bf581ef0 at b84359db5988656664d657849b6f4b4991ea721b
