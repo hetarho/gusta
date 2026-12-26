@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T16:45Z | T493 | gusta-session-start-cleanup-220737c0 | db04d4b3e086 | bf8badc238261d3e44411c57 |
+| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T16:45Z | - | gusta-session-start-cleanup-220737c0 | db04d4b3e086 | bf8badc238261d3e44411c57 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -573,8 +573,10 @@ gusta-kind: sessions
 | T408 | cleanup | gusta-session-start-cleanup-220737c0 | c4a03b70e77c | 2026-12-26T16:32Z |
 | T507 | cleanup | gusta-session-start-cleanup-220737c0 | 6d9bc3373434 | 2026-12-26T16:36Z |
 | T508 | cleanup | gusta-session-start-cleanup-220737c0 | ce55a2451141 | 2026-12-26T16:43Z |
+| T493 | cleanup | gusta-session-start-cleanup-220737c0 | db04d4b3e086 | 2026-12-26T16:45Z |
 
 ## log
+- 261226 T493 done
 - 261226 T508 done
 - 261226 T507 done
 - 261226 T408 done
@@ -594,4 +596,3 @@ gusta-kind: sessions
 - 261226 sketch cleanup-on-land start
 - 261226 fix hyper upgrade notice: close mark moved to the card corner
 - 261226 T490 done
-- 261226 T489 done
