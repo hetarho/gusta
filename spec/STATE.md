@@ -28,8 +28,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 38 | 38 | - | 0 |
-| HYPER | 42 | 42 | - | 0 |
+| ARCH | 39 | 39 | - | 0 |
+| HYPER | 43 | 43 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -45,6 +45,9 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
+| T452 | Delegated sessions run at the tool's own setting by default | ARCH | - | todo |
+| T453 | The model lists carry a version and the model of the tool's own setting | ARCH HYPER | - | todo |
+| T454 | The sheets show three model choices and model versions | ARCH HYPER | T452 T453 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -59,3 +62,4 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T408
+- gusta-implement-task T452

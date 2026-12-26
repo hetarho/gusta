@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r38 | Development and verification rules for the GUSTA kit.
+> r39 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -44,7 +44,9 @@ gusta-first: [1, 3, 5]
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
-  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: automatic, or one model that the tool lists. Automatic is the default.
+  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: the tool's own setting, by difficulty, or one model that the tool lists. The tool's own setting is the default.
+  - A model is named with its version, such as `opus 5.6`, wherever the tool reports one. Without a version the name stands alone.
+  - The tool's own setting is shown with the model it names, where that can be read without a model call.
   - Save writes `yammy-level` and the model choices to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
   - Save sends a changed policy, its scope and the original request to the conversation's coordinator as one chat message. The coordinator saves the text with its interpretation →=ARCH-15 and states the interpretation before acting. ← only a model can interpret free text, and the change stays in the one session
   - The sheet changes only `agents`, `yammy-level` and the model choices. Values must pass the settings registry.
@@ -99,7 +101,7 @@ gusta-first: [1, 3, 5]
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
-  - A delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work, never from the tool's own setting. The owner sets neither. No model call judges the difficulty. ← the tool's own setting can be its most expensive one, also for a simple search
+  - By difficulty, a delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work. No model call judges the difficulty. ← for an owner whose tool's own setting is its most expensive one, also for a simple search
     - The interpretation chooses the tool as before. The difficulty chooses the model and the effort among those the tool lists.
     - A scout starts at a balanced model with medium effort.
     - A comparison variant and its scaffold start at a balanced model with high effort.
@@ -109,8 +111,12 @@ gusta-first: [1, 3, 5]
     - A tool whose models cannot be read runs at its own setting.
   - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
-  - The owner can choose one model per tool for delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
-    - A session routed to that tool runs the chosen model in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
+  - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
+    - The tool's own setting is the default. ← the owner sets the model once in the tool, and GUSTA never picks a stronger one by itself
+    - At the tool's own setting, a session routed to that tool is given no model and no effort, neither from its task `run:` nor from its difficulty. A difficulty named for it changes nothing and the command says so. An explicit pin on the command still wins.
+    - At the tool's own setting, a session that follows one with nothing to show runs on another tool, or once more on the same tool at the same setting.
+    - By difficulty, a session takes the model and the effort of its task `run:`, and without one those of its difficulty.
+    - With one model, a session routed to that tool runs it in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
     - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
     - The choice does not change the coordinator's own model, probes or Yammy.
   - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38.
@@ -318,6 +324,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r39 261226 ARCH-9✎ ARCH-15✎ Delegated sessions by difficulty unless one model is chosen → at the tool's own setting by default, with by difficulty and one model as the other choices. Model names alone → with their version where the tool reports one.
 - r38 261225 ARCH-1✎ ARCH-32✎ A port checked before the connection → the open connection itself is checked before the request is sent. The tool that tells whose a port is was unstated → `ss` with `--cgroup`, reported by the setup check and installed by the first run.
 - r37 261225 ARCH-32✎ A product's port reached whoever listens on it → only the published version's unit, at a publishing and at each request.
 - r36 261225 ARCH-32✎ One serve command per project for every version → each kept version has its own. A swap in one write and a count of commits ahead against the remote as asked, unknown when it does not answer, were unstated.

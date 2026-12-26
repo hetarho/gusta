@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r42 | One always-on server commands every project and administers itself from the owner's phone.
+> r43 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -401,6 +401,7 @@ gusta-first: [1, 2, 5]
   - The control is the title in the header of the lobby and of a room, with a small mark that it can be pressed, in each of the room's views →~HYPER-10. It is about the conversation that is shown. It adds no row and no button to the header. Its pressing area follows →=HYPER-10.
   - The sheet it opens names at its top, in this order, the conversation's tool, the chosen model, and the room's status, which can be the latest text of its work. In the lobby the server's version stands in the last place. The control has the same words for a screen reader. ← under the title they took a second line of the header and were cut off on a phone
   - With automatic these words say automatic in the model's place, together with the model of the last turn where the tool reports it.
+  - A model is named with its version →=ARCH-9, in the sheet and in the words at its top.
   - The sheet →~HYPER-37 lists the tools first and, below them, automatic and the models of the conversation's tool. A tool that cannot run is listed with the reason and cannot be pressed. Pressing a tool or a model closes the sheet and shows the choice at once. A choice that was not saved is taken back with the reason →=HYPER-35.
   - A choice of tool or model applies from the next turn of the same conversation, the coordinator's Yammy turn included. A turn that works is not interrupted and keeps its tool and its model, also for a message passed to it →=ARCH-13. The sheet says so while a turn works.
   - A change of tool continues the conversation from its saved history →=ARCH-12, in a new session of that tool. The sheet says so before the owner chooses. ← a native session belongs to one tool
@@ -644,6 +645,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r43 261226 HYPER-38✎ Model names alone → with their version where the tool reports one.
 - r42 261225 HYPER-10✎ HYPER-15✎ HYPER-27✎ Header always one line → a second line for the switch, a new conversation and the lobby's update button where larger text leaves no room for one view.
 - r41 261225 HYPER-10✎ HYPER-12✎ HYPER-15✎ HYPER-18✎ HYPER-23✎ HYPER-24✎ HYPER-27✎ HYPER-28✎ HYPER-33✎ HYPER-36✎ HYPER-37✎ HYPER-38✎ HYPER-39✎ HYPER-42✎ HYPER-43✎ HYPER-44✎ HYPER-45✎ HYPER-46✎ HYPER-47✎ HYPER-49+ HYPER-50+ Image frames → smoked glass panes. Body text 14 → 15 CSS px, one scale. Pressing area 36 → 44 CSS px. Status, plan and Stop → a pill outside the conversation. Notices in the content → toasts. New conversation in the header → after the tabs, in the header only without a tab line. Tool and model line → the title's sheet.
 - r40 261225 HYPER-6✎ HYPER-48✎ At most 6 previews open on the server, a setting, with the longest-idle one stopped past it → no limit and no setting. The other rules that close a preview stay.
