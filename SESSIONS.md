@@ -536,6 +536,7 @@ gusta-kind: sessions
 - 261226 decided T467: land 커밋의 push가 거절되면? → 로컬 land 커밋은 남기고 land=committed에 landDetail로 이유를 싣는다. 다음 반영 때 함께 올라간다 (alt: 폴더 쪽처럼 로컬 커밋도 되돌리기). 이유: 다른 대화는 로컬 land 브랜치에서 GUSTA를 받는다. T469 카드는 committed일 때 landDetail을 보여 주지 않는다
 - 261226 decided T468 HYPER-46: T468: 이전에 가져온 GUSTA 커밋을 작업 공간의 변경으로 볼까? → 보지 않는다: 갈라진 뒤 land 브랜치가 가졌던 내용과 같으면 다시 가져온다 (alt: merge-base와 다르면 모두 거절). 이유: 그대로 두면 다음 업데이트부터 거절된다
 - 261226 suggest HYPER-29: T468 중 확인: test/hyper-notices.test.mjs의 로그인 거절 알림 테스트가 이 기기에서 시작 커밋 소스로도 실패한다(로비 알림이 없음). 원인 확인 태스크 추천
+- 261226 decided T471 HYPER-46: T471: 작업 공간의 직접 커밋과 자동으로 가져온 GUSTA 커밋을 어떻게 구별할까? → 가져온 커밋에 GUSTA-Land 트레일러로 출처 커밋을 남기고 그 커밋이 쓴 내용만 제외한다. T468의 내용 일치 결정을 대신한다 (alt: land가 가졌던 내용과 같으면 모두 제외, merge-base와 다르면 모두 거절). 이유: 직접 커밋한 내용을 덮어쓰지 않고 다음 업데이트도 막지 않는다
 
 ## unlanded
 | id | tag | branch | commit | at |
