@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.26.2
+
+Released: 2026-12-26.
+
+- A tool whose sign-in cannot be shared between the two users of a Hyper server has two sign-ins on one account: one for the lobby and one for rooms. A room runs the tool from the project user's own sign-in, and each sign-in works without the other.
+- The accounts service starts, reports and removes the sign-in for rooms. Removing the account removes that sign-in too.
+- The Accounts card of such an account shows a line for the lobby and a line for rooms, each with its state, its account and its sign-in button.
+- A project session that lacks the sign-in for rooms says so and points to Accounts, where it used to report the tool as not installed.
+- `gusta accounts` is the short form of `gusta agents accounts` and lists the accounts without arguments.
+- The sign-in relay keeps credentials out of what the owner sees: a value after a credential label, a quoted value, a quoted label, an Authorization header and a credential that arrives apart from its label.
+- While a chat turn waits for `vibe loop` or `work run`, its plan carries each running task, its phase and the count of finished tasks. The plan sheet of a room shows one line for each under the current step, and the pill of a wide window shows the first.
+- A turn that stays open for background work is named as waiting. The pill says that it waits for delegated work and the sheet shows the time waited.
+- A turn in which the session answers several times shows and saves each answer by itself with its time, also after a reload.
+- Text that arrives inside the update limit reaches the screen even when nothing follows it.
+- Known limits: nobody has signed a tool in for rooms on a real server yet, so `agy login` as the project user is not measured. Sign-in notices are not split between the lobby and rooms: a sign-in on one side also clears the notice of the other.
+- These changes passed the full test suite together and each task was reviewed by a second session, except the fix to the first review of the rooms' sign-in, whose review did not run. None of them was looked at in a browser or on a phone.
+
 ## 0.26.1
 
 Released: 2026-12-26.
