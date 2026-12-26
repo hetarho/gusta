@@ -33,7 +33,7 @@ const worksOf = value => Array.isArray(value?.works) && value.works.length <= wo
   ? [...new Set(value.works)] : undefined
 
 // A turn has its own private directory on the project machine. The coordinator writes plan.json
-// and setting.json, its CLI commands yammy.json and runs.json. Simultaneous checks each own one other file.
+// and setting.json, its CLI commands yammy.json and runs.json. Simultaneous checks, loops and work runs each own one other file.
 // `launcher` starts the coordinator as another user, who gets the directory for the turn.
 export async function watchTurn({ root, project = root, env, signal, notify, launcher, interval = 1000 }) {
   const guard = await agentGuard([project, root], env)
@@ -71,11 +71,17 @@ export async function watchTurn({ root, project = root, env, signal, notify, lau
         try { guard(setting.value + '\n' + setting.why); next.setting = setting } catch { /* Never forward a held secret. */ }
       }
     }
-    for (const name of entries.filter(n => /^(work|check)-[a-f0-9-]{36}\.json$/.test(n)).slice(0, 32)) {
-      const kind = name.split('-')[0]
-      const item = turnProgress({ [kind]: await read(path.join(directory, name)) })[kind]
+    const delegated = []
+    for (const name of entries.filter(n => /^(work|check|loop)-[a-f0-9-]{36}\.json$/.test(n)).sort().slice(0, 32)) {
+      const kind = name.split('-')[0], data = await read(path.join(directory, name))
+      // A loop writes its one running task. A work run lists its attempts beside its totals.
+      if (kind === 'loop') { delegated.push(data); continue }
+      if (kind === 'work' && Array.isArray(data?.delegated)) delegated.push(...data.delegated)
+      const item = turnProgress({ [kind]: data })[kind]
       if (item && (!next[kind] || item.elapsed > next[kind].elapsed)) next[kind] = item
     }
+    const running = turnProgress({ delegated }).delegated.sort((a, b) => a.task.localeCompare(b.task, 'en', { numeric: true }))
+    try { guard(running.map(entry => entry.task + ' ' + entry.phase).join('\n')); next.delegated = running } catch { /* Never forward a held secret. */ }
     const snapshot = { ...turnProgress(next), ...(yammy ? { yammy } : {}) }
     if (closed || signal.aborted || JSON.stringify(snapshot) === JSON.stringify(last)) return
     last = snapshot
@@ -148,14 +154,34 @@ export async function reportWorkRun(name, env = process.env) {
   await keep(directory, 'runs.json', { works: [...works.filter(work => work !== name), name].slice(-workLimit) })
 }
 
+// The running task of one delegated command, written at each change of phase. `tasks` are the
+// open tasks of its scope; a finished task stays counted after it leaves them.
+export function delegatedReporter(kind, env) {
+  const finished = new Set(), all = new Set()
+  let reporter, opened = false
+  return {
+    finish(task) { finished.add(task); all.add(task) },
+    tell(task, phase, tasks = []) {
+      for (const id of tasks) all.add(id)
+      if (!task) return
+      all.add(task)
+      if (!opened) { opened = true; reporter = turnReporter(kind, env) }
+      reporter?.update({ task, phase, completed: finished.size, total: all.size })
+    },
+    close() { reporter?.close(); reporter = undefined; opened = true },
+  }
+}
+
+// A session of delegated work has its task in GUSTA_CHAT_TASK. The coordinator's own turn has none.
 export function checkProgress(env, index = 1, total = 1) {
   const reporter = turnReporter('check', env)
   if (!reporter) return
+  const task = env.GUSTA_CHAT_TASK ?? process.env.GUSTA_CHAT_TASK
   const started = Date.now()
   let last = started, bytes = 0
   function update() {
     const now = Date.now()
-    reporter.update({ tier: env.GUSTA_TIER, index, total, bytes, elapsed: now - started, quiet: now - last })
+    reporter.update({ tier: env.GUSTA_TIER, index, total, bytes, elapsed: now - started, quiet: now - last, ...(task ? { task } : {}) })
   }
   update()
   const timer = setInterval(update, 5000)

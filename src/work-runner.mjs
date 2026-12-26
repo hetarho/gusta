@@ -667,6 +667,15 @@ async function runGroup(options, deps, taken) {
   }
 
   const progress = turnReporter('work', options.env)
+  // The totals of the group, and beside them each running attempt's task and phase.
+  const report = async (integrating = null) => {
+    if (!progress) return
+    const board = await workBoard(options).catch(() => null)
+    if (!board?.ok) return
+    const { completed, total } = board.summary
+    const running = [...jobs.values()].map((job) => ({ task: job.taskId, phase: job.role === 'reviewer' ? 'review' : 'implementation' }))
+    progress.update({ ...board.summary, delegated: [...(integrating ? [{ task: integrating, phase: 'integration' }] : []), ...running].map((entry) => ({ ...entry, completed, total })) })
+  }
   try {
     while (!stopping) {
       for (const job of [...jobs.values()]) if (job.settled) await settle(job)
@@ -683,6 +692,7 @@ async function runGroup(options, deps, taken) {
       if (approved && !groupOf(state, group.id).operation) {
         await recordDecisionWait([])
         const key = integrationKey(approved)
+        await report(approved.taskId)
         try { await integrateWork({ ...options, attempt: approved.id, verify, signal: abort.signal }) } catch (error) {
           const current = (await readRuntime(context.root)).attempts[approved.id]
           // A planning commit or another landing can move the branch mid-check: try again a few times.
@@ -738,10 +748,7 @@ async function runGroup(options, deps, taken) {
         }
       }
       // Project this group's board at scheduling boundaries, never on a chat poll.
-      if (progress) {
-        const board = await workBoard(options).catch(() => null)
-        if (board?.ok) progress.update(board.summary)
-      }
+      await report()
       if (!jobs.size) {
         state = await readRuntime(context.root)
         if (limitStopped) break
