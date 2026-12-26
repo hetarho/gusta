@@ -574,12 +574,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T494 | cleanup | gusta-session-start-cleanup-220737c0 | 4d75f8cc1456 | 2026-12-26T15:54Z |
-| T505 | cleanup | gusta-session-start-cleanup-220737c0 | 1087b33d29cf | 2026-12-26T15:57Z |
-| T501 | cleanup | gusta-session-start-cleanup-220737c0 | 0802da1e8aa0 | 2026-12-26T15:59Z |
-| T502 | cleanup | gusta-session-start-cleanup-220737c0 | b8dc31c7cb64 | 2026-12-26T16:03Z |
-| T506 | cleanup | gusta-session-start-cleanup-220737c0 | 8b2cbf5161a1 | 2026-12-26T16:06Z |
-| T503 | cleanup | gusta-session-start-cleanup-220737c0 | b7282bf7 | 2026-12-26T16:23Z |
 | T408 | cleanup | gusta-session-start-cleanup-220737c0 | c4a03b70e77c | 2026-12-26T16:32Z |
 | T507 | cleanup | gusta-session-start-cleanup-220737c0 | 6d9bc3373434 | 2026-12-26T16:36Z |
 | T508 | cleanup | gusta-session-start-cleanup-220737c0 | ce55a2451141 | 2026-12-26T16:43Z |
