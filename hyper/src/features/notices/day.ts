@@ -14,3 +14,9 @@ export function dayLabel(lang: Language, at: string | undefined, now: Date) {
 }
 
 export const timeLabel = (lang: Language, at: string | undefined) => clockLabel(lang, new Date(at ?? ''));
+
+/** The day and the time of an ISO time, as a row of a conversation or a room words it; '' when it cannot be read. */
+export function dayTimeLabel(lang: Language, at: string) {
+  const day = dayLabel(lang, at, new Date());
+  return day && `${day} ${timeLabel(lang, at)}`;
+}

@@ -9,7 +9,11 @@ export const roomStream = (id: string) => room.replace('<projectId>', id);
 
 export const roomStates = ['idle', 'working', 'question', 'locked', 'stopped'] as const;
 export type RoomState = typeof roomStates[number];
-export type Room = { id: string; name: string; state: RoomState; status: string };
+export type Room = {
+  id: string; name: string; state: RoomState; status: string;
+  /** ISO time of the newest message, null without one. Absent from a server that does not tell it. */
+  lastChat?: string | null;
+};
 export type Notice = {
   project: { id: string; name: string } | null;
   summary: string;
