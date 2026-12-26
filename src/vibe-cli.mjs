@@ -148,7 +148,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 이 세션 행의 커밋·at도 갱신해 올린다(오래 걸리는 작업이 죽은 세션으로 보이지 않게)
   vibe prune [--tag <tag>] [--work <name>]      마감 정리: 합쳐진 작업 묶음·단위의 worktree·브랜치, 이 세션의 wip/<tag>,
                                                 반영된 loop 세션의 스냅샷·기록(refs/gusta/units·loops, 원격 포함; -leak은 보존).
-                                                spec/SETTINGS.md prune-branches가 false면 건너뜀. 안 합쳐진 커밋·미커밋 변경은 보존
+                                                반영된 세션·통합 후보·Yammy 후보와 선택이 기록된 비교의 고르지 않은 변형도 worktree·브랜치째 지운다.
+                                                spec/SETTINGS.md prune-branches가 false면 건너뜀. 안 합쳐진 커밋·미커밋 변경은 보존.
+                                                summary 한 줄: 종류별 개수·확보한 공간·반영 전이라 보존한 수
   vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
   vibe usage report (--tag <tag> | --session <id>) [--project-dir <dir>]
@@ -386,6 +388,8 @@ export async function runVibeCLI(args) {
       const { compactStatus, compactPlan } = await import('./start-preview.mjs')
       printJSON(action === 'status' ? compactStatus(result) : compactPlan(result))
     } else printJSON(result)
+    // The removal in one line for the person at the terminal. Standard output stays the JSON a caller parses.
+    if (action === 'prune' && result.summary) process.stderr.write(`${result.summary}\n`)
     if (result.ok === false || (action === 'brief' && (result.view ? result.sourceComplete === false : result.complete === false))) process.exitCode = 1
   } catch (error) {
     if (!(error instanceof SkillPackageError)) throw error
