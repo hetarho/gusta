@@ -1090,8 +1090,8 @@
       "host": "srv2304254",
       "pid": 2389036
     },
-    "phase": "checking",
-    "signal": "2026-12-26T11:15:12.295Z",
+    "phase": "verified",
+    "signal": "2026-12-26T11:20:47.885Z",
     "cohort": [
       {
         "id": "69c52022aa1d396b9bce2f67",
@@ -1110,13 +1110,13 @@
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
         "schemaVersion": 1,
-        "ok": false,
-        "exitCode": 1,
+        "ok": true,
+        "exitCode": 0,
         "cached": false,
         "timedOut": false,
         "cancelled": false,
         "stale": false,
-        "ms": 332214,
+        "ms": 333339,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "2f8820dd72b43b4b8054e1dfb09fad9a3d6037c0",
@@ -1124,21 +1124,20 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "3e180d0eb7f1aa66954cb42471e4600c8a8763f6",
-        "tree": "4aa02928c22fd4a105d2ce230e4bf15e8ff47555",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log",
+        "commit": "48eab1a04b8c350beb311746c66d8c54162f9a69",
+        "tree": "064484f94e327023ff6ba7f8e96628a42b5cdf66",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-c34809d3-2af7-4092-bd5d-18d85999d315.log",
         "tail": [
-          "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
-          "    generatedMessage: true,",
-          "    code: 'ERR_ASSERTION',",
-          "    actual: [ { tool: 'claude', label: 'default', loggedIn: true, identifier: null, sides: null, usage: null, usageReason: 'no-report-yet' }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, sides: null, usage: 41.6, usageAt: '2026-12-26T11:06:52.091Z' } ],",
-          "    expected: [ { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null, usageReason: 'no-report-yet' }, { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6, usageAt: '2026-12-26T11:06:52.091Z' } ],",
-          "    operator: 'deepStrictEqual',",
-          "    diff: 'simple'",
-          "  }"
+          "> node ./bin/gusta.mjs validate --allow-empty",
+          "",
+          "Validated 24 skills",
+          "",
+          "> @haeram/gusta@0.26.1 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 398개 파일, 9,075,763 bytes"
         ],
         "failedTests": [],
-        "failure": "assertion",
         "cleanup": {
           "scope": "process-group",
           "signalled": false,
@@ -1191,6 +1190,49 @@
           }
         ],
         "at": "2026-12-26T11:11:51.277Z"
+      },
+      {
+        "candidate": "48eab1a04b8c350beb311746c66d8c54162f9a69",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 333339,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "2f8820dd72b43b4b8054e1dfb09fad9a3d6037c0",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "48eab1a04b8c350beb311746c66d8c54162f9a69",
+            "tree": "064484f94e327023ff6ba7f8e96628a42b5cdf66",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-c34809d3-2af7-4092-bd5d-18d85999d315.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.26.1 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 398개 파일, 9,075,763 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-26T11:20:47.886Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-ceff61a2-aa90-406e-8f9d-3709c6b75597",
