@@ -45,7 +45,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T521 | Fix review findings of T519 | ARCH | - | todo |
+| T521 | Fix review findings of T519 | ARCH | - | doing@261226.cleanup |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

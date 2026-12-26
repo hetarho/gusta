@@ -237,6 +237,31 @@ test('keep leaves a remote variant another device changed after the publish, and
   assert.deepEqual([kept.pushed, kept.remoteCopy], [true, { removed: ['ab/moved/b'], kept: ['ab/moved/c'] }])
   assert.deepEqual(await heads(remote, 'moved'), ['ab/moved/c', 'ab/moved/record'])
   assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/moved/c'), changed)
+  // The record left names what is left: c stands, the removed ones are closed. Another device goes on from it.
+  const left = JSON.parse(await git(remote, 'show', 'refs/heads/ab/moved/record:record.json')).variants
+  assert.deepEqual(Object.entries(left).map(([name, variant]) => [name, Boolean(variant.tip)]), [['a', true], ['b', true], ['c', false]])
+  await git(b, 'checkout', '-q', '--detach')
+  const resumed = await abResume({ targetRoot: b, slug: 'moved', basePort: 4905 })
+  assert.deepEqual([resumed.ok, resumed.resumed, resumed.published.pushed], [true, ['c'], true], JSON.stringify(resumed))
+  assert.equal(await git(resumed.variants[2].path, 'rev-parse', 'HEAD'), changed)
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/moved/c'), changed)
+})
+
+test('keep leaves a changed remote variant this device fast-forwarded to without publishing it', async (t) => {
+  const { a, b, remote, temporary } = await devices(t, 'along')
+  const started = await abStart({ targetRoot: a, slug: 'along', variants: 3, basePort: 4941 })
+  for (const variant of ['a', 'b', 'c']) await run(a, 'along', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  await git(b, 'fetch', '-q', 'origin'); await git(b, 'checkout', '-q', '-b', 'ab/along/c', 'origin/ab/along/c')
+  await git(b, 'commit', '-q', '--allow-empty', '-m', 'more'); await git(b, 'push', '-q', 'origin', 'ab/along/c')
+  const changed = await git(b, 'rev-parse', 'ab/along/c')
+  await choose(a, 'along', 'b')
+  // This device's own branch follows the remote, but it never published that commit.
+  await git(a, 'fetch', '-q', 'origin', 'ab/along/c'); await git(started.variants[2].path, 'merge', '-q', '--ff-only', changed)
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'along', chosen: ['b'] }), ['a', 'c'])
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/along/c'), changed)
+  const kept = await abKeep({ targetRoot: a, slug: 'along', variant: 'b' })
+  assert.deepEqual([kept.pushed, kept.remoteCopy], [true, { removed: ['ab/along/b'], kept: ['ab/along/c'] }])
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/along/c'), changed)
 })
 
 test('a choice stands across its closing and is asked again once the chosen variant is published at a new commit', async (t) => {
@@ -277,4 +302,22 @@ test('resume on a second device takes a closing over: unchanged variants close h
   assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/both/record'), before)
   assert.equal(JSON.parse(await git(remote, 'show', 'refs/heads/ab/both/record:record.json')).closed.state, closedState)
   assert.deepEqual([await chosenOn(a, 'both'), await chosenOn(b, 'both')], [['b'], ['b']])
+})
+
+test('resume keeps a closed variant that stands here one commit behind the tip it was closed at', async (t) => {
+  const { a, b, temporary } = await devices(t, 'behind')
+  const started = await abStart({ targetRoot: a, slug: 'behind', variants: 2, basePort: 4951 })
+  for (const variant of ['a', 'b']) await run(a, 'behind', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  const first = await abResume({ targetRoot: b, slug: 'behind', basePort: 4961 })
+  const here = await git(b, 'rev-parse', 'ab/behind/a')
+  // The first device goes one commit further on a, then closes it: the second fetched that commit but its branch stayed.
+  await writeFile(path.join(started.variants[0].path, 'app.js'), 'module.exports = "a, one more"\n')
+  assert.deepEqual(await abPublish({ targetRoot: a, slug: 'behind' }).then((result) => [result.ok, result.committed]), [true, ['a']])
+  await git(b, 'fetch', '-q', 'origin', 'ab/behind/a')
+  await choose(a, 'behind', 'b')
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'behind', chosen: ['b'] }), ['a'])
+  const taken = await abResume({ targetRoot: b, slug: 'behind' })
+  assert.deepEqual([taken.ok, taken.closed, taken.localWork, taken.published.pushed], [true, undefined, ['a'], false], JSON.stringify(taken))
+  assert.equal(await git(b, 'rev-parse', 'ab/behind/a'), here)
+  assert.ok(await exists(first.variants[0].path))
 })

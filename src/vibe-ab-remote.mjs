@@ -94,24 +94,43 @@ export async function fetchComparison(context, slug) {
 }
 
 // When a comparison ends its remote copy goes too, the branches under the same rule as the local ones. A remote
-// record this device has not seen is another device's newer work and stays. So does a branch that moved since this
-// device last published or received it (for a closed variant: since it was closed here): it is `kept`, and the
-// record stays with it so that work can still be found. Each deletion holds only while the remote is at the tip
-// read here. Returns what was removed, or null when this device never published.
+// record this device has not seen is another device's newer work and stays. So does a branch that is not at the tip
+// last published: the one this device last published or received, for a closed variant the one its closing saw
+// published (closed.tips; without that, it stays). Such a branch is `kept` with the scaffold branch it may stand on,
+// and the record is replaced by one of what is left: the kept variants stand, the others are closed, so another
+// device resumes that work. Each deletion holds only while the remote is at the tip read here. Returns what was
+// removed, or null when this device never published.
 export async function dropRemote(context, slug, record, { branches }) {
-  const { remote } = context
+  const { root, remote } = context
   if (!remote || record.published?.remote !== remote) return null
   try {
     const theirs = await listRemote(context, slug), name = recordBranch(slug)
     if (theirs[name] && theirs[name] !== record.published.state) return { removed: [], reason: 'remote-ahead' }
     const known = await publishedTips(context, record)
-    for (const tree of [...Object.values(record.variants ?? {}), record.scaffoldTree]) if (tree?.tip && theirs[tree.branch] === tree.tip) known[tree.branch] = tree.tip
+    for (const tree of Object.values(record.variants ?? {})) if (tree.tip && record.closed?.tips?.[tree.branch]) known[tree.branch] = record.closed.tips[tree.branch]
     const others = Object.keys(theirs).filter((branch) => branch !== name)
-    const kept = branches ? others.filter((branch) => theirs[branch] !== known[branch]) : []
+    const moved = branches ? others.filter((branch) => theirs[branch] !== known[branch]) : []
+    const kept = others.filter((branch) => moved.includes(branch) || (moved.length && branch === record.scaffoldTree?.branch))
     const removed = Object.keys(theirs).filter((branch) => branch === name ? !kept.length : branches && !kept.includes(branch))
-    if (removed.length) await runRemote(context, ['push', '--quiet', ...removed.map((branch) => `--force-with-lease=refs/heads/${branch}:${theirs[branch]}`), remote, ...removed.map((branch) => `:refs/heads/${branch}`)])
+    const pushes = removed.map((branch) => `:refs/heads/${branch}`)
+    if (kept.length) pushes.push(`${await remainder(root, slug, record, theirs, known, kept)}:refs/heads/${name}`)
+    if (pushes.length) await runRemote(context, ['push', '--quiet', ...[...removed, ...(kept.length ? [name] : [])].map((branch) => `--force-with-lease=refs/heads/${branch}:${theirs[branch] ?? ''}`), remote, ...pushes])
     return { removed, ...(kept.length ? { kept } : {}) }
   } catch (error) { return { removed: [], reason: 'push-failed', error: reason(error) } }
+}
+
+// The record commit of an ended comparison that left branches on the remote: a kept variant stands at the remote's
+// tip, every other one is closed at the tip it was removed at (one without a known tip is left out).
+async function remainder(root, slug, record, theirs, known, kept) {
+  const left = portable(record)
+  for (const [variant, entry] of Object.entries(left.variants)) {
+    if (kept.includes(entry.branch)) delete entry.tip
+    else entry.tip ??= theirs[entry.branch] ?? known[entry.branch]
+    if (!kept.includes(entry.branch) && !entry.tip) delete left.variants[variant]
+  }
+  const feedback = await git(root, ['show', `${record.published.state}:feedback.json`]).then(JSON.parse).catch(() => ({ notes: {}, chosen: null }))
+  const tree = await recordTree(root, { 'record.json': text(left), 'feedback.json': text(feedback), 'tips.json': text(Object.fromEntries(kept.map((branch) => [branch, theirs[branch]]))) })
+  return (await git(root, ['commit-tree', tree, '-m', `ab ${slug}: comparison record`])).trim()
 }
 
 // { <branch>: <sha> } as this device last published or received them: the tips.json of the record commit it last saw.

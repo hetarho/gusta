@@ -1003,7 +1003,7 @@ export async function abResume(options = {}, injected = {}) {
 
 // The variants the remote's record closed (abClose on another device) and this device still holds. One that stands
 // here at the tip it was closed at holds nothing of this device: its worktree and branch go as abClose removes them,
-// and it is closed in this record too. One with a commit or an uncommitted file of its own stays as it is, and so
+// and it is closed in this record too. One at any other commit (ahead or behind) or with an uncommitted file stays as it is, and so
 // does every one under SETTINGS prune-branches false. Returns { closed, local }: the names taken over and kept.
 async function takeClosed(ctx, record, theirs) {
   const closed = [], local = []
@@ -1012,7 +1012,7 @@ async function takeClosed(ctx, record, theirs) {
     const variant = record.variants[name]
     if (!tip || !variant || variant.tip) continue
     const here = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${variant.branch}^{commit}`], [1, 128]))?.trim() || null
-    const own = here && here !== tip && (await git(ctx.root, ['merge-base', '--is-ancestor', here, tip], [1, 128])) === null
+    const own = here && here !== tip
     const busy = variant.active && processAlive(variant.active)
     if (!prune || own || busy || await dirty(variant) || (variant.path && await assertVariantBranch(variant).then(() => false, () => true))) { local.push(name); continue }
     stopServer(variant)
