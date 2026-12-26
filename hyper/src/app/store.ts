@@ -3097,6 +3097,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       transport.post(routes.answerExternal.path.replace(':id', encodeURIComponent(id)), { approve })),
     end: (id) => changeExternal(() => transport.del(routes.endExternalSession.path.replace(':id', encodeURIComponent(id)))),
     endAll: () => changeExternal(() => transport.del(routes.endExternalSessions.path)),
+    removeRight: (id) => changeExternal(() => transport.del(routes.removeExternalRight.path.replace(':id', encodeURIComponent(id)))),
+    removeRights: () => changeExternal(() => transport.del(routes.removeExternalRights.path)),
   };
 
   // One request of a view. Its answer goes to the view that asked and is not kept here.

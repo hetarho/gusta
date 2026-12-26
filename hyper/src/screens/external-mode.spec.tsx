@@ -292,6 +292,8 @@ it('requests nothing outside the external routes and writes nothing on the devic
     await app.emit({ stream: 'system', kind: kind as 'rooms', data: {} });
   }
   await app.emit({ stream: 'system', kind: 'upgrade' as never, data: { state: 'running' } });
+  // Neither the devices that may reconnect nor a waiting reconnect request is shown or asked for (HYPER-32).
+  for (const name of ['Devices that may reconnect', 'asks to reconnect', 'External access']) expect(text()).not.toContain(name);
   await app.connect('lost');
   await app.connect('online');
   await app.open({ stream: 'lobby' });

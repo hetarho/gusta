@@ -220,18 +220,22 @@ GUSTA then installs no proxy and creates no DNS record. Settings shows the name 
 
 A session stays open while you use it and ends the chosen time after the last use. Before that, only these close it: **Log out** on the external page, ending it in Settings (one or all), disconnecting the host name, or a stop or restart of the server. A page left open does not count as use. Settings lists each active session with its start and the same rule. Work a session started in a room goes on.
 
+**Reconnecting.** A device whose session ended by its idle time may ask for a new one without a code, for 24 hours after that end. Its external page then shows **Reconnect** beside the code entry. Press it, and a trusted device shows the request as a reconnection with the same confirmation number, the device, the idle time and the scope; one with notifications on also gets a notification. Approve within 2 minutes, only if the numbers match. The new session has the scope, the lobby reading and the idle time of the ended one, with the projects of it that are still registered, and when it ends by its idle time the 24 hours start again.
+
+The right to reconnect ends, and the device starts with a code again, after: **Log out** on the external page, ending the session or removing the device in Settings, a refused request, 3 requests in a row without an answer, disconnecting the host name, or a stop or restart of the server. The page then shows the code entry alone and never says why. Under external access, Settings lists the devices that may reconnect with the scope and the time until which they may, apart from the active sessions. **Remove** takes the right from one device and **Remove all** from every one; ending all sessions leaves this list as it is.
+
 ### What it allows and where it stops
 
 In a room in scope you see the tabs and the list of past conversations. You can read them, send a message with images into any of them, answer a question, choose on a plan, press Stop, start a new conversation, run Yammy, and read reports and preview addresses. The page has no control to close a tab or to choose a model. From outside, a preview address opens only with a connected preview domain.
 
 - **The lobby is read-only.** You see the room list with each room's state and the notices of the rooms in scope. The lobby's open conversations appear as tabs only if the code allowed it, without an input box, a list of past ones or a new-conversation button; its closed ones never appear. It takes no message, hand-over or button.
 - **A room out of scope does not exist** for the session: it is in no list, notice, preview or event. Notices about accounts, sign-ins, your screens and the server are not shown either.
-- **Never from an external session:** accounts and sign-ins; the preview domain and the external host name; server administration and upgrades; adding or removing a project; closing a tab or `/clear`; memory and procedures; your own screens, their buttons and the look; tool, model, language and theme settings; GUSTA settings, the inbox and installing or updating a project’s GUSTA; pairing, pairing codes, external codes and the list of external sessions; opening or closing a preview; answering a rights request, withdrawing an always-allowed kind or changing any other permission. The `/config` and `/agents` commands are refused. The server refuses all of this itself, not only the page.
+- **Never from an external session:** accounts and sign-ins; the preview domain and the external host name; server administration and upgrades; adding or removing a project; closing a tab or `/clear`; memory and procedures; your own screens, their buttons and the look; tool, model, language and theme settings; GUSTA settings, the inbox and installing or updating a project’s GUSTA; pairing, pairing codes, external codes, the list of external sessions and the list of devices that may reconnect; opening or closing a preview; answering a rights request, withdrawing an always-allowed kind or changing any other permission. The `/config` and `/agents` commands are refused. The server refuses all of this itself, not only the page.
 - **Always allow pauses.** Once an external session sends a message, answers a question, chooses on a plan, starts a new conversation or runs Yammy in a room, every rights request of that room waits for a trusted device, also for work you send from there. The external page shows such a request as waiting for a trusted device and cannot answer it. The pause survives the end of the session and a restart. A new conversation on a trusted device ends it only once the commanded conversations are closed and idle; on a trusted device the room shows the mark and how to end it. A commanded conversation keeps its own mark for good, so opening it again or a message into it pauses the room again ([Conversations](#conversations)).
 - **The scope limits the web, not the server.** Every project runs as the one user `gusta-work`, so work started in a room in scope can still reach another project's files. A project added after the approval is out of scope.
 - **Sessions end at a restart** of the server.
 - **The host name is public:** it appears in certificate logs.
-- **Nothing is kept on the external device** but the session's cookie: no draft, last shown tab, read mark, offline copy or home-screen install.
+- **Nothing is kept on the external device** but the session's cookie and the reconnect mark: no draft, last shown tab, read mark, offline copy or home-screen install.
 - **The external page uses walnut before a session starts.** An active session shows the chosen theme, without your custom colours, typefaces or screens.
 
 ### Check it on first use
@@ -502,18 +506,22 @@ sudo -H -u gusta -- env PATH=/home/gusta/.local/bin:/opt/gusta-hyper/bin:/usr/bi
 
 세션은 사용하는 동안 열려 있고, 마지막 사용 후 고른 시간이 지나면 끝납니다. 그 전에 세션을 닫는 것은 외부 페이지의 **로그아웃**, 설정에서 종료(하나 또는 모두), 호스트 이름 연결 해제, 서버 중지나 재시작뿐입니다. 페이지를 열어 두기만 한 것은 사용이 아닙니다. 설정에는 활성 세션마다 시작 시각과 같은 규칙이 보입니다. 세션이 방에서 시작한 작업은 계속됩니다.
 
+**다시 연결.** 미사용 시간으로 세션이 끝난 기기는 그 뒤 24시간 동안 코드 없이 새 세션을 요청할 수 있습니다. 이때 그 기기의 외부 페이지에는 코드 입력 옆에 **다시 연결**이 보입니다. 누르면 신뢰 기기에 다시 연결 요청으로 같은 확인 번호, 기기, 미사용 시간, 범위가 보이고, 알림을 켠 신뢰 기기에는 알림도 옵니다. 번호가 같을 때만 2분 안에 승인합니다. 새 세션은 끝난 세션의 범위, 로비 읽기, 미사용 시간을 그대로 가지며 프로젝트는 그중 아직 등록된 것입니다. 새 세션이 미사용 시간으로 끝나면 24시간이 다시 시작됩니다.
+
+다시 연결할 권리는 다음 뒤에 끝나고, 그 기기는 다시 코드로 시작합니다: 외부 페이지의 **로그아웃**, 설정에서 그 세션을 종료하거나 기기를 제거, 요청 거절, 답 없이 끝난 요청 3번 연속, 호스트 이름 연결 해제, 서버 중지나 재시작. 그 뒤 페이지에는 코드 입력만 보이고 이유는 알려 주지 않습니다. 설정의 외부 접속에는 다시 연결할 수 있는 기기가 활성 세션과 따로, 범위와 가능한 시각과 함께 보입니다. **제거**는 한 기기의, **모두 제거**는 모든 기기의 권리를 없앱니다. 세션을 모두 종료해도 이 목록은 그대로입니다.
+
 #### 할 수 있는 것과 한계
 
 범위 안의 방에는 탭과 지난 대화 목록이 보입니다. 대화를 읽고, 어느 대화에든 이미지를 포함한 메시지를 보내고, 질문에 답하고, 계획에서 선택하고, 중지·새 대화·Yammy 실행을 하고, 보고서와 미리보기 주소를 볼 수 있습니다. 탭을 닫거나 모델을 고르는 버튼은 없습니다. 밖에서는 미리보기 도메인을 연결해야 미리보기 주소가 열립니다.
 
 - **로비는 읽기 전용입니다.** 범위 안 방의 목록과 방마다의 상태, 알림이 보입니다. 로비의 열린 대화는 코드에서 허용한 경우에만 탭으로 보이며, 입력란·지난 대화 목록·새 대화 버튼은 없습니다. 닫은 로비 대화는 보이지 않습니다. 메시지·작업 넘기기·버튼은 받지 않습니다.
 - **범위 밖의 방은 세션에 없는 방입니다.** 목록·알림·미리보기·이벤트 어디에도 나오지 않습니다. 계정·로그인·소유자 화면·서버에 관한 알림도 보이지 않습니다.
-- **외부 세션에서는 절대 할 수 없는 것:** 계정과 로그인, 미리보기 도메인과 외부 호스트 이름, 서버 관리와 업그레이드, 프로젝트 추가·제거, 탭 닫기와 `/clear`, 기억과 절차, 소유자 화면·그 버튼·모습, 도구·모델·언어·테마 설정, GUSTA 설정과 결정함, 프로젝트 GUSTA 설치·업데이트, 페어링·페어링 코드·외부 코드·외부 세션 목록, 미리보기 열기·닫기, 권한 요청에 답하기·항상 허용 철회·그 밖의 권한 부여와 변경. `/config`와 `/agents` 명령은 거절됩니다. 이 모두는 페이지뿐 아니라 서버가 직접 거절합니다.
+- **외부 세션에서는 절대 할 수 없는 것:** 계정과 로그인, 미리보기 도메인과 외부 호스트 이름, 서버 관리와 업그레이드, 프로젝트 추가·제거, 탭 닫기와 `/clear`, 기억과 절차, 소유자 화면·그 버튼·모습, 도구·모델·언어·테마 설정, GUSTA 설정과 결정함, 프로젝트 GUSTA 설치·업데이트, 페어링·페어링 코드·외부 코드·외부 세션 목록·다시 연결할 수 있는 기기 목록, 미리보기 열기·닫기, 권한 요청에 답하기·항상 허용 철회·그 밖의 권한 부여와 변경. `/config`와 `/agents` 명령은 거절됩니다. 이 모두는 페이지뿐 아니라 서버가 직접 거절합니다.
 - **항상 허용이 멈춥니다.** 외부 세션이 어떤 방에 메시지를 보내거나, 질문에 답하거나, 계획에서 선택하거나, 새 대화를 시작하거나, Yammy를 실행하면 그 방의 모든 권한 요청은 신뢰 기기를 기다립니다. 신뢰 기기에서 보낸 작업도 같습니다. 외부 페이지에는 그런 요청이 신뢰 기기를 기다리는 것으로 보이며 답할 수 없습니다. 세션이 끝나거나 서버를 재시작해도 남습니다. 신뢰 기기의 새 대화는 명령받은 대화를 모두 닫고 진행 중인 일이 없을 때만 표시를 끝내며, 신뢰 기기의 방에는 표시와 끝내는 방법이 보입니다. 명령받은 대화에는 표시가 계속 남으므로, 다시 열거나 메시지를 보내면 방이 다시 멈춥니다([대화](#대화)).
 - **범위는 웹을 제한할 뿐 서버를 격리하지 않습니다.** 모든 프로젝트가 `gusta-work` 사용자 하나로 실행되므로, 범위 안 방에서 시작한 작업이 다른 프로젝트의 파일에 닿을 수 있습니다. 승인 뒤에 추가한 프로젝트는 범위 밖입니다.
 - **서버를 재시작하면 세션이 끝납니다.**
 - **호스트 이름은 공개됩니다.** 인증서 공개 로그에 남습니다.
-- **외부 기기에는 세션 쿠키만 남습니다.** 초안, 마지막에 본 탭, 읽음 표시, 오프라인 사본, 홈 화면 설치가 없습니다.
+- **외부 기기에는 세션 쿠키와 다시 연결 표식만 남습니다.** 초안, 마지막에 본 탭, 읽음 표시, 오프라인 사본, 홈 화면 설치가 없습니다.
 - **외부 페이지는 세션 시작 전 walnut입니다.** 활성 세션에는 선택한 테마가 보이지만 직접 바꾼 색·글꼴·화면은 적용되지 않습니다.
 
 #### 처음 쓸 때 확인하기

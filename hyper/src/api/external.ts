@@ -1,4 +1,4 @@
-// External access as a trusted device sees it (HYPER-30, HYPER-31). No answer but the issue's carries the code's digits,
+// External access as a trusted device sees it (HYPER-30, HYPER-31, HYPER-52). No answer but the issue's carries the code's digits,
 // and no answer or event carries the DNS token.
 import contract from '@contract';
 import type { Answer } from './accounts';
@@ -14,12 +14,17 @@ export type ExternalRequest = ExternalGrant & { id: string; confirm: string; dev
 export type ExternalSession = {
   id: string; device: string; projects: ExternalScope; lobby: boolean; startedAt: string; minutes: number;
 };
+/** A device that may reconnect without a code, until `until` (HYPER-52). */
+export type ExternalRight = { id: string; device: string; projects: ExternalScope; lobby: boolean; until: string };
 export type External = {
   /** The connected external host name. External access is off without one. */
   host: string | null;
   /** The unused code, without its digits. */
   code: { expiresAt: string } | null;
   request: ExternalRequest | null;
+  /** The waiting reconnect requests, one a device. */
+  reconnects: ExternalRequest[];
+  rights: ExternalRight[];
   sessions: ExternalSession[];
 };
 const hostStates = ['none', 'manual', 'connecting', 'connected', 'failed'] as const;
@@ -40,12 +45,18 @@ export type ExternalActions = {
   answer(id: string, approve: boolean): Promise<Answer>;
   end(id: string): Promise<Answer>;
   endAll(): Promise<Answer>;
+  /** Takes the right to reconnect from one device. */
+  removeRight(id: string): Promise<Answer>;
+  removeRights(): Promise<Answer>;
 };
 
 export function readExternal(data: unknown): External | undefined {
-  const { host, code, request, sessions } = (data ?? {}) as Partial<External>;
+  const { host, code, request, reconnects, rights, sessions } = (data ?? {}) as Partial<External>;
   if (!Array.isArray(sessions)) return undefined;
-  return { host: host ?? null, code: code ?? null, request: request ?? null, sessions };
+  return {
+    host: host ?? null, code: code ?? null, request: request ?? null,
+    reconnects: Array.isArray(reconnects) ? reconnects : [], rights: Array.isArray(rights) ? rights : [], sessions,
+  };
 }
 
 export function readExternalCode(data: unknown): ExternalCode | undefined {
