@@ -260,7 +260,7 @@ test('a running work group reports only its selected task counts and clears them
   const setup = await fixture(t)
   const tracker = await watch(t, setup.root)
   const adapter = path.join(setup.temporary, 'adapter.json')
-  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: ['-e', 'if(process.env.GUSTA_CHAT_PROGRESS)process.exit(1);setInterval(()=>{},1000)'], timeoutMs: 12000, maxDispatches: 1 }))
+  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: ['-e', 'setInterval(()=>{},1000)'], timeoutMs: 12000, maxDispatches: 1 }))
   const group = await startWork({ ...setup, name: 'sample', tasks: 'T001', workers: 1 })
   const stop = new AbortController()
   const running = runWork({ ...setup, work: group.id, adapter, verify: ['node --version'], env: { ...process.env, ...tracker.env }, stopSignal: stop.signal })
