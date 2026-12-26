@@ -1294,6 +1294,7 @@ const settingTextEn = {
   'hyper-external-port': ['External port', 'The port of external access on this machine.'],
   'hyper-dev-port': ['Check port', 'The port that serves a change being checked.'],
   'hyper-preview-base': ['Preview domain', 'Save - to turn public previews off. Connect a name in Preview domain.'],
+  'hyper-tools-update': ['Agent tool update', 'The server updates Claude Code, Codex and agy when they stay behind. The tools\' own automatic update is not affected.'],
 } satisfies Record<string, [string, string]>;
 const settingTextKo: Record<keyof typeof settingTextEn, [string, string]> = {
   'land': ['반영 브랜치', '끝난 작업이 들어가는 브랜치'],
@@ -1328,6 +1329,7 @@ const settingTextKo: Record<keyof typeof settingTextEn, [string, string]> = {
   'hyper-external-port': ['외부 접속 포트', '이 컴퓨터에서 외부 접속이 쓰는 포트'],
   'hyper-dev-port': ['확인용 포트', '확인 중인 변경을 띄우는 포트'],
   'hyper-preview-base': ['미리보기 도메인', '-를 저장하면 공개 미리보기가 꺼짐. 이름은 미리보기 도메인에서 연결'],
+  'hyper-tools-update': ['에이전트 도구 업데이트', '뒤처진 Claude Code·Codex·agy를 서버가 업데이트함. 도구 자체의 자동 업데이트에는 영향 없음'],
 };
 const settingTexts: Record<Language, Record<string, [string, string]>> = { en: settingTextEn, ko: settingTextKo };
 export const settingText = (lang: Language, key: string) => Object.hasOwn(settingTextEn, key) ? settingTexts[lang][key] : undefined;

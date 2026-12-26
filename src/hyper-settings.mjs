@@ -17,11 +17,17 @@ const SHEETS = ['agents', 'yammy-level']
 const refuse = (statusCode, message, reason) => Object.assign(new Error(message), { statusCode, ...(reason && { data: { reason } }) })
 const forServer = key => SETTINGS[key].group === 'server'
 
+// A switch of the web client is true or false, whichever pair of words the key is saved with.
+const ON_OFF = 'on|off'
+const worded = key => SETTINGS[key].values === ON_OFF
+const shown = (key, value) => worded(key) ? value === 'on' : value
+const saved = (key, value) => worded(key) && typeof value === 'boolean' ? (value ? 'on' : 'off') : value
+
 // A key that takes free input beside its named values is a text.
 export function kindOf(key) {
   const { values } = SETTINGS[key]
   if (SHEETS.includes(key)) return { kind: 'sheet', values: null }
-  if (values === 'true|false') return { kind: 'switch', values: null }
+  if (values === 'true|false' || values === ON_OFF) return { kind: 'switch', values: null }
   return values.includes('|') && !values.includes('<') ? { kind: 'choice', values: values.split('|') } : { kind: 'text', values: null }
 }
 
@@ -38,8 +44,8 @@ export function settingRows({ global, project }, t) {
   return {
     settings: settings.map(({ key, value, source, note }, index) => {
       const lobbyOnly = Boolean(project) && forServer(key), { kind, values } = kindOf(key)
-      const inherited = project ? every.settings[index].value : SETTINGS[key].default
-      return { key, group: SETTINGS[key].group, kind, values, value: lobbyOnly ? inherited : value, own: !lobbyOnly && ['file', 'legacy-cfg'].includes(source),
+      const inherited = shown(key, project ? every.settings[index].value : SETTINGS[key].default)
+      return { key, group: SETTINGS[key].group, kind, values, value: lobbyOnly ? inherited : shown(key, value), own: !lobbyOnly && ['file', 'legacy-cfg'].includes(source),
         inherited, confirm: SETTINGS[key].confirm ? t(...SETTINGS[key].confirm) : null, lobbyOnly, note }
     }),
     errors,
@@ -105,7 +111,7 @@ export function create({ env, services, deps = {} }) {
     }
     if (inProject && forServer(key)) throw refuse(409, t('This setting belongs to the server. Change it in the lobby.', '서버 전체의 설정입니다. 로비에서 바꾸세요.'), 'lobby-only')
     if (key === 'agents' && value !== null) throw refuse(409, t('Change the policy in its sheet: the coordinator interprets it first.', '정책은 전용 시트에서 바꾸세요. 조정자가 먼저 해석합니다.'), 'sheet')
-    return { key, value, needsYes: () => { if (SETTINGS[key].confirm && confirmed !== true) throw refuse(409, t(...SETTINGS[key].confirm), 'confirm') } }
+    return { key, value: saved(key, value), needsYes: () => { if (SETTINGS[key].confirm && confirmed !== true) throw refuse(409, t(...SETTINGS[key].confirm), 'confirm') } }
   }
 
   // A public name: what the setting says is what the server does, so it changes with its connection alone. A name is
