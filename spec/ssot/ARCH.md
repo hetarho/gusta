@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r44 | Development and verification rules for the GUSTA kit.
+> r45 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -368,8 +368,22 @@ gusta-first: [1, 3, 5]
   - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=HYPER-6.
   - A temporary folder is removed by what made it, on success and on failure. At its start the hyper server removes GUSTA's temporary folders whose process no longer runs. ← a killed process removes nothing
   - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
+- ARCH-35 [o] The text of an inbox line is in the owner's language, cfg.lang.
+  - A session that adds an inbox line writes its text in cfg.lang. ← the owner settles the inbox, and a line they cannot read holds every line beside it
+  - Identifiers stay as written in any language: decision and task IDs, refs, commands, paths, setting keys, code and document literals, and the `until@<host>` clause. ← they are looked up as written
+  - The date, the kind word and the refs of a line keep FORMAT notation. Spec documents keep the document language →=ARCH-3.
+  - Log lines are not covered.
+  - The CLI never refuses a line for its language. ← no check without a model tells the language of a line for every cfg.lang; the rule is in the texts a writing session reads
+  - Lines saved in another language are translated on the owner's request, never by themselves.
+    - A session translates. The reads of the inbox and of Progress stay without a model call →~HYPER-42 →~HYPER-45.
+    - Only the text changes. The date, the kind, the refs and the `until@<host>` clause stay, and the question, the choice, the alternatives and the reason all remain.
+    - A line already in cfg.lang is left alone.
+    - The CLI replaces the texts of one request in one coordination event. A line that was settled or changed since it was read is skipped and reported, and the other lines are still replaced.
+    - A replaced line has a new id. ← the id is derived from the line
+  - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
+- r45 261226 ARCH-35+ No rule named the language of an inbox line → its text is in cfg.lang, and saved lines in another language are translated on the owner's request by a session, with the CLI replacing only the text.
 - r44 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
 - r43 261226 ARCH-2✎ The lock recorded when it was installed → nothing but the package version and the files, so the same install writes the same bytes everywhere.
 - r42 261226 ARCH-8✎ ARCH-13✎ Delegated work as one step of the coordinator's plan → reported per task with its phase and count by the command that runs it. A session waiting for background work read as answering → named as waiting. One turn's answers joined → each by itself with its time. Throttled text could stay off the screen → shown within one second.
