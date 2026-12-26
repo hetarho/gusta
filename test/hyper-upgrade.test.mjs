@@ -574,8 +574,15 @@ test('the start route answers at once, reports each step as one event and one re
   assert.deepEqual(state, server.events.at(-1)[2])
   assert.deepEqual(shown(await readRun(f.env)), state)
   assert.equal((await stat(upgradeRunFile(f.env))).mode & 0o777, 0o600)
-  await new Promise(resolve => setImmediate(resolve))
-  await assert.rejects(server.post(), { statusCode: 409, message: /2\.0\.0 waits on dev/ })
+  // The route frees its own run a few turns after the waiting state is told: until then a start is refused as running.
+  let refusal
+  for (let turn = 0; turn < 200; turn += 1) {
+    refusal = await server.post().then(() => null, error => error)
+    if (!/already running/.test(refusal?.message ?? '')) break
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.equal(refusal?.statusCode, 409)
+  assert.match(refusal.message, /2\.0\.0 waits on dev/)
   assert.equal(server.events.length, 4)
 })
 
