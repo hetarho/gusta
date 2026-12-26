@@ -1126,7 +1126,43 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "921bdbeb-36cc-4454-8568-b3422b941905",
+    "owner": "chat-304b220a",
+    "ownerId": "91fb6fddc4ea5858ee26dc43",
+    "via": "merge",
+    "land": "main",
+    "base": "de6762b00f55639ed3ad159f375c0e67e956cc32",
+    "closing": {
+      "branch": "main-next",
+      "tip": "e50f29c3645e542dcd6033e722f551223d45ea88"
+    },
+    "at": "2026-12-26T15:52:49.098Z",
+    "deadline": "2026-12-26T16:52:43.339Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 204226
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T15:52:49.098Z",
+    "cohort": [
+      {
+        "id": "91fb6fddc4ea5858ee26dc43",
+        "tag": "chat-304b220a",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-304b220a",
+        "head": "e50f29c3645e542dcd6033e722f551223d45ea88",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "c5441408-6120-460a-9b4e-0720162640e3",
