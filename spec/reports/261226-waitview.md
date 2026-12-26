@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-waitview
-> mode:autopilot | host:srv2304254 | from:2026-12-26T09:57:35.334Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T09:57:35.334Z | to:2026-12-26T11:15:08.151Z | push:-
 
 ## done
 - task T478: completed · claude/sonnet@high → claude[default] (3b7d38f5e4e0)
@@ -448,14 +448,11 @@ gusta-kind: report
 - review T488 (unit 8): approved by codex
 - shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log)
 - shared integration: integration-failed (3e180d0eb7f1aa66954cb42471e4600c8a8763f6); full verification is not repeated automatically.
-- time: 1h14m — implementation 56m/8 (model 43m, task checks 13m), gate 0m, CI 0m, host 18m; slowest T483 17m; input 18.0M tokens, cache read 96%
-- task checks: 25 runs, 13m
 - review T490 (unit 1): approved by codex
+- time: 3m — implementation 2m/1 (model 1m, task checks 1m), gate 0m, CI 0m, host 1m; slowest T490 2m; input 0.7M tokens, cache read 94%
+- task checks: 4 runs, 1m
 
 ## next
-- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
-- verification: 1 rounds, 1 failed; pending repair: T490; code pushed: false
-- priority task: T490
-- landing waits: integration-failed (gate ceff61a2-aa90-406e-8f9d-3709c6b75597) — The host queued T490 for a fresh unit. Follow continuation to resume within the original deadline.
-  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log)
-- session branch on origin: gusta-session-start-waitview-e9798664 at 2ef1fd38be98b3e9b32e08c4da545f9c69d21daf
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-waitview-e9798664 at 042d1dc8b56c656aaf0e3821937c50c56829219e
