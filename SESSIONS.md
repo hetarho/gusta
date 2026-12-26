@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extrecon | srv2304254 | autopilot | 2026-12-26T22:45Z | 2026-12-26T22:55Z | T535 | gusta-session-start-extrecon-8c120f68 | 46adeb37bc75 | 93d981459ae326989811fe35 |
+| extrecon | srv2304254 | autopilot | 2026-12-26T22:45Z | 2026-12-26T22:59Z | - | gusta-session-start-extrecon-8c120f68 | affc4fce6c55 | 93d981459ae326989811fe35 |
 | atu1 | srv2304254 | autopilot | 2026-12-26T22:57Z | 2026-12-26T22:57Z | T524 | gusta-session-start-atu1-5d93c742 | 81bdb23d9ac2 | b918a32a059580b6c53e0d4e |
 
 ## inbox
@@ -582,8 +582,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T534 | extrecon | gusta-session-start-extrecon-8c120f68 | b0646050faf0 | 2026-12-26T22:55Z |
+| T535 | extrecon | gusta-session-start-extrecon-8c120f68 | affc4fce6c55 | 2026-12-26T22:59Z |
 
 ## log
+- 261226 T535 done
 - 261226 T534 done
 - 261226 gusta-update-ssot HYPER r54: HYPER-4✎ HYPER-51✎, T524-T530 rewritten
 - 261226 T533 done
@@ -603,4 +605,3 @@ gusta-kind: sessions
 - 261226 sketch agent-tool-updates start
 - 261226 fix hyper live: connected host names come before the preview base address
 - 261226 cleanup-on-land: T408 T493-T503 landed, released 0.26.4 (43289291)
-- 261226 T523 done
