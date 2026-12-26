@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extrecon | srv2304254 | autopilot | 2026-12-26T22:45Z | 2026-12-26T22:45Z | T534 | gusta-session-start-extrecon-8c120f68 | 56624851b662 | 93d981459ae326989811fe35 |
+| extrecon | srv2304254 | autopilot | 2026-12-26T22:45Z | 2026-12-26T22:55Z | - | gusta-session-start-extrecon-8c120f68 | b0646050faf0 | 93d981459ae326989811fe35 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -576,7 +576,13 @@ gusta-kind: sessions
 - 261226 decided T532: T532 `vibe inbox rewrite` 파일 형식과 같은 id가 두 번 나올 때의 처리 → 한 줄에 `<id> <새 본문>`(id 뒤 나머지가 그대로 본문이라 따옴표·|를 이스케이프하지 않음), 같은 id가 두 번이면 호출 전체를 거절하고 아무것도 쓰지 않음. 대안: JSON 항목 | 마지막 항목이 이김. 이유: 번역 한 줄이 본문 한 줄이라 가장 단순하고, 같은 id 두 번은 작성 실수라 어느 쪽을 고를 근거가 없음
 - 261226 decided T534 HYPER-52 ARCH-22: T534: 재연결 표식 쿠키를 언제 내려 주고 끝내나? → 승인은 다른 기기에서 일어나므로 표식은 세션 쿠키와 함께 코드 입력·재연결 요청의 응답에서 내려 주고 승인 전에는 아무것도 열지 않는다. 재연결 요청마다 세션 쿠키와 표식을 새로 내려 이전 값은 바로 죽는다(같은 기기의 둘째 요청은 같은 승인 대기에 새 쿠키만 받는다). 표식 수명은 소유자 조작 보고(touch) 때마다 다시 설정한다. 모두 종료는 활성 세션만 끝내고 재연결 목록은 전용 경로로 지운다. 승인 대기 중 나가기도 로그아웃이라 권리를 끝낸다. 경로 정의는 touches 밖 src/hyper-contract.json에 더했다 (대안: 승인 뒤 첫 상태 조회에서 표식 발급 | 모두 종료가 재연결 목록도 삭제). 이유: 응답 하나로 두 쿠키가 함께 가고, 오래 쓰는 세션에서도 표식이 먼저 만료되지 않으며, HYPER-52는 권리를 잃는 경우로 그 기기 세션의 종료와 목록 삭제만 적었다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T534 | extrecon | gusta-session-start-extrecon-8c120f68 | b0646050faf0 | 2026-12-26T22:55Z |
+
 ## log
+- 261226 T534 done
 - 261226 gusta-update-ssot HYPER r54: HYPER-4✎ HYPER-51✎, T524-T530 rewritten
 - 261226 T533 done
 - 261226 T538 done
@@ -596,4 +602,3 @@ gusta-kind: sessions
 - 261226 fix hyper live: connected host names come before the preview base address
 - 261226 cleanup-on-land: T408 T493-T503 landed, released 0.26.4 (43289291)
 - 261226 T523 done
-- 261226 T522 done
