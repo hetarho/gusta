@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.26.4
+
+Released: 2026-12-26.
+
+- What GUSTA creates for a piece of work goes away once that work is in the land branch. `vibe prune` covers session worktrees, integration candidates, Yammy candidates and the unchosen variants of a decided comparison, with their branches here and on the remote, and it runs after a loop that ended with an error too. A landing by squash or rebase counts as landed.
+- Nothing that holds work is removed: a worktree with a changed or untracked file, one in which a session works, a candidate or variant the owner has not decided on, a branch GUSTA did not create, and a remote branch that moved since GUSTA pushed it all stay. `prune-branches: false` keeps every branch and worktree.
+- A Hyper server removes a conversation's workspace and its branch once its work has landed, it holds no changed file, no turn works in it and its conversation had no message for one hour. The conversation stays, and its next message makes a new workspace. The list of past conversations marks the workspaces that hold work not landed, with size and age, and the owner removes one there after a confirmation.
+- A Hyper server runs the removal for every project at its start and every hour, and tells the room in one line what was removed and what was kept.
+- A preview loses its worktree however it closes. A preview whose server no longer runs closes, and a preview of the land branch closes when nobody opened it for 24 hours. A comparison's previews close when its choice is recorded.
+- Run records under the project's Git directory are removed 14 days after their work landed, and Git's own maintenance runs after a removal.
+- A Hyper upgrade keeps the running version and the one before it and removes older version folders.
+- A hand-over from the Hyper lobby to a room whose last conversation works opens a new conversation there, where it used to be refused.
+- A probe of a tool that ignores its time limit is killed. The tests remove their folders and end their fixture processes.
+- Known limits: none of this has run on a real Hyper server yet, so what the first hourly removal frees there is not measured. Leftover processes and temporary folders of earlier test runs are not removed by this version. The lobby's wider rights are not part of it.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone.
+
 ## 0.26.3
 
 Released: 2026-12-26.
