@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r47 | One always-on server commands every project and administers itself from the owner's phone.
+> r48 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -102,6 +102,8 @@ gusta-first: [1, 2, 5]
     - Where larger text or a very narrow window leaves less beside them than the word of one view, the header gets a second line. The switch stands in it, and after the switch the button for a new conversation where the header has one →~HYPER-27. Back, the name and the menu stay in the first line. ← every view and every button stays in use at a larger text size
     - The lobby's update button moves to a second line in the same way.
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
+    - An account with two sign-ins →=ARCH-16 is one card with a line for the lobby and a line for rooms. Each line has its state, its identifier and its own sign-in button.
+    - A line that is signed out says in words where the account cannot be used: the lobby or the rooms.
   - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
   - Motion is quick and functional and follows the phone's reduced-motion setting. What is pressed is at least 44 CSS px high and wide, also under a control that is drawn smaller.
@@ -120,6 +122,8 @@ gusta-first: [1, 2, 5]
   - Connection lost: the client says so, keeps the draft and resumes from the last event after reconnecting.
   - Every allowed account and tool at its limit →=ARCH-16: the room shows the reset time from the run's receipt and nothing is retried by a model call.
   - Sign-in expired: a notice names the tool and the account label. The owner signs in again from the accounts view →=ARCH-16.
+    - For an account with two sign-ins the notice also says which one expired: the lobby's or the rooms'.
+  - A tool signed in for the lobby alone, chosen in a room: the room says that it is not signed in for rooms and that the owner signs in from the accounts view.
   - Preview failed to start: the notice gives the reason and shows no address.
 - HYPER-14 [o] No code editor or diff viewer, no comparison page with memo and choose controls in the web client, and no limit on concurrently working rooms or conversations.
 - HYPER-15 [o] The web client wears the look of the GUSTA site in four themes, one per wallpaper of the site: walnut, midnight, forest and ebony.
@@ -668,6 +672,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r48 261226 HYPER-10✎ HYPER-13✎ One state and one sign-in button per account → an account with two sign-ins shows a line for the lobby and a line for rooms. A lobby-only tool chosen in a room was refused as unusable there → the room names the missing sign-in for rooms.
 - r47 261226 HYPER-46✎ The update committed on the folder's branch alone → on the land branch too. A workspace with work that has not landed refused the message → takes GUSTA's files from the land branch in a commit of their own.
 - r46 261226 HYPER-4✎ HYPER-29✎ A notice for every turn's end → only for what the owner has to know, and earlier ones of ordinary answers hidden. Read one at a time → also all at once with one button.
 - r45 261226 HYPER-23✎ HYPER-38✎ HYPER-39✎ HYPER-50✎ The model control in the header's title → in the input box, the title a name only. The header stepping away while the owner reads and with the keyboard open → always in sight.
