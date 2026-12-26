@@ -46,7 +46,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T492 | The host update takes the remote land branch before it commits | HYPER ARCH | T491 | todo |
+| T492 | The host update takes the remote land branch before it commits | HYPER ARCH | T491 | doing@261226.lockfix |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

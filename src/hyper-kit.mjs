@@ -10,7 +10,7 @@ import { installSkills, readLock } from './installer.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { gitAt } from './project-git.mjs'
 import { PROVIDERS, SHARED_CLIENTS } from './providers.mjs'
-import { runRemote } from './session-publish.mjs'
+import { fetchTracking, runRemote } from './session-publish.mjs'
 import { SEMVER } from './spec-format.mjs'
 import { compareVersions } from './toolkit-manifest.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -129,6 +129,26 @@ async function entriesOf(git, commit) {
   }))
 }
 
+// Before a commit is written on the local land branch, the branch takes what the remote one already carries (HYPER-46).
+// It moves only forward and never by a merge, and the folder that has it checked out follows. A remote that cannot be
+// read or has no such branch, a local branch with commits of its own and a changed file in the way of the move all leave
+// the branch and that folder as they were: the update then commits as without a remote. It never throws.
+async function followRemote(root, session) {
+  const { remote } = session, { land } = session.branches
+  if (!remote || !land) return
+  const git = gitAt(root), ref = `refs/heads/${land}`, tracking = `refs/remotes/${remote}/${land}`
+  try {
+    const tip = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+    await fetchTracking(args => runRemote(session, args), remote, ref, tracking)
+    const theirs = await git(['rev-parse', '--verify', '--quiet', `${tracking}^{commit}`])
+    if (theirs === tip) return
+    await git(['merge-base', '--is-ancestor', tip, theirs])
+    const holder = session.workspace.git.worktrees.find(({ branch, prunable }) => branch === land && !prunable)
+    if (holder) await gitAt(holder.path)(['merge', '--quiet', '--ff-only', '--no-overwrite-ignore', theirs])
+    else await git(['update-ref', ref, theirs, tip])
+  } catch {}
+}
+
 // Gives the land branch GUSTA's files as the folder's commit has them, in a commit of their own and without a checkout
 // (HYPER-46). `names`: the files of the folder's commit. It answers {land: 'committed' | 'same', landDetail?} or
 // {land: 'refused', landReason?, landFiles?, landDetail?}, and never throws. `landDetail` is a line of Git: with
@@ -138,6 +158,7 @@ async function reachLand(root, { session, commit, names, message, version }) {
   const refused = (landReason, landFiles = []) => ({ land: 'refused', landReason, landFiles, landBranch: land })
   let scratch
   try {
+    await followRemote(root, session)
     const tip = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => null)
     if (!tip) return refused('no-branch')
     const theirs = await entriesOf(git, tip), ours = await entriesOf(git, commit)
@@ -295,15 +316,19 @@ export async function takeFiles(folder, land) {
 // Installs GUSTA in a project's folder and commits the files of the installer alone, on the branch the folder is on. From
 // another branch than the land branch, the land branch gets the same files too. Runs as the project user when there is
 // one. `layout` is for a project without GUSTA. A project that has it keeps the agents its lock names. It answers
-// {commit, publish, land, ...} with `land` null or as reachLand says, or {refused, files?, detail?}. After a refusal, and
-// after an error it throws, the folder is as before. `broken` alone says that it is not.
+// {commit, publish, land, ...} with `land` null or as reachLand says, or {refused, files?, detail?}. On the land branch
+// the folder first moves on to what the remote one carries: when that has the same lock and files, nothing is committed
+// and `commit` is that tip. After a refusal, and after an error it throws, the folder is as before, but for that move.
+// `broken` alone says that it is not.
 export async function changeKit(root, { version, layout }) {
   // The package on disk can be another version after an update of the server that waits for its restart.
   if ((await getPackageInfo()).version !== version) return { refused: 'version' }
-  const git = gitAt(root), { files } = await readLock(root), first = !Object.keys(files).length
-  const options = { targetRoot: root, agents: first && layout ? [layout] : undefined }
-  const session = await vibeSession({ targetRoot: root }, { unborn: true }), { branch, remote } = session
+  const git = gitAt(root), session = await vibeSession({ targetRoot: root }, { unborn: true }), { branch, remote } = session
   if (!branch || await gitOperation(root)) return { refused: 'branch' }
+  // Before the plan, which is made on the files the move leaves.
+  if (branch === session.branches.land) await followRemote(root, session)
+  const { files } = await readLock(root), first = !Object.keys(files).length
+  const options = { targetRoot: root, agents: first && layout ? [layout] : undefined }
 
   // A conflict names its file before the first colon.
   const plan = await installSkills({ ...options, dryRun: true }).catch(error => {
@@ -333,13 +358,18 @@ export async function changeKit(root, { version, layout }) {
     // A project can ignore these folders. Its other conversations get GUSTA from the commit alone.
     await git(['add', '--force', '--all', ...FROM_FILE], pathspecs(names))
     staged = true
-    // --only leaves out what the owner has staged.
-    await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', message, ...FROM_FILE], pathspecs(names))
-    commit = await git(['rev-parse', '--verify', 'HEAD'])
-    if (alone) await runRemote(session, ['push', '--quiet', '--no-follow-tags', remote, `${commit}:${ref}`]).catch(async error => {
-      // The answer of a push can be lost after the remote took it.
-      if (await remoteTip(session, ref).catch(() => null) !== commit) throw error
-    })
+    // The branch has the same lock and files already, as after a move on to a remote that holds this update.
+    const differing = head === null || (await git(['--literal-pathspecs', 'diff', '--cached', '--name-only', '-z', '--no-renames', head, '--', ...OWN_TOPS]))
+      .split('\0').some(name => names.includes(name))
+    if (differing) {
+      // --only leaves out what the owner has staged.
+      await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', message, ...FROM_FILE], pathspecs(names))
+      commit = await git(['rev-parse', '--verify', 'HEAD'])
+      if (alone) await runRemote(session, ['push', '--quiet', '--no-follow-tags', remote, `${commit}:${ref}`]).catch(async error => {
+        // The answer of a push can be lost after the remote took it.
+        if (await remoteTip(session, ref).catch(() => null) !== commit) throw error
+      })
+    }
   } catch (error) {
     const detail = oneLine(error)
     try {
@@ -350,6 +380,7 @@ export async function changeKit(root, { version, layout }) {
     return { refused: 'failed', detail }
   }
   const { land } = session.branches
+  commit ??= head
   return {
     commit, publish: alone ? 'published' : publishes ? 'apart' : 'off',
     ...land && land !== branch ? await reachLand(root, { session, commit, names, message, version }) : { land: null },

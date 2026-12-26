@@ -259,7 +259,8 @@ test('the commit is published only where the push setting publishes the branch, 
     [[...on, '- land-via: pr'], null, 'off'],
     [on, ({ run }) => run('checkout', '--quiet', '-b', 'topic'), 'off'],
     [on, async ({ put, run }) => { await put('app.txt', 'mine\n'); await run('commit', '--quiet', '-am', 'not published') }, 'apart'],
-    [on, async ({ run }) => { await run('commit', '--quiet', '--allow-empty', '-m', 'elsewhere'); await run('push', '--quiet', 'origin', 'main'); await run('reset', '--quiet', '--hard', 'HEAD^') }, 'apart'],
+    // A branch that is only behind the remote one moves on to it first, so the commit is alone on top of it.
+    [on, async ({ run }) => { await run('commit', '--quiet', '--allow-empty', '-m', 'elsewhere'); await run('push', '--quiet', 'origin', 'main'); await run('reset', '--quiet', '--hard', 'HEAD^') }, 'published'],
   ]) {
     const made = await withRemote(t, { settings })
     await prepare?.(made)
@@ -270,6 +271,81 @@ test('the commit is published only where the push setting publishes the branch, 
     assert.ok(CONTRACT.kitPublishing.includes(publish))
     assert.equal(await made.state(), 'current')
   }
+})
+
+// A commit on the remote's main that the project lacks, made from a second clone. `update`: it holds the server's GUSTA.
+async function ahead({ root, remote }, { update = false } = {}) {
+  const clone = await mkdtemp(path.join(path.dirname(root), 'clone-')), run = (...args) => git(clone, ...args)
+  await run('clone', '--quiet', remote, '.')
+  await run('config', 'user.name', 'Other')
+  await run('config', 'user.email', 'other@example.com')
+  await writeFile(path.join(clone, 'other.txt'), 'other\n')
+  if (update) await installSkills({ targetRoot: clone })
+  await run('add', '--all')
+  await run('commit', '--quiet', '-m', update ? 'the update, made elsewhere' : 'work elsewhere')
+  await run('push', '--quiet', 'origin', 'main')
+  return run('rev-parse', 'HEAD')
+}
+const LAND = ['- push: false', '- land: main']
+
+test('on the land branch the update first moves on to the remote one, and commits nothing when that holds the update', async t => {
+  for (const [settings, publish] of [[LAND, 'off'], [['- push: true', '- land: main'], 'published']]) {
+    const made = await withRemote(t, { settings }), theirs = await ahead(made, { update: true })
+    const done = await made.change()
+    assert.deepEqual([done.state, done.commit, done.publish, done.land], ['done', theirs, publish, null])
+    assert.deepEqual([await made.run('rev-parse', 'main'), await made.tip(), await made.run('status', '--porcelain')], [theirs, theirs, ''])
+    assert.equal(await readFile(made.at('other.txt'), 'utf8'), 'other\n')
+    assert.deepEqual([await made.state(), (await made.send()).state], ['current', 'working'])
+  }
+  // A remote commit without the update becomes the parent of the update's commit.
+  const made = await withRemote(t, { settings: LAND }), theirs = await ahead(made)
+  const done = await made.change()
+  assert.deepEqual([await made.run('rev-parse', 'main^'), await made.run('rev-parse', 'main'), await made.tip()], [theirs, done.commit, theirs])
+  assert.equal(await made.run('log', '-1', '--format=%s'), `Update GUSTA to ${SERVER_VERSION}`)
+})
+
+test('from another branch the land branch moves on to the remote one before it is compared, and its folder follows', async t => {
+  for (const update of [true, false]) for (const holder of [false, true]) {
+    const made = await withRemote(t, { settings: LAND }), there = path.join(path.dirname(made.root), 'beside')
+    await made.run('checkout', '--quiet', '-b', 'topic')
+    if (holder) await made.run('worktree', 'add', '--quiet', there, 'main')
+    const head = await made.run('rev-parse', 'topic'), theirs = await ahead(made, { update })
+    const done = await changeKit(made.root, { version: SERVER_VERSION }), main = await made.run('rev-parse', 'main')
+    assert.deepEqual([done.land, await made.run('rev-parse', update ? 'main' : 'main^'), await made.run('rev-parse', 'topic^')], [update ? 'same' : 'committed', theirs, head])
+    assert.deepEqual(await kitOf(made.run, 'main'), await kitOf(made.run, 'topic'))
+    if (holder) assert.deepEqual([await git(there, 'rev-parse', 'HEAD'), await git(there, 'status', '--porcelain'), await readFile(path.join(there, 'other.txt'), 'utf8')], [main, '', 'other\n'])
+  }
+})
+
+test('a land branch with a commit of its own is neither moved nor merged, and the update commits as without a remote', async t => {
+  for (const topic of [false, true]) {
+    const made = await withRemote(t, { settings: LAND })
+    await made.run('commit', '--quiet', '--allow-empty', '-m', 'not published')
+    const mine = await made.run('rev-parse', 'main'), theirs = await ahead(made, { update: true })
+    if (topic) await made.run('checkout', '--quiet', '-b', 'topic')
+    const done = await changeKit(made.root, { version: SERVER_VERSION })
+    assert.deepEqual([await made.run('rev-parse', 'main^'), await made.run('rev-list', '--merges', 'main'), await made.tip()], [mine, '', theirs])
+    assert.deepEqual([done.land, await made.run('rev-parse', 'HEAD')], [topic ? 'committed' : null, done.commit])
+  }
+})
+
+test('an uncommitted change in the way of the move leaves the folder and the land branch as they were', async t => {
+  // In the room's own folder.
+  const made = await withRemote(t, { settings: LAND })
+  await ahead(made, { update: true })
+  await made.put(SKILL, 'mine\n')
+  const before = await made.folder()
+  await assert.rejects(made.change(), refused('uncommitted', { files: [SKILL] }))
+  assert.deepEqual([await made.folder(), await made.state()], [before, 'older'])
+  // In another folder that has the land branch checked out.
+  const other = await withRemote(t, { settings: LAND }), there = path.join(path.dirname(other.root), 'beside')
+  await other.run('checkout', '--quiet', '-b', 'topic')
+  await other.run('worktree', 'add', '--quiet', there, 'main')
+  await ahead(other, { update: true })
+  await writeFile(path.join(there, SKILL), 'mine\n')
+  const main = await other.run('rev-parse', 'main'), done = await changeKit(other.root, { version: SERVER_VERSION })
+  assert.deepEqual([done.land, done.landReason, done.landFiles], ['refused', 'uncommitted', [SKILL]])
+  assert.deepEqual([await other.run('rev-parse', 'main'), await other.run('rev-parse', 'topic'), await readFile(path.join(there, SKILL), 'utf8')], [main, done.commit, 'mine\n'])
 })
 
 // A project whose land branch is main, with its folder on another branch.
