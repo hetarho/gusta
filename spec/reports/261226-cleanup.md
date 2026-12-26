@@ -12,6 +12,7 @@ gusta-kind: report
 - task T506: completed · claude[default] (c229b1ff351a)
 - task T503: completed · claude/sonnet@high → claude[default] (1916b4bbd27d)
 - task T408: completed · claude/opus@high → claude[default] (4eb00e5e6211)
+- task T507: completed · claude[default] (8131d2409938)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -391,6 +392,7 @@ gusta-kind: report
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 - 261226 decided T494: T494 touches에 test/hyper-e2e.test.mjs를 더했다. 선택: 같은 태스크에서 기대값을 고침(잠긴 방 넘김은 이제 새 대화로 가고, 커밋 없는 프로젝트라 HYPER-41 이유로 거절). 대안: 후속 태스크. 이유: 이전 거절 문장을 단언해 이 변경으로 반드시 깨진다.
 - 261226 decided T408: T408: 선택 기록이 프리뷰를 마지막으로 연 시각보다 오래됐으면 닫을까? → 닫지 않는다. 선택 뒤 같은 이름으로 다시 연 비교는 새로 볼 것이 있다고 보고, 옛 기록으로 새 변형을 지우지 않는다 (alt: 기록이 있으면 항상 닫고 지운다). 고르지 않은 변형은 로컬 worktree와 브랜치만 지우고 원격 사본은 vibe ab keep이나 stop --remove가 지운다. 미커밋 변경이 있는 변형이 있으면 그 비교는 아무것도 지우지 않는다
+- 261226 decided T507: T507: 미선택 변형의 원격 브랜치는 이 기기가 가진 tip과 원격 tip이 같을 때만 lease로 삭제하고, 삭제한 변형의 tip은 기기 기록에 남겨 선택 기록의 source를 유지한다. 대안: 기록을 다시 게시해 source를 새로 계산(저장된 선택이 무효가 됨)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -444,6 +446,7 @@ gusta-kind: report
 - review T506 (unit 5): approved by codex
 - review T503 (unit 6): approved by codex, 1 findings
 - review T408 (unit 7): changes_requested by codex, 4 findings → T507
+- review T507 (unit 8): changes_requested by codex, 2 findings → T508
 
 ## next
 - continue remaining work
