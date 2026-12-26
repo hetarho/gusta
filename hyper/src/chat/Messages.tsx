@@ -29,7 +29,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   const rightsEnds = rights && toldEnds(messages, rights.finished);
   const publishEnds = publishes && toldEnds(messages, publishes.finished, publishEnd);
   const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text }) => ({ who: 'user', text }));
-  const list = messages.map(({ who, text, choices, passed, ended }, index) => {
+  const list = messages.map(({ who, text, choices, passed, ended, at }, index) => {
     const right = rightsEnds?.get(index);
     if (right) return <Fragment key={`rights-${right.id}`}>{rights!.card(right)}</Fragment>;
     const publish = publishEnds?.get(index);
@@ -38,6 +38,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
       <article className={who === 'user' ? 'message owner-message' : 'message'}
         aria-label={t(lang, who === 'user' ? 'you' : 'coordinator')} key={index}>
         {formatText(text, actions)}
+        {at && timeOfDay(at, lang) && <time className="passed-mark answer-time" dateTime={at}>{timeOfDay(at, lang)}</time>}
         {choices && <Choices lang={lang} options={choices} later={[...messages.slice(index + 1), ...afterTranscript]}
           choose={choose} held={held} />}
         {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
@@ -76,6 +77,12 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
       })}
     </div>
   );
+}
+
+/** The time of day an answer was written, in the interface language. '' for a time that cannot be read. */
+export function timeOfDay(at: string, lang: Language) {
+  const date = new Date(at);
+  return Number.isFinite(date.getTime()) ? date.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) : '';
 }
 
 function Photos({ lang, photos = [] }: { lang: Language; photos?: Attachment[] }) {

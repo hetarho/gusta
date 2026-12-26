@@ -107,28 +107,34 @@ function withoutLetters(text, [written, seen]) {
   const [one, other] = [spoken(cut(closed(text), written)), cut(openShown(text), seen)]
   return one.length < other.length ? one : other
 }
-// The messages of a turn as its session read them: [{ messages, text }], those read together and what it wrote next (ARCH-13).
-// None for a turn of one message. Without any text the parts still tell the messages apart.
-// `parts`: how many messages each has, and its checked text.
+// The answers of a turn: [{ messages, text, at }], the messages its session read together, what it wrote next and when
+// (ARCH-13). An answer that followed the end of background work has no message. None for a turn of one message and one
+// answer. Without any text the parts still tell the messages apart. A turn whose answers all followed a message is saved
+// as before, without the times.
+// `parts`: how many messages each has, its checked text, its time, and its `start` if a result began it.
 function turnParts(messages, parts) {
-  if (messages.length < 2) return undefined
+  if (parts.length < 2 && messages.length < 2) return undefined
+  const timed = parts.some(({ start }) => start)
   let from = 0
-  return parts.map(({ messages: count, text }) => ({ messages: messages.slice(from, from += count), ...(text ? { text } : {}) }))
+  return parts.map(({ messages: count, text, at }) => ({ messages: messages.slice(from, from += count), ...(text ? { text, ...(timed && at ? { at } : {}) } : {}) }))
 }
+// A turn can end behind an answer without another word, or with text that may not be kept: the part that began there is none.
+const begun = parts => parts.filter(({ messages, text }) => messages || text)
 // The parts of a turn without a whole answer, or without one yet, with what may be kept and sent of their texts. The last
 // one can end in the middle of a secret. `whole`: whether one of them had a letter of a whole secret.
 function checkedParts(parts, guard) {
   const { held } = findSecrets(parts, guard)
-  return { checked: parts.map(({ messages, text }, index) => ({ messages, text: framed(withoutLetters(text, held[index])) })), whole: held.flat().includes(Infinity) }
+  return { checked: parts.map(({ text, texts, ...part }, index) => ({ ...part, text: framed(withoutLetters(text, held[index])) })), whole: held.flat().includes(Infinity) }
 }
-// When each part after the first began: when its first message was passed. `times`: that of each message after the first.
+// When each part after the first began: its own `start`, or else when its first message was passed. `times`: that of each
+// message after the first.
 function laterStarts(parts, times) {
   let from = 0
-  return parts.slice(0, -1).flatMap(({ messages }) => times[(from += messages) - 1] ?? [])
+  return parts.slice(0, -1).flatMap(({ messages }, index) => parts[index + 1].start ?? times[(from += messages) - 1] ?? [])
 }
 // What to keep of such a turn: its parts, and as `written` their texts joined, unless there is none or one held a secret.
 export function keptTurn(messages, parts, guard, times = []) {
-  const { checked, whole } = checkedParts(parts, guard)
+  const { checked: all, whole } = checkedParts(parts, guard), checked = begun(all)
   return { written: !whole && checked.map(({ text }) => text).filter(Boolean).join('\n\n') || undefined, parts: turnParts(messages, checked), starts: laterStarts(checked, times) }
 }
 const visible = (value, t) => {
@@ -219,7 +225,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
       text = await answering
       guardText(text, guard)
       if (findSecrets(coordinator.parts ?? [], guard).split) guard.refuse()
-      const answers = (coordinator.answers ?? []).map(({ messages, text }) => ({ messages, text: framed(spoken(text)) }))
+      const answers = begun(coordinator.answers ?? []).map(({ text, texts, ...part }) => ({ ...part, text: framed(spoken(text)) }))
       parts = turnParts(messages(), answers)
       starts = laterStarts(answers, times)
     } catch (error) {
@@ -263,6 +269,13 @@ export function createChat({ root, project = root, whole = false, provider, env,
       // The text that ended here is the last but one: the next one has begun.
       onRead?.(before && checkedParts(coordinator.parts, turn.guard).checked.at(-2).text || undefined)
     }) ?? false
+  }
+
+  // The answer that has just ended while the turn goes on, as it may be sent: { text, at }. The next one has begun.
+  function endedAnswer() {
+    if (!checked) return undefined
+    const { text, at } = checkedParts(coordinator?.parts ?? [], checked).checked.at(-2) ?? {}
+    return text ? { text, at } : undefined
   }
 
   // What a view shows of the working turn while the session writes it, as it may be sent. `text` is all of it, or `open`,
@@ -359,6 +372,7 @@ export function createChat({ root, project = root, whole = false, provider, env,
     turn,
     pass,
     openText,
+    endedAnswer,
     // Sent once with the next message to the coordinator. Local commands leave it waiting.
     carry(value) { evidence = value },
     get carrying() { return evidence !== undefined },

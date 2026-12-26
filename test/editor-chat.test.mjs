@@ -1989,6 +1989,63 @@ test('each answer of a turn is sent and saved with the messages it followed (ARC
   assert.equal((await turnsOf(root, other))[0].parts.length, 2)
 })
 
+// A Claude that answers, waits for background work and answers its end. Both answers end in a choices block.
+async function twiceAnsweringBin(root) {
+  const bin = path.join(root, '../twice-bin')
+  await mkdir(bin)
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const send = event => console.log(JSON.stringify(event)), stream = event => send({ type: 'stream_event', event })
+const tasks = (...ids) => send({ type: 'system', subtype: 'background_tasks_changed', tasks: ids.map(task_id => ({ task_id })) })
+const answer = text => {
+  stream({ type: 'content_block_start', content_block: { type: 'text' } })
+  stream({ type: 'content_block_delta', delta: { type: 'text_delta', text } })
+  send({ type: 'result', subtype: 'success', session_id: 'example-session', result: text })
+}
+require('node:readline').createInterface({ input: process.stdin }).once('line', line => {
+  send({ type: 'user', isReplay: true, message: JSON.parse(line).message })
+  tasks('a')
+  answer('Started.\\n\\n\`\`\`choices\\nwait\\nstop\\n\`\`\`')
+  setTimeout(() => {
+    tasks()
+    send({ type: 'system', subtype: 'init', model: 'test' })
+    answer('It is done.\\n\\n\`\`\`choices\\nyes\\nno\\n\`\`\`')
+    process.exit(0)
+  }, 300)
+})
+`, { mode: 0o755 })
+  return { ...process.env, PATH: bin + path.delimiter + process.env.PATH, GUSTA_ORCHESTRATOR: '', GUSTA_ROLE: '', GUSTA_VIBE_UNIT: '' }
+}
+
+test('an answer before the end of background work and the one after it are sent, saved and listed one by one with their times (ARCH-13)', async t => {
+  const { root, events, open } = await reportingChat(t)
+  const env = await twiceAnsweringBin(root)
+  const session = await open('new', { accepts: ['passed', 'choices'], whole: true, env })
+  const { conversation } = events.find(event => event.type === 'ready')
+  const from = events.length
+  await session.send('one')
+  const frames = events.slice(from)
+  const [told, ...others] = frames.filter(event => event.type === 'answered')
+  // The earlier answer has its options as a list: only the last answer has the turn's choices.
+  assert.deepEqual([told.text, others.length], ['Started.\n\n1. wait\n2. stop', 0])
+  assert.ok(Number.isFinite(Date.parse(told.at)))
+  const after = frames.slice(frames.indexOf(told) + 1).filter(event => event.type === 'progress')
+  assert.ok(after.length && after.every(event => !event.text.includes('Started')))
+  const answer = frames.findLast(event => event.type === 'answer')
+  assert.deepEqual(answer.choices, ['yes', 'no'])
+  assert.deepEqual(answer.parts.map(({ messages, text }) => [messages, text]), [[['one'], 'Started.\n\n1. wait\n2. stop'], [[], 'It is done.']])
+  assert.equal(answer.parts[0].at, told.at)
+  const [turn] = await turnsOf(root, conversation)
+  assert.deepEqual(turn.parts.map(({ messages, text }) => [messages, text.split('\n')[0]]), [[['one'], 'Started.'], [[], 'It is done.']])
+  assert.ok(turn.parts.every(({ at }) => Number.isFinite(Date.parse(at))) && turn.parts[0].at <= turn.parts[1].at)
+  assert.ok(!turn.parts[0].text.includes('It is done.') && !turn.parts[1].text.includes('Started.'))
+  session.dispose()
+  await open(conversation, { accepts: ['passed', 'choices'], whole: true, env })
+  const said = events.findLast(event => event.type === 'history').messages
+  assert.deepEqual(said, [{ who: 'user', text: 'one' }, { who: 'claude', text: 'Started.\n\n1. wait\n2. stop', at: turn.parts[0].at },
+    { who: 'claude', text: 'It is done.', at: turn.parts[1].at, choices: ['yes', 'no'] }])
+})
+
 test('the text of a working turn is sent without a secret, also after a read and while the secret is being written', async t => {
   const { root, events, open, until } = await reportingChat(t)
   const secret = 'gemini-test-secret-0123456789abcdef'

@@ -247,3 +247,40 @@ it('counts the time waited from the frame that began the wait', () => {
   expect(answering.turn).toEqual({ started: 1000, updated: 9000, activity: 'answering', waited: undefined });
   expect(reduceConversation(answering, { type: 'progress', text: 'Started. Done', activity: 'waiting' }, 11000).turn?.waited).toBe(11000);
 });
+
+it('keeps each answer of a turn by itself with its time, while the turn works and at its end (ARCH-13)', () => {
+  const [first, second] = ['2026-01-01T10:00:00.000Z', '2026-01-01T10:05:00.000Z'];
+  const working = ([
+    { type: 'ready', waiting: true },
+    { type: 'start', text: 'Request' },
+    { type: 'progress', text: 'Started' },
+    { type: 'answered', text: 'Started.', at: first },
+    { type: 'progress', text: '', activity: 'waiting' },
+    { type: 'passed', id: 'p1', text: 'Meanwhile' },
+    { type: 'progress', text: 'It is' },
+  ] satisfies ChatFrame[]).reduce(reduceConversation, emptyConversation);
+  // The answer that ended stands above the message not read yet, and the text being written is the next one alone.
+  expect(working.messages).toEqual([{ who: 'user', text: 'Request' }, { who: 'assistant', text: 'Started.', interim: true, at: first },
+    { who: 'user', text: 'Meanwhile', passed: { id: 'p1' } }]);
+  expect(working.partial).toBe('It is');
+  const ended = ([
+    { type: 'passed', id: 'p1', read: true, written: 'It is done.' },
+    { type: 'answer', text: 'Started.\n\nIt is done.\n\nNoted.', choices: ['Yes', 'No'], parts: [
+      { messages: ['Request'], text: 'Started.', at: first }, { messages: [], text: 'It is done.', at: second },
+      { messages: ['Meanwhile'], text: 'Noted.', at: second }] },
+  ] satisfies ChatFrame[]).reduce(reduceConversation, working);
+  expect(ended.messages).toEqual([{ who: 'user', text: 'Request' }, { who: 'assistant', text: 'Started.', at: first },
+    { who: 'assistant', text: 'It is done.', at: second }, { who: 'user', text: 'Meanwhile' },
+    { who: 'assistant', text: 'Noted.', choices: ['Yes', 'No'], at: second }]);
+  // An answer that no message brought and that ends the turn stands after the earlier one.
+  const alone = ([
+    { type: 'start', text: 'Request' },
+    { type: 'answered', text: 'Started.', at: first },
+    { type: 'answer', text: 'Started.\n\nIt is done.', parts: [{ messages: ['Request'], text: 'Started.', at: first }, { messages: [], text: 'It is done.', at: second }] },
+  ] satisfies ChatFrame[]).reduce(reduceConversation, emptyConversation);
+  expect(alone.messages).toEqual([{ who: 'user', text: 'Request' }, { who: 'assistant', text: 'Started.', at: first },
+    { who: 'assistant', text: 'It is done.', choices: undefined, at: second }]);
+  // Read again, the saved turn has the same answers with their times.
+  const reloaded = reduceConversation(emptyConversation, { type: 'history', messages: alone.messages });
+  expect(reloaded.messages.map(({ text, at }) => [text, at])).toEqual([['Request', undefined], ['Started.', first], ['It is done.', second]]);
+});

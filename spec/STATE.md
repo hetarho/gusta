@@ -49,7 +49,7 @@ gusta-registered: true
 | T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
 | T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
-| T483 | Each answer of a turn is shown and saved by itself with its time | ARCH HYPER | T480 T482 | todo |
+| T483 | Each answer of a turn is shown and saved by itself with its time | ARCH HYPER | T480 T482 | doing@261226.waitview |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

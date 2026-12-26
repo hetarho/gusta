@@ -86,6 +86,8 @@ export async function checkChatFolder(requested, cwd) {
 // Each answer goes with the messages it followed (ARCH-13). The `passed` frame that reports a read has `written`, the text
 // since the read before it, and later `progress` frames have only the text after it. The `answer` frame of a turn whose
 // session read several messages has their `parts` (src/conversations.mjs), and `history` has these messages one by one.
+// Each answer of a turn is one of these parts, with `at`, the time it was written. An answer that ends while the turn goes on
+// is told at once with the frame `answered` { text, at }, and later `progress` frames have only the text after it.
 export async function editorChat({ targetRoot, project, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, launcher, access, instructions, language = 'en', conversation: requested, keepId, accepts = [], deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
@@ -113,9 +115,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     message.who === 'user' ? message : { ...message, ...showChoices(message.text, buttons) }) })
   // No button belongs to text that the conversation went past: its options stay as a list, and a half-written block goes.
   const listed = text => hideChoices(showChoices(text).text)
-  const viewParts = (parts, view) => parts?.map(({ messages, text }, index) => {
+  const viewParts = (parts, view) => parts?.map(({ messages, text, at }, index) => {
     const seen = text && view(text, index)
-    return { messages, ...(seen ? { text: seen } : {}) }
+    return { messages, ...(seen ? { text: seen, ...(at ? { at } : {}) } : {}) }
   })
   // The parts of an answered turn as the client is shown its answer: buttons can only follow the last text.
   function answeredParts(parts) {
@@ -127,9 +129,11 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // The lines the server told before it come first, and those told while it worked below the messages of their part, as its
   // notices did (HYPER-48).
   function turnMessages({ request, provider = 'assistant', answer, ended, told, [WRITTEN]: written, parts = [{ messages: [request], text: ended ? written : answer }] }) {
-    return [...toldMessages(told), ...parts.flatMap(({ messages, text, told }, index) => {
+    const last = parts.findLastIndex(({ text }) => text)
+    return [...toldMessages(told), ...parts.flatMap(({ messages, text, at, told }, index) => {
       const said = messages.map(message => ({ who: 'user', text: message })), lines = toldMessages(told)
-      if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text }] : [])]
+      // Only the last answer has the turn's choices (ARCH-13).
+      if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text: index < last ? listed(text) : text, ...(at ? { at } : {}) }] : [])]
       // The lines stand above the text, so it is a message of its own.
       if (lines.length && text) return [...said, ...lines, { who: 'assistant', text, ended }]
       return [...said.slice(0, -1), { ...said.at(-1), ended, ...(text ? { [WRITTEN]: text } : {}) }, ...lines]
@@ -155,6 +159,12 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   // `open`: the text after the last read message.
   const clock = { now: Date.now, setTimeout, clearTimeout, ...deps.clock }
   let held = null, trailing
+  // An answer ended and the turn goes on: it is told whole and at once, as a read tells the text before it.
+  function answered() {
+    const answer = chat.endedAnswer()
+    const text = answer && listed(answer.text)
+    if (text) send({ type: 'answered', text, ...(answer.at ? { at: answer.at } : {}) })
+  }
   function paint(text, activity, open) {
     painted = clock.now()
     shown = activity
@@ -165,8 +175,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     clock.clearTimeout(trailing)
     held = trailing = null
   }
-  function progress(text, activity, open) {
+  function progress(text, activity, open, ended) {
     if (!active || active.signal.aborted) return
+    if (ended && whole) answered()
     const rest = PROGRESS_MS - (clock.now() - painted)
     if (activity !== shown || rest <= 0) {
       dropHeld()

@@ -3,6 +3,8 @@ import type { Attachment, ImageLimit } from '../features/attach/image';
 /** `choices` are the options of a coordinator's question (ARCH-23). */
 export type Message = {
   who: string; text: string; choices?: string[];
+  /** When an answer was written, where a turn has several (ARCH-13). */
+  at?: string;
   /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
   passed?: { id: string; read?: boolean };
   /** Written before the working turn read the message below it. The end of the turn tells what stays of it. */
@@ -12,9 +14,10 @@ export type Message = {
 };
 /** As the server tells it: the message of an ended turn carries the text written until then. */
 export type SavedMessage = Message & { written?: string };
-/** Of a turn whose session read several messages (ARCH-13): those read together, and what it wrote after reading them.
+/** Of a turn whose session read several messages or answered several times (ARCH-13): those read together, what it wrote
+ * after reading them and when. An answer that followed the end of background work has no message.
  * `told`: the lines the server told in between, in a saved turn only. */
-export type TurnPart = { messages: string[]; text?: string; told?: string[] };
+export type TurnPart = { messages: string[]; text?: string; at?: string; told?: string[] };
 export type Plan = {
   plan?: { steps: string[]; completed: number };
   work?: { total: number; completed: number };
@@ -80,6 +83,8 @@ export type ChatFrame =
   | { type: 'start'; text: string; speaker?: string | null }
   | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
+  /** An answer that ended while the turn goes on (ARCH-13). Later `progress` has only what follows. */
+  | { type: 'answered'; text: string; at?: string }
   | { type: 'plan'; snapshot: Plan }
   /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
   | { type: 'answer'; text: string; choices?: string[]; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
@@ -128,20 +133,24 @@ export function firstUnread(messages: Message[]) {
   return at < 0 ? messages.length : at;
 }
 
-export const answerMessage = (text = '', choices?: string[]): Message[] =>
-  text.trim() || choices?.length ? [{ who: 'assistant', text, choices: choices?.length ? choices : undefined }] : [];
+export const answerMessage = (text = '', choices?: string[], at?: string): Message[] =>
+  text.trim() || choices?.length ? [{ who: 'assistant', text, choices: choices?.length ? choices : undefined, ...(at ? { at } : {}) }] : [];
 
 // The turn's messages with the text of each part but the last below them. Notices stay where they are. Undefined when
 // this page did not see every message of the turn.
 function withEarlierTexts(messages: Message[], parts: TurnPart[]): Message[] | undefined {
   const start = messages.findLastIndex(({ who, passed }) => who === 'user' && !passed);
   const own = messages.flatMap(({ who }, index) => who === 'user' && index >= start ? [index] : []);
-  // By the place among `own` of the message each text stands above.
-  const texts = new Map<number, string | undefined>();
+  // By the place among `own` of the message the answers stand above. Those after the last message stand at the end.
+  const answers = new Map<number, Message[]>();
   let count = 0;
-  for (const part of parts) texts.set(count += part.messages.length, part.text);
+  for (const part of parts.slice(0, -1)) {
+    count += part.messages.length;
+    answers.set(count, [...answers.get(count) ?? [], ...answerMessage(part.text, undefined, part.at)]);
+  }
+  count += parts.at(-1)?.messages.length ?? 0;
   if (start < 0 || own.length !== count) return undefined;
-  return messages.flatMap((message, index) => [...answerMessage(texts.get(own.indexOf(index))), message]);
+  return [...messages.flatMap((message, index) => [...answers.get(own.indexOf(index)) ?? [], message]), ...answers.get(count) ?? []];
 }
 
 // Without kept text the mark goes on the owner's last message of the turn, as the server tells it when read again.
@@ -202,6 +211,11 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       return { ...state, partial: frame.text,
         turn: state.turn && { ...state.turn, activity: frame.activity,
           waited: frame.activity === 'waiting' ? state.turn.waited ?? at : undefined } };
+    case 'answered':
+      if (!state.active || !frame.text.trim()) return state;
+      // It stands where the text being written stood: above the messages not read yet.
+      return { ...state, partial: '', messages: state.messages.toSpliced(firstUnread(state.messages), 0,
+        { who: 'assistant', text: frame.text, interim: true, ...(frame.at ? { at: frame.at } : {}) }) };
     case 'plan':
       return { ...state, plan: frame.snapshot };
     case 'answer': {
@@ -216,7 +230,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       let messages = split ?? turn;
       // In place of the streamed text, which leaves with `partial`. Without the parts it is the joined text.
       const last = split ? frame.parts?.at(-1)?.text : frame.error ? frame.written : frame.text;
-      if (!frame.error) messages = [...messages, ...answerMessage(last, choices)];
+      if (!frame.error) messages = [...messages, ...answerMessage(last, choices, split ? frame.parts?.at(-1)?.at : undefined)];
       else if (last) messages = [...messages, { who: 'assistant', text: last, ended: endOf(frame) }];
       else if (state.active) messages = endedWithoutText(messages, endOf(frame));
       messages = unmarked([...messages, ...state.messages.slice(unread)], 'keep');

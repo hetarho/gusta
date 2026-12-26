@@ -186,3 +186,19 @@ test('a turn without an answer names its message, but never a refused, private o
   await assert.rejects(none.turn('hello'), /Choose a coordinator/)
   assert.equal(none.unanswered, undefined)
 })
+
+// T483
+test('each answer of a turn is saved by itself with its time, also one that no message brought (ARCH-13)', async t => {
+  const { root } = await fixture(t)
+  const answers = [{ messages: 1, text: 'Started.', at: '2026-01-01T10:00:00.000Z' }, { messages: 0, text: 'Done.', start: '2026-01-01T10:00:00.000Z', at: '2026-01-01T10:05:00.000Z' }]
+  const coordinator = { ask: async () => 'Started.\n\nDone.', clear() {}, parts: answers.map(part => ({ ...part, texts: [{ text: part.text, answer: true }] })), answers }
+  const chat = createChat({ root, provider: 'claude', env: process.env, coordinator, conversation: { context: async () => ({ history: [] }) } })
+  await chat.turn('one')
+  assert.deepEqual(chat.history.parts, [{ messages: ['one'], text: 'Started.', at: '2026-01-01T10:00:00.000Z' }, { messages: [], text: 'Done.', at: '2026-01-01T10:05:00.000Z' }])
+  assert.deepEqual(chat.history.starts, ['2026-01-01T10:00:00.000Z'])
+  assert.equal(chat.history.answer, 'Started.\n\nDone.')
+  // One answer to one message, and answers that all followed a message: saved as before.
+  Object.assign(coordinator, { answers: [{ messages: 1, text: 'Started.\n\nDone.', at: '2026-01-01T10:00:00.000Z' }] })
+  await chat.turn('two')
+  assert.ok(!('parts' in chat.history))
+})

@@ -29,17 +29,20 @@ const bytes = value => Buffer.byteLength(JSON.stringify(value))
 const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
 const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
 const validText = text => typeof text === 'string' && text && clean(text) === text
+const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
 // The field `parts` of a turn whose session read more than one message, in the store and in the frames: [{ messages, text }],
 // the messages read together and what the session wrote after reading them, if anything (ARCH-13). The joined `request` and
 // `answer` stay beside it. The last text of an ended turn is the one it was still writing.
+// Each answer of a turn is a part too, with `at`, the time it was written. One that followed the end of background work has
+// no message.
 const validParts = parts => Array.isArray(parts) && parts.length > 0 && parts.every(part => Array.isArray(part?.messages) &&
-  part.messages.length > 0 && part.messages.every(validText) && (part.text === undefined || validText(part.text)))
+  (part.messages.length > 0 || part.text !== undefined) && part.messages.every(validText) && (part.text === undefined || validText(part.text)) &&
+  (part.at === undefined || part.text !== undefined && validDate(part.at)))
 // The parts to save. Those that cannot be saved never cost the turn.
 function withParts(parts) {
-  const found = Array.isArray(parts) && parts.map(part => ({ messages: part?.messages, ...(part?.text ? { text: part.text } : {}) }))
+  const found = Array.isArray(parts) && parts.map(part => ({ messages: part?.messages, ...(part?.text ? { text: part.text, ...(validDate(part.at) ? { at: part.at } : {}) } : {}) }))
   return validParts(found) ? { parts: found } : {}
 }
-const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
 // The field `starts` of a turn, in the store alone: when it began, then when the first message of each later part was passed.
 // It places the lines the server told while the turn worked.
 const withStarts = (at, later = []) => [at, ...later].every(validDate) ? { starts: [at, ...later] } : {}

@@ -1062,3 +1062,73 @@ test('a change during a turn waits for the next one, and a Yammy turn uses the c
   yammy.turn.end(0)
   await yammy.answer
 })
+
+// T483
+const clockOf = (...times) => () => times.length > 1 ? times.shift() : times[0]
+
+test('an answer after the end of background work is a part of its own with its time (ARCH-13)', async t => {
+  const seen = []
+  const { chat, coordinator, start } = await played(t, { now: clockOf('2026-01-01T10:00:00.000Z', '2026-01-01T10:05:00.000Z'),
+    progress: (text, activity, open, answered) => seen.push([open, answered]) })
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  await turn.send(running('a'))
+  await turn.send(writes('Started.'))
+  await turn.result('Started.\n\n```choices\nwait\nstop\n```')
+  assert.equal(turn.closed(), false)
+  // The answer has ended and nothing follows it yet.
+  assert.deepEqual(seen.at(-1), ['', true])
+  assert.equal(chat.endedAnswer().at, '2026-01-01T10:00:00.000Z')
+  await turn.send(running())
+  await turn.send(begins)
+  await turn.send(writes('It is done.'))
+  assert.deepEqual(seen.at(-1), ['It is done.', false])
+  // The running turn has two answers.
+  assert.deepEqual(coordinator.parts.map(({ messages, text }) => [messages, text]), [[1, 'Started.\n\n```choices\nwait\nstop\n```'], [0, 'It is done.']])
+  await turn.result('It is done.')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  assert.equal(await answer, 'Started.\n\n```choices\nwait\nstop\n```\n\nIt is done.')
+  const { parts, starts } = chat.history
+  assert.deepEqual(parts, [{ messages: ['one'], text: 'Started.\n\n```choices\nwait\nstop\n```', at: '2026-01-01T10:00:00.000Z' },
+    { messages: [], text: 'It is done.', at: '2026-01-01T10:05:00.000Z' }])
+  assert.ok(!parts[0].text.includes(parts[1].text) && !parts[1].text.includes(parts[0].text))
+  assert.deepEqual(starts, ['2026-01-01T10:00:00.000Z'])
+})
+
+test('a turn that ends behind its answer without another word has that one answer, as before', async t => {
+  const { chat, start } = await played(t)
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  await turn.send(running('a'))
+  await turn.result('Started.')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  await turn.send(running())
+  t.mock.timers.tick(5000)
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  assert.equal(await answer, 'Started.')
+  assert.deepEqual([chat.parts, 'parts' in chat.history], [undefined, false])
+})
+
+test('an answer that no message brought is checked for secrets as any part is', async t => {
+  const secret = 'gemini-test-secret-0123456789abcdef'
+  const play = async (written, now) => {
+    const { chat, start } = await played(t, { env: { GEMINI_API_KEY: secret }, now: clockOf(now) })
+    const { turn, answer } = await start('one')
+    await turn.read(turn.written[0])
+    await turn.send(running('a'))
+    await turn.result('Started.')
+    await turn.send(running())
+    await turn.send(begins)
+    for (const text of written) await turn.send(writes(text))
+    turn.end(1)
+    await assert.rejects(answer)
+    return chat
+  }
+  const first = { messages: ['one'], text: 'Started.', at: '2026-01-01T10:00:00.000Z' }
+  // The beginning of a secret is held back, and a whole one costs its part.
+  assert.deepEqual((await play(['Half ' + secret.slice(0, 12)], first.at)).parts, [first, { messages: [], text: 'Half' }])
+  const whole = await play(['The key is ' + secret.slice(0, 9), secret.slice(9)], first.at)
+  assert.deepEqual([whole.parts, whole.written], [undefined, undefined])
+})
