@@ -8,6 +8,7 @@ import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { recordPush } from './hyper-workspaces.mjs'
 
 const execute = promisify(execFile)
 export const runRemote = async (context, args, signal) => (await execute('git', ['-C', context.root, ...args], { encoding: 'utf8', timeout: REMOTE_TIMEOUT_MS, signal,
@@ -54,6 +55,7 @@ export async function publishSessionBranch(context, injected = {}) {
         return { pushed: false, reason: 'secret-leak', ...target }
       }
       await run(['push', '--quiet', '--no-follow-tags', context.remote, `${head}:${ref}`])
+      await recordPush({ root: context.root, remote: context.remote, branch, commit: head })
     }
   } catch (error) { return { pushed: false, reason: 'push-failed', ...target, error: String(error.stderr || error.message).trim().slice(-400) } }
   return { pushed: true, ...target }

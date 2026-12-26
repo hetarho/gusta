@@ -132,13 +132,27 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
   return result
 }
 
+// Where this clone keeps the commit GUSTA itself pushed last to a remote's copy of a conversation's branch. A ref: every
+// worktree of the clone sees it and it is written in one step.
+const pushedRef = (remote, branch) => `refs/gusta/pushed/${remote}/${branch}`
+
+// Records that code of GUSTA pushed `commit` to `remote` as `branch`, right after that push succeeded. Only for the
+// branch of a conversation: `removeWorkspace` takes a remote's copy only at this commit (ARCH-33). A push typed in the
+// workspace writes nothing here, so what it sent stays on the remote. A record that cannot be written is left out:
+// the remote then keeps the branch. `root`: the clone or any worktree of it. `deps.git(cwd, args)` rejects when Git fails.
+export async function recordPush({ root, remote, branch, commit }, deps = {}) {
+  if (!remote || !branch?.startsWith(BRANCH) || !commit) return false
+  return (deps.git ?? git)(root, ['update-ref', pushedRef(remote, branch), commit]).then(() => true, () => false)
+}
+
 // Removes the workspace of the conversation with whatever it holds, and its branch here and on the remotes
 // (HYPER-41): the owner said yes to the loss of what the room listed. Answers { removed }: false when it has none.
 // It throws NOT_OWN and removes nothing when the folder is not on the branch `openWorkspace` made: what is there was
 // not listed. It throws when Git refuses to remove the folder, and REMOTE_KEPT with `remote` set when the folder and
-// the branch went but that remote kept its copy. A remote's copy goes only while it is at the commit this clone pushed
-// last, with nothing beyond the branch removed here (ARCH-33): other commits there were not listed either. A copy
-// this clone fetched since, or whose push Git has no record of, stays.
+// the branch went but that remote kept its copy. A remote's copy goes only while it is at the commit GUSTA itself
+// pushed last (`recordPush`), with nothing beyond the branch removed here (ARCH-33): other commits there were not
+// listed either. A copy without that record stays, as does one this clone saw move since: by a fetch, or by a push
+// typed in the workspace. The records of the branch go with it.
 // The server calls it as the project user when there is one. `deps.git(cwd, args)` rejects when Git fails.
 export async function removeWorkspace({ root, conversation }, deps = {}) {
   const run = deps.git ?? git
@@ -148,28 +162,26 @@ export async function removeWorkspace({ root, conversation }, deps = {}) {
   const short = conversation.slice(0, 8)
   await run(root, ['worktree', 'remove', '--force', found.place])
   if (!found.tip) return { removed: true }
-  const remotes = (await run(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).split('\n')
-    .filter(ref => ref.split('/').slice(3).join('/') === found.branch).map(ref => ref.split('/')[2])
-  const seen = new Map()
-  for (const remote of remotes) seen.set(remote, await pushedCommit(run, root, `refs/remotes/${remote}/${found.branch}`))
+  const refs = (await run(root, ['for-each-ref', '--format=%(refname) %(objectname) %(objecttype)', 'refs/remotes', 'refs/gusta/pushed'])).split('\n').filter(Boolean).map(line => line.split(' '))
+  const remotes = refs.filter(([ref]) => ref.startsWith('refs/remotes/') && ref.split('/').slice(3).join('/') === found.branch)
+  const records = refs.filter(([ref]) => ref.startsWith('refs/gusta/pushed/') && ref.split('/').slice(4).join('/') === found.branch)
+  // The commit GUSTA pushed there, while it is still what this clone knows of the remote: null otherwise.
+  const seen = remotes.map(([ref, known]) => {
+    const remote = ref.split('/')[2], [, commit, type] = records.find(([record]) => record === pushedRef(remote, found.branch)) ?? []
+    return [remote, type === 'commit' && commit === known ? commit : null]
+  })
   await run(root, ['branch', '-D', found.branch])
   const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
   await run(root, ['config', roundKey(short), String(round + 1)])
+  for (const [ref] of records) await run(root, ['update-ref', '-d', ref]).catch(() => {})
   for (const [remote, commit] of seen) {
     try {
-      if (!commit) throw new Error('No push of this clone is the last change of the branch.')
+      if (!commit) throw new Error('GUSTA did not push the commit the remote has of the branch.')
       await run(root, ['merge-base', '--is-ancestor', commit, found.tip])
       await run(root, ['push', '--quiet', `--force-with-lease=refs/heads/${found.branch}:${commit}`, remote, `:refs/heads/${found.branch}`])
     } catch (error) { throw Object.assign(new Error(`The remote ${remote} kept the branch.`), { code: 'REMOTE_KEPT', remote, cause: error }) }
   }
   return { removed: true }
-}
-
-// The commit of a remote's branch when this clone's own push was the last thing that changed what it knows of it:
-// null after a fetch or a pull brought another one, and when Git kept no record. Read before the branch is deleted.
-async function pushedCommit(run, root, ref) {
-  const [commit, how] = (await run(root, ['log', '--walk-reflogs', '-1', '--format=%H%x09%gs', ref]).catch(() => '')).trim().split('\t')
-  return how === 'update by push' && commit ? commit : null
 }
 
 // The workspace of the conversation, made when it is missing: { folder, problem }. `problem`: which of the project's

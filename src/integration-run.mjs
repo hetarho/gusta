@@ -19,6 +19,7 @@ import { lintSpec } from './spec-lint.mjs'
 import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, runRemote, workCopyRefusal } from './session-publish.mjs'
+import { recordPush } from './hyper-workspaces.mjs'
 import { mergeSession, openIntegrationBranch, outsideIntegration, unfinishedWork } from './integration-branch.mjs'
 import { openClosing, takeLanding, landedCommits, closingEnd, closingMs } from './integration-closing.mjs'
 import { mergeCheckout } from './git-merge.mjs'
@@ -250,6 +251,7 @@ async function openPull(context, store, gate, injected) {
     let pr = open?.pr ?? null
     try {
       await remoteGit(['push', '--quiet', '--no-follow-tags', context.remote, `${candidate}:refs/heads/${branch}`])
+      await recordPush({ root: context.root, remote: context.remote, branch, commit: candidate })
       if (!open) pr = await host.open({ branch, land, candidate, title: `Merge ${integration} into ${land}`, body: `The checked work of ${integration}. A later closing moves this pull request forward while it is open.` })
     } catch (error) { return failed(error, pr) }
     const handed = await store.handToPull({ token: gate.token, candidate, branch, pr, moves: Boolean(open) })
@@ -685,6 +687,7 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
     if (merged.reason !== 'waiting-pr') return { schemaVersion: 1, ...merged }
     if (!context.branches.push && context.branches.via !== 'pr') return pending('waiting-publication', gate, { verified: true, requiresPr: true })
     await git(context.root, ['push', '--quiet', context.remote, `${gate.candidate}:refs/heads/${gate.branch}`])
+    await recordPush({ root: context.root, remote: context.remote, branch: gate.branch, commit: gate.candidate })
     const pr = await (injected.pr ?? githubPulls(context)).open({ branch: gate.branch, land: gate.land, candidate: gate.candidate, title: `Merge ${gate.cohort.map(({ tag }) => tag).join(', ')} into ${gate.land}`, body: 'Checked work of a session outside the integration branch.' })
     return pending('waiting-pr', gate, { verified: true, pr })
   }

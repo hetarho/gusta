@@ -37,6 +37,7 @@ import { liveFiles, declaredFiles, orderTasks, usualOrder } from './task-choice.
 import { OBSERVE_HINT } from './observe.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
+import { recordPush } from './hyper-workspaces.mjs'
 
 export { vibeSession }
 const execute = promisify(execFile)
@@ -394,6 +395,7 @@ async function landByPR(context, options) {
   await assertVerified(context, options.verifiedCommit, head)
   await assertSpecClose(root, head)
   await git(root, ['push', '--quiet', remote, `${head}:refs/heads/${branch}`])
+  await recordPush({ root, remote, branch, commit: head })
   const gh = (args) => execute('gh', args, { cwd: root, encoding: 'utf8', timeout: 60000, env: { ...process.env, GH_PROMPT_DISABLED: '1' } }).then((result) => result.stdout.trim())
   let pr = null, prError = null
   try { pr = (await gh(['pr', 'create', '--base', land, '--head', branch, '--fill'])).split('\n').pop() } catch (error) {
