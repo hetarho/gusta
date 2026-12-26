@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | waitview | srv2304254 | autopilot | 2026-12-26T09:57Z | 2026-12-26T10:27Z | T482 | gusta-session-start-waitview-e9798664 | df6775c76357 | 77343a1e5630033c30236b3d |
-| acctrch | srv2304254 | autopilot | 2026-12-26T09:58Z | 2026-12-26T10:27Z | T487 | gusta-session-start-acctrch-ba19be95 | 083ac6212d0c | 69c52022aa1d396b9bce2f67 |
+| acctrch | srv2304254 | autopilot | 2026-12-26T09:58Z | 2026-12-26T10:28Z | - | gusta-session-start-acctrch-ba19be95 | 083ac6212d0c | 69c52022aa1d396b9bce2f67 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -565,8 +565,10 @@ gusta-kind: sessions
 | T480 | waitview | gusta-session-start-waitview-e9798664 | 7b705e79cb73 | 2026-12-26T10:24Z |
 | T476 | acctrch | gusta-session-start-acctrch-ba19be95 | 4feb6ad53156 | 2026-12-26T10:26Z |
 | T481 | waitview | gusta-session-start-waitview-e9798664 | e1d623dac999 | 2026-12-26T10:26Z |
+| T487 | acctrch | gusta-session-start-acctrch-ba19be95 | 083ac6212d0c | 2026-12-26T10:28Z |
 
 ## log
+- 261226 T487 done
 - 261226 T481 done
 - 261226 T476 done
 - 261226 T480 done
@@ -586,4 +588,3 @@ gusta-kind: sessions
 - 261226 gusta-create-task ARCH HYPER start
 - 261226 gusta-update-ssot ARCH HYPER start
 - 261226 T469 done
-- 261226 T472 done
