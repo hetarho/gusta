@@ -548,12 +548,9 @@ gusta-kind: sessions
 - 261226 decided T488: T488 P2: 답변이 둘 이상인 턴은 메시지가 불렀든 백그라운드 작업이 불렀든 각 답변의 시각을 저장한다(ARCH-13). 답변 하나인 턴과 이전 기록은 그대로. 대안: 백그라운드 대기 턴만 저장(T483) - ARCH-13과 달라 버림
 - 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
-- 261226 decided T491: 기존 잠금 파일의 설치 시각을 어떻게 없앨까 → 별도 이관 단계 없이 다음 설치가 지운다(ARCH-2@43). 대안: 이관 단계를 추가해 모든 프로젝트 잠금을 한 번에 고친다. 이유: 그 값을 읽는 코드가 없어 남아 있어도 동작이 같고, 설치가 잠금을 비교해 다시 쓰므로 단계가 따로 필요 없다.
-- 261226 decided T491: 버전이 서로 달라 실제로 다른 잠금에 병합 규칙을 둘까 → 두지 않는다(ARCH-2@43). 대안: 병합 드라이버나 GUSTA 병합이 높은 버전 쪽을 고르게 한다. 이유: 그때는 설치된 스킬 파일도 함께 달라 잠금만 고르면 파일과 어긋나고, 병합 드라이버는 clone마다 Git 설정이 필요하다. 호스트 업데이트가 원격 land를 먼저 받으므로 이 경우는 드물다.
-- 261226 decided T492: 로컬 land가 원격 land와 갈라졌거나 원격을 읽지 못할 때 호스트 업데이트를 어떻게 할까 → 병합하지 않고 지금처럼 커밋한다(HYPER-46@50). 대안: 업데이트를 거절한다, 원격을 병합해 들인다. 이유: 같은 버전의 잠금은 이제 바이트가 같아 나중 병합이 충돌하지 않고, 버튼 하나가 다른 작업을 병합해 들이면 안 되며, 오프라인에서도 방이 풀려야 한다.
-- 261226 decided T492: T492: 업데이트가 쓸 잠금·파일이 이미 브랜치에 있는지 어떻게 판단할까 → 설치 후 스테이징한 GUSTA 파일이 HEAD와 같으면 커밋하지 않는다(원격으로 옮긴 경우만이 아니라 항상). 대안: dry-run 계획이 모두 unchanged이고 잠금이 같을 때만. 이유: dry-run은 쓸 잠금을 알려 주지 않고 installer는 touches 밖이다. 또 원격보다 뒤처지기만 한 land 브랜치는 이제 먼저 앞으로 옮겨지므로 push가 켜져 있으면 커밋이 apart가 아니라 published가 된다(기존 테스트 한 경우의 기대값을 바꿨다).
 
 ## log
+- 261226 owner confirmed the recommended choices of T491 and T492 (lock without install time, host update takes remote land first)
 - 261226 T504 done
 - 261226 T492 done
 - 261226 T491 done
@@ -573,4 +570,3 @@ gusta-kind: sessions
 - 261226 T487 done
 - 261226 T481 done
 - 261226 T476 done
-- 261226 T480 done
