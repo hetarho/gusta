@@ -53,7 +53,6 @@ gusta-registered: true
 | T498 | One removal covers every kind of worktree GUSTA creates | HYPER ARCH | T493 | todo |
 | T499 | The hyper server runs the removal for every project at its start and every hour | HYPER ARCH | T496 T498 T500 | todo |
 | T500 | Run records are removed 14 days after their work landed, and Git's maintenance runs | ARCH | T498 | todo |
-| T502 | An upgrade keeps the running version and the one before it | HYPER ARCH | - | todo |
 | T503 | Tests leave no process and no folder behind | ARCH | - | todo |
 
 ## work
@@ -68,7 +67,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T502
+- gusta-implement-task T503
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T493
