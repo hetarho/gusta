@@ -136,8 +136,9 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
 // (HYPER-41): the owner said yes to the loss of what the room listed. Answers { removed }: false when it has none.
 // It throws NOT_OWN and removes nothing when the folder is not on the branch `openWorkspace` made: what is there was
 // not listed. It throws when Git refuses to remove the folder, and REMOTE_KEPT with `remote` set when the folder and
-// the branch went but that remote kept its copy. A remote's copy goes only while it is where this clone saw it last,
-// with nothing beyond the branch removed here (ARCH-33): other commits there were not listed either.
+// the branch went but that remote kept its copy. A remote's copy goes only while it is at the commit this clone pushed
+// last, with nothing beyond the branch removed here (ARCH-33): other commits there were not listed either. A copy
+// this clone fetched since, or whose push Git has no record of, stays.
 // The server calls it as the project user when there is one. `deps.git(cwd, args)` rejects when Git fails.
 export async function removeWorkspace({ root, conversation }, deps = {}) {
   const run = deps.git ?? git
@@ -150,17 +151,25 @@ export async function removeWorkspace({ root, conversation }, deps = {}) {
   const remotes = (await run(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).split('\n')
     .filter(ref => ref.split('/').slice(3).join('/') === found.branch).map(ref => ref.split('/')[2])
   const seen = new Map()
-  for (const remote of remotes) seen.set(remote, await commitOf(root, `refs/remotes/${remote}/${found.branch}`))
+  for (const remote of remotes) seen.set(remote, await pushedCommit(run, root, `refs/remotes/${remote}/${found.branch}`))
   await run(root, ['branch', '-D', found.branch])
   const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
   await run(root, ['config', roundKey(short), String(round + 1)])
   for (const [remote, commit] of seen) {
     try {
+      if (!commit) throw new Error('No push of this clone is the last change of the branch.')
       await run(root, ['merge-base', '--is-ancestor', commit, found.tip])
       await run(root, ['push', '--quiet', `--force-with-lease=refs/heads/${found.branch}:${commit}`, remote, `:refs/heads/${found.branch}`])
     } catch (error) { throw Object.assign(new Error(`The remote ${remote} kept the branch.`), { code: 'REMOTE_KEPT', remote, cause: error }) }
   }
   return { removed: true }
+}
+
+// The commit of a remote's branch when this clone's own push was the last thing that changed what it knows of it:
+// null after a fetch or a pull brought another one, and when Git kept no record. Read before the branch is deleted.
+async function pushedCommit(run, root, ref) {
+  const [commit, how] = (await run(root, ['log', '--walk-reflogs', '-1', '--format=%H%x09%gs', ref]).catch(() => '')).trim().split('\t')
+  return how === 'update by push' && commit ? commit : null
 }
 
 // The workspace of the conversation, made when it is missing: { folder, problem }. `problem`: which of the project's

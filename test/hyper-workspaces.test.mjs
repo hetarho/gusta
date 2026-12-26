@@ -825,6 +825,49 @@ test('the removal leaves a remote branch that got a commit since, and removes on
   assert.deepEqual([await git(moved, 'rev-parse', branch), await git(behind, 'branch', '--list', branch)], [theirs, ''])
 })
 
+test('the removal leaves a remote branch whose new commit was pulled into the workspace', async t => {
+  const room = await worked(t, { land: false })
+  const { base, root, id, b, folder, branch, write, has } = room
+  const remote = path.join(base, 'remote.git'), other = path.join(base, 'other')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(folder, 'push', '-q', 'origin', branch)
+  await git(base, 'clone', '-q', '--branch', branch, remote, other)
+  for (const [key, value] of [['user.name', 'O'], ['user.email', 'o@example.test']]) await git(other, 'config', key, value)
+  await write('theirs.txt', '', other)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', 'theirs')
+  await git(other, 'push', '-q', 'origin', branch)
+  const theirs = await git(other, 'rev-parse', 'HEAD')
+  // The pull moves the branch and what this clone knows of the remote to their commit: nothing here pushed it.
+  await git(folder, 'pull', '-q', '--ff-only', 'origin', branch)
+  assert.equal(await git(root, 'rev-parse', `refs/remotes/origin/${branch}`), theirs)
+  await assert.rejects(room.rooms.removeWorkspace(id, b), { statusCode: 424 })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'rev-parse', branch)], [false, false, theirs])
+})
+
+test('the removal takes a remote branch that the workspace pushed again after a pull', async t => {
+  const room = await worked(t, { land: false })
+  const { base, root, id, b, folder, branch, write, has } = room
+  const remote = path.join(base, 'remote.git'), other = path.join(base, 'other')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(folder, 'push', '-q', 'origin', branch)
+  await git(base, 'clone', '-q', '--branch', branch, remote, other)
+  for (const [key, value] of [['user.name', 'O'], ['user.email', 'o@example.test']]) await git(other, 'config', key, value)
+  await write('theirs.txt', '', other)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', 'theirs')
+  await git(other, 'push', '-q', 'origin', branch)
+  await git(folder, 'pull', '-q', '--ff-only', 'origin', branch)
+  await write('more.txt', '', folder)
+  await git(folder, 'add', '.')
+  await git(folder, 'commit', '-qm', 'more')
+  await git(folder, 'push', '-q', 'origin', branch)
+  assert.deepEqual(await room.rooms.removeWorkspace(id, b), { removed: true })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch)], [false, false, ''])
+})
+
 test('the removal is refused in the owner\'s language while a turn works in that workspace', async t => {
   let release
   const held = new Promise(resolve => { release = resolve })
