@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r50 | One always-on server commands every project and administers itself from the owner's phone.
+> r51 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -16,8 +16,8 @@ gusta-first: [1, 2, 5]
   - Handing over puts the request into the project's room as the owner's message. The project then works exactly as if the owner had sent `/gusta <request>` in that project: its own routing, planning, delegation and sub-sessions apply.
   - A request that names several projects becomes one hand-over per project. A request whose project is unclear is asked back in the lobby.
   - A hand-over reaches the conversation used last in the room →=HYPER-39. A room without a conversation gets one.
-  - It is not sent while that conversation's turn or run works →=ARCH-13 or it needs an answer. The lobby tells the owner that status. ← the owner steers working work in the room itself →=HYPER-3
-  - Work in the room's other conversations does not hold a hand-over back.
+  - While that conversation's turn or run works →=ARCH-13 or it needs an answer, the hand-over opens a new conversation in the room and goes there →=HYPER-39. The working conversation gets nothing. ← a request must not wait for work it has nothing to do with, and working work is steered in its own conversation →=HYPER-3
+  - The lobby tells the owner which conversation took the hand-over and whether it was opened for it.
 - HYPER-3 [o] The web client has a lobby and one room per project.
   - Lobby: the owner's conversations with the hyper orchestrator →=HYPER-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15. The owner's own choice for a conversation comes first →=HYPER-38.
   - Room: the project's Chat conversations, each with a coordinator session of its own →=ARCH-12 →=HYPER-39. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
@@ -55,10 +55,12 @@ gusta-first: [1, 2, 5]
   - An address stays the same for its project and branch or variant while the preview is open.
   - A preview stays open only while there is something to look at. It closes by itself when:
     - the owner's choice for its comparison is recorded, or the comparison is dropped: every preview of that comparison closes
-    - its branch has landed or no longer exists
+    - its branch has landed or no longer exists. Landed is read as for a workspace →=ARCH-33, whether or not the preview ever saw the branch ahead
+    - its server no longer runs, or never started
+    - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
   - A closed preview is stopped and leaves the room's Previews view, and its address no longer answers. The room is told in one line which previews closed and why, without a model call →~HYPER-4.
-  - Closing removes the preview's own worktree. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
+  - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
   - The number of open previews has no limit, and no preview is stopped to make room for another. ← the owner compares every variant side by side, and one that is gone cannot be compared
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
@@ -223,6 +225,7 @@ gusta-first: [1, 2, 5]
   - An upgrade puts the new base on dev first, without additions. The upgrade command then migrates the additions one by one from the list and reports each as kept as is, changed (with what changed) or not possible on this version (with why). The owner can ask the administrator to rewrite one that was not possible →=HYPER-19.
   - When dev started on the new version and there is no addition, or every addition was kept as is, the upgrade moves to prod without asking, as a keep does →=HYPER-20. With an addition changed or not possible the lobby shows the report, and the owner checks dev and decides →=HYPER-20. Until the move prod keeps the previous version with every addition.
   - The lobby shows an upgrade's progress and its result: the new version running, or the failure with its reason. While the move waits for an open answer →=HYPER-20 the progress says so. While the server restarts the client reconnects by itself →~HYPER-13 and then shows the result.
+  - Once an upgrade runs on prod the server keeps the folders of the running version and of the one before it, and removes every older one. ← a return goes to the previous version only →=ARCH-19
   - A migration never deletes an addition. One that cannot be migrated stays in the list, switched off, and the report names it.
 - HYPER-22 [o] The hyper orchestrator learns from its conversations with the owner.
   - While it works it saves memory and procedures by itself →=ARCH-20: what the owner told it about themselves and the server, and how a server task was done.
@@ -464,11 +467,17 @@ gusta-first: [1, 2, 5]
 - HYPER-41 [o] No two conversations of a room work in the same folder.
   - The room's first conversation works in the project's folder. The conversation a room already had stays there. ← a single conversation works as before
   - Every other conversation has a workspace of its own: a Git worktree beside the project's folder, on a branch of its own that starts at the latest commit of the project's land branch. It is made with the conversation's first message, as the second user →=ARCH-18.
-  - A conversation keeps its workspace for good, also after its tab was closed and after a restart.
+  - A conversation keeps its workspace while it holds work that has not landed, also after its tab was closed and after a restart.
   - Its coordinator is told that it works in a workspace of its own, that other conversations work at the same time, and to change no other folder. Finished work reaches the project through the land branch, as from any GUSTA session.
   - The setting sheet →~HYPER-11 reads and changes the settings of the project's folder in every conversation. ← settings belong to the project
   - A report is looked up in the workspace of its conversation first, then in the project's folder.
-  - The server deletes no workspace. ← it can hold work that was not landed
+  - The server removes a workspace, and its branch here and on the remote, once all of these hold →=ARCH-33: ← measured 261226: 132 workspaces took 21 G of one server in two days
+    - its work has landed and it holds no changed and no untracked file
+    - no turn or run works in it and it waits for no answer
+    - its conversation had no message for one hour ← a conversation between two turns keeps its folder
+  - The conversation itself stays →=HYPER-25. Its next message makes a new workspace from the land branch.
+  - The server never removes a workspace that holds work not landed. ← only the owner knows whether that work is still wanted
+  - The room lists the workspaces that hold work not landed, each with its conversation, its size, its age and what has not landed: commits, changed files or both. The owner removes one there. Before it goes the room names what is lost and waits for the owner's yes.
   - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=HYPER-35.
 - HYPER-42 [o] A room's Progress view is a dashboard: it shows what waits for the owner's choice, what can start, what runs and what is finished, and the owner picks from it.
   - It is read from the project's files and its coordination record, as the second user →=ARCH-18. Reading it calls no model →~HYPER-4, starts no session and changes nothing.
@@ -630,11 +639,11 @@ gusta-first: [1, 2, 5]
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
-- command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
+- command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | report | accounts | preview | close)
 - press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
-- preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | owner closes ⇒ closed, room told)
+- preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | server gone | land branch unopened for 24 hours | owner closes ⇒ closed, worktree removed, room told)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
@@ -680,6 +689,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r51 261226 HYPER-2✎ HYPER-6✎ HYPER-21✎ HYPER-41✎ Hand-over to a working conversation not sent → sent to a new conversation. Workspaces kept for good → removed once landed, clean and quiet; the room lists those with work not landed. Land-branch and dead previews stayed open → close. Every version folder kept → the running one and the one before.
 - r50 261226 HYPER-46✎ The update committed on the local land branch whatever the remote one held → it takes the remote land branch first and commits nothing where that already has the same lock and files.
 - r49 261226 HYPER-36✎ The plan showed the coordinator's steps alone → also each delegated task with its phase and count under the current step. A turn waiting for background work said that it answers → says that it waits, with the time waited. One turn's answers in one message → separate answers with their times.
 - r48 261226 HYPER-10✎ HYPER-13✎ One state and one sign-in button per account → an account with two sign-ins shows a line for the lobby and a line for rooms. A lobby-only tool chosen in a room was refused as unusable there → the room names the missing sign-in for rooms.
