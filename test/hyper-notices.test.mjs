@@ -46,15 +46,15 @@ test('journal frames and service events produce notices without spawning', async
   journal.append('system', 'accounts', { signIn: { tool: 'tool', account: { label: 'two' }, project } })
   journal.append('system', 'previews', { failed: { project, name: 'preview', reason: 'port busy' } })
   const notices = await service.list()
-  assert.deepEqual(notices.map(e => e.data.kind), ['done', 'done', 'question', 'question', 'done', 'done', 'done', 'stopped', 'stopped', 'account-switch', 'sign-in', 'preview-failed'])
-  assert.equal(notices[2].data.summary, '2 pending questions in w.')
-  assert.equal(notices[4].data.summary, 'Saved: 1 (Option A). Held: 1. Candidate list unavailable.')
-  assert.equal(notices[4].data.links.report, 'spec/reports/new.md')
-  assert.equal(notices[9].data.project, null)
+  assert.deepEqual(notices.map(e => e.data.kind), ['question', 'question', 'done', 'done', 'stopped', 'stopped', 'account-switch', 'sign-in', 'preview-failed'])
+  assert.equal(notices[0].data.summary, '2 pending questions in w.')
+  assert.equal(notices[2].data.summary, 'Saved: 1 (Option A). Held: 1. Candidate list unavailable.')
+  assert.equal(notices[2].data.links.report, 'spec/reports/new.md')
+  assert.equal(notices[6].data.project, null)
   assert.ok(!JSON.stringify(notices).includes('private'))
-  assert.match(notices[11].data.summary, /port busy/)
-  assert.equal(notices[11].data.links.previews, undefined)
-  assert.equal((await routes({}, service)[0].handler({ query: new URLSearchParams(`after=${notices[10].id}`) })).length, 1)
+  assert.match(notices[8].data.summary, /port busy/)
+  assert.equal(notices[8].data.links.previews, undefined)
+  assert.equal((await routes({}, service)[0].handler({ query: new URLSearchParams(`after=${notices[7].id}`) })).length, 1)
   await service.dispose()
   journal.append('room:a', 'frame', { type: 'run', state: 'working' })
   const restarted = create({ journal, services: { projects: { find: async () => project } }, deps: { fs: { readdir: async () => [] }, spawn() { throw Error('spawn') } } })
@@ -165,9 +165,10 @@ test('a notice carries an alert only when the owner is needed or work ended, onc
     [['failed'], () => turn(failure)],
     // The engine ends after its turn did.
     [['question', undefined], () => turn({ type: 'answer', choices: ['A', 'B'], text: 'x' }, failure)],
-    [[undefined], () => turn({ type: 'answer', text: 'Which one?' })],
-    [[undefined], () => turn({ type: 'answer', approval: {}, completed: {}, text: 'x' })],
-    [[undefined], () => turn({ type: 'answer', error: true, stopped: true, text: 'x' })],
+    // An ordinary answer and a turn the owner stopped leave nothing to act on.
+    [[], () => turn({ type: 'answer', text: 'Which one?' })],
+    [[], () => turn({ type: 'answer', approval: {}, completed: {}, text: 'x' })],
+    [[], () => turn({ type: 'answer', error: true, stopped: true, text: 'x' })],
     [[undefined], () => journal.append('system', 'accounts', { switch: { tool: 't', from: 'one', to: 'two', project } })],
     [[undefined], () => journal.append('system', 'accounts', { signIn: { tool: 't', account: 'two', project } })],
     [[undefined], () => journal.append('system', 'previews', { failed: { project, name: 'p', reason: 'r' } })],
@@ -179,6 +180,32 @@ test('a notice carries an alert only when the owner is needed or work ended, onc
     happen()
     assert.deepEqual((await service.list(after)).map(({ data }) => data.alert), expected, `case ${index}`)
   }
+  await service.dispose()
+})
+
+test('the list leaves out a notice of an ordinary answer that an earlier version recorded', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: 'now', stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  const room = { room: '/rooms/a' }, report = 'spec/reports/r.md'
+  const earlier = [
+    { kind: 'done', summary: 'An ordinary answer.', links: room },
+    { kind: 'done', summary: 'An ordinary answer with previews.', links: { ...room, previews: ['https://preview.test'] } },
+    { kind: 'done', summary: 'A run with a report.', links: { ...room, report } },
+    { kind: 'done', summary: 'A run without one.', links: room, alert: 'ended' },
+    { kind: 'done', summary: 'An answer with option buttons.', links: room, alert: 'question' },
+    { kind: 'question', summary: 'Approve?', links: room },
+    { kind: 'stopped', summary: 'The engine ended.', links: room },
+    { kind: 'account-switch', summary: 'tool: one → two', links: room },
+    { kind: 'screen-skipped', summary: 'A screen.', links: {} },
+  ]
+  for (const data of earlier) journal.append('lobby', 'notice', data)
+  const service = create({ journal, services: {} })
+  assert.deepEqual((await service.list()).map(({ data }) => data), earlier.slice(2))
+  assert.equal(journal.since(0).length, earlier.length, 'nothing is deleted')
   await service.dispose()
 })
 
@@ -241,7 +268,7 @@ test('empty reconnect snapshot clears stale questions and falling counts do not 
   frame({ type: 'questions', questions: { count: 1, work: 'b' } })
   frame({ type: 'questions', questions: { count: 1, work: 'c' } })
   assert.deepEqual((await service.list()).map(e => e.data.summary), [
-    '1 pending question in a.', 'Done.', '1 pending question in a.', '2 pending questions in a.', '1 pending question in c.',
+    '1 pending question in a.', '1 pending question in a.', '2 pending questions in a.', '1 pending question in c.',
   ])
   await service.dispose()
 })
@@ -302,7 +329,7 @@ test('a notice names the conversation it comes from, and each conversation keeps
   const one = { id: FIRST, title: 'One' }, two = { id: SECOND, title: 'Two' }
   // Both turns are open at once and end together.
   frame(FIRST, { type: 'start' }); frame(SECOND, { type: 'start' })
-  frame(FIRST, { type: 'answer', text: 'First done.' }); frame(SECOND, { type: 'answer', text: 'Second done.' })
+  frame(FIRST, { type: 'answer', choices: ['A', 'B'], text: 'First done.' }); frame(SECOND, { type: 'answer', choices: ['A', 'B'], text: 'Second done.' })
   frame(FIRST, { type: 'questions', questions: { count: 1, work: 'w' } }); frame(SECOND, { type: 'questions', questions: { count: 1, work: 'w' } })
   journal.append('room:a', 'rights', { id: 'r', kind: 'other', reason: 'why', state: 'waiting' }, SECOND)
   frame(FIRST, { type: 'run', state: 'working' }); frame(SECOND, { type: 'run', state: 'working' })

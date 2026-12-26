@@ -77,7 +77,8 @@ function fakeEngine() {
         send({ type: 'start', text })
         if (text === 'wait') return
         send({ type: 'progress', text: 'reading' })
-        send({ type: 'answer', text: `Finished: ${text}`, error: false, approval: null })
+        // Option buttons: an ordinary answer posts no notice (HYPER-4).
+        send({ type: 'answer', text: `Finished: ${text}`, choices: ['Go on', 'Enough'], error: false, approval: null })
         if (text === 'run') { world.working = true; await chat.runs(chat.id, { tag: 'run01', works: [] }); send({ type: 'run', state: 'working', status: { step: '#1' } }) }
       },
       dispose() { live = false },
