@@ -164,6 +164,16 @@ export async function liveHubs({ runtime }, alive = processAlive) {
   return hubs
 }
 
+// A comparison closed on its choice says so in its record (abClose). The choice named the record as it was before that.
+function beforeClose(record) {
+  const { closed, ...rest } = record
+  return { ...rest, variants: Object.fromEntries(Object.entries(record.variants).map(([id, variant]) => {
+    if (!variant || typeof variant !== 'object') return [id, variant]
+    const { tip, ...open } = variant
+    return [id, open]
+  })) }
+}
+
 async function showcases(ctx, published) {
   const { root, runtime, shared } = ctx
   const groups = [], records = new Map()
@@ -192,13 +202,13 @@ async function showcases(ctx, published) {
       const detail = [run?.view, run?.outcome, feedback?.notes?.[id]?.note, variant.branch].map(v => plain(v)).filter(Boolean).join(' · ')
       options.push({ id, title, summary: plain(run?.summary || variant.approach), detail })
     }
-    // Published record commits include the variant tips. Compare local
-    // branches directly when the project has sharing disabled. A variant removed once the choice was recorded
-    // keeps the tip its record holds, so that choice still names this source.
-    const tips = tip ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
+    // Published record commits include the variant tips: a closed comparison names the commit its choice was made on.
+    // Compare local branches directly when the project has sharing disabled. A variant removed once the choice was
+    // recorded keeps the tip its record holds, so that choice still names this source.
+    const tips = (tip && (typeof record.closed?.state === 'string' ? record.closed.state : tip)) ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
     const chosen = feedback?.chosen?.variant
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
-      chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([record, feedback?.chosen, tips]) })
+      chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([beforeClose(record), feedback?.chosen, tips]) })
   }
   return groups
 }

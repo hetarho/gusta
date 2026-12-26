@@ -173,16 +173,44 @@ test('a comparison resumed on another device keeps its combination', async (t) =
   await assert.rejects(go(a, 'b', { difficulty: 'simple' }), /claude\/opus@high.*--difficulty를 받지 않습니다/)
 })
 
-test('a recorded choice removes the variants not chosen from the remote too, except one that moved there, and still stands', async (t) => {
+test('a recorded choice removes the variants not chosen from the remote where they stand as last published, and still stands', async (t) => {
   const { a, b, remote } = await devices(t, 'pick')
-  assert.equal((await abStart({ targetRoot: a, slug: 'pick', variants: 3, basePort: 4871 })).published.pushed, true)
-  // Another device went on with variant c.
+  const started = await abStart({ targetRoot: a, slug: 'pick', variants: 3, basePort: 4871 })
+  assert.equal(started.published.pushed, true)
+  // Another device went on with variant c, and this one took that commit without publishing.
   await git(b, 'fetch', '-q', 'origin'); await git(b, 'checkout', '-q', '-b', 'ab/pick/c', 'origin/ab/pick/c')
   await git(b, 'commit', '-q', '--allow-empty', '-m', 'more'); await git(b, 'push', '-q', 'origin', 'ab/pick/c')
+  await git(a, 'fetch', '-q', 'origin'); await git(started.variants[2].path, 'merge', '-q', '--ff-only', 'origin/ab/pick/c')
+  assert.equal(await git(a, 'rev-parse', 'ab/pick/c'), await git(remote, 'rev-parse', 'refs/heads/ab/pick/c'))
+  // Variant a went on here only: the remote still has it as published.
+  await git(started.variants[0].path, 'commit', '-q', '--allow-empty', '-m', 'local only')
   const listed = async () => (await choices({ targetRoot: a })).groups.find((group) => group.id === 'showcase:pick')
   await choices({ targetRoot: a, action: 'select', id: 'showcase:pick', revision: (await listed()).revision, selected: ['b'] })
   assert.deepEqual(await abClose({ targetRoot: a, slug: 'pick', chosen: ['b'] }), ['a', 'c'])
   assert.deepEqual(await heads(remote, 'pick'), ['ab/pick/b', 'ab/pick/c', 'ab/pick/record'])
   assert.deepEqual((await git(a, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/ab/pick/')).split('\n'), ['ab/pick/b'])
   assert.deepEqual((await listed()).selected, ['b'])
+})
+
+test('after a choice closed the other variants, another device resumes the chosen one and keeps it', async (t) => {
+  const { a, b, remote, temporary } = await devices(t, 'left')
+  await abStart({ targetRoot: a, slug: 'left', variants: 3, basePort: 4875 })
+  for (const variant of ['a', 'b', 'c']) await run(a, 'left', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  const group = (await choices({ targetRoot: a })).groups.find((entry) => entry.id === 'showcase:left')
+  await choices({ targetRoot: a, action: 'select', id: 'showcase:left', revision: group.revision, selected: ['b'] })
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'left', chosen: ['b'] }), ['a', 'c'])
+  assert.deepEqual(await heads(remote, 'left'), ['ab/left/b', 'ab/left/record'])
+  // A later step on the first device still publishes: the closed variants have no branch to push.
+  assert.equal((await abPublish({ targetRoot: a, slug: 'left' })).ok, true)
+  const standing = async (root) => (await choices({ targetRoot: root })).groups.find((entry) => entry.id === 'showcase:left').selected
+  assert.deepEqual(await standing(a), ['b'])
+
+  const resumed = await abResume({ targetRoot: b, slug: 'left', basePort: 4885 })
+  assert.deepEqual([resumed.ok, resumed.resumed, resumed.published.pushed], [true, ['b'], true], JSON.stringify(resumed))
+  assert.deepEqual(resumed.variants.map((variant) => [variant.variant, Boolean(variant.path)]), [['a', false], ['b', true], ['c', false]])
+  assert.deepEqual((await git(b, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/ab/left/')).split('\n'), ['ab/left/b'])
+  assert.deepEqual(await standing(b), ['b'])
+  const kept = await abKeep({ targetRoot: b, slug: 'left', variant: 'b' })
+  assert.deepEqual([kept.pushed, kept.remoteCopy.removed], [true, ['ab/left/b', 'ab/left/record']])
+  assert.equal(await git(remote, 'show', 'refs/heads/sketch/left:app.js'), 'module.exports = "b"')
 })

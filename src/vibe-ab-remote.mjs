@@ -19,11 +19,11 @@ const reason = (error) => String(error.stderr || error.message).trim().slice(-40
 export function portable(record) {
   const run = (entry) => take(entry, RUN)
   return {
-    ...take(record, ['schemaVersion', 'slug', 'base', 'origin', 'scaffold', 'createdAt', 'mode', 'context', 'shared', 'prep', 'route', 'difficulty']),
+    ...take(record, ['schemaVersion', 'slug', 'base', 'origin', 'scaffold', 'createdAt', 'mode', 'context', 'shared', 'prep', 'route', 'difficulty', 'closed']),
     ...(record.scaffoldTree ? { scaffoldTree: { branch: record.scaffoldTree.branch } } : {}),
     ...(record.scaffoldRun ? { scaffoldRun: run(record.scaffoldRun) } : {}),
     variants: Object.fromEntries(Object.entries(record.variants).map(([name, variant]) => [name, {
-      branch: variant.branch, ...take(variant, ['approach', 'exec']), runs: (variant.runs ?? []).map(run),
+      branch: variant.branch, ...take(variant, ['approach', 'exec', 'tip']), runs: (variant.runs ?? []).map(run),
       ...(variant.bench ? { bench: take(variant.bench, ['at', 'repeat', 'processedInput', 'ms', 'completed', 'passed']) } : {}),
     }])),
   }
@@ -108,9 +108,16 @@ export async function dropRemote(context, slug, record, { branches }) {
   } catch (error) { return { removed: [], reason: 'push-failed', error: reason(error) } }
 }
 
-// Once the choice is recorded the variants not chosen leave the remote too. `tips` is { <branch>: <sha> } as this
-// device held them, which is what it pushed: a remote branch that moved since is someone's newer work and stays.
-// Returns { removed }, or null when this device never published.
+// { <branch>: <sha> } as this device last published or received them: the tips.json of the record commit it last saw.
+export async function publishedTips(context, record) {
+  if (!context.remote || record.published?.remote !== context.remote) return {}
+  return git(context.root, ['show', `${record.published.state}:tips.json`]).then(JSON.parse).catch(() => ({}))
+}
+
+// Once the choice is recorded the variants not chosen leave the remote too. `tips` is { <branch>: <sha> } as last
+// published (publishedTips, read before the record without them went up): a remote branch that moved since is
+// someone's newer work and stays, whatever this device's own branch holds. Returns { removed }, or null when this
+// device never published.
 export async function dropRemoteBranches(context, record, tips) {
   const { remote } = context
   if (!remote || record.published?.remote !== remote) return null
