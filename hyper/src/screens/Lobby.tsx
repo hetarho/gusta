@@ -8,7 +8,8 @@ import { UpgradeNotice, type UpgradeProps } from '../features/upgrade/UpgradeNot
 import { t, type Language } from '../i18n/strings';
 
 type NoticeProps = {
-  notices: Notice[]; unread: Notice[]; read: (notice: Notice) => void; lang: Language; open: (view: View) => void;
+  notices: Notice[]; unread: Notice[]; lang: Language; open: (view: View) => void;
+  read: (notice: Notice) => void; readAll: () => void;
 };
 
 export function Lobby({ upgrade, ...line }: NoticeProps & {
@@ -47,7 +48,7 @@ export function LobbyRecord({ lang, readable, conversation = emptyConversation }
 }
 
 // One line in the lobby. Only a press on it opens the panel (HYPER-29).
-function NoticeLine({ notices, unread, read, lang, open }: NoticeProps) {
+function NoticeLine({ notices, unread, read, readAll, lang, open }: NoticeProps) {
   const [shown, setShown] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
   return (
@@ -59,7 +60,7 @@ function NoticeLine({ notices, unread, read, lang, open }: NoticeProps) {
           <span>{t(lang, unread.length ? 'notices' : 'noticesPast')}</span>
         </button>
       </div>
-      <NoticePanel shown={shown} notices={notices} unread={unread} lang={lang} read={read} open={open}
+      <NoticePanel shown={shown} notices={notices} unread={unread} lang={lang} read={read} readAll={readAll} open={open}
         close={() => setShown(false)} opener={line} />
     </>
   );

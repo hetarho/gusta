@@ -126,7 +126,7 @@ const refused = (reason, { words = /./, files = [] } = {}) => error => {
   assert.match(error.message, words)
   return true
 }
-const isOwn = file => file === LOCK || /^\.(?:claude|agents)\/skills\/gusta(?:-[\w-]+)?\//.test(file)
+const isOwn = file => file === LOCK || /^\.(?:claude\/skills|agents\/(?:skills|gusta))\/gusta(?:-[\w-]+)?\//.test(file)
 
 test('an update commits the files of GUSTA alone on the branch of the folder, and the room takes messages again', async t => {
   const { id, root, change, read, state, send, told, put, run, at } = await room(t)
@@ -140,7 +140,7 @@ test('an update commits the files of GUSTA alone on the branch of the folder, an
   assert.deepEqual(await read(), { state: 'idle' })
 
   const done = await change(), commit = await run('rev-parse', 'topic'), { at: time, ...rest } = done
-  assert.deepEqual(rest, { state: 'done', action: 'update', from: OLD, to: SERVER_VERSION, commit, publish: 'off' })
+  assert.deepEqual(rest, { state: 'done', action: 'update', from: OLD, to: SERVER_VERSION, commit, publish: 'off', land: null })
   assert.ok(Date.parse(time) > 0)
   assert.deepEqual([await read(), told().map(({ id, state }) => [id, state]), told().at(-1)], [done, [[id, 'running'], [id, 'done']], { id, ...done }])
   assert.deepEqual([await run('rev-parse', 'topic^'), await run('rev-parse', 'main'), await run('log', '-1', '--format=%s %an')], [head, head, `Update GUSTA to ${SERVER_VERSION} Owner`])
@@ -264,10 +264,156 @@ test('the commit is published only where the push setting publishes the branch, 
     const made = await withRemote(t, { settings })
     await prepare?.(made)
     const before = await made.tip(), done = await made.change()
-    assert.deepEqual([done.publish, await made.tip()], [publish, publish === 'published' ? done.commit : before], settings.join())
+    // From another branch than the land branch, what reaches the remote is the land branch's own commit.
+    const tip = publish === 'published' ? done.commit : done.land === 'committed' && settings.includes('- push: true') ? await made.run('rev-parse', 'main') : before
+    assert.deepEqual([done.publish, await made.tip()], [publish, tip], settings.join())
     assert.ok(CONTRACT.kitPublishing.includes(publish))
     assert.equal(await made.state(), 'current')
   }
+})
+
+// A project whose land branch is main, with its folder on another branch.
+async function onTopic(t, { settings = ['- land: main'], ...options } = {}) {
+  const made = await room(t, { settings, ...options })
+  await made.run('checkout', '--quiet', '-b', 'topic')
+  return { ...made, kit: () => changeKit(made.root, { version: SERVER_VERSION }), land: () => made.run('rev-parse', 'main') }
+}
+// The files of GUSTA that a commit has, with what they hold.
+const kitOf = async (run, commit) => (await run('ls-tree', '-r', '--full-tree', commit)).split('\n').filter(row => isOwn(row.split('\t')[1]))
+
+test('from another branch the land branch gets the same files of GUSTA in one commit of their own', async t => {
+  for (const options of [{}, { old: false }]) {
+    const { run, put, kit, land } = await onTopic(t, options)
+    // Neither branch's own work goes to the other.
+    await put('topic.txt', 'topic\n')
+    await run('add', 'topic.txt')
+    await run('commit', '--quiet', '-m', 'work on topic')
+    const before = await land(), done = await kit()
+    assert.deepEqual([done.land, done.landDetail], ['committed', undefined])
+    assert.deepEqual([await run('rev-parse', 'main^'), await run('rev-parse', 'topic')], [before, done.commit])
+    assert.equal(await run('log', '-1', '--format=%s', 'main'), await run('log', '-1', '--format=%s', 'topic'))
+    assert.ok((await run('diff', '--name-only', before, 'main')).split('\n').every(isOwn))
+    assert.deepEqual(await kitOf(run, 'main'), await kitOf(run, 'topic'))
+    assert.deepEqual([await run('symbolic-ref', '--short', 'HEAD'), await run('status', '--porcelain')], ['topic', ''])
+  }
+})
+
+test('on the land branch, or without one, no other branch moves', async t => {
+  for (const [settings, branch] of [[['- land: main'], 'main'], [undefined, 'topic'], [['- land: current'], 'topic']]) {
+    const { root, run } = await room(t, { settings })
+    if (branch !== 'main') await run('checkout', '--quiet', '-b', branch)
+    const before = await run('rev-parse', 'HEAD'), done = await changeKit(root, { version: SERVER_VERSION })
+    assert.equal(done.land, null)
+    assert.equal(await run('rev-parse', `${branch}^`), before)
+    if (branch !== 'main') assert.equal(await run('rev-parse', 'main'), before)
+  }
+})
+
+// The land branch checked out beside the folder, as a conversation's workspace would be.
+async function beside(t, options) {
+  const made = await onTopic(t, options), there = path.join(path.dirname(made.root), 'beside')
+  await made.run('worktree', 'add', '--quiet', there, 'main')
+  return { ...made, there }
+}
+
+test('a folder that has the land branch checked out follows it', async t => {
+  const { run, there, kit, land, at } = await beside(t)
+  await writeFile(path.join(there, 'app.txt'), 'mine\n')
+  const before = await land()
+  assert.equal((await kit()).land, 'committed')
+  assert.deepEqual([await run('rev-parse', 'main^'), (await git(there, 'status', '--porcelain')).trim()], [before, 'M app.txt'])
+  assert.equal(await readFile(path.join(there, SKILL), 'utf8'), await readFile(at(SKILL), 'utf8'))
+})
+
+test('a change in a file of GUSTA where the land branch is checked out keeps the land branch, and the folder keeps its commit', async t => {
+  for (const file of [SKILL, LOCK]) {
+    const { run, there, kit, land, at } = await beside(t)
+    const mine = `${await readFile(path.join(there, file), 'utf8')}\n`
+    await writeFile(path.join(there, file), mine)
+    const before = await land(), done = await kit()
+    assert.deepEqual([done.land, done.landReason, done.landFiles], ['refused', 'uncommitted', [file]])
+    assert.match(done.landDetail, /overwritten by merge/)
+    assert.deepEqual([await land(), await run('rev-parse', 'topic'), await readFile(path.join(there, file), 'utf8')], [before, done.commit, mine])
+  }
+  // The owner reads it as a sentence with the file.
+  const { there, change } = await beside(t)
+  await writeFile(path.join(there, SKILL), 'mine\n')
+  const done = await change()
+  assert.deepEqual([done.state, done.land], ['done', 'refused'])
+  assert.ok(done.landDetail.includes(SKILL) && !done.landDetail.includes('\n'), done.landDetail)
+  // A file the project ignores, where the land branch would get one, is not overwritten either.
+  const ignoring = await beside(t, { old: false })
+  await mkdir(path.dirname(path.join(ignoring.there, SKILL)), { recursive: true })
+  await writeFile(path.join(ignoring.there, SKILL), 'mine\n')
+  await writeFile(path.join(ignoring.root, '.git/info/exclude'), '.claude/\n')
+  const before = await ignoring.land(), refusal = await ignoring.kit()
+  assert.equal(refusal.land, 'refused')
+  assert.deepEqual([await ignoring.land(), await readFile(path.join(ignoring.there, SKILL), 'utf8')], [before, 'mine\n'])
+})
+
+test('a land branch that holds what is not GUSTA\'s to replace, or that is not there, is left as it is', async t => {
+  const onMain = async (made, edit) => {
+    await made.run('checkout', '--quiet', 'main')
+    await edit(made)
+    await made.run('add', '--all')
+    await made.run('commit', '--quiet', '-m', 'on main')
+    await made.run('checkout', '--quiet', 'topic')
+  }
+  const cases = [
+    ['changed', [SKILL], {}, ({ put }) => put(SKILL, 'mine\n')],
+    ['changed', [GONE], {}, ({ put }) => put(GONE, 'mine\n')],
+    ['changed', [SKILL], { old: false }, ({ put }) => put(SKILL, 'mine\n')],
+    ['changed', ['.claude/skills'], { old: false }, ({ put }) => put('.claude/skills', 'mine\n')],
+    ['newer', [], {}, async ({ put, at }) => put(LOCK, JSON.stringify({ ...JSON.parse(await readFile(at(LOCK), 'utf8')), packageVersion: '999.0.0' }))],
+  ]
+  for (const [reason, files, options, edit] of cases) {
+    const made = await onTopic(t, options)
+    await onMain(made, edit)
+    const before = await made.land(), done = await made.kit()
+    assert.deepEqual([done.land, done.landReason, done.landFiles], ['refused', reason, files], done.landDetail)
+    assert.deepEqual([await made.land(), await made.run('rev-parse', 'topic')], [before, done.commit])
+  }
+  const gone = await onTopic(t)
+  await gone.run('branch', '--quiet', '-D', 'main')
+  const done = await gone.change()
+  assert.deepEqual([done.state, done.land], ['done', 'refused'])
+  assert.match(done.landDetail, /main/)
+})
+
+test('a land branch that has the files already gets no commit', async t => {
+  // The lock names the time of an install: one time, so that two installs write the same.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01') })
+  const { run, kit, land, root } = await onTopic(t)
+  await kit()
+  const before = await land()
+  await run('reset', '--quiet', '--hard', 'HEAD^')
+  assert.deepEqual([(await changeKit(root, { version: SERVER_VERSION })).land, await land()], ['same', before])
+})
+
+test('the commit on the land branch is published only where the push setting publishes it, and never with other commits', async t => {
+  const on = ['- push: true', '- land: main'], off = ['- push: false', '- land: main']
+  for (const [settings, prepare, published] of [
+    [off, null, false],
+    [on, null, true],
+    [[...on, '- land-via: pr'], null, false],
+    [on, async ({ run }) => { await run('checkout', '--quiet', 'main'); await run('commit', '--quiet', '--allow-empty', '-m', 'not published'); await run('checkout', '--quiet', 'topic') }, false],
+  ]) {
+    const made = await withRemote(t, { settings })
+    await made.run('checkout', '--quiet', '-b', 'topic')
+    await prepare?.(made)
+    const before = await made.tip(), done = await changeKit(made.root, { version: SERVER_VERSION })
+    assert.deepEqual([done.publish, done.land, done.landDetail], ['off', 'committed', undefined], settings.join())
+    assert.equal(await made.tip(), published ? await made.run('rev-parse', 'main') : before, settings.join())
+  }
+  // A push the remote refuses leaves the commit on the local branch and says why.
+  const made = await withRemote(t, { settings: on }), hook = path.join(made.remote, 'hooks/pre-receive')
+  await mkdir(path.dirname(hook), { recursive: true })
+  await writeFile(hook, '#!/bin/sh\nexit 1\n')
+  await chmod(hook, 0o755)
+  await made.run('checkout', '--quiet', '-b', 'topic')
+  const before = await made.tip(), done = await changeKit(made.root, { version: SERVER_VERSION })
+  assert.deepEqual([done.land, await made.tip(), await made.run('rev-parse', 'main^')], ['committed', before, before])
+  assert.match(done.landDetail, /rejected/)
 })
 
 test('a step that fails leaves the room held, the folder as it was and no commit', async t => {

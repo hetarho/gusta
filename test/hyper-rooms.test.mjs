@@ -130,7 +130,7 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
 test('a posted frame reaches the engine and its frames reach the stream unchanged and in order', async t => {
   const { id, root, context, rooms, log, received, frames, emit } = setup(t)
   const [list, post] = routes(context, rooms)
-  assert.deepEqual(await list.handler({}), [{ id, name: 'app', state: 'idle', status: '', kit: null, lastChat: null }])
+  assert.deepEqual(await list.handler({}), [{ id, name: 'app', state: 'idle', status: '', kit: null, lastChat: null, result: null }])
   const image = { type: 'attach', index: 0, mediaType: 'image/png', data: 'AA==' }
   const message = { type: 'send', text: 'hi', images: 1 }
   await post.handler({ params: { id }, body: image })
@@ -140,7 +140,7 @@ test('a posted frame reaches the engine and its frames reach the stream unchange
   emit({ type: 'progress', text: 'one\ntwo\n' })
   emit(answer)
   assert.deepEqual(frames(), [{ type: 'ready', conversation: 'c1' }, { type: 'start', text: 'hi' }, { type: 'progress', text: 'one\ntwo\n' }, answer])
-  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two', kit: CURRENT_KIT, lastChat: null }])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'idle', status: 'two', kit: CURRENT_KIT, lastChat: null, result: context.journal.since(0, [`room:${id}`]).findLast(({ data }) => data?.type === 'answer').id }])
 
   assert.equal(log.length, 1)
   const { targetRoot, project, provider, access, accepts, env } = log[0][1]
@@ -282,7 +282,7 @@ test('an approval still waits after the questions beside it are answered', async
 test('a waiting rights request needs an answer in every state of the room and gives that state back', async t => {
   const { id, rooms, received, log, states, emit } = setup(t)
   await rooms.flag(id, 'rights', true)
-  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '', kit: null, lastChat: null }])
+  assert.deepEqual(await rooms.list(), [{ id, name: 'app', state: 'question', status: '', kit: null, lastChat: null, result: null }])
   assert.deepEqual(await rooms.send(id, 'hi'), { ok: false, state: 'question', status: '' })
   assert.deepEqual([received, log], [[], []])
   // The owner can still write, and seeing the room answers nothing.
@@ -481,7 +481,7 @@ test('a room whose project has no GUSTA or an older one starts nothing new and i
     assert.deepEqual([received, engines.length, last()], [[], 0, fresh], 'no engine opens')
     assert.ok(!existsSync(path.join(root, '.gusta-lock.json')) || kit, 'nothing is installed')
     const now = { state, installed: kit, server: SERVER_VERSION }
-    assert.deepEqual([await rooms.list(), listed()], [[{ id, name: 'app', state: 'idle', status: '', kit: now, lastChat: null }], [{ id, name: 'app', state: 'idle', status: '', kit: now }]])
+    assert.deepEqual([await rooms.list(), listed()], [[{ id, name: 'app', state: 'idle', status: '', kit: now, lastChat: null, result: null }], [{ id, name: 'app', state: 'idle', status: '', kit: now }]])
     // Installed or updated from elsewhere: the next message is taken, and every client hears of it once.
     mkdirSync(path.join(root, '.claude/skills/gusta'), { recursive: true })
     writeFileSync(path.join(root, '.claude/skills/gusta/SKILL.md'), '')
@@ -1106,7 +1106,7 @@ test('the room shows the most urgent state of all its conversations, closed ones
   a.emit({ type: 'start', text: 'on' })
   assert.equal(rooms.state(id), 'stopped')
   await rooms.receive(id, { type: 'models', conversation: ids[2] })
-  assert.deepEqual((await rooms.list())[0], { id, name: 'app', state: 'locked', status: '#2 · saved 0 · held 0', kit: CURRENT_KIT, lastChat: null })
+  assert.deepEqual((await rooms.list())[0], { id, name: 'app', state: 'locked', status: '#2 · saved 0 · held 0', kit: CURRENT_KIT, lastChat: null, result: context.journal.since(0, [`room:${id}`]).findLast(({ data }) => data?.type === 'fatal').id })
   b.emit({ type: 'run', state: 'ended', summary: {} })
   assert.equal(rooms.state(id), 'working')
   b.emit({ type: 'answer', text: 'done' })
@@ -1420,8 +1420,8 @@ test('every room turn a stop cut ends once at the next start in its own conversa
   assert.deepEqual([a, b, idle].map(conversation => frames(conversation)), [[...left[0], CUT], [...left[1], CUT], left[2]])
   assert.deepEqual(states(), ['working', 'idle'], 'an open list reads the room again')
   // The last chat is the answer that the start gave the cut turns.
-  const lastChat = context.journal.since(0, [`room:${id}`]).filter(event => event.kind === 'frame' && event.data.type === 'answer').at(-1).at
-  assert.deepEqual(await again.list(), [{ id, name: 'app', state: 'idle', status: '', kit: null, lastChat }])
+  const { id: result, at: lastChat } = context.journal.since(0, [`room:${id}`]).filter(event => event.kind === 'frame' && event.data.type === 'answer').at(-1)
+  assert.deepEqual(await again.list(), [{ id, name: 'app', state: 'idle', status: '', kit: null, lastChat, result }])
   await again.resume()
   assert.equal(engines.length, 2, 'no engine opens for it')
   assert.deepEqual(await again.receive(id, { type: 'send', text: 'three', conversation: a }), { state: 'working', status: '' })
@@ -2231,7 +2231,8 @@ process.stdin.on('data', data => { input += data; if (input.endsWith('\\n')) end
   const conversation = last()
   await choose('codex')
   await ask('go on')
-  const calls = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  // Without the sign-in checks of the account chooser, which are no turns.
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(({ text }) => !text.startsWith('auth status'))
   assert.deepEqual(calls.map(({ tool }) => tool), ['claude', 'codex'])
   assert.match(calls[1].text, /add login/)
   assert.doesNotMatch(calls[1].text, /resume/)

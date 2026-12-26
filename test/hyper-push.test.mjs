@@ -163,7 +163,7 @@ test('nothing else is sent', async t => {
   journal.append('system', 'accounts', { signIn: { tool: 'claude', account: 'two', project } })
   journal.append('system', 'previews', { failed: { project, name: 'p', reason: 'port' } })
   assert.deepEqual(await sent(), [])
-  assert.equal((await notices.list()).length, 5, 'the notices are posted all the same')
+  assert.equal((await notices.list()).length, 3, 'the account and preview notices are posted all the same')
 })
 
 test('a revoked device gets nothing from the next event on and leaves the file', async t => {
