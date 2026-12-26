@@ -569,6 +569,7 @@ gusta-kind: sessions
 - 261226 suggest T519: T519: test/vibe-ab.test.mjs의 agents 배정 테스트(335행, 사용자가 지정한 도구는 한도를 넘어 실행)가 깨끗한 환경에서도 실패한다(sessionRoute가 codex usage-limit으로 거절). T408·T507·T508·T519는 관련 줄을 바꾸지 않았다(최근 변경 T452·T470·T476·T501) → 작은 수리 태스크 추천. 또 test/vibe-ab.test.mjs·test/choices.test.mjs는 호스트 세션의 GUSTA_* 변수와 전역 취향 설정을 읽어 세션 안에서 4~5건이 실패한다 → 테스트 env에서 지우기 추천
 
 ## log
+- 261226 fix hyper live: connected host names come before the preview base address
 - 261226 cleanup-on-land: T408 T493-T503 landed, released 0.26.4 (43289291)
 - 261226 T523 done
 - 261226 T522 done
@@ -588,4 +589,3 @@ gusta-kind: sessions
 - 261226 T514 done
 - 261226 T513 done
 - 261226 T497 done
-- 261226 T512 done
