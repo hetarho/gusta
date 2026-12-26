@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lockfix | srv2304254 | autopilot | 2026-12-26T15:11Z | 2026-12-26T15:14Z | T491 | gusta-session-start-lockfix-0fa0a286 | 72b660c66462 | bb90ee147bbaa300149d28ed |
+| lockfix | srv2304254 | autopilot | 2026-12-26T15:11Z | 2026-12-26T15:14Z | - | gusta-session-start-lockfix-0fa0a286 | 72b660c66462 | bb90ee147bbaa300149d28ed |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -557,7 +557,13 @@ gusta-kind: sessions
 - 261226 decided T491: 버전이 서로 달라 실제로 다른 잠금에 병합 규칙을 둘까 → 두지 않는다(ARCH-2@43). 대안: 병합 드라이버나 GUSTA 병합이 높은 버전 쪽을 고르게 한다. 이유: 그때는 설치된 스킬 파일도 함께 달라 잠금만 고르면 파일과 어긋나고, 병합 드라이버는 clone마다 Git 설정이 필요하다. 호스트 업데이트가 원격 land를 먼저 받으므로 이 경우는 드물다.
 - 261226 decided T492: 로컬 land가 원격 land와 갈라졌거나 원격을 읽지 못할 때 호스트 업데이트를 어떻게 할까 → 병합하지 않고 지금처럼 커밋한다(HYPER-46@50). 대안: 업데이트를 거절한다, 원격을 병합해 들인다. 이유: 같은 버전의 잠금은 이제 바이트가 같아 나중 병합이 충돌하지 않고, 버튼 하나가 다른 작업을 병합해 들이면 안 되며, 오프라인에서도 방이 풀려야 한다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T491 | lockfix | gusta-session-start-lockfix-0fa0a286 | 72b660c66462 | 2026-12-26T15:14Z |
+
 ## log
+- 261226 T491 done
 - 261226 sketch cleanup-on-land: ARCH r43 HYPER r50, T493-T503 created; lobby rights left open
 - 261226 gusta-update-ssot ARCH r43 ARCH-2✎, HYPER r50 HYPER-46✎; gusta-create-task T491 T492 (request lockfix)
 - 261226 gusta-create-task ARCH HYPER start
@@ -577,4 +583,3 @@ gusta-kind: sessions
 - 261226 T480 done
 - 261226 T479 done
 - 261226 T475 done
-- 261226 T485 done
