@@ -268,3 +268,29 @@ test('the reason why a project session cannot use a tool is told without an erro
   assert.deepEqual([await reason('agy', 'default'), await reason('agy', 'default', 'team'), await reason('agy')], ['signed-out-in-rooms', null, null])
   assert.deepEqual(asked, ['agy/default', 'agy/default', 'agy/team'])
 })
+
+test('the sign-in for rooms is a command of the project user, whose profile folder that user creates and removes', linux, async t => {
+  const { base, commands, users, env, folder } = machine(t), before = process.env.XDG_CONFIG_HOME
+  t.after(() => { if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before })
+  process.env.XDG_CONFIG_HOME = path.join(base, 'config')
+  await addAccount('agy', 'team', { place: null })
+  const launcher = projectLauncher({ users, env, command: async argv => ['sudo', '-n', '-H', '-u', 'gusta-work', '--', ...argv] })
+  const profile = '/home/gusta-work/.config/gusta/account-profiles/agy-team', start = ['env', 'PATH=/opt/gusta-hyper/bin:/usr/bin', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1', 'agy']
+
+  assert.deepEqual(await launcher.signInCommand('agy'), ['sudo', '-n', '-H', '-u', 'gusta-work', '--', ...start, 'login', '--no-browser'])
+  assert.deepEqual(commands, [])
+  assert.deepEqual(await launcher.signInCommand('agy', 'team'), ['sudo', '-n', '-H', '-u', 'gusta-work', '--', ...start, `--gemini_dir=${profile}`, 'login', '--no-browser'])
+  assert.deepEqual(commands, [['project', 'env', 'PATH=/opt/gusta-hyper/bin:/usr/bin', 'sh', '-c', 'umask 077 && mkdir -p -- "$1"', 'sh', profile]])
+  await assert.rejects(launcher.signInCommand('agy', 'missing'), /not registered/)
+
+  users.as = async argv => { commands.push(['project', ...argv]); return { code: 0, stdout: 'Signed in as person@example.test (plan)\n' } }
+  assert.deepEqual(await launcher.status('agy', 'team'), { code: 0, stdout: 'Signed in as person@example.test (plan)\n' })
+  assert.deepEqual(commands.at(-1), ['project', ...start, `--gemini_dir=${profile}`, 'login', '--status'])
+  await launcher.removeProfile('agy', 'team')
+  assert.deepEqual(commands.at(-1), ['project', 'rm', '-rf', '--', profile])
+  users.as = async () => ({ code: 1, stderr: 'Permission denied' })
+  await assert.rejects(launcher.removeProfile('agy', 'team'), /was not deleted: Permission denied/)
+  await assert.rejects(launcher.signInCommand('agy', 'team'), /could not be created for project sessions: Permission denied/)
+  // No file of the service user carries the sign-in's environment.
+  assert.equal(statSync(folder, { throwIfNoEntry: false }), undefined)
+})

@@ -1,10 +1,12 @@
 import { startSignIn } from './account-sign-in.mjs'
-import { addAccount, removeAccount } from './accounts.mjs'
+import { addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace } from './accounts.mjs'
 import { accountIdentity, accountSignIn, accountUsageReport, agentCatalog } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
-import { CONTRACT } from './hyper-contract.mjs'
+import { CONTRACT, SIGN_IN_SIDES } from './hyper-contract.mjs'
+import { projectLauncher } from './hyper-launch.mjs'
 import { accountUsage, lobbyDirectory } from './hyper-lobby.mjs'
+import { projectAccess } from './hyper-users.mjs'
 import { accountKey, recordUsage, usageStatement } from './provider-limits.mjs'
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
@@ -45,6 +47,29 @@ export function create(context) {
   // Sign-in relays by id. An ended one keeps its state and position, never a line.
   const sessions = new Map()
   const sessionOf = id => sessions.get(id) ?? (() => { throw refusal(404, 'There is no such sign-in.') })()
+  // Whether an account of this tool has a sign-in of the project user beside the lobby's (ARCH-16).
+  const place = deps.signInPlace ?? signInPlace
+  const twoSides = tool => AGENT_TOOLS.includes(tool) && ownSignIn(tool, place())
+  // What runs a tool as the project user, as the rooms service builds it. null without the two users.
+  const launcherOf = deps.projectLauncher ?? (async () => projectLauncher({ users: await projectAccess({ env }), env: { ...env, GUSTA_HYPER: '1' } }))
+  // The prepared sign-in of the project user for the relay.
+  async function roomsSignIn(tool, label = DEFAULT_ACCOUNT) {
+    if (!AGENT_TOOLS.includes(tool)) throw refusal(400, 'Unknown agent tool.')
+    if (!place()) throw refusal(400, 'On this machine the rooms run under the same user as the lobby. One sign-in serves both: sign in without choosing rooms.')
+    if (!twoSides(tool)) throw refusal(400, `${tool} shares one sign-in between the lobby and the rooms. Sign in to it once, without choosing rooms.`)
+    const launcher = await launcherOf().catch(() => null)
+    if (!launcher) throw refusal(400, 'The rooms cannot run as their own user on this machine, so there is no sign-in for rooms. Run gusta hyper doctor.')
+    await launcher.ensure(tool)
+    return { command: { argv: await launcher.signInCommand(tool, label), env: { PATH: process.env.PATH } }, probe: () => launcher.signedIn(tool, label) }
+  }
+  // The rooms' line of such an account. The identifier is read from the tool's status text and never stored.
+  async function roomsSide(launcher, tool, label) {
+    const status = await launcher?.status(tool, label).catch(() => null)
+    if (!status) return { signedIn: null, identifier: null }
+    // The reader of the lobby's identifier, given the text the project user's tool printed. No other command runs.
+    const identifier = status.code === 0 ? await identity(tool, label, { env, cwd: root, call: async () => status }).catch(() => null) : null
+    return { signedIn: status.code === 0, identifier }
+  }
   const running = (tool, label) => [...sessions.values()].filter(session => session.relay && (!tool || (session.tool === tool && session.label === label)))
   const cancel = list => Promise.all(list.map(({ relay }) => relay.cancel()))
   // Checks what a session announced and returns the project as an event names it.
@@ -66,19 +91,27 @@ export function create(context) {
       await removeAccount(tool, label).catch(refused)
       await cancel(running(tool, label))
       context.journal.append('system', 'accounts', { removed: { tool, label } })
+      // What the project user stored for it goes too: a removed account leaves no sign-in within reach of a project.
+      if (twoSides(tool)) {
+        await launcherOf().then(launcher => launcher.removeProfile(tool, label)).catch(error => {
+          throw refusal(500, `The account is removed, but what the rooms stored for it was not deleted: ${error.message} Run gusta hyper doctor.`)
+        })
+      }
       return { tool, label, profileKept: true }
     },
-    startSignIn({ tool, label }) {
+    async startSignIn({ tool, label, side = 'lobby' }) {
+      if (!SIGN_IN_SIDES.includes(side)) throw refusal(400, 'Choose the sign-in of the lobby or of the rooms.')
       let relay
-      try { relay = relayOf({ tool, label }, { probe: (tool, label) => signIn(tool, label, { env, cwd: root }) }) }
+      try { relay = relayOf(side === 'rooms' ? await roomsSignIn(tool, label) : { tool, label }, { probe: (tool, label) => signIn(tool, label, { env, cwd: root }) }) }
       catch (error) { refused(error) }
-      for (const [id, old] of sessions) if (!old.relay && old.tool === tool && old.label === label) sessions.delete(id)
-      const session = { tool, label, relay }
+      // The two sign-ins of one account run and end apart.
+      for (const [id, old] of sessions) if (!old.relay && old.tool === tool && old.label === label && old.side === side) sessions.delete(id)
+      const session = { tool, label, side, relay }
       sessions.set(relay.id, session)
       relay.done.then(state => {
         session.ended = { next: relay.read().next, state }
         session.relay = null
-        if (state === 'signed-in') context.journal.append('system', 'accounts', { signedIn: { tool, account: label } })
+        if (state === 'signed-in') context.journal.append('system', 'accounts', { signedIn: { tool, account: label, ...(twoSides(tool) && { side }) } })
       }).catch(error => process.emitWarning(`A finished sign-in was not recorded: ${error.message}`))
       return { id: relay.id }
     },
@@ -108,7 +141,7 @@ export function create(context) {
       // The event names only a conversation of its room. A project session can report any id.
       const met = room && typeof conversation === 'string'
         ? await context.services.conversations?.resolve(`room:${room.id}`, conversation).catch(() => undefined) : undefined
-      context.journal.append('system', 'accounts', { signIn: { tool, account, project: room } }, ...(met ? [met] : []))
+      context.journal.append('system', 'accounts', { signIn: { tool, account, project: room, ...(twoSides(tool) && { side: room ? 'rooms' : 'lobby' }) } }, ...(met ? [met] : []))
     },
     async worked({ tool, account, startedAt, project } = {}) {
       await checked('sign-in report', { tool, project }, [account])
@@ -125,14 +158,16 @@ export function create(context) {
       const [{ tools }, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
       const now = clock(), at = new Date(now).toISOString(), states = signIns(context.journal)
       const read = []
+      const launcher = tools.some(({ tool }) => twoSides(tool)) ? await launcherOf().catch(() => null) : null
       const rows = await Promise.all(tools.flatMap(({ tool, accounts }) => accounts.map(async ({ label, loggedIn }) => {
         const key = accountKey(tool, label), { since, rejected } = states.get(key) ?? {}, options = { env, cwd: root }
         // Reported usage ends a rejection (signInState), and the tool can answer from its cache: ask no rejected account.
-        const [identifier, reported] = await Promise.all([identity(tool, label, options).catch(() => null),
-          loggedIn === false || rejected ? null : usageReport(tool, label, options).catch(() => null)])
+        const [identifier, reported, rooms] = await Promise.all([identity(tool, label, options).catch(() => null),
+          loggedIn === false || rejected ? null : usageReport(tool, label, options).catch(() => null),
+          twoSides(tool) ? roomsSide(launcher, tool, label) : null])
         const seen = reported && { ...reported, at }
         if (seen) read.push({ tool, account: label, ...seen })
-        return { tool, label, loggedIn, identifier, ...usageStatement(seen ? { usage: { [key]: seen } } : limits, tool, { account: label, now, since }) }
+        return { tool, label, loggedIn, identifier, sides: rooms && { lobby: { signedIn: loggedIn, identifier }, rooms }, ...usageStatement(seen ? { usage: { [key]: seen } } : limits, tool, { account: label, now, since }) }
       })))
       // One at a time: each is a read and a write of the same file. The lobby routes by it. The list does not need it.
       for (const seen of read) await record(lobbyDirectory(env), seen).catch(error => process.emitWarning(`A usage figure was not recorded: ${error.message}`))
@@ -154,7 +189,7 @@ export const routes = (_context, service) => [
   { ...CONTRACT.routes.accounts, handler: () => service.list() },
   { ...CONTRACT.routes.addAccount, handler: ({ body }) => service.add(body ?? {}) },
   { ...CONTRACT.routes.removeAccount, handler: ({ params }) => service.remove(params) },
-  { ...CONTRACT.routes.signIn, handler: ({ params }) => service.startSignIn(params) },
+  { ...CONTRACT.routes.signIn, handler: ({ params, body }) => service.startSignIn({ ...params, side: body?.side }) },
   { ...CONTRACT.routes.signInState, handler: ({ params, query }) => service.readSignIn(params.id, Math.max(0, Number(query.get('after')) || 0)) },
   { ...CONTRACT.routes.signInInput, handler: ({ params, body }) => service.writeSignIn(params.id, body ?? {}) },
   { ...CONTRACT.routes.signInCancel, handler: ({ params }) => service.cancelSignIn(params.id) },

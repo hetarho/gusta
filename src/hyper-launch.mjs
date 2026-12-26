@@ -4,12 +4,12 @@ import { randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, handOverAccounts, ownPlace, projectSignInPlace, sharedSignIn } from './accounts.mjs'
+import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, handOverAccounts, ownPlace, projectSignInPlace, sharedSignIn, SIGN_IN_ARGUMENTS } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { IDENTITY_VARIABLES } from './git-identity.mjs'
 import { hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { INSTALL } from './hyper-prepare.mjs'
-import { HYPER_USERS } from './hyper-users.mjs'
+import { asProjectUser, HYPER_USERS } from './hyper-users.mjs'
 import { handOverSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -56,8 +56,9 @@ function signIn(tool, label, project, shared) {
 }
 
 // `users` is what projectAccess (src/hyper-users.mjs) returned and `env` the room's environment, project channel
-// included. null without the two users: the caller starts the tool itself.
-export function projectLauncher({ users, env, shared }) {
+// included. null without the two users: the caller starts the tool itself. `command` gives the argument list that runs
+// one as the project user.
+export function projectLauncher({ users, env, shared, command = asProjectUser }) {
   if (!users) return null
   const { service, project } = HYPER_USERS
   const folder = path.join(hyperStateDir(env), 'launch')
@@ -69,15 +70,36 @@ export function projectLauncher({ users, env, shared }) {
   }
   const asProject = async (argv, options) => users.as(['env', `PATH=${await users.path()}`, ...argv], options)
   const shell = (script, options) => asProject(['sh', '-c', script], options)
-  // Whether the project user is signed in to an account of its own (ARCH-16). Only the exit code is read: the text names
-  // the account. A missing tool is not signed in, and nothing is installed for the question.
-  async function signedIn(tool, label = DEFAULT_ACCOUNT) {
+  // The tool with an account of the project user's own (ARCH-16), as arguments of `env`.
+  const ownTool = (tool, label) => {
     const { variables, options } = ownAccount(tool, label, users.project)
-    const { code } = await asProject([...Object.entries(variables).map(pair => pair.join('=')), tool, ...options, 'login', '--status'], { timeout: PROBE_MS })
-    return code === 0
+    return [...Object.entries(variables).map(pair => pair.join('=')), tool, ...options]
   }
+  const ownProfile = (tool, label) => path.join(ownPlace(users.project).profiles, `${tool}-${label}`)
+  // What the tool says about that account's sign-in: exit code 0 when signed in, and a text that names the account.
+  // A missing tool is not signed in, and nothing is installed for the question.
+  const status = (tool, label = DEFAULT_ACCOUNT) => asProject([...ownTool(tool, label), 'login', '--status'], { timeout: PROBE_MS })
+  // Whether the project user is signed in to it. Only the exit code is read.
+  const signedIn = async (tool, label) => (await status(tool, label)).code === 0
   return {
-    signedIn,
+    signedIn, status,
+    // The command of the tool's own sign-in for that account, which the relay starts in its terminal. Everything
+    // travels in the arguments: no file of the service user is read by the project user.
+    async signInCommand(tool, label = DEFAULT_ACCOUNT) {
+      const { args, remote } = SIGN_IN_ARGUMENTS[tool], start = ownTool(tool, label)
+      if (label !== DEFAULT_ACCOUNT) {
+        const { code, stderr } = await asProject(['sh', '-c', 'umask 077 && mkdir -p -- "$1"', 'sh', ownProfile(tool, label)])
+        if (code !== 0) throw new SkillPackageError(`The profile of ${tool}/${label} could not be created for project sessions: ${stderr?.trim().slice(-500) || `exit code ${code}`}`)
+      }
+      const argv = await command(['env', `PATH=${await users.path()}`, ...start, ...args, ...remote])
+      if (!argv) throw new SkillPackageError(`The server's user ${project} is missing. Run gusta hyper.`)
+      return argv
+    },
+    // Deletes what the project user stored for a removed account, its sign-in included (ARCH-16).
+    async removeProfile(tool, label) {
+      const { code, stderr } = await users.as(['rm', '-rf', '--', ownProfile(tool, label)])
+      if (code !== 0) throw new SkillPackageError(`The folder of ${tool}/${label} for project sessions was not deleted: ${stderr?.trim().slice(-500) || `exit code ${code}`}`)
+    },
     // Where the server asks a tool about its accounts and models. In the project's folder it would read the project's settings.
     outside: hyperStateDir(env),
     // The GUSTA that the project user can read. The server's own may be in the closed home of the service user.

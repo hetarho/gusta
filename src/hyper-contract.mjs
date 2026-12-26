@@ -171,6 +171,19 @@ import { fileURLToPath } from 'node:url'
  * @property {{model: string, name: string}} [ran] the model of the last turn of `tool` since the server started, as its
  *   `answer` frame named it, and what a screen shows for it
  *
+ * @typedef {object} Account one row of `GET /api/accounts` (HYPER-10). Beside these fields it has its usage.
+ * @property {string} tool
+ * @property {string} label
+ * @property {boolean | null} loggedIn the lobby's sign-in. null: the tool does not say.
+ * @property {string | null} identifier what the tool reports for the lobby's sign-in
+ * @property {{lobby: AccountSide, rooms: AccountSide} | null} sides the two sign-ins of an account whose tool cannot
+ *   share its sign-in on a server with the two users (ARCH-18), else null: one sign-in serves the lobby and the rooms.
+ * @typedef {{signedIn: boolean | null, identifier: string | null}} AccountSide `identifier` is read for the answer and never stored.
+ *
+ * `POST /api/accounts/:tool/:label/sign-in` takes an optional `{side}`, one of SIGN_IN_SIDES. `rooms` starts the project
+ * user's sign-in of an account with `sides` and is refused with 400 for every other account. Without it: `lobby`.
+ * The `signedIn` and `signIn` data of an `accounts` event carry `side` for an account with `sides`.
+ *
  * @typedef {object} SetupTool one of the `tools` in the result of a `setup` frame, what the `agents` sheet reads
  * @property {string} tool
  * @property {boolean} available
@@ -376,6 +389,8 @@ const packageRoot = fileURLToPath(new URL('../', import.meta.url))
 export const CONTRACT = JSON.parse(readFileSync(new URL('./hyper-contract.json', import.meta.url), 'utf8'))
 // {names, default}: the themes of the web client. The client keeps their colours.
 export const THEMES = CONTRACT.themes
+// The two sign-ins of an account whose tool cannot share its sign-in between the two users (ARCH-16).
+export const SIGN_IN_SIDES = Object.freeze(['lobby', 'rooms'])
 // {pageSize}: how many entries of the inbox one read answers.
 export const INBOX_VIEW = CONTRACT.inboxView
 // The states a rights request ends in. `interrupted`: a server restart cut the administrator's turn (HYPER-18).

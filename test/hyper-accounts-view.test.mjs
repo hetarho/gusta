@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { startSignIn } from '../src/account-sign-in.mjs'
 import { accounts, addAccount } from '../src/accounts.mjs'
+import { accountIdentity } from '../src/agent-catalog.mjs'
 import { executeAgentAdapter } from '../src/agent-adapter.mjs'
 import { CONTRACT, PROJECT_ENV } from '../src/hyper-contract.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
@@ -38,8 +39,8 @@ test('accounts endpoint projects the public fields and leaves missing usage unkn
   const [route] = routes(context, create(context))
   assert.deepEqual([route.method, route.path], ['GET', '/api/accounts'])
   assert.deepEqual(await route.handler(), [
-    { tool: 'claude', label: 'team', loggedIn: true, identifier: 'person@example.test', usage: 23, usageAt: new Date(now).toISOString() },
-    { tool: 'codex', label: 'default', loggedIn: null, identifier: null, usage: null, usageReason: 'tool-reports-none' },
+    { tool: 'claude', label: 'team', loggedIn: true, identifier: 'person@example.test', sides: null, usage: 23, usageAt: new Date(now).toISOString() },
+    { tool: 'codex', label: 'default', loggedIn: null, identifier: null, sides: null, usage: null, usageReason: 'tool-reports-none' },
   ])
 })
 
@@ -164,13 +165,13 @@ test('linked worktrees report switches against the primary project and ignore to
 })
 
 // The real registry, relay, journal and notices. Only the tool's program and its status command are stand-ins.
-async function composed(t) {
+async function composed(t, deps = {}) {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-account-routes-'))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = temporary
   const children = []
-  const spawn = () => {
-    const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), typed: '' })
+  const spawn = (file, args) => {
+    const child = Object.assign(new EventEmitter(), { args, stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), typed: '' })
     child.stdin.on('data', data => { child.typed += data })
     child.kill = () => setImmediate(() => child.emit('close'))
     children.push(child)
@@ -180,7 +181,7 @@ async function composed(t) {
     env: {}, root: temporary, journal: createJournal({ dir: path.join(temporary, 'events') }), services: {},
     deps: {
       startSignIn: (request, options) => startSignIn(request, { ...options, spawn, find: name => name }),
-      accountSignIn: async () => true,
+      accountSignIn: async () => true, ...deps,
     },
   }
   const notices = context.services.notices = noticesModule.create(context)
@@ -346,4 +347,120 @@ test('a session of a conversation names it, and the server keeps it for its own 
   // The engine of a room runs in the server's process, and its switch is routed to its own conversation.
   await announceAccountSwitch({ tool: 'claude', account: 'team' }, { tool: 'claude', account: 'backup' }, options(mine))
   assert.deepEqual(routed, [[id, 'backup', mine]])
+})
+
+// A server with the two users: agy keeps a sign-in of the project user beside the lobby's. No command runs as that user.
+function twoUsers({ signedIn = true, status = { code: 0, stdout: 'Signed in as rooms@example.test (plan)\n' } } = {}) {
+  const calls = []
+  const launcher = {
+    ensure: async tool => { calls.push(['ensure', tool]) },
+    signInCommand: async (tool, label) => { calls.push(['signInCommand', tool, label]); return ['sudo', '-n', '-u', 'gusta-work', '--', 'env', tool, `--profile=${label}`, 'login', '--no-browser'] },
+    signedIn: async (tool, label) => { calls.push(['signedIn', tool, label]); return signedIn },
+    status: async (tool, label) => { calls.push(['status', tool, label]); return typeof status === 'function' ? status(label) : status },
+    removeProfile: async (tool, label) => { calls.push(['removeProfile', tool, label]) },
+  }
+  return { calls, deps: { signInPlace: () => ({ role: 'service' }), projectLauncher: async () => launcher } }
+}
+
+test('a rooms sign-in runs the tool as the project user after its installation, apart from the lobby\'s', posix, async t => {
+  const { calls, deps } = twoUsers()
+  const { context, children, call, events } = await composed(t, deps)
+  const params = { tool: 'agy', label: 'default' }
+  const rooms = await call('signIn', { params, body: { side: 'rooms' } })
+  assert.deepEqual(calls, [['ensure', 'agy'], ['signInCommand', 'agy', 'default']])
+  assert.match(children[0].args.join(' '), /exec 'sudo' '-n' '-u' 'gusta-work' '--' 'env' 'agy' '--profile=default' 'login' '--no-browser' /)
+  await assert.rejects(call('signIn', { params, body: { side: 'rooms' } }), { statusCode: 409 })
+
+  // Without a side and with `lobby` it is the lobby's own sign-in, which runs beside the other.
+  const lobby = await call('signIn', { params })
+  assert.match(children[1].args.join(' '), /exec 'agy' 'login' '--no-browser' /)
+  await assert.rejects(call('signIn', { params, body: { side: 'lobby' } }), { statusCode: 409 })
+  assert.equal(children.length, 2)
+
+  children[0].stdout.write('Open https://example.test/private-link\nPaste code: \n')
+  await settle()
+  assert.deepEqual((await call('signInState', { params: rooms })).lines, ['Open https://example.test/private-link', 'Paste code:'])
+  assert.deepEqual((await call('signInState', { params: lobby })).lines, [])
+  await call('signInInput', { params: rooms, body: { text: 'typed-secret-code' } })
+  await settle()
+  assert.deepEqual([children[0].typed, children[1].typed], ['typed-secret-code\r', ''])
+  children[0].stdout.write('typed-secret-code\nToken: private-token-value\n')
+  children[0].emit('close')
+  await settle()
+  assert.deepEqual(await call('signInState', { params: rooms }), { lines: [], next: 3, state: 'signed-in' })
+  assert.equal((await call('signInState', { params: lobby })).state, 'running')
+  assert.deepEqual(calls.at(-1), ['signedIn', 'agy', 'default'])
+  children[1].emit('close')
+  await settle()
+  assert.deepEqual(events(), [{ signedIn: { tool: 'agy', account: 'default', side: 'rooms' } }, { signedIn: { tool: 'agy', account: 'default', side: 'lobby' } }])
+  assert.doesNotMatch(JSON.stringify(context.journal.since(0)), /private-link|Paste code|typed-secret|private-token/)
+})
+
+test('a rooms sign-in is refused where one sign-in serves the lobby and the rooms', posix, async t => {
+  const { calls, deps } = twoUsers()
+  const shared = await composed(t, deps)
+  await assert.rejects(shared.call('signIn', { params: { tool: 'claude', label: 'default' }, body: { side: 'rooms' } }), { statusCode: 400, message: /claude shares one sign-in .*Sign in to it once/ })
+  await assert.rejects(shared.call('signIn', { params: { tool: 'other', label: 'default' }, body: { side: 'rooms' } }), { statusCode: 400, message: /Unknown agent tool/ })
+  await assert.rejects(shared.call('signIn', { params: { tool: 'agy', label: 'default' }, body: { side: 'both' } }), { statusCode: 400, message: /lobby or of the rooms/ })
+  const oneUser = await composed(t, { signInPlace: () => null, projectLauncher: deps.projectLauncher })
+  await assert.rejects(oneUser.call('signIn', { params: { tool: 'agy', label: 'default' }, body: { side: 'rooms' } }), { statusCode: 400, message: /same user as the lobby/ })
+  const halfWay = await composed(t, { signInPlace: deps.signInPlace, projectLauncher: async () => { throw new Error('No project session starts') } })
+  await assert.rejects(halfWay.call('signIn', { params: { tool: 'agy', label: 'default' }, body: { side: 'rooms' } }), { statusCode: 400, message: /no sign-in for rooms/ })
+  assert.deepEqual([calls, shared.children, oneUser.children, halfWay.children], [[], [], [], []])
+})
+
+test('the account list gives the two sign-ins of an account whose tool cannot share its sign-in', async t => {
+  const { calls, deps } = twoUsers({ status: label => label === 'default' ? { code: 0, stdout: 'Signed in as rooms@example.test (plan)\n' } : { code: 1, stdout: 'Not signed in\n' } })
+  const { service, context } = await composed(t, {
+    ...deps, accountUsageReport: async () => null, limitsRuntime: async () => '/runtime', readLimits: async () => ({ usage: {} }),
+    // The lobby's identifier is a stand-in. The rooms' goes through the real reader, with the launcher's text.
+    accountIdentity: async (tool, label, options) => options.call ? accountIdentity(tool, label, options) : `${tool}-lobby@example.test`,
+    agentCatalog: async () => ({ tools: [
+      { tool: 'claude', accounts: [{ label: 'default', loggedIn: true }] },
+      { tool: 'agy', accounts: [{ label: 'default', loggedIn: false }, { label: 'default', loggedIn: true }].map((row, index) => index ? { ...row, label: 'team' } : row) },
+    ] }),
+  })
+  context.services.projects = { list: async () => [] }
+  await addAccount('agy', 'team')
+  const rows = Object.fromEntries((await service.list()).map(({ tool, label, sides }) => [`${tool}/${label}`, sides]))
+  assert.deepEqual(rows, {
+    'claude/default': null,
+    'agy/default': { lobby: { signedIn: false, identifier: 'agy-lobby@example.test' }, rooms: { signedIn: true, identifier: 'rooms@example.test' } },
+    'agy/team': { lobby: { signedIn: true, identifier: 'agy-lobby@example.test' }, rooms: { signedIn: false, identifier: null } },
+  })
+  assert.deepEqual(calls.sort(), [['status', 'agy', 'default'], ['status', 'agy', 'team']])
+  assert.doesNotMatch(JSON.stringify(context.journal.since(0)), /example\.test/)
+})
+
+test('removing such an account deletes the project user\'s folder for it and ends both of its sign-ins', posix, async t => {
+  const { calls, deps } = twoUsers()
+  const { call, events } = await composed(t, deps)
+  const team = { tool: 'agy', label: 'team' }
+  await call('addAccount', { body: team })
+  const rooms = await call('signIn', { params: team, body: { side: 'rooms' } }), lobby = await call('signIn', { params: team })
+  assert.deepEqual(await call('removeAccount', { params: team }), { ...team, profileKept: true })
+  assert.deepEqual(calls.at(-1), ['removeProfile', 'agy', 'team'])
+  assert.deepEqual([(await call('signInState', { params: rooms })).state, (await call('signInState', { params: lobby })).state], ['cancelled', 'cancelled'])
+  await assert.rejects(call('removeAccount', { params: { tool: 'agy', label: 'default' } }), { statusCode: 400, message: /cannot be registered or removed/ })
+  assert.equal(calls.filter(([name]) => name === 'removeProfile').length, 1)
+
+  // A tool with a shared sign-in has no such folder.
+  await call('addAccount', { body: { tool: 'codex', label: 'team' } })
+  await call('removeAccount', { params: { tool: 'codex', label: 'team' } })
+  assert.equal(calls.filter(([name]) => name === 'removeProfile').length, 1)
+  assert.ok(!events().some(data => data.signedIn))
+})
+
+test('a rejected sign-in of such a tool is recorded with the side that reported it', async t => {
+  const { context, service, events } = await composed(t, twoUsers().deps)
+  const id = '012345abcdef'
+  context.services.projects = { find: async project => project === id ? { id, name: 'app' } : null }
+  await service.rejected({ tool: 'agy', account: 'default', project: id })
+  await service.rejected({ tool: 'agy', account: 'default', project: null })
+  await service.rejected({ tool: 'claude', account: 'default', project: id })
+  assert.deepEqual(events().map(({ signIn }) => signIn), [
+    { tool: 'agy', account: 'default', project: { id, name: 'app' }, side: 'rooms' },
+    { tool: 'agy', account: 'default', project: null, side: 'lobby' },
+    { tool: 'claude', account: 'default', project: { id, name: 'app' } },
+  ])
 })
