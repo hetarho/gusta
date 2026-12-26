@@ -8,6 +8,7 @@ import { createStore } from '../app/store';
 import { HttpError, type HyperEvent, type RoomState, type Transport } from '../api/transport';
 import { emptyConversation, reduceConversation, type ChatFrame } from './reduce';
 import { mount, roomView } from '../test/harness';
+import { timeOfDay } from './Messages';
 
 const project = { id: 'sample', name: 'Sample project' };
 
@@ -804,6 +805,33 @@ it('draws the text being written above an unread message, and the buttons under 
     expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
     await app.click('Start over');
     expect(app.frames()).toEqual([{ type: 'send', text: 'Start over' }]);
+  } finally {
+    await app.unmount();
+  }
+});
+
+it('shows each answer of a turn with its time of day, in order, while the turn works and when read again (ARCH-13)', async () => {
+  const app = await mount();
+  const [first, second] = ['2026-01-01T10:00:00.000Z', '2026-01-01T10:05:00.000Z'];
+  const times = [first, second].map((at) => timeOfDay(at, 'en'));
+  try {
+    await app.open();
+    await app.frame({ type: 'ready', waiting: true });
+    await app.frame({ type: 'start', text: 'First request' });
+    await app.frame({ type: 'progress', text: 'Started' });
+    await app.frame({ type: 'answered', text: 'Started.', at: first });
+    await app.frame({ type: 'progress', text: 'It is', activity: 'answering' });
+    expect(times.every((time) => /\d/.test(time)) && times[0] !== times[1]).toBe(true);
+    expect(shownMessages(app.host)).toEqual(['First request', `Started.${times[0]}`, 'It is']);
+    await app.frame({ type: 'answer', text: 'Started.\n\nWhich one?', choices: options, parts: [
+      { messages: ['First request'], text: 'Started.', at: first }, { messages: [], text: 'Which one?', at: second },
+    ] });
+    expect(shownMessages(app.host)).toEqual(['First request', `Started.${times[0]}`, `Which one?${times[1]}Keep the draftStart over`]);
+    // Only the last answer has buttons.
+    expect(shownOptions(app.host)).toEqual([['on', 'Keep the draft'], ['on', 'Start over']]);
+    await app.frame({ type: 'history', messages: [{ who: 'user', text: 'First request' }, { who: 'claude', text: 'Started.', at: first },
+      { who: 'claude', text: 'It is done.', at: second }] });
+    expect(shownMessages(app.host)).toEqual(['First request', `Started.${times[0]}`, `It is done.${times[1]}`]);
   } finally {
     await app.unmount();
   }

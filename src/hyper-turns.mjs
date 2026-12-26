@@ -32,6 +32,13 @@ export function openTurns(journal, belongs) {
     else if (data?.type === 'progress') {
       const turn = open.get(key)
       if (turn) turn.parts.at(-1).text = data.text
+    } else if (data?.type === 'answered') {
+      // An answer ended and the turn went on: the next text is a part of its own, with or without a message.
+      const turn = open.get(key)
+      if (turn && data.text) {
+        Object.assign(turn.parts.at(-1), { text: data.text, at: data.at })
+        turn.parts.push({ messages: 0, text: '', start: data.at })
+      }
     } else if (data?.type === 'passed') {
       const turn = open.get(key)
       if (data.text !== undefined) turn?.passed.set(data.id, { text: data.text, at })

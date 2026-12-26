@@ -121,9 +121,10 @@ const toldLines = (data: unknown) => {
 // All or none: the joined texts take the place of parts that cannot be read.
 function readParts(data: unknown): TurnPart[] | undefined {
   if (!Array.isArray(data) || !data.length) return undefined;
-  const parts = data.map(fields).flatMap(({ messages, text, told }) =>
-    Array.isArray(messages) && messages.length && messages.every((message) => typeof message === 'string')
-      ? [{ messages: messages as string[], ...(typeof text === 'string' ? { text } : {}), ...toldLines(told) }] : []);
+  // An answer that followed the end of background work has no message (ARCH-13).
+  const parts = data.map(fields).flatMap(({ messages, text, at, told }) =>
+    Array.isArray(messages) && (messages.length || (typeof text === 'string' && text)) && messages.every((message) => typeof message === 'string')
+      ? [{ messages: messages as string[], ...(typeof text === 'string' ? { text, ...(typeof at === 'string' ? { at } : {}) } : {}), ...toldLines(told) }] : []);
   return parts.length === data.length ? parts : undefined;
 }
 
@@ -166,12 +167,13 @@ const toldMessages = (told: string[] = []): Message[] => told.map((text) => ({ w
 
 export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
   told, request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],
-}) => [...toldMessages(told), ...parts.flatMap(({ messages, text, told: during }, index) => {
+}) => [...toldMessages(told), ...parts.flatMap(({ messages, text, at, told: during }, index) => {
   const said = messages.map((message) => ({ who: 'user', text: message })), lines = toldMessages(during);
-  // How it ended stands below the last text, or without one on the last message.
-  return ended && index === parts.length - 1
-    ? [...said.slice(0, -1), ...withKeptText({ ...said.at(-1)!, ended, written: text }).toSpliced(1, 0, ...lines)]
-    : [...said, ...lines, ...(text ? [{ who: provider, text }] : [])];
+  if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text, ...(at ? { at } : {}) }] : [])];
+  // How it ended stands below the last text, or without one on the last message. A part without a message has its text alone.
+  const end = said.at(-1);
+  return end ? [...said.slice(0, -1), ...withKeptText({ ...end, ended, written: text }).toSpliced(1, 0, ...lines)]
+    : [...lines, ...(text ? [{ who: 'assistant', text, ended }] : [])];
 })]);
 
 /**
@@ -202,12 +204,12 @@ export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pi
       take(error && last?.written ? { ...event, data: { ...event.data, written: undefined } } : event);
       if (last?.answer && !error && (text.trim() || choices?.length)) {
         // The record has the text of the options, the frame has them as buttons.
-        const parts = (event.data.parts ?? [{ messages: [last.request], text }])
+        const parts: TurnPart[] = (event.data.parts ?? [{ messages: [last.request], text }])
           .map((part, index) => ({ ...part, told: last.parts?.[index]?.told })), end = parts.at(-1)!;
         shown = { ...shown, messages: [
           ...messages.slice(0, -turnMessages([last]).length),
           ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages, told: end.told }] }]),
-          ...answerMessage(end.text, choices),
+          ...answerMessage(end.text, choices, end.at),
         ] };
       }
       // The summary of a run that ended before that turn left with it.

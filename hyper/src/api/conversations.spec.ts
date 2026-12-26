@@ -73,6 +73,23 @@ it('puts the buttons of the last answer under its last part and adds no second c
   ]);
 });
 
+// T488
+it('shows each answer of a turn read again by itself with its time, also one that no message brought (ARCH-13)', () => {
+  const [first, second] = ['2026-01-01T10:00:00.000Z', '2026-01-01T10:05:00.000Z'];
+  const split = [{ messages: ['First'], text: 'Started.', at: first }, { messages: [], text: 'It is done.', at: second }];
+  const saved = { id: 'a', request: 'First', provider: 'claude', answer: 'Started.\n\nIt is done.', parts: split };
+  const shown = [{ who: 'user', text: 'First' }, { who: 'claude', text: 'Started.', at: first }];
+  // The turn's record alone, as a room reads an earlier turn.
+  expect(read([saved])).toEqual([...shown, { who: 'claude', text: 'It is done.', at: second }]);
+  // The last turn comes with its answer once more: its buttons stand under the last answer alone.
+  expect(read([saved], [{ id: 8, data: { type: 'answer', text: saved.answer, choices: ['Yes', 'No'], parts: split } }]))
+    .toEqual([...shown, { who: 'assistant', text: 'It is done.', choices: ['Yes', 'No'], at: second }]);
+  // A turn cut after its background work keeps the earlier answer, and what it was writing has the mark.
+  const { answer: _answer, provider: _provider, ...ended } = saved;
+  expect(read([{ ...ended, ended: 'cut', written: 'Started.\n\nIt is', parts: [split[0], { messages: [], text: 'It is' }] }]))
+    .toEqual([{ who: 'user', text: 'First' }, { who: 'assistant', text: 'Started.', at: first }, { who: 'assistant', text: 'It is', ended: 'cut' }]);
+});
+
 it('shows a turn without parts, or with parts it cannot read, as its messages and one answer', () => {
   const turn = { id: 'a', request: 'First\n\nSecond', answer: 'To both.' };
   for (const broken of [undefined, [], [{ messages: [] }], [parts[0], { messages: 'Third' }]]) {

@@ -68,6 +68,7 @@ const SHOWN = {
   waiting: ['id', 'text', 'withdrawn', 'delivered'],
   passed: ['id', 'text', 'read', 'returned', WRITTEN],
   progress: ['text', 'activity'],
+  answered: ['text', 'at'],
   plan: ['snapshot'],
   answer: ['text', 'choices', 'error', 'stopped', 'approval', WRITTEN, 'parts'],
   questions: ['questions'],

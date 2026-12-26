@@ -123,8 +123,10 @@ import { fileURLToPath } from 'node:url'
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
  * @property {string} [written] of an ended turn: the answer text written until then. Its `answer` frame has it too.
- * @property {{messages: string[], text?: string, told?: string[]}[]} [parts] of a turn whose session read more than one message: the messages
- *   it read together, then what it wrote after reading them, if anything (ARCH-13). The last `text` of an ended turn is
+ * @property {{messages: string[], text?: string, at?: string, told?: string[]}[]} [parts] of a turn whose session read more than one message
+ *   or answered more than once: the messages it read together, then what it wrote after reading them, if anything, and
+ *   `at`, when (ARCH-13). An answer that followed the end of background work has no message. While the turn works, the frame
+ *   `answered` { text, at } tells each answer that ends before the turn does, and later `progress` frames have only the text after it. The last `text` of an ended turn is
  *   the one it was still writing. `request`, `answer` and `written` stay joined. The `answer` frame of the turn has `parts` too. While the
  *   turn works, the `passed` frame with `read` has as `written` what was written since the read before it, and later
  *   `progress` frames have only the text after it. A saved turn of one message has them too when the server told a line while it
