@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { access, rm, readFile, readdir } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { isDeepStrictEqual, promisify } from 'node:util'
 import { git } from './workspace.mjs'
@@ -19,6 +20,7 @@ import { isStale, STALE_MINUTES } from './coord-doc.mjs'
 import { pruneReservations } from './vibe-plan.mjs'
 import { openIntegration, gateExpired, gateQuiet } from './integration-gate.mjs'
 import { dropLoopCopy, recordedTags, recordedBranch } from './loop-remote.mjs'
+import { maintainClone, pruneRecords } from './prune-records.mjs'
 
 // prune-branches (spec/SETTINGS.md): once work ends, the CLI deletes what it created and nothing
 // still needs — worktrees, branches, checkpoint refs and wip/* snapshots. Anything holding commits
@@ -300,8 +302,10 @@ export const gateHolds = (gate, tree, now = Date.now()) => Boolean(gate && !gate
   (gate.branch === tree.branch || gate.path === tree.path || tree.branch === `integration/${gate.token}`))
 
 // What one removal took and left, in one line: counts by kind, the space freed, and what stays for work not landed.
-export const pruneSummary = ({ removed, freedBytes, keptUnlanded }) =>
-  `정리: ${KINDS.map(({ kind }) => `${LABELS[kind]} ${removed[kind] ?? 0}`).join(' · ')} · ${sized(freedBytes)} 확보 · 반영 전이라 보존 ${keptUnlanded}`
+// Run records are named once some went. With `removed` null (prune-branches: false) they are all there is to name.
+export const pruneSummary = ({ removed, records = 0, freedBytes, keptUnlanded }) =>
+  ['정리: ' + [...(removed ? KINDS.map(({ kind }) => `${LABELS[kind]} ${removed[kind] ?? 0}`) : []), ...(records ? [`실행 기록 ${records}`] : [])].join(' · '),
+    `${sized(freedBytes)} 확보`, ...(removed ? [`반영 전이라 보존 ${keptUnlanded}`] : [])].join(' · ')
 
 // Every worktree GUSTA made whose work has landed goes with its branch, here and on the remote. A worktree is
 // GUSTA's when its branch carries a kind's prefix and it lives under the GUSTA worktree home (or carries the
@@ -474,11 +478,46 @@ async function heldByWork(context) {
   return held
 }
 
+// What only the clone knows about a run record (prune-records.mjs). A session branch is read here and as the
+// remote last showed it: one of them ahead of land keeps the loop folder.
+async function recordFacts(context) {
+  const { root, remote } = context
+  const land = context.branches.land ?? context.branches.landTarget
+  const lands = land ? [...(remote ? [`refs/remotes/${remote}/${land}`] : []), `refs/heads/${land}`] : []
+  const view = await coordView(context, { fetch: false }).catch(() => null)
+  const groups = await readRuntime(context.runtime).then((state) => state.groups, () => null)
+  const at = new Date().toISOString()
+  return {
+    live: async (tag, manifest) => Boolean(manifest.running && (manifest.host !== os.hostname() || pidAlive(manifest.pid))) ||
+      Boolean(view?.doc.active.some((row) => row.tag === tag && !isStale(row, at))),
+    branchState: async (branch) => {
+      const copies = []
+      for (const ref of [`refs/heads/${branch}`, ...(remote ? [`refs/remotes/${remote}/${branch}`] : [])]) if (await commitOf(root, ref)) copies.push(ref)
+      if (!copies.length) return 'missing'
+      for (const copy of copies) {
+        let landed = false
+        for (const ref of lands) landed ||= Boolean(await commitOf(root, ref)) && (await landedState({ cwd: root, branch: copy, land: ref, git })).state === 'landed'
+        if (!landed) return 'ahead'
+      }
+      return 'landed'
+    },
+    groupActive: async (id) => !groups || groups[id]?.status === 'active',
+  }
+}
+
 // vibe prune [--tag <tag>] [--work <slug>]: the one removal, at the end of a session, a loop or a comparison. Reads prune-branches itself,
-// so skills call it unconditionally as the last step.
+// so skills call it unconditionally as the last step. Run records go whatever prune-branches says, and Git's
+// maintenance follows a removal that took something. options.git and options.now replace Git and the clock of those two.
 export async function vibePrune(options = {}) {
   const context = await vibeSession(options)
-  if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' }
+  const records = () => recordFacts(context).then((facts) => pruneRecords({ runtime: context.runtime, now: options.now, ...facts })).catch(() => ({ removed: 0, freedBytes: 0, keptUnlanded: 0 }))
+  const maintain = (removed) => maintainClone({ root: context.root, removed, git: options.git ?? git }).catch(() => false)
+  if (!(await readSetting({ root: context.root }, 'prune-branches'))) {
+    const gone = await records()
+    if (!gone.removed) return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' }
+    await maintain(true)
+    return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false', summary: pruneSummary({ removed: null, records: gone.removed, freedBytes: gone.freedBytes }), records: gone.removed, freedBytes: gone.freedBytes }
+  }
   const wip = options.tag ? await pruneWip(context, options.tag) : { pruned: [], kept: [] }
   const { activity, participants, gate } = await sessionActivity(context)
   const work = await pruneWork({ targetRoot: context.root, work: options.work, groups: true, activity, participants })
@@ -489,7 +528,11 @@ export async function vibePrune(options = {}) {
   const sessions = await pruneCreated(context, held, { activity, gate }, options.measure).catch((error) => ({ pruned: [], kept: [{ path: 'GUSTA worktrees', reason: error.message }], removed: {}, freedBytes: 0 }))
   const copies = await pruneLoopCopies(context, sessions.tags ?? []).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/units/*', reason: error.message }] }))
   const sketches = await pruneSketches(context).catch((error) => ({ pruned: [], kept: [{ ref: `${SKETCH_BRANCH}*`, reason: error.message }] }))
+  // After the session branches: a loop folder goes in the sweep that sees its branch gone or landed.
+  const gone = await records()
   const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept, ...copies.kept, ...sketches.kept]
-  const counts = { removed: sessions.removed, freedBytes: sessions.freedBytes, keptUnlanded: kept.filter((entry) => entry.unlanded).length }
-  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned: [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned], cleaned: work.cleaned, closed: work.closed, kept: kept.slice(0, 20), keptCount: kept.length }
+  const pruned = [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned]
+  const counts = { removed: sessions.removed, records: gone.removed, freedBytes: sessions.freedBytes + gone.freedBytes, keptUnlanded: kept.filter((entry) => entry.unlanded).length + gone.keptUnlanded }
+  await maintain(pruned.length > 0 || gone.removed > 0)
+  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned, cleaned: work.cleaned, closed: work.closed, kept: kept.slice(0, 20), keptCount: kept.length }
 }

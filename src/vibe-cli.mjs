@@ -149,8 +149,10 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe prune [--tag <tag>] [--work <name>]      마감 정리: 합쳐진 작업 묶음·단위의 worktree·브랜치, 이 세션의 wip/<tag>,
                                                 반영된 loop 세션의 스냅샷·기록(refs/gusta/units·loops, 원격 포함; -leak은 보존).
                                                 반영된 세션·통합 후보·Yammy 후보와 선택이 기록된 비교의 고르지 않은 변형도 worktree·브랜치째 지운다.
-                                                spec/SETTINGS.md prune-branches가 false면 건너뜀. 안 합쳐진 커밋·미커밋 변경은 보존.
-                                                summary 한 줄: 종류별 개수·확보한 공간·반영 전이라 보존한 수
+                                                spec/SETTINGS.md prune-branches가 false면 worktree·브랜치는 건너뜀. 안 합쳐진 커밋·미커밋 변경은 보존.
+                                                14일 지난 실행 기록(반영된 loop 폴더, 검사·실행·묶음 로그)과 기록 없는 미리보기 로그는 설정과 무관하게 지운다.
+                                                무엇이든 지웠으면 git worktree prune과 git gc --auto를 한 번 돌린다.
+                                                summary 한 줄: 종류별 개수·지운 실행 기록 수·확보한 공간·반영 전이라 보존한 수
   vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
   vibe usage report (--tag <tag> | --session <id>) [--project-dir <dir>]
