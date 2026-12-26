@@ -412,10 +412,11 @@ gusta-kind: report
 - review T453 (unit 3): approved by codex/gpt-6.1-terra@high
 - review T454 (unit 4): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T458
 - review T458 (unit 5): approved by codex/gpt-6.1-terra@ultra
-- time: 1h33m — implementation 1h21m/5 (model 56m, task checks 25m), gate 0m, CI 0m, host 13m; slowest T454 29m; input 7.7M tokens, cache read 95%
+- shared integration: landed (affbd2bac9ac7627686414d4028adc5a983e4931); full verification is not repeated automatically.
+- time: 1h40m — implementation 1h21m/5 (model 56m, task checks 25m), gate 0m, CI 0m, host 19m; slowest T454 29m; input 7.7M tokens, cache read 95%
 - task checks: 9 runs, 25m; avg over 60s: `bash /tmp/t458-check.sh` avg 61s ×2 — suggested for the batch gate (inbox)
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-dlgmodel-c67cb602 at 81261fc70341dd98b71256f416e89e99eadd7070
+- session branch on origin: gusta-session-start-dlgmodel-c67cb602 at affbd2bac9ac7627686414d4028adc5a983e4931
