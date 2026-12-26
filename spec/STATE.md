@@ -55,6 +55,7 @@ gusta-registered: true
 | T481 | The pill and the sheet say that the turn waits and for how long | HYPER ARCH | T480 | todo |
 | T482 | Text held back by the update limit is still sent | ARCH | - | todo |
 | T483 | Each answer of a turn is shown and saved by itself with its time | ARCH HYPER | T480 T482 | todo |
+| T489 | The sign-in relay hides a quoted credential | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -72,3 +73,4 @@ gusta-registered: true
 - gusta-implement-task T473
 - gusta-implement-task T478
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
+- gusta-implement-task T489
