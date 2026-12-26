@@ -562,10 +562,12 @@ gusta-kind: report
 - review T536 (unit 4): changes_requested by codex, 2 findings → T540
 - review T540 (unit 5): approved by codex
 - review T537 (unit 6): approved by codex, 1 findings
+- shared integration: merged into main-next at aa46b44d815c6d2e5cb6996ff5021d5a0e54bfaf; no full check here: The work is on main-next. atu1@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
 - time: 25m — implementation 21m/6 (model 20m, task checks 0m), gate 0m, CI 0m, host 5m; slowest T534 10m; input 6.6M tokens, cache read 94%
 - task checks: 6 runs, 0m
+- usage: Usage (complete, CLI adapter only): 6 sessions / 6/6 invocations; processed input 6567799, output 96920, cache read 6144622, cache creation 422983; cache read / processed input 93.6%; USD 11.875004399999998 (6/6 reported). Models: claude/claude-fable-5-2 6. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/2fc6ced5-7b56-43c2-afde-e580d7187e01/report.md>)
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-extrecon-8c120f68 at 4a29caf1d15c18524e700a15cf3bc37dd5e75c8a
+- session branch on origin: gusta-session-start-extrecon-8c120f68 at aa46b44d815c6d2e5cb6996ff5021d5a0e54bfaf
