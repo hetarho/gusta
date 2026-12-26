@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { RECORD_KEEP_MS, maintainClone, pruneRecords } from '../src/prune-records.mjs'
+import { LANDED_MARK, RECORD_KEEP_MS, maintainClone, pruneRecords } from '../src/prune-records.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
@@ -37,7 +37,7 @@ const left = (root, names) => names.filter((name) => existsSync(path.join(root, 
 
 test('RECORD_KEEP_MS is 14 days', () => assert.equal(RECORD_KEEP_MS, 14 * DAY))
 
-test('a loop folder goes 14 days after its newest file once its branch landed or is gone, and stays for a live session or work not landed', async (t) => {
+test('a loop folder goes 14 days after its branch was found landed or gone, and stays for a live session or work not landed', async (t) => {
   const root = await runtime(t)
   const session = (branch) => ({ sessionWorkspace: { branch } })
   await loop(root, 'landed', OLD, session('s-landed'))
@@ -46,24 +46,49 @@ test('a loop folder goes 14 days after its newest file once its branch landed or
   await loop(root, 'young', YOUNG, session('s-landed'))
   await loop(root, 'ahead', OLD - 300 * DAY, session('s-ahead'))
   await loop(root, 'live', OLD - 300 * DAY, session('s-landed'))
-  await loop(root, 'touched', OLD, session('s-landed'))
-  await put(root, 'loops/touched/late.log', YOUNG)
-  const asked = []
-  const result = await pruneRecords({
-    runtime: root, now: () => NOW,
-    live: async (tag, manifest) => { asked.push(manifest.tag); return tag === 'live' },
+  const tags = ['landed', 'gone', 'nobranch', 'young', 'ahead', 'live']
+  const folders = tags.map((tag) => `loops/${tag}`)
+  const run = (at) => pruneRecords({
+    runtime: root, now: () => at,
+    live: async (tag) => tag === 'live',
     branchState: async (branch) => ({ 's-landed': 'landed', 's-gone': 'missing', 's-ahead': 'ahead' })[branch] ?? 'unknown',
   })
-  assert.deepEqual(left(root, ['landed', 'gone', 'nobranch', 'young', 'ahead', 'live', 'touched'].map((tag) => `loops/${tag}`)), ['loops/young', 'loops/ahead', 'loops/live', 'loops/touched'])
-  assert.equal(result.removed, 3)
-  assert.equal(result.keptUnlanded, 1)
+  // Old work that lands today keeps its records: the landing is dated now, not by the files.
+  let result = await run(NOW)
+  assert.deepEqual(left(root, folders), folders.filter((name) => name !== 'loops/nobranch'))
+  assert.deepEqual([result.removed, result.keptUnlanded], [1, 1])
+  assert.deepEqual(left(root, tags.map((tag) => `loops/${tag}/${LANDED_MARK}`)), ['landed', 'gone', 'young'].map((tag) => `loops/${tag}/${LANDED_MARK}`))
+  result = await run(NOW + RECORD_KEEP_MS - DAY)
+  assert.deepEqual([result.removed, left(root, folders).length], [0, 5])
+  result = await run(NOW + RECORD_KEEP_MS + DAY)
+  assert.deepEqual(left(root, folders), ['loops/ahead', 'loops/live'])
+  assert.deepEqual([result.removed, result.keptUnlanded], [3, 1])
   assert.equal(result.freedBytes > 300, true)
-  assert.equal(asked.includes('young'), false)
+})
+
+test('a file written after the landing keeps the folder 14 more days, and work resumed after it is dated by its next landing', async (t) => {
+  const root = await runtime(t)
+  await loop(root, 'touched', OLD, { sessionWorkspace: { branch: 's' } })
+  await loop(root, 'resumed', OLD, { sessionWorkspace: { branch: 'r' } })
+  let resumed = 'landed'
+  const run = (at) => pruneRecords({ runtime: root, now: () => at, branchState: async (branch) => branch === 'r' ? resumed : 'landed' })
+  await run(NOW)
+  await put(root, 'loops/touched/late.log', NOW + 10 * DAY)
+  await utimes(path.join(root, 'loops/touched'), new Date(NOW + 10 * DAY), new Date(NOW + 10 * DAY))
+  resumed = 'ahead'
+  let result = await run(NOW + RECORD_KEEP_MS + DAY)
+  assert.deepEqual([result.removed, result.keptUnlanded, existsSync(path.join(root, 'loops/resumed', LANDED_MARK))], [0, 1, false])
+  resumed = 'landed'
+  result = await run(NOW + RECORD_KEEP_MS + 2 * DAY)
+  assert.deepEqual([result.removed, left(root, ['loops/touched', 'loops/resumed']).length], [0, 2])
+  result = await run(NOW + 2 * RECORD_KEEP_MS + 3 * DAY)
+  assert.deepEqual([result.removed, left(root, ['loops/touched', 'loops/resumed'])], [2, []])
 })
 
 test('a branch Git cannot judge keeps its loop folder', async (t) => {
   const root = await runtime(t)
   await loop(root, 'unknown', OLD, { sessionWorkspace: { branch: 's' } })
+  await loop(root, 'fresh', YOUNG, { sessionWorkspace: { branch: 's' } })
   const result = await pruneRecords({ runtime: root, now: () => NOW, branchState: async () => 'unknown' })
   assert.deepEqual([result.removed, result.keptUnlanded, existsSync(path.join(root, 'loops/unknown'))], [0, 1, true])
 })
@@ -110,7 +135,7 @@ async function project(t, settings) {
   await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'settings'); await git(root, 'push', '-q', 'origin', 'main')
   const records = runtimeRoot(await inspectWorkspace({ targetRoot: root }))
   const calls = []
-  const prune = (options = {}) => vibePrune({ targetRoot: root, now: () => Date.now() + RECORD_KEEP_MS + DAY, git: async (cwd, args) => { calls.push(args.join(' ')) }, ...options })
+  const prune = (options = {}) => vibePrune({ targetRoot: root, now: () => Date.now() + (options.days ?? 15) * DAY, git: async (cwd, args) => { calls.push(args.join(' ')) }, ...options })
   return { root, records, calls, prune }
 }
 
@@ -121,6 +146,7 @@ test('vibe prune removes records with prune-branches: false too, names them in i
   await loop(records, 'kept', Date.now(), { sessionWorkspace: { branch: 'gusta-session-start-kept-1' } })
   assert.deepEqual(await prune({ now: Date.now }), { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' })
   assert.deepEqual(calls, [])
+  // That run found the branch landed, so the loop folder goes 14 days after it and the log 14 days after it was written.
   const result = await prune()
   assert.equal(result.skipped, 'prune-branches: false')
   assert.equal(result.records, 2)
@@ -141,7 +167,10 @@ test('vibe prune keeps the loop folder of a branch that holds work not landed an
   assert.match(result.summary, /비교 변형 0 · 0 KB 확보 · 반영 전이라 보존 1$/)
   assert.deepEqual(calls, [])
   await git(root, 'merge', '-q', '--no-edit', 'gusta-session-start-ahead-1')
+  // Landed today: the records of that old work stay 14 days from now.
   result = await prune()
+  assert.deepEqual([result.records, result.keptUnlanded, existsSync(path.join(records, 'loops/ahead'))], [0, 0, true])
+  result = await prune({ days: 30 })
   assert.deepEqual([result.records, result.keptUnlanded, existsSync(path.join(records, 'loops/ahead'))], [1, 0, false])
   assert.match(result.summary, /비교 변형 0 · 실행 기록 1 · \d+ KB 확보 · 반영 전이라 보존 0$/)
   assert.deepEqual(calls, ['worktree prune', 'gc --auto --quiet'])

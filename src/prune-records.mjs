@@ -1,10 +1,14 @@
-import { lstat, readFile, readdir, rm } from 'node:fs/promises'
+import { lstat, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 // Run records under the project's Git directory (ARCH-33): loop folders, check logs, run logs and preview
 // logs. They go RECORD_KEEP_MS after their work landed or, without a branch of their own, after they were
-// written. checks.json, timings.json, choices/, scouts/ and a unit's dispatch log folder are not records.
+// written. Git does not date a landing, so the first run that finds a loop's branch landed writes LANDED_MARK
+// into its folder and the folder's age counts from there. checks.json, timings.json, choices/, scouts/ and a
+// unit's dispatch log folder are not records.
 export const RECORD_KEEP_MS = 14 * 24 * 60 * 60 * 1000
+
+export const LANDED_MARK = 'landed.json'
 
 const AGED_LOG = /^(check-.+\.log|run-.+\.(log|json))$/
 const entries = (folder) => readdir(folder, { withFileTypes: true }).catch(() => [])
@@ -40,12 +44,30 @@ export async function pruneRecords({ runtime, now = Date.now, live = async () =>
     if (!entry.isDirectory()) continue
     const folder = path.join(loops, entry.name)
     const size = await measure(folder).catch(() => null)
-    if (!size || !old(size)) continue
+    if (!size) continue
     const manifest = JSON.parse(await readFile(path.join(folder, 'loop.json'), 'utf8').catch(() => '{}'))
-    if (await live(entry.name, manifest)) continue
     // A loop in the owner's own checkout has no branch of its own: its age decides.
     const branch = manifest.sessionWorkspace?.branch ?? manifest.sessionBranch?.branch ?? null
-    if (branch && !['landed', 'missing'].includes(await branchState(branch))) { result.keptUnlanded++; continue }
+    const mark = path.join(folder, LANDED_MARK)
+    const marked = branch ? await lstat(mark).then(() => true, () => false) : false
+    // A folder dated by its landing waits out its days without another question.
+    if (!old(size) && (!branch || marked)) continue
+    if (await live(entry.name, manifest)) continue
+    if (branch) {
+      if (!['landed', 'missing'].includes(await branchState(branch))) {
+        // Work resumed after a landing: the next landing dates the folder again.
+        if (marked) await rm(mark, { force: true })
+        if (old(size)) result.keptUnlanded++
+        continue
+      }
+      if (!marked) {
+        // The mark and the folder take the injected clock's time, so the age above counts from the landing.
+        const at = new Date(now())
+        await writeFile(mark, `${JSON.stringify({ at: at.toISOString() })}\n`)
+        await utimes(mark, at, at); await utimes(folder, at, at)
+        continue
+      }
+    }
     await drop(folder, size)
   }
 
