@@ -45,7 +45,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T518 | The owner's removal of a workspace takes a remote branch only at the commit GUSTA itself pushed | ARCH HYPER | - | todo |
 | T519 | A closed comparison keeps changed remote variants to its end, asks again after a new publish, and is taken over by another device | ARCH HYPER | - | todo |
 
 ## work
@@ -60,6 +59,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T518 T519
+- gusta-implement-task T519
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
