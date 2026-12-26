@@ -49,7 +49,6 @@ gusta-registered: true
 | T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
 | T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
-| T481 | The pill and the sheet say that the turn waits and for how long | HYPER ARCH | T480 | todo |
 | T482 | Text held back by the update limit is still sent | ARCH | - | todo |
 | T483 | Each answer of a turn is shown and saved by itself with its time | ARCH HYPER | T480 T482 | todo |
 
@@ -65,7 +64,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T481
+- gusta-implement-task T482
 - gusta-implement-task T408
 - gusta-implement-task T473
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
