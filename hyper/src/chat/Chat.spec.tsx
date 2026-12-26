@@ -1438,32 +1438,32 @@ it('says on the way to the end that a publish card waits there', async () => {
   }
 });
 
-it('takes the header away while the owner reads on and brings it back on the way back, at the top and with the keyboard', async () => {
-  const app = await mount();
+it('keeps the header and the tab line in place while the owner reads either way and types (HYPER-50)', async () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const record = { id, title: 'Q1', state: 'idle', status: '', open: true, at: '2026-12-22T14:00:00Z', result: null };
+  const app = await mount({ answers: {
+    '/api/lobby/conversations?open=1': { conversations: [record], next: null, last: id },
+    [`/api/lobby/conversations/${id}`]: { conversation: record, turns: [{ id: 't1', request: 'Q1', answer: 'A1' }], next: null, at: 1, standing: [], frames: [] },
+  } });
   try {
-    await app.open();
-    await app.frame({ type: 'history', messages: [{ who: 'assistant', text: 'One' }] });
-    const { scroll } = lay(app.host, 3000);
-    const view = app.host.querySelector('.conversation')!;
-    const aside = () => view.hasAttribute('data-reading');
-    await scroll(400);
-    await scroll(410);
-    expect(aside()).toBe(true);
-    await scroll(400);
-    expect(aside()).toBe(true);
-    await scroll(370);
-    expect(aside()).toBe(false);
-    await scroll(420);
-    expect(aside()).toBe(true);
-    await scroll(40);
-    expect(aside()).toBe(false);
-    await scroll(420);
-    await act(async () => app.button('Room menu')!.focus());
-    expect(aside()).toBe(false);
-    await scroll(600);
-    // Another conversation or place starts with its header.
     await app.open({ stream: 'lobby' });
-    expect(app.host.querySelector('[data-reading]')).toBeNull();
+    const { scroll } = lay(app.host, 3000);
+    // What could move the header or the tab line: the marks on the view, the header and the strip, and their order.
+    const places = () => {
+      const view = app.host.querySelector('.conversation')!;
+      const header = view.querySelector('.conversation-heading')!;
+      return [view, header, view.querySelector('.tab-strip')!]
+        .map((element) => [...element.attributes].map(({ name, value }) => `${name}=${value}`).join(' '));
+    };
+    const before = places();
+    // The tab line stands under the header.
+    expect(app.host.querySelector('.conversation-heading ~ * .tab-strip, .conversation-heading ~ .tab-strip')).not.toBeNull();
+    for (const to of [400, 900, 500, 40, 2000]) {
+      await scroll(to);
+      expect(places(), `at ${to}`).toEqual(before);
+    }
+    await act(async () => app.host.querySelector<HTMLTextAreaElement>('#draft')!.focus());
+    expect(places()).toEqual(before);
   } finally {
     vi.restoreAllMocks();
     await app.unmount();

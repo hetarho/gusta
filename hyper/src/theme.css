@@ -996,32 +996,17 @@
 
   /* The conversation goes on behind the input box, and what floats over it stands above that box. */
   .chat-stage { @apply relative isolate flex min-h-0 flex-1 flex-col; }
-  .chat-stage .chat-scroll { --list-head: 0px; --list-foot: calc(var(--console-height, 0px) + var(--spacing) * 3); padding-top: var(--list-head); padding-bottom: var(--list-foot); scroll-padding-block: calc(var(--list-head) + 0.5rem) var(--list-foot); }
+  .chat-stage .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--spacing) * 3); padding-bottom: var(--list-foot); scroll-padding-block: 0.5rem var(--list-foot); }
   /* The lobby has no line for the status. Its room is kept while nothing works too: what comes or goes there moves no word of the conversation. */
   .chat-stage[data-docked] .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--size-small) + var(--spacing) * 5); }
-  /* Under the tabs the conversation reaches up behind them by the height of the header. So the header and the tabs can step up while the owner
-     reads on, and come back on the way back, and no word of the text moves. The light of the shown tab falls on it. */
+  /* The light of the shown tab falls on the conversation under it. */
   .tab-strip ~ * .chat-stage {
-    margin-top: calc(0px - var(--size-header));
-    background-image: linear-gradient(var(--stage) var(--size-header), color-mix(in srgb, var(--stage) 46%, transparent) 9rem, transparent 19rem);
-  }
-  .tab-strip ~ * .chat-stage .chat-scroll { --list-head: var(--size-header); }
-  .conversation[data-tabbed][data-reading] { --step: translateY(calc(0px - var(--size-header))); --heading-shown: 0; --heading-press: none; }
-  /* What the keyboard of a phone leaves belongs to the conversation: the header is away while the owner types there too. */
-  @media (height < 30rem) and (pointer: coarse) {
-    .conversation[data-tabbed]:has(.composer textarea:focus) { --step: translateY(calc(0px - var(--size-header))); --heading-shown: 0; --heading-press: none; }
+    background-image: linear-gradient(var(--stage), color-mix(in srgb, var(--stage) 46%, transparent) calc(9rem - var(--size-header)), transparent calc(19rem - var(--size-header)));
   }
   /* Where the keyboard lies over the page (iOS), src/app/keyboard.ts gives the client the part that is left, so the tabs and the line above the
      input box stay in sight. The home bar is under the keyboard then. */
   :root[data-keyboard] .shell { top: var(--view-top); height: var(--view-height); padding-bottom: 0; }
   :root[data-keyboard] .chat-stage + .chat-input { margin-bottom: 0; padding-bottom: 0; }
-  :root[data-keyboard] .conversation[data-tabbed]:has(.composer textarea:focus) { --step: translateY(calc(0px - var(--size-header))); --heading-shown: 0; --heading-press: none; }
-  .conversation-heading { opacity: var(--heading-shown, 1); pointer-events: var(--heading-press, auto); }
-  .conversation-heading, .tab-strip, .tab-strip ~ :not(.contents), .toasts { transform: var(--step, none); }
-  @media (prefers-reduced-motion: no-preference) {
-    .conversation-heading { transition: transform 0.2s ease-out, opacity 0.15s ease-out; }
-    .tab-strip, .tab-strip ~ :not(.contents), .toasts { transition: transform 0.2s ease-out; }
-  }
   .status-dock { @apply pointer-events-none absolute inset-x-2 z-10 flex flex-col gap-2; bottom: calc(var(--console-height, 0px) + var(--spacing) * 2); }
   .status-row { @apply flex w-full items-center justify-end gap-2; }
   .status-row > * { @apply pointer-events-auto; }
@@ -1059,7 +1044,6 @@
 
   /* Toasts: capsules at the top. A warning then rests as a coin in the line above the input box, and its words come back above the coin. */
   .toasts { @apply pointer-events-none absolute inset-x-2 z-10 flex flex-col items-center gap-2; top: calc(var(--spacing) * 2); }
-  .tab-strip ~ * .toasts { top: calc(var(--size-header) + var(--spacing) * 2); }
   .toasts-again { @apply flex flex-col items-start gap-2; }
   .toast-coins { @apply flex shrink-0 gap-3.5; }
   .toast-coins:empty { @apply hidden; }
