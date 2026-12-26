@@ -975,8 +975,8 @@
       "branch": "gusta-session-start-inmodel-458cad6b",
       "head": "27de4e9f9340714b0a71bbdaf2c1834cec34eeb5",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T06:05:34.630Z",
+      "status": "paused",
+      "at": "2026-12-26T06:05:36.182Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
