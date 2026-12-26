@@ -697,3 +697,33 @@ it.each([
   expect(room.tabs()).toEqual(['Tab']);
   expect(app!.store.getState().tabErrors).toEqual({});
 });
+
+it('reads a notice about an agent tool in both languages and links it to the settings', async () => {
+  const behind = notice(1, {
+    kind: 'tool-behind', project: null, summary: 'English only', links: { settings: true } as Notice['links'],
+    tool: { name: 'codex', service: '1.0.0', project: '1.5.0', newest: '2.0.0', reason: 'service: the update command ended with exit code 1' },
+  } as Partial<Notice>);
+  const broken = notice(2, {
+    kind: 'tool-not-working', project: null, summary: 'English only', links: { settings: true } as Notice['links'],
+    tool: { name: 'codex', newest: '2.0.0', notWorking: [{ copy: 'project', what: 'copy' }, { copy: 'service', what: 'account' }] },
+  } as Partial<Notice>);
+  await lobby([behind, broken], 0, { language: 'ko' });
+  await press(line());
+  expect(card()!.textContent).toContain('도구 작동 안 함');
+  expect(summary()).toBe('codex이(가) 2.0.0 업데이트 뒤 작동하지 않습니다: 작업방의 사본이 시작되지 않음, 서버의 계정이 로그아웃됨.');
+  await press(inPanel('넘기기'));
+  expect(card()!.textContent).toContain('도구 뒤처짐');
+  expect(summary()).toBe('codex이(가) 아직 1.0.0 / 1.5.0입니다. 최신 버전은 2.0.0입니다. 마지막 업데이트 실패: service: the update command ended with exit code 1');
+  await app!.unmount();
+
+  await lobby([behind, broken]);
+  await press(line());
+  expect(card()!.textContent).toContain('Tool not working');
+  expect(summary()).toBe('codex does not work after its update to 2.0.0: the copy of the rooms does not start, an account of the server is signed out.');
+  await press(inPanel('Next'));
+  expect(card()!.textContent).toContain('Tool behind');
+  expect(summary()).toBe('codex is still at 1.0.0 / 1.5.0. The newest version is 2.0.0. The last update failed: service: the update command ended with exit code 1');
+  await press(inPanel('Settings'));
+  expect(panel()).toBeNull();
+  expect(app!.store.getState().view).toMatchObject({ screen: 'settings' });
+});

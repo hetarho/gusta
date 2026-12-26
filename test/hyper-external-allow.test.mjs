@@ -141,7 +141,7 @@ const event = (stream, kind, data, id = 1, conversation = undefined) => ({ id, a
 const COMMANDS_ASKED = { build: 'npm run build', serve: 'npm start' }
 const publishRequest = (state, more) => ({ id: 'p1', project: 'a', conversation: 'c', commit: 'f'.repeat(40), subject: 'Add the cart', ahead: 2, at: 'T', state, reason: null, ...more })
 const NOTICE_SHOWN = ['done', 'question', 'stopped', 'preview-failed', 'rights', 'publish-request', 'publish-failed', 'keeps-ending']
-const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-returned']
+const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-returned', 'tool-behind', 'tool-not-working']
 
 test('each allowed answer is reduced to the scope', () => {
   const room = id => ({ id, name: id, state: 'idle', status: '' })

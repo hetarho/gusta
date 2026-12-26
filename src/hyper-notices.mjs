@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT, signInPlace, signInSide } from './accounts.mjs'
+import { COPIES, fileRecord, TOOLS_UPDATE } from './hyper-tools.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { findWorkspace } from './hyper-workspaces.mjs'
 
@@ -26,6 +27,12 @@ const rightsText = ({ kind, reason }) => summary(`${kind}: ${reason.trim().split
 // Their texts come masked from the live service. The commands of a request are never put in a notice.
 const publishText = ({ commit, subject }) => summary(`Waits for your press: ${commit.slice(0, 12)} ${subject ?? ''}`)
 const failedText = (commit, reason) => summary(`Publishing ${commit ? `${commit.slice(0, 12)} ` : ''}failed: ${reason}`)
+// The installed versions of a tool, one when both copies have the same.
+const installedText = tool => [...new Set(COPIES.map(copy => tool[copy]).filter(Boolean))].join(' / ') || '-'
+const behindText = ({ name, newest, reason, ...tool }) => `${name} is still at ${installedText(tool)}, the newest version is ${newest}.${reason ? ` The last update failed: ${reason}` : ''}`
+// No account is named: only whose copy it is and whether the copy or a sign-in broke.
+const NOT_WORKING = { copy: 'copy does not start', account: 'account is signed out' }
+const notWorkingText = ({ name, newest, notWorking }) => `${name} does not work after its update to ${newest}: ${notWorking.map(({ copy, what }) => `${copy} ${NOT_WORKING[what]}`).join(', ')}.`
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 // An earlier version posted a notice for an ordinary answer too. A run's end has a report link or an alert.
@@ -123,6 +130,9 @@ export function create(context) {
   for (const [key, { told }] of rejected) if (!told) rejected.delete(key)
   let queue = Promise.resolve()
   let disposed = false
+  // The version each tool was told at, by notice kind. The tools' record keeps it over a restart (HYPER-51).
+  const toolsRecord = context.deps?.toolsRecord ?? fileRecord(context.env)
+  const toldTools = new Map()
 
   // In the workspace of the conversation first, where its run wrote (HYPER-41), then in the project folder.
   async function report(project, conversation) {
@@ -170,6 +180,39 @@ export function create(context) {
     if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, ...await about(project, conversation), kind, summary: text, links: { room: roomLink(id) }, at, ...(alert && { alert }) })
   }
 
+  // A tool that stayed behind or stopped working after an update (HYPER-51): once for each version, and none with
+  // the setting off. It belongs to no project and links to the lobby's Settings. No device is notified of it.
+  async function tellTools(event) {
+    const { setting, tools } = event.data ?? {}
+    if (setting !== 'on' || !Array.isArray(tools)) return
+    const now = Number.isFinite(Date.parse(event.at)) ? Date.parse(event.at) : (context.clock ?? Date.now)()
+    const due = []
+    for (const { tool: name, newest, behind, behindSince, last, ...state } of tools) {
+      if (behind && newest && now - Date.parse(behindSince) > TOOLS_UPDATE.noticeDays * 86400000) {
+        const reason = last?.result === 'failed' && last.newest === newest ? last.reason : undefined
+        const tool = { name, ...Object.fromEntries(COPIES.map(copy => [copy, state[copy] ?? null])), newest, ...(reason && { reason }) }
+        due.push({ name, kind: 'tool-behind', mark: 'behind', version: newest, tool, text: behindText(tool) })
+      }
+      if (last?.result === 'not-working' && last.newest && last.notWorking?.length) {
+        const notWorking = last.notWorking.filter((entry, index, all) => all.findIndex(other => other.copy === entry.copy && other.what === entry.what) === index).map(({ copy, what }) => ({ copy, what }))
+        const tool = { name, newest: last.newest, notWorking }
+        due.push({ name, kind: 'tool-not-working', mark: 'notWorking', version: last.newest, tool, text: notWorkingText(tool) })
+      }
+    }
+    if (!due.length) return
+    const read = await toolsRecord.read().catch(() => null), record = read && typeof read === 'object' ? read : {}
+    const told = ({ name, mark }) => toldTools.get(name)?.[mark] ?? record[name]?.notified?.[mark]
+    const fresh = due.filter(entry => told(entry) !== entry.version)
+    if (!fresh.length) return
+    for (const { name, kind, mark, version, tool, text } of fresh) {
+      journal.append('lobby', 'notice', { project: null, kind, summary: summary(text), tool, links: { settings: true }, at: event.at })
+      toldTools.set(name, { ...toldTools.get(name), [mark]: version })
+    }
+    const next = { ...record }
+    for (const [name, versions] of toldTools) next[name] = { ...record[name], notified: { ...record[name]?.notified, ...versions } }
+    await toolsRecord.write(next)
+  }
+
   function endRejection({ tool, account, side, id }) {
     rejected.delete(accountOf({ tool, account, side }))
     journal.append('system', 'accounts', { signedIn: { tool, account, after: id, ...(side && { side }) } })
@@ -190,6 +233,7 @@ export function create(context) {
     if (event.stream === 'system') {
       const data = event.data ?? {}
       if (event.kind === 'accounts') endRejected(data)
+      if (event.kind === 'tools') return tellTools(event)
       if (event.kind === 'accounts' && data.switch) {
         const { project, tool, from, to } = data.switch
         await post(project, 'account-switch', `${tool}: ${label(from)} → ${label(to)}`, event.at, { conversation: event.conversation })

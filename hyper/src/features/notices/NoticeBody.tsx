@@ -4,7 +4,7 @@ import { reportName } from '../../api/reports';
 import { roomStream, type Notice } from '../../api/transport';
 import type { View } from '../../app/store';
 import { safeLink } from '../../chat/Report';
-import { t, type Key, type Language } from '../../i18n/strings';
+import { fill, t, type Key, type Language } from '../../i18n/strings';
 
 /** The owner followed a link of a notice. A preview opens beside the client and gives no view. */
 export type FollowLink = (notice: Notice, view?: View) => void;
@@ -21,7 +21,33 @@ const statuses: Record<string, { label: Key; tone?: 'warning' | 'positive' }> = 
   'sign-in': { label: 'signIn' },
   'owner-returned': { label: 'ownerReturned' },
   'screen-skipped': { label: 'screenSkipped' },
+  'tool-behind': { label: 'toolBehind', tone: 'warning' },
+  'tool-not-working': { label: 'toolNotWorking', tone: 'warning' },
 };
+
+const toolParts: Record<string, Key> = {
+  'service copy': 'toolServiceCopy', 'project copy': 'toolProjectCopy',
+  'service account': 'toolServiceAccount', 'project account': 'toolProjectAccount',
+};
+const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+
+/** A notice about an agent tool in the owner's language. Another notice, and one an older server wrote, has no text of its own. */
+function toolText(notice: Notice, lang: Language) {
+  const { tool } = notice as { tool?: Record<string, unknown> };
+  const name = text(tool?.name), newest = text(tool?.newest);
+  if (!tool || !name || !newest) return undefined;
+  if (notice.kind === 'tool-behind') {
+    const installed = [...new Set([text(tool.service), text(tool.project)].filter(Boolean))].join(' / ') || '-';
+    const reason = text(tool.reason);
+    return [fill(t(lang, 'toolBehindText'), { tool: name, installed, newest }), ...(reason ? [fill(t(lang, 'toolBehindReason'), { reason })] : [])].join(' ');
+  }
+  if (notice.kind !== 'tool-not-working' || !Array.isArray(tool.notWorking)) return undefined;
+  const what = tool.notWorking.flatMap((part: { copy?: unknown; what?: unknown }) => {
+    const key = `${String(part?.copy)} ${String(part?.what)}`;
+    return Object.hasOwn(toolParts, key) ? [t(lang, toolParts[key])] : [];
+  });
+  return what.length ? fill(t(lang, 'toolNotWorkingText'), { tool: name, newest, what: what.join(', ') }) : undefined;
+}
 
 /** Spans only, because in the list it lies inside a button. */
 export function NoticeHead({ notice: { project, kind }, time, lang, children }: {
@@ -59,17 +85,21 @@ export function NoticeText({ notice, lang, follow }: { notice: Notice; lang: Lan
   });
   // The transport's type does not name this link.
   const accounts = (links as { accounts?: unknown } | undefined)?.accounts === true;
+  const settings = (links as { settings?: unknown } | undefined)?.settings === true;
   return (
     <>
       {typeof conversation?.title === 'string' && conversation.title && (
         <p className="notice-conversation truncate type-secondary text-muted">{conversation.title}</p>
       )}
-      <p className="notice-summary">{summary}</p>
-      {(view || accounts || previews.length > 0) && (
+      <p className="notice-summary">{toolText(notice, lang) ?? summary}</p>
+      {(view || accounts || settings || previews.length > 0) && (
         <div className="notice-links">
           {view && <button type="button" onClick={() => follow(notice, view)}>{t(lang, 'openRoom')}</button>}
           {accounts && (
             <button type="button" onClick={() => follow(notice, { stream: 'accounts', screen: 'accounts' })}>{t(lang, 'accounts')}</button>
+          )}
+          {settings && (
+            <button type="button" onClick={() => follow(notice, { stream: 'settings', screen: 'settings' })}>{t(lang, 'settings')}</button>
           )}
           {view && report && <button type="button" onClick={() => follow(notice, { ...view, report })}>{t(lang, 'report')}</button>}
           {previews.map(({ href, name }, index) => (
