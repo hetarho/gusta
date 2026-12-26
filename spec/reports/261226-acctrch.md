@@ -446,12 +446,12 @@ gusta-kind: report
 - review T475 (unit 4): approved by codex
 - review T476 (unit 5): changes_requested by codex, 1 findings → T487
 - review T487 (unit 6): approved by codex
-- shared integration: held (-); full verification is not repeated automatically.
 - review T489 (unit 2): approved by codex
+- shared integration: merged into main-next at 940f647dfc3388b921cb0ba5c053c83595725571; no full check here: The work is on main-next. waitview closes an earlier state of it now (checking); after that, vibe integration finish lands the rest.
 - time: 4m — planning 2m/1, implementation 2m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T489 2m; input 0.8M tokens, cache read 89%
 - task checks: 1 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-acctrch-ba19be95 at 976a178a064c7f859d75b38d75dcf5c3bdf7a563
+- session branch on origin: gusta-session-start-acctrch-ba19be95 at 940f647dfc3388b921cb0ba5c053c83595725571
