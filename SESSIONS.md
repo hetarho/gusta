@@ -552,6 +552,7 @@ gusta-kind: sessions
 - 261226 decided ARCH-13: T483 답마다의 시각을 어느 턴에 저장하나 → 선택: 백그라운드 작업을 기다리며 열려 있던 턴(result가 새 답을 시작한 턴)의 모든 답에만 at을 저장하고 보인다. 전달한 메시지만으로 나뉜 턴과 답이 하나인 턴은 지금처럼 시각 없이 저장한다. 대안: 파트가 있는 모든 턴에 시각 저장. 이유: 완료기준이 메시지 턴은 지금처럼 저장하고 기존 파트 테스트를 그대로 통과시키라고 했다.
 - 261226 suggest ARCH-13: T483 뒤: 전달한 메시지로만 나뉜 턴과 답이 하나인 턴의 답에도 쓴 시각을 저장하고 방에 보일지 /gusta sketch에서 정하기 (지금은 백그라운드 작업을 기다린 턴의 답에만 시각이 있다)
 - 261226 decided T488: T488 P2: 답변이 둘 이상인 턴은 메시지가 불렀든 백그라운드 작업이 불렀든 각 답변의 시각을 저장한다(ARCH-13). 답변 하나인 턴과 이전 기록은 그대로. 대안: 백그라운드 대기 턴만 저장(T483) - ARCH-13과 달라 버림
+- 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
 
 ## unlanded
 | id | tag | branch | commit | at |
