@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T491 T492: completed · claude[default] (61c551754cf9)
+- task T491: completed · claude/sonnet@medium → claude[default] (2a8fd4c92755)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -432,6 +433,7 @@ gusta-kind: report
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
+- review T491 (unit 2): approved by codex
 
 ## next
 - continue remaining work
