@@ -414,10 +414,11 @@ gusta-kind: report
 ## checks
 - review T459 (unit 1): approved by codex/gpt-6.1-terra@high
 - review T460 (unit 2): approved by codex/gpt-6-luna@max
+- shared integration: merged into main-next at 240e15895f0797856bc3cf32788dc001e7a6550d; no full check here: The work is on main-next. ce6ad357@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
 - time: 14m — implementation 7m/2 (model 7m, task checks 0m), gate 0m, CI 0m, host 7m; slowest T459 5m; input 4.0M tokens, cache read 94%
 - task checks: 2 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-inmodel-458cad6b at 0a778ae7c17a52e3f6f48ca02d4b53ee1cd6b83a
+- session branch on origin: gusta-session-start-inmodel-458cad6b at 240e15895f0797856bc3cf32788dc001e7a6550d
