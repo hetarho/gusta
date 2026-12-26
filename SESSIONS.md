@@ -523,6 +523,7 @@ gusta-kind: sessions
 - 261226 suggest ARCH-15: ARCH-15: 고른 모델이 도구 목록에서 사라지면 시트는 도구 기본 설정으로 보이는데 라우팅은 난이도로 돈다(T452·T454). 추천: 라우팅도 도구 기본 설정으로 돌리고 경고한다
 - 261226 suggest ARCH-5: move task check `bash /tmp/t458-check.sh` to the final gate (ARCH batch): it averaged 61s over 2 runs
 - 261226 decided T459: 입력 상자로 옮기는 데 필요한 파일이 touches에 없었다 → Chat.tsx(슬롯 전달)·theme.css(실제 스타일)·theme.spec.ts를 touches에 더함 (대안: React context로 Chat.tsx를 피하고 CSS는 tailwind.css에 둠). 이유: impl notes가 prop 주입을 요구하고 스타일 정본은 theme.css다
+- 261226 decided T461: T461 뒤에는 일반 답에 방 목록의 안 읽음 표시가 생기지 않는다(클라이언트가 알림에서만 만듦, HYPER-4·HYPER-10과 어긋남). 어떻게 할까? → T461은 완료기준대로 마감하고 T463(서버)·T464(클라이언트)를 추가해 먼저 처리하도록 순서에 넣음. T464 전에는 반영하지 않기를 권장. 대안: T461을 열어 두고 한 태스크에서 클라이언트까지 수정
 
 ## unlanded
 | id | tag | branch | commit | at |
