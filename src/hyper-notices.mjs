@@ -201,8 +201,10 @@ export function create(context) {
     }
     if (!due.length) return
     const read = await toolsRecord.read().catch(() => null), record = read && typeof read === 'object' ? read : {}
-    const told = ({ name, mark }) => toldTools.get(name)?.[mark] ?? record[name]?.notified?.[mark]
-    const fresh = due.filter(entry => told(entry) !== entry.version)
+    const told = (name, mark) => toldTools.get(name)?.[mark] ?? record[name]?.notified?.[mark]
+    // One notice for a tool and version: not working says more than behind, now and at a later check.
+    const broken = ({ name, version }) => told(name, 'notWorking') === version || due.some(other => other.mark === 'notWorking' && other.name === name && other.version === version)
+    const fresh = due.filter(entry => told(entry.name, entry.mark) !== entry.version && !(entry.mark === 'behind' && broken(entry)))
     if (!fresh.length) return
     for (const { name, kind, mark, version, tool, text } of fresh) {
       journal.append('lobby', 'notice', { project: null, kind, summary: summary(text), tool, links: { settings: true }, at: event.at })

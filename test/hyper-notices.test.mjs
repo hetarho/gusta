@@ -442,6 +442,30 @@ test('an update that ends not-working posts one notice at once and names no acco
   await service.dispose()
 })
 
+test('a tool that is behind and not working at one version posts the not-working notice alone, also at later checks and after a restart', async () => {
+  const { saved, start, daysAgo, tool, tell, later } = toolsFixture()
+  const last = { at: daysAgo(0), result: 'not-working', newest: '2.0.0', notWorking: [{ copy: 'project', what: 'copy' }] }
+  const kinds = async service => (await service.list()).map(e => `${e.data.kind} ${e.data.tool.newest}`)
+  let service = start()
+  // One copy stayed behind for more than the notice days and the other does not start.
+  tell('update', [tool({ project: null, last })])
+  assert.deepEqual(await kinds(service), ['tool-not-working 2.0.0'])
+  later(3600000)
+  tell('check', [tool({ project: null, last })])
+  // The not-working record is gone and the tool is still behind that version.
+  tell('check', [tool({ last: null })])
+  await service.dispose()
+  service = start()
+  tell('check', [tool({ project: null, last })])
+  tell('check', [tool({ last: null })])
+  assert.deepEqual(await kinds(service), ['tool-not-working 2.0.0'])
+  assert.equal(saved.value.codex.notified.behind, undefined)
+  // Behind another version than the one that does not work is told.
+  tell('check', [tool({ newest: '3.0.0', project: null, last })])
+  assert.deepEqual(await kinds(service), ['tool-not-working 2.0.0', 'tool-behind 3.0.0'])
+  await service.dispose()
+})
+
 const FIRST = '11111111-1111-4111-8111-111111111111', SECOND = '22222222-2222-4222-8222-222222222222'
 
 // Two conversations of one room. `folder` is the one that works in the project folder.
