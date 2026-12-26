@@ -560,6 +560,7 @@ gusta-kind: sessions
 - 261226 suggest T408: 맡김 단위 세션에서 test/vibe-ab.test.mjs와 test/vibe-sketch.test.mjs를 돌리면 세션의 GUSTA_HYPER 변수 때문에 실행 중인 실제 서버에 테스트 프리뷰가 등록된다(T408에서 한 번 일어났고 남은 프리뷰는 없다. 테스트 변형의 실패 알림 하나가 방에 갔을 수 있다). 두 테스트가 자식 프로세스에 넘기는 환경에서 GUSTA_HYPER 변수를 지우는 작은 태스크를 추천
 - 261226 decided T507: T507: 미선택 변형의 원격 브랜치는 이 기기가 가진 tip과 원격 tip이 같을 때만 lease로 삭제하고, 삭제한 변형의 tip은 기기 기록에 남겨 선택 기록의 source를 유지한다. 대안: 기록을 다시 게시해 source를 새로 계산(저장된 선택이 무효가 됨)
 - 261226 parked T408: T408: review findings remain after 2 fix rounds (P1 T508 · src/vibe-ab.mjs:1270, src/vibe-ab-remote.mjs:103–106, P2 T508 · src/choice-catalog.mjs:205–210, src/vibe-ab.mjs:1221, P2 T508 · src/vibe-ab.mjs:954–95); decide how to proceed
+- 261226 decided T495: T495 미리보기 닫힘 판단 세 가지 → (1) 소유자가 직접 닫은 미리보기는 방에 알리지 않는다(스스로 닫힌 것만 한 줄, alt: 직접 닫은 것도 알림). (2) land 브랜치가 로컬과 원격에 따로 있으면 그중 하나라도 landed라고 읽히면 landed로 본다(이전 규칙 유지, alt: 로컬만). (3) 열 때 비어 있던 브랜치에 커밋이 생기면 그때부터 보통 브랜치처럼 반영되면 닫는다(alt: 계속 24시간 규칙만). 이전 버전이 남긴 항목은 ahead가 false였으면 열 때 비어 있던 것으로 읽는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
