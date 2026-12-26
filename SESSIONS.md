@@ -568,6 +568,7 @@ gusta-kind: sessions
 - 261226 decided T500: vibe prune의 요약 줄에 실행 기록 수를 항상 쓸까, 지운 것이 있을 때만 쓸까? 지운 것이 있을 때만 쓴다(실행 기록 N). 대안: 항상 쓰기. 이유: 기존 테스트 두 곳(test/prune.test.mjs, test/vibe.test.mjs)이 이전 줄과 결과를 그대로 검사하고 touches 밖이다
 - 261226 decided T499: T499 runs on codex instead of claude[default]: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 - 261226 decided T499: 실행 기록 정리를 따로 호출할까? vibePrune이 이미 같은 사용자로 기록을 지우고 합산하므로 한 번만 호출한다(대안: 기록을 다시 순회). 구현 메모에 명시한 agent-adapter의 PID 기록 한 줄은 touches에서 누락되어 결과에 명시한다.
+- 261226 decided T518: T518: GUSTA가 마지막으로 push한 커밋을 어디에 남기고 무엇을 GUSTA의 push로 볼까 → clone 안의 ref(refs/gusta/pushed/<remote>/<branch>)에 GUSTA 코드가 push에 성공한 직후에만 기록하고, 작업 공간에서 직접 친 git push(소유자든 모델의 턴이든)는 기록이 없으므로 원격 브랜치를 남긴다 (alt: Git 설정 키에 기록 / reflog에 push한 주체를 함께 판별). 이유: reflog는 누가 push했는지 구분하지 못하고, ref는 모든 worktree가 함께 보며 한 번에 쓰인다. GUSTA 코드가 이 브랜치를 push하는 곳이 없으면 소유자의 제거는 항상 원격을 남기고 REMOTE_KEPT로 답한다. 바꾸려면 /gusta sketch.
 
 ## unlanded
 | id | tag | branch | commit | at |
