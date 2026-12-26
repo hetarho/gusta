@@ -7,7 +7,7 @@ import { REDUCED_FADE, SURFACE_EASE } from '../app/motion';
 import { Sheet } from '../features/accounts/Sheet';
 import { durationLabel, t, type Language } from '../i18n/strings';
 import { RaiseIcon, StopIcon } from './icons';
-import { Plan, planCounts } from './Plan';
+import { delegatedLines, Plan, planCounts } from './Plan';
 import type { Conversation, Plan as Snapshot } from './reduce';
 import { activityLabel, useNow } from './turn';
 
@@ -22,7 +22,8 @@ export function StatusDock({ lang, turn, plan, stopping, stop, stopDisabled }: {
   const since = (at: number) => durationLabel(lang, now - at);
   const label = turn ? t(lang, stopping ? 'stopping' : activityLabel(turn.activity)) : t(lang, plan ? 'plan' : 'working');
   const counts = plan && planCounts(plan);
-  const step = plan?.plan?.steps?.[plan.plan.completed];
+  // The first delegated task stands for the step that waits for it.
+  const step = (plan && delegatedLines(lang, plan)[0]) ?? plan?.plan?.steps?.[plan.plan.completed];
   return (
     <>
       <motion.div className="status-pill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}

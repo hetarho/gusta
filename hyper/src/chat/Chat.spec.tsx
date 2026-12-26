@@ -390,6 +390,57 @@ it('shows the plan count over a named bar and marks finished, current and later 
   });
 });
 
+it('shows delegated tasks under the current step and first in the status', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'start', text: 'Proceed' });
+    const plan = { steps: ['One', 'Two', 'Three'], completed: 1 };
+    await frame({ type: 'plan', snapshot: { plan, delegated: [] } });
+    const pill = () => ['.status-label', '.status-step', '.plan-count'].map((name) => host.querySelector(name)?.textContent);
+    expect(pill()).toEqual(['Working', 'Two', '1/3']);
+    await openStatus(host);
+    const card = () => document.body.querySelector('[role="dialog"] [aria-label="Plan"]')!;
+    const lines = () => [...card().querySelectorAll('.plan-delegated li')].map((li) => li.textContent);
+    const steps = () => [...card().querySelectorAll('.plan-steps > li')].map((li) => li.textContent);
+    expect(lines()).toEqual([]);
+    expect(steps()).toEqual(['✓One', '●Two', '○Three']);
+
+    const delegated = [
+      { task: 'T12', phase: 'review', completed: 2, total: 4 },
+      { task: 'T13', phase: 'paused', completed: 2, total: 4 },
+      { task: 'T14', phase: 'implementation', completed: 2, total: 4 },
+    ];
+    await frame({ type: 'plan', snapshot: { plan, delegated, work: { completed: 2, total: 4 } } });
+    // A phase the client does not know is left out.
+    expect(lines()).toEqual(['T12 review · 2/4', 'T14 implementation · 2/4']);
+    expect(card().querySelector('[aria-current="step"] .plan-delegated')).not.toBeNull();
+    expect(card().textContent).toContain('Tasks integrated 2/4');
+    // The step element that only a wide window shows: the words and the count stay as they were.
+    expect(pill()).toEqual(['Working', 'T12 review · 2/4', '1/3']);
+    expect(host.querySelector('.chat-scroll .plan-delegated')).toBeNull();
+
+    await frame({ type: 'plan', snapshot: { plan, delegated: [delegated[2]], check: { task: 'T14', index: 1, total: 2, elapsed: 5000, quiet: 1000 } } });
+    expect(lines()).toEqual(['T14 implementation · 2/4']);
+    expect(card().textContent).toContain('T14 · Verification · 1/2 · 5s');
+
+    // Without a plan of its own the lines stand alone.
+    await frame({ type: 'plan', snapshot: { delegated: [delegated[0]] } });
+    expect(lines()).toEqual(['T12 review · 2/4']);
+    expect(pill()).toEqual(['Working', 'T12 review · 2/4', undefined]);
+
+    await frame({ type: 'plan', snapshot: { plan } });
+    expect(lines()).toEqual([]);
+    expect(steps()).toEqual(['✓One', '●Two', '○Three']);
+    expect(pill()).toEqual(['Working', 'Two', '1/3']);
+  });
+});
+
+it('writes the phase of a delegated task in Korean', async () => {
+  const { delegatedLines } = await import('./Plan');
+  const delegated = ['implementation', 'review', 'integration', 'verification'].map((phase) => ({ task: 'T1', phase, completed: 0, total: 1 }));
+  expect(delegatedLines('ko', { delegated })).toEqual(['T1 구현 · 0/1', 'T1 리뷰 · 0/1', 'T1 통합 · 0/1', 'T1 검증 · 0/1']);
+});
+
 it('shows turn activity and timing during a quiet tool call', async () => {
   await renderApp(async ({ host, store, emit, frame }) => {
     const now = Date.parse('2026-01-01T00:00:12Z');

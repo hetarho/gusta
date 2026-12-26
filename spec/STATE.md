@@ -49,7 +49,7 @@ gusta-registered: true
 | T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
 | T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
-| T479 | The plan shows delegated tasks under its current step | HYPER ARCH | T478 | todo |
+| T479 | The plan shows delegated tasks under its current step | HYPER ARCH | T478 | doing@261226.waitview |
 | T480 | A session that waits for its background work is named as waiting | ARCH | - | todo |
 | T481 | The pill and the sheet say that the turn waits and for how long | HYPER ARCH | T480 | todo |
 | T482 | Text held back by the update limit is still sent | ARCH | - | todo |
