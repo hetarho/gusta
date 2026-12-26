@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises'
 import { signInTerminal } from './account-sign-in.mjs'
-import { accounts, addAccount, DEFAULT_ACCOUNT, lobbyOnly, removeAccount } from './accounts.mjs'
+import { accounts, addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount } from './accounts.mjs'
 import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
@@ -40,7 +40,7 @@ async function run(args, { write, probe, identity, signIn, confirm, place }) {
   if (action === 'list' && args.length === 1) {
     const states = await accountStates({ entries: accounts(), probe, identity })
     const lines = states.map(({ tool, label, signedIn, identifier }) =>
-      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...(lobbyOnly(tool, place) ? ['lobby only: project sessions cannot use it'] : [])].join('\t'))
+      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...(ownSignIn(tool, place) ? ['lobby only: project sessions cannot use it'] : [])].join('\t'))
     write(lines.join('\n') + '\n')
     return
   }

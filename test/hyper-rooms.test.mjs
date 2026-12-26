@@ -948,21 +948,27 @@ test('a paired device reads a report of the project and nothing else', { timeout
 })
 
 // The project user of a server with the two users. No command runs.
-function projectUser(t, answers = {}) {
+// `own`: the tools it is signed in to by itself, where the sign-in cannot be shared.
+function projectUser(t, answers = {}, own = []) {
   const shared = mkdtempSync(path.join(os.tmpdir(), 'gusta-shared-'))
   t.after(() => rmSync(shared, { recursive: true, force: true }))
   for (const name of ['work', 'profiles/claude-default', 'profiles/codex-default']) mkdirSync(path.join(shared, name), { recursive: true })
-  const invoked = []
+  const invoked = [], probes = []
   const users = {
     project: { uid: process.getuid?.(), home: '/home/gusta-work' }, path: async () => '/usr/bin', copy: '/opt/gusta-hyper',
-    admin: async () => ({ code: 0 }), as: async () => ({ code: 0 }),
+    admin: async () => ({ code: 0 }),
+    as: async argv => {
+      if (!argv.join(' ').endsWith('login --status')) return { code: 0 }
+      probes.push(argv)
+      return { code: argv.some(word => own.includes(word)) ? 0 : 1 }
+    },
     invoke: async (module, name, ...args) => {
       if (module === './hyper-workspaces.mjs') return plainFolders[name](...args)
       invoked.push([module, name, ...args])
       return name === 'installedVersion' ? SERVER_VERSION : answers[name]
     },
   }
-  return { invoked, options: { projectAccess: async () => users, sharedSignIns: { base: shared } } }
+  return { invoked, probes, own, options: { projectAccess: async () => users, sharedSignIns: { base: shared } } }
 }
 
 test('with the two users a room starts its coordinator as the project user and works in the project through it', { skip: process.platform === 'win32' }, async t => {
@@ -988,14 +994,18 @@ test('with the two users a room starts its coordinator as the project user and w
   assert.deepEqual(invoked.slice(1), [['./git-identity.mjs', 'identityEnvironment', root], ['./chat-yammy.mjs', 'runState', { root, tag: 'run01', works: [] }], ['./chat-yammy.mjs', 'runSummary', { root, tag: 'run01', works: [] }]])
 })
 
-test('a project room offers no tool whose sign-in the lobby keeps', { skip: process.platform === 'win32' }, async t => {
+test('a project room opens a tool with a sign-in of its own only when the project user is signed in', { skip: process.platform === 'win32' }, async t => {
   const agy = setup(t, { orchestrator: 'agy', ...projectUser(t).options })
-  await assert.rejects(agy.rooms.receive(agy.id, { type: 'models' }), /agy works only in the lobby.*claude or codex/)
+  await assert.rejects(agy.rooms.receive(agy.id, { type: 'models' }), /agy.*(not signed in for rooms.*accounts view|작업방용으로 로그인.*계정 화면)/)
   assert.deepEqual(agy.log, [])
   const unset = setup(t, { orchestrator: 'off', ...projectUser(t).options })
   writeFileSync(path.join(unset.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- agents: agy,claude\n')
   await unset.rooms.receive(unset.id, { type: 'models' })
   assert.equal(unset.log[0][1].provider, 'claude')
+  const both = setup(t, { orchestrator: 'off', ...projectUser(t, {}, ['agy']).options })
+  writeFileSync(path.join(both.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- agents: agy,claude\n')
+  await both.rooms.receive(both.id, { type: 'models' })
+  assert.equal(both.log[0][1].provider, 'agy')
 })
 
 test('without the two users a room starts under the caller elsewhere and in a declared development run only', async t => {
@@ -1894,7 +1904,7 @@ test('a room that opens with another tool says so, and one that cannot open has 
   assert.equal((await rooms.model(id)).model, 'opus')
 
   const closed = setup(t, { orchestrator: 'agy', ...(process.platform === 'win32' ? { projectAccess: async () => { throw new Error('no') } } : projectUser(t).options) })
-  assert.deepEqual(await closed.rooms.model(closed.id), modelState(null, null, [], { claude: 'not-installed', codex: 'not-installed', ...(process.platform === 'win32' ? {} : { agy: 'not-in-rooms' }) }))
+  assert.deepEqual(await closed.rooms.model(closed.id), modelState(null, null, [], { claude: 'not-installed', codex: 'not-installed', ...(process.platform === 'win32' ? {} : { agy: 'signed-out-in-rooms' }) }))
 })
 
 test('an account switch of an engine changes the account of its own conversation only', async t => {
@@ -2164,15 +2174,29 @@ test('a chosen tool at its limit or signed out refuses the message with the reas
   assert.equal(engines.length, 2, 'automatic goes on with the tool of the setting')
 })
 
-test('a room lists the tool that only the lobby can use and one the policy drops, and refuses both', { skip: process.platform === 'win32' }, async t => {
-  const { id, root, rooms, say, choose } = twoTools(t, projectUser(t).options)
+test('a room lists the tool that is not signed in for rooms and one the policy drops, and refuses both', { skip: process.platform === 'win32' }, async t => {
+  const { options, own, probes } = projectUser(t)
+  const { id, root, rooms, say, choose } = twoTools(t, options)
   const listed = async () => (await rooms.model(id)).tools
-  assert.deepEqual(await listed(), toolStates({ agy: 'not-in-rooms' }))
-  await assert.rejects(choose('agy'), error => error.statusCode === 409 && error.data.reason === 'not-in-rooms')
+  assert.deepEqual(await listed(), toolStates({ agy: 'signed-out-in-rooms' }))
+  assert.equal(probes.length, 1, 'one look asks once')
+  await assert.rejects(choose('agy'), error => {
+    assert.match(error.message, /not signed in for rooms.*accounts view|작업방용으로 로그인.*계정 화면/)
+    assert.doesNotMatch(error.message, /not installed|설치/)
+    return error.statusCode === 409 && error.data.reason === 'signed-out-in-rooms'
+  })
   await choose('codex')
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude\n')
-  assert.deepEqual(await listed(), toolStates({ agy: 'not-in-rooms', codex: 'not-allowed' }))
+  assert.deepEqual(await listed(), toolStates({ agy: 'signed-out-in-rooms', codex: 'not-allowed' }))
   await assert.rejects(say('hi'), { statusCode: 409, message: /agents.*codex|codex.*agents/ })
+  // Signed in for rooms alone: the lobby's own state of the tool does not count.
+  own.push('agy')
+  assert.deepEqual(await listed(), toolStates({ agy: 'not-allowed', codex: 'not-allowed' }))
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude,agy\n')
+  assert.deepEqual(await listed(), toolStates({ agy: null, codex: 'not-allowed' }))
+  await choose('agy')
+  own.pop()
+  await assert.rejects(say('hi'), { statusCode: 409, message: /agy.*(not signed in for rooms|작업방용으로 로그인)/ })
 })
 
 test('what waits on its way to the tool chosen meanwhile holds a move, and a stop then keeps it', async t => {

@@ -27,7 +27,7 @@
   "inboxKinds": ["waiting", "parked", "decided", "suggest"],
   "inboxRefusals": ["failed", "waiting"],
   "inboxView": { "pageSize": 30 },
-  "toolReasons": ["not-installed", "signed-out", "not-allowed", "not-in-rooms"],
+  "toolReasons": ["not-installed", "signed-out", "not-allowed", "signed-out-in-rooms"],
   "externalLengths": [30, 60, 240, 480],
   "externalCodeLength": 8,
   "themes": { "names": ["walnut", "midnight", "forest", "ebony"], "default": "walnut" },

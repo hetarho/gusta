@@ -1,7 +1,7 @@
 import { createChat } from './chat.mjs'
 import { cliCoordinator } from './tui-coordinator.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
-import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { accountSignIn, chatAccountCache } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent } from './agent-route.mjs'
@@ -23,7 +23,10 @@ export function embeddedChat({ root, project = root, whole, orchestrator: provid
   let directory, failed, checkSignIn = false
   const chooseAccount = chatAccountCache(async entries => {
     const profiles = await Promise.all([DEFAULT_ACCOUNT, ...entries.map(entry => entry.label)].map(async label => ({
-      label, loggedIn: await accountSignIn(provider, label, { env, cwd: launcher?.outside ?? root, entries }),
+      label,
+      // Under a launcher the project user has a sign-in of its own for a tool that cannot share it (ARCH-18).
+      loggedIn: launcher && !sharedSignIn(provider) ? await launcher.signedIn(provider, label)
+        : await accountSignIn(provider, label, { env, cwd: launcher?.outside ?? root, entries }),
     })))
     return { tools: [{ tool: provider, installed: true, status: 'ok', accounts: profiles }], options: [] }
   })

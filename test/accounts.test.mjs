@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { signInTerminal } from '../src/account-sign-in.mjs'
-import { accounts, accountArguments, accountEnvironment, addAccount, projectSignInPlace, removeAccount, sharedSignIn, signInPlace } from '../src/accounts.mjs'
+import { accounts, accountArguments, accountEnvironment, addAccount, handOverAccounts, projectSignInPlace, removeAccount, sharedSignIn, signInPlace } from '../src/accounts.mjs'
 import { accountsCLI } from '../src/accounts-cli.mjs'
 import { accountIdentity, accountSignIn } from '../src/agent-catalog.mjs'
 import { machineFile } from '../src/project-registry.mjs'
@@ -169,6 +169,15 @@ test('both users of a server select the same sign-in and keep profiles of their 
   assert.deepEqual(select('claude', 'team', project), { CLAUDE_CONFIG_DIR: `${own}/claude-team`, CLAUDE_SECURESTORAGE_CONFIG_DIR: `${base}/work/claude-team` })
   assert.deepEqual(select('codex', 'team', project), { CODEX_HOME: `${own}/codex-team` })
   assert.throws(() => select('agy', 'team', project), /not registered/)
+  // The server names the accounts with a sign-in for each user in the session's environment. Only such labels count.
+  const handed = handOverAccounts()
+  assert.deepEqual(handed, { GUSTA_OWN_ACCOUNTS: 'agy/team' })
+  t.after(() => { delete process.env.GUSTA_OWN_ACCOUNTS })
+  process.env.GUSTA_OWN_ACCOUNTS = `${handed.GUSTA_OWN_ACCOUNTS},claude/other,agy/../x,agy/default,agy`
+  assert.deepEqual(accounts('agy', project), [{ tool: 'agy', label: 'team', dir: `${own}/agy-team` }])
+  assert.deepEqual(accounts('claude', project).map(({ label }) => label), ['team'])
+  assert.deepEqual(accountArguments('agy', 'team', accounts('agy', project), project), [`--gemini_dir=${own}/agy-team`])
+  delete process.env.GUSTA_OWN_ACCOUNTS
   await assert.rejects(addAccount('codex', 'other', { place: project }), /by the owner/)
   await assert.rejects(removeAccount('codex', 'team', { place: project }), /by the owner/)
 

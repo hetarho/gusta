@@ -37,15 +37,32 @@ export function signInPlace({ uid = process.getuid?.(), base = sharedBase(), sta
   return null
 }
 
+// Where the project user keeps its own profiles, as the service user names them.
+const projectProfiles = home => path.join(home, '.config', 'gusta', 'account-profiles')
+
 // The same for the project user, for the service user who starts its sessions. null while the mount is missing.
 export function projectSignInPlace({ uid, home }, { base = sharedBase(), stat = status } = {}) {
   const folder = path.join(base, 'work')
   if (stat(folder)?.uid !== uid) return null
-  return { role: 'project', folder, look: path.join(base, 'profiles'), profiles: path.join(home, '.config', 'gusta', 'account-profiles') }
+  return { role: 'project', folder, look: path.join(base, 'profiles'), profiles: projectProfiles(home) }
 }
 
-// Whether only the lobby can use this tool's accounts: a server with the two users whose project user cannot share them.
-export const lobbyOnly = (tool, place = signInPlace()) => place !== null && !sharedSignIn(tool)
+// Whether each of the two users has a sign-in of its own for this tool's accounts: a server whose users cannot share it.
+export const ownSignIn = (tool, place = signInPlace()) => place !== null && !sharedSignIn(tool)
+
+// The project user's place for such a tool. It needs no shared location.
+export const ownPlace = ({ home }) => ({ role: 'project', profiles: projectProfiles(home) })
+
+// The labels of those accounts, which no shared folder names. The server hands them to each project session.
+const OWN_ACCOUNTS = 'GUSTA_OWN_ACCOUNTS'
+export function handOverAccounts() {
+  const own = accounts(undefined, null).filter(({ tool }) => !sharedSignIn(tool))
+  return own.length ? { [OWN_ACCOUNTS]: own.map(({ tool, label }) => `${tool}/${label}`).join(',') } : {}
+}
+const handedAccounts = ({ profiles }) => (process.env[OWN_ACCOUNTS] ?? '').split(',').flatMap(name => {
+  const [tool, label] = name.split('/')
+  return AGENT_TOOLS.includes(tool) && !sharedSignIn(tool) && label && LABEL.test(label) && label !== DEFAULT_ACCOUNT ? [{ tool, label, dir: path.join(profiles, `${tool}-${label}`) }] : []
+})
 
 // The project user cannot read the registry, so the account folders name its accounts, oldest first.
 function sharedAccounts({ look, profiles }) {
@@ -58,7 +75,7 @@ function sharedAccounts({ look, profiles }) {
 
 export function accounts(tool, place = signInPlace()) {
   let entries
-  if (place?.role === 'project') entries = sharedAccounts(place)
+  if (place?.role === 'project') entries = [...sharedAccounts(place), ...handedAccounts(place)]
   else {
     try { entries = JSON.parse(readFileSync(machineFile('accounts'), 'utf8')) }
     catch (error) { if (error.code === 'ENOENT') return []; throw error }
@@ -161,9 +178,10 @@ export function accountEnvironment(tool, label = DEFAULT_ACCOUNT, env = process.
     const variable = PROFILE_VARIABLES.get(tool)
     if (!entry || !PROFILE_VARIABLES.has(tool)) throw new SkillPackageError(`Account is not registered: ${tool}/${label}`)
     if (variable) child[variable] = place?.role === 'project' ? path.join(place.profiles, `${tool}-${label}`) : entry.dir
-    if (tool === 'agy') child.AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
     for (const key of tool === 'claude' ? ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'] : tool === 'codex' ? ['CODEX_ACCESS_TOKEN', 'CODEX_API_KEY'] : []) delete child[key]
   }
+  // The project user signs in without a keyring, its default account included.
+  if (tool === 'agy' && (label !== DEFAULT_ACCOUNT || place?.role === 'project')) child.AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
   const shared = sharedFolder(tool, label, place)
   // Inherited from the session that started this one, it would select that session's account.
   if (place || label !== DEFAULT_ACCOUNT) delete child.CLAUDE_SECURESTORAGE_CONFIG_DIR
@@ -171,11 +189,11 @@ export function accountEnvironment(tool, label = DEFAULT_ACCOUNT, env = process.
   return child
 }
 
-export function accountArguments(tool, label = DEFAULT_ACCOUNT, entries = accounts()) {
+export function accountArguments(tool, label = DEFAULT_ACCOUNT, entries = accounts(), place = signInPlace()) {
   if (tool !== 'agy' || label === DEFAULT_ACCOUNT) return []
   const entry = entries.find(item => item.tool === tool && item.label === label)
   if (!entry) throw new SkillPackageError(`Account is not registered: ${tool}/${label}`)
-  return [`--gemini_dir=${entry.dir}`]
+  return [`--gemini_dir=${place?.role === 'project' ? path.join(place.profiles, `${tool}-${label}`) : entry.dir}`]
 }
 
 // `args` start a tool's own sign-in. `remote` makes it work without a browser on this machine.

@@ -5,14 +5,14 @@ import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
 import { heldReason, isHeld, oneLine, readKit, unfitOutside, unfitReason } from './hyper-kit.mjs'
-import { closedToProjects, projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
+import { closedToProjects, projectLauncher, refuseLobbyTool } from './hyper-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { ownSetting } from './own-model.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
@@ -159,15 +159,17 @@ export function create(context) {
   const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside })
   const toolbox = toolCatalog({ clock, signIn, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: outside, env }, { limits: () => null }) })
   const policyOf = async root => policyFromSettings((await readSettings({ root })).settings)
+  const launcherOf = (users, variables = env) => projectLauncher({ users, env: { ...variables, GUSTA_HYPER: '1' }, shared: deps.sharedSignIns })
   async function toolStates({ root }) {
     // Without its two users the room says what is wrong when it opens.
     const [users, policy] = await Promise.all([access().catch(() => null), policyOf(root)])
-    return toolbox.states(policy, users ? closedToProjects : undefined)
+    const launcher = launcherOf(users)
+    return toolbox.states(policy, launcher ? (tool, labels) => closedToProjects(tool, labels, launcher.signedIn) : undefined)
   }
   // The own setting as a session of the project has it. With the two users only the project user runs a tool there.
   async function ownOf(key, tool) {
     const [{ root }, users] = await Promise.all([projectOf(key.split('/')[0]), access()])
-    const launcher = projectLauncher({ users, env: { ...env, GUSTA_HYPER: '1' }, shared: deps.sharedSignIns })
+    const launcher = launcherOf(users)
     return (deps.ownModel ?? ownSetting)({ tool, cwd: root, env, launcher })
   }
   const ownerModels = modelChoices({
@@ -540,10 +542,16 @@ export function create(context) {
   async function toolOf(root, chosen = null) {
     const users = await access()
     const { settings, values } = await readSettings({ root })
-    const { tools } = policyFromSettings(settings)
+    const policy = policyFromSettings(settings), launcher = launcherOf(users), entries = accounts()
+    const asked = tool => [tool, allowedLabels(policy, tool, entries), launcher.signedIn]
     // Without an explicit tool the engine opens read-only.
-    const provider = chosen ?? (AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : (users && tools.find(tool => projectTools.includes(tool))) ?? tools[0])
-    if (users) refuseLobbyTool(provider)
+    let provider = chosen ?? (AGENT_TOOLS.includes(values.orchestrator) ? values.orchestrator : null)
+    if (!provider) {
+      // The first tool of the policy that rooms are not known to be signed out of.
+      for (const tool of policy.tools) if (!launcher || !await closedToProjects(...asked(tool))) { provider = tool; break }
+      provider ??= policy.tools[0]
+    }
+    if (launcher) await refuseLobbyTool(...asked(provider))
     return { provider, users, values }
   }
 
@@ -584,9 +592,9 @@ export function create(context) {
     if (!chosen || !leaving && inUse(talk) && !(talk.locked && !talk.turn && talk.session?.provider === chosen)) return
     const [users, policy, t] = [await access(), await policyOf(root), translator(await readUiLanguage())]
     const refuseFor = (reason, until) => { throw refuse(409, chosenRefusal(t, chosen, reason, until), view(room, talk)) }
-    if (users && closedToProjects(chosen)) refuseFor(closedToProjects(chosen))
     const labels = allowedLabels(policy, chosen, accounts())
     if (!policy.tools.includes(chosen) || !labels.length) refuseFor('not-allowed')
+    const asks = users && !sharedSignIn(chosen) ? launcherOf(users).signedIn : signIn
     const directory = users ? limitsDirectory : await limitsRuntime(root), now = clock()
     // A limit of one model family leaves the others.
     const held = (directory ? activeLimits(await readLimits(directory), now) : [])
@@ -594,7 +602,7 @@ export function create(context) {
     for (const label of labels) {
       if (held.some(({ account = DEFAULT_ACCOUNT }) => account === label)) continue
       // null: the tool does not say. The turn then shows it.
-      if (await signIn(chosen, label).catch(() => null) !== false) return
+      if (await asks(chosen, label).catch(() => null) !== false) return
     }
     if (held.length) refuseFor('limit', limitTimes(held, now))
     toolbox.outdate()
@@ -867,7 +875,7 @@ export function create(context) {
     const channel = { [PROJECT_ENV.token]: tokenOf(id), [PROJECT_ENV.project]: id, [PROJECT_ENV.control]: context.controlUrl,
       [PROJECT_ENV.conversation]: talk.id }
     const roomEnv = { ...rest, GUSTA_HYPER: '1', ...channel }
-    const launcher = projectLauncher({ users, env: roomEnv, shared: deps.sharedSignIns })
+    const launcher = launcherOf(users, roomEnv)
     await launcher?.ensure(provider)
     // The records and processes of a run are the project user's. Its environment holds the token and stays here.
     const run = name => ({ env: _, ...options }) => users.invoke('./chat-yammy.mjs', name, options)

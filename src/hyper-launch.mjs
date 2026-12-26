@@ -4,24 +4,33 @@ import { randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { accountEnvironment, accounts, DEFAULT_ACCOUNT, projectSignInPlace, sharedSignIn } from './accounts.mjs'
+import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, handOverAccounts, ownPlace, projectSignInPlace, sharedSignIn } from './accounts.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { IDENTITY_VARIABLES } from './git-identity.mjs'
 import { hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
 import { INSTALL } from './hyper-prepare.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
-import { AGENT_TOOLS } from './providers.mjs'
 import { handOverSettings } from './settings.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 
 const STOP = { attempts: 25, waitMs: 200 }
 const INSTALL_MS = 600_000
+const PROBE_MS = 10_000
 const installing = new Map() // tool → its installation for the project user, shared by the rooms that wait for it
 
-export const projectTools = AGENT_TOOLS.filter(sharedSignIn)
-// Why no project session can use the tool, one of CONTRACT.toolReasons, or null.
-export const closedToProjects = tool => sharedSignIn(tool) ? null : 'not-in-rooms'
-export function refuseLobbyTool(tool) {
-  if (closedToProjects(tool)) throw new SkillPackageError(`${tool} works only in the lobby of this server: its sign-in cannot be shared with project sessions. A project room uses ${projectTools.join(' or ')}.`)
+// Whether the project user is signed in to a tool whose sign-in the two users cannot share: one of CONTRACT.toolReasons
+// when no account of `labels` is, else null. undefined for a shared tool, whose sign-in is the lobby's.
+// `signedIn`: that of `projectLauncher`.
+export async function closedToProjects(tool, labels, signedIn) {
+  if (sharedSignIn(tool)) return undefined
+  const states = await Promise.all(labels.map(label => signedIn(tool, label)))
+  return labels.length && !states.includes(true) ? 'signed-out-in-rooms' : null
+}
+export async function refuseLobbyTool(tool, labels, signedIn) {
+  if (!await closedToProjects(tool, labels, signedIn)) return
+  const t = translator(await readUiLanguage())
+  throw new SkillPackageError(t(`${tool} is not signed in for rooms. Sign in to it for rooms from the accounts view, or choose another tool.`,
+    `${tool}: 작업방용으로 로그인되어 있지 않습니다. 계정 화면에서 작업방용으로 로그인하거나 다른 도구를 고르세요.`))
 }
 
 // One line of a systemd environment file.
@@ -30,13 +39,20 @@ function line([name, value]) {
   return `${name}="${value.replace(/[\\"]/g, '\\$&')}"\n`
 }
 
-// The variables that select a signed-in account in the project user's own profile.
+// The variables and arguments that select an account of the project user's own sign-in. The server's registry only says
+// that the label exists: its folder is the service user's.
+function ownAccount(tool, label, project) {
+  const place = ownPlace(project), entries = accounts(tool, null)
+  return { variables: accountEnvironment(tool, label, {}, entries, place), options: accountArguments(tool, label, entries, place) }
+}
+
+// The same for any account that a project session can use.
 function signIn(tool, label, project, shared) {
-  refuseLobbyTool(tool)
+  if (!sharedSignIn(tool)) return ownAccount(tool, label, project)
   const place = projectSignInPlace(project, shared)
   const folder = place && lstatSync(path.join(place.look, `${tool}-${label}`), { throwIfNoEntry: false })
   if (!folder?.isDirectory()) throw new SkillPackageError(`The account ${tool}/${label} is not shared with project sessions. Run gusta hyper doctor.`)
-  return accountEnvironment(tool, label, {}, accounts(tool, place), place)
+  return { variables: accountEnvironment(tool, label, {}, accounts(tool, place), place), options: [] }
 }
 
 // `users` is what projectAccess (src/hyper-users.mjs) returned and `env` the room's environment, project channel
@@ -51,8 +67,17 @@ export function projectLauncher({ users, env, shared }) {
     const { code, stderr } = await users.admin(argv)
     if (code !== 0) throw new Error(`${argv[0]} failed: ${stderr?.trim() || code}`)
   }
-  const shell = async (script, options) => users.as(['env', `PATH=${await users.path()}`, 'sh', '-c', script], options)
+  const asProject = async (argv, options) => users.as(['env', `PATH=${await users.path()}`, ...argv], options)
+  const shell = (script, options) => asProject(['sh', '-c', script], options)
+  // Whether the project user is signed in to an account of its own (ARCH-16). Only the exit code is read: the text names
+  // the account. A missing tool is not signed in, and nothing is installed for the question.
+  async function signedIn(tool, label = DEFAULT_ACCOUNT) {
+    const { variables, options } = ownAccount(tool, label, users.project)
+    const { code } = await asProject([...Object.entries(variables).map(pair => pair.join('=')), tool, ...options, 'login', '--status'], { timeout: PROBE_MS })
+    return code === 0
+  }
   return {
+    signedIn,
     // Where the server asks a tool about its accounts and models. In the project's folder it would read the project's settings.
     outside: hyperStateDir(env),
     // The GUSTA that the project user can read. The server's own may be in the closed home of the service user.
@@ -70,6 +95,8 @@ export function projectLauncher({ users, env, shared }) {
     // The command that runs `tool` in `cwd`. `values` are the variables of this turn. The caller spawns it with
     // pipes, calls `stop` to end the tool and `release` when it has ended.
     async prepare({ tool, account = DEFAULT_ACCOUNT, args, cwd, values }) {
+      const { variables, options } = signIn(tool, account, users.project, shared)
+      await refuseLobbyTool(tool, [account], signedIn)
       // What Git lacks for the project user in this folder (ARCH-25), asked each turn: a later setting takes over.
       const identity = await users.invoke('./git-identity.mjs', 'identityEnvironment', cwd)
         .catch(error => { process.emitWarning(`The Git author of ${cwd} could not be checked: ${error.message}`); return {} })
@@ -77,7 +104,7 @@ export function projectLauncher({ users, env, shared }) {
       const author = IDENTITY_VARIABLES.filter(name => typeof identity?.[name] === 'string').map(name => [name, identity[name]])
       const environment = {
         ...Object.fromEntries(kept), HOME: users.project.home, PATH: await users.path(),
-        ...signIn(tool, account, users.project, shared), ...Object.fromEntries(author), ...await handOverSettings(users.project.home), ...values,
+        ...variables, ...handOverAccounts(), ...Object.fromEntries(author), ...await handOverSettings(users.project.home), ...values,
       }
       const id = randomBytes(8).toString('hex'), unit = `gusta-room-${id}.service`, file = path.join(folder, id)
       const release = () => rmSync(file, { force: true })
@@ -90,7 +117,7 @@ export function projectLauncher({ users, env, shared }) {
           '--property=KillMode=process', '--property=UMask=0027', `--property=EnvironmentFile=${file}`,
           `--working-directory=${cwd}`, '--expand-environment=no', '--pipe', '--wait', '--collect', '--quiet',
           // systemd-run would look the tool up in root's PATH. env uses the session's.
-          '--', '/usr/bin/env', tool, ...args],
+          '--', '/usr/bin/env', tool, ...options, ...args],
         env: { PATH: process.env.PATH },
         release,
         // `ended` resolves when the command has ended.

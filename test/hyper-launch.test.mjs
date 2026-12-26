@@ -6,7 +6,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
-import { closedToProjects, projectLauncher, projectTools } from '../src/hyper-launch.mjs'
+import { addAccount } from '../src/accounts.mjs'
+import { closedToProjects, projectLauncher } from '../src/hyper-launch.mjs'
+import { embeddedChat } from '../src/embedded-chat.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 
 const linux = { skip: process.platform === 'win32' }
@@ -94,9 +96,61 @@ test('the project user gets its own copy of a tool once, and a failed installati
   await assert.rejects(launcher.ensure('codex'), /codex could not be installed for project sessions: npm: not found/)
 })
 
-test('only a tool and an account whose sign-in is shared start a session', linux, async t => {
+test('a tool with a sign-in of its own runs on the project user\'s, and nothing of the service user\'s profile is handed over', linux, async t => {
+  const { base, commands, folder, launcher, users, prepare } = machine(t), before = process.env.XDG_CONFIG_HOME
+  t.after(() => { if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before })
+  process.env.XDG_CONFIG_HOME = path.join(base, 'config')
+  const { dir } = await addAccount('agy', 'team', { place: null })
+  // The mount of the shared sign-ins is not needed.
+  rmSync(path.join(base, 'shared/work'), { recursive: true })
+  const own = '--gemini_dir=/home/gusta-work/.config/gusta/account-profiles/agy-team'
+  const started = async account => {
+    const launched = await prepare({ tool: 'agy', account, args: ['--print'] })
+    const variables = readFileSync(path.join(folder, readdirSync(folder)[0]), 'utf8')
+    launched.release()
+    assert.ok(!(variables + launched.args.join(' ')).includes(dir))
+    assert.doesNotMatch(variables + launched.args.join(' '), /SECURESTORAGE|shared|CODEX_HOME|CLAUDE_CONFIG_DIR/)
+    assert.match(variables, /^AGY_CLI_FORCE_FILE_TOKEN_STORAGE="1"$/m)
+    // A run that the session starts knows the label, and no folder.
+    assert.match(variables, /^GUSTA_OWN_ACCOUNTS="agy\/team"$/m)
+    return launched.args.slice(launched.args.indexOf('/usr/bin/env') + 1)
+  }
+  assert.deepEqual(await started('team'), ['agy', own, '--print'])
+  assert.deepEqual(await started('default'), ['agy', '--print'])
+  // The probe is the only command, and it runs as the project user.
+  const probe = (...options) => ['project', 'env', 'PATH=/opt/gusta-hyper/bin:/usr/bin', 'AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1', 'agy', ...options, 'login', '--status']
+  assert.deepEqual(commands, [probe(own), probe()])
+
+  for (const code of [1, 127]) {
+    users.as = async argv => { commands.push(argv); return { code } }
+    assert.equal(await launcher.signedIn('agy', 'team'), false)
+    await assert.rejects(prepare({ tool: 'agy', account: 'team' }), error => {
+      assert.match(error.message, /not signed in for rooms.*accounts view|작업방용으로 로그인.*계정 화면/)
+      assert.doesNotMatch(error.message, /not installed|설치/)
+      return true
+    })
+  }
+  assert.ok(!commands.flat().some(word => /install/.test(word)))
+  assert.deepEqual(readdirSync(folder), [])
+  await assert.rejects(prepare({ tool: 'agy', account: 'other' }), /not registered: agy\/other/)
+})
+
+test('a room picks the account that the project user is signed in to, whatever the lobby has', linux, async t => {
+  const { base, env } = machine(t), before = process.env.XDG_CONFIG_HOME
+  t.after(() => { if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before })
+  process.env.XDG_CONFIG_HOME = path.join(base, 'config')
+  await addAccount('agy', 'team', { place: null })
+  const root = path.join(base, 'app'), started = []
+  mkdirSync(root)
+  const launcher = { outside: base, signedIn: async (tool, label) => label === 'team', preferences: async () => null,
+    prepare: async ({ tool, account }) => { started.push([tool, account]); throw new Error('no process in this test') } }
+  const chat = embeddedChat({ root, env, orchestrator: 'agy', limitsDirectory: path.join(base, 'limits'), launcher })
+  await assert.rejects(chat.turn('Go', new AbortController().signal), /no process/)
+  assert.deepEqual(started, [['agy', 'team']])
+})
+
+test('only an account whose sign-in is shared starts a session of a tool that shares it', linux, async t => {
   const { base, folder, launcher, prepare } = machine(t)
-  await assert.rejects(prepare({ tool: 'agy' }), /agy works only in the lobby.*claude or codex/)
   await assert.rejects(prepare({ account: 'other' }), /claude\/other is not shared/)
   await assert.rejects(prepare({ tool: 'codex', account: 'team' }), /codex\/team is not shared/)
   symlinkSync('/etc/passwd', path.join(base, 'shared/profiles/claude-team/.credentials.json'))
@@ -190,7 +244,10 @@ test('where Git has no author the launch environment carries the one the project
   assert.deepEqual(await identity(), [], 'the owner\'s later setting takes over')
 })
 
-test('the reason why a project session cannot use a tool is told without an error', () => {
-  assert.deepEqual(['claude', 'codex', 'agy'].map(closedToProjects), [null, null, 'not-in-rooms'])
-  assert.deepEqual(projectTools, ['claude', 'codex'])
+test('the reason why a project session cannot use a tool is told without an error', async () => {
+  const asked = [], signedIn = async (tool, label) => { asked.push(`${tool}/${label}`); return label === 'team' }
+  const reason = (tool, ...labels) => closedToProjects(tool, labels, signedIn)
+  assert.deepEqual([await reason('claude', 'default'), await reason('codex', 'default')], [undefined, undefined])
+  assert.deepEqual([await reason('agy', 'default'), await reason('agy', 'default', 'team'), await reason('agy')], ['signed-out-in-rooms', null, null])
+  assert.deepEqual(asked, ['agy/default', 'agy/default', 'agy/team'])
 })

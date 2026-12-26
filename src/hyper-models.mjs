@@ -18,7 +18,7 @@ const REASONS = {
   'not-installed': ['This tool is not installed on the server.', '이 도구는 서버에 설치되어 있지 않습니다.'],
   'signed-out': ['This tool is not signed in.', '이 도구는 로그인되어 있지 않습니다.'],
   'not-allowed': ['The agents policy does not allow this tool.', 'agents 정책이 이 도구를 허용하지 않습니다.'],
-  'not-in-rooms': ['This tool cannot be used in a room.', '이 도구는 작업방에서 쓸 수 없습니다.'],
+  'signed-out-in-rooms': ['This tool is not signed in for rooms. Sign in from the accounts view.', '이 도구는 작업방용으로 로그인되어 있지 않습니다. 계정 화면에서 로그인하세요.'],
 }
 const CANNOT_RUN = ['This tool cannot run here now.', '이 도구는 지금 여기에서 쓸 수 없습니다.']
 
@@ -29,7 +29,7 @@ export function chosenRefusal(t, tool, reason, until) {
     'not-installed': t(`The chosen tool ${tool} is not installed on the server.`, `고른 도구 ${tool}: 서버에 설치되어 있지 않습니다.`),
     'signed-out': t(`The chosen tool ${tool} is not signed in. Sign in again or choose another tool.`, `고른 도구 ${tool}: 로그인되어 있지 않습니다. 다시 로그인하거나 다른 도구를 고르세요.`),
     'not-allowed': t(`The agents policy does not allow the chosen tool ${tool}.`, `고른 도구 ${tool}: agents 정책이 허용하지 않습니다.`),
-    'not-in-rooms': t(`The chosen tool ${tool} cannot be used in a room.`, `고른 도구 ${tool}: 작업방에서 쓸 수 없습니다.`),
+    'signed-out-in-rooms': t(`The chosen tool ${tool} is not signed in for rooms. Sign in from the accounts view or choose another tool.`, `고른 도구 ${tool}: 작업방용으로 로그인되어 있지 않습니다. 계정 화면에서 로그인하거나 다른 도구를 고르세요.`),
   }[reason] ?? t(`The chosen tool ${tool} cannot run here now.`, `고른 도구 ${tool}: 지금 여기에서 쓸 수 없습니다.`)
 }
 
@@ -54,17 +54,18 @@ export function toolCatalog({ read, signIn, clock = Date.now }) {
     // The next look reads the tools again.
     outdate() { kept = null },
     // Every tool and whether it can run under this policy, a ToolState of the contract each (HYPER-38).
-    // `closed(tool)`: the reason why the place takes no session of the tool, or null.
-    async states(policy, closed = () => null) {
+    // `closed(tool, labels)`: for a tool with a sign-in of its own in the place, the reason why none of the accounts is
+    // signed in there, or null when one is. undefined: the sign-in the server itself has counts.
+    async states(policy, closed = () => undefined) {
       const fresh = kept && clock() - kept.at < MODELS.keepMs ? kept.catalog : null
       const { tools } = fresh ?? await list().catch(() => ({ tools: [] }))
       const entries = accounts()
       async function reasonOf(tool) {
-        const barred = closed(tool)
-        if (barred) return barred
         const known = tools.find(entry => entry.tool === tool)
         const labels = allowedLabels(policy, tool, entries)
         const allowed = policy.tools.includes(tool) && labels.length > 0
+        const barred = await closed(tool, labels)
+        if (barred !== undefined) return barred ?? (allowed ? null : 'not-allowed')
         if (known?.installed) {
           if (!allowed) return 'not-allowed'
           const profiles = known.accounts ?? [{ label: DEFAULT_ACCOUNT, loggedIn: known.loggedIn }]

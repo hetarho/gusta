@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { modelMemory } from '../src/agent-catalog.mjs'
 import { CONTRACT } from '../src/hyper-contract.mjs'
-import { modelChoices, modelLists, MODELS } from '../src/hyper-models.mjs'
+import { chosenRefusal, modelChoices, modelLists, MODELS, toolCatalog } from '../src/hyper-models.mjs'
 import { modelEvent, modelState } from './helpers/model-state.mjs'
 
 const entry = (tool, ...models) => ({ tool, status: 'ok', models: models.map(model => ({ model })) })
@@ -185,6 +185,11 @@ test('a tool that cannot run is refused with its reason and stores nothing', asy
     })
   }
   assert.equal(texts.size, CONTRACT.toolReasons.length + 1, 'each reason has a text of its own')
+  for (const t of [en => en, (en, ko) => ko]) {
+    const text = chosenRefusal(t, 'agy', 'signed-out-in-rooms')
+    assert.match(text, /agy.*not signed in for rooms.*accounts view|agy.*작업방용으로 로그인.*계정 화면/)
+    assert.doesNotMatch(text, /not installed|설치/)
+  }
   for (const choice of [null, 'codex', {}, { tool: 1 }]) await assert.rejects(choices.choose('a', tools, { choice }), { statusCode: 400 })
   assert.deepEqual([events, choices.chosen('a')], [[], null])
   assert.throws(() => statSync(file), { code: 'ENOENT' })
@@ -251,4 +256,15 @@ test('a reader of the own setting that fails leaves the names as they are and is
   later()
   await choices.state('a', tools)
   assert.equal(asked, 2, 'read again only with the lists')
+})
+
+test('a tool with a sign-in of its own in the place is judged by that one alone', async () => {
+  // The lobby is signed in to it and lists it, or does not have it at all.
+  for (const tools of [[{ tool: 'agy', installed: true, loggedIn: true }], []]) {
+    const { states } = toolCatalog({ read: async () => ({ tools }), signIn: async tool => assert.notEqual(tool, 'agy') })
+    const reason = async (closed, policy = { tools: ['agy'] }) => (await states(policy, tool => tool === 'agy' ? closed : undefined)).find(({ tool }) => tool === 'agy')
+    assert.deepEqual(await reason('signed-out-in-rooms'), cannot('agy', 'signed-out-in-rooms'))
+    assert.deepEqual(await reason(null), can('agy'))
+    assert.deepEqual(await reason(null, { tools: ['claude'] }), cannot('agy', 'not-allowed'))
+  }
 })
