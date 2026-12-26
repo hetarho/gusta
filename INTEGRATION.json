@@ -1189,10 +1189,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-extrecon-8c120f68",
-      "head": "aa46b44d815c6d2e5cb6996ff5021d5a0e54bfaf",
+      "head": "d94c089cbbc596b52e62a3856445756a63df269c",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-26T23:10:24.152Z",
+      "status": "working",
+      "at": "2026-12-26T23:36:25.300Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
