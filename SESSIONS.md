@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| waitview | srv2304254 | autopilot | 2026-12-26T09:57Z | 2026-12-26T10:19Z | T479 | gusta-session-start-waitview-e9798664 | 021b5bab8655 | 77343a1e5630033c30236b3d |
+| waitview | srv2304254 | autopilot | 2026-12-26T09:57Z | 2026-12-26T10:21Z | - | gusta-session-start-waitview-e9798664 | 1de23adf8032 | 77343a1e5630033c30236b3d |
 | acctrch | srv2304254 | autopilot | 2026-12-26T09:58Z | 2026-12-26T10:19Z | T476 | gusta-session-start-acctrch-ba19be95 | 4feb6ad53156 | 69c52022aa1d396b9bce2f67 |
 
 ## inbox
@@ -559,8 +559,10 @@ gusta-kind: sessions
 | T486 | acctrch | gusta-session-start-acctrch-ba19be95 | 163708d1551e | 2026-12-26T10:13Z |
 | T485 | waitview | gusta-session-start-waitview-e9798664 | b562c6046909 | 2026-12-26T10:18Z |
 | T475 | acctrch | gusta-session-start-acctrch-ba19be95 | 0af9e22bee72 | 2026-12-26T10:18Z |
+| T479 | waitview | gusta-session-start-waitview-e9798664 | 1de23adf8032 | 2026-12-26T10:21Z |
 
 ## log
+- 261226 T479 done
 - 261226 T475 done
 - 261226 T485 done
 - 261226 T486 done
@@ -580,4 +582,3 @@ gusta-kind: sessions
 - 261226 T471 done
 - 261226 T468 done
 - 261226 T470 done
-- 261226 T467 done
