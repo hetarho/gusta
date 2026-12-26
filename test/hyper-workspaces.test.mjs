@@ -14,6 +14,7 @@ import * as roomsModule from '../src/hyper-rooms.mjs'
 import * as workspacesModule from '../src/hyper-workspaces.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
+import { git as runGit } from '../src/workspace.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 
@@ -207,9 +208,11 @@ test('with the two users the project user makes, reads and moves the workspace, 
   await send()
   const b = await another(), folder = path.join(base, '.gusta-worktrees')
   await assert.rejects(send(b), { statusCode: 409, message: /^The workspace of this conversation has no GUSTA for claude\./ })
-  const place = invoked.at(-1).at(-1)
+  const place = invoked.findLast(([, name]) => name !== 'sweepWorkspaces').at(-1)
   assert.ok(place.startsWith(folder))
-  assert.deepEqual(invoked, [
+  // The sweep a message causes runs beside it.
+  assert.deepEqual(invoked.filter(([, name]) => name === 'sweepWorkspaces').map(([module, , { root: swept }]) => [module, swept]), [['./hyper-workspaces.mjs', root]])
+  assert.deepEqual(invoked.filter(([, name]) => name !== 'sweepWorkspaces'), [
     ['./hyper-kit.mjs', 'installedVersion', root], ['./hyper-kit.mjs', 'installedVersion', root],
     ['./hyper-workspaces.mjs', 'openWorkspace', root, b], ['./hyper-kit.mjs', 'installedVersion', place],
     ['./hyper-workspaces.mjs', 'followLand', root, b], ['./hyper-workspaces.mjs', 'takeKit', root, b],
@@ -625,4 +628,108 @@ test('a take that fails leaves the folder as it was and says why', async t => {
   assert.match(result.detail, /index\.lock/)
   await rm(lock)
   assert.deepEqual([await git(folder, 'rev-parse', 'HEAD'), await git(folder, 'status', '--porcelain')], [before, ''])
+})
+
+// A room with one further conversation whose work in its workspace is committed, and a clock two hours on.
+async function worked(t, { land = true } = {}) {
+  const room = await setup(t)
+  const { root, write, send, another } = room
+  await send()
+  const b = await another(), folder = await send(b), branch = `gusta-chat-${b.slice(0, 8)}`
+  await write('b.txt', 'b\n', folder)
+  await commitAll(folder, 'work')
+  if (land) await git(root, 'merge', '-q', '--ff-only', branch)
+  const later = Date.now() + 2 * workspacesModule.WORKSPACE_QUIET_MS
+  const sweep = (talk = {}, { remove, sizes, ...deps } = {}) => workspacesModule.sweepWorkspaces(
+    { root, conversations: [{ id: b, busy: false, at: new Date().toISOString(), ...talk }], remove, sizes }, { now: () => later, size: async () => 2048, ...deps })
+  const has = async name => Boolean(await git(root, 'branch', '--list', name))
+  return Object.assign(room, { b, folder, branch, sweep, has, later })
+}
+const exists = folder => realpath(folder).then(() => true, () => false)
+
+test('the sweep removes a workspace whose work has landed, with its branch here and the remote\'s copy at the same commit', async t => {
+  const { base, root, folder, branch, sweep, has } = await worked(t)
+  const remote = path.join(base, 'remote.git')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', branch)
+  assert.deepEqual(await sweep(), { removed: 1, freed: 2048, kept: [] })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch)], [false, false, ''])
+})
+
+test('the sweep leaves a remote branch whose tip is not the local tip', async t => {
+  const { base, root, folder, branch, sweep, has } = await worked(t)
+  const remote = path.join(base, 'remote.git')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', branch)
+  // Someone else pushed to it since: this clone still sees the commit it pushed.
+  await git(root, 'push', '-q', 'origin', `main~1:refs/heads/${branch}`, '--force')
+  await git(root, 'update-ref', `refs/remotes/origin/${branch}`, branch)
+  assert.equal((await sweep()).removed, 1)
+  assert.deepEqual([await exists(folder), await has(branch), Boolean(await git(remote, 'branch', '--list', branch))], [false, false, true])
+})
+
+test('the sweep keeps a workspace for each condition that does not hold, and says which', async t => {
+  const { root, write, folder, branch, sweep, has, b, later } = await worked(t)
+  const kept = async (why, ...args) => {
+    const result = await sweep(...args)
+    assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, [why]], why)
+    assert.deepEqual([await exists(folder), await has(branch)], [true, true], why)
+    return result.kept[0]
+  }
+  await kept('busy', { busy: true })
+  await kept('recent', { at: new Date(later - workspacesModule.WORKSPACE_QUIET_MS + 1000).toISOString() })
+  await kept('unknown', { id: 'another-conversation' })
+  const fails = match => async (cwd, args) => {
+    if (match(args)) throw Object.assign(new Error('git failed'), { code: 128 })
+    return runGit(cwd, args)
+  }
+  // Git cannot say whether the work has landed.
+  await kept('unknown', {}, { git: fails(args => args[0] === 'rev-list') })
+  await kept('failed', {}, { git: fails(args => args[0] === 'worktree' && args[1] === 'remove') })
+  await write('spec/SETTINGS.md', '# SETTINGS\n\n- orchestrator: claude\n- land: main\n- prune-branches: false\n')
+  await kept('off')
+  await git(root, 'checkout', '-q', 'spec/SETTINGS.md')
+
+  await write('new.txt', '', folder)
+  assert.deepEqual(await kept('dirty'), { conversation: b, path: folder, bytes: 2048, age: (await kept('dirty')).age, commits: 0, dirty: 1, why: 'dirty' })
+  await rm(path.join(folder, 'new.txt'))
+  await write('b.txt', 'changed\n', folder)
+  assert.equal((await kept('dirty')).dirty, 1)
+  await commitAll(folder, 'more')
+  const ahead = await kept('ahead', { at: new Date(0).toISOString() })
+  assert.deepEqual([ahead.commits, ahead.dirty, ahead.age > workspacesModule.WORKSPACE_QUIET_MS], [1, 0, true])
+  // Only listing removes nothing, also what could go.
+  await git(root, 'merge', '-q', '--ff-only', branch)
+  assert.deepEqual(await sweep({}, { remove: false, sizes: false }), { removed: 0, freed: 0, kept: [] })
+  assert.equal(await exists(folder), true)
+  assert.equal((await sweep()).removed, 1)
+})
+
+test('after a removal the conversation keeps its history, and its next message makes a new workspace from the land branch under a new branch name', async t => {
+  const room = await worked(t)
+  const { root, id, b, folder, branch, send, has } = room
+  // The room's own sweep, two hours on.
+  room.context.clock = () => Date.now() + 2 * workspacesModule.WORKSPACE_QUIET_MS
+  await room.restart()
+  const before = await room.conversations.read(`room:${id}`, b)
+  const result = await room.rooms.sweepWorkspaces(id, { sizes: false })
+  assert.deepEqual([result.removed, await exists(folder), await has(branch)], [1, false, false])
+  assert.deepEqual(await room.conversations.read(`room:${id}`, b), before)
+  await git(root, 'commit', '-q', '--allow-empty', '-m', 'later')
+  const again = await send(b, 'more')
+  assert.equal(again, folder)
+  assert.deepEqual([await git(again, 'branch', '--show-current'), await git(again, 'rev-parse', 'HEAD')], [`${branch}-2`, await git(root, 'rev-parse', 'main')])
+  assert.equal(room.frames(b).filter(frame => frame.type === 'answer').length, 2)
+  // Removed while its engine is open: the next message opens one in a new workspace again.
+  assert.equal((await room.rooms.sweepWorkspaces(id, { sizes: false })).removed, 1)
+  assert.equal(await send(b, 'last'), folder)
+  assert.equal(await git(folder, 'branch', '--show-current'), `${branch}-3`)
+})
+
+test('the room\'s sweep keeps the workspace of a conversation that had a message within the hour', async t => {
+  const room = await worked(t)
+  const result = await room.rooms.sweepWorkspaces(room.id, { sizes: false })
+  assert.deepEqual([result.removed, result.kept.map(entry => entry.why), await exists(room.folder)], [0, ['recent'], true])
 })

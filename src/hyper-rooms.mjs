@@ -18,7 +18,7 @@ import { ownSetting } from './own-model.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { keptMessages } from './hyper-waiting.mjs'
-import { findWorkspace, followLand, openWorkspace, takeKit } from './hyper-workspaces.mjs'
+import { findWorkspace, followLand, openWorkspace, sweepWorkspaces, takeKit } from './hyper-workspaces.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
@@ -36,6 +36,8 @@ const COMMAND_FRAMES = [...MESSAGE_FRAMES, 'decision']
 const RUN_FRAMES = ['runStatus', 'stopRun', 'dismissRun']
 const SHEET_FRAMES = ['setup', 'saveSetup', 'models']
 // The most urgent first (HYPER-10). `locked`: a run works.
+// A room's messages start a sweep of its workspaces at most this often: each one asks Git about every workspace.
+const SWEEP_EVERY_MS = 10 * 60 * 1000
 const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
 // How long a stop waits for the coordinators of open turns to end. Each is a systemd unit that is told to stop.
@@ -106,7 +108,7 @@ export function create(context) {
   const { conversations } = context.services
   const openChat = deps.editorChat ?? editorChat
   const fs = deps.fs ?? nodeFs
-  const workspaces = { findWorkspace, followLand, openWorkspace, takeKit, ...deps.workspaces }
+  const workspaces = { findWorkspace, followLand, openWorkspace, sweepWorkspaces, takeKit, ...deps.workspaces }
   // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
@@ -265,7 +267,7 @@ export function create(context) {
     // native session is the context of the conversation.
     // `ready`: what an engine said it can do, for the frames of a new conversation.
     // `unknown`: run of an unknown conversation → the conversation its question was put in.
-    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve() }
+    const room = { project, place: placeOf(id), state: 'idle', talks: new Map(), unknown: new Map(), ready: { type: 'ready' }, finding: Promise.resolve(), swept: Promise.resolve(), sweptAt: -Infinity, sweeping: null }
     rooms.set(id, room)
     settle(room)
     return room
@@ -928,6 +930,7 @@ export function create(context) {
   // the folder is looked at again. The turn before can have changed it.
   async function open(room, talk, works = false, follows = false) {
     for (;;) {
+      if (works && room.sweeping?.free.has(talk.id)) await room.sweeping.done
       const opened = !talk.session
       if (opened) {
         if (!alive(room)) throw gone()
@@ -986,6 +989,42 @@ export function create(context) {
   // Whether the conversation answers a message or is about to. The server's restart would cut it, and no run (HYPER-9).
   // `turns` also holds the pause between a turn and the next one, of what waited for its end.
   const answers = talk => talk.turn || Boolean(talk.session?.taken || talk.session?.turns.size)
+
+  // Removes the workspaces of the room whose work has landed (HYPER-41) and answers as `sweepWorkspaces` does, one sweep
+  // of a room at a time. `sender`: a conversation whose message is on its way. A message into a conversation the sweep
+  // found at rest waits in `open` until it has ended: its folder may be going.
+  function sweep(room, { sender = null, remove = true, sizes = true } = {}) {
+    const run = async () => {
+      const { id, root } = room.project
+      const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
+      const store = await (deps.openConversation ?? openConversation)(root)
+      const runs = new Set()
+      for (const entry of all) if (await store.runs(entry.id)) runs.add(entry.id)
+      const users = await access()
+      // No wait from here to `sweeping`: what begins later finds it.
+      const states = all.map(({ id: talkId, state, at }) => {
+        const talk = room.talks.get(talkId)
+        const busyNow = talkId === sender?.id || state !== 'idle' || runs.has(talkId) || kept.due(`${id}/${talkId}`).length > 0
+          || Boolean(talk && (!admits(room, talk) || answers(talk))) || [...onWay].some(way => way.room === room && way.talk?.id === talkId)
+        return { id: talkId, busy: busyNow, at }
+      })
+      const args = { root, conversations: states, remove, sizes }
+      const done = Promise.resolve(users ? users.invoke('./hyper-workspaces.mjs', 'sweepWorkspaces', args) : workspaces.sweepWorkspaces(args, { now: clock }))
+      room.sweeping = { free: new Set(remove ? states.filter(({ busy: works }) => !works).map(state => state.id) : []), done: done.catch(() => {}) }
+      try { return await done } finally { room.sweeping = null }
+    }
+    const result = room.swept.then(run)
+    room.swept = result.catch(() => {})
+    frames.add(room.swept)
+    return result
+  }
+
+  // The sweep a message causes. Nothing waits for it.
+  function sweepFor(room, talk) {
+    if (clock() - room.sweptAt < SWEEP_EVERY_MS) return
+    room.sweptAt = clock()
+    sweep(room, { sender: talk, sizes: false }).catch(() => { /* The next sweep finds the same workspaces. */ })
+  }
 
   // Whether the engine took the message: it opens a turn with `start`, keeps it with `waiting` or hands it
   // to the working session with `passed`, or returns without any of them.
@@ -1118,6 +1157,7 @@ export function create(context) {
         if (works) conversations.used(room.place, talk.id)
         if (begun) way.talk = talk
       })
+      if (works) sweepFor(room, talk)
       // No engine has it yet, and a held room opens none.
       if (frame.type === 'withdraw' && !talk.session?.waiting.has(frame.id) && kept.find(talk.key, frame.id)) {
         kept.gone(talk.key, frame.id)
@@ -1308,6 +1348,8 @@ export function create(context) {
       rooms.delete(id)
       conversations.forget(placeOf(id))
     },
+    // The workspaces of the room that stay and why, after removing those whose work has landed unless `remove` is false.
+    sweepWorkspaces: async (id, options) => sweep(await roomOf(id), options),
     async dispose() {
       const stopped = new Map()
       const add = (talk, entries) => stopped.set(talk.key, [...stopped.get(talk.key) ?? [], ...entries])

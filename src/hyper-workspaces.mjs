@@ -1,9 +1,13 @@
 // The workspace of a further conversation of a room (HYPER-41): a worktree beside the project's folder, on a branch of
-// its own. Git keeps the record: whoever knows the conversation finds its branch and folder again. Nothing deletes one.
-import { realpath } from 'node:fs/promises'
+// its own. Git keeps the record: whoever knows the conversation finds its branch and folder again. `sweepWorkspaces`
+// removes the ones whose work has landed (ARCH-33), and nothing else deletes one.
+import { execFile } from 'node:child_process'
+import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { takeFiles } from './hyper-kit.mjs'
-import { branchPlan, carrySettings, defaultBranch, readSettings } from './settings.mjs'
+import { landedState, worktreeClean } from './landed.mjs'
+import { branchPlan, carrySettings, defaultBranch, readSetting, readSettings } from './settings.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { prepareWorkspace } from './workspace-prepare.mjs'
@@ -11,13 +15,23 @@ import { prepareWorkspace } from './workspace-prepare.mjs'
 // Below the limit of a call as the project user (`invoke` in src/hyper-users.mjs), so that a slow command is reported.
 const PREPARE_MS = 8 * 60 * 1000
 
+// A conversation without a message for this long between two turns gives up a workspace whose work has landed (HYPER-41).
+export const WORKSPACE_QUIET_MS = 60 * 60 * 1000
+
 const commitOf = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1, 128]))?.trim() || null
+
+const PLACE = 'chat-', BRANCH = 'gusta-chat-'
+// How many workspaces of the conversation were removed, in the project's Git configuration. The next one gets a branch
+// name that none of them had: a remote can still hold an earlier one.
+const roundKey = short => `${BRANCH.slice(0, -1)}.${short}.round`
+const branchOf = (short, round) => `${BRANCH}${short}${round ? `-${round + 1}` : ''}`
 
 async function look(root, conversation) {
   const workspace = await inspectWorkspace({ targetRoot: root })
   if (!workspace.git) return null
-  const short = conversation.slice(0, 8), branch = `gusta-chat-${short}`
-  const place = path.join(worktreeHome(workspace), `chat-${short}`)
+  const short = conversation.slice(0, 8)
+  const branch = branchOf(short, Number((await git(root, ['config', '--get', roundKey(short)], [1]))?.trim()) || 0)
+  const place = path.join(worktreeHome(workspace), `${PLACE}${short}`)
   return {
     workspace, branch, place, tip: await commitOf(root, `refs/heads/${branch}`),
     registered: workspace.git.worktrees.some(tree => tree.path === place),
@@ -39,6 +53,75 @@ async function landCommit(root, worktrees) {
     if (commit) return commit
   }
   return commitOf(root, 'HEAD')
+}
+
+// The commits where the project's work lands: the land branch here and on the remote. Work that either holds has landed.
+async function landCommits(root, worktrees) {
+  const { land } = branchPlan((await readSettings({ root })).values)
+  const branch = land ?? await defaultBranch(root, worktrees)
+  if (!branch) return []
+  return [...new Set((await Promise.all([`refs/heads/${branch}`, `refs/remotes/origin/${branch}`].map(ref => commitOf(root, ref)))).filter(Boolean))]
+}
+
+const run = promisify(execFile)
+const folderBytes = async folder => Number((await run('du', ['-sk', folder])).stdout.split(/\s/)[0]) * 1024
+
+// Removes the workspaces of a room whose work has landed, each with its branch here and, when the remote's copy is at
+// the same commit, there (HYPER-41, ARCH-33). The server calls it as the project user when there is one.
+// `conversations`: [{ id, busy, at }] of the room. `busy`: a turn or a run works in it, or it waits for an answer.
+// `at`: the time of its last message. `remove: false` only lists. `sizes: false` leaves `bytes` null: measuring is slow.
+// Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, why }] }. `freed`: the bytes of the
+// removed ones. `age`: milliseconds since the workspace was made. `dirty`: its changed and untracked files.
+// `why` it stays: off (SETTINGS prune-branches), unknown (no conversation is known, or Git cannot say), busy, recent,
+// ahead (commits not landed), dirty, failed (Git refused the removal).
+// `deps.git(cwd, args)` rejects when Git fails. `deps.now` and `deps.size(folder)` replace the clock and the measuring.
+export async function sweepWorkspaces({ root, conversations = [], remove = true, sizes = true }, deps = {}) {
+  const run = deps.git ?? git, now = deps.now ?? Date.now, size = deps.size ?? folderBytes
+  const workspace = await inspectWorkspace({ targetRoot: root }, run)
+  const result = { removed: 0, freed: 0, kept: [] }
+  if (!workspace.git) return result
+  const home = worktreeHome(workspace), prune = Boolean(await readSetting({ root }, 'prune-branches'))
+  const lands = await landCommits(root, workspace.git.worktrees)
+  const measure = folder => sizes ? size(folder).catch(() => null) : null
+  // A turn can work in the folder: reading its state must not hold the lock of its index.
+  const status = (cwd, args) => run(cwd, ['--no-optional-locks', ...args])
+  for (const tree of workspace.git.worktrees) {
+    const short = path.basename(tree.path).slice(PLACE.length)
+    // Only what `openWorkspace` made: under the home of GUSTA's worktrees, under its name and on its branch.
+    if (path.dirname(tree.path) !== home || !path.basename(tree.path).startsWith(PLACE) || tree.prunable) continue
+    const talks = conversations.filter(({ id }) => id.slice(0, 8) === short)
+    const own = tree.branch?.startsWith(`${BRANCH}${short}`) ? tree.branch : null
+    const states = own ? await Promise.all(lands.map(land => landedState({ cwd: root, branch: `refs/heads/${own}`, land, git: run }))) : []
+    const state = states.find(({ state }) => state === 'landed') ?? states.find(({ state }) => state === 'ahead') ?? { state: 'unknown', commits: 0 }
+    const clean = await worktreeClean({ cwd: tree.path, git: status })
+    let why = !prune ? 'off' : !talks.length ? 'unknown' : talks.some(({ busy }) => busy) ? 'busy'
+      : !talks.every(({ at }) => now() - new Date(at).getTime() >= WORKSPACE_QUIET_MS) ? 'recent'
+        : state.state !== 'landed' ? state.state : !clean ? 'dirty' : null
+    if (!why && remove) {
+      const tip = await commitOf(root, `refs/heads/${own}`), bytes = await measure(tree.path)
+      try {
+        // Not forced: Git refuses when a file was written there meanwhile.
+        await run(root, ['worktree', 'remove', tree.path])
+        result.removed += 1
+        result.freed += bytes ?? 0
+        await run(root, ['branch', '-D', own])
+        await run(root, ['config', roundKey(short), String(Number(own.slice(`${BRANCH}${short}-`.length) || 1))])
+        // Git deletes the remote's copy only while it is at the commit removed here.
+        const remotes = (await run(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).split('\n')
+          .filter(ref => ref.split('/').slice(3).join('/') === own).map(ref => ref.split('/')[2])
+        for (const remote of remotes) await run(root, ['push', '--quiet', `--force-with-lease=refs/heads/${own}:${tip}`, remote, `:refs/heads/${own}`])
+      } catch {
+        // Whatever of it is left is found again: the folder by the next sweep, the branch by the next message.
+        if (await stat(tree.path).then(() => true, () => false)) why = 'failed'
+      }
+    }
+    if (!why) continue
+    const dirty = clean ? 0 : await status(tree.path, ['status', '--porcelain', '--untracked-files=all']).then(text => text.split('\n').filter(Boolean).length, () => null)
+    const made = await stat(path.join(tree.path, '.git')).then(({ mtimeMs }) => mtimeMs, () => null)
+    result.kept.push({ conversation: talks[0]?.id ?? null, path: tree.path, bytes: await measure(tree.path), age: made === null ? null : Math.max(0, now() - made),
+      commits: state.commits, dirty, why })
+  }
+  return result
 }
 
 // The workspace of the conversation, made when it is missing: { folder, problem }. `problem`: which of the project's
