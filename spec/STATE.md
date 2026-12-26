@@ -47,6 +47,7 @@ gusta-registered: true
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T453 | The model lists carry a version and the model of the tool's own setting | ARCH HYPER | - | todo |
 | T454 | The sheets show three model choices and model versions | ARCH HYPER | T452 T453 | todo |
+| T455 | Fix review findings of T452 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,5 +61,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T455
 - gusta-implement-task T453
 - gusta-implement-task T408
