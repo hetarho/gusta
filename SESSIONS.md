@@ -573,6 +573,7 @@ gusta-kind: sessions
 - 261226 decided T519: T519: resume이 닫힌 상태를 이어받을 때 게시를 어떻게 할까 → 원격에서 닫힌 변형을 이 기기가 아직 들고 있던 경우(이어받았거나 로컬 작업으로 남긴 경우)에만 자동 게시를 건너뛰고, 그 밖의 resume은 전처럼 게시한다 (alt: resume은 항상 게시하지 않음 — T508의 기존 테스트가 게시를 기대). 선택의 출처는 닫을 때의 게시 tip을 record의 closed.tips(추가 필드)에 남겨, 남은 변형이 그 tip에 있는 동안만 closed.state로 유지한다 (alt: 출처를 항상 tip 목록으로 계산 — 이미 기록된 선택이 모두 다시 물어짐)
 - 261226 suggest T519: T519: test/vibe-ab.test.mjs의 agents 배정 테스트(335행, 사용자가 지정한 도구는 한도를 넘어 실행)가 깨끗한 환경에서도 실패한다(sessionRoute가 codex usage-limit으로 거절). T408·T507·T508·T519는 관련 줄을 바꾸지 않았다(최근 변경 T452·T470·T476·T501) → 작은 수리 태스크 추천. 또 test/vibe-ab.test.mjs·test/choices.test.mjs는 호스트 세션의 GUSTA_* 변수와 전역 취향 설정을 읽어 세션 안에서 4~5건이 실패한다 → 테스트 env에서 지우기 추천
 - 261226 suggest T531: test/agent-adapter.test.mjs의 두 테스트(:406 work scout, :652 계정 추가)가 이 호스트에서 T531 변경과 무관하게 실패한다. 호스트의 도구·계정 상태에 기대는 것으로 보이니 마감 검사에서 확인하고 필요하면 주입으로 격리하는 태스크를 만든다.
+- 261226 decided T532: T532 `vibe inbox rewrite` 파일 형식과 같은 id가 두 번 나올 때의 처리 → 한 줄에 `<id> <새 본문>`(id 뒤 나머지가 그대로 본문이라 따옴표·|를 이스케이프하지 않음), 같은 id가 두 번이면 호출 전체를 거절하고 아무것도 쓰지 않음. 대안: JSON 항목 | 마지막 항목이 이김. 이유: 번역 한 줄이 본문 한 줄이라 가장 단순하고, 같은 id 두 번은 작성 실수라 어느 쪽을 고를 근거가 없음
 
 ## unlanded
 | id | tag | branch | commit | at |
