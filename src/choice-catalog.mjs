@@ -15,6 +15,22 @@ const plain = (text, limit = 500) => stripVTControlCharacters(String(text ?? '')
   .replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ' ').trim().slice(0, limit)
 const slugPattern = /^[a-z0-9][a-z0-9-]{0,39}$/
 const parse = text => { try { return JSON.parse(text) } catch { return null } }
+export const decisionRef = id => 'refs/gusta/choices/' + id.replace(':', '/')
+
+// The choice recorded for a comparison, without its catalog: {selected, discarded, at} or null when none is recorded.
+// `at` is when it was recorded, in ms. A shared choice is kept under this clone's cache: the newest record counts.
+// Throws when the record cannot be read.
+export async function recordedChoice(root, kind, slug) {
+  const id = kind + ':' + slug, ref = decisionRef(id)
+  const [line] = (await git(root, ['for-each-ref', '--sort=-committerdate', '--format=%(objectname) %(committerdate:unix)', ref,
+    ref.replace('refs/gusta/', 'refs/gusta/choice-cache/*/')])).split('\n').filter(Boolean)
+  if (!line) return null
+  const [tip, seconds] = line.split(' ')
+  const stored = JSON.parse(await git(root, ['show', tip + ':selection.json']))
+  if (stored?.schemaVersion !== 1 || stored.id !== id || !Array.isArray(stored.selected)) throw new Error('The choice record of ' + id + ' is not readable.')
+  return { selected: stored.selected.filter(option => typeof option === 'string'), discarded: stored.discarded === true, at: Number(seconds) * 1000 }
+}
+
 const refTip = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', ref], [1, 128]))?.trim()
 
 // Name below refs/heads → { ref, commit } of what others published, in this clone's regular tracking refs.

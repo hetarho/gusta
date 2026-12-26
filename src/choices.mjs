@@ -7,11 +7,10 @@ import { vibeYammy } from './vibe-yammy.mjs'
 import { runRemote } from './session-publish.mjs'
 import { readJSON, atomicJSON, controlTransaction } from './loop-control.mjs'
 import { translator } from './ui-language.mjs'
-import { choiceSources, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
+import { choiceSources, decisionRef, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
 const actionTypes = ['list', 'select', 'clear', 'dismiss', 'discard', 'prepare', 'finish']
-const decisionRef = id => 'refs/gusta/choices/' + id.replace(':', '/')
 const reviewFile = (ctx, group) => path.join(ctx.runtime, 'choices', group.revision + '.json')
 const valid = (options, ids, kind) => Array.isArray(ids) && ids.length <= (kind === 'showcase' ? 1 : 64) &&
   ids.length === new Set(ids).size && ids.every(id => options.some(option => option.id === id))

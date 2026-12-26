@@ -45,7 +45,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
+| T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | doing@261226.cleanup |
 | T493 | One reading of whether work has landed | ARCH | - | todo |
 | T495 | Every way a preview closes removes its worktree, and a land-branch preview ends | HYPER ARCH | T408 T493 | todo |
 | T496 | The server removes a conversation's workspace once its work has landed | HYPER ARCH | T493 | todo |

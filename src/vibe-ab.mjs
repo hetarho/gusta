@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, copyFile, cp, open, access, rm, rmdir, chmod } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile, copyFile, cp, open, access, rm, rmdir, chmod } from 'node:fs/promises'
 import { writeSync, constants } from 'node:fs'
 import { spawn, execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -137,7 +137,20 @@ function stopAll(record) {
 }
 
 // With a hyper orchestrator running, each served variant has a preview address.
-const previewName = (slug, name) => `${slug}-${name}`
+export const previewName = (slug, name) => `${slug}-${name}`
+// The comparison and variant behind a preview name, among the comparisons this clone records. A slug can hold a hyphen
+// itself, so the name is matched against each recorded variant. null when no record names it.
+export async function previewVariant(options, name) {
+  const ctx = await context(options)
+  for (const file of await readdir(path.join(ctx.runtime, 'ab')).catch(() => [])) {
+    const slug = file.slice(0, -5)
+    if (!file.endsWith('.json') || !SLUG.test(slug) || !name.startsWith(`${slug}-`)) continue
+    const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
+    const variant = Object.keys(record?.variants ?? {}).find((id) => previewName(slug, id) === name)
+    if (variant) return { slug, variant }
+  }
+  return null
+}
 const closePreviews = (ctx, record, options) => Promise.all(Object.keys(record.variants).map((name) =>
   withdraw({ root: ctx.main, kind: 'variant', name: previewName(record.slug, name) }, { env: options.env })))
 
@@ -1180,6 +1193,23 @@ async function commitPending(variant, message) {
   await assertVariantBranch(variant)
   await git(variant.path, ['commit', '-q', '-m', message])
   return true
+}
+
+// A choice for the comparison is recorded, or it was dropped: its servers stop and the variants outside `chosen` go with
+// their worktrees and branches. The chosen variants, the scaffold and the record stay for `vibe ab keep`. A variant
+// with uncommitted work refuses the removal and nothing is removed. Returns the names removed.
+export async function abClose(options = {}) {
+  const ctx = await context(options), slug = slugOf(options)
+  const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
+  if (!record) return []
+  const chosen = new Set(options.chosen ?? [])
+  const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name))
+  await update(ctx, slug, stopAll)
+  await removeWorktrees(ctx, trees)
+  await pruneBranches(ctx, trees)
+  // A removed worktree has no path.
+  await update(ctx, slug, (live) => { for (const [name] of trees) if (live.variants[name]) live.variants[name].path = null })
+  return trees.map(([name]) => name)
 }
 
 // Keep ends a comparison without touching this checkout: the chosen variant, its pending edits committed,

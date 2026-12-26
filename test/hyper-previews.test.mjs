@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { create, PREVIEW, routes } from '../src/hyper-previews.mjs'
+import { choiceStates, create, PREVIEW, removeUnchosen, routes } from '../src/hyper-previews.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 
@@ -419,4 +419,120 @@ test('no preview takes the name or the port of a hosted product', async t => {
   assert.equal(service.productAddress('live--shop'), 'https://live--shop.preview.example.com')
   await service.rebase('-')
   assert.equal(service.productAddress('live--shop'), null)
+})
+
+// A machine whose comparisons have the choices of `world.choices` (`<kind>:<name>` → state, an Error = unreadable).
+function comparing(t) {
+  const made = machine(t), { world, context } = made
+  Object.assign(world, { choices: new Map(), removals: [], told: [] })
+  Object.assign(context.deps.previews, {
+    choiceStates: async (root, previews) => previews.map(({ kind, name }) => {
+      const state = world.choices.get(`${kind}:${name}`) ?? null
+      if (state instanceof Error) throw state
+      return state
+    }),
+    removeUnchosen: async (root, asked) => { world.removals.push([root, asked]) },
+  })
+  context.services.rooms = { tell: async (project, text) => { world.told.push([project, text]) } }
+  return made
+}
+const preview = (kind, name, port, pid) => ({ project: 'aaa', kind, name, port, stop: { pid } })
+const chose = (slug, ...chosen) => ({ slug, chosen, dropped: false, at: 1000 })
+
+test('the previews of a comparison close together when its choice is recorded, and the room is told once', async t => {
+  const { world, start } = comparing(t)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const { service } = await start()
+  world.pids.add(71).add(72).add(73).add(74)
+  await service.open(preview('variant', 'cart-flow-a', 5001, 71))
+  await service.open(preview('variant', 'cart-flow-b', 5002, 72))
+  await service.open(preview('variant', 'menu-a', 5003, 73))
+  await service.open(preview('sketch', 'home', 5004, 74))
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await delay(50)
+  assert.deepEqual([closed(world), world.removals, world.told], [[], [], []])
+
+  for (const name of ['cart-flow-a', 'cart-flow-b']) world.choices.set(`variant:${name}`, chose('cart-flow', 'a'))
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await settled(() => world.told.length)
+  assert.deepEqual(closed(world), [['aaa', 'cart-flow-a', 'chosen'], ['aaa', 'cart-flow-b', 'chosen']])
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM'], [-72, 'SIGTERM']])
+  assert.deepEqual(world.removals, [['/srv/shop', { kind: 'variant', slug: 'cart-flow', chosen: ['a'] }]])
+  assert.deepEqual(world.told, [['aaa', 'Previews closed: cart-flow-a, cart-flow-b — the choice for cart-flow was recorded.']])
+  assert.deepEqual(await names(service), ['menu-a', 'home'])
+
+  // A dropped comparison keeps no variant. A sketch has none.
+  world.choices.set('sketch:home', { slug: 'home', chosen: [], dropped: true, at: 1000 })
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(world.removals[1], ['/srv/shop', { kind: 'sketch', slug: 'home', chosen: [] }])
+  assert.match(world.told[1][1], /^Previews closed: home — the comparison home was dropped\.$/)
+  assert.deepEqual(await names(service), ['menu-a'])
+})
+
+test('a choice recorded while the server was down closes its previews at the start', async t => {
+  const { world, start } = comparing(t)
+  const first = await start()
+  world.pids.add(71)
+  await first.service.open(preview('sketch', 'home', 5001, 71))
+  await first.service.open(branch('staying', 5002))
+  await first.dispose()
+  world.choices.set('sketch:home', chose('home', 'index.html'))
+  await start()
+  assert.deepEqual(closed(world), [['aaa', 'home', 'chosen']])
+  await settled(() => world.told.length)
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+})
+
+test('an unreadable choice, an empty one and one older than the preview leave it open and remove nothing', async t => {
+  const { world, start } = comparing(t)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  world.time = 5000
+  const { service } = await start()
+  world.pids.add(71).add(72)
+  await service.open(preview('variant', 'cart-a', 5001, 71))
+  await service.open(preview('sketch', 'home', 5002, 72))
+  for (const state of [new Error('unreadable'), { slug: 'cart', chosen: [], dropped: false, at: 9000 }, chose('cart', 'a')]) {
+    world.choices.set('variant:cart-a', state)
+    t.mock.timers.tick(PREVIEW.branchCheckMs)
+    await delay(50)
+    assert.deepEqual(await names(service), ['cart-a', 'home'])
+  }
+  assert.deepEqual([closed(world), world.removals, world.told, world.signals], [[], [], [], []])
+})
+
+test('the recorded choice of a comparison is read from its ref, and only the variants not chosen are removed', async t => {
+  const { root, git, commit } = await repository(t)
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  const variants = {}
+  for (const name of ['a', 'b', 'c']) {
+    const tree = path.join(worktreeHome(workspace), 'ab', `cart-flow-${name}`)
+    git('worktree', 'add', '-q', '-b', `ab/cart-flow/${name}`, tree, 'trunk')
+    variants[name] = { branch: `ab/cart-flow/${name}`, path: tree, runs: [] }
+  }
+  git('branch', 'other')
+  mkdirSync(path.join(runtimeRoot(workspace), 'ab'), { recursive: true })
+  writeFileSync(path.join(runtimeRoot(workspace), 'ab', 'cart-flow.json'), JSON.stringify({ slug: 'cart-flow', variants }))
+  const asked = [{ kind: 'variant', name: 'cart-flow-b' }, { kind: 'variant', name: 'cart-z' }, { kind: 'sketch', name: 'home' }]
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+
+  const record = content => {
+    const blob = execFileSync('git', ['-C', root, 'hash-object', '-w', '--stdin'], { input: JSON.stringify(content), encoding: 'utf8' }).trim()
+    const tree = execFileSync('git', ['-C', root, 'mktree'], { input: `100644 blob ${blob}\tselection.json\n`, encoding: 'utf8' }).trim()
+    git('update-ref', `refs/gusta/choices/${content.id.replace(':', '/')}`, git('commit-tree', tree, '-m', 'Record choice').trim())
+  }
+  record({ schemaVersion: 1, id: 'showcase:cart-flow', source: 'x', selected: ['b'], dismissed: false })
+  record({ schemaVersion: 1, id: 'sketch:home', source: 'x', selected: [], dismissed: true, discarded: true })
+  const [variant, unknown, sketch] = await choiceStates(root, asked)
+  assert.deepEqual([variant.slug, variant.chosen, variant.dropped, unknown], ['cart-flow', ['b'], false, null])
+  assert.deepEqual([sketch.slug, sketch.chosen, sketch.dropped], ['home', [], true])
+  assert.ok(variant.at > Date.now() - 60_000)
+  git('update-ref', 'refs/gusta/choices/sketch/home', git('rev-parse', 'trunk').trim())
+  await assert.rejects(choiceStates(root, asked))
+
+  assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'cart-flow', chosen: ['b'] }), ['a', 'c'])
+  assert.deepEqual(git('for-each-ref', '--format=%(refname)').trim().split('\n'),
+    ['refs/gusta/choices/showcase/cart-flow', 'refs/gusta/choices/sketch/home', 'refs/heads/ab/cart-flow/b', 'refs/heads/other', 'refs/heads/trunk'])
+  assert.deepEqual([existsSync(variants.a.path), existsSync(variants.b.path), existsSync(variants.c.path)], [false, true, false])
+  commit('later')
 })

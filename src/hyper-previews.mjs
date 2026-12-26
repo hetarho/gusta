@@ -5,8 +5,9 @@
 //   {failed: {project, name, reason}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
-// {closed: {id, project, kind, name, reason}} with reason `closed` or `gone`. A branch preview whose
-// branch is gone or landed is `closed`.
+// {closed: {id, project, kind, name, reason}} with reason `closed`, `gone` or `chosen`. A branch preview whose
+// branch is gone or landed is `closed`. A variant or sketch preview whose comparison has a recorded choice, or was
+// dropped, is `chosen`.
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdir, readFile, rm } from 'node:fs/promises'
@@ -66,8 +67,36 @@ export async function removeTree(root, { name, port }) {
   }
 }
 
+// The comparison kind of the choice catalog behind a preview kind.
+const COMPARISON = { variant: 'showcase', sketch: 'sketch' }
+
+// For each {kind, name} of a project's comparison previews: {slug, chosen, dropped, at} of the choice recorded for its
+// comparison, or null when none is recorded or no comparison of the project has that preview.
+export async function choiceStates(root, previews) {
+  const [{ recordedChoice }, { previewVariant }] = await Promise.all([import('./choice-catalog.mjs'), import('./vibe-ab.mjs')])
+  const read = new Map()
+  return Promise.all(previews.map(async ({ kind, name }) => {
+    const slug = kind === 'sketch' ? name : (await previewVariant({ targetRoot: root }, name))?.slug
+    if (!slug) return null
+    const key = `${kind}:${slug}`
+    if (!read.has(key)) read.set(key, recordedChoice(root, COMPARISON[kind], slug))
+    const choice = await read.get(key)
+    return choice && { slug, chosen: choice.selected, dropped: choice.discarded, at: choice.at }
+  }))
+}
+
+// What a comparison leaves once its choice is recorded: the variants not chosen with their worktrees and branches, and
+// a sketch's server record. Returns the variants removed.
+export async function removeUnchosen(root, { kind, slug, chosen }) {
+  if (kind === 'sketch') {
+    await (await import('./vibe-sketch.mjs')).sketchForget({ targetRoot: root, slug })
+    return []
+  }
+  return (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, chosen })
+}
+
 const DEFAULTS = {
-  branchState, removeTree, connects,
+  branchState, removeTree, connects, choiceStates, removeUnchosen,
   environ: pid => readFile(`/proc/${pid}/environ`, 'utf8'),
   kill: (pid, signal) => process.kill(pid, signal),
   run: promisify(exec),
@@ -198,12 +227,61 @@ export async function create({ env, root, settings: initial, journal, services, 
     ending.add(done)
   }
 
-  async function prune(keep = () => false) {
-    const checked = await Promise.all([...entries.values()].filter(entry => !keep(entry)).map(async entry => {
-      const [ok, branch] = await Promise.all([usable(entry) && deps.connects(entry.port), branchOf(entry)])
-      return { entry, ok, branch }
+  // Entry → the choice that closes it, for the comparison previews among `checked`. A project whose choices cannot
+  // be read closes none. A choice older than the preview was made before it was served again, so it stays open.
+  async function choicesOf(checked) {
+    const found = new Map()
+    const projects = new Map()
+    for (const entry of checked.filter(entry => COMPARISON[entry.kind])) projects.set(entry.project, [...projects.get(entry.project) ?? [], entry])
+    await Promise.all([...projects].map(async ([project, own]) => {
+      try {
+        const root = (await services.projects?.find(project))?.root
+        if (!root) return
+        const states = await inProject('choiceStates', root, own.map(({ kind, name }) => ({ kind, name })))
+        own.forEach((entry, at) => {
+          const state = states?.[at]
+          const decided = state && (state.dropped || state.chosen?.length > 0) && state.at >= Math.floor(Date.parse(entry.servedAt ?? entry.openedAt) / 1000) * 1000
+          if (decided) found.set(entry, { root, kind: entry.kind, slug: state.slug, chosen: state.dropped ? [] : state.chosen, dropped: state.dropped })
+        })
+      } catch { /* It stays open. */ }
     }))
+    return found
+  }
+
+  // Every preview of a comparison closes together, and the room is told once. Not awaited by callers, as endBranch.
+  function endComparison(closing, { root, kind, slug, chosen, dropped }) {
+    for (const entry of closing) remove(entry, 'chosen')
+    const [{ project }] = closing
+    const named = closing.map(entry => entry.name).join(', ')
+    const line = `Previews closed: ${named} — ${dropped ? `the comparison ${slug} was dropped` : `the choice for ${slug} was recorded`}.`
+    const done = Promise.all(closing.map(stopProcess))
+      .then(() => inProject('removeUnchosen', root, { kind, slug, chosen }))
+      .catch(error => process.emitWarning(`What the comparison ${slug} left was not removed (${error.code ?? error.message}).`))
+      .then(() => services.rooms?.tell(project, line))
+      .catch(error => process.emitWarning(`The room was not told that the previews of ${slug} closed (${error.code ?? error.message}).`))
+      .finally(() => ending.delete(done))
+    ending.add(done)
+  }
+
+  // `alive: false` leaves out the check that a server still answers.
+  async function prune(keep = () => false, { alive = true } = {}) {
+    const all = [...entries.values()].filter(entry => !keep(entry))
+    const [checked, choices] = await Promise.all([Promise.all(all.map(async entry => {
+      const [ok, branch] = await Promise.all([!alive || (usable(entry) && deps.connects(entry.port)), branchOf(entry)])
+      return { entry, ok, branch }
+    })), choicesOf(all)])
     let changed = false
+    const comparisons = new Map()
+    for (const [entry, choice] of choices) {
+      if (entries.get(entry.id) !== entry) continue
+      const key = `${entry.project} ${choice.kind}:${choice.slug}`
+      if (!comparisons.has(key)) comparisons.set(key, { closing: [], choice })
+      comparisons.get(key).closing.push(entry)
+    }
+    for (const { closing, choice } of comparisons.values()) {
+      endComparison(closing, choice)
+      changed = true
+    }
     for (const { entry, ok, branch } of checked) {
       // An entry opened again during the check is a new object.
       if (entries.get(entry.id) !== entry) continue
@@ -250,6 +328,7 @@ export async function create({ env, root, settings: initial, journal, services, 
         label: known?.label ?? labelFor(slug(preview.name) || preview.kind, slug(project.name) || project.id, new Set(others.map(other => other.label))),
         openedAt: known?.openedAt ?? now(),
         lastSeenAt: now(),
+        servedAt: now(),
         // Seen with commits that are not landed. Without it a new branch would count as landed at once.
         ahead: branch?.landed === false,
       }
@@ -325,10 +404,13 @@ export async function create({ env, root, settings: initial, journal, services, 
 
   const server = createPreviewServer({ previews: service, product: async asked => services.live?.route?.(asked), settings, deps })
   listenPort = await server.listen()
-  const branchCheck = setInterval(() => {
-    prune(entry => entry.kind !== 'branch').catch(error => process.emitWarning(`The branch previews were not checked (${error.code ?? error.name}).`))
-  }, PREVIEW.branchCheckMs)
+  // Branches and choices change without a visit, also while the server is down.
+  const check = options => prune(entry => entry.kind !== 'branch' && !COMPARISON[entry.kind], options)
+    .catch(error => process.emitWarning(`The previews were not checked (${error.code ?? error.name}).`))
+  const branchCheck = setInterval(check, PREVIEW.branchCheckMs)
   branchCheck.unref()
+  // A restarted server keeps the address of a preview whose server answers later, so the first check asks no port.
+  await check({ alive: false })
   return service
 }
 
