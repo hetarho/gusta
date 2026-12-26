@@ -576,6 +576,7 @@ gusta-kind: sessions
 | T488 | waitview | gusta-session-start-waitview-e9798664 | 4083fc7171e3 | 2026-12-26T10:58Z |
 
 ## log
+- 261226 gusta-create-task T489 created (ARCH-16 relay fix, no ssot change)
 - 261226 gusta-create-task ARCH-16 relay credential fix start
 - 261226 T474 review finding (quoted Bearer token left in the sign-in relay): the owner chose one more fix round, run as a request
 - 261226 T488 done
@@ -595,4 +596,3 @@ gusta-kind: sessions
 - 261226 sketch turn-wait-view done: ARCH r42 HYPER r49, T478-T483
 - 261226 T477 done
 - 261226 sketch turn-wait-view start
-- 261226 T473 done
