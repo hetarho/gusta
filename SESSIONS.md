@@ -557,6 +557,7 @@ gusta-kind: sessions
 - 261226 suggest T501: test/agent-catalog.test.mjs와 test/agent-adapter.test.mjs의 계정 테스트 5개가 하이퍼 서버의 프로젝트 사용자로 돌리면 실패한다(signInPlace가 실제 uid를 읽음, T501 변경 전에도 같음). 추천: 테스트가 place를 주입하게 고치는 태스크 하나
 - 261226 suggest T502: T502: 업그레이드 결과의 unremoved(지우지 못한 이전 버전 폴더 이름)를 로비 화면이 아직 보여 주지 않는다. hyper/의 업그레이드 결과 표시에 한 줄을 더하는 태스크를 추천
 - 261226 decided T408: T408: 선택 기록이 프리뷰를 마지막으로 연 시각보다 오래됐으면 닫을까? → 닫지 않는다. 선택 뒤 같은 이름으로 다시 연 비교는 새로 볼 것이 있다고 보고, 옛 기록으로 새 변형을 지우지 않는다 (alt: 기록이 있으면 항상 닫고 지운다). 고르지 않은 변형은 로컬 worktree와 브랜치만 지우고 원격 사본은 vibe ab keep이나 stop --remove가 지운다. 미커밋 변경이 있는 변형이 있으면 그 비교는 아무것도 지우지 않는다
+- 261226 suggest T408: 맡김 단위 세션에서 test/vibe-ab.test.mjs와 test/vibe-sketch.test.mjs를 돌리면 세션의 GUSTA_HYPER 변수 때문에 실행 중인 실제 서버에 테스트 프리뷰가 등록된다(T408에서 한 번 일어났고 남은 프리뷰는 없다. 테스트 변형의 실패 알림 하나가 방에 갔을 수 있다). 두 테스트가 자식 프로세스에 넘기는 환경에서 GUSTA_HYPER 변수를 지우는 작은 태스크를 추천
 
 ## unlanded
 | id | tag | branch | commit | at |
