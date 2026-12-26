@@ -558,13 +558,6 @@ gusta-kind: sessions
 - 261226 decided T492: 로컬 land가 원격 land와 갈라졌거나 원격을 읽지 못할 때 호스트 업데이트를 어떻게 할까 → 병합하지 않고 지금처럼 커밋한다(HYPER-46@50). 대안: 업데이트를 거절한다, 원격을 병합해 들인다. 이유: 같은 버전의 잠금은 이제 바이트가 같아 나중 병합이 충돌하지 않고, 버튼 하나가 다른 작업을 병합해 들이면 안 되며, 오프라인에서도 방이 풀려야 한다.
 - 261226 decided T492: T492: 업데이트가 쓸 잠금·파일이 이미 브랜치에 있는지 어떻게 판단할까 → 설치 후 스테이징한 GUSTA 파일이 HEAD와 같으면 커밋하지 않는다(원격으로 옮긴 경우만이 아니라 항상). 대안: dry-run 계획이 모두 unchanged이고 잠금이 같을 때만. 이유: dry-run은 쓸 잠금을 알려 주지 않고 installer는 touches 밖이다. 또 원격보다 뒤처지기만 한 land 브랜치는 이제 먼저 앞으로 옮겨지므로 push가 켜져 있으면 커밋이 apart가 아니라 published가 된다(기존 테스트 한 경우의 기대값을 바꿨다).
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T491 | lockfix | gusta-session-start-lockfix-0fa0a286 | 72b660c66462 | 2026-12-26T15:14Z |
-| T492 | lockfix | gusta-session-start-lockfix-0fa0a286 | cf1be744d29c | 2026-12-26T15:19Z |
-| T504 | lockfix | gusta-session-start-lockfix-0fa0a286 | 91435763a80f | 2026-12-26T15:23Z |
-
 ## log
 - 261226 T504 done
 - 261226 T492 done
