@@ -144,7 +144,11 @@ function echoTail(text, typed) {
 
 // A tool can print the credential it just received. Its value never enters the relay (ARCH-16): the owner needs
 // the link and the prompts only. A link keeps its query, which is how the tool's own sign-in page is reached.
-const LABELLED = /(^|[\s"'(\[])((?:[a-z]+[ _-])?(?:token|key|secret|password|passphrase|credential)s?)(\s*[:=]\s*|\s+is\s+)(?!https?:\/\/)(?:(?:bearer|basic|digest|token)\s+)?\S+/gi
+// The value of a label is a quoted text up to its closing quote (the rest of the line when it is not closed) or
+// one word, with or without an auth scheme word before it. A label can stand in quotes of its own.
+const QUOTED = n => `(["'])(?:(?!\\${n}).)*\\${n}?`
+const LABELLED = new RegExp('(^|[\\s"\'(\\[])((?:[a-z]+[ _-])?(?:token|key|secret|password|passphrase|credential|authorization)s?["\']?)(\\s*[:=]\\s*|\\s+is\\s+)'
+  + `(?!["']?https?:\\/\\/)(?:${QUOTED(4)}|(?:(?:bearer|basic|digest|token)\\s+)?(?:${QUOTED(5)}|\\S+))`, 'gi')
 const SHAPED = [
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g, /\bgh[pousr]_[A-Za-z0-9]{20,}/g, /\bgithub_pat_[A-Za-z0-9_]{20,}/g, /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   /\bya29\.[A-Za-z0-9._-]{20,}/g, /\bAIza[A-Za-z0-9_-]{30,}/g, /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?/g,

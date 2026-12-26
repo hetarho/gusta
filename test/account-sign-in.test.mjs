@@ -277,6 +277,42 @@ test('a credential that arrives apart from its label never enters the relayed li
   await relay.done
 })
 
+test('a quoted credential never enters the relayed lines', async () => {
+  const leak = /private|value|Bearer|Basic|several|words/
+  const texts = ['Token: "Bearer private-token-value"', "Token: 'Bearer private-token-value'", 'Token: "private-token-value"', "token='Basic private several words'",
+    'Token: "private several words" kept', 'Token: "Bearer private-token-value', '"token": "Bearer private-token-value",', "'token': 'private-token-value'",
+    'Authorization: Bearer private-token-value', 'Authorization: Bearer "private several words"']
+  for (const text of texts) assert.doesNotMatch(withoutCredentials(text), leak, text)
+  assert.equal(withoutCredentials('Token: "Bearer private-token-value"'), 'Token: ')
+  assert.equal(withoutCredentials('Token: "private several words" kept'), 'Token:  kept')
+  assert.equal(withoutCredentials('"token": "Bearer private-token-value",'), '"token": ,')
+  assert.equal(withoutCredentials('Authorization: Bearer private-token-value'), 'Authorization: ')
+  // What the relay shows today stays.
+  assert.equal(withoutCredentials('Token: "https://example.test/auth?token=link-part&code=1"'), 'Token: "https://example.test/auth?token=link-part&code=1"')
+  assert.equal(withoutCredentials('Open https://example.test/auth?token=link-part&code=1'), 'Open https://example.test/auth?token=link-part&code=1')
+  assert.equal(withoutCredentials('Enter the key: '), 'Enter the key: ')
+})
+
+test('a quoted credential that arrives in pieces never enters the relayed lines', async () => {
+  const leak = /private|value|Bearer/
+  const { child, clock, relay } = fakeRelay()
+  const seen = []
+  const splits = [['Token: "Bearer private-token-value"\n'], ['Token:', ' "Bearer private-token-value"\n'], ['Token: ', '"Bearer private-token-value"\n'],
+    ['Token: "', 'Bearer private-token-value"\n'], ['Token: "Bearer ', 'private-token-value"\n'], ['Token: "Bearer private-', 'token-value"\n'],
+    ['"token": "Bearer private-', 'token-value",\n'], ['Authorization:', ' Bearer ', 'private-token-value\n']]
+  for (const pieces of splits) {
+    for (const piece of [...pieces, 'next line\n']) {
+      child.stdout.write(piece)
+      await settle(); clock.advance(200)
+      seen.push(...relay.read().lines)
+    }
+  }
+  assert.doesNotMatch(JSON.stringify(seen), leak)
+  assert.ok(seen.includes('Token:') && seen.includes('Authorization:') && seen.includes('next line'))
+  child.emit('close', 0)
+  await relay.done
+})
+
 test('a relay keeps the last lines and their positions', async () => {
   const { child, relay } = fakeRelay()
   child.stdout.write(Array.from({ length: SIGN_IN.maxLines + 5 }, (_, i) => `line ${i}\n`).join(''))
