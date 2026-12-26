@@ -2,10 +2,11 @@
 gusta-kind: report
 ---
 # REPORT 261226-acctrch
-> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:2026-12-26T09:56:40.439Z | push:-
 
 ## done
 - task T473: completed · claude[default]/opus@medium (dec77995dc50)
+- session T477: cancelled (signal) · claude[default]/opus@high (e895e04da215)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -421,6 +422,11 @@ gusta-kind: report
 
 ## checks
 - review T473 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T477
+- time: 37m — implementation 6m/1 (model 6m, task checks 0m), failed 21m/1 (model 21m, task checks 0m), gate 0m, CI 0m, host 10m; slowest T473 6m; input 1.8M tokens, cache read 91%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: signal
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- priority task: T477
+- session branch on origin: gusta-session-start-acctrch-ba19be95 at 2872834f15bf34f3a21fad739e498e51238e1dea
