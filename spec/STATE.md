@@ -24,14 +24,14 @@ gusta-registered: true
 | hyper-look-menu-and-kit-gate | ready@261224 |
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
-| agent-tool-updates | open@261226 |
+| agent-tool-updates | ready@261226 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 44 | 44 | - | 0 |
-| HYPER | 51 | 51 | - | 0 |
+| HYPER | 52 | 51 | HYPER-4✎ HYPER-17✎ HYPER-51+ | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -59,5 +59,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-create-task HYPER (agent tool updates: HYPER-51)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
