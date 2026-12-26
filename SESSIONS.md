@@ -555,6 +555,7 @@ gusta-kind: sessions
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 - 261226 decided T491: 기존 잠금 파일의 설치 시각을 어떻게 없앨까 → 별도 이관 단계 없이 다음 설치가 지운다(ARCH-2@43). 대안: 이관 단계를 추가해 모든 프로젝트 잠금을 한 번에 고친다. 이유: 그 값을 읽는 코드가 없어 남아 있어도 동작이 같고, 설치가 잠금을 비교해 다시 쓰므로 단계가 따로 필요 없다.
 - 261226 decided T491: 버전이 서로 달라 실제로 다른 잠금에 병합 규칙을 둘까 → 두지 않는다(ARCH-2@43). 대안: 병합 드라이버나 GUSTA 병합이 높은 버전 쪽을 고르게 한다. 이유: 그때는 설치된 스킬 파일도 함께 달라 잠금만 고르면 파일과 어긋나고, 병합 드라이버는 clone마다 Git 설정이 필요하다. 호스트 업데이트가 원격 land를 먼저 받으므로 이 경우는 드물다.
+- 261226 decided T492: 로컬 land가 원격 land와 갈라졌거나 원격을 읽지 못할 때 호스트 업데이트를 어떻게 할까 → 병합하지 않고 지금처럼 커밋한다(HYPER-46@50). 대안: 업데이트를 거절한다, 원격을 병합해 들인다. 이유: 같은 버전의 잠금은 이제 바이트가 같아 나중 병합이 충돌하지 않고, 버튼 하나가 다른 작업을 병합해 들이면 안 되며, 오프라인에서도 방이 풀려야 한다.
 
 ## log
 - 261226 gusta-create-task ARCH HYPER start
