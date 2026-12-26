@@ -521,17 +521,6 @@ gusta-kind: sessions
 - 261226 decided T456: T456: 방 객체 전체를 비교하는 기존 테스트 3개(hyper-conversations-start·hyper-e2e·hyper-notices)가 새 lastChat 필드로 실패하는데 touches에 없었다 → 세 파일의 기댓값에만 lastChat을 더하고 touches에 적었다 (alt: 후속 태스크로 분리). 이유: 완료기준이 정한 필드라 그대로 두면 batch 검사가 깨진다
 - 261226 suggest ARCH-15: ARCH-15: 고른 모델이 도구 목록에서 사라지면 시트는 도구 기본 설정으로 보이는데 라우팅은 난이도로 돈다(T452·T454). 추천: 라우팅도 도구 기본 설정으로 돌리고 경고한다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T452 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 2ebf6e61ece3 | 2026-12-26T03:49Z |
-| T455 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 3e0d71a7fe1b | 2026-12-26T04:03Z |
-| T453 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | ab26d1df0b6a | 2026-12-26T04:25Z |
-| T456 | lobbysrt | gusta-session-start-lobbysrt-6ce641eb | dad88c1c72f1 | 2026-12-26T04:56Z |
-| T454 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | a72b3ccf81d2 | 2026-12-26T04:59Z |
-| T457 | lobbysrt | gusta-session-start-lobbysrt-6ce641eb | 3b8733ce6592 | 2026-12-26T05:00Z |
-| T458 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 785de3baa21f | 2026-12-26T05:06Z |
-
 ## log
 - 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
 - 261226 sketch model-control-at-input: HYPER r45 (HYPER-23 HYPER-38 HYPER-39 HYPER-50), T459 T460
