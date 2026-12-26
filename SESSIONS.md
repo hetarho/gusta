@@ -540,15 +540,6 @@ gusta-kind: sessions
 - 261226 decided T472 HYPER-46: T472: T468 코드가 표시 없이 가져온 커밋을 위한 이행 처리를 둘까? → 두지 않는다 (alt: 제목과 내용이 land 커밋과 같으면 가져온 커밋으로 인정). 이유: T468은 배포된 적이 없고 이 세션 브랜치에만 있어 T471·T472와 함께 나간다. 표시 없는 커밋을 내용으로 추정하면 작업 공간의 변경을 덮어쓸 수 있다
 - 261226 decided T469: T469: 클라이언트 판독기가 land·landDetail을 버려 touches에 hyper/src/api/kit.ts를 더했다 (alt: limits에만 남기기). 이유: 이 파일 없이는 카드가 값을 받지 못한다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T470 | scouteff | gusta-session-start-scouteff-bf581ef0 | 99d2df6606f8 | 2026-12-26T06:18Z |
-| T468 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | c1a3fe0e5b76 | 2026-12-26T06:25Z |
-| T471 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | 3f7f4f17f43c | 2026-12-26T06:29Z |
-| T472 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | 83b83017078b | 2026-12-26T06:33Z |
-| T469 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | a245d94bfa40 | 2026-12-26T06:35Z |
-
 ## log
 - 261226 T469 done
 - 261226 T472 done
