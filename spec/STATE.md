@@ -45,8 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T464 | A room turns unread from its results | HYPER | T463 | todo |
-| T467 | A project's GUSTA update reaches the land branch | HYPER ARCH | - | todo |
 | T468 | A workspace with work of its own takes GUSTA from the land branch | HYPER ARCH | - | todo |
 | T469 | The kit card says whether the land branch got the update | HYPER | T467 | todo |
 
@@ -63,7 +61,5 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T408
-- gusta-implement-task T464
-- gusta-implement-task T467
 - gusta-implement-task T468
 - gusta-implement-task T469
