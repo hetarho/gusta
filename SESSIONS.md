@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cleanup | srv2304254 | autopilot | 2026-12-26T18:49Z | 2026-12-26T18:51Z | T518 | gusta-session-start-cleanup-220737c0 | b79b7ec6b4cf | bf8badc238261d3e44411c57 |
+| cleanup | srv2304254 | autopilot | 2026-12-26T18:49Z | 2026-12-26T19:03Z | - | gusta-session-start-cleanup-220737c0 | 3a1a1c405b24 | bf8badc238261d3e44411c57 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -593,8 +593,10 @@ gusta-kind: sessions
 | T516 | cleanup | gusta-session-start-cleanup-220737c0 | e66f9057250a | 2026-12-26T17:46Z |
 | T517 | cleanup | gusta-session-start-cleanup-220737c0 | 8a1ec838 | 2026-12-26T17:47Z |
 | T499 | cleanup | gusta-session-start-cleanup-220737c0 | a8526efb551d | 2026-12-26T17:53Z |
+| T518 | cleanup | gusta-session-start-cleanup-220737c0 | 3a1a1c405b24 | 2026-12-26T19:03Z |
 
 ## log
+- 261226 T518 done
 - 261226 gusta-create-task T518 T519: request 261226, one more repair of T497 and T408
 - 261226 owner 261226: repair once more through the loop request
 - 261226 owner 261226: repair once more through the loop request
@@ -614,4 +616,3 @@ gusta-kind: sessions
 - 261226 T495 done
 - 261226 T509 done
 - 261226 T493 done
-- 261226 T508 done
