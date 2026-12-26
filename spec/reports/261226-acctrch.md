@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - task T473: completed · claude[default]/opus@medium (dec77995dc50)
 - session T477: cancelled (signal) · claude[default]/opus@high (e895e04da215)
+- task T474: completed · claude/opus@medium → claude[default] (cfe818dc8094)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -375,6 +376,7 @@ gusta-kind: report
 - 261226 decided T472 HYPER-46: T472: T468 코드가 표시 없이 가져온 커밋을 위한 이행 처리를 둘까? → 두지 않는다 (alt: 제목과 내용이 land 커밋과 같으면 가져온 커밋으로 인정). 이유: T468은 배포된 적이 없고 이 세션 브랜치에만 있어 T471·T472와 함께 나간다. 표시 없는 커밋을 내용으로 추정하면 작업 공간의 변경을 덮어쓸 수 있다
 - 261226 decided T469: T469: 클라이언트 판독기가 land·landDetail을 버려 touches에 hyper/src/api/kit.ts를 더했다 (alt: limits에만 남기기). 이유: 이 파일 없이는 카드가 값을 받지 못한다
 - 261226 decided T473: 방에서 계정을 고르는 코드(src/embedded-chat.mjs)가 T473 touches 밖인데 고칠까? → touches에 넣고 고쳤다 (alt: limits에만 남기기). 이유: 그대로 두면 방이 로비의 로그인으로 계정을 골라 목표가 깨진다. 자동 선택은 정책 순서에서 방에 로그인된 첫 도구다
+- 261226 decided T474: T474 방용 로그인 구현 판단: (1) 프로젝트 사용자 폴더 삭제가 실패하면 계정은 이미 등록에서 빠진 채 500과 안내문으로 답한다 (alt: 폴더를 먼저 지우고 실패하면 계정을 남긴다 - 기본 계정·미등록 검증 전에 지우게 됨). (2) 방 쪽 식별자는 launcher.status의 출력을 accountIdentity의 기존 판독기에 넘겨 읽는다 (alt: 판독 정규식을 뷰에 복제). (3) 알림(hyper-notices)은 touches 밖이라 side별로 나누지 않았다: 한쪽 로그인이 다른 쪽 알림도 지운다 - 후속 태스크 후보
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -424,6 +426,7 @@ gusta-kind: report
 - review T473 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T477
 - time: 37m — implementation 6m/1 (model 6m, task checks 0m), failed 21m/1 (model 21m, task checks 0m), gate 0m, CI 0m, host 10m; slowest T473 6m; input 1.8M tokens, cache read 91%
 - task checks: 2 runs, 0m
+- review T474 (unit 1): changes_requested by codex, 2 findings → T484
 
 ## next
 - loop stopped: host-lost
