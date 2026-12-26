@@ -136,6 +136,29 @@ it('shows why the update failed and keeps the button', async () => {
   expect(card()!.querySelector('[role="alert"]')!.textContent).toBe('A turn or a run works in this room.');
 });
 
+const REFUSED = 'The land branch was not reached.';
+const HELD = 'The land branch has the update.';
+it.each([
+  ['en', 'committed', undefined, HELD],
+  ['ko', 'committed', undefined, '반영 브랜치에도 업데이트가 들어갔습니다.'],
+  ['en', 'refused', 'Commit <b>README.md</b> first.', REFUSED],
+  ['ko', 'refused', 'Commit <b>README.md</b> first.', '반영 브랜치에는 전달하지 못했습니다.'],
+  ['en', 'same', undefined, undefined],
+  ['en', null, undefined, undefined],
+] as const)('says in %s what the land branch got: %s', async (language, land, landDetail, line) => {
+  await open({ language });
+  answers[ROOMS] = [roomWith(current)];
+  await report(change('running'));
+  await report(change('done', { publish: 'off', land, landDetail }));
+  await rooms(current);
+  const text = card()!.textContent!;
+  if (line) expect(text).toContain(line);
+  else expect(text).not.toMatch(/land branch/i);
+  if (landDetail) expect(text).toContain(landDetail);
+  expect(card()!.querySelector('b')).toBeNull();
+  expect(draft()).not.toBeNull();
+});
+
 it('follows an install that another device started, and takes no old one for news', async () => {
   answers[ROOMS] = [roomWith(current)];
   await open();

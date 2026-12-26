@@ -466,6 +466,27 @@ test('the last chat of a place is its newest message, of closed conversations to
   assert.equal(await service.lastChat(ROOM), null, 'a cleared one alone')
 })
 
+test('the last result of a place is its newest ended turn or run, of closed conversations too, and stays after a restart', async t => {
+  const { start: serve, root } = await server(t)
+  const { id: closed } = await stored(root, 'closed')
+  const { service, frame } = serve()
+  const { id: open } = await service.create('lobby')
+  assert.deepEqual([service.lastResult('lobby'), service.lastResult(ROOM)], [null, null])
+  frame('lobby', start('one'), open)
+  assert.equal(service.lastResult('lobby'), null, 'a turn that works')
+  const first = frame('lobby', answer(), open)
+  assert.equal(service.lastResult('lobby'), first)
+  frame('lobby', start('two'), closed)
+  const second = frame('lobby', answer(), closed)
+  assert.equal(service.lastResult('lobby'), second, 'a closed one')
+  const ended = frame('lobby', { type: 'run', state: 'ended' }, open)
+  assert.deepEqual([service.lastResult('lobby'), service.lastResult(ROOM)], [ended, null])
+  const restarted = serve().service
+  assert.equal(restarted.lastResult('lobby'), ended)
+  // Both write what they announce, so they end before the folder is removed.
+  await Promise.all([service.dispose(), restarted.dispose()])
+})
+
 test('the last chat is there after a restart from the saved conversations alone', async t => {
   const { start: serve, root, project } = await server(t)
   await stored(root, 'one')

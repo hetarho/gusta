@@ -22,13 +22,13 @@ type Tab = typeof tabs[number];
 
 type PanelProps = {
   notices: Notice[]; unread: Notice[]; lang: Language;
-  read: (notice: Notice) => void; open: (view: View) => void; close: () => void;
+  read: (notice: Notice) => void; readAll: () => void; open: (view: View) => void; close: () => void;
   /** The control that opened the panel. */
   opener: RefObject<HTMLElement | null>;
   now?: () => Date;
 };
 
-function Surface({ notices, unread, lang, read, open, close, opener, now = () => new Date() }: PanelProps) {
+function Surface({ notices, unread, lang, read, readAll, open, close, opener, now = () => new Date() }: PanelProps) {
   const present = useIsPresent();
   const dialog = useRef<HTMLDivElement>(null);
   const tabRow = useRef<HTMLDivElement>(null);
@@ -50,6 +50,13 @@ function Surface({ notices, unread, lang, read, open, close, opener, now = () =>
     if (document.activeElement?.closest('.notice-card')) dialog.current!.focus({ preventScroll: true });
     setHeld(following[0] ? noticeKey(following[0]) : null);
     read(top);
+  };
+  const moveAll = () => {
+    // The button leaves with the last unread one.
+    dialog.current!.focus({ preventScroll: true });
+    // Also the one that is held although it was read, so the stack is empty.
+    setHeld(null);
+    readAll();
   };
   const follow: FollowLink = (notice, view) => {
     read(notice);
@@ -143,6 +150,12 @@ function Surface({ notices, unread, lang, read, open, close, opener, now = () =>
             </svg>
           </button>
         </div>
+        {unread.length > 0 && (
+          // A line of its own: at a large text size it takes no room from the tabs or the close button.
+          <div className="chat-actions mb-2 shrink-0 justify-end">
+            <button type="button" onClick={moveAll}>{t(lang, 'noticesReadAll')}</button>
+          </div>
+        )}
         <div ref={tabRow} className="notice-tabs" role="tablist" aria-label={t(lang, 'notices')} onKeyDown={onTabKey}>
           {tabs.map((name) => (
             <button key={name} type="button" role="tab" id={`${id}-${name}`} aria-selected={tab === name}

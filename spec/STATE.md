@@ -45,14 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T461 | The lobby gets a notice only for what the owner has to know | HYPER | - | todo |
-| T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
-| T463 | The room list carries the last result of each room | HYPER | - | todo |
-| T464 | A room turns unread from its results | HYPER | T463 | todo |
-| T467 | A project's GUSTA update reaches the land branch | HYPER ARCH | - | todo |
-| T468 | A workspace with work of its own takes GUSTA from the land branch | HYPER ARCH | - | todo |
-| T469 | The kit card says whether the land branch got the update | HYPER | T467 | todo |
-| T470 | A scout takes a pinned effort | ARCH | - | todo |
 | T473 | A room runs a tool from the project user's own sign-in | ARCH HYPER | - | todo |
 | T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
@@ -71,13 +63,5 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T408
-- gusta-implement-task T461
-- gusta-implement-task T462
-- gusta-implement-task T463
-- gusta-implement-task T464
-- gusta-implement-task T467
-- gusta-implement-task T468
-- gusta-implement-task T469
-- gusta-implement-task T470
 - gusta-implement-task T473
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)

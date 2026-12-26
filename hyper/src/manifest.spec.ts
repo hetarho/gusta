@@ -65,7 +65,7 @@ it.each([
 });
 
 it('shows no photograph at the top of the lobby', () => {
-  const lobby = createElement(Lobby, { lang: 'en', notices: [], unread: [], read: none, open: none });
+  const lobby = createElement(Lobby, { lang: 'en', notices: [], unread: [], read: none, readAll: none, open: none });
   expect(renderToStaticMarkup(lobby)).toBe('');
 });
 

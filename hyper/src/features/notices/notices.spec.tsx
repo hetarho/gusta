@@ -214,6 +214,80 @@ it('marks only the notice shown in unread as read when the panel closes', async 
   expect(unread()).toEqual([1]);
 });
 
+const readAll = () => inPanel('Mark all read');
+
+it('marks every notice read with one press on the unread tab, and keeps them in the list', async () => {
+  await lobby([notice(1), notice(2), notice(3), notice(4)]);
+  await press(line());
+  const sent = app!.post.mock.calls.length;
+  const confirm = vi.fn();
+  vi.stubGlobal('confirm', confirm);
+  readAll()!.focus();
+  await press(readAll());
+  expect(unread()).toEqual([]);
+  expect(card()).toBeNull();
+  expect(panel()!.textContent).toContain('Everything is read.');
+  expect(chosen()).toBe('Unread');
+  expect(readAll()).toBeUndefined();
+  expect(line()!.textContent).toBe('Past notices');
+  expect(line()!.querySelector('.notice-badge')).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
+  // Nothing goes to the server, so no model is called either.
+  expect(app!.post.mock.calls.length).toBe(sent);
+  await press(inPanel('All'));
+  expect(panel()!.querySelectorAll('.notice-row')).toHaveLength(4);
+  expect(panel()!.querySelector('.unread-dot')).toBeNull();
+  // The pressed button is gone, and the keyboard still reaches the panel.
+  await key(document.activeElement!, 'Escape');
+  expect(panel()).toBeNull();
+});
+
+it('marks every notice read from the all tab, stays on it, and leaves a later notice unread', async () => {
+  await lobby([notice(1), notice(2)]);
+  await press(line());
+  await press(inPanel('All'));
+  await press(readAll());
+  expect(chosen()).toBe('All');
+  expect(panel()!.querySelectorAll('.notice-row')).toHaveLength(2);
+  expect(panel()!.querySelector('.unread-dot')).toBeNull();
+  expect(readAll()).toBeUndefined();
+  await press(tabs()[0]);
+  expect(card()).toBeNull();
+  // The harness numbers events from 1, and the stored notices have the first two ids.
+  for (let id = 1; id <= 2; id++) await app!.emit({ stream: 'lobby', kind: 'rooms', data: null });
+  await app!.emit({ stream: 'lobby', kind: 'notice', data: { project, kind: 'done', summary: 'Newer', at: '2026-01-06T00:00:00.000Z' } });
+  expect(summary()).toBe('Newer');
+  expect(tabs()[0].textContent).toBe('Unread 1');
+  expect(readAll()).not.toBeUndefined();
+});
+
+it.each([
+  ['a paired device', false],
+  ['an external session', true],
+])('keeps the marks of the one press as those of a single notice on %s', async (_name, external) => {
+  const setItem = vi.fn();
+  const storage = { getItem: (name: string) => (name === NOTICE_READ_KEY ? JSON.stringify({ before: 0, read: [] }) : null), setItem };
+  app = await mount({ storage, answers: { '/api/notices': [], ...(external
+    ? { '/api/session': { plane: 'external', state: 'active', language: 'en', lobby: true, minutes: 30, projects: [] } } : {}) } });
+  await app.open({ stream: 'lobby' });
+  for (const summary of ['One', 'Two']) await app.emit({ stream: 'lobby', kind: 'notice', data: { project, kind: 'done', summary } });
+  await press(line());
+  await press(readAll());
+  expect(unread()).toEqual([]);
+  const saved = setItem.mock.calls.filter(([name]) => name === NOTICE_READ_KEY).map(([, value]) => value);
+  expect(saved).toEqual(external ? [] : ['{"before":2,"read":[]}']);
+});
+
+it('has no button to mark all read while nothing is unread, and names it in Korean', async () => {
+  await lobby([notice(1)], 1);
+  await press(line());
+  expect(readAll()).toBeUndefined();
+  await app!.unmount();
+  await lobby([notice(1)], 0, { language: 'ko' });
+  await press(line());
+  expect(inPanel('모두 읽음')).not.toBeUndefined();
+});
+
 it('keeps the shown notice when another one arrives and puts that one next', async () => {
   await lobby([notice(1), notice(2)]);
   await press(line());
@@ -277,7 +351,7 @@ it('lists every notice by day and opens one in place', async () => {
   const root = createRoot(host);
   cleanup = async () => { await act(async () => root.unmount()); host.remove(); };
   const render = (lang: 'en' | 'ko') => act(async () => root.render(
-    <NoticePanel shown notices={notices} unread={[notices[0]]} lang={lang} read={read} open={() => {}} close={() => {}}
+    <NoticePanel shown notices={notices} unread={[notices[0]]} lang={lang} read={read} readAll={() => {}} open={() => {}} close={() => {}}
       opener={createRef()} now={() => new Date(2026, 2, 1, 15)} />));
   await render('en');
   await press(inPanel('All'));

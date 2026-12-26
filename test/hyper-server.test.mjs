@@ -201,6 +201,22 @@ test('a stream opened from the place the tabs were read at sends no earlier even
   assert.deepEqual((await events(again, live - between)).map(event => event.id), journal.since(between).map(event => event.id))
 })
 
+test('a stream sends no earlier notice of an ordinary answer after a reconnect', { timeout: 10000 }, async t => {
+  const { server, open, pair } = await start(t)
+  const { journal } = server.context
+  const headers = await pair()
+  const notice = data => journal.append('lobby', 'notice', { summary: 'x', links: { room: '/rooms/a' }, ...data })
+  const last = notice({ kind: 'question', alert: 'question' })
+  // An earlier version recorded these while the device was away.
+  const hidden = notice({ kind: 'done' })
+  const kept = [notice({ kind: 'done', alert: 'ended' }), notice({ kind: 'done', links: { report: 'spec/reports/r.md' } }), notice({ kind: 'stopped' })]
+  const stream = await open('GET', '/api/events', { headers: { ...headers, 'last-event-id': String(last) } })
+  const live = notice({ kind: 'question', alert: 'question' })
+  const sent = await events(stream, kept.length + 1)
+  assert.deepEqual(sent.map(({ id }) => id), [...kept, live])
+  assert.ok(journal.since(last).some(({ id }) => id === hidden), 'nothing is deleted')
+})
+
 test('a client that stops reading loses no event', { timeout: 10000 }, async t => {
   const { server, open, pair } = await start(t)
   const headers = await pair()

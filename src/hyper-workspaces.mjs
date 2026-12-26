@@ -2,6 +2,7 @@
 // its own. Git keeps the record: whoever knows the conversation finds its branch and folder again. Nothing deletes one.
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
+import { takeFiles } from './hyper-kit.mjs'
 import { branchPlan, carrySettings, defaultBranch, readSettings } from './settings.mjs'
 import { canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
@@ -58,15 +59,26 @@ export async function openWorkspace(root, conversation) {
   return { folder: place, problem: prepared.steps.find(step => !step.ok)?.error ?? null }
 }
 
+// The conversation can have switched the folder to another branch.
+const onOwnBranch = async found => Boolean(found?.registered && found.folder && found.tip) &&
+  (await git(found.folder, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1]))?.trim() === found.branch
+
 // Moves a workspace whose own work has all landed on to the land branch, so that it gets what was committed there since.
 // Answers whether it moved. Nothing else changes it: Git refuses when the branch has work of its own, or when a changed
 // file is in the way.
 export async function followLand(root, conversation) {
   const found = await look(root, conversation)
-  if (!found?.registered || !found.folder || !found.tip) return false
-  // The conversation can have switched the folder to another branch.
-  if ((await git(found.folder, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1]))?.trim() !== found.branch) return false
+  if (!await onOwnBranch(found)) return false
   const commit = await landCommit(root, found.workspace.git.worktrees)
   if (!commit || commit === found.tip) return false
   return await git(found.folder, ['merge', '--quiet', '--ff-only', commit], [1, 128]) !== null
+}
+
+// For a workspace that did not move: GUSTA's own files of the land branch, in a commit on its branch (HYPER-46). It
+// answers as `takeFiles` in src/hyper-kit.mjs says.
+export async function takeKit(root, conversation) {
+  const found = await look(root, conversation)
+  if (!await onOwnBranch(found)) return false
+  const commit = await landCommit(root, found.workspace.git.worktrees)
+  return commit ? takeFiles(found.folder, commit) : false
 }

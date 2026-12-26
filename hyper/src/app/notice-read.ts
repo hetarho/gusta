@@ -28,3 +28,8 @@ export function markNoticeRead(marks: NoticeMarks, notice: Notice, notices: Noti
   }
   return { before, read: [...read].filter((id) => id > before).sort((a, b) => a - b) };
 }
+
+/** Every notice of the list is read, also one that was never on top. One that arrives later is not. */
+export function markAllNoticesRead(marks: NoticeMarks, notices: Notice[]): NoticeMarks {
+  return { before: notices.reduce((highest, { id }) => Math.max(highest, id ?? 0), marks.before), read: [] };
+}

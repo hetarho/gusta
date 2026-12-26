@@ -290,6 +290,10 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return times.sort().at(-1) ?? null
     },
 
+    lastResult(place) {
+      return Math.max(0, ...[...known.get(place)?.values() ?? []].map(({ result }) => result ?? 0)) || null
+    },
+
     async read(place, id, { before } = {}) {
       const { saved, entry } = await find(place, id)
       let page, ended

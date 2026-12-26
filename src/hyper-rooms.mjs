@@ -11,14 +11,14 @@ import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
-import { heldReason, isHeld, readKit, unfitOutside, unfitReason } from './hyper-kit.mjs'
+import { heldReason, isHeld, oneLine, readKit, unfitOutside, unfitReason } from './hyper-kit.mjs'
 import { closedToProjects, projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { ownSetting } from './own-model.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { keptMessages } from './hyper-waiting.mjs'
-import { findWorkspace, followLand, openWorkspace } from './hyper-workspaces.mjs'
+import { findWorkspace, followLand, openWorkspace, takeKit } from './hyper-workspaces.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
@@ -106,7 +106,7 @@ export function create(context) {
   const { conversations } = context.services
   const openChat = deps.editorChat ?? editorChat
   const fs = deps.fs ?? nodeFs
-  const workspaces = { findWorkspace, followLand, openWorkspace, ...deps.workspaces }
+  const workspaces = { findWorkspace, followLand, openWorkspace, takeKit, ...deps.workspaces }
   // On a server with the two users a project's sessions, Git and private files are the project user's (ARCH-18).
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const rooms = new Map()
@@ -798,6 +798,19 @@ export function create(context) {
 
   const hasSkill = async ({ folder, provider }) => Boolean((await coordinatorSkill(folder, provider)).skill)
 
+  // Conversation → what brings its workspace GUSTA right now, so that two checks at once make one commit.
+  const bringing = new Map()
+
+  // Moves the workspace on to the land branch, or else takes GUSTA's files from it. Answers as `takeKit` does.
+  function fromLand(root, talk, users) {
+    const call = name => users ? users.invoke('./hyper-workspaces.mjs', name, root, talk.id) : workspaces[name](root, talk.id)
+    if (!bringing.has(talk.id)) bringing.set(talk.id, (async () => {
+      if (await call('followLand').catch(() => false)) return false
+      return call('takeKit').catch(error => ({ refused: 'failed', detail: oneLine(error) }))
+    })().finally(() => bringing.delete(talk.id)))
+    return bringing.get(talk.id)
+  }
+
   // Throws unless the folder of the conversation has GUSTA for its tool, and one that is not older than the server's
   // (HYPER-46). The project's folder can be current while a workspace holds the files of an earlier commit. The server
   // installs nothing: a workspace gets them from the land branch, or the message returns to its writer.
@@ -811,13 +824,16 @@ export function create(context) {
     }
     let now = await look()
     // A run in the workspace keeps the files it began with.
-    if (!now.fits && !shared && !await hasRun(room, talk)) {
-      const moved = await (users ? users.invoke('./hyper-workspaces.mjs', 'followLand', root, talk.id) : workspaces.followLand(root, talk.id)).catch(() => false)
-      if (moved) now = await look()
+    const busy = !now.fits && !shared && await hasRun(room, talk)
+    let taken
+    if (!now.fits && !shared && !busy) {
+      taken = await fromLand(root, talk, users)
+      now = await look()
     }
     if (now.fits) return
     const t = translator(await readUiLanguage())
-    throw Object.assign(new Error(unfitReason(t, { kit: now.kit, provider, shared })), { outside: unfitOutside(t) })
+    throw Object.assign(new Error(unfitReason(t, { kit: now.kit, provider, shared, busy, files: taken?.files, detail: taken?.detail })),
+      { outside: unfitOutside(t) })
   }
 
   // `turns`: frames that can run a turn, until the engine is done with them. `waiting`: id → { text, photos } of a
@@ -1002,7 +1018,7 @@ export function create(context) {
       const chats = await Promise.all(all.map(({ id }) => conversations.lastChat(placeOf(id)).catch(() => null)))
       // One that was added since the start. Its state follows as an event.
       for (const project of all) if (!kits.has(project.id)) refreshKit(project)
-      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, lastChat: chats[index] }))
+      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
     // A held room starts nothing, so what does not work now does not begin to before `change` has ended.

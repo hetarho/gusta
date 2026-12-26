@@ -12,6 +12,8 @@ export type KitChange = {
   state: typeof changes[number]; action: 'install' | 'update'; from: string; to: string;
   /** `done`: the commit with GUSTA's own files, and whether it was published. */
   commit: string; publish: string;
+  /** `done`: what the land branch got when the folder is on another one, and why it did not. */
+  land: string; landDetail: string;
   /** `failed`: the reason in the owner's words. */
   error: string;
 };
@@ -32,11 +34,11 @@ export function heldKit(room?: Room) {
 }
 
 export function readKitChange(data: unknown): KitChange | undefined {
-  const { state, action, from, to, commit, publish, error } = fields(data);
+  const { state, action, from, to, commit, publish, land, landDetail, error } = fields(data);
   const known = changes.find((entry) => entry === state);
   return known && {
     state: known, action: action === 'update' ? 'update' : 'install', from: text(from), to: text(to),
-    commit: text(commit), publish: text(publish), error: text(error),
+    commit: text(commit), publish: text(publish), land: text(land), landDetail: text(landDetail), error: text(error),
   };
 }
 

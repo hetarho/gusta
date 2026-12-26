@@ -151,6 +151,7 @@ test('each allowed answer is reduced to the scope', () => {
   assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), kit: { ...kit, root: '/secret' } }, { ...room('a'), kit: null }], GRANT), [{ ...room('a'), kit }, { ...room('a'), kit: null }])
   // The time of the last chat (HYPER-10, HYPER-32), in the scope alone and beside no other new field.
   assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), lastChat: 'T', lastAnswer: 'secret' }, { ...room('a'), lastChat: null }, { ...room('b'), lastChat: 'T' }], GRANT), [{ ...room('a'), lastChat: 'T' }, { ...room('a'), lastChat: null }])
+  assert.deepEqual(filterAnswer('rooms', [{ ...room('a'), result: 7, results: [7] }, { ...room('a'), result: null }, { ...room('b'), result: 8 }], GRANT), [{ ...room('a'), result: 7 }, { ...room('a'), result: null }])
   const preview = project => ({ id: 'p', project, kind: 'branch', name: 'n', url: 'u', openedAt: 'T', lastSeenAt: 'T' })
   assert.deepEqual(filterAnswer('previews', [{ ...preview('a'), port: 5000 }, preview('b')], GRANT), [preview('a')])
   const rights = { requests: [{ ...request('a', 'waiting'), ...secret }, request('a', 'done'), request('b', 'waiting')], always: ['other'], external: true }
