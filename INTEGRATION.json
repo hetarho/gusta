@@ -1053,7 +1053,43 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e7ee8bee-028a-4861-8314-dc40aeecc0c0",
+    "owner": "rvtiers",
+    "ownerId": "4a85187ddc40623c1f7418ad",
+    "via": "merge",
+    "land": "main",
+    "base": "b4fb09ec679d9d20507df4fa985b1fae40d58c87",
+    "closing": {
+      "branch": "main-next",
+      "tip": "b5842702f1c316767df1632e8005a6154ee1ae5d"
+    },
+    "at": "2026-12-26T09:20:20.546Z",
+    "deadline": "2026-12-26T10:20:10.740Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3539174
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T09:20:20.546Z",
+    "cohort": [
+      {
+        "id": "4a85187ddc40623c1f7418ad",
+        "tag": "rvtiers",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-rvtiers-9c947c47",
+        "head": "b5842702f1c316767df1632e8005a6154ee1ae5d",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "b26aea36-3df2-4a58-b66f-857e4f1a8723",
