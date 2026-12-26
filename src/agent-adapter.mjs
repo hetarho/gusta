@@ -237,7 +237,7 @@ export function assignedSkill(body, role) {
   if (headings.length !== expected.length || headings.some(([title], i) => title !== expected[i])) return body
   const intro = body.slice(0, headings[0].index)
   const rules = worker
-    ? 'Use FORMAT for documents and cfg.lang/cfg.level for reports. Check brief issues, stale-base/history and relevant revisions. Ignore retired [x] rules. Report unresolved [?], missing decisions or relevant stale requirements to the coordinator as blocked. Stay within touches and this workspace. Block before irreversible or external actions or permission prompts. Leave STATE, inbox and closure to the host.'
+    ? 'Use FORMAT for documents and cfg.lang/cfg.level for reports and the text of an inbox line. Check brief issues, stale-base/history and relevant revisions. Ignore retired [x] rules. Report unresolved [?], missing decisions or relevant stale requirements to the coordinator as blocked. Stay within touches and this workspace. Block before irreversible or external actions or permission prompts. Leave STATE, inbox and closure to the host.'
     : 'Use the assigned scope, cfg.lang/cfg.level and only the evidence needed. Flag missing evidence. Never claim a review or write to the inbox.'
   const focus = worker ? body.slice(headings[3].index, headings[6].index) : body.slice(headings[1].index)
   return `${intro}${rules}\n\n${focus.trimEnd()}`
