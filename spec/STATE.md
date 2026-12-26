@@ -48,7 +48,6 @@ gusta-registered: true
 | T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
 | T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
-| T477 | Fix review findings of T473 | ARCH | - | doing@261226.acctrch |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -62,7 +61,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T477
 - gusta-implement-task T474 T476
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
