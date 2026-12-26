@@ -332,15 +332,10 @@
   .conversation-heading button { @apply w-(--size-target) shrink-0 rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
   .conversation-heading h1 { @apply type-heading-2; font-family: var(--font-sans); }
   .conversation-heading p { @apply min-w-0 truncate type-caption text-muted; }
-  /* The name of a room and the mark beside it. The name keeps room for its first letters, and what else the header holds gives way. */
-  .heading-name { @apply relative flex min-h-(--size-target) min-w-0 items-center gap-1; flex: 1 0 calc(var(--name-least) + var(--spacing) * 5); }
+  /* The name of a room. It keeps room for its first letters, and what else the header holds gives way. */
+  .heading-name { @apply flex min-h-(--size-target) min-w-0 items-center gap-1; flex: 1 0 var(--name-least); }
   .heading-name > p { flex-shrink: 999; }
-  /* The mark that the title can be pressed. */
-  .conversation-heading .title-more { @apply grid w-auto place-items-center text-accent hover:bg-transparent; min-height: 0; }
-  .title-more .icon { @apply size-4; }
-  .conversation-heading .title-more:focus-visible { outline: none; }
-  .title-more:focus-visible::after { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-  /* One line: the photo, the text, the microphone and Send. The corners are those of a pill as high as that line. */
+  /* One line: the photo, the text, the model, the microphone and Send. The corners are those of a pill as high as that line. */
   .composer { @apply mx-2 mb-2 border border-edge bg-canvas; border-radius: calc(var(--size-target) / 2); }
   .composer:has(textarea:focus-visible) { outline: 2px solid var(--color-accent); }
   .composer > p { @apply px-3 py-1 type-secondary; }
@@ -352,16 +347,22 @@
     max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--type-input) * var(--leading-body));
   }
   .composer textarea::placeholder { @apply text-muted; }
-  .tool-row { @apply grid items-end; grid-template: "photo field voice send" / auto minmax(0, 1fr) auto auto; }
+  /* The model's column is as wide as its word and at most a third of the box. */
+  .tool-row { @apply grid items-end; grid-template: "photo field model voice send" / auto minmax(0, 1fr) fit-content(33.333%) auto auto; }
   .tool-row > textarea { grid-area: field; }
-  .tool-row > .tool:nth-of-type(1) { grid-area: photo; }
-  .tool-row > .tool:nth-of-type(2) { grid-area: voice; }
+  .tool-row > .tool:first-of-type { grid-area: photo; }
+  .tool-row > .model-control { grid-area: model; }
+  .tool-row > .tool[aria-pressed] { grid-area: voice; }
   .tool-row > .tool-send:last-child { grid-area: send; }
   /* A text of several lines has the whole width, and the tools stand under it. */
-  .composer[data-tall] .tool-row { grid-template: "field field field field" "photo . voice send" / auto minmax(0, 1fr) auto auto; }
+  .composer[data-tall] .tool-row { grid-template-areas: "field field field field field" "photo . model voice send"; }
   /* A finger's size to press, and a smaller disc that is drawn: the colour stops at the padding. */
   .tool { @apply grid size-(--size-target) shrink-0 place-items-center rounded-full bg-clip-content p-1.5 text-accent hover:bg-raised disabled:opacity-45 aria-disabled:opacity-45; }
   .tool-send { @apply bg-accent text-on-accent hover:bg-accent; }
+  /* A word and a small mark, as high as a tool. A long word is shortened from its end. */
+  .model-control { @apply flex w-full min-w-(--size-target) items-center justify-center gap-1 rounded-full px-2 type-secondary text-muted hover:bg-raised disabled:opacity-45; }
+  .model-control > span { @apply min-w-0 truncate; }
+  .model-control > .icon { @apply size-4 shrink-0; }
   .tool-status { @apply truncate px-3 type-secondary text-muted; }
   /* As high with a button in it as without, so that the phases of the voice move nothing. */
   .tool-status:not(.sr-only) { @apply grid items-center; min-height: var(--size-target); }

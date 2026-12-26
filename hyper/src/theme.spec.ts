@@ -411,9 +411,8 @@ it('tells a filter from what cannot be pressed: it keeps the gold edge, and only
 
 it('keeps the first letters of a room\'s name in the header, and its views scroll in what is left (HYPER-10)', () => {
   expect(shared('name-least')).toBe('4.5rem');
-  // The mark beside the name takes four steps and a gap of one. The name grows from there and does not go below.
-  expect(bodies('.heading-name')).toContain('flex: 1 0 calc(var(--name-least) + var(--spacing) * 5);');
-  expect(bodies('.title-more .icon')).toContain('size-4');
+  // The name grows from there and does not go below.
+  expect(bodies('.heading-name')).toContain('flex: 1 0 var(--name-least);');
   // The groove stays in its place, and the line in it scrolls.
   expect(rule('.room-tabs')).toContain(' min-w-0;');
   expect(rule('.room-tabs')).not.toContain('overflow');
@@ -437,7 +436,7 @@ it('gives the switch a second header line where larger text leaves no room for o
 
   const rem = (value: string) => Number(/([\d.]+)rem/.exec(value)![1]);
   const button = rem(shared('size-touch'));
-  const name = rem(shared('name-least')) + 5 * rem(token('spacing')!);
+  const name = rem(shared('name-least'));
   const sides = 2 * rem(token('spacing')!);
   const view = 5; // The longest word of a view, "Previews", at 13 of 16 px with its sides.
   for (const [width, text] of [[320, 16], [360, 16], [360, 18], [360, 20], [360, 24], [360, 32], [360, 40], [430, 24], [320, 32]]) {
@@ -777,7 +776,11 @@ it('keeps the empty input box within 6rem and its tools at the token sizes', () 
   const box = rule('.composer');
   expect(box).toMatch(/ border border-edge .*border-radius: calc\(var\(--size-target\) \/ 2\);/);
   expect(rule('.tool')).toContain(' size-(--size-target) ');
-  expect(rule('.tool-row')).toContain('"photo field voice send"');
+  expect(rule('.tool-row')).toContain('"photo field model voice send"');
+  // The model's word takes at most a third of the box, and a text of several lines leaves it with the tools (HYPER-38).
+  expect(rule('.tool-row')).toContain('fit-content(33.333%)');
+  expect(rule('.composer[data-tall] .tool-row')).toContain('"photo . model voice send"');
+  expect(rule('.model-control > span')).toContain('truncate');
   expect(rule('.icon')).toContain('size-(--size-icon)');
   expect(rule('.attachments button')).toContain('size-(--size-target)');
   const field = theme.match(/\.composer textarea \{([^}]*)\}/)![1];

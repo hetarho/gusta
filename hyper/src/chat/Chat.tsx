@@ -52,9 +52,11 @@ function newestPlace(list: HTMLElement, toEnd: boolean) {
   return answer.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - above;
 }
 
-export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, model }: {
   store: ReturnType<typeof createStore>; state: State;
   view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode; yammy?: ReactNode;
+  /** The input box's control of the conversation's tool and model. */
+  model?: ReactNode;
 }) {
   const { lang } = state;
   // An external session changes no setting and answers no rights request (HYPER-32).
@@ -372,6 +374,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           issue={state.imageIssues[view.stream]}
           addImages={(files) => void store.addImages(view.stream, files)}
           removeImage={(index) => store.removeImage(view.stream, index)}
+          model={model}
           tools={<VoiceToggle lang={lang} {...voice} unavailable={voiceUnavailable} statusId={voiceStatusId} tell={() => askVoice(true)} />}
           status={<VoiceStatus lang={lang} {...voice} unavailable={voiceUnavailable} id={voiceStatusId} />}
           statusShown={(voiceAsked && Boolean(voiceUnavailable)) || voice.failed || voice.phase !== 'off'} />)}
