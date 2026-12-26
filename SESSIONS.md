@@ -548,6 +548,7 @@ gusta-kind: sessions
 - 261226 suggest HYPER-13: test/hyper-notices.test.mjs의 "an engine answer that reports a rejected sign-in posts a sign-in notice that names the tool"가 맡김 단위(프로젝트 역할)에서 실패: 방의 알림만 나오고 로비의 알림이 없음. T475가 건드리지 않은 서버 코드. 환경 탓인지 T484 이후 회귀인지 최종 검사에서 확인
 - 261226 decided T480: T480 touches 밖의 vscode/chat/host.cjs 활동 목록에 waiting을 더했다 → 선택: 같은 태스크에서 한 단어 추가. 대안: 후속 태스크. 이유: 확장 호스트가 모르는 활동을 지워 패널에 새 문구가 보이지 않고, 기존 테스트가 세 목록이 같기를 요구한다.
 - 261226 suggest T474: test/hyper-e2e.test.mjs "previews and an account switch" fails on 4feb6ad5: the accounts list now carries sides: null and the test expects no such key. Found during T476, outside its touches.
+- 261226 decided ARCH-13: T483 touches에 src/conversations.mjs, src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 저장소 검증(conversations)이 메시지 없는 파트를 거절해 턴의 파트 전체가 저장되지 않고, 서버 재시작으로 끊긴 턴과 외부 세션이 새 answered 프레임을 모르면 앞선 답을 잃는다(T383과 같은 이유).
 
 ## unlanded
 | id | tag | branch | commit | at |
