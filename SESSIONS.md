@@ -543,7 +543,6 @@ gusta-kind: sessions
 - 261226 suggest T477: test/hyper-lobby.test.mjs 실행이 가짜 claude --version 프로세스를 끝내지 않고 남긴다. 이 호스트에 약 75개, 가장 오래된 것은 이틀 가까이 됐다. 테스트가 끝날 때 정리하도록 고치는 태스크를 추천한다
 - 261226 decided T474: T474 방용 로그인 구현 판단: (1) 프로젝트 사용자 폴더 삭제가 실패하면 계정은 이미 등록에서 빠진 채 500과 안내문으로 답한다 (alt: 폴더를 먼저 지우고 실패하면 계정을 남긴다 - 기본 계정·미등록 검증 전에 지우게 됨). (2) 방 쪽 식별자는 launcher.status의 출력을 accountIdentity의 기존 판독기에 넘겨 읽는다 (alt: 판독 정규식을 뷰에 복제). (3) 알림(hyper-notices)은 touches 밖이라 side별로 나누지 않았다: 한쪽 로그인이 다른 쪽 알림도 지운다 - 후속 태스크 후보
 - 261226 decided T478: T478: 마감 단계(integration·verification)에는 실행 중 태스크가 없어 마지막으로 끝난 태스크 이름으로 쓴다(대안: 태스크 없는 항목 허용 — 완료기준이 태스크 ID를 요구해 택하지 않음). 스냅샷은 항상 delegated 배열을 싣고, 세션의 태스크는 GUSTA_CHAT_TASK 환경변수로 넘긴다.
-- 261226 parked T474: T474: review findings remain after 2 fix rounds (P1 T486 · src/account-sign-in.mjs:147–156); decide how to proceed
 - 261226 decided T475: T475 touches에 없는 파일을 고칠까? 고침: 계정 카드는 hyper/src/screens/Accounts.tsx에 있고 sides 읽기·side 전송·문구는 api/accounts.ts, app/store.ts, i18n/strings.ts에 있어 이 넷 없이는 완료기준을 채울 수 없음. 알림 문구는 서버(src/hyper-notices.mjs)가 T484부터 side를 이미 말하므로 바꾸지 않음. 대안: 태스크를 다시 쪼개기
 - 261226 suggest HYPER-13: test/hyper-notices.test.mjs의 "an engine answer that reports a rejected sign-in posts a sign-in notice that names the tool"가 맡김 단위(프로젝트 역할)에서 실패: 방의 알림만 나오고 로비의 알림이 없음. T475가 건드리지 않은 서버 코드. 환경 탓인지 T484 이후 회귀인지 최종 검사에서 확인
 - 261226 decided T480: T480 touches 밖의 vscode/chat/host.cjs 활동 목록에 waiting을 더했다 → 선택: 같은 태스크에서 한 단어 추가. 대안: 후속 태스크. 이유: 확장 호스트가 모르는 활동을 지워 패널에 새 문구가 보이지 않고, 기존 테스트가 세 목록이 같기를 요구한다.
@@ -574,6 +573,7 @@ gusta-kind: sessions
 | T488 | waitview | gusta-session-start-waitview-e9798664 | 4083fc7171e3 | 2026-12-26T10:58Z |
 
 ## log
+- 261226 T474 review finding (quoted Bearer token left in the sign-in relay): the owner chose one more fix round, run as a request
 - 261226 T488 done
 - 261226 T483 done
 - 261226 T482 done
@@ -593,4 +593,3 @@ gusta-kind: sessions
 - 261226 sketch turn-wait-view start
 - 261226 T473 done
 - 261226 docs history: review and coding measured by model class (review-tiers)
-- 261226 sketch account-reach: rooms part to ARCH r41 HYPER r48, T473-T476; machines part stays ready
