@@ -525,6 +525,7 @@ gusta-kind: sessions
 - 261226 decided T459: 입력 상자로 옮기는 데 필요한 파일이 touches에 없었다 → Chat.tsx(슬롯 전달)·theme.css(실제 스타일)·theme.spec.ts를 touches에 더함 (대안: React context로 Chat.tsx를 피하고 CSS는 tailwind.css에 둠). 이유: impl notes가 prop 주입을 요구하고 스타일 정본은 theme.css다
 - 261226 decided T461: T461 뒤에는 일반 답에 방 목록의 안 읽음 표시가 생기지 않는다(클라이언트가 알림에서만 만듦, HYPER-4·HYPER-10과 어긋남). 어떻게 할까? → T461은 완료기준대로 마감하고 T463(서버)·T464(클라이언트)를 추가해 먼저 처리하도록 순서에 넣음. T464 전에는 반영하지 않기를 권장. 대안: T461을 열어 두고 한 태스크에서 클라이언트까지 수정
 - 261226 suggest HYPER-4: test/hyper-notices.test.mjs의 로그인 거절 알림 테스트는 로비 로그인 확인에 실제 도구 CLI를 쓴다. 로그인된 claude가 있는 환경에서는 실제 모델 턴이 돈다(T461 세션에서 4번 실행해 사용량을 썼다). CLI 없는 환경에서는 실패하고 계정·대화 테스트 4건도 같다. 가짜 로그인 확인을 주입하는 작은 태스크를 추천
+- 261226 decided T459: 선택을 아직 못 읽었을 때 컨트롤의 단어? → Model(모델), 읽은 뒤에는 규칙대로 (대안: 자동이라고 적기, 컨트롤 숨기기). 이유: 모르는 선택을 자동이라고 말하지 않고, 도구가 상태에 따라 사라지지 않는다
 
 ## unlanded
 | id | tag | branch | commit | at |
