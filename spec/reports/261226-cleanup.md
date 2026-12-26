@@ -32,6 +32,7 @@ gusta-kind: report
 - session T499: cancelled (signal) · claude/sonnet@high → claude[default] (015a1f7a2e0b)
 - task T499: completed · claude/sonnet@high → codex (39cbb93daaa6)
 - planning T518 T519: completed · claude[default] (d6a2fb859193)
+- task T518: completed · claude/opus@high → claude[default] (e0cd2bfd03a8)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -497,6 +498,7 @@ gusta-kind: report
 - shared integration: landed (ef5e743942c952f6b7f5e8be24c83dd538838eb7); full verification is not repeated automatically.
 - time: 11m — implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 8m; slowest T499 2m
 - task checks: 4 runs, 0m
+- review T518 (unit 2): changes_requested by codex, 1 findings → T520
 
 ## next
 - loop stopped: scope-done
