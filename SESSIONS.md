@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cd1c01cb | srv2304254 | autopilot | 2026-12-26T22:35Z | 2026-12-26T22:35Z | T531 | gusta-session-start-cd1c01cb-58610360 | 530a39666499 | 067470c2644cfcc923cced0a |
+| cd1c01cb | srv2304254 | autopilot | 2026-12-26T22:35Z | 2026-12-26T22:37Z | - | gusta-session-start-cd1c01cb-58610360 | 530a39666499 | 067470c2644cfcc923cced0a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -574,7 +574,13 @@ gusta-kind: sessions
 - 261226 suggest T519: T519: test/vibe-ab.test.mjs의 agents 배정 테스트(335행, 사용자가 지정한 도구는 한도를 넘어 실행)가 깨끗한 환경에서도 실패한다(sessionRoute가 codex usage-limit으로 거절). T408·T507·T508·T519는 관련 줄을 바꾸지 않았다(최근 변경 T452·T470·T476·T501) → 작은 수리 태스크 추천. 또 test/vibe-ab.test.mjs·test/choices.test.mjs는 호스트 세션의 GUSTA_* 변수와 전역 취향 설정을 읽어 세션 안에서 4~5건이 실패한다 → 테스트 env에서 지우기 추천
 - 261226 suggest T531: test/agent-adapter.test.mjs의 두 테스트(:406 work scout, :652 계정 추가)가 이 호스트에서 T531 변경과 무관하게 실패한다. 호스트의 도구·계정 상태에 기대는 것으로 보이니 마감 검사에서 확인하고 필요하면 주입으로 격리하는 태스크를 만든다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T531 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | 530a39666499 | 2026-12-26T22:37Z |
+
 ## log
+- 261226 T531 done
 - 261226 gusta-update-ssot HYPER start
 - 261226 gusta-create-task ARCH r45: T531 T532 T533 (inbox language); ideation inbox-owner-language stays ready for the screen question
 - 261226 sketch external-reconnect start
@@ -594,4 +600,3 @@ gusta-kind: sessions
 - 261226 T520 done
 - 261226 T518 done
 - 261226 gusta-create-task T518 T519: request 261226, one more repair of T497 and T408
-- 261226 owner 261226: repair once more through the loop request
