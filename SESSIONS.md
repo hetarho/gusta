@@ -542,13 +542,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T461 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 2026-12-26T05:40Z |
-| T465 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 7f9920a96d3b | 2026-12-26T05:44Z |
-| T466 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | fd7e86c28106 | 2026-12-26T05:48Z |
-| T462 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 4980852abc8e | 2026-12-26T05:52Z |
-| T463 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 4f1b90091fc4 | 2026-12-26T06:09Z |
-| T464 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | da1603a369f3 | 2026-12-26T06:11Z |
-| T467 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | 7e90e6a2a2c7 | 2026-12-26T06:16Z |
 | T470 | scouteff | gusta-session-start-scouteff-bf581ef0 | 99d2df6606f8 | 2026-12-26T06:18Z |
 | T468 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | c1a3fe0e5b76 | 2026-12-26T06:25Z |
 | T471 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | 3f7f4f17f43c | 2026-12-26T06:29Z |
