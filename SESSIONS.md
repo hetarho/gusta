@@ -554,6 +554,7 @@ gusta-kind: sessions
 - 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 - 261226 decided T494: T494 touches에 test/hyper-e2e.test.mjs를 더했다. 선택: 같은 태스크에서 기대값을 고침(잠긴 방 넘김은 이제 새 대화로 가고, 커밋 없는 프로젝트라 HYPER-41 이유로 거절). 대안: 후속 태스크. 이유: 이전 거절 문장을 단언해 이 변경으로 반드시 깨진다.
+- 261226 suggest T501: test/agent-catalog.test.mjs와 test/agent-adapter.test.mjs의 계정 테스트 5개가 하이퍼 서버의 프로젝트 사용자로 돌리면 실패한다(signInPlace가 실제 uid를 읽음, T501 변경 전에도 같음). 추천: 테스트가 place를 주입하게 고치는 태스크 하나
 
 ## unlanded
 | id | tag | branch | commit | at |
