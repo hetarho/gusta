@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T463 | The room list carries the last result of each room | HYPER | - | todo |
 | T464 | A room turns unread from its results | HYPER | T463 | todo |
 
 ## work
@@ -61,5 +60,4 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T408
-- gusta-implement-task T463
 - gusta-implement-task T464
