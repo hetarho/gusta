@@ -53,7 +53,7 @@ gusta-registered: true
 | T528 | A tool that stays behind or stops working after an update posts a notice | HYPER | T527 | todo |
 | T529 | The lobby's Settings shows each agent tool's version and updates at a press | HYPER | T527 T528 | todo |
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
-| T536 | The external page offers Reconnect to a device that may reconnect | HYPER | T534 | todo |
+| T536 | The external page offers Reconnect to a device that may reconnect | HYPER | T534 | doing@261226.extrecon |
 | T537 | The external access section approves a reconnection and lists the devices that may reconnect | HYPER | T534 T536 | todo |
 
 ## work

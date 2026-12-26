@@ -2079,6 +2079,107 @@ it('asks again while a request waits and stops when it ends or is approved', asy
   }
 });
 
+it('asks to reconnect only when the session answer offers it, and waits as after a code', async () => {
+  vi.useFakeTimers();
+  try {
+    const offered = { ...external.none, reconnect: true };
+    const plain = externalPlane(external.none);
+    await plain.store.start();
+    expect(plain.store.getState().external).toMatchObject({ reconnect: false });
+    await plain.store.enterExternal();
+    expect(plain.post).not.toHaveBeenCalled();
+
+    const plane = externalPlane(offered);
+    await plane.store.start();
+    expect(plane.store.getState().external).toMatchObject({ state: 'none', reconnect: true, reconnecting: false });
+    // The press shows before the server answers, and a second one sends nothing.
+    let answer!: (value: unknown) => void;
+    plane.post.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const asked = plane.store.enterExternal();
+    expect(plane.store.getState().external).toMatchObject({ state: 'none', reconnect: true, reconnecting: true });
+    await plane.store.enterExternal();
+    await plane.store.enterExternal('12345678');
+    expect(plane.post.mock.calls).toEqual([['/api/external/reconnect', {}]]);
+    plane.server.session = external.waiting;
+    answer({ confirm: '482913' });
+    await asked;
+    expect(plane.store.getState()).toMatchObject({
+      phase: 'external',
+      external: { state: 'waiting', confirm: '482913', minutes: 30, projects: external.waiting.projects, reconnect: false },
+    });
+
+    // No answer in time: the offer stays while the session answer keeps it.
+    plane.server.session = offered;
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs);
+    expect(plane.store.getState().external).toMatchObject({ state: 'none', notice: 'unapproved', reconnect: true });
+
+    // Refused by the owner: the code entry alone.
+    plane.server.session = external.waiting;
+    await plane.store.enterExternal();
+    plane.server.session = external.none;
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs);
+    expect(plane.store.getState().external).toMatchObject({ state: 'none', notice: 'unapproved', reconnect: false });
+
+    // Approved: home, as after a code.
+    const approved = externalPlane(offered);
+    await approved.store.start();
+    approved.server.session = external.waiting;
+    await approved.store.enterExternal();
+    approved.server.session = external.active;
+    await vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs);
+    expect(approved.store.getState()).toMatchObject({ phase: 'home', external: { state: 'active' } });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('takes a failed reconnect request back, and the offer with it only when the device may not reconnect', async () => {
+  const plane = externalPlane({ ...external.none, reconnect: true });
+  await plane.store.start();
+  plane.post.mockRejectedValueOnce(new TypeError('offline'));
+  await plane.store.enterExternal();
+  expect(plane.store.getState().external).toMatchObject({
+    reconnect: true, reconnecting: false, error: { status: 0, refusal: '', reconnect: true },
+  });
+  plane.post.mockRejectedValueOnce(new HttpError(429, { error: 'Too many entries. Try again in a minute.' }));
+  await plane.store.enterExternal();
+  expect(plane.store.getState().external).toMatchObject({ reconnect: true, error: { status: 429, reconnect: true } });
+  // A refused code leaves the offer too.
+  plane.post.mockRejectedValueOnce(new HttpError(403, { error: 'The code is wrong.', triesLeft: 4 }));
+  await plane.store.enterExternal('00000000');
+  expect(plane.store.getState().external).toMatchObject({ reconnect: true, error: { status: 403, reconnect: false, triesLeft: 4 } });
+  plane.post.mockRejectedValueOnce(new HttpError(403, { error: 'This device cannot reconnect. Enter a code.' }));
+  await plane.store.enterExternal();
+  expect(plane.store.getState().external).toMatchObject({
+    reconnect: false, reconnecting: false, error: { status: 403, refusal: 'This device cannot reconnect. Enter a code.' },
+  });
+});
+
+it('offers Reconnect after a session ended while the page was open, without a reload', async () => {
+  const plane = externalPlane(external.active);
+  await plane.store.start();
+  // The idle time passed: the next request is refused, and the session answer offers the reconnection.
+  plane.server.session = { ...external.none, reconnect: true };
+  plane.post.mockRejectedValueOnce(new HttpError(401, null));
+  plane.act();
+  await settled();
+  expect(plane.store.getState()).toMatchObject({ phase: 'external', external: { state: 'none', notice: 'ended', reconnect: true } });
+
+  // Ended another way: the code entry alone. A log-out asks nothing.
+  const ended = externalPlane(external.active);
+  await ended.store.start();
+  ended.server.session = external.none;
+  ended.stream.state('unpaired');
+  await settled();
+  expect(ended.store.getState().external).toMatchObject({ notice: 'ended', reconnect: false });
+  const left = externalPlane(external.active);
+  await left.store.start();
+  const reads = left.calls.filter((call) => call === 'GET /api/session').length;
+  await left.store.logout();
+  await settled();
+  expect(left.calls.filter((call) => call === 'GET /api/session')).toHaveLength(reads);
+});
+
 it('opens home in external mode with the grant and the event stream', async () => {
   const plane = externalPlane(external.active);
   await plane.store.start();
