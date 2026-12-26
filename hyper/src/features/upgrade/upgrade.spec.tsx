@@ -54,7 +54,8 @@ it('shows a notice with an update button only while a newer version is known', a
   await open();
   expect(card()!.textContent).toContain('GUSTA 1.10.0 is available.');
   expect(cardButton()!.textContent).toBe('Update');
-  expect(heading().textContent).toContain('GUSTA 1.9.0');
+  // The running version is told by the model control of the input box (HYPER-38).
+  expect(app!.host.querySelector('.composer .model-control')!.getAttribute('aria-label')).toContain('GUSTA 1.9.0');
   expect(headerButton()!.textContent).toBe('Update to 1.10.0');
   // On larger text it has a line of its own.
   expect(headerButton()!.classList.contains('heading-update')).toBe(true);

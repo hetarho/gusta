@@ -45,7 +45,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T459 | The model control stands in the input box | HYPER | - | todo |
+| T459 | The model control stands in the input box | HYPER | - | doing@261226.inmodel |
 | T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
 | T461 | The lobby gets a notice only for what the owner has to know | HYPER | - | todo |
 | T462 | The notice panel marks all notices read with one button | HYPER | - | todo |

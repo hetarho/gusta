@@ -63,7 +63,7 @@ const reading = 'Reading the reply. Tap or talk to stop.';
 const pausing = 'Sends after a pause. Tap to cancel.';
 const middle = () => app!.host.querySelector('.tool-status')!;
 /** The buttons of the tool row that are tools, by name: the middle's own button is not one. */
-const tools = () => [...app!.host.querySelectorAll('.tool-row > button')].map((element) => element.getAttribute('aria-label'));
+const tools = () => [...app!.host.querySelectorAll('.tool-row > button.tool')].map((element) => element.getAttribute('aria-label'));
 
 it('shows what is heard in the composer and sends it after a pause without speech', async () => {
   const fake = await open();

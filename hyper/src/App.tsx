@@ -20,7 +20,7 @@ import { Memory } from './screens/Memory';
 import { Room } from './screens/Room';
 import { Settings } from './screens/Settings';
 import { applyTheme } from './api/theme';
-import { ModelLine } from './features/model/ModelChoice';
+import { ModelControl } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
@@ -101,7 +101,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     openAsked();
   }), [store]);
 
-  // The model line is of the shown conversation: it is read when that one comes to the screen (HYPER-38).
+  // The model control is of the shown conversation: its choice is read when that one comes to the screen (HYPER-38).
   const modelKey = chatView?.stream;
   useEffect(() => { if (modelKey) store.loadModel(modelKey); }, [modelKey]);
 
@@ -169,19 +169,19 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const { version, upgrade } = state;
   const offered = offeredVersion(version, upgrade, state.dev);
 
-  // The title of the lobby and of a room opens the orchestrator's model, the room's status and the version (HYPER-38).
-  function titleLine(stream: string) {
-    const status = room ? roomStatusLabel(lang, room)
-      : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
-    // An external session sees no model (HYPER-32).
-    if (external) return status ? <p>{status}</p> : null;
+  // The room's status or the lobby's version.
+  const statusLine = room ? roomStatusLabel(lang, room)
+    : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
+  // The control in the input box for the orchestrator's tool and model (HYPER-38). An external session has none (HYPER-32).
+  function modelControl(stream: string) {
+    if (external) return null;
     const key = shownKey(state, stream);
     const conversation = shownConversation(state, stream);
     // A new one for each conversation: an open sheet must not turn to another one's choice.
     return (
-      <ModelLine key={key} lang={lang} status={status} choice={state.modelChoices[key]} conversation={conversation}
+      <ModelControl key={key} lang={lang} status={statusLine} choice={state.modelChoices[key]} conversation={conversation}
         working={room ? isWorking(conversation, chatRoom) : Boolean(conversation?.active)}
-        connection={state.connection} dev={state.dev} load={() => store.loadModel(key)}
+        connection={state.connection} load={() => store.loadModel(key)}
         choose={(tool, model) => store.chooseModel(key, tool, model)}
         dismiss={() => store.dismissModelError(key)} />
     );
@@ -323,7 +323,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <div className={room || view.stream === lobbyStream
                       ? 'heading-name' : undefined}>
                       <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
-                      {(room || view.stream === lobbyStream) && titleLine(view.stream)}
+                      {/* An external session's title has the status under it, as text. */}
+                      {external && (room || view.stream === lobbyStream) && statusLine && <p>{statusLine}</p>}
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
@@ -390,7 +391,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
                           <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure}
-                            reduceMotion={Boolean(reduceMotion)} yammy={room && (
+                            model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} yammy={room && (
                               <YammyStart lang={lang} sheet={state.yammy[chatView.stream] ?? null}
                                 working={yammyWorking} held={heldReason}
                                 online={state.connection === 'online'} dev={state.dev} sending={state.sending}
@@ -416,7 +417,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         </ConversationPanel>
                       ) : viewOnly(<ConversationPanel state={state} stream={lobbyStream} reading={reading}>
                         <Chat store={store} state={state} view={chatView ?? view} speech={speech} secure={secure}
-                          reduceMotion={Boolean(reduceMotion)} />
+                          model={modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} />
                       </ConversationPanel>)}
                     </>
                   )}

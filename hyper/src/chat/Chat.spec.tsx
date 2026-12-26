@@ -306,7 +306,7 @@ it.each(['question', 'stopped'] as const)('allows a send in a %s room', async (r
       store.navigate(view);
       store.editDraft(view.stream, text);
     });
-    expect(host.querySelector('.conversation-heading p')?.textContent).toBe(status);
+    expect(host.querySelector('.composer .model-control')?.getAttribute('aria-label')).toBe(`Model · ${status}`);
     const send = host.querySelector<HTMLButtonElement>('.composer [aria-label="Send"]')!;
     expect(send.disabled).toBe(false);
     await act(async () => send.click());
@@ -521,7 +521,7 @@ it('says that a dev page is view only and disables every control that reaches a 
     await view.open({ stream: 'lobby' });
     await view.frame({ type: 'start', text: 'Request' }, 'lobby');
     const lobby = [...view.host.querySelectorAll('h1')].find(({ textContent }) => textContent === 'Lobby')!.closest('.conversation')!;
-    expect(lobby.querySelector('.conversation-heading')!.textContent).toContain('GUSTA 1.2.0');
+    expect(lobby.querySelector('.composer .model-control')!.getAttribute('aria-label')).toContain('GUSTA 1.2.0');
     expect(lobby.querySelector('.status-pill [aria-label="Stop"]')!.matches(':disabled')).toBe(true);
     expect(noticeLine()!.matches(':disabled')).toBe(false);
     await openNotices();
@@ -547,12 +547,13 @@ it('keeps the photo icon and the send button of the one input box in place in ev
     const field = box.querySelector('textarea')!;
     expect(box.querySelector('label')).toBeNull();
     expect([field.rows, field.placeholder, field.getAttribute('aria-label')]).toEqual([1, 'Message', 'Message']);
-    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(3);
-    // One line: the photo, the text, the microphone and Send.
-    expect([...box.querySelectorAll('.tool-row > :not(input)')].map(({ tagName }) => tagName)).toEqual(['BUTTON', 'TEXTAREA', 'BUTTON', 'BUTTON']);
+    expect(box.querySelectorAll('.tool-row button svg[aria-hidden="true"]')).toHaveLength(4);
+    // One line: the photo, the text, the model, the microphone and Send.
+    expect([...box.querySelectorAll('.tool-row > :not(input)')].map(({ tagName }) => tagName))
+      .toEqual(['BUTTON', 'TEXTAREA', 'BUTTON', 'BUTTON', 'BUTTON']);
     expect(app.host.querySelector('.voice-bar')).toBeNull();
 
-    const row = ['Attach photos', 'Voice mode', 'Send'];
+    const row = ['Attach photos', expect.stringContaining('Model'), 'Voice mode', 'Send'];
     const send = app.button('Send')!;
     expect(tools(app.host)).toEqual(row);
     expect(send.disabled).toBe(true);
