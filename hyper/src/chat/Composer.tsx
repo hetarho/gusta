@@ -5,11 +5,13 @@ import { t, type Language } from '../i18n/strings';
 import { SendIcon } from './icons';
 
 export function Composer({ lang, draft, disabled, error, edit, send,
-  images, preparing, issue, addImages, removeImage, tools, status, statusShown }: {
+  images, preparing, issue, addImages, removeImage, model, tools, status, statusShown }: {
   lang: Language; draft: string; disabled: boolean; error: boolean | string;
   edit: (text: string) => void; send: () => void;
   images: Attachment[]; preparing: boolean; issue?: ImageIssue;
   addImages: (files: File[]) => void; removeImage: (index: number) => void;
+  /** The control of the conversation's tool and model, before the further button. */
+  model?: ReactNode;
   /** A further icon button, before Send. */
   tools?: ReactNode;
   /** One line above the field. A screen reader finds it also while it is not shown. */
@@ -48,6 +50,7 @@ export function Composer({ lang, draft, disabled, error, edit, send,
         <AttachButton lang={lang} add={addImages} />
         <textarea ref={field} id="draft" rows={1} value={draft} placeholder={t(lang, 'draft')} aria-label={t(lang, 'draft')}
           onChange={(event) => edit(event.target.value)} onKeyDown={onKeyDown} />
+        {model}
         {tools}
         <button className="tool tool-send" aria-label={t(lang, 'send')} disabled={blocked}><SendIcon /></button>
       </div>

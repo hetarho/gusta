@@ -33,7 +33,11 @@ async function open({ instance, language = 'en', lobby = saved(), room = saved()
   return { app, answers };
 }
 
-const line = () => app!.host.querySelector<HTMLButtonElement>('.conversation-heading p button');
+const line = () => app!.host.querySelector<HTMLButtonElement>('.composer .model-control');
+/** The control's visible word, and its accessible name: the words of the sheet's top. */
+const word = () => line()!.textContent;
+const words = () => line()!.getAttribute('aria-label');
+const closeSheet = () => press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
 const options = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')];
 const marked = () => options().filter((entry) => entry.getAttribute('aria-pressed') === 'true')
@@ -46,33 +50,94 @@ const answer = (model?: string, stream = roomView.stream) =>
 const changed = (stream = roomView.stream) => app!.emit({ stream, kind: 'model' as 'rooms', data: {} });
 const gets = (path: string) => app!.get.mock.calls.filter(([called]) => called === path).length;
 
-it('names the tool and the model, then the status or the version, in the lobby and in each view of a room', async () => {
+it('names the tool and the model, then the status or the version, in the lobby and in a room', async () => {
   const { app } = await open({ room: saved('model-small') });
   await app.open(lobbyView);
-  expect(line()!.textContent).toBe('claude · Automatic · GUSTA 1.2.3');
+  expect(words()).toBe('claude · Automatic · GUSTA 1.2.3');
+  expect(word()).toBe('Automatic');
   await answer('model-large', lobbyStream);
-  expect(line()!.textContent).toBe('claude · Automatic (model-large) · GUSTA 1.2.3');
+  expect(words()).toBe('claude · Automatic (model-large) · GUSTA 1.2.3');
 
   await app.open(roomView);
-  for (const tab of ['Chat', 'Previews', 'Progress']) {
-    await app.click(tab);
-    expect(line()!.textContent, tab).toBe('claude · model-small · Idle');
-  }
-  // It is the name of the mark beside the title, and the sheet shows it.
-  expect(line()!.getAttribute('aria-label')).toBe('claude · model-small · Idle');
-  expect(line()!.querySelector('span')!.className).toBe('sr-only');
-  expect(app.host.querySelectorAll('.conversation-heading p')).toHaveLength(1);
+  expect(words()).toBe('claude · model-small · Idle');
+  expect(word()).toBe('model-small');
 
   await app.open({ stream: 'accounts', screen: 'accounts' });
   expect(line()).toBeNull();
+});
+
+it.each([['the lobby', lobbyView], ['a room', roomView]])(
+  'stands in the input box of %s before voice mode, and the sheet returns the focus to it', async (_place, view) => {
+    const { app } = await open();
+    await app.open(view);
+    const row = [...app.host.querySelectorAll('.composer .tool-row > button')];
+    expect(row.indexOf(line()!)).toBe(row.indexOf(app.button('Voice mode')!) - 1);
+    // A word with a mark that it can be pressed.
+    expect(line()!.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(line()!.type).toBe('button');
+    await openSheet();
+    expect(dialog()!.getAttribute('aria-label')).toBe('Model');
+    await closeSheet();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(line());
+    expect(app.post).not.toHaveBeenCalled();
+  });
+
+it('has the chosen model as its word, the chosen tool without one and automatic without either', async () => {
+  const { app, answers } = await open({ room: offered() });
+  await app.open(roomView);
+  expect([word(), words()]).toEqual(['Automatic', 'claude · Automatic · Idle']);
+  answers[ROOM] = offered('codex');
+  await changed();
+  expect([word(), words()]).toEqual(['codex', 'codex · Automatic · Idle']);
+  answers[ROOM] = { ...offered('codex'), model: 'model-small' };
+  await changed();
+  expect([word(), words()]).toEqual(['model-small', 'codex · model-small · Idle']);
+  await openSheet();
+  expect(dialog()!.querySelector('p')!.textContent).toBe(words());
+});
+
+it('keeps the title a name that opens nothing, with no control in the views without an input box', async () => {
+  const { app } = await open({ several: { '/api/rooms/sample/live': product } });
+  const title = async () => {
+    const heading = app.host.querySelector<HTMLElement>('.conversation-heading h1')!;
+    expect(heading.closest('button')).toBeNull();
+    // Nothing stands beside the name: no mark and no line to press.
+    expect(heading.parentElement!.children).toHaveLength(1);
+    expect(heading.querySelector('button, svg')).toBeNull();
+    await press(heading);
+    expect(dialog()).toBeNull();
+  };
+  await app.open(lobbyView);
+  await title();
+  await app.open(roomView);
+  for (const view of ['Chat', 'Previews', 'Progress', 'Live']) {
+    await app.click(view);
+    await title();
+    expect(line() !== null, view).toBe(view === 'Chat');
+  }
+});
+
+it('shows no control in the input box of an external session', async () => {
+  app = await mount({ answers: {
+    '/api/session': { plane: 'external', state: 'active', language: 'en', lobby: false, minutes: 240,
+      projects: [{ id: project.id, name: project.name }] },
+    '/api/notices': [],
+  } });
+  await app.open(roomView);
+  expect(app.host.querySelector('.composer textarea')).not.toBeNull();
+  expect(line()).toBeNull();
+  expect([...app.host.querySelectorAll('.composer .tool-row > button')].map((tool) => tool.getAttribute('aria-label')))
+    .toEqual(['Attach photos', 'Voice mode', 'Send']);
+  expect(app.host.querySelector('.conversation-heading p')!.textContent).toBe('Idle');
 });
 
 it('keeps the tool and the model at the start of the line when the room has a long status', async () => {
   const status = 'Reading every file of the project and writing a long report for the owner about each change made today';
   const { app } = await open({ room: saved('model-small'), rooms: [{ ...project, state: 'idle', status }] });
   await app.open(roomView);
-  expect(line()!.textContent).toBe(`claude · model-small · ${status}`);
-  expect(line()!.getAttribute('aria-label')).toBe(`claude · model-small · ${status}`);
+  expect(word()).toBe('model-small');
+  expect(words()).toBe(`claude · model-small · ${status}`);
   await openSheet();
   expect(dialog()!.querySelector('p')!.textContent).toBe(`claude · model-small · ${status}`);
 });
@@ -87,11 +152,11 @@ it('offers automatic and the tool’s models and shows a pressed one before the 
   app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
   await pick('model-small');
   expect(dialog()).toBeNull();
-  expect(line()!.textContent).toBe('claude · model-small · Idle');
+  expect(words()).toBe('claude · model-small · Idle');
   expect(document.activeElement).toBe(line());
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: 'model-small' });
   await act(async () => done(saved('model-small')));
-  expect(line()!.textContent).toBe('claude · model-small · Idle');
+  expect(words()).toBe('claude · model-small · Idle');
 
   // The present choice saves nothing again. Automatic is sent as null.
   await openSheet();
@@ -102,7 +167,7 @@ it('offers automatic and the tool’s models and shows a pressed one before the 
   app.post.mockResolvedValueOnce(saved());
   await pick('Automatic');
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: null });
-  expect(line()!.textContent).toBe('claude · Automatic · Idle');
+  expect(words()).toBe('claude · Automatic · Idle');
 });
 
 it('takes a refused or lost choice back with the reason in view', async () => {
@@ -112,7 +177,7 @@ it('takes a refused or lost choice back with the reason in view', async () => {
   answers[LOBBY] = saved(null, 'codex');
   app.post.mockRejectedValueOnce(new HttpError(409, { ...saved(null, 'codex'), error: 'Choose again.' }));
   await pick('model-small');
-  expect(line()!.textContent).toBe('codex · Automatic · GUSTA 1.2.3');
+  expect(words()).toBe('codex · Automatic · GUSTA 1.2.3');
   expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Choose again.');
   await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
   expect(dialog()).toBeNull();
@@ -122,7 +187,7 @@ it('takes a refused or lost choice back with the reason in view', async () => {
   await openSheet();
   app.post.mockRejectedValueOnce(new TypeError('lost'));
   await pick('model-small');
-  expect(line()!.textContent).toBe('claude · model-large · GUSTA 1.2.3');
+  expect(words()).toBe('claude · model-large · GUSTA 1.2.3');
   expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Could not save the choice. Try again.');
 });
 
@@ -145,19 +210,19 @@ it('follows a change of another device, a move to another tool and a new convers
   await app.open(roomView);
   await app.frame({ type: 'start', text: 'Go', speaker: 'claude' });
   await answer('model-large');
-  expect(line()!.textContent).toBe('claude · Automatic (model-large) · Idle');
+  expect(words()).toBe('claude · Automatic (model-large) · Idle');
 
   answers[ROOM] = saved('model-small');
   await changed();
-  expect(line()!.textContent).toBe('claude · model-small · Idle');
+  expect(words()).toBe('claude · model-small · Idle');
   // The last turn ran another tool: its model says nothing about this one.
   answers[ROOM] = saved(null, 'codex');
   await changed();
-  expect(line()!.textContent).toBe('codex · Automatic · Idle');
+  expect(words()).toBe('codex · Automatic · Idle');
   answers[ROOM] = saved();
   await changed();
   await app.frame({ type: 'history', messages: [] });
-  expect(line()!.textContent).toBe('claude · Automatic · Idle');
+  expect(words()).toBe('claude · Automatic · Idle');
 });
 
 it('leaves the last model with the old conversation before the server answers a new one', async () => {
@@ -169,15 +234,15 @@ it('leaves the last model with the old conversation before the server answers a 
     '/api/rooms/sample/conversations?open=1', `/api/rooms/sample/conversations/${id}`].map((path) => [path, server.get(path)])),
   [`${ROOM}?conversation=${id}`]: saved() } });
   await app.open(roomView);
-  expect(line()!.textContent).toBe('claude · Automatic (model-large) · Idle');
+  expect(words()).toBe('claude · Automatic (model-large) · Idle');
   let refuse!: (error: unknown) => void;
   app.post.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
   await app.click('New conversation');
-  // The server does not have the new one yet, so the line says nothing of a model.
-  expect(line()!.textContent).toBe('Idle');
+  // The server does not have the new one yet, so the control says nothing of a choice.
+  expect([word(), words()]).toEqual(['Model', 'Model · Idle']);
   // A refused one brings the conversation back, and its model with it.
   await act(async () => refuse(new HttpError(409, null)));
-  expect(line()!.textContent).toBe('claude · Automatic (model-large) · Idle');
+  expect(words()).toBe('claude · Automatic (model-large) · Idle');
 });
 
 it('shows and changes the choice of the shown conversation only', async () => {
@@ -194,9 +259,9 @@ it('shows and changes the choice of the shown conversation only', async () => {
   const show = (id: string) => act(async () => app.store.showConversation(roomView.stream, id));
   await app.open(roomView);
   await show(first);
-  expect(line()!.textContent).toBe('claude · model-large · Idle');
+  expect(words()).toBe('claude · model-large · Idle');
   await show(second);
-  expect(line()!.textContent).toBe('claude · model-small · Idle');
+  expect(words()).toBe('claude · model-small · Idle');
 
   // A choice on its way keeps its own conversation as its target.
   await openSheet();
@@ -205,19 +270,19 @@ it('shows and changes the choice of the shown conversation only', async () => {
   await pick('Automatic');
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: null, conversation: second });
   await show(first);
-  expect(line()!.textContent).toBe('claude · model-large · Idle');
+  expect(words()).toBe('claude · model-large · Idle');
   answers[of(second)] = saved();
   await act(async () => done(saved()));
-  expect(line()!.textContent).toBe('claude · model-large · Idle');
+  expect(words()).toBe('claude · model-large · Idle');
   await show(second);
-  expect(line()!.textContent).toBe('claude · Automatic · Idle');
+  expect(words()).toBe('claude · Automatic · Idle');
 
   // A change of another device is of the conversation its event names.
   answers[of(first)] = saved('model-small');
   await app.emit({ stream: roomView.stream, kind: 'model' as 'rooms', data: {}, conversation: first } as never);
-  expect(line()!.textContent).toBe('claude · Automatic · Idle');
+  expect(words()).toBe('claude · Automatic · Idle');
   await show(first);
-  expect(line()!.textContent).toBe('claude · model-small · Idle');
+  expect(words()).toBe('claude · model-small · Idle');
 });
 
 it('reads the choice again after a reconnection', async () => {
@@ -226,12 +291,11 @@ it('reads the choice again after a reconnection', async () => {
   answers[ROOM] = saved('model-small');
   await app.connect('lost');
   await app.connect('online');
-  expect(line()!.textContent).toBe('claude · model-small · Idle');
+  expect(words()).toBe('claude · model-small · Idle');
 });
 
 it.each([
   ['without a connection', {}, 'Connection lost. Reconnecting…'],
-  ['on dev', { instance: 'dev' }, 'Dev: this is the change being checked'],
   ['when no tool can run', { room: saved(null, null) }, 'No tool can run now.'],
 ])('gives the reason and saves nothing %s', async (name, options, reason) => {
   const { app } = await open(options);
@@ -259,8 +323,7 @@ const pickTool = (name: string) => press(groups()[0].find((entry) => entry.textC
 it('lists the tools above the models, marks the conversation’s and says what another one means', async () => {
   const { app } = await open({ room: offered() });
   await app.open(roomView);
-  expect(line()!.textContent).toBe('claude · Automatic · Idle');
-  expect(line()!.getAttribute('aria-label')).toBe('claude · Automatic · Idle');
+  expect(words()).toBe('claude · Automatic · Idle');
   await openSheet();
   expect(texts()).toEqual([['✓Automatic', 'claude', 'codex', 'agy'], ['✓Automatic', ...models]]);
   expect(dialog()!.textContent).toContain('from its saved history, in a new session of that tool');
@@ -297,7 +360,7 @@ it('moves the conversation to a pressed tool before the server answers', async (
   app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
   await pickTool('codex');
   expect(dialog()).toBeNull();
-  expect(line()!.textContent).toBe('codex · Idle');
+  expect(words()).toBe('codex · Idle');
   expect(document.activeElement).toBe(line());
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { choice: { tool: 'codex' } });
   // The models of the new tool are not known yet.
@@ -305,7 +368,7 @@ it('moves the conversation to a pressed tool before the server answers', async (
   expect(texts()).toEqual([['Automatic', 'claude', '✓codex', 'agy']]);
   await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
   await act(async () => done({ ...offered('codex'), model: 'model-small' }));
-  expect(line()!.textContent).toBe('codex · model-small · Idle');
+  expect(words()).toBe('codex · model-small · Idle');
 
   // The present tool saves nothing again. Automatic is sent as null.
   await openSheet();
@@ -315,9 +378,9 @@ it('moves the conversation to a pressed tool before the server answers', async (
   app.post.mockReturnValueOnce(new Promise((resolve) => { done = resolve; }));
   await pickTool('Automatic');
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { choice: { tool: null } });
-  expect(line()!.textContent).toBe('Automatic · Idle');
+  expect(words()).toBe('Automatic · Idle');
   await act(async () => done(offered()));
-  expect(line()!.textContent).toBe('claude · Automatic (model-large) · Idle');
+  expect(words()).toBe('claude · Automatic (model-large) · Idle');
 });
 
 it('brings the earlier tool back with the reason when the choice is refused or lost', async () => {
@@ -328,7 +391,7 @@ it('brings the earlier tool back with the reason when the choice is refused or l
   answers[ROOM] = refused;
   app.post.mockRejectedValueOnce(new HttpError(409, { ...refused, reason: 'signed-out', error: 'This tool is not signed in.' }));
   await pickTool('codex');
-  expect(line()!.textContent).toBe('claude · Automatic · Idle');
+  expect(words()).toBe('claude · Automatic · Idle');
   expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('This tool is not signed in.');
   expect(texts()[0]).toEqual(['✓Automatic', 'claude', 'codex — Not signed in.', 'agy']);
   await press([...dialog()!.querySelectorAll('button')].find((entry) => entry.textContent === 'Close')!);
@@ -336,7 +399,7 @@ it('brings the earlier tool back with the reason when the choice is refused or l
   await openSheet();
   app.post.mockRejectedValueOnce(new TypeError('lost'));
   await pickTool('agy');
-  expect(line()!.textContent).toBe('claude · Automatic · Idle');
+  expect(words()).toBe('claude · Automatic · Idle');
   expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe('Could not save the choice. Try again.');
 });
 
@@ -345,7 +408,7 @@ it('follows a tool chosen on another device', async () => {
   await app.open(roomView);
   answers[ROOM] = offered('codex');
   await changed();
-  expect(line()!.textContent).toBe('codex · Automatic · Idle');
+  expect(words()).toBe('codex · Automatic · Idle');
   await openSheet();
   expect(texts()[0]).toEqual(['Automatic', 'claude', '✓codex', 'agy']);
 });
@@ -354,11 +417,17 @@ it('shows the tools with their reasons and no models when none can run', async (
   const all = { claude: 'signed-out', codex: 'not-installed', agy: 'not-in-rooms' };
   const { app } = await open({ room: { ...offered(null, 'claude', all), tool: null, models: [] } });
   await app.open(roomView);
-  expect(line()!.textContent).toBe('Automatic · Idle');
+  expect(words()).toBe('Automatic · Idle');
   await openSheet();
   expect(groups()).toHaveLength(1);
   expect(dialog()!.textContent).toContain('No tool can run now.');
 });
+
+/** A hosted product, so that the room has its Live view. */
+const product = {
+  hosting: true, state: 'not set up', running: false, addresses: [], commands: false, commit: null, ahead: null, versions: [],
+  lastBuild: null, valuesNewer: false, keepsEnding: false, publishing: null,
+};
 
 const versioned = (model: string | null, extra: object = {}) => ({
   tool: 'claude', model, models: ['opus', 'sonnet'], names: { opus: 'opus 5.6', sonnet: 'sonnet' }, ...extra,
@@ -367,8 +436,8 @@ const versioned = (model: string | null, extra: object = {}) => ({
 it('shows a model with the version the server names, in the line, its screen reader words and the sheet', async () => {
   const { app } = await open({ room: versioned('opus') });
   await app.open(roomView);
-  expect(line()!.textContent).toBe('claude · opus 5.6 · Idle');
-  expect(line()!.getAttribute('aria-label')).toBe('claude · opus 5.6 · Idle');
+  expect(word()).toBe('opus 5.6');
+  expect(words()).toBe('claude · opus 5.6 · Idle');
   await openSheet();
   expect(dialog()!.querySelector('p')!.textContent).toBe('claude · opus 5.6 · Idle');
   expect(options().map((entry) => entry.textContent)).toEqual(['Automatic', '✓opus 5.6', 'sonnet']);
@@ -376,7 +445,7 @@ it('shows a model with the version the server names, in the line, its screen rea
   app.post.mockReturnValueOnce(new Promise(() => {}));
   await pick('sonnet');
   expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: 'sonnet' });
-  expect(line()!.textContent).toBe('claude · sonnet · Idle');
+  expect(words()).toBe('claude · sonnet · Idle');
 });
 
 it('names the last turn’s model with its version where the server gives one', async () => {
@@ -384,13 +453,20 @@ it('names the last turn’s model with its version where the server gives one', 
   await app.open(roomView);
   await answer('claude-opus-5-6');
   // Without a name the model stands as the tool reported it: the page never builds a version.
-  expect(line()!.textContent).toBe('claude · Automatic (claude-opus-5-6) · Idle');
+  expect(words()).toBe('claude · Automatic (claude-opus-5-6) · Idle');
   answers[ROOM] = versioned(null, { ran: { model: 'claude-opus-5-6', name: 'opus 5.6' } });
   await changed();
-  expect(line()!.textContent).toBe('claude · Automatic (opus 5.6) · Idle');
-  expect(line()!.getAttribute('aria-label')).toBe('claude · Automatic (opus 5.6) · Idle');
+  expect(words()).toBe('claude · Automatic (opus 5.6) · Idle');
   await openSheet();
   expect(dialog()!.querySelector('p')!.textContent).toBe('claude · Automatic (opus 5.6) · Idle');
+});
+
+it('is disabled on dev with the rest of the input box', async () => {
+  const { app } = await open({ instance: 'dev' });
+  await app.open(roomView);
+  expect(line()!.matches(':disabled')).toBe(true);
+  await openSheet();
+  expect(dialog()).toBeNull();
 });
 
 it('keeps two models apart that have the same name', async () => {

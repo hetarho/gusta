@@ -1,4 +1,4 @@
-// The mark beside the title of the lobby or a room, and its sheet for the orchestrator's tool and model (HYPER-38).
+// The control in the input box of the lobby or a room, and its sheet for the orchestrator's tool and model (HYPER-38).
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Connection } from '../../api/transport';
@@ -16,20 +16,29 @@ const TOOL_REASONS = {
 } as const;
 
 /**
- * The tool, then the chosen model, or automatic with the model of the last turn of the same tool. Empty while nothing
- * was read.
+ * `labels` are the tool, then the chosen model, or automatic with the model of the last turn of the same tool. Empty
+ * while nothing was read. `word` is the control's own: the chosen model, else the chosen tool, else automatic.
  */
-function choiceLabels(lang: Language, choice?: ModelChoice, conversation?: Conversation) {
+function choiceWords(lang: Language, choice?: ModelChoice, conversation?: Conversation) {
   const { saved, pending } = choice ?? {};
-  if (!saved) return [];
+  // Nothing was read: the control names what is chosen with it and claims no choice.
+  if (!saved) return { labels: [], word: t(lang, 'model') };
   const toolPending = pending && pending.model === undefined;
+  const chosenTool = toolPending ? pending.tool : saved.choice;
   // The model chosen for another tool is known only with the server's answer.
-  if (toolPending && pending.tool !== saved.tool) return [pending.tool ?? t(lang, 'modelAuto')];
+  if (toolPending && pending.tool !== saved.tool) {
+    const tool = pending.tool ?? t(lang, 'modelAuto');
+    return { labels: [tool], word: tool };
+  }
   const model = pending && !toolPending ? pending.model : saved.model;
+  if (model) {
+    const name = modelLabel(saved, model);
+    return { labels: [saved.tool, name], word: name };
+  }
   const { ran } = conversation ?? {};
   const known = saved.tool && ran && (!ran.tool || ran.tool === saved.tool);
-  if (model) return [saved.tool, modelLabel(saved, model)];
-  return [saved.tool, known ? fill(t(lang, 'modelAutoLast'), { model: modelLabel(saved, ran.model) }) : t(lang, 'modelAuto')];
+  const automatic = known ? fill(t(lang, 'modelAutoLast'), { model: modelLabel(saved, ran.model) }) : t(lang, 'modelAuto');
+  return { labels: [saved.tool, automatic], word: chosenTool ?? t(lang, 'modelAuto') };
 }
 
 /** The model as the server names it, with its version. Without a name it stands as it is: the page builds no version. */
@@ -37,22 +46,25 @@ function modelLabel({ names, ran }: SavedModel, model: string) {
   return ran?.model === model ? ran.name : names?.[model] ?? model;
 }
 
-export function ModelLine({ lang, status, choice, conversation, working, connection, dev, load, choose, dismiss }: {
+export function ModelControl({ lang, status, choice, conversation, working, connection, load, choose, dismiss }: {
   lang: Language;
   /** The room's status or the lobby's version. */
   status: string;
-  choice?: ModelChoice; conversation?: Conversation; working: boolean; connection: Connection; dev: boolean;
+  choice?: ModelChoice; conversation?: Conversation; working: boolean; connection: Connection;
   load: () => void; choose: (tool: string | null, model?: string | null) => void; dismiss: () => void;
 }) {
   const [pressed, setPressed] = useState(false);
-  const line = useRef<HTMLButtonElement>(null);
-  const text = [...choiceLabels(lang, choice, conversation), status].filter(Boolean).join(' · ');
+  const control = useRef<HTMLButtonElement>(null);
+  const { labels, word } = choiceWords(lang, choice, conversation);
+  // What the sheet says at its top. The control's name has the same words.
+  const text = [...labels, status].filter(Boolean).join(' · ');
+  const name = [...labels.length ? labels : [word], status].filter(Boolean).join(' · ');
   const { saved, pending, error } = choice ?? {};
   // A choice that was taken back shows its reason where the choice was made.
   const open = pressed || error !== undefined;
   const tools = saved?.tools;
   const noTool = Boolean(saved && !saved.tool && !tools?.some(({ available }) => available));
-  const reason = dev ? t(lang, 'devBanner') : connection !== 'online' ? t(lang, connection)
+  const reason = connection !== 'online' ? t(lang, connection)
     : !saved ? t(lang, 'modelUnread') : noTool && !tools ? t(lang, 'modelNoTool') : null;
   const toolPending = pending && pending.model === undefined;
   const chosenTool = toolPending ? pending.tool : saved?.choice ?? null;
@@ -65,7 +77,7 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
   function close() {
     setPressed(false);
     dismiss();
-    line.current?.focus();
+    control.current?.focus();
   }
 
   function pressTool(tool: string | null) {
@@ -98,23 +110,17 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
     );
   }
 
-  if (!text) return null;
   return (
     <>
-      <p className="shrink-0">
-        {/* A mark, not one of the header's square buttons. Its pressing area is the whole title block. The tool, the model and the status
-            are its name, and the sheet shows them. */}
-        <button ref={line} type="button" aria-label={text} aria-haspopup="dialog"
-          className="title-more after:absolute after:inset-0 after:rounded-lg"
-          onClick={() => {
-            setPressed(true);
-            if (!saved) load();
-          }}>
-          <span className="sr-only">{text}</span>
-          <DownIcon />
-        </button>
-      </p>
-      {/* Outside the header, whose rules for its buttons and lines would restyle the sheet. */}
+      <button ref={control} type="button" className="model-control" aria-label={name} aria-haspopup="dialog"
+        onClick={() => {
+          setPressed(true);
+          if (!saved) load();
+        }}>
+        <span>{word}</span>
+        <DownIcon />
+      </button>
+      {/* Outside the input box, whose rules for its buttons and lines would restyle the sheet. */}
       {open && createPortal(
         <Sheet title={t(lang, tools && !reason ? 'toolAndModel' : 'model')} close={close} dismissable>
           <p className="type-secondary text-muted">{text}</p>

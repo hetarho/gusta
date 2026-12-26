@@ -45,8 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T459 | The model control stands in the input box | HYPER | - | todo |
-| T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
 | T461 | The lobby gets a notice only for what the owner has to know | HYPER | - | todo |
 | T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
 | T463 | The room list carries the last result of each room | HYPER | - | todo |
@@ -65,7 +63,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T408
-- gusta-implement-task T459
 - gusta-implement-task T461
 - gusta-implement-task T462
 - gusta-implement-task T463

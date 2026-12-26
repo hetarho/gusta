@@ -332,15 +332,10 @@
   .conversation-heading button { @apply w-(--size-target) shrink-0 rounded-lg text-accent hover:bg-raised; font-size: calc(var(--size-icon) * 1.5); line-height: 1; }
   .conversation-heading h1 { @apply type-heading-2; font-family: var(--font-sans); }
   .conversation-heading p { @apply min-w-0 truncate type-caption text-muted; }
-  /* The name of a room and the mark beside it. The name keeps room for its first letters, and what else the header holds gives way. */
-  .heading-name { @apply relative flex min-h-(--size-target) min-w-0 items-center gap-1; flex: 1 0 calc(var(--name-least) + var(--spacing) * 5); }
+  /* The name of a room. It keeps room for its first letters, and what else the header holds gives way. */
+  .heading-name { @apply flex min-h-(--size-target) min-w-0 items-center gap-1; flex: 1 0 var(--name-least); }
   .heading-name > p { flex-shrink: 999; }
-  /* The mark that the title can be pressed. */
-  .conversation-heading .title-more { @apply grid w-auto place-items-center text-accent hover:bg-transparent; min-height: 0; }
-  .title-more .icon { @apply size-4; }
-  .conversation-heading .title-more:focus-visible { outline: none; }
-  .title-more:focus-visible::after { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-  /* One line: the photo, the text, the microphone and Send. The corners are those of a pill as high as that line. */
+  /* One line: the photo, the text, the model, the microphone and Send. The corners are those of a pill as high as that line. */
   .composer { @apply mx-2 mb-2 border border-edge bg-canvas; border-radius: calc(var(--size-target) / 2); }
   .composer:has(textarea:focus-visible) { outline: 2px solid var(--color-accent); }
   .composer > p { @apply px-3 py-1 type-secondary; }
@@ -352,16 +347,22 @@
     max-height: calc(var(--size-target) + (var(--input-lines-max) - 1) * var(--type-input) * var(--leading-body));
   }
   .composer textarea::placeholder { @apply text-muted; }
-  .tool-row { @apply grid items-end; grid-template: "photo field voice send" / auto minmax(0, 1fr) auto auto; }
+  /* The model's column is as wide as its word and at most a third of the box. */
+  .tool-row { @apply grid items-end; grid-template: "photo field model voice send" / auto minmax(0, 1fr) fit-content(33.333%) auto auto; }
   .tool-row > textarea { grid-area: field; }
-  .tool-row > .tool:nth-of-type(1) { grid-area: photo; }
-  .tool-row > .tool:nth-of-type(2) { grid-area: voice; }
+  .tool-row > .tool:first-of-type { grid-area: photo; }
+  .tool-row > .model-control { grid-area: model; }
+  .tool-row > .tool[aria-pressed] { grid-area: voice; }
   .tool-row > .tool-send:last-child { grid-area: send; }
   /* A text of several lines has the whole width, and the tools stand under it. */
-  .composer[data-tall] .tool-row { grid-template: "field field field field" "photo . voice send" / auto minmax(0, 1fr) auto auto; }
+  .composer[data-tall] .tool-row { grid-template-areas: "field field field field field" "photo . model voice send"; }
   /* A finger's size to press, and a smaller disc that is drawn: the colour stops at the padding. */
   .tool { @apply grid size-(--size-target) shrink-0 place-items-center rounded-full bg-clip-content p-1.5 text-accent hover:bg-raised disabled:opacity-45 aria-disabled:opacity-45; }
   .tool-send { @apply bg-accent text-on-accent hover:bg-accent; }
+  /* A word and a small mark, as high as a tool. A long word is shortened from its end. */
+  .model-control { @apply flex w-full min-w-(--size-target) items-center justify-center gap-1 rounded-full px-2 type-secondary text-muted hover:bg-raised disabled:opacity-45; }
+  .model-control > span { @apply min-w-0 truncate; }
+  .model-control > .icon { @apply size-4 shrink-0; }
   .tool-status { @apply truncate px-3 type-secondary text-muted; }
   /* As high with a button in it as without, so that the phases of the voice move nothing. */
   .tool-status:not(.sr-only) { @apply grid items-center; min-height: var(--size-target); }
@@ -995,32 +996,17 @@
 
   /* The conversation goes on behind the input box, and what floats over it stands above that box. */
   .chat-stage { @apply relative isolate flex min-h-0 flex-1 flex-col; }
-  .chat-stage .chat-scroll { --list-head: 0px; --list-foot: calc(var(--console-height, 0px) + var(--spacing) * 3); padding-top: var(--list-head); padding-bottom: var(--list-foot); scroll-padding-block: calc(var(--list-head) + 0.5rem) var(--list-foot); }
+  .chat-stage .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--spacing) * 3); padding-bottom: var(--list-foot); scroll-padding-block: 0.5rem var(--list-foot); }
   /* The lobby has no line for the status. Its room is kept while nothing works too: what comes or goes there moves no word of the conversation. */
   .chat-stage[data-docked] .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--size-small) + var(--spacing) * 5); }
-  /* Under the tabs the conversation reaches up behind them by the height of the header. So the header and the tabs can step up while the owner
-     reads on, and come back on the way back, and no word of the text moves. The light of the shown tab falls on it. */
+  /* The light of the shown tab falls on the conversation under it. */
   .tab-strip ~ * .chat-stage {
-    margin-top: calc(0px - var(--size-header));
-    background-image: linear-gradient(var(--stage) var(--size-header), color-mix(in srgb, var(--stage) 46%, transparent) 9rem, transparent 19rem);
-  }
-  .tab-strip ~ * .chat-stage .chat-scroll { --list-head: var(--size-header); }
-  .conversation[data-tabbed][data-reading] { --step: translateY(calc(0px - var(--size-header))); --heading-shown: 0; --heading-press: none; }
-  /* What the keyboard of a phone leaves belongs to the conversation: the header is away while the owner types there too. */
-  @media (height < 30rem) and (pointer: coarse) {
-    .conversation[data-tabbed]:has(.composer textarea:focus) { --step: translateY(calc(0px - var(--size-header))); --heading-shown: 0; --heading-press: none; }
+    background-image: linear-gradient(var(--stage), color-mix(in srgb, var(--stage) 46%, transparent) calc(9rem - var(--size-header)), transparent calc(19rem - var(--size-header)));
   }
   /* Where the keyboard lies over the page (iOS), src/app/keyboard.ts gives the client the part that is left, so the tabs and the line above the
      input box stay in sight. The home bar is under the keyboard then. */
   :root[data-keyboard] .shell { top: var(--view-top); height: var(--view-height); padding-bottom: 0; }
   :root[data-keyboard] .chat-stage + .chat-input { margin-bottom: 0; padding-bottom: 0; }
-  :root[data-keyboard] .conversation[data-tabbed]:has(.composer textarea:focus) { --step: translateY(calc(0px - var(--size-header))); --heading-shown: 0; --heading-press: none; }
-  .conversation-heading { opacity: var(--heading-shown, 1); pointer-events: var(--heading-press, auto); }
-  .conversation-heading, .tab-strip, .tab-strip ~ :not(.contents), .toasts { transform: var(--step, none); }
-  @media (prefers-reduced-motion: no-preference) {
-    .conversation-heading { transition: transform 0.2s ease-out, opacity 0.15s ease-out; }
-    .tab-strip, .tab-strip ~ :not(.contents), .toasts { transition: transform 0.2s ease-out; }
-  }
   .status-dock { @apply pointer-events-none absolute inset-x-2 z-10 flex flex-col gap-2; bottom: calc(var(--console-height, 0px) + var(--spacing) * 2); }
   .status-row { @apply flex w-full items-center justify-end gap-2; }
   .status-row > * { @apply pointer-events-auto; }
@@ -1058,7 +1044,6 @@
 
   /* Toasts: capsules at the top. A warning then rests as a coin in the line above the input box, and its words come back above the coin. */
   .toasts { @apply pointer-events-none absolute inset-x-2 z-10 flex flex-col items-center gap-2; top: calc(var(--spacing) * 2); }
-  .tab-strip ~ * .toasts { top: calc(var(--size-header) + var(--spacing) * 2); }
   .toasts-again { @apply flex flex-col items-start gap-2; }
   .toast-coins { @apply flex shrink-0 gap-3.5; }
   .toast-coins:empty { @apply hidden; }
