@@ -576,14 +576,6 @@ gusta-kind: sessions
 - 261226 suggest T531: test/agent-adapter.test.mjs의 두 테스트(:406 work scout, :652 계정 추가)가 이 호스트에서 T531 변경과 무관하게 실패한다. 호스트의 도구·계정 상태에 기대는 것으로 보이니 마감 검사에서 확인하고 필요하면 주입으로 격리하는 태스크를 만든다.
 - 261226 decided T532: T532 `vibe inbox rewrite` 파일 형식과 같은 id가 두 번 나올 때의 처리 → 한 줄에 `<id> <새 본문>`(id 뒤 나머지가 그대로 본문이라 따옴표·|를 이스케이프하지 않음), 같은 id가 두 번이면 호출 전체를 거절하고 아무것도 쓰지 않음. 대안: JSON 항목 | 마지막 항목이 이김. 이유: 번역 한 줄이 본문 한 줄이라 가장 단순하고, 같은 id 두 번은 작성 실수라 어느 쪽을 고를 근거가 없음
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T531 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | 530a39666499 | 2026-12-26T22:37Z |
-| T532 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | 95daf429f5ec | 2026-12-26T22:40Z |
-| T538 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | a6a140dc1e55 | 2026-12-26T22:42Z |
-| T533 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | b49abe80c1a5 | 2026-12-26T22:43Z |
-
 ## log
 - 261226 gusta-update-ssot HYPER r54: HYPER-4✎ HYPER-51✎, T524-T530 rewritten
 - 261226 T533 done
