@@ -1081,10 +1081,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-chat-304b220a",
-      "head": "500484b049293e5b35e5030c9937284a6e3e1cf8",
+      "head": "96c784780c79d3a8987c1c641557c4875851c2e8",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-26T14:24:39.888Z",
+      "status": "working",
+      "at": "2026-12-26T14:31:26.348Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
