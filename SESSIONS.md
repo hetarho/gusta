@@ -566,6 +566,7 @@ gusta-kind: sessions
 - 261226 suggest HYPER-41: T496 뒤 남은 틈: 프로젝트 폴더의 SETTINGS가 커밋되지 않은 채 작업 공간으로 옮겨지면 그 작업 공간은 바뀐 파일이 있는 것으로 보여 자동으로 지워지지 않는다(T497 목록에서 소유자가 지운다). 폴더가 사라진 작업 공간과 worktree 없이 남은 gusta-chat 브랜치도 정리 대상이 아니다. 추천: 프로젝트 폴더와 내용이 같은 설정 파일은 변경으로 보지 않고, 반영된 브랜치만 남은 경우도 지우는 태스크를 검토하기
 - 261226 decided T497: T497 범위: 목록 화면이 hyper/src/screens가 아니라 features/conversations/PastSheet.tsx에 있고 라우트는 계약 파일(hyper-contract.json)에 있어 touches를 실제 파일 9개로 좁혔다 (alt: 5개 한도에 맞춰 강제 삭제를 hyper-rooms.mjs에 넣기). 이유: 강제 삭제는 브랜치 이름 규칙을 아는 hyper-workspaces.mjs에 두어야 응집이 맞다. 원격이 브랜치 삭제를 거절하면 여기서는 이미 지운 뒤 어느 원격에 남았는지 알린다
 - 261226 parked T497: T497: review findings remain after 2 fix rounds (P1 T514 · src/hyper-workspaces.mjs:170–172); decide how to proceed
+- 261226 decided T498: T498: how vibe prune prints its one line and what marks a worktree as GUSTA's. Chosen: the line goes to standard error and into the JSON as summary, so callers that parse standard output go on working (alternative: replace the JSON with the line). A worktree is GUSTA's by its branch prefix and by living under the worktree home, or for a session and a Yammy candidate by the session marker of that branch, because vibe session open accepts a path outside the home (alternative: the home alone, which would leave such sessions for good). A remote branch at another tip than the local one now stays even when land holds it.
 
 ## unlanded
 | id | tag | branch | commit | at |
