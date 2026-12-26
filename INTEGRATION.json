@@ -994,11 +994,11 @@
       "branch": "gusta-session-start-a9395a2c-37b62714",
       "head": "23d236f18e40433da9a593ce640c7970ee060eca",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T06:48:25.541Z",
+      "status": "paused",
+      "at": "2026-12-26T06:48:27.175Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "a80c9fde80fdc6202ed5f87b0190d079d887145a"
     },
     "04ec9b58c13a7c8173fe859a": {
