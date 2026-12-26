@@ -1118,10 +1118,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-cleanup-220737c0",
-      "head": "72efd90446cd5729fc98a2f44f2e5dfdfb2c9fae",
+      "head": "54bbc123fae9f99c0443b5ee595a6c1eff95165f",
       "land": "main",
       "status": "working",
-      "at": "2026-12-26T19:26:50.229Z",
+      "at": "2026-12-26T19:27:35.685Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
