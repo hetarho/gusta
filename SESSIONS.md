@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T04:01Z | T455 | gusta-session-start-dlgmodel-c67cb602 | 4a14102ca4e4 | 76d8b0db5f7ce7c53f03cd00 |
+| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T04:03Z | - | gusta-session-start-dlgmodel-c67cb602 | 3e0d71a7fe1b | 76d8b0db5f7ce7c53f03cd00 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -517,8 +517,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T452 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 2ebf6e61ece3 | 2026-12-26T03:49Z |
+| T455 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 3e0d71a7fe1b | 2026-12-26T04:03Z |
 
 ## log
+- 261226 T455 done
 - 261226 T452 done
 - 261226 sketch delegated-default-model: ARCH r39 HYPER r43 -> T452 T453 T454
 - 261226 sketch delegated-default-model start
@@ -538,4 +540,3 @@ gusta-kind: sessions
 - 261225 ideation chat-plain-ui converted
 - 261225 T424 done
 - 261225 ab chat-plain-ui-3: keep b as sketch/chat-answer-first — Smoked glass, the answer first: the conversation is the screen with one thin line above and below,…
-- 261225 T422 done
