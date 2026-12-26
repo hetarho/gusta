@@ -30,6 +30,7 @@ gusta-kind: report
 - task T516: completed · claude[default] (02a49fb55be4)
 - task T517: completed · claude[default] (05da3ba580f6)
 - session T499: cancelled (signal) · claude/sonnet@high → claude[default] (015a1f7a2e0b)
+- task T499: completed · claude/sonnet@high → codex (39cbb93daaa6)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -415,6 +416,8 @@ gusta-kind: report
 - 261226 decided T497: T497 범위: 목록 화면이 hyper/src/screens가 아니라 features/conversations/PastSheet.tsx에 있고 라우트는 계약 파일(hyper-contract.json)에 있어 touches를 실제 파일 9개로 좁혔다 (alt: 5개 한도에 맞춰 강제 삭제를 hyper-rooms.mjs에 넣기). 이유: 강제 삭제는 브랜치 이름 규칙을 아는 hyper-workspaces.mjs에 두어야 응집이 맞다. 원격이 브랜치 삭제를 거절하면 여기서는 이미 지운 뒤 어느 원격에 남았는지 알린다
 - 261226 decided T498: T498: how vibe prune prints its one line and what marks a worktree as GUSTA's. Chosen: the line goes to standard error and into the JSON as summary, so callers that parse standard output go on working (alternative: replace the JSON with the line). A worktree is GUSTA's by its branch prefix and by living under the worktree home, or for a session and a Yammy candidate by the session marker of that branch, because vibe session open accepts a path outside the home (alternative: the home alone, which would leave such sessions for good). A remote branch at another tip than the local one now stays even when land holds it.
 - 261226 decided T500: vibe prune의 요약 줄에 실행 기록 수를 항상 쓸까, 지운 것이 있을 때만 쓸까? 지운 것이 있을 때만 쓴다(실행 기록 N). 대안: 항상 쓰기. 이유: 기존 테스트 두 곳(test/prune.test.mjs, test/vibe.test.mjs)이 이전 줄과 결과를 그대로 검사하고 touches 밖이다
+- 261226 decided T499: T499 runs on codex instead of claude[default]: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
+- 261226 decided T499: 실행 기록 정리를 따로 호출할까? vibePrune이 이미 같은 사용자로 기록을 지우고 합산하므로 한 번만 호출한다(대안: 기록을 다시 순회). 구현 메모에 명시한 agent-adapter의 PID 기록 한 줄은 touches에서 누락되어 결과에 명시한다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -489,6 +492,7 @@ gusta-kind: report
 - review T517 (unit 24): approved by codex
 - time: 2h00m — implementation 1h39m/24 (model 1h34m, task checks 4m), failed 3m/1, gate 0m, CI 0m, host 18m; slowest T503 19m; input 28.1M tokens, cache read 94%
 - task checks: 35 runs, 4m
+- review T499 (unit 1): approved by claude[default], 2 findings
 
 ## next
 - loop stopped: signal
