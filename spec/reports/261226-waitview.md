@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-waitview
-> mode:autopilot | host:srv2304254 | from:2026-12-26T09:57:35.334Z | to:2026-12-26T11:00:00.301Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T09:57:35.334Z | to:- | push:-
 
 ## done
 - task T478: completed · claude/sonnet@high → claude[default] (3b7d38f5e4e0)
