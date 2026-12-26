@@ -554,20 +554,6 @@ gusta-kind: sessions
 - 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T473 | acctrch | gusta-session-start-acctrch-ba19be95 | bc9d4c0e8f93 | 2026-12-26T09:25Z |
-| T477 | acctrch | gusta-session-start-acctrch-ba19be95 | 3c317cfd7f42 | 2026-12-26T09:48Z |
-| T474 | acctrch | gusta-session-start-acctrch-ba19be95 | ab6562ecd0a1 | 2026-12-26T10:03Z |
-| T484 | acctrch | gusta-session-start-acctrch-ba19be95 | de53a5077aeb | 2026-12-26T10:10Z |
-| T486 | acctrch | gusta-session-start-acctrch-ba19be95 | 163708d1551e | 2026-12-26T10:13Z |
-| T475 | acctrch | gusta-session-start-acctrch-ba19be95 | 0af9e22bee72 | 2026-12-26T10:18Z |
-| T476 | acctrch | gusta-session-start-acctrch-ba19be95 | 4feb6ad53156 | 2026-12-26T10:26Z |
-| T487 | acctrch | gusta-session-start-acctrch-ba19be95 | 083ac6212d0c | 2026-12-26T10:28Z |
-| T489 | acctrch | gusta-session-start-acctrch-ba19be95 | ecc249e3d1b2 | 2026-12-26T11:04Z |
-| T490 | waitview | gusta-session-start-waitview-e9798664 | fadda889b670 | 2026-12-26T11:14Z |
-
 ## log
 - 261226 T490 done
 - 261226 T489 done
