@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T15:51Z | T494 | gusta-session-start-cleanup-220737c0 | 4d75f8cc1456 | bf8badc238261d3e44411c57 |
+| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T15:54Z | - | gusta-session-start-cleanup-220737c0 | 4d75f8cc1456 | bf8badc238261d3e44411c57 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -555,7 +555,13 @@ gusta-kind: sessions
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 - 261226 decided T494: T494 touches에 test/hyper-e2e.test.mjs를 더했다. 선택: 같은 태스크에서 기대값을 고침(잠긴 방 넘김은 이제 새 대화로 가고, 커밋 없는 프로젝트라 HYPER-41 이유로 거절). 대안: 후속 태스크. 이유: 이전 거절 문장을 단언해 이 변경으로 반드시 깨진다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T494 | cleanup | gusta-session-start-cleanup-220737c0 | 4d75f8cc1456 | 2026-12-26T15:54Z |
+
 ## log
+- 261226 T494 done
 - 261226 owner confirmed the recommended choices of T491 and T492 (lock without install time, host update takes remote land first)
 - 261226 T504 done
 - 261226 T492 done
@@ -575,4 +581,3 @@ gusta-kind: sessions
 - 261226 T482 done
 - 261226 T487 done
 - 261226 T481 done
-- 261226 T476 done
