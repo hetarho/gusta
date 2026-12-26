@@ -55,7 +55,6 @@ gusta-registered: true
 | T529 | The lobby's Settings shows the agent tools and updates them at a press | HYPER | T527 T528 | blocked@261226 |
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | blocked@261226 |
 | T533 | A request to translate the inbox is carried out by a session through `vibe inbox rewrite` | ARCH | T532 | todo |
-| T538 | Fix review findings of T532 | ARCH | - | todo |
 | T534 | The server gives a device whose external session ended by its idle time a right to reconnect | HYPER ARCH | - | todo |
 | T535 | A waiting reconnect request reaches the trusted devices as a system notification | HYPER | T534 | todo |
 | T536 | The external page offers Reconnect to a device that may reconnect | HYPER | T534 | todo |
@@ -73,7 +72,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T538
+- gusta-implement-task T534
 - gusta-implement-task T533
 - gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
 - gusta-sketch agent-tool-updates (four recommendations in HYPER-51 wait for the owner)
