@@ -417,6 +417,9 @@ export async function createHyperServer({ env = process.env, root, settings, ins
         context.services[name] = service
         addRoutes(routes, await module.routes?.(context, service) ?? [])
       }
+      // After every service: a pass sweeps the rooms' workspaces and tells the rooms (ARCH-33).
+      const sweep = context.services.projects && context.services.rooms && await load('./hyper-sweep.mjs')
+      if (sweep) started.push(await sweep.create({ ...context, log }))
     }
     server = createServer(handle)
     const portKey = instance === 'dev' ? 'hyper-dev-port' : 'hyper-port'
