@@ -1,5 +1,6 @@
 import { YAMMY_LEVELS } from './providers.mjs'
 import { acceptsPolicy, agentList } from './agent-policy.mjs'
+import { TASK_ID } from './spec-format.mjs'
 export { validChatModel } from './providers.mjs'
 export { MAX_POLICY_LENGTH } from './agent-policy.mjs'
 
@@ -117,10 +118,19 @@ export function settingSuggestion(value) {
 
 // Re-project at both boundaries. The plan is display-only text. Commands, logs,
 // private paths and unrelated fields from a producer never enter the view.
+const DELEGATED_PHASES = ['implementation', 'review', 'integration', 'verification']
+const DELEGATED_LIMIT = 32
 export function turnProgress(value) {
-  const { plan, work, check, setting } = value ?? {}
-  const result = { plan: null, work: null, check: null, setting: settingSuggestion(setting) }
+  const { plan, work, check, setting, delegated } = value ?? {}
+  const result = { plan: null, work: null, check: null, setting: settingSuggestion(setting), delegated: [] }
   const count = n => Number.isSafeInteger(n) && n >= 0
+  const task = id => typeof id === 'string' && id.length <= 12 && TASK_ID.test(id)
+  // Delegated work a turn waits for: one entry per running task, each task once.
+  for (const entry of Array.isArray(delegated) ? delegated.slice(0, DELEGATED_LIMIT) : []) {
+    if (!task(entry?.task) || !DELEGATED_PHASES.includes(entry.phase) || !count(entry.completed) || !count(entry.total) ||
+        entry.total < 1 || entry.completed > entry.total || result.delegated.some(kept => kept.task === entry.task)) continue
+    result.delegated.push({ task: entry.task, phase: entry.phase, completed: entry.completed, total: entry.total })
+  }
   if (Array.isArray(plan?.steps) && plan.steps.length > 0 && plan.steps.length <= 12 &&
       plan.steps.every(s => typeof s === 'string' && s.trim() && s.length <= 100 && !unprintable.test(s)) &&
       count(plan.completed) && plan.completed <= plan.steps.length) {
@@ -135,7 +145,7 @@ export function turnProgress(value) {
       [check.index, check.total, check.bytes, check.elapsed, check.quiet].every(count) &&
       check.index > 0 && check.index <= check.total && check.quiet <= check.elapsed) {
     const { tier, index, total, bytes, elapsed, quiet } = check
-    result.check = { tier, index, total, bytes, elapsed, quiet }
+    result.check = { tier, index, total, bytes, elapsed, quiet, ...(task(check.task) ? { task: check.task } : {}) }
   }
   return result
 }

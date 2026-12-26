@@ -51,6 +51,7 @@ import { openIntegrationBranch, reviewRepair, REVIEW_REMAINS } from './integrati
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
 import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
+import { delegatedReporter } from './chat-progress.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 // The owner ended the run: no repair follows on its own.
@@ -255,7 +256,7 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
   try {
     return await new Promise((resolve) => {
       const child = spawn(config.command, config.args, { cwd: job.workspace, env: { ...process.env, ...options.env,
-        GUSTA_VIBE_UNIT: '1', GUSTA_VIBE_TAG: options.tag, GUSTA_DIFF_BASE: job.diffBase, GUSTA_TIER: 'task', GUSTA_CHECK_LOG: checkLog, [COMMAND_ADAPTER_ENV]: options.adapter ? wrappedFile : undefined },
+        GUSTA_VIBE_UNIT: '1', GUSTA_VIBE_TAG: options.tag, GUSTA_CHAT_TASK: job.taskId ?? job.brief?.taskId, GUSTA_DIFF_BASE: job.diffBase, GUSTA_TIER: 'task', GUSTA_CHECK_LOG: checkLog, [COMMAND_ADAPTER_ENV]: options.adapter ? wrappedFile : undefined },
         detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', log.fd] })
       const kill = (signal) => { try { process.platform === 'win32' ? child.kill(signal) : process.kill(-child.pid, signal) } catch {} }
       const stop = (reason) => { stopped ??= reason; kill('SIGTERM'); forced ??= setTimeout(() => kill('SIGKILL'), 2000) }
@@ -651,6 +652,10 @@ export async function vibeLoop(options = {}, injected = {}) {
   const appliedConfig = { pushEachUnit: options.pushEachUnit ?? eachUnit, ...(options.deadline === undefined ? {} : { deadline: new Date(deadline).toISOString() }), ...(optionHours === undefined ? {} : { finalReserveHours: optionHours }) }
   let requestedConfig = { ...appliedConfig }, phase = 'preflight', heartbeatAt = new Date().toISOString(), supervisor = null, closing = false
   const metadata = new LoopMetadata(root, directory, report, options.tag, runId, { fault: deps.fault, beat: deps.beat })
+  // The plan of a chat turn that waits for this run: the host writes the running task and its phase,
+  // with no session and no model. openTasks: the scope's open tasks at the last boundary.
+  const turn = delegatedReporter('loop', { ...process.env, ...options.env })
+  let openTasks = [], lastFinished = null
   const controller = new AbortController()
   let stopReason = null, watching = null, checkpointAt = start
   // The session's row between its start and end beats. A unit can stay quiet past STALE_MINUTES
@@ -1029,6 +1034,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const job = { schemaVersion: 1, role: 'reviewer', mode: 'autopilot', workspace: root, tag: options.tag, attempt: `loop-${options.tag}-${runId.slice(0, 8)}-${count}`, taskId, tasks: [taskId],
       baseCommit, commit, ...(reasons.length ? { risk: { reasons } } : {}), brief, route: reviewRoute, cliCommand: [process.execPath, cli], permissionMode: 'acceptEdits', headlessMcp: mcp, hostManaged: true }
     const started = deps.now(), reviewed = await checkoutNow()
+    turn.tell(taskId, 'review')
     const receipt = await deps.execute({ ...options, ...appliedConfig }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: Math.min(timeoutMs, Math.max(1, deadline - deps.now())) })
     await tellSignIn(receipt, reviewRoute, started)
     // A reviewer is read-only: anything it left in the tree is kept aside, not reviewed work.
@@ -1353,12 +1359,14 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (openRepair(gateRepair)) {
       if (mergeDue !== gateRepair.task) return
       const { advanceBranch } = await import('./vibe.mjs')
+      turn.tell(mergeDue, 'integration')
       const brought = await takeLanding(context, (await git(root, ['rev-parse', 'HEAD'])).trim(), { advance: (name, commit) => advanceBranch(context, name, commit), message: `Merge the closing repair ${mergeDue} into ${context.branches.integration}` })
       await event(brought.ok ? 'repair-merged' : 'repair-merge-waits', { unit: count, task: mergeDue, ...brought })
       if (brought.ok) mergeDue = null
       return
     }
     const task = mergeDue, prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
+    turn.tell(task, 'integration')
     const result = await deps.merge({ ...options, targetRoot: root, agentChecks: unitChecks(dispatches) }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
     await tookIn(result.took ?? [], prior)
     if (result.ok) {
@@ -1459,6 +1467,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         await event('shared-integration', { reason: result.reason ?? 'landed', candidate: result.gate?.candidate ?? null, ...(result.working?.length ? { working: result.working.map(({ tag, host }) => `${tag}@${host}`) } : {}) })
         return result
       }
+      turn.tell(lastFinished, 'verification')
       integrationState = await finish()
       // Nothing another session does is waited for. Only while the remote does not answer does the host
       // try again, with no model call. A stop the user asked for ends after this one attempt.
@@ -1551,6 +1560,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         return false
       }
       gateAttempts++
+      turn.tell(lastFinished, 'verification')
       const round = []
       const planned = batchPlan(), runs = planned ? [{ plan: planned.source }] : batchVerify.map((command) => ({ command }))
       for (const [index, run] of runs.entries()) {
@@ -1704,6 +1714,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         recovery = null
       }
       if (scope) growScope(status.remaining ?? [])
+      openTasks = (status.remaining ?? []).map((task) => task.id).filter(inScope)
       // An st outside FORMAT (a hand close from before this run) is repaired like a rejected close:
       // one repair unit, then parked. The closing lint still reports what stays broken.
       if (!recovery && status.issues?.length) {
@@ -1849,6 +1860,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       let receipt, unitStart, requeue = false, retried = false
       for (;;) {
         phase = 'unit'; await save()
+        turn.tell(selected, 'implementation', openTasks)
         await event('unit-route', { unit: count + 1, task: selected, route })
         unitStart = deps.now()
         receipt = await deps.execute({ ...options, ...appliedConfig, ...(secretGuard?.names.length ? { env: { ...options.env, ...secretGuard.env } } : {}) }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: limitMs })
@@ -2033,6 +2045,7 @@ export async function vibeLoop(options = {}, injected = {}) {
               const decided = inboxEntries((await coordNow()).doc.inbox).some((line) => line.kind === 'decided' && line.refs.includes(id) && !before.inbox.includes(line.line))
               await reviewUnit({ taskId: id, baseCommit: before.head, commit: after.head, workerRoute: route, status, brief, touches: await touchesOf(id), decided })
             }
+            turn.finish(id); lastFinished = id
           }
         }
       } else if (!leaked && (cut || leftover || continuing) && /^T\d+$/.test(taskId ?? '')) {
@@ -2114,6 +2127,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       await atomicJSON(path.join(directory, 'terminal.json'), { ...snapshot(), running: false, status: 'failed', error: caught.message })
       throw caught
     } finally {
+      turn.close()
       clearInterval(watcher)
       process.off('SIGINT', interrupted)
       process.off('SIGTERM', interrupted)

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fakeAgy } from './helpers/agy-fixture.mjs'
-import { settingInstruction, watchTurn, turnReporter, reportYammy, reportWorkRun } from '../src/chat-progress.mjs'
+import { settingInstruction, watchTurn, turnReporter, delegatedReporter, checkProgress, reportYammy, reportWorkRun } from '../src/chat-progress.mjs'
 import { projectLauncher } from '../src/hyper-launch.mjs'
 import { turnProgress } from '../src/chat-frames.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
@@ -42,7 +42,7 @@ test('file plans are bounded, validated, deduplicated and isolated even in the s
   await writeFile(b.file, JSON.stringify({ ...plan, completed: 0 }))
   await symlink(b.file, a.file)
   await a.refresh()
-  assert.deepEqual(a.events, [{ plan, work: null, check: null, setting: null }])
+  assert.deepEqual(a.events, [{ plan, work: null, check: null, setting: null, delegated: [] }])
   a.controller.abort()
   await unlink(a.file)
   await update(JSON.stringify({ ...plan, completed: 2 }))
@@ -116,7 +116,7 @@ test('a setting suggestion reaches the snapshot only when its key, value and rea
   await unlink(file)
   await symlink(target, file)
   await tracker.refresh()
-  assert.deepEqual(tracker.events.at(-1), { plan, work: null, check: null, setting: null })
+  assert.deepEqual(tracker.events.at(-1), { plan, work: null, check: null, setting: null, delegated: [] })
 })
 
 test('a snapshot names the Yammy run and work runs of its turn only from valid files', async t => {
@@ -172,7 +172,7 @@ test('the CLI keeps at most the newest 20 work names of a turn without repeats',
 test('the wire projection drops invalid counts and unrelated data', () => {
   const work = { total: 3, completed: 1, running: 1, review: 1, blocked: 0 }
   const check = { tier: 'batch', index: 2, total: 4, bytes: 12, elapsed: 1000, quiet: 20 }
-  assert.deepEqual(turnProgress({ work: { ...work, command: 'private' }, check: { ...check, log: 'private' } }), { work, check, plan: null, setting: null })
+  assert.deepEqual(turnProgress({ work: { ...work, command: 'private' }, check: { ...check, log: 'private' } }), { work, check, plan: null, setting: null, delegated: [] })
   assert.deepEqual(turnProgress({ work: { ...work, total: 1 }, check: { ...check, tier: 'private' } }), turnProgress())
 })
 
@@ -260,14 +260,72 @@ test('a running work group reports only its selected task counts and clears them
   const setup = await fixture(t)
   const tracker = await watch(t, setup.root)
   const adapter = path.join(setup.temporary, 'adapter.json')
-  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: ['-e', 'if(process.env.GUSTA_CHAT_PROGRESS)process.exit(1);setInterval(()=>{},1000)'], timeoutMs: 12000, maxDispatches: 1 }))
+  await writeFile(adapter, JSON.stringify({ command: process.execPath, args: ['-e', 'setInterval(()=>{},1000)'], timeoutMs: 12000, maxDispatches: 1 }))
   const group = await startWork({ ...setup, name: 'sample', tasks: 'T001', workers: 1 })
   const stop = new AbortController()
   const running = runWork({ ...setup, work: group.id, adapter, verify: ['node --version'], env: { ...process.env, ...tracker.env }, stopSignal: stop.signal })
   try {
-    const { work } = await until(tracker, s => s.work?.running === 1)
+    const { work, delegated } = await until(tracker, s => s.work?.running === 1)
     assert.deepEqual(work, { total: 1, completed: 0, running: 1, review: 0, blocked: 0 })
+    // Beside the totals, the task and phase of each running attempt.
+    assert.deepEqual(delegated, [{ task: 'T001', phase: 'implementation', completed: 0, total: 1 }])
   } finally { stop.abort(); await running }
   await tracker.refresh()
   assert.equal(tracker.events.at(-1).work, null)
+  assert.deepEqual(tracker.events.at(-1).delegated, [])
+})
+
+test('a snapshot lists the running tasks of delegated work and drops entries that do not fit', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const first = delegatedReporter('loop', tracker.env), second = delegatedReporter('loop', tracker.env)
+  first.finish('T009')
+  first.tell('T010', 'review', ['T010', 'T011'])
+  second.tell('T002', 'implementation', ['T002'])
+  await tracker.refresh()
+  assert.deepEqual(tracker.events.at(-1).delegated, [
+    { task: 'T002', phase: 'implementation', completed: 0, total: 1 },
+    { task: 'T010', phase: 'review', completed: 1, total: 3 }])
+  // No running task writes nothing, and a closed reporter takes its entry with it.
+  second.tell(null, 'verification')
+  second.close()
+  first.tell('T011', 'verification')
+  await tracker.refresh()
+  assert.deepEqual(tracker.events.at(-1).delegated, [{ task: 'T011', phase: 'verification', completed: 1, total: 3 }])
+  first.close()
+  assert.deepEqual((await readdir(tracker.directory)).filter(name => name.startsWith('loop-')), [])
+
+  const entry = { task: 'T001', phase: 'integration', completed: 1, total: 2 }
+  const kept = list => turnProgress({ delegated: list }).delegated
+  assert.deepEqual(kept([{ ...entry, log: 'private' }]), [entry])
+  for (const bad of [{ task: 'private' }, { task: 'T1' }, { task: 7 }, { phase: 'unit' }, { phase: 'private' }, { completed: 3 }, { completed: -1 }, { total: 0 }, { total: 1.5 }, { completed: '1' }]) {
+    assert.deepEqual(kept([{ ...entry, ...bad }]), [], JSON.stringify(bad))
+  }
+  assert.deepEqual(kept([entry, { ...entry, phase: 'review' }, null, 'T001']), [entry])
+  assert.deepEqual(kept('T001'), [])
+  // A held secret never reaches the snapshot through a reporter's file.
+  const leak = turnReporter('loop', tracker.env)
+  leak.update({ ...entry, phase: 'test-private-credential-123' })
+  await tracker.refresh()
+  assert.doesNotMatch(JSON.stringify(tracker.events), /private-credential/)
+  leak.close()
+})
+
+test('a check of a delegated session names its task, and a check of the coordinator has none', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const own = checkProgress({ ...tracker.env, GUSTA_TIER: 'task' })
+  await tracker.refresh()
+  assert.deepEqual(Object.keys(tracker.events.at(-1).check), ['tier', 'index', 'total', 'bytes', 'elapsed', 'quiet'])
+  own.close()
+  const delegated = checkProgress({ ...tracker.env, GUSTA_TIER: 'task', GUSTA_CHAT_TASK: 'T004' })
+  await tracker.refresh()
+  assert.equal(tracker.events.at(-1).check.task, 'T004')
+  delegated.close()
+  const invalid = checkProgress({ ...tracker.env, GUSTA_TIER: 'task', GUSTA_CHAT_TASK: 'private text' })
+  await tracker.refresh()
+  assert.equal('task' in tracker.events.at(-1).check, false)
+  invalid.close()
+  assert.deepEqual(turnProgress({ check: { tier: 'task', index: 1, total: 1, bytes: 0, elapsed: 5, quiet: 0, task: 'T004', log: 'x' } }).check,
+    { tier: 'task', index: 1, total: 1, bytes: 0, elapsed: 5, quiet: 0, task: 'T004' })
 })

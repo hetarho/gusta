@@ -488,7 +488,8 @@ async function runGroup(options, deps, taken) {
     file.on('error', () => {})
     const wrapped = log.replace(/\.log$/, '.wrapped')
     const child = spawn(command, args, { cwd: job.workspace, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...(options.env ?? process.env), GUSTA_CHAT_PROGRESS: undefined, GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id, [COMMAND_ADAPTER_ENV]: config.kind === 'custom' ? wrapped : undefined } })
+      // The turn's folder and the task go along, so a check this session runs names its task in the turn's plan.
+      env: { ...(options.env ?? process.env), GUSTA_CHAT_TASK: job.taskId, GUSTA_ROLE: role, GUSTA_ATTEMPT: attempt.id, GUSTA_DISPATCH: id, [COMMAND_ADAPTER_ENV]: config.kind === 'custom' ? wrapped : undefined } })
     job.child = child
     let output = '', overflow = false, pending = '', reason = null
     // Provider events arrive as JSON lines; the adapter's own message (its error) is plain text.
@@ -616,7 +617,7 @@ async function runGroup(options, deps, taken) {
           current.agentChecks = mergeAgentAcceptance(current.agentChecks ?? [], result.agentChecks, { owned })
         })
         if (config.kind === 'builtin') await commitWorkerWork({ ...options, attempt: job.attempt, expectedHead: job.expectedHead, signal: abort.signal })
-        await submitWork({ ...options, attempt: job.attempt, verify: taskVerify, signal: abort.signal })
+        await submitWork({ ...options, attempt: job.attempt, verify: taskVerify, signal: abort.signal, onVerify: verifying(job.taskId) })
       }
     } catch (error) {
       job.resultError = error.message
@@ -667,6 +668,24 @@ async function runGroup(options, deps, taken) {
   }
 
   const progress = turnReporter('work', options.env)
+  // The totals of the group, and beside them each running attempt's task and phase. A task the host
+  // integrates or verifies shows that phase in place of its session's.
+  const hosted = new Map()
+  let lastTask = null
+  const report = async () => {
+    if (!progress) return
+    const board = await workBoard(options).catch(() => null)
+    if (!board?.ok) return
+    const { completed, total } = board.summary
+    const phases = new Map([...jobs.values()].map((job) => [job.taskId, job.role === 'reviewer' ? 'review' : 'implementation']))
+    for (const [task, phase] of hosted) phases.set(task, phase)
+    progress.update({ ...board.summary, delegated: [...phases].map(([task, phase]) => ({ task, phase, completed, total })) })
+  }
+  // Told by the host's own checks: `before` is what the task shows around them.
+  const verifying = (task, before = null) => async (on) => {
+    if (on) hosted.set(task, 'verification'); else if (before) hosted.set(task, before); else hosted.delete(task)
+    await report()
+  }
   try {
     while (!stopping) {
       for (const job of [...jobs.values()]) if (job.settled) await settle(job)
@@ -683,7 +702,9 @@ async function runGroup(options, deps, taken) {
       if (approved && !groupOf(state, group.id).operation) {
         await recordDecisionWait([])
         const key = integrationKey(approved)
-        try { await integrateWork({ ...options, attempt: approved.id, verify, signal: abort.signal }) } catch (error) {
+        hosted.set(lastTask = approved.taskId, 'integration')
+        await report()
+        try { await integrateWork({ ...options, attempt: approved.id, verify, signal: abort.signal, onVerify: verifying(approved.taskId, 'integration') }) } catch (error) {
           const current = (await readRuntime(context.root)).attempts[approved.id]
           // A planning commit or another landing can move the branch mid-check: try again a few times.
           const transient = (error.details ?? []).some((detail) => /이동했습니다|미커밋·미추적|기획 공간의 HEAD/.test(String(detail)))
@@ -695,6 +716,7 @@ async function runGroup(options, deps, taken) {
           }
           else if (current.status === 'approved') await sleep(pollMs)
         }
+        hosted.delete(approved.taskId)
         continue
       }
       // A passed reset frees the hold; the tools are read again (a login may have changed meanwhile).
@@ -738,10 +760,7 @@ async function runGroup(options, deps, taken) {
         }
       }
       // Project this group's board at scheduling boundaries, never on a chat poll.
-      if (progress) {
-        const board = await workBoard(options).catch(() => null)
-        if (board?.ok) progress.update(board.summary)
-      }
+      await report()
       if (!jobs.size) {
         state = await readRuntime(context.root)
         if (limitStopped) break
@@ -830,7 +849,10 @@ async function runGroup(options, deps, taken) {
     if (finalBoard?.ok) progress?.update(finalBoard.summary)
     if (groupVerify.length && !interrupted && !heartbeatError && finalBoard && !finalBoard.tasks.some((task) => !task.st?.startsWith('blocked@') && !task.mainSession) &&
         !finalBoard.attempts.some(activeAttempt)) {
-      try { const finished = await finishWork({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready; joined = Boolean(finished.ready?.merged)
+      // The group's last check is the verification of its last task.
+      const last = lastTask ?? finalBoard.attempts.findLast((entry) => entry.status === 'integrated')?.taskId
+      if (finalBoard.ok && last) progress?.update({ ...finalBoard.summary, delegated: [{ task: last, phase: 'verification', completed: finalBoard.summary.completed, total: finalBoard.summary.total }] })
+      try { const finished = await (deps.finishWork ?? finishWork)({ ...options, verify: groupVerify, runnerId: run.id, signal: abort.signal }); finish = finished.verified ?? finished.ready; joined = Boolean(finished.ready?.merged)
         const { integration } = finished
         if (finished.ready?.unmerged) throw Object.assign(new Error(`통합 브랜치에 합치지 못했습니다(${integration.reason}). ${integration.nextAction ?? ''}`.trim()), { details: integration.conflicts ?? [] })
       } catch (error) {
@@ -838,6 +860,7 @@ async function runGroup(options, deps, taken) {
         failures.push({ role: 'finish', error: error.message, details: error.details ?? [] })
       }
       finalBoard = await workBoard(options).catch(() => null)
+      if (finalBoard?.ok) progress?.update(finalBoard.summary)
     }
     // Every child has stopped: integrated units no longer need their workspace or branch (prune-branches).
     // This runs while the runner record still holds the group, so no session reads a unit mid-cleanup

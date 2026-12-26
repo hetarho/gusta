@@ -333,10 +333,16 @@ function verifyTimeout(options, fallback = 60 * 60 * 1000) {
 // A command that already passed on the same tree (and scope, when it reads GUSTA_*) is
 // not run again. Unit and group gates hold the clone-wide heavy lock so they never compete
 // with each other or with a heavy experiment for the same CPUs.
-async function verify(root, checks, commit, signal, timeout = 60 * 60 * 1000, scope = {}, { runtime = null, heavy = false, injected = {} } = {}) {
+// `phase(true|false)`: told when the checks begin and when they end, so the caller can show the wait.
+async function verify(root, checks, commit, signal, timeout = 60 * 60 * 1000, scope = {}, { runtime = null, heavy = false, injected = {}, phase = null } = {}) {
   const verdicts = await e2eGate(root, { [scope.TIER ?? 'task']: checks }, injected)
   const env = { ...process.env, ...Object.fromEntries(Object.entries(scope).map(([key, value]) => [`GUSTA_${key}`, String(value)])) }
+  const told = phase && checks.length ? async (on) => { try { await phase(on) } catch {} } : null
   const run = async () => {
+    await told?.(true)
+    try { return await runChecks() } finally { await told?.(false) }
+  }
+  const runChecks = async () => {
     const results = []
     const tree = runtime && checks.length ? await commitTree(root, commit) : null
     for (const command of checks) {
@@ -921,7 +927,7 @@ export async function submitWork(options, injected = {}) {
       : (await git(context.cwd, ['merge-base', current.commit, current.workerCommit])).trim()
     const covered = ids.slice(ids.indexOf(attempt.taskId), current.reach + 1)
     const verification = await verify(attempt.workspace, checks, current.workerCommit, options.signal, timeout,
-      { TIER: 'task', DIFF_BASE: diffBase, TASK: covered.at(-1), TASKS: covered.join(' ') }, { runtime: context.root, injected })
+      { TIER: 'task', DIFF_BASE: diffBase, TASK: covered.at(-1), TASKS: covered.join(' ') }, { runtime: context.root, injected, phase: options.onVerify })
     // Another unit may integrate while checks run; the contract and SSOT must still match the new
     // target (checkWorker re-inspects the workspace first). With no check to run, nothing ran in
     // between, so the first check stands.
@@ -1075,7 +1081,7 @@ export async function integrateWork(options, injected = {}) {
     if (!prepared.ok || !(await clean(candidate))) throw Object.assign(new SkillPackageError(prepared.ok ? '작업 공간 준비(ARCH prepare)가 후보의 추적·비무시 파일을 바꿨습니다. 준비 명령은 트리를 바꾸지 않아야 합니다.'
       : '통합 후보 작업 공간을 준비하지 못했습니다(ARCH prepare). 구현 결함이 아니라 환경·준비 명령 문제입니다. 환경을 고친 뒤 work integrate를 다시 실행하세요.', prepared.ok ? [] : prepareFailure(prepared)), { environment: true })
     const verification = await verify(candidate, checks, candidateCommit, options.signal, timeout,
-      { TIER: 'unit', DIFF_BASE: current.commit, TASKS: tasks.map((task) => task.id).join(' ') }, { runtime: context.root, heavy: true, injected })
+      { TIER: 'unit', DIFF_BASE: current.commit, TASKS: tasks.map((task) => task.id).join(' ') }, { runtime: context.root, heavy: true, injected, phase: options.onVerify })
     await assertWorkspace(context, group)
     await requireClean(group.path)
     if (await head(group.path) !== current.commit) fail('검증 중 상위 브랜치가 이동했습니다. 새 기준으로 다시 통합하세요.')
