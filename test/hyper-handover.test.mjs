@@ -13,13 +13,29 @@ async function setup(t) {
   await writeFile(file, 'Add a login page\n')
   const list = [{ id: 'a1', name: 'shop', state: 'idle', status: '' }, { id: 'b2', name: 'blog', state: 'locked', status: 'Yammy\nstep 2' }]
   const sent = []
+  // Each room has one conversation, `c1`, in the state of its room. A further one is idle, or cannot open.
+  const talks = new Map(list.map(({ id, state, status }) => [id, [{ id: 'c1', state, status }]]))
+  const free = ({ state }) => ['idle', 'stopped'].includes(state)
   const services = {
     projects: { list: async () => list, find: async wanted => list.find(({ id, name }) => [id, name].includes(wanted)) },
-    rooms: { list: async () => list, async send(id, text) {
-      const { state, status } = list.find(room => room.id === id)
-      if (state === 'idle') sent.push([id, text])
-      return { ok: state === 'idle', state, status }
-    } },
+    rooms: {
+      list: async () => list,
+      async admission(id) {
+        const { id: conversation, state, status } = talks.get(id).at(-1)
+        return { conversation, admitted: free({ state }), state, status }
+      },
+      async newConversation(id) {
+        const talk = { id: `c${talks.get(id).length + 1}`, state: 'idle', status: '' }
+        talks.get(id).push(talk)
+        return { id: talk.id }
+      },
+      async send(id, text, conversation) {
+        const talk = talks.get(id).find(talk => talk.id === conversation)
+        if (talk.id !== 'c1' && list.find(room => room.id === id).noCommit) throw Object.assign(new Error('This project has no commit yet, so a further conversation cannot have a workspace of its own.'), { statusCode: 409 })
+        if (free(talk)) sent.push([id, text, conversation])
+        return { ok: free(talk), state: talk.state, status: talk.status }
+      },
+    },
   }
   let printed = ''
   // Stands in for callLocal and the server between it and the handler.
@@ -41,15 +57,52 @@ async function setup(t) {
 
 test('handover puts the request into an idle room as it was written', async t => {
   const { file, sent, run } = await setup(t)
-  assert.equal(await run('handover', '--project', 'shop', '--request-file', file), 'Handed over to shop.\n')
-  assert.deepEqual(sent, [['a1', 'Add a login page\n']])
+  assert.equal(await run('handover', '--project', 'shop', '--request-file', file), 'Handed over to shop: conversation c1, the one used last, took it. opened: false\n')
+  assert.deepEqual(sent, [['a1', 'Add a login page\n', 'c1']])
+  const { handler } = routes({ services: (await setup(t)).services }).find(({ method }) => method === 'POST')
+  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c1', opened: false })
+})
+
+for (const state of ['working', 'locked', 'question']) {
+  test(`a hand-over opens a new conversation while the one used last is ${state}, and that one gets nothing`, async t => {
+    const { file, list, sent, services, run } = await setup(t)
+    Object.assign(list[1], { state })
+    const { handler } = routes({ services }).find(({ method }) => method === 'POST')
+    assert.deepEqual(await handler({ body: { project: 'blog', text: 'first' } }), { id: 'b2', name: 'blog', conversation: 'c2', opened: true })
+    assert.deepEqual(sent, [['b2', 'first', 'c2']])
+    // The new one is the one used last now, and it is idle.
+    assert.equal(await run('handover', '--project', 'blog', '--request-file', file), 'Handed over to blog: conversation c2, the one used last, took it. opened: false\n')
+  })
+}
+
+test('the command says that a conversation was opened for the request', async t => {
+  const { file, sent, run } = await setup(t)
+  assert.equal(await run('handover', '--project', 'blog', '--request-file', file),
+    'Handed over to blog: its last conversation works or waits for an answer, so new conversation c2 was opened for it. opened: true\n')
+  assert.deepEqual(sent, [['b2', 'Add a login page\n', 'c2']])
+})
+
+test('a conversation that began to work on the way gets nothing more, and a new one takes the request', async t => {
+  const { sent, services } = await setup(t)
+  const { send } = services.rooms
+  services.rooms.send = (id, text, conversation) => conversation === 'c1' ? { ok: false, state: 'working', status: '' } : send(id, text, conversation)
+  const { handler } = routes({ services }).find(({ method }) => method === 'POST')
+  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c2', opened: true })
+  assert.deepEqual(sent, [['a1', 'hi', 'c2']])
 })
 
 // bin/gusta.mjs prints a SkillPackageError and exits 1.
-test('a refused hand-over is one complete line with the state of the conversation and what to do', async t => {
-  const { file, sent, services, run } = await setup(t)
+test('a refused hand-over is one complete line with the reason and what to do', async t => {
+  const { file, list, sent, services, run } = await setup(t)
   const handover = project => run('handover', '--project', project, '--request-file', file)
-  await assert.rejects(handover('blog'), { name: 'SkillPackageError', message: 'Not handed over. The conversation used last in blog is locked: Yammy step 2 — tell the owner; do not retry.' })
+  // A project without a commit cannot have a further conversation (HYPER-41).
+  list[1].noCommit = true
+  await assert.rejects(handover('blog'), { name: 'SkillPackageError', message: /^This project has no commit yet, so a further conversation cannot have a workspace/ })
+  delete list[1].noCommit
+  const { send } = services.rooms
+  services.rooms.send = async () => ({ ok: false, state: 'question', status: 'Sign in\nfirst' })
+  await assert.rejects(handover('blog'), { name: 'SkillPackageError', message: 'Not handed over. The new conversation in blog is question: Sign in first — tell the owner; do not retry.' })
+  services.rooms.send = send
   await assert.rejects(handover('shp'), { message: 'Unknown project: shp. Known projects: shop, blog.' })
   await writeFile(file, 'a'.repeat(24001))
   await assert.rejects(handover('shop'), /longer than 24000/)

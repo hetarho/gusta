@@ -167,11 +167,13 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
     return hyperCLI(['handover', '--project', 'app', '--request-file', file], { output: { write: line => { output += line } }, serviceUser: { platform: 'darwin' } })
   }
   await handover('run')
-  assert.equal(output, 'Handed over to app.\n')
+  assert.equal(output, `Handed over to app: conversation ${engine.conversation}, the one used last, took it. opened: false\n`)
   await until(frame(stream, 'start', 'run'))
   await until(notice('done', 'Finished: run'))
   await until(frame(stream, 'run'))
-  await assert.rejects(handover('more'), /app is locked: #1/)
+  // The run holds that conversation, so the hand-over goes to a new one, which this project without a commit cannot
+  // give a workspace (HYPER-41). The working conversation gets nothing.
+  await assert.rejects(handover('more'), /This project has no commit yet, so a further conversation cannot have a workspace of its own\./)
   assert.deepEqual([engine.received, engine.opened.length], [['hello', 'run'], 1])
 
   const before = (await first.call('GET', '/api/notices')).body

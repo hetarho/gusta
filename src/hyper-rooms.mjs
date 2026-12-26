@@ -976,6 +976,8 @@ export function create(context) {
 
   // A turn or a run works, or a message is on its way to start one.
   const busy = talk => talk.turn || talk.locked || Boolean(talk.session?.taken)
+  // Whether a hand-over reaches the conversation: nothing works in it and it waits for no answer.
+  const admits = (room, talk) => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
 
   // Whether the conversation answers a message or is about to. The server's restart would cut it, and no run (HYPER-9).
   // `turns` also holds the pause between a turn and the next one, of what waited for its end.
@@ -1062,9 +1064,14 @@ export function create(context) {
       const found = new Map([...open, ...[...onWay].filter(({ talk }) => talk)].map(({ room, talk }) => [talk.key, { room, talk }]))
       return [...found.values()].map(({ room, talk }) => ({ project: { id: room.project.id, name: room.project.name }, conversation: talk.id }))
     },
+    // What a hand-over asks first (HYPER-2): the conversation used last, and whether it would take a request now.
+    async admission(id) {
+      const room = await roomOf(id), talk = await target(room)
+      return { conversation: talk.id, admitted: admits(room, talk), ...view(room, talk) }
+    },
     // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
     send: (id, text, conversation) => underway({ talk: null }, async way => {
-      const room = way.room = await roomOf(id), isFree = talk => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
+      const room = way.room = await roomOf(id), isFree = talk => admits(room, talk)
       let admitted = false, checked
       const talk = await target(room, conversation, async talk => {
         if (!isFree(talk)) return

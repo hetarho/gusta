@@ -47,7 +47,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T493 | One reading of whether work has landed | ARCH | - | todo |
-| T494 | A hand-over to a working room opens a new conversation | HYPER ARCH | - | todo |
 | T495 | Every way a preview closes removes its worktree, and a land-branch preview ends | HYPER ARCH | T408 T493 | todo |
 | T496 | The server removes a conversation's workspace once its work has landed | HYPER ARCH | T493 | todo |
 | T497 | The room lists workspaces that hold work not landed, and the owner removes one | HYPER ARCH | T496 | todo |
@@ -70,7 +69,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T494
+- gusta-implement-task T501
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T493

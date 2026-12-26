@@ -25,11 +25,20 @@ export function routes({ services }) {
         const names = (await projects.list()).map(({ name }) => name)
         refuse(404, `Unknown project: ${line(wanted)}. ${names.length ? 'Known projects: ' + names.join(', ') : 'No project is added yet'}.`)
       }
-      const { ok, state, status } = await rooms.send(project.id, text)
-      // The lobby's model reads only this line, so it says what to do next. Another conversation of the room can have
-      // another state.
-      if (!ok) refuse(409, `Not handed over. The conversation used last in ${project.name} is ${state}${line(status) && `: ${line(status)}`} — tell the owner; do not retry.`, { state, status })
-      return { id: project.id, name: project.name }
+      // The conversation used last takes it unless it works or waits for an answer. Then a new one does, and the working
+      // one gets nothing.
+      const last = await rooms.admission(project.id)
+      let { conversation } = last, opened = false
+      let taken = last.admitted ? await rooms.send(project.id, text, conversation) : last
+      if (!taken.ok) {
+        conversation = (await rooms.newConversation(project.id)).id
+        opened = true
+        taken = await rooms.send(project.id, text, conversation)
+      }
+      const { ok, state, status } = taken
+      // The lobby's model reads only this line, so it says what to do next.
+      if (!ok) refuse(409, `Not handed over. The new conversation in ${project.name} is ${state}${line(status) && `: ${line(status)}`} — tell the owner; do not retry.`, { state, status })
+      return { id: project.id, name: project.name, conversation, opened }
     } },
   ]
 }
@@ -51,6 +60,7 @@ export async function handoverCLI(command, args, { call = callLocal, output = pr
   let text
   try { text = await readFile(file, 'utf8') }
   catch (error) { throw new SkillPackageError(`Cannot read the request file: ${error.message}`) }
-  const { name } = await call(CONTRACT.localRoutes.handover, { project, text })
-  output.write(`Handed over to ${name}.\n`)
+  const { name, conversation, opened } = await call(CONTRACT.localRoutes.handover, { project, text })
+  // The lobby tells the owner which conversation took it (HYPER-2).
+  output.write(`Handed over to ${name}: ${opened ? `its last conversation works or waits for an answer, so new conversation ${conversation} was opened for it` : `conversation ${conversation}, the one used last, took it`}. opened: ${opened}\n`)
 }
