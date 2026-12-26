@@ -139,6 +139,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 형식과, 참조한 태스크·결정·문서가 이 checkout에 있는지를 쓰는 시점에 검사한다
   vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>) [--log <text>] [--tag <tag>]
                                                 owner가 확인한 줄 삭제(+ --log 한 줄). id는 list·add·status가 준다
+  vibe inbox rewrite --file <path> [--tag <tag>]   저장된 줄의 본문만 한 번에 바꾼다. 파일은 한 줄에 <id> <새 본문>(따옴표·| 그대로). 결과: replaced(id→newId)·skipped(id·reason)
   vibe inbox list [--kind <kind>] [--ref <ref>] [--no-fetch]
   vibe log [--text <text> | --file <path>] [--tag <tag>] [--no-fetch]
                                                 활동 기록 한 줄(최신이 위, 20줄 유지; 세션 행이 있으면 그 세션의 다음 사건과 함께, 없으면 바로 올라간다). 본문 없으면 목록.
