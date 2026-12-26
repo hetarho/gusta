@@ -8,6 +8,7 @@ gusta-kind: report
 - task T534: completed · claude/opus@high → claude[default] (821f18c6f945)
 - task T535: completed · claude/sonnet@high → claude[default] (64c6142f3a07)
 - task T539: completed · claude[default] (028656852bc1)
+- task T536: completed · claude/sonnet@high → claude[default] (a8df444aa3f0)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -484,6 +485,7 @@ gusta-kind: report
 - 261226 decided T499: T499는 claude[default] 대신 codex로 돈다: 거기서의 마지막 단위가 커밋도 새로 체크한 acceptance도 없이 미완으로 끝났다 (alt: 같은 경로로 다시)
 - 261226 decided T535: T535: 알림을 누르면 외부 접속 구역을 어떻게 여나? → 서비스 워커가 방 없는 알림에 open: external을 싣고, 열린 클라이언트에는 메시지로, 없으면 /?open=external로 알린다. 클라이언트는 설정 화면을 열고 외부 접속 구역까지 그 화면만 스크롤한다. 이 연결은 touches 밖 hyper/src/App.tsx에 더했다 (대안: touches 안의 포트만 만들고 연결은 T537에 넘기기). 이유: touches 안에서는 화면을 열 수 없고, T537은 이 진입이 이미 있다고 적었다. 푸시 서비스가 외부 서비스보다 먼저 만들어지므로 외부 서비스가 요청 시점에 services.push를 부른다
 - 261226 decided T524: T524: hyper-tools-update를 on/off 글자로 저장하면서 스위치로 보이게 하려면? → 레지스트리는 on|off만 받고, src/hyper-settings.mjs가 on|off 키도 스위치로 내보내며 웹의 true/false를 on/off로 바꿔 저장한다(touches에 src/hyper-settings.mjs 추가, 웹 클라이언트는 그대로). 대안: 다른 켬·끔 키처럼 true|false로 저장. 이유: HYPER-51과 완료기준이 값을 on·off로 정했고, 스위치 판정은 true|false 키만 알았다
+- 261226 decided T536: T536: Reconnect를 어떻게 연결하나? → touches 안에서 enterExternal()을 코드 없이 부르면 재연결 요청으로 하고(App.tsx 미변경), 세션이 끝나면 세션 상태를 한 번 읽어 Reconnect 제공 여부를 정한다. 요청이 403이면 버튼을 거두고 그 밖의 실패는 남긴다 (대안: 별도 store 함수와 App.tsx 배선). 이유: App.tsx·transport.ts가 touches 밖이다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -555,6 +557,7 @@ gusta-kind: report
 - review T534 (unit 1): approved by codex, 2 findings
 - review T535 (unit 2): changes_requested by codex, 2 findings → T539
 - review T539 (unit 3): approved by codex
+- review T536 (unit 4): changes_requested by codex, 2 findings → T540
 
 ## next
 - continue remaining work
