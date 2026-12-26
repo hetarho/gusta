@@ -5,7 +5,7 @@ import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 
-const USAGE = 'Usage: gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label>'
+const USAGE = 'Usage: gusta accounts [list] | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label>'
 
 // A file or parse error can quote a profile folder, so only its code is shown.
 export const accountFailure = error => error instanceof SkillPackageError ? error.message
@@ -42,12 +42,12 @@ async function projectSignIn(tool, label, { identity }) {
 }
 
 async function run(args, { write, probe, identity, signIn, confirm, place, rooms }) {
-  const [action, tool, label] = args
+  const [action = 'list', tool, label] = args
   async function enter(name) {
     if (!await signIn({ tool, label: name }, { probe })) throw new SkillPackageError(`${tool}/${name} is not signed in.`)
     write(`${tool}/${name}: signed in\n`)
   }
-  if (action === 'list' && args.length === 1) {
+  if (action === 'list' && args.length <= 1) {
     const states = await accountStates({ entries: accounts(), probe, identity })
     const line = ({ tool, label, signedIn, identifier }, side) =>
       [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...side].join('\t')

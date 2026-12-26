@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -215,15 +216,29 @@ test('an account without a shared folder signs in through its profile, and agy l
   assert.deepEqual(['claude', 'codex', 'agy'].map(sharedSignIn), [true, true, false])
   const asked = []
   const rooms = async (tool, label) => { asked.push(`${tool}/${label}`); return { signedIn: false, identifier: null } }
-  const list = async from => { let output = ''; await accountsCLI(['list'], { write: text => { output += text }, probe: async () => true, identity: async () => 'owner@example.com', place: from, rooms }); return output }
+  const list = async (from, args = ['list']) => { let output = ''; await accountsCLI(args, { write: text => { output += text }, probe: async () => true, identity: async () => 'owner@example.com', place: from, rooms }); return output }
   const service = await list(place(990))
   assert.match(service, /^agy\tdefault\tsigned in\towner@example\.com\tlobby\nagy\tdefault\tsigned out\t\tproject sessions$/m)
   assert.match(service, /^claude\tdefault\tsigned in\towner@example\.com$/m)
   assert.doesNotMatch(service, /lobby only/)
   assert.deepEqual(asked, ['agy/default'])
+  // `gusta accounts` hands over no argument and lists the same.
+  assert.equal(await list(place(990), []), service)
+  asked.length = 1
   // The project user, and a machine without the two users, list the one sign-in they have.
   for (const from of [place(991), null]) assert.match(await list(from), /^agy\tdefault\tsigned in\towner@example\.com$/m)
   assert.deepEqual(asked, ['agy/default'])
+})
+
+test('gusta accounts reaches the accounts command, as gusta agents accounts does', async () => {
+  const run = (...args) => new Promise(resolve => execFile(process.execPath, [path.join(import.meta.dirname, '../bin/gusta.mjs'), ...args],
+    { env: { ...process.env, GUSTA_NO_UPDATE_CHECK: '1' } }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stderr })))
+  for (const args of [['accounts', 'bogus'], ['agents', 'accounts', 'bogus']]) {
+    const { code, stderr } = await run(...args)
+    assert.notEqual(code, 0)
+    assert.match(stderr, /Usage: gusta accounts \[list\] \| add <tool> <label>/)
+    assert.doesNotMatch(stderr, /Unknown|알 수 없는/)
+  }
 })
 
 test('the suite reads its own shared location, not that of the machine it runs on', { skip: !process.getuid?.() && 'needs a user id other than root' }, async t => {

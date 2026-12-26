@@ -42,7 +42,8 @@ A kit for product engineers who curate: AI makes the options, you choose.
                                  agents 정책과 저장된 해석을 표시하거나 함께 저장. 도구 목록이 아닌 문장은 --tools 필요,
                                  --switch를 빼면 사용량 전환 없음
   gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label>
-                                 도구별 계정 목록·추가·로그인(label 생략 시 default)·등록 해제(프로필 폴더는 남김)
+                                 도구별 계정 목록·추가·로그인(label 생략 시 default)·등록 해제(프로필 폴더는 남김).
+                                 gusta accounts도 같고, 인자가 없으면 목록
   gusta lint [--target <path>] [--hints]
   gusta outdated [--target <path>]   설치 버전(lock)·실행 버전·npm 최신 버전 (JSON)
   gusta upgrade-context [--target <path>] [--offset <n>] [--limit <n> | --all] [--snapshot <sha256>] [--out <file>]
@@ -93,7 +94,8 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
   gusta agents policy [--set <text> [--tools <list>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global] [--json]
                                           Show the agents policy or save it with its interpretation
   gusta agents accounts list | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label>
-                                          List, add, sign in (default label: default) or unregister tool accounts
+                                          List, add, sign in (default label: default) or unregister tool accounts.
+                                          gusta accounts is the same and lists without arguments
   gusta board [--json]                    Show tasks and dependencies
   gusta work --help                       Delegate tasks, review and integrate changes
   gusta list | validate [--allow-empty]   List or validate bundled skills
@@ -252,8 +254,10 @@ async function main() {
   }
   if (command === 'vibe') return (await import('../src/vibe-cli.mjs')).runVibeCLI(rawArgs)
   if (command === 'agents' && rawArgs[0] === 'policy') return (await import('../src/agent-catalog.mjs')).agentsPolicyCLI(rawArgs.slice(1))
-  if (command === 'agents' && rawArgs[0] === 'accounts') {
-    return (await import('../src/hyper-cli.mjs')).runModule('gusta agents accounts', { module: './accounts-cli.mjs', run: 'accountsCLI' }, [rawArgs.slice(1)])
+  // `gusta accounts` is the short form of `gusta agents accounts`.
+  if (command === 'accounts' || (command === 'agents' && rawArgs[0] === 'accounts')) {
+    const args = command === 'accounts' ? rawArgs : rawArgs.slice(1)
+    return (await import('../src/hyper-cli.mjs')).runModule('gusta accounts', { module: './accounts-cli.mjs', run: 'accountsCLI' }, [args])
   }
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
   const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
