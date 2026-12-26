@@ -553,6 +553,7 @@ gusta-kind: sessions
 - 261226 decided T488: T488 P2: 답변이 둘 이상인 턴은 메시지가 불렀든 백그라운드 작업이 불렀든 각 답변의 시각을 저장한다(ARCH-13). 답변 하나인 턴과 이전 기록은 그대로. 대안: 백그라운드 대기 턴만 저장(T483) - ARCH-13과 달라 버림
 - 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
+- 261226 decided T494: T494 touches에 test/hyper-e2e.test.mjs를 더했다. 선택: 같은 태스크에서 기대값을 고침(잠긴 방 넘김은 이제 새 대화로 가고, 커밋 없는 프로젝트라 HYPER-41 이유로 거절). 대안: 후속 태스크. 이유: 이전 거절 문장을 단언해 이 변경으로 반드시 깨진다.
 
 ## log
 - 261226 owner confirmed the recommended choices of T491 and T492 (lock without install time, host update takes remote land first)
