@@ -108,6 +108,20 @@ export async function dropRemote(context, slug, record, { branches }) {
   } catch (error) { return { removed: [], reason: 'push-failed', error: reason(error) } }
 }
 
+// Once the choice is recorded the variants not chosen leave the remote too. `tips` is { <branch>: <sha> } as this
+// device held them, which is what it pushed: a remote branch that moved since is someone's newer work and stays.
+// Returns { removed }, or null when this device never published.
+export async function dropRemoteBranches(context, record, tips) {
+  const { remote } = context
+  if (!remote || record.published?.remote !== remote) return null
+  try {
+    const theirs = await listRemote(context, record.slug)
+    const removed = Object.keys(tips).filter((branch) => tips[branch] && theirs[branch] === tips[branch])
+    if (removed.length) await runRemote(context, ['push', '--quiet', ...removed.map((branch) => `--force-with-lease=refs/heads/${branch}:${tips[branch]}`), remote, ...removed.map((branch) => `:refs/heads/${branch}`)])
+    return { removed }
+  } catch (error) { return { removed: [], reason: 'push-failed', error: reason(error) } }
+}
+
 const time = (entry) => Date.parse(entry?.at ?? '') || 0
 const newer = (mine, theirs) => time(theirs) > time(mine) ? theirs : mine
 // Both devices may have gone on since they last met. Runs are kept from both in time order; the approach

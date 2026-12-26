@@ -4,8 +4,9 @@ import { readFile, writeFile, access, mkdtemp, mkdir, rm } from 'node:fs/promise
 import os from 'node:os'
 import path from 'node:path'
 import { machines, git, signedIn } from './helpers/vibe-fixture.mjs'
-import { abStart, abRun, abExec, abStatus, abPublish, abResume, abKeep, abStop } from '../src/vibe-ab.mjs'
+import { abStart, abRun, abExec, abStatus, abPublish, abResume, abKeep, abStop, abClose } from '../src/vibe-ab.mjs'
 import { hubMain } from '../src/vibe-ab-hub.mjs'
+import { choices } from '../src/choices.mjs'
 
 const exists = (file) => access(file).then(() => true, () => false)
 const providers = async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] })
@@ -170,4 +171,18 @@ test('a comparison resumed on another device keeps its combination', async (t) =
   await go(a, 'b')
   assert.deepEqual(seen, [['opus', 'high'], ['opus', 'high']])
   await assert.rejects(go(a, 'b', { difficulty: 'simple' }), /claude\/opus@high.*--difficulty를 받지 않습니다/)
+})
+
+test('a recorded choice removes the variants not chosen from the remote too, except one that moved there, and still stands', async (t) => {
+  const { a, b, remote } = await devices(t, 'pick')
+  assert.equal((await abStart({ targetRoot: a, slug: 'pick', variants: 3, basePort: 4871 })).published.pushed, true)
+  // Another device went on with variant c.
+  await git(b, 'fetch', '-q', 'origin'); await git(b, 'checkout', '-q', '-b', 'ab/pick/c', 'origin/ab/pick/c')
+  await git(b, 'commit', '-q', '--allow-empty', '-m', 'more'); await git(b, 'push', '-q', 'origin', 'ab/pick/c')
+  const listed = async () => (await choices({ targetRoot: a })).groups.find((group) => group.id === 'showcase:pick')
+  await choices({ targetRoot: a, action: 'select', id: 'showcase:pick', revision: (await listed()).revision, selected: ['b'] })
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'pick', chosen: ['b'] }), ['a', 'c'])
+  assert.deepEqual(await heads(remote, 'pick'), ['ab/pick/b', 'ab/pick/c', 'ab/pick/record'])
+  assert.deepEqual((await git(a, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/ab/pick/')).split('\n'), ['ab/pick/b'])
+  assert.deepEqual((await listed()).selected, ['b'])
 })

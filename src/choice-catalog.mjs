@@ -17,20 +17,6 @@ const slugPattern = /^[a-z0-9][a-z0-9-]{0,39}$/
 const parse = text => { try { return JSON.parse(text) } catch { return null } }
 export const decisionRef = id => 'refs/gusta/choices/' + id.replace(':', '/')
 
-// The choice recorded for a comparison, without its catalog: {selected, discarded, at} or null when none is recorded.
-// `at` is when it was recorded, in ms. A shared choice is kept under this clone's cache: the newest record counts.
-// Throws when the record cannot be read.
-export async function recordedChoice(root, kind, slug) {
-  const id = kind + ':' + slug, ref = decisionRef(id)
-  const [line] = (await git(root, ['for-each-ref', '--sort=-committerdate', '--format=%(objectname) %(committerdate:unix)', ref,
-    ref.replace('refs/gusta/', 'refs/gusta/choice-cache/*/')])).split('\n').filter(Boolean)
-  if (!line) return null
-  const [tip, seconds] = line.split(' ')
-  const stored = JSON.parse(await git(root, ['show', tip + ':selection.json']))
-  if (stored?.schemaVersion !== 1 || stored.id !== id || !Array.isArray(stored.selected)) throw new Error('The choice record of ' + id + ' is not readable.')
-  return { selected: stored.selected.filter(option => typeof option === 'string'), discarded: stored.discarded === true, at: Number(seconds) * 1000 }
-}
-
 const refTip = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', ref], [1, 128]))?.trim()
 
 // Name below refs/heads → { ref, commit } of what others published, in this clone's regular tracking refs.
@@ -194,9 +180,9 @@ async function showcases(ctx, published) {
     if (!name.endsWith('.json') || !slugPattern.test(slug) || records.has(slug)) continue
     const local = await readJSON(path.join(dir, name)).catch(() => null)
     if (!local || (shared && local.published?.state)) continue
-    records.set(slug, { record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
+    records.set(slug, { local, record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
   }
-  for (const [slug, { record, feedback, published: listed, tip }] of records) {
+  for (const [slug, { record, feedback, published: listed, tip, local }] of records) {
     if (record?.slug !== slug || !record.variants) continue
     const options = []
     for (const [id, variant] of Object.entries(record.variants)) {
@@ -207,8 +193,9 @@ async function showcases(ctx, published) {
       options.push({ id, title, summary: plain(run?.summary || variant.approach), detail })
     }
     // Published record commits include the variant tips. Compare local
-    // branches directly when the project has sharing disabled.
-    const tips = tip ?? await Promise.all(options.map(o => refTip(root, 'refs/heads/ab/' + slug + '/' + o.id)))
+    // branches directly when the project has sharing disabled. A variant removed once the choice was recorded
+    // keeps the tip its record holds, so that choice still names this source.
+    const tips = tip ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
     const chosen = feedback?.chosen?.variant
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
       chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([record, feedback?.chosen, tips]) })
@@ -216,8 +203,10 @@ async function showcases(ctx, published) {
   return groups
 }
 
-export async function choiceSources(ctx) {
+const KINDS = { yammy: improvements, sketch: sketches, showcase: showcases }
+// `kinds` narrows what is read to those comparison kinds.
+export async function choiceSources(ctx, kinds = Object.keys(KINDS)) {
   const published = await publishedRefs(ctx)
-  const sets = await Promise.all([improvements(ctx, published), sketches(ctx, published), showcases(ctx, published)])
+  const sets = await Promise.all(kinds.map(kind => KINDS[kind](ctx, published)))
   return sets.flat().filter(g => g.options.length).sort((a, b) => a.id.localeCompare(b.id))
 }

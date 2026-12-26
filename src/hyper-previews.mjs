@@ -71,9 +71,10 @@ export async function removeTree(root, { name, port }) {
 const COMPARISON = { variant: 'showcase', sketch: 'sketch' }
 
 // For each {kind, name} of a project's comparison previews: {slug, chosen, dropped, at} of the choice recorded for its
-// comparison, or null when none is recorded or no comparison of the project has that preview.
+// comparison, or null when no comparison of the project has that preview or no record decides the comparison as it
+// is now (none, one of another source, one that names an option it lacks).
 export async function choiceStates(root, previews) {
-  const [{ recordedChoice }, { previewVariant }] = await Promise.all([import('./choice-catalog.mjs'), import('./vibe-ab.mjs')])
+  const [{ recordedChoice }, { previewVariant }] = await Promise.all([import('./choices.mjs'), import('./vibe-ab.mjs')])
   const read = new Map()
   return Promise.all(previews.map(async ({ kind, name }) => {
     const slug = kind === 'sketch' ? name : (await previewVariant({ targetRoot: root }, name))?.slug
@@ -85,8 +86,8 @@ export async function choiceStates(root, previews) {
   }))
 }
 
-// What a comparison leaves once its choice is recorded: the variants not chosen with their worktrees and branches, and
-// a sketch's server record. Returns the variants removed.
+// What a comparison leaves once its choice is recorded: the variants not chosen with their worktrees and branches
+// (kept under SETTINGS prune-branches false), and a sketch's server record. Returns the variants removed.
 export async function removeUnchosen(root, { kind, slug, chosen }) {
   if (kind === 'sketch') {
     await (await import('./vibe-sketch.mjs')).sketchForget({ targetRoot: root, slug })

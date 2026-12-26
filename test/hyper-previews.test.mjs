@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
+import { choices } from '../src/choices.mjs'
 import { choiceStates, create, PREVIEW, removeUnchosen, routes } from '../src/hyper-previews.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -501,8 +502,8 @@ test('an unreadable choice, an empty one and one older than the preview leave it
   assert.deepEqual([closed(world), world.removals, world.told, world.signals], [[], [], [], []])
 })
 
-test('the recorded choice of a comparison is read from its ref, and only the variants not chosen are removed', async t => {
-  const { root, git, commit } = await repository(t)
+test('only a choice that decides the comparison as it is now counts, and it still stands once the variants not chosen are removed', async t => {
+  const { root, git } = await repository(t)
   const workspace = await inspectWorkspace({ targetRoot: root })
   const variants = {}
   for (const name of ['a', 'b', 'c']) {
@@ -516,23 +517,43 @@ test('the recorded choice of a comparison is read from its ref, and only the var
   const asked = [{ kind: 'variant', name: 'cart-flow-b' }, { kind: 'variant', name: 'cart-z' }, { kind: 'sketch', name: 'home' }]
   assert.deepEqual(await choiceStates(root, asked), [null, null, null])
 
+  const ref = 'refs/gusta/choices/showcase/cart-flow'
   const record = content => {
     const blob = execFileSync('git', ['-C', root, 'hash-object', '-w', '--stdin'], { input: JSON.stringify(content), encoding: 'utf8' }).trim()
     const tree = execFileSync('git', ['-C', root, 'mktree'], { input: `100644 blob ${blob}\tselection.json\n`, encoding: 'utf8' }).trim()
     git('update-ref', `refs/gusta/choices/${content.id.replace(':', '/')}`, git('commit-tree', tree, '-m', 'Record choice').trim())
   }
+  const refs = () => git('for-each-ref', '--format=%(refname)', 'refs/heads').trim().split('\n')
+  const everything = ['refs/heads/ab/cart-flow/a', 'refs/heads/ab/cart-flow/b', 'refs/heads/ab/cart-flow/c', 'refs/heads/other', 'refs/heads/trunk']
+  // A record of another source decides nothing, whatever it selects, and so does a record that is no selection.
   record({ schemaVersion: 1, id: 'showcase:cart-flow', source: 'x', selected: ['b'], dismissed: false })
   record({ schemaVersion: 1, id: 'sketch:home', source: 'x', selected: [], dismissed: true, discarded: true })
-  const [variant, unknown, sketch] = await choiceStates(root, asked)
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+  git('update-ref', ref, git('rev-parse', 'trunk').trim())
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+  git('update-ref', '-d', ref)
+
+  // The owner's choice, saved as the gallery saves it.
+  const listed = async () => (await choices({ targetRoot: root, localOnly: true })).groups.find(group => group.id === 'showcase:cart-flow')
+  await choices({ targetRoot: root, action: 'select', id: 'showcase:cart-flow', revision: (await listed()).revision, selected: ['b'] })
+  const saved = git('rev-parse', ref).trim()
+  const [variant, unknown] = await choiceStates(root, asked)
   assert.deepEqual([variant.slug, variant.chosen, variant.dropped, unknown], ['cart-flow', ['b'], false, null])
-  assert.deepEqual([sketch.slug, sketch.chosen, sketch.dropped], ['home', [], true])
   assert.ok(variant.at > Date.now() - 60_000)
-  git('update-ref', 'refs/gusta/choices/sketch/home', git('rev-parse', 'trunk').trim())
-  await assert.rejects(choiceStates(root, asked))
+  // The same source with a variant the comparison lacks: nothing is decided.
+  record({ ...JSON.parse(git('show', `${saved}:selection.json`)), selected: ['d'] })
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+  git('update-ref', ref, saved)
+
+  // SETTINGS prune-branches false keeps every branch and worktree.
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n- prune-branches: false\n')
+  assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'cart-flow', chosen: ['b'] }), [])
+  assert.deepEqual([refs(), Object.values(variants).map(tree => existsSync(tree.path))], [everything, [true, true, true]])
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n')
 
   assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'cart-flow', chosen: ['b'] }), ['a', 'c'])
-  assert.deepEqual(git('for-each-ref', '--format=%(refname)').trim().split('\n'),
-    ['refs/gusta/choices/showcase/cart-flow', 'refs/gusta/choices/sketch/home', 'refs/heads/ab/cart-flow/b', 'refs/heads/other', 'refs/heads/trunk'])
+  assert.deepEqual(refs(), ['refs/heads/ab/cart-flow/b', 'refs/heads/other', 'refs/heads/trunk'])
   assert.deepEqual([existsSync(variants.a.path), existsSync(variants.b.path), existsSync(variants.c.path)], [false, true, false])
-  commit('later')
+  // The choice names the same comparison after the removal.
+  assert.deepEqual([(await listed()).selected, (await choiceStates(root, asked))[0].chosen], [['b'], ['b']])
 })

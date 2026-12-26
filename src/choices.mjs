@@ -48,7 +48,21 @@ async function decorate(ctx, group) {
       data.prepared = review.branch
     }
   }
-  return { data, source, ref, local, tip, assets: group.assets }
+  return { data, source, ref, local, tip, decided: matches, assets: group.assets }
+}
+
+// The choice stored for a comparison as its gallery reads it now: {selected, discarded, at}, `at` being when it was
+// recorded, in ms. null when the catalog has no such comparison or nothing is stored at the ref it uses, and when the
+// record names another source or an option the comparison lacks: such a record decides nothing.
+export async function recordedChoice(targetRoot, kind, slug) {
+  const ctx = await context(targetRoot)
+  if (!ctx) return null
+  const group = (await choiceSources(ctx, [kind])).find(source => source.id === kind + ':' + slug)
+  if (!group) return null
+  const { data, decided, tip } = await decorate(ctx, group)
+  if (!decided) return null
+  const at = Number(await git(ctx.root, ['show', '-s', '--format=%ct', tip])) * 1000
+  return { selected: data.selected, discarded: data.discarded === true, at }
 }
 
 // Each selection replaces one small parentless record, independently of the

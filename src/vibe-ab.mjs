@@ -25,7 +25,7 @@ import { urlOf, readFeedback, approachLine } from './vibe-ab-hub.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { announceFailure, previewFields, withdraw } from './hyper-preview-sources.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
-import { publishComparison, fetchComparison, dropRemote, remoteRecord, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
+import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, remoteRecord, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
 // port. Sessions build the variants; this host owns the mechanical parts a model should not
@@ -1196,8 +1196,9 @@ async function commitPending(variant, message) {
 }
 
 // A choice for the comparison is recorded, or it was dropped: its servers stop and the variants outside `chosen` go with
-// their worktrees and branches. The chosen variants, the scaffold and the record stay for `vibe ab keep`. A variant
-// with uncommitted work refuses the removal and nothing is removed. Returns the names removed.
+// their worktrees and branches, here and on the remote where their tip has not moved. The chosen variants, the scaffold
+// and the record stay for `vibe ab keep`. SETTINGS prune-branches false only stops the servers. A variant with
+// uncommitted work refuses the removal and nothing is removed. Returns the names removed.
 export async function abClose(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
@@ -1205,10 +1206,16 @@ export async function abClose(options = {}) {
   const chosen = new Set(options.chosen ?? [])
   const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name))
   await update(ctx, slug, stopAll)
+  if (!(await readSetting({ root: ctx.root }, 'prune-branches'))) return []
+  const tips = {}
+  for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], [1, 128]))?.trim()
   await removeWorktrees(ctx, trees)
+  // A removed worktree has no path. The tip stays in the record: the recorded choice names the comparison by it.
+  const live = await update(ctx, slug, (live) => {
+    for (const [name, tree] of trees) if (live.variants[name]) Object.assign(live.variants[name], { path: null, ...(tips[tree.branch] ? { tip: tips[tree.branch] } : {}) })
+  })
   await pruneBranches(ctx, trees)
-  // A removed worktree has no path.
-  await update(ctx, slug, (live) => { for (const [name] of trees) if (live.variants[name]) live.variants[name].path = null })
+  await dropRemoteBranches(ctx, live, tips)
   return trees.map(([name]) => name)
 }
 
