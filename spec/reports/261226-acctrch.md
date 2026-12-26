@@ -9,6 +9,7 @@ gusta-kind: report
 - session T477: cancelled (signal) · claude[default]/opus@high (e895e04da215)
 - task T474: completed · claude/opus@medium → claude[default] (cfe818dc8094)
 - task T484: completed · claude[default] (72f942d9dab0)
+- task T486: completed · claude[default] (694f75f60c0a)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -423,6 +424,7 @@ gusta-kind: report
 - 261225 parked HYPER-15: T446 반영 뒤 소유자 확인: 휴대폰에서 (1) 대화 탭 줄이 옆으로 잘 밀리는지, (2) iOS와 Android에서 키보드가 열렸을 때 입력 상자와 대화가 가려지지 않는지, (3) 네 테마 모두 글이 잘 읽히는지, (4) 작업 중 표시가 끊김 없이 도는지, (5) 뷰가 네 개일 때(Live가 들어온 뒤) 머리줄에서 방 이름의 첫 글자들과 고른 뷰가 보이고 뷰 전환이 옆으로 밀리는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261226 parked T474: T474: review findings remain after 2 fix rounds (P1 T486 · src/account-sign-in.mjs:147–156); decide how to proceed
 
 ## checks
 - review T473 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T477
@@ -430,6 +432,7 @@ gusta-kind: report
 - task checks: 2 runs, 0m
 - review T474 (unit 1): changes_requested by codex, 2 findings → T484
 - review T484 (unit 2): changes_requested by codex, 1 findings → T486
+- review T486 (unit 3): changes_requested by codex, 1 findings → parked
 
 ## next
 - loop stopped: host-lost
