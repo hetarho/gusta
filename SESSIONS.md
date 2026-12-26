@@ -550,6 +550,7 @@ gusta-kind: sessions
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 
 ## log
+- 261226 fix hyper upgrade notice: close mark moved to the card corner
 - 261226 T490 done
 - 261226 T489 done
 - 261226 gusta-create-task T489 created (ARCH-16 relay fix, no ssot change)
@@ -569,4 +570,3 @@ gusta-kind: sessions
 - 261226 T484 done
 - 261226 T478 done
 - 261226 T474 done
-- 261226 sketch turn-wait-view done: ARCH r42 HYPER r49, T478-T483
