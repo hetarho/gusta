@@ -1083,8 +1083,8 @@
       "branch": "gusta-chat-304b220a",
       "head": "500484b049293e5b35e5030c9937284a6e3e1cf8",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-26T14:23:22.535Z",
+      "status": "working",
+      "at": "2026-12-26T14:24:38.208Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
