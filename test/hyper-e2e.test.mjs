@@ -145,7 +145,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   assert.equal((await first.call('GET', '/api/rooms')).status, 401)
   const cookie = await first.pair()
   const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })
-  assert.deepEqual(withoutKit((await first.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'idle', status: '' }])
+  assert.deepEqual(withoutKit((await first.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'idle', status: '', lastChat: null }])
 
   const stream = `room:${id}`
   const { seen, until } = await first.follow(0)
@@ -186,7 +186,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   // The run is shown, and its end is noticed, although nobody has opened the room.
   await resumed.until(frame(stream, 'run'))
   assert.equal(resumed.seen[0].id, last + 1)
-  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
+  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat: null }])
   assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
@@ -224,7 +224,9 @@ setInterval(() => {}, 1000)
   const second = await serve(t, { root, env, deps, cookie })
   const resumed = await second.follow(last)
   await resumed.until(frame(stream, 'run'))
-  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0' }])
+  // The last chat has the time of the newest past conversation (HYPER-10).
+  const lastChat = (await second.call('GET', `/api/rooms/${id}/conversations`)).body.conversations[0].at
+  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat }])
   working = false
   const { data: { project } } = await resumed.until(notice('done', 'Saved: 0. Held: 0.'))
   assert.deepEqual(project, { id, name: 'app' })

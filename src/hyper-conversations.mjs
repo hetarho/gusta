@@ -280,6 +280,16 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return { conversations: page, next: rest.length > page.length ? cursor(page.at(-1)) : null, last, at: head }
     },
 
+    // The newest message of the place (HYPER-10): of its saved conversations, and of the events of one with a saved turn
+    // or a first message. The `at` of a record is not it: an empty conversation has the time of its opening there.
+    async lastChat(place) {
+      const saved = await storeOf(place)
+      const { conversations } = await saved.list({ limit: Infinity })
+      const stored = new Set(conversations.map(({ id }) => id)), times = conversations.map(({ at }) => at)
+      for (const { id, at, first } of known.get(place)?.values() ?? []) if (at && (first || stored.has(id))) times.push(at)
+      return times.sort().at(-1) ?? null
+    },
+
     async read(place, id, { before } = {}) {
       const { saved, entry } = await find(place, id)
       let page, ended

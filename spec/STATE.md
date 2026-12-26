@@ -29,7 +29,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 39 | 39 | - | 0 |
-| HYPER | 43 | 43 | - | 0 |
+| HYPER | 44 | 44 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -46,6 +46,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T458 | Fix review findings of T454 | ARCH | - | todo |
+| T457 | Home sorts rooms by last chat and shows its time | HYPER | T456 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,3 +62,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T458
 - gusta-implement-task T408
+- gusta-implement-task T457
