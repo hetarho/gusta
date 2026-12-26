@@ -18,7 +18,9 @@ export type TurnPart = { messages: string[]; text?: string; told?: string[] };
 export type Plan = {
   plan?: { steps: string[]; completed: number };
   work?: { total: number; completed: number };
-  check?: { index?: number; total?: number; elapsed?: number; quiet?: number };
+  check?: { index?: number; total?: number; elapsed?: number; quiet?: number; task?: string };
+  /** Delegated work the turn waits for (ARCH-8): one entry for each running task. */
+  delegated?: { task: string; phase: string; completed: number; total: number }[];
 };
 export type RunStatus = { deadline?: string | number | null; step?: string; saved?: number; held?: number };
 export type Run = { status?: RunStatus | null; unreadable?: { reason: string }; stopFailed?: boolean; stopReason?: string };

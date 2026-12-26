@@ -9,9 +9,24 @@ export function planCounts({ plan, work }: Snapshot) {
   return { done: Math.min(Math.max(counts.completed, 0), counts.total!), total: counts.total! };
 }
 
+const phases = { implementation: 'phaseImplementation', review: 'phaseReview', integration: 'phaseIntegration', verification: 'phaseVerification' } as const;
+
+/** One line for each running delegated task, as "T12 review · 2/4". An entry with a phase this client does not know is left out. */
+export function delegatedLines(lang: Language, { delegated }: Snapshot) {
+  return (Array.isArray(delegated) ? delegated : []).flatMap(({ task, phase, completed, total }) =>
+    Object.hasOwn(phases, phase) ? [`${task} ${t(lang, phases[phase as keyof typeof phases])} · ${completed}/${total}`] : []);
+}
+
 export function Plan({ lang, snapshot }: { lang: Language; snapshot: Snapshot }) {
   const { plan, work, check } = snapshot;
   const known = planCounts(snapshot);
+  const lines = delegatedLines(lang, snapshot);
+  const delegated = lines.length > 0 && (
+    <ul className="plan-delegated m-0 list-none pl-0 font-normal text-muted tabular-nums" role="list">
+      {lines.map((line) => <li key={line}>{line}</li>)}
+    </ul>
+  );
+  const current = Array.isArray(plan?.steps) && plan.completed < plan.steps.length;
   return (
     <section className="plan-panel" aria-label={t(lang, 'plan')}>
       <div className="plan-heading">
@@ -24,12 +39,14 @@ export function Plan({ lang, snapshot }: { lang: Language; snapshot: Snapshot })
         return (
           <li key={index} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
             <span className="plan-mark" aria-hidden="true">{marks[state]}</span>
-            <span className="min-w-0">{step}</span>
+            <span className="min-w-0">{step}{state === 'current' && delegated}</span>
           </li>
         );
       })}</ol>}
+      {!current && delegated}
       {work && <p>{t(lang, 'integrated')} {work.completed}/{work.total}</p>}
       {check && <p className="tabular-nums">{[
+        check.task,
         t(lang, 'verification'),
         typeof check.index === 'number' && typeof check.total === 'number' && `${check.index}/${check.total}`,
         typeof check.elapsed === 'number' && durationLabel(lang, check.elapsed),

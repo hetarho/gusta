@@ -45,8 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T479 | The plan shows delegated tasks under its current step | HYPER ARCH | T478 | todo |
-| T480 | A session that waits for its background work is named as waiting | ARCH | - | todo |
 | T481 | The pill and the sheet say that the turn waits and for how long | HYPER ARCH | T480 | todo |
 | T482 | Text held back by the update limit is still sent | ARCH | - | todo |
 | T483 | Each answer of a turn is shown and saved by itself with its time | ARCH HYPER | T480 T482 | todo |
@@ -65,7 +63,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T487
-- gusta-implement-task T480
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
-- gusta-implement-task T479
+- gusta-implement-task T481

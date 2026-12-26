@@ -7,6 +7,8 @@ gusta-kind: report
 ## done
 - task T478: completed · claude/sonnet@high → claude[default] (3b7d38f5e4e0)
 - task T485: completed · claude[default] (8d80a66fca58)
+- task T479: completed · claude/sonnet@high → claude[default] (40636fd684ac)
+- task T480: completed · claude/sonnet@high → claude[default] (5fe2702cb12f)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -378,6 +380,7 @@ gusta-kind: report
 - 261226 decided T474: T474 방용 로그인 구현 판단: (1) 프로젝트 사용자 폴더 삭제가 실패하면 계정은 이미 등록에서 빠진 채 500과 안내문으로 답한다 (alt: 폴더를 먼저 지우고 실패하면 계정을 남긴다 - 기본 계정·미등록 검증 전에 지우게 됨). (2) 방 쪽 식별자는 launcher.status의 출력을 accountIdentity의 기존 판독기에 넘겨 읽는다 (alt: 판독 정규식을 뷰에 복제). (3) 알림(hyper-notices)은 touches 밖이라 side별로 나누지 않았다: 한쪽 로그인이 다른 쪽 알림도 지운다 - 후속 태스크 후보
 - 261226 decided T478: T478: 마감 단계(integration·verification)에는 실행 중 태스크가 없어 마지막으로 끝난 태스크 이름으로 쓴다(대안: 태스크 없는 항목 허용 — 완료기준이 태스크 ID를 요구해 택하지 않음). 스냅샷은 항상 delegated 배열을 싣고, 세션의 태스크는 GUSTA_CHAT_TASK 환경변수로 넘긴다.
 - 261226 decided T475: T475 touches에 없는 파일을 고칠까? 고침: 계정 카드는 hyper/src/screens/Accounts.tsx에 있고 sides 읽기·side 전송·문구는 api/accounts.ts, app/store.ts, i18n/strings.ts에 있어 이 넷 없이는 완료기준을 채울 수 없음. 알림 문구는 서버(src/hyper-notices.mjs)가 T484부터 side를 이미 말하므로 바꾸지 않음. 대안: 태스크를 다시 쪼개기
+- 261226 decided T480: T480 touches 밖의 vscode/chat/host.cjs 활동 목록에 waiting을 더했다 → 선택: 같은 태스크에서 한 단어 추가. 대안: 후속 태스크. 이유: 확장 호스트가 모르는 활동을 지워 패널에 새 문구가 보이지 않고, 기존 테스트가 세 목록이 같기를 요구한다.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -427,6 +430,8 @@ gusta-kind: report
 ## checks
 - review T478 (unit 1): changes_requested by codex, 2 findings → T485
 - review T485 (unit 2): approved by codex, 1 findings
+- review T479 (unit 3): approved by codex, 1 findings
+- review T480 (unit 4): approved by codex
 
 ## next
 - continue remaining work
