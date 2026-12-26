@@ -13,6 +13,7 @@ import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { recordLimit, BLOCKING } from './provider-limits.mjs'
 import { above, runLabel } from './agent-route.mjs'
+import { EFFORTS } from './spec-format.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 
 const QUESTION_CHARS = 200
@@ -41,6 +42,7 @@ export async function workScout(options = {}, injected = {}) {
   const timeoutMs = Number(options.timeoutMs ?? 900000)
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new SkillPackageError('timeout-ms는 양의 정수입니다.')
   if (!prompt.trim()) throw new SkillPackageError('탐색 질문이 비어 있습니다.')
+  if (options.effort !== undefined && !EFFORTS.includes(options.effort)) throw new SkillPackageError(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
   const multi = options.providers !== undefined
   if (multi && (options.provider !== undefined || options.model !== undefined)) throw new SkillPackageError('--providers와 --provider/--model은 함께 쓸 수 없습니다.')
   const providers = multi ? String(options.providers).split(',').map(name => name.trim()) : [options.provider ?? 'auto']

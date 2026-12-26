@@ -45,9 +45,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T464 | A room turns unread from its results | HYPER | T463 | todo |
 | T469 | The kit card says whether the land branch got the update | HYPER | T467 | todo |
-| T470 | A scout takes a pinned effort | ARCH | - | todo |
 | T471 | Fix review findings of T468 | ARCH | - | todo |
 
 ## work
@@ -64,6 +62,4 @@ gusta-registered: true
 ## next
 - gusta-implement-task T471
 - gusta-implement-task T408
-- gusta-implement-task T464
 - gusta-implement-task T469
-- gusta-implement-task T470
