@@ -46,7 +46,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T454 | The sheets show three model choices and model versions | ARCH HYPER | T452 T453 | todo |
-| T457 | Home sorts rooms by last chat and shows its time | HYPER | T456 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,6 +59,5 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T457
 - gusta-implement-task T408
 - gusta-implement-task T454
