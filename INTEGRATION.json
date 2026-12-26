@@ -1033,8 +1033,8 @@
       "host": "srv2304254",
       "pid": 1863238
     },
-    "phase": "checking",
-    "signal": "2026-12-26T06:19:46.093Z",
+    "phase": "failed",
+    "signal": "2026-12-26T06:26:05.643Z",
     "cohort": [
       {
         "id": "8b0f7f86cd92b31a34352f66",
@@ -1071,14 +1071,99 @@
       }
     ],
     "candidate": "23f9bd2b6b1f0b8a5741666c30f1dcf411bad768",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 376972,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "27de4e9f9340714b0a71bbdaf2c1834cec34eeb5",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "23f9bd2b6b1f0b8a5741666c30f1dcf411bad768",
+        "tree": "59a604775c0e8998d9fbc5f632fff7fba02aa5cb",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-5dbab43e-c38b-4cc0-b20f-506eaa31a81c.log",
+        "tail": [
+          "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {",
+          "    generatedMessage: true,",
+          "    code: 'ERR_ASSERTION',",
+          "    actual: [ { id: '9b0089ae48b9', name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat: null, result: 15 } ],",
+          "    expected: [ { id: '9b0089ae48b9', name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat: null, result: null } ],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "23f9bd2b6b1f0b8a5741666c30f1dcf411bad768",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 376972,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "27de4e9f9340714b0a71bbdaf2c1834cec34eeb5",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "23f9bd2b6b1f0b8a5741666c30f1dcf411bad768",
+            "tree": "59a604775c0e8998d9fbc5f632fff7fba02aa5cb",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-5dbab43e-c38b-4cc0-b20f-506eaa31a81c.log",
+            "tail": [
+              "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {",
+              "    generatedMessage: true,",
+              "    code: 'ERR_ASSERTION',",
+              "    actual: [ { id: '9b0089ae48b9', name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat: null, result: 15 } ],",
+              "    expected: [ { id: '9b0089ae48b9', name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat: null, result: null } ],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-26T06:26:05.644Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-9ca496c6-d3b7-465a-ada8-d3c37a5fe8da",
     "branch": "integration/9ca496c6-d3b7-465a-ada8-d3c37a5fe8da",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
