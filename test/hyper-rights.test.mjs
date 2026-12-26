@@ -437,6 +437,18 @@ test('a new conversation from outside never ends the mark', async t => {
   assert.equal(rights.isExternal('a'), true)
 })
 
+test('a conversation the lobby opens for a hand-over leaves the mark of the room, and one from a trusted device ends it', async t => {
+  const { rights, first, tab, fresh, ask } = await commanded(t)
+  // Every commanded conversation is closed and nothing in one works: a trusted device could end the mark now.
+  await tab(first, false)
+  const opened = await fresh({ handover: true })
+  assert.equal(rights.isExternal('a'), true)
+  assert.equal((await ask(opened)).state, 'waiting')
+  for (const { id } of rights.list('a').requests.filter(({ state }) => state === 'waiting')) await rights.answer('a', id, { answer: 'refuse' })
+  await fresh()
+  assert.equal(rights.isExternal('a'), false)
+})
+
 test('a marked conversation that is opened again, or gets a message from any device, marks the room again', async t => {
   const { rights, rooms, first, last, send, end, tab, fresh, ask, restart } = await commanded(t)
   const release = async () => {

@@ -298,8 +298,12 @@ export function create(context) {
   // The conversation an id from outside names, or the one used last. A room without one gets one.
   // `admit(talk)` belongs to the same step: what comes later sees the conversation as it leaves it.
   const target = (room, asked, admit) => inOrder(room, async () => {
-    const talk = room.talks.get(asked) ?? talkOf(room, await conversations.resolve(room.place, asked) ?? (await conversations.create(room.place)).id)
-    await admit?.(talk)
+    let known = room.talks.get(asked)?.id ?? await conversations.resolve(room.place, asked)
+    // A room without a conversation gets one. `made` says so to who asked.
+    const made = !known
+    known ??= (await conversations.create(room.place)).id
+    const talk = talkOf(room, known)
+    await admit?.(talk, made)
     return talk
   })
 
@@ -1065,9 +1069,12 @@ export function create(context) {
       return [...found.values()].map(({ room, talk }) => ({ project: { id: room.project.id, name: room.project.name }, conversation: talk.id }))
     },
     // What a hand-over asks first (HYPER-2): the conversation used last, and whether it would take a request now.
+    // `opened`: the room had none, so this one was made for the hand-over.
     async admission(id) {
-      const room = await roomOf(id), talk = await target(room)
-      return { conversation: talk.id, admitted: admits(room, talk), ...view(room, talk) }
+      const room = await roomOf(id)
+      let opened = false
+      const talk = await target(room, undefined, (_, made) => { opened = made })
+      return { conversation: talk.id, opened, admitted: admits(room, talk), ...view(room, talk) }
     },
     // A hand-over (HYPER-2). Only its own conversation holds it back. One that stopped opens again.
     send: (id, text, conversation) => underway({ talk: null }, async way => {
@@ -1165,7 +1172,8 @@ export function create(context) {
     },
     // A new, empty conversation beside the others, or the open empty one (HYPER-27). Its first message opens an engine.
     // One from an external session is marked, and one from a trusted device can end the mark of the room (HYPER-33).
-    async newConversation(id, { external = false } = {}) {
+    // `handover`: the lobby opened it for a hand-over, not a trusted device, so the mark of the room stays.
+    async newConversation(id, { external = false, handover = false } = {}) {
       const room = await roomOf(id)
       // Marked before the change, so a failure in between leaves the mark on.
       if (external) context.services.rights?.markExternal(id)
@@ -1179,7 +1187,7 @@ export function create(context) {
       if (!talk?.session) journal.append(room.place, 'frame', { ...room.ready, conversation: record.id }, record.id)
       journal.append(room.place, 'frame', { type: 'history', messages: [] }, record.id)
       // The conversation is there. A mark that cannot be ended now stays.
-      if (!external) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
+      if (!external && !handover) await endMark(room).catch(error => process.emitWarning(`The external mark of a room stays: ${error.code ?? error.message}`))
       return record
     },
     // The tool and the model the owner chose for the coordinator of a conversation (HYPER-38): a ModelState.

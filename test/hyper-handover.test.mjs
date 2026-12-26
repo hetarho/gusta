@@ -13,18 +13,22 @@ async function setup(t) {
   await writeFile(file, 'Add a login page\n')
   const list = [{ id: 'a1', name: 'shop', state: 'idle', status: '' }, { id: 'b2', name: 'blog', state: 'locked', status: 'Yammy\nstep 2' }]
   const sent = []
-  // Each room has one conversation, `c1`, in the state of its room. A further one is idle, or cannot open.
+  // Each room has one conversation, `c1`, which began in the state of its room. A further one is idle, or cannot open.
   const talks = new Map(list.map(({ id, state, status }) => [id, [{ id: 'c1', state, status }]]))
+  const created = []
   const free = ({ state }) => ['idle', 'stopped'].includes(state)
   const services = {
     projects: { list: async () => list, find: async wanted => list.find(({ id, name }) => [id, name].includes(wanted)) },
     rooms: {
       list: async () => list,
       async admission(id) {
+        const opened = !talks.get(id).length
+        if (opened) talks.get(id).push({ id: 'c1', state: 'idle', status: '' })
         const { id: conversation, state, status } = talks.get(id).at(-1)
-        return { conversation, admitted: free({ state }), state, status }
+        return { conversation, opened, admitted: free({ state }), state, status }
       },
-      async newConversation(id) {
+      async newConversation(id, options) {
+        created.push([id, options])
         const talk = { id: `c${talks.get(id).length + 1}`, state: 'idle', status: '' }
         talks.get(id).push(talk)
         return { id: talk.id }
@@ -52,7 +56,7 @@ async function setup(t) {
     await handoverCLI(args[0], args.slice(1), { call, output: { write: text => { printed += text } } })
     return printed
   }
-  return { file, list, sent, services, run }
+  return { file, list, talks, created, sent, services, run }
 }
 
 test('handover puts the request into an idle room as it was written', async t => {
@@ -60,16 +64,19 @@ test('handover puts the request into an idle room as it was written', async t =>
   assert.equal(await run('handover', '--project', 'shop', '--request-file', file), 'Handed over to shop: conversation c1, the one used last, took it. opened: false\n')
   assert.deepEqual(sent, [['a1', 'Add a login page\n', 'c1']])
   const { handler } = routes({ services: (await setup(t)).services }).find(({ method }) => method === 'POST')
-  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c1', opened: false })
+  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c1', opened: false, first: false })
 })
 
 for (const state of ['working', 'locked', 'question']) {
   test(`a hand-over opens a new conversation while the one used last is ${state}, and that one gets nothing`, async t => {
-    const { file, list, sent, services, run } = await setup(t)
-    Object.assign(list[1], { state })
+    const { file, talks, created, sent, services, run } = await setup(t)
+    talks.get('b2')[0].state = state
     const { handler } = routes({ services }).find(({ method }) => method === 'POST')
-    assert.deepEqual(await handler({ body: { project: 'blog', text: 'first' } }), { id: 'b2', name: 'blog', conversation: 'c2', opened: true })
+    assert.deepEqual(await handler({ body: { project: 'blog', text: 'first' } }), { id: 'b2', name: 'blog', conversation: 'c2', opened: true, first: false })
     assert.deepEqual(sent, [['b2', 'first', 'c2']])
+    assert.equal(talks.get('b2')[0].state, state)
+    // The lobby opened it, not a trusted device: it must not end the external mark of the room (HYPER-33).
+    assert.deepEqual(created, [['b2', { handover: true }]])
     // The new one is the one used last now, and it is idle.
     assert.equal(await run('handover', '--project', 'blog', '--request-file', file), 'Handed over to blog: conversation c2, the one used last, took it. opened: false\n')
   })
@@ -82,12 +89,24 @@ test('the command says that a conversation was opened for the request', async t 
   assert.deepEqual(sent, [['b2', 'Add a login page\n', 'c2']])
 })
 
+test('the first hand-over into a room without a conversation says that one was opened for it', async t => {
+  const { file, talks, created, sent, services, run } = await setup(t)
+  talks.set('a1', [])
+  assert.equal(await run('handover', '--project', 'shop', '--request-file', file),
+    'Handed over to shop: the room had no conversation, so its first conversation c1 was opened for it. opened: true\n')
+  const { handler } = routes({ services }).find(({ method }) => method === 'POST')
+  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c1', opened: false, first: false })
+  talks.set('a1', [])
+  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c1', opened: true, first: true })
+  assert.deepEqual([sent.map(([, , conversation]) => conversation), created], [['c1', 'c1', 'c1'], []])
+})
+
 test('a conversation that began to work on the way gets nothing more, and a new one takes the request', async t => {
   const { sent, services } = await setup(t)
   const { send } = services.rooms
   services.rooms.send = (id, text, conversation) => conversation === 'c1' ? { ok: false, state: 'working', status: '' } : send(id, text, conversation)
   const { handler } = routes({ services }).find(({ method }) => method === 'POST')
-  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c2', opened: true })
+  assert.deepEqual(await handler({ body: { project: 'shop', text: 'hi' } }), { id: 'a1', name: 'shop', conversation: 'c2', opened: true, first: false })
   assert.deepEqual(sent, [['a1', 'hi', 'c2']])
 })
 

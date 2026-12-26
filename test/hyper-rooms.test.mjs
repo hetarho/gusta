@@ -1147,8 +1147,13 @@ test('the room shows the most urgent state of all its conversations, closed ones
 
 test('a hand-over goes into the conversation used last, whatever another one does', async t => {
   const { id, context, rooms, engines, received, last } = setup(t)
-  assert.equal((await rooms.send(id, 'first')).ok, true, 'a room without a conversation gets one')
+  // The first hand-over makes the conversation of the room, and says so once.
+  const made = await rooms.admission(id)
+  assert.deepEqual(made, { conversation: last(), opened: true, admitted: true, state: 'idle', status: '' })
+  assert.deepEqual(await rooms.admission(id), { ...made, opened: false })
+  assert.equal((await rooms.send(id, 'first', made.conversation)).ok, true, 'a room without a conversation gets one')
   const first = last()
+  assert.equal(first, made.conversation)
   await startOver(context, rooms, id)
   assert.deepEqual(await rooms.send(id, 'second'), { ok: true, state: 'working', status: '' })
   assert.deepEqual(engines.map(({ conversation }) => conversation), [first, last()])
