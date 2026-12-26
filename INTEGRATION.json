@@ -1030,11 +1030,11 @@
       "branch": "gusta-session-start-acctrch-ba19be95",
       "head": "29f91a305ac81fba216a1f42d427718c510ee34b",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T10:29:04.226Z",
+      "status": "paused",
+      "at": "2026-12-26T10:29:06.111Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "unfinished"
+      "reason": "session-ended"
     },
     "4a85187ddc40623c1f7418ad": {
       "id": "4a85187ddc40623c1f7418ad",
