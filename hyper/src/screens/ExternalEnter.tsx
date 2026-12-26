@@ -61,12 +61,14 @@ function CodeForm({ lang, mode: { notice, error, entering, reconnect, reconnecti
   );
 }
 
-function Waiting({ lang, mode: { confirm, projects, lobby, minutes } }: { lang: Language; mode: ExternalMode }) {
+function Waiting({ lang, mode: { confirm, device, projects, lobby, minutes } }: { lang: Language; mode: ExternalMode }) {
   return (
     <>
       <h1>{t(lang, 'externalWaiting')}</h1>
       <p>{t(lang, 'externalConfirmNumber')}</p>
       <p className="type-number" data-confirm>{confirm}</p>
+      {/* The trusted devices show the same label beside the number (HYPER-31). */}
+      {device && <p data-device>{device}</p>}
       <p role="status">{t(lang, 'externalApproveSame')}</p>
       {/* The session answer tells the scope and the length together. */}
       {minutes > 0 && (

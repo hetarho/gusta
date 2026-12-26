@@ -38,6 +38,8 @@ export type Session = {
   plane?: 'control' | 'external';
   state?: 'none' | 'waiting' | 'active';
   confirm?: string;
+  /** The label of this device, as the trusted devices show it. */
+  device?: string;
   projects?: 'all' | { id: string; name: string }[];
   lobby?: boolean;
   minutes?: number;

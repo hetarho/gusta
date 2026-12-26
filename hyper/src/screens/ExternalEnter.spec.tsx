@@ -13,7 +13,7 @@ afterEach(async () => {
 
 const none = { plane: 'external', state: 'none', language: 'en' };
 const waiting = {
-  plane: 'external', state: 'waiting', confirm: '482913', minutes: 30, lobby: false, language: 'en',
+  plane: 'external', state: 'waiting', confirm: '482913', device: 'Chrome on Android', minutes: 30, lobby: false, language: 'en',
   projects: [{ id: project.id, name: project.name }],
 };
 
@@ -77,7 +77,7 @@ it('shows the number, the scope and the length while a trusted device decides', 
   await enter();
   expect(app.post).toHaveBeenCalledWith('/api/external/enter', { code: '12345678' });
   const text = app.host.textContent!;
-  for (const part of ['482913', 'Scope: Sample project', 'Ends 30 minutes after the last use.', 'The lobby’s conversation is not readable.',
+  for (const part of ['482913', 'Chrome on Android', 'Scope: Sample project', 'Ends 30 minutes after the last use.', 'The lobby’s conversation is not readable.',
     'Approve on a trusted device only if it shows the same number.']) expect(text).toContain(part);
   expect(app.host.querySelector('input, button')).toBeNull();
 
@@ -125,6 +125,8 @@ it('shows the press at once, then the waiting screen of a code, and the entry ag
   await act(async () => { answer({ confirm: waiting.confirm }); });
   const text = app.host.textContent!;
   for (const part of ['482913', 'Scope: Sample project', 'Ends 30 minutes after the last use.']) expect(text).toContain(part);
+  // The label the server sent, as the trusted devices show it.
+  expect(app.host.querySelector('[data-device]')!.textContent).toBe('Chrome on Android');
   expect(app.host.querySelector('input, button')).toBeNull();
 
   // Unanswered, and the device may still reconnect.

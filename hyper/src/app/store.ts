@@ -203,6 +203,8 @@ export type ExternalMode = {
   state: 'none' | 'waiting' | 'active';
   /** While waiting, the number a trusted device shows for the same request. */
   confirm: string;
+  /** The label a trusted device shows for this device, to compare beside the number (HYPER-31). '' when the answer has none. */
+  device: string;
   projects: NonNullable<Session['projects']>;
   lobby: boolean;
   /** The chosen length. 0 until the session answer tells it. */
@@ -218,12 +220,12 @@ export type ExternalMode = {
   reconnecting: boolean;
 };
 const externalMode = (patch: Partial<ExternalMode> = {}): ExternalMode => ({
-  state: 'none', confirm: '', projects: [], lobby: false, minutes: 0,
+  state: 'none', confirm: '', device: '', projects: [], lobby: false, minutes: 0,
   notice: null, error: null, entering: false, reconnect: false, reconnecting: false, ...patch,
 });
-const readMode = ({ state, confirm, projects, lobby, minutes, reconnect }: Session & { reconnect?: boolean }) => externalMode({
+const readMode = ({ state, confirm, device, projects, lobby, minutes, reconnect }: Session & { reconnect?: boolean }) => externalMode({
   state: state === 'waiting' || state === 'active' ? state : 'none',
-  confirm: confirm ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0,
+  confirm: confirm ?? '', device: device ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0,
   reconnect: reconnect === true,
 });
 

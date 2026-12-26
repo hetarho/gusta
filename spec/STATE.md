@@ -54,7 +54,7 @@ gusta-registered: true
 | T529 | The lobby's Settings shows each agent tool's version and updates at a press | HYPER | T527 T528 | todo |
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
 | T537 | The external access section approves a reconnection and lists the devices that may reconnect | HYPER | T534 T536 | todo |
-| T540 | Fix review findings of T536 | ARCH | - | todo |
+| T540 | Fix review findings of T536 | ARCH | - | doing@261226.extrecon |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -1965,7 +1965,7 @@ it('keeps a Yammy message marked after a lost answer, then lets it leave the inp
 const external = {
   none: { plane: 'external', state: 'none', language: 'en' },
   waiting: {
-    plane: 'external', state: 'waiting', confirm: '482913', minutes: 30, lobby: false,
+    plane: 'external', state: 'waiting', confirm: '482913', device: 'Chrome on Android', minutes: 30, lobby: false,
     projects: [{ id: 'sample', name: 'Sample' }], language: 'en',
   },
   active: {
@@ -2105,7 +2105,7 @@ it('asks to reconnect only when the session answer offers it, and waits as after
     await asked;
     expect(plane.store.getState()).toMatchObject({
       phase: 'external',
-      external: { state: 'waiting', confirm: '482913', minutes: 30, projects: external.waiting.projects, reconnect: false },
+      external: { state: 'waiting', confirm: '482913', device: 'Chrome on Android', minutes: 30, projects: external.waiting.projects, reconnect: false },
     });
 
     // No answer in time: the offer stays while the session answer keeps it.
