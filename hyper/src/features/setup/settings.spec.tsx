@@ -254,7 +254,7 @@ it('shows a saved model the tool no longer lists and what runs instead, and clea
   await suggest(yammy);
   await app.click('Change and run again');
   await reply(1000, { result: { ...listed, tools: listed.tools.map((entry) =>
-    entry.tool === 'claude' ? { ...entry, model: 'old', names: { ...entry.names, old: 'old 4.0' } }
+    entry.tool === 'claude' ? { ...entry, model: 'old', names: { opus: 'opus 5.6', sonnet: 'sonnet', old: 'old 4.0' } }
       : entry.tool === 'agy' ? { ...entry, model: 'flash' } : entry) } });
   expect(control('Claude').value).toBe('old');
   expect(offered('Claude').at(-1)).toEqual(['old', 'old 4.0 (no longer listed)']);
