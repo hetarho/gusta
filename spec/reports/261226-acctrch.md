@@ -13,6 +13,7 @@ gusta-kind: report
 - task T475: completed · claude/sonnet@high → claude[default] (437ddef2135d)
 - task T476: completed · claude/sonnet@high → claude[default] (0ea00cde49c1)
 - task T487: completed · claude[default] (3beb7c4d8121)
+- planning T489: completed · claude[default] (86ff08d2c5f5)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -385,6 +386,11 @@ gusta-kind: report
 - 261226 decided T478: T478: 마감 단계(integration·verification)에는 실행 중 태스크가 없어 마지막으로 끝난 태스크 이름으로 쓴다(대안: 태스크 없는 항목 허용 — 완료기준이 태스크 ID를 요구해 택하지 않음). 스냅샷은 항상 delegated 배열을 싣고, 세션의 태스크는 GUSTA_CHAT_TASK 환경변수로 넘긴다.
 - 261226 decided T475: T475 touches에 없는 파일을 고칠까? 고침: 계정 카드는 hyper/src/screens/Accounts.tsx에 있고 sides 읽기·side 전송·문구는 api/accounts.ts, app/store.ts, i18n/strings.ts에 있어 이 넷 없이는 완료기준을 채울 수 없음. 알림 문구는 서버(src/hyper-notices.mjs)가 T484부터 side를 이미 말하므로 바꾸지 않음. 대안: 태스크를 다시 쪼개기
 - 261226 decided T480: T480 touches 밖의 vscode/chat/host.cjs 활동 목록에 waiting을 더했다 → 선택: 같은 태스크에서 한 단어 추가. 대안: 후속 태스크. 이유: 확장 호스트가 모르는 활동을 지워 패널에 새 문구가 보이지 않고, 기존 테스트가 세 목록이 같기를 요구한다.
+- 261226 decided ARCH-13: T483 touches에 src/conversations.mjs, src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 저장소 검증(conversations)이 메시지 없는 파트를 거절해 턴의 파트 전체가 저장되지 않고, 서버 재시작으로 끊긴 턴과 외부 세션이 새 answered 프레임을 모르면 앞선 답을 잃는다(T383과 같은 이유).
+- 261226 decided ARCH-13: T483 답마다의 시각을 어느 턴에 저장하나 → 선택: 백그라운드 작업을 기다리며 열려 있던 턴(result가 새 답을 시작한 턴)의 모든 답에만 at을 저장하고 보인다. 전달한 메시지만으로 나뉜 턴과 답이 하나인 턴은 지금처럼 시각 없이 저장한다. 대안: 파트가 있는 모든 턴에 시각 저장. 이유: 완료기준이 메시지 턴은 지금처럼 저장하고 기존 파트 테스트를 그대로 통과시키라고 했다.
+- 261226 decided T488: T488 P2: 답변이 둘 이상인 턴은 메시지가 불렀든 백그라운드 작업이 불렀든 각 답변의 시각을 저장한다(ARCH-13). 답변 하나인 턴과 이전 기록은 그대로. 대안: 백그라운드 대기 턴만 저장(T483) - ARCH-13과 달라 버림
+- 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
+- 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
