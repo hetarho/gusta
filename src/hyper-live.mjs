@@ -524,7 +524,8 @@ export async function create({ env, settings, services, clock, journal, deps: in
     const ahead = published && current ? await aheadOf(current.root, published.commit, current.tip) : null
     const label = published && (record.label ?? await projectOf(project).then(found => labelOf(record, found), () => null))
     const address = label && services.previews?.productAddress?.(label)
-    const addresses = published ? [...(address ? [address] : []), ...await hosts.addresses(project)] : []
+    // The owner's names come before the address under the preview base: the first one is what the card shows and opens.
+    const addresses = published ? [...await hosts.addresses(project), ...(address ? [address] : [])] : []
     return {
       hosting: true,
       state: change?.what === PUBLISHING ? 'publishing' : !published && !last ? 'not set up' : published && stopped ? 'stopped'

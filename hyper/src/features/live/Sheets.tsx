@@ -95,10 +95,6 @@ function Hosts({ lang, roomId, online, source, shown }: Props) {
     <>
       <ReadState lang={lang} loaded={Boolean(data)} failed={failed} />
       {data && <ul className="list-none pl-0">
-        {baseHref && <li className="setting-row">
-          <a className="text-accent underline" href={baseHref} target="_blank" rel="noopener noreferrer">{hostOf(baseHref)}</a>
-          <p className="text-muted">{t(lang, 'liveBaseAddress')}</p>
-        </li>}
         {names.map(({ host, state, reason }) => (
           <li key={host} className="setting-row">
             <div className="setting-head"><strong>{host}</strong><span className="text-muted">{t(lang, hostWords[state])}</span></div>
@@ -110,6 +106,10 @@ function Hosts({ lang, roomId, online, source, shown }: Props) {
             </div>
           </li>
         ))}
+        {baseHref && <li className="setting-row">
+          <a className="text-accent underline" href={baseHref} target="_blank" rel="noopener noreferrer">{hostOf(baseHref)}</a>
+          <p className="text-muted">{t(lang, 'liveBaseAddress')}</p>
+        </li>}
       </ul>}
       {data && !baseHref && !shown.commit && data.zone && <p className="text-muted">{t(lang, 'liveBaseLater')}</p>}
       {refused && refused.key !== 'add' && <Refused>{refused.reason}</Refused>}

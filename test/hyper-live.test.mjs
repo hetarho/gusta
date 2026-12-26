@@ -766,6 +766,17 @@ const withHosts = store => store.write('app', { ...store.read('app'), hosts: HOS
   hostStates: Object.fromEntries(HOSTS.map(host => [host, { connected: true }])) })
 const removed = (parts, name) => parts.filter(([part]) => part === name).map(([, host]) => host)
 
+test('the connected host names of the owner come before the address under the preview base', async t => {
+  const { services, liveHosts } = hostParts()
+  services.previews = { productAddress: label => `https://${label}.preview.example.com` }
+  const { store, live, publish } = await machine(t, { services, liveHosts })
+  await publish()
+  const base = (await live.state('app')).addresses
+  assert.equal(base.length, 1)
+  withHosts(store)
+  assert.deepEqual((await live.state('app')).addresses, [...HOSTS.map(host => `https://${host}`), ...base])
+})
+
 test('removing a product takes its units, host names, worktrees, build records, saved values and record', async t => {
   const { parts, services, liveHosts } = hostParts()
   const { store, world, live, publish, calls } = await machine(t, { services, liveHosts })
