@@ -14,6 +14,7 @@ gusta-kind: report
 - task T476: completed · claude/sonnet@high → claude[default] (0ea00cde49c1)
 - task T487: completed · claude[default] (3beb7c4d8121)
 - planning T489: completed · claude[default] (86ff08d2c5f5)
+- task T489: completed · claude/opus@medium → claude[default] (7ef4c52b8064)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -448,6 +449,7 @@ gusta-kind: report
 - shared integration: held (-); full verification is not repeated automatically.
 - time: 30m — implementation 26m/6 (model 22m, task checks 4m), gate 0m, CI 0m, host 5m; slowest T476 7m; input 8.6M tokens, cache read 95%
 - task checks: 8 runs, 4m
+- review T489 (unit 2): approved by codex
 
 ## next
 - loop stopped: scope-done
