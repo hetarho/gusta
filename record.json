@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "tag": "scouteff",
+  "branch": "gusta-session-start-scouteff-bf581ef0",
+  "host": "srv2304254",
+  "report": "spec/reports/261226-scouteff.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T470"
+  ],
+  "request": {
+    "digest": "fee8f9a401d48a39",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
