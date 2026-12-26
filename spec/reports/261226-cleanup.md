@@ -37,6 +37,7 @@ gusta-kind: report
 - task T519: completed · claude/opus@high → claude[default] (8031692f4bdd)
 - task T521: completed · claude[default] (8719557356de)
 - task T522: completed · claude[default] (74042d9055e2)
+- task T523: completed · claude[default] (0ed5c4c888f0)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -509,6 +510,7 @@ gusta-kind: report
 - shared integration: integration-failed (179ab87fa2f81e8dc099218b9efb7e3baab8b2d3); full verification is not repeated automatically.
 - time: 45m — planning 3m/1, implementation 32m/5 (model 28m, task checks 4m), gate 0m, CI 0m, host 10m; slowest T518 12m; input 7.4M tokens, cache read 94%
 - task checks: 9 runs, 4m
+- review T523 (unit 1): approved by codex, 1 findings
 
 ## next
 - loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
