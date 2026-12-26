@@ -1,9 +1,12 @@
+import { execFile } from 'node:child_process'
 import { access, rm, readFile, readdir } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, promisify } from 'node:util'
 import { git } from './workspace.mjs'
 import { quoteLine, quoteFields, refValue, SKETCH_BRANCH } from './spec-format.mjs'
-import { readRuntime, transaction, runtimeRoot } from './work-runtime.mjs'
+import { readRuntime, transaction, runtimeRoot, worktreeHome } from './work-runtime.mjs'
+import { landedState, worktreeClean } from './landed.mjs'
 import { readSetting } from './settings.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { mainSessionTasks } from './task-graph.mjs'
@@ -15,8 +18,9 @@ import { vibeSession, fetchBranch } from './vibe.mjs'
 import { coordView } from './vibe-coord.mjs'
 import { isStale, STALE_MINUTES } from './coord-doc.mjs'
 import { pruneReservations } from './vibe-plan.mjs'
-import { openIntegration } from './integration-gate.mjs'
+import { openIntegration, gateExpired, gateQuiet } from './integration-gate.mjs'
 import { dropLoopCopy, recordedTags, recordedBranch } from './loop-remote.mjs'
+import { maintainClone, pruneRecords } from './prune-records.mjs'
 
 // prune-branches (spec/SETTINGS.md): once work ends, the CLI deletes what it created and nothing
 // still needs — worktrees, branches, checkpoint refs and wip/* snapshots. Anything holding commits
@@ -275,46 +279,130 @@ async function sessionActivity(context) {
       : tag && JSON.parse(await readFile(path.join(context.workspace.git.commonDir, 'gusta', 'v1', 'loops', tag, 'loop.json'), 'utf8').catch(() => '{}')).running ? '이 tag의 loop가 실행 중입니다.'
       : await yammyDeadline(context.runtime, branch).then((end) => end ? 'Yammy 후보의 실행 시간이 남아 있습니다.' : null, () => null)
   }
-  return { activity, participants }
+  return { activity, participants, gate: shared.ok ? shared.state.gate ?? null : null }
 }
 
-// Session worktrees (vibe session open: branch gusta-session-*) whose work already landed: the
-// worktree, its branch and that branch's remote copy go. One that is this checkout, has changes,
-// holds commits land lacks, is held (a live integration participant, an active work group's
-// checkout, or a path this sweep kept elsewhere), still has a live session row or a running loop
-// stays, with the reason. A session whose HEAD land holds can still be at work.
-async function pruneSessions(context, held, activity) {
+// The kinds of worktree GUSTA creates for a piece of work, by the prefix of the branch it makes for it
+// (ARCH-33). Conversation workspaces and previews are the hyper server's: only it knows whether a turn works.
+// `marked`: `vibe session open` leaves its marker in the worktree's Git directory, wherever the owner put it.
+const KINDS = [
+  { kind: 'session', prefix: 'gusta-session-', marked: true },
+  { kind: 'candidate', prefix: 'integration/' },
+  { kind: 'yammy', prefix: 'yammy/', marked: true },
+  { kind: 'variant', prefix: 'ab/' },
+]
+const LABELS = { session: '세션', candidate: '통합 후보', yammy: 'Yammy 후보', variant: '비교 변형' }
+const folderBytes = async (folder) => Number((await promisify(execFile)('du', ['-sk', folder])).stdout.split(/\s/)[0]) * 1024
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' } }
+const sized = (bytes) => bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
+
+// Whether the closing that holds the gate uses this candidate. While it prepares, the gate names no branch
+// or path yet: the token names the candidate it is making.
+export const gateHolds = (gate, tree, now = Date.now()) => Boolean(gate && !gateExpired(gate, now) && !gateQuiet(gate, now) &&
+  (gate.branch === tree.branch || gate.path === tree.path || tree.branch === `integration/${gate.token}`))
+
+// What one removal took and left, in one line: counts by kind, the space freed, and what stays for work not landed.
+// Run records are named once some went. With `removed` null (prune-branches: false) they are all there is to name.
+export const pruneSummary = ({ removed, records = 0, freedBytes, keptUnlanded }) =>
+  ['정리: ' + [...(removed ? KINDS.map(({ kind }) => `${LABELS[kind]} ${removed[kind] ?? 0}`) : []), ...(records ? [`실행 기록 ${records}`] : [])].join(' · '),
+    `${sized(freedBytes)} 확보`, ...(removed ? [`반영 전이라 보존 ${keptUnlanded}`] : [])].join(' · ')
+
+// Every worktree GUSTA made whose work has landed goes with its branch, here and on the remote. A worktree is
+// GUSTA's when its branch carries a kind's prefix and it lives under the GUSTA worktree home (or carries the
+// session marker for that branch). Kept, with the reason: this checkout, one with a changed or untracked file,
+// work land lacks, a path held elsewhere (an active work group, a path this sweep kept), a live session, loop,
+// closing or run, and a Yammy candidate or a comparison variant the owner has not decided on. A comparison the
+// owner chose from or discarded loses the variants not chosen (abClose), landed or not and whatever land is.
+// The other kinds wait for a land branch to compare with.
+// Returns { pruned, kept, tags, removed: {kind: count}, freedBytes }. A kept entry with `unlanded` holds work not landed.
+async function pruneCreated(context, held, { activity, gate }, measure = folderBytes) {
   const { root, remote } = context
-  const pruned = [], kept = [], tags = []
+  const result = { pruned: [], kept: [], tags: [], removed: Object.fromEntries(KINDS.map(({ kind }) => [kind, 0])), freedBytes: 0 }
   const land = context.branches.land ?? context.branches.landTarget
-  if (!land) return { pruned, kept, tags }
-  const tracking = remote ? `refs/remotes/${remote}/${land}` : null
+  const tracking = remote && land ? `refs/remotes/${remote}/${land}` : null
   const fetched = tracking ? await fetchBranch(root, remote, `refs/heads/${land}`, tracking).catch(() => false) : false
-  const landRef = fetched ? tracking : `refs/heads/${land}`
-  if (!(await commitOf(root, landRef))) return { pruned, kept, tags }
+  const landRef = [fetched ? tracking : null, land ? `refs/heads/${land}` : null].find(Boolean)
+  const landKnown = Boolean(landRef && await commitOf(root, landRef))
+  const home = worktreeHome(context.workspace, root)
+  const run = (cwd, args) => git(cwd, args)
+  const keep = (tree, reason, unlanded = false) => result.kept.push({ path: tree.path, branch: tree.branch, reason, ...(unlanded ? { unlanded } : {}) })
+  const landedIn = async (branch, refs) => {
+    let state = { state: 'unknown' }
+    for (const ref of refs) {
+      if (!(await commitOf(root, ref))) continue
+      state = { ...await landedState({ cwd: root, branch: `refs/heads/${branch}`, land: ref, git: run }), ref }
+      if (state.state === 'landed') break
+    }
+    return state
+  }
+  const variants = new Map()
   for (const tree of context.workspace.git.worktrees) {
-    if (!tree.path || !tree.branch?.startsWith('gusta-session-') || path.resolve(tree.path) === path.resolve(root)) continue
-    if (tree.branch === context.branches.integration) { kept.push({ path: tree.path, branch: tree.branch, reason: '통합 브랜치라 정리하지 않습니다.' }); continue }
-    const gitDir = (await git(tree.path, ['rev-parse', '--absolute-git-dir'], [128]).catch(() => null))?.trim()
-    const tag = gitDir ? JSON.parse(await readFile(path.join(gitDir, 'gusta-session.json'), 'utf8').catch(() => '{}')).tag ?? null : null
-    const reason = !(await exists(tree.path)) ? null
-      : (await git(tree.path, ['status', '--porcelain', '--untracked-files=all'], [128]))?.trim() ? '미커밋 변경이 있습니다.'
-      : !(await contains(root, `refs/heads/${tree.branch}`, landRef)) ? `${land}에 없는 커밋이 있습니다.`
-      : held.get(path.resolve(tree.path)) ?? await activity(tree.branch, tag)
-    if (reason) { kept.push({ path: tree.path, branch: tree.branch, reason }); continue }
-    if (await exists(tree.path)) await git(root, ['worktree', 'remove', '--force', tree.path])
+    const type = tree.path && tree.branch && KINDS.find(({ prefix }) => tree.branch.startsWith(prefix))
+    if (!type || path.resolve(tree.path) === path.resolve(root)) continue
+    if (tree.branch === context.branches.integration) { keep(tree, '통합 브랜치라 정리하지 않습니다.'); continue }
+    const present = await exists(tree.path)
+    const gitDir = present ? (await git(tree.path, ['rev-parse', '--absolute-git-dir'], [128]).catch(() => null))?.trim() : null
+    const marker = gitDir ? JSON.parse(await readFile(path.join(gitDir, 'gusta-session.json'), 'utf8').catch(() => '{}')) : {}
+    // Someone's own worktree on a branch named like ours is not GUSTA's.
+    if (path.relative(home, path.resolve(tree.path)).startsWith('..') && !(type.marked && marker.branch === tree.branch)) continue
+    const tag = marker.tag ?? null
+    if (present && !(await worktreeClean({ cwd: tree.path, git: run }))) { keep(tree, '미커밋 변경이 있습니다.', true); continue }
+    if (type.kind === 'variant') {
+      const [, slug, name] = tree.branch.match(/^ab\/([^/]+)\/([a-f])$/) ?? []
+      // The scaffold and the record stay with the comparison until `vibe ab keep` or `stop --remove`.
+      if (!slug) continue
+      if (!variants.has(slug)) variants.set(slug, { choice: await (await import('./choices.mjs')).recordedChoice(root, 'showcase', slug).catch(() => null), record: JSON.parse(await readFile(path.join(context.runtime, 'ab', `${slug}.json`), 'utf8').catch(() => 'null')), trees: [] })
+      const entry = variants.get(slug)
+      // A cleared selection and an archive without one decide nothing.
+      if (!entry.choice || !(entry.choice.discarded || entry.choice.selected.length)) keep(tree, '소유자가 아직 고르지 않은 비교입니다.', true)
+      else if (!entry.choice.discarded && entry.choice.selected.includes(name)) keep(tree, '소유자가 고른 변형입니다.')
+      else if (pidAlive(entry.record?.variants?.[name]?.active)) keep(tree, '이 변형의 실행이 진행 중입니다.')
+      else if (held.has(path.resolve(tree.path))) keep(tree, held.get(path.resolve(tree.path)))
+      else entry.trees.push({ tree, name })
+      continue
+    }
+    if (!landKnown) continue
+    const state = await landedIn(tree.branch, type.kind === 'candidate' && context.branches.integration
+      ? [landRef, ...(remote ? [`refs/remotes/${remote}/${context.branches.integration}`] : []), `refs/heads/${context.branches.integration}`] : [landRef])
+    if (state.state !== 'landed') { keep(tree, type.kind === 'candidate' ? `${land}와 통합 브랜치에 없는 커밋이 있습니다.` : `${land}에 없는 커밋이 있습니다.`, true); continue }
+    if (type.kind === 'yammy' && state.empty) {
+      // The candidate an open run works on holds nothing to choose from yet. A merged one looks the same to Git.
+      const [, yammyTag, item] = tree.branch.split('/')
+      const yammy = JSON.parse(await readFile(path.join(context.runtime, 'yammy', `${yammyTag}.json`), 'utf8').catch(() => 'null'))
+      if (yammy && !yammy.closed && String(yammy.item) === item) { keep(tree, '소유자가 아직 고르지 않은 Yammy 후보입니다.', true); continue }
+    }
+    const current = type.kind === 'candidate' && gateHolds(gate, tree)
+    const reason = current ? '진행 중인 마감이 쓰는 후보입니다.' : held.get(path.resolve(tree.path)) ?? await activity(tree.branch, tag)
+    if (reason) { keep(tree, reason); continue }
+    const bytes = present ? await measure(tree.path).catch(() => 0) : 0
+    const local = await commitOf(root, `refs/heads/${tree.branch}`)
+    if (present) await git(root, ['worktree', 'remove', '--force', tree.path])
     else await git(root, ['worktree', 'prune'])
-    await git(root, ['branch', '-D', tree.branch]); pruned.push(tree.path, tree.branch)
-    if (tag) tags.push(tag)
-    // A local landing cannot replace the last remote copy. Delete only the remote tip we
-    // proved to be in remote land, even if another device advances it during cleanup.
-    if (remote && fetched) {
+    await git(root, ['branch', '-D', tree.branch]); result.pruned.push(tree.path, tree.branch)
+    result.removed[type.kind]++; result.freedBytes += bytes
+    if (type.kind === 'session' && tag) result.tags.push(tag)
+    // A local landing cannot replace the last remote copy: the remote branch goes only when a branch of the
+    // remote proved the landing, and only at the tip this clone holds. One that moved since stays.
+    if (remote && state.ref.startsWith('refs/remotes/')) {
       const ref = `refs/heads/${tree.branch}`
       const tip = (await git(root, ['ls-remote', '--heads', remote, ref], [2, 128]))?.split(/\s/)[0]
-      if (tip && await commitOf(root, tip) && await contains(root, tip, tracking) && await git(root, ['push', '--quiet', `--force-with-lease=${ref}:${tip}`, remote, `:${ref}`], [1, 128]) !== null) pruned.push(`${remote}/${tree.branch}`)
+      if (tip && tip !== local) result.kept.push({ ref: `${remote}/${tree.branch}`, reason: '원격 브랜치가 이 기기의 끝과 달라 보존합니다.', unlanded: true })
+      else if (tip && await git(root, ['push', '--quiet', `--force-with-lease=${ref}:${tip}`, remote, `:${ref}`], [1, 128]) !== null) result.pruned.push(`${remote}/${tree.branch}`)
     }
   }
-  return { pruned, kept, tags }
+  for (const [slug, { trees }] of variants) {
+    if (!trees.length) continue
+    const sizes = new Map()
+    for (const { tree, name } of trees) sizes.set(name, await measure(tree.path).catch(() => 0))
+    // Only the variants this sweep found safe: this checkout and a path it did not examine stay.
+    const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name) })
+      .catch((error) => { for (const { tree } of trees) keep(tree, error.message); return [] })
+    for (const { tree, name } of trees) {
+      if (!gone.includes(name) || await exists(tree.path)) continue
+      result.pruned.push(tree.path, tree.branch); result.removed.variant++; result.freedBytes += sizes.get(name)
+    }
+  }
+  return result
 }
 
 // What a loop session left beside its branch — the snapshots of its unfinished units and the record
@@ -390,21 +478,61 @@ async function heldByWork(context) {
   return held
 }
 
-// vibe prune [--tag <tag>] [--work <slug>]: the end-of-session sweep. Reads prune-branches itself,
-// so skills call it unconditionally as the last step.
+// What only the clone knows about a run record (prune-records.mjs). A session branch is read here and as the
+// remote last showed it: one of them ahead of land keeps the loop folder.
+async function recordFacts(context) {
+  const { root, remote } = context
+  const land = context.branches.land ?? context.branches.landTarget
+  const lands = land ? [...(remote ? [`refs/remotes/${remote}/${land}`] : []), `refs/heads/${land}`] : []
+  const view = await coordView(context, { fetch: false }).catch(() => null)
+  const groups = await readRuntime(context.runtime).then((state) => state.groups, () => null)
+  const at = new Date().toISOString()
+  return {
+    live: async (tag, manifest) => Boolean(manifest.running && (manifest.host !== os.hostname() || pidAlive(manifest.pid))) ||
+      Boolean(view?.doc.active.some((row) => row.tag === tag && !isStale(row, at))),
+    branchState: async (branch) => {
+      const copies = []
+      for (const ref of [`refs/heads/${branch}`, ...(remote ? [`refs/remotes/${remote}/${branch}`] : [])]) if (await commitOf(root, ref)) copies.push(ref)
+      if (!copies.length) return 'missing'
+      for (const copy of copies) {
+        let landed = false
+        for (const ref of lands) landed ||= Boolean(await commitOf(root, ref)) && (await landedState({ cwd: root, branch: copy, land: ref, git })).state === 'landed'
+        if (!landed) return 'ahead'
+      }
+      return 'landed'
+    },
+    groupActive: async (id) => !groups || groups[id]?.status === 'active',
+  }
+}
+
+// vibe prune [--tag <tag>] [--work <slug>]: the one removal, at the end of a session, a loop or a comparison. Reads prune-branches itself,
+// so skills call it unconditionally as the last step. Run records go whatever prune-branches says, and Git's
+// maintenance follows a removal that took something. options.git and options.now replace Git and the clock of those two.
 export async function vibePrune(options = {}) {
   const context = await vibeSession(options)
-  if (!(await readSetting({ root: context.root }, 'prune-branches'))) return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' }
+  const records = () => recordFacts(context).then((facts) => pruneRecords({ runtime: context.runtime, now: options.now, ...facts })).catch(() => ({ removed: 0, freedBytes: 0, keptUnlanded: 0 }))
+  const maintain = (removed) => maintainClone({ root: context.root, removed, git: options.git ?? git }).catch(() => false)
+  if (!(await readSetting({ root: context.root }, 'prune-branches'))) {
+    const gone = await records()
+    if (!gone.removed) return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false' }
+    await maintain(true)
+    return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false', summary: pruneSummary({ removed: null, records: gone.removed, freedBytes: gone.freedBytes }), records: gone.removed, freedBytes: gone.freedBytes }
+  }
   const wip = options.tag ? await pruneWip(context, options.tag) : { pruned: [], kept: [] }
-  const { activity, participants } = await sessionActivity(context)
+  const { activity, participants, gate } = await sessionActivity(context)
   const work = await pruneWork({ targetRoot: context.root, work: options.work, groups: true, activity, participants })
   const reservations = await pruneReservations({ targetRoot: context.root }).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/task-ids/*', reason: error.message }] }))
   // A path this sweep kept (a group's planning checkout) is never also removed as a session worktree.
   const held = await heldByWork(context)
   for (const entry of work.kept) if (entry.path && !held.has(path.resolve(entry.path))) held.set(path.resolve(entry.path), entry.reason)
-  const sessions = await pruneSessions(context, held, activity).catch((error) => ({ pruned: [], kept: [{ path: 'session worktrees', reason: error.message }] }))
+  const sessions = await pruneCreated(context, held, { activity, gate }, options.measure).catch((error) => ({ pruned: [], kept: [{ path: 'GUSTA worktrees', reason: error.message }], removed: {}, freedBytes: 0 }))
   const copies = await pruneLoopCopies(context, sessions.tags ?? []).catch((error) => ({ pruned: [], kept: [{ ref: 'refs/gusta/units/*', reason: error.message }] }))
   const sketches = await pruneSketches(context).catch((error) => ({ pruned: [], kept: [{ ref: `${SKETCH_BRANCH}*`, reason: error.message }] }))
+  // After the session branches: a loop folder goes in the sweep that sees its branch gone or landed.
+  const gone = await records()
   const kept = [...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept, ...copies.kept, ...sketches.kept]
-  return { schemaVersion: 1, ok: true, pruned: [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned], cleaned: work.cleaned, closed: work.closed, kept: kept.slice(0, 20), keptCount: kept.length }
+  const pruned = [...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned]
+  const counts = { removed: sessions.removed, records: gone.removed, freedBytes: sessions.freedBytes + gone.freedBytes, keptUnlanded: kept.filter((entry) => entry.unlanded).length + gone.keptUnlanded }
+  await maintain(pruned.length > 0 || gone.removed > 0)
+  return { schemaVersion: 1, ok: true, summary: pruneSummary(counts), ...counts, pruned, cleaned: work.cleaned, closed: work.closed, kept: kept.slice(0, 20), keptCount: kept.length }
 }

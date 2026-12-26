@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { choices } from '../src/choices.mjs'
 import { PROJECT_ENV } from '../src/hyper-contract.mjs'
 import { previewCLI } from '../src/hyper-preview-cli.mjs'
-import { choiceStates, create, dropTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes } from '../src/hyper-previews.mjs'
+import { choiceStates, create, dropTree, markTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes } from '../src/hyper-previews.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { fakeHyper } from './helpers/fake-hyper.mjs'
@@ -52,7 +52,7 @@ function machine(t, settings = {}) {
       // `trees` holds the previews whose worktree was asked to go. A project that exists loses it.
       removeTree: async (root, entry) => {
         world.trees.push(entry.name)
-        if (existsSync(root)) await removeTree(root, entry)
+        if (existsSync(root)) return removeTree(root, entry)
       },
     } },
   }
@@ -224,18 +224,22 @@ async function repository(t) {
   mkdirSync(path.join(root, 'spec'), { recursive: true })
   execFileSync('git', ['init', '-q', '-b', 'trunk', root])
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n')
+  writeFileSync(path.join(root, '.gitignore'), 'node_modules/\n')
   commit('start')
   const workspace = await inspectWorkspace({ targetRoot: root })
   const records = path.join(runtimeRoot(workspace), 'previews')
   mkdirSync(records, { recursive: true })
-  const serve = (name, port) => {
+  // What an installer leaves is ignored, so the worktree counts as clean.
+  const serve = async (name, port) => {
     const tree = path.join(worktreeHome(workspace), `preview-${name}`), record = path.join(records, `${name}.json`)
     git('worktree', 'add', '-q', '--detach', tree, name)
-    writeFileSync(path.join(tree, 'installed.txt'), '')
+    await markTree(tree)
+    mkdirSync(path.join(tree, 'node_modules'))
+    writeFileSync(path.join(tree, 'node_modules/installed.txt'), '')
     writeFileSync(record, JSON.stringify({ branch: name, path: tree, port, pid: 1 }))
     return { tree, record }
   }
-  return { base, root, git, commit, serve }
+  return { base, root, git, commit, serve, home: worktreeHome(workspace) }
 }
 const settled = async check => { for (let n = 0; !check(); n++) { assert.ok(n < 200, 'it did not happen'); await delay(20) } }
 
@@ -248,7 +252,7 @@ test('a branch preview closes when its branch lands or is gone, and only its own
   git('branch', 'fresh')
   const other = path.join(base, 'other')
   git('worktree', 'add', '-q', other, 'landing')
-  const landing = serve('landing', 5001), dropped = serve('dropped', 5002), staying = serve('staying', 5003)
+  const landing = await serve('landing', 5001), dropped = await serve('dropped', 5002), staying = await serve('staying', 5003)
   world.pids.add(71)
   const { service } = await start()
   await service.open(branch('landing', 5001, { stop: { pid: 71 } }))
@@ -278,7 +282,7 @@ test('a preview the owner closes and one whose server is gone lose their worktre
   context.services.projects.find = shop(root)
   for (const name of ['mine', 'ended', 'staying']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
   git('checkout', '-q', 'trunk')
-  const mine = serve('mine', 5001), ended = serve('ended', 5002), staying = serve('staying', 5003)
+  const mine = await serve('mine', 5001), ended = await serve('ended', 5002), staying = await serve('staying', 5003)
   for (const { record } of [mine, ended, staying]) writeFileSync(record.replace(/json$/, 'log'), 'listening')
   const { service } = await start()
   const opened = await service.open(branch('mine', 5001))
@@ -289,16 +293,92 @@ test('a preview the owner closes and one whose server is gone lose their worktre
   await settled(() => !left(mine).length)
   world.ports.delete(5002)
   assert.deepEqual(await names(service), ['staying'])
-  await settled(() => !left(ended).length && world.told.length)
+  await settled(() => !left(ended).length)
   assert.deepEqual(world.trees, ['mine', 'ended'])
   assert.deepEqual(closed(world), [['aaa', 'mine', 'closed'], ['aaa', 'ended', 'gone']])
-  // The owner closed the first one, so the room hears of the other alone.
-  assert.deepEqual(world.told, [['aaa', 'Previews closed: ended — server gone.']])
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(world.told, [['aaa', 'Previews closed: mine — closed on request.'], ['aaa', 'Previews closed: ended — server gone.']])
   assert.equal(left(staying).length, 3)
   // A variant has no worktree of this registry's.
   const variant = await service.open({ project: 'aaa', kind: 'variant', name: 'staying', port: 5004 })
   await service.close(variant.id)
   assert.equal(left(staying).length, 3)
+})
+
+test('a preview asked to close is told to its room, several of a project in one line', async t => {
+  const { world, start } = machine(t)
+  const { service } = await start()
+  await service.open(branch('one', 5001))
+  await service.open(branch('two', 5002))
+  await service.open({ ...branch('far', 5003), project: 'bbb' })
+  const last = await service.open(branch('last', 5004))
+  await service.closeMatching({ project: 'aaa', kind: 'branch', name: 'one' })
+  await settled(() => world.told.length === 1)
+  await service.close(last.id)
+  await settled(() => world.told.length === 2)
+  world.ports.add(5005)
+  await service.open(branch('three', 5005))
+  await Promise.all([service.closeMatching({ project: 'aaa' }), service.closeMatching({ project: 'bbb' })])
+  await settled(() => world.told.length === 4)
+  assert.deepEqual(world.told, [
+    ['aaa', 'Previews closed: one — closed on request.'],
+    ['aaa', 'Previews closed: last — closed on request.'],
+    ['aaa', 'Previews closed: two, three — closed on request.'],
+    ['bbb', 'Previews closed: far — closed on request.'],
+  ])
+  // Nothing matches any more, and nothing is told.
+  assert.deepEqual(await service.closeMatching({ project: 'aaa' }), { closed: [] })
+  assert.equal(world.told.length, 4)
+})
+
+test('a worktree with changed or untracked files, one under prune-branches false and other work beside the previews stay', async t => {
+  const { root, git, commit, serve, home } = await repository(t)
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  context.services.projects.list = async () => [{ id: 'aaa', name: 'Shop', root }]
+  for (const name of ['edited', 'added', 'clean', 'cut', 'plan']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  git('checkout', '-q', 'trunk')
+  const edited = await serve('edited', 5001), added = await serve('added', 5002), clean = await serve('clean', 5003)
+  writeFileSync(path.join(edited.tree, 'edited.txt'), 'work in progress')
+  writeFileSync(path.join(added.tree, 'notes.txt'), 'work in progress')
+  // A start that was cut left this one with a file. Its record is gone.
+  const cut = await serve('cut', 5004)
+  rmSync(cut.record)
+  writeFileSync(path.join(cut.tree, 'notes.txt'), 'work in progress')
+  // A work group named `preview` keeps its workspaces in the same folder, one of them with uncommitted work.
+  const group = path.join(home, 'preview-plan'), tidy = path.join(home, 'preview-unit')
+  git('worktree', 'add', '-q', group, 'plan')
+  git('worktree', 'add', '-q', '-b', 'unit', tidy, 'trunk')
+  writeFileSync(path.join(group, 'draft.txt'), 'uncommitted')
+  const warnings = []
+  const heard = warning => warnings.push(warning.message)
+  process.on('warning', heard)
+  t.after(() => process.off('warning', heard))
+
+  const { service, dispose } = await start()
+  for (const [name, port] of [['edited', 5001], ['added', 5002], ['clean', 5003]]) await service.open(branch(name, port))
+  await service.closeMatching({ project: 'aaa' })
+  await settled(() => !existsSync(clean.tree) && world.told.length === 1 && warnings.length === 2)
+  // The records and logs go, the worktrees that hold work stay and are named.
+  assert.deepEqual([edited, added].map(preview => left(preview)), [[edited.tree], [added.tree]])
+  assert.deepEqual(warnings.map(text => /stays at (\S+): it holds changed or untracked files\.$/.exec(text)?.[1]).sort(), [added.tree, edited.tree].sort())
+  assert.equal(readFileSync(path.join(edited.tree, 'edited.txt'), 'utf8'), 'work in progress')
+  assert.deepEqual([cut.tree, group, tidy, path.join(group, 'draft.txt')].map(file => existsSync(file)), [true, true, true, true])
+  assert.equal(await removeOrphans(root), 0)
+  await dispose()
+
+  // The owner turned removal off: a clean one stays too, with or without its record.
+  git('-C', added.tree, 'clean', '-q', '-f')
+  rmSync(path.join(cut.tree, 'notes.txt'))
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n- prune-branches: false\n')
+  const off = await serve('clean', 5003)
+  assert.deepEqual(await removeTree(root, { name: 'clean', port: 5003 }), [{ path: off.tree, why: 'prune-branches: false' }])
+  assert.equal(await removeOrphans(root), 0)
+  assert.deepEqual([off.tree, added.tree, cut.tree, off.record].map(file => existsSync(file)), [true, true, true, false])
+  // Turned on again, the next start removes the clean ones a preview start marked, and nothing else.
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n')
+  assert.equal(await removeOrphans(root), 3)
+  assert.deepEqual([off.tree, added.tree, cut.tree, edited.tree, group, tidy].map(file => existsSync(file)), [false, false, false, true, true, true])
 })
 
 test('a start that failed leaves no worktree, record or log', async t => {
@@ -331,7 +411,7 @@ test('a branch landed by a squash closes, also when its preview opened after the
   for (const name of ['squashed', 'before', 'working']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
   const squash = name => { git('checkout', '-q', 'trunk'); git('merge', '-q', '--squash', name); git('commit', '-q', '-m', `land ${name}`) }
   squash('before')
-  const squashed = serve('squashed', 5001), before = serve('before', 5002)
+  const squashed = await serve('squashed', 5001), before = await serve('before', 5002)
   const { service } = await start()
   await service.open(branch('squashed', 5001))
   await service.open(branch('working', 5003))
@@ -351,7 +431,7 @@ test('a preview of the land branch or of an empty branch stays while it is opene
   context.services.projects.find = shop(root)
   git('branch', 'fresh')
   git('branch', 'grew')
-  const fresh = serve('fresh', 5002)
+  const fresh = await serve('fresh', 5002)
   const { service } = await start()
   const land = await service.open(branch('trunk', 5001))
   await service.open(branch('fresh', 5002))
@@ -385,7 +465,7 @@ test('at its start the registry removes the preview worktrees no record names', 
   context.services.projects.list = async () => [{ id: 'aaa', name: 'Shop', root }]
   for (const name of ['lost', 'kept', 'elsewhere']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
   git('checkout', '-q', 'trunk')
-  const lost = serve('lost', 5001), kept = serve('kept', 5002)
+  const lost = await serve('lost', 5001), kept = await serve('kept', 5002)
   rmSync(lost.record)
   const other = path.join(base, 'other')
   git('worktree', 'add', '-q', other, 'elsewhere')

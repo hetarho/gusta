@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import test from 'node:test'
+import { gateHolds, vibePrune } from '../src/prune.mjs'
+import { choices } from '../src/choices.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
+import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
+import { vibeSession } from '../src/vibe-session.mjs'
+import { vibeLoop } from './helpers/unit-policy.mjs'
+import { execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
+
+// One clone with a remote and a land branch, and the GUSTA worktree home beside it.
+async function project(t) {
+  const { a: root, remote, temporary } = await machines(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: main\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'settings'); await git(root, 'push', '-q', 'origin', 'main')
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  const home = worktreeHome(workspace)
+  await mkdir(home, { recursive: true })
+  // A worktree on `branch`: `work` commits a file there, `land` brings it into the land branch here and on the remote.
+  const add = async (name, branch, { work = true, land = false, at = home } = {}) => {
+    const tree = path.join(at, name)
+    await git(root, 'worktree', 'add', '-q', '-b', branch, tree, 'main')
+    if (work) {
+      await writeFile(path.join(tree, `${name}.txt`), `${name}\n`)
+      await git(tree, 'add', '-A'); await git(tree, 'commit', '-q', '-m', name)
+    }
+    if (land) { await git(root, 'merge', '-q', '--no-edit', branch); await git(root, 'push', '-q', 'origin', 'main') }
+    return tree
+  }
+  const heads = async () => (await git(root, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads/')).split('\n').filter((name) => name !== 'main').sort()
+  const remoteHeads = async () => (await execute('git', ['--git-dir', remote, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads/'], { encoding: 'utf8' })).stdout.trim().split('\n').filter((name) => name !== 'main').sort()
+  const prune = (options = {}) => vibePrune({ targetRoot: root, measure: async () => 4096, ...options })
+  return { root, remote, temporary, home, workspace, add, heads, remoteHeads, prune }
+}
+const reasonOf = (result, branch) => result.kept.find((entry) => entry.branch === branch || entry.ref === branch)?.reason
+
+test('an integration candidate goes once the land branch or the integration branch holds its commits, a failed one included', async (t) => {
+  const { root, add, heads, prune } = await project(t)
+  const landed = await add('integration-tok1', 'integration/tok1', { land: true })
+  // A failed closing: its repairs are in the integration branch and never reached land.
+  const failed = await add('integration-tok2', 'integration/tok2')
+  await git(root, 'branch', (await vibeSession({ targetRoot: root })).branches.integration, 'integration/tok2')
+  const ahead = await add('integration-tok3', 'integration/tok3')
+  const result = await prune()
+  assert.deepEqual([existsSync(landed), existsSync(failed), existsSync(ahead)], [false, false, true], JSON.stringify(result))
+  assert.deepEqual(await heads(), ['integration/tok3', 'main-next'])
+  assert.match(reasonOf(result, 'integration/tok3'), /없는 커밋/)
+  assert.deepEqual([result.removed.candidate, result.freedBytes, result.keptUnlanded], [2, 8192, 1])
+})
+
+test('a Yammy candidate goes with its remote branch once it has landed, and one the owner has not chosen stays', async (t) => {
+  const { root, workspace, add, heads, remoteHeads, prune } = await project(t)
+  const landed = await add('self-improve-ab12-1', 'yammy/ab12/1', { land: true })
+  const open = await add('self-improve-ab12-2', 'yammy/ab12/2')
+  // The candidate its open run works on, nothing committed yet: there is nothing to decide on.
+  const empty = await add('self-improve-ab12-3', 'yammy/ab12/3', { work: false })
+  await mkdir(path.join(runtimeRoot(workspace), 'yammy'), { recursive: true })
+  await writeFile(path.join(runtimeRoot(workspace), 'yammy', 'ab12.json'), JSON.stringify({ tag: 'ab12', item: 3 }))
+  await git(root, 'push', '-q', 'origin', 'yammy/ab12/1', 'yammy/ab12/2')
+  const result = await prune()
+  assert.deepEqual([existsSync(landed), existsSync(open), existsSync(empty)], [false, true, true], JSON.stringify(result))
+  assert.deepEqual([await heads(), await remoteHeads()], [['yammy/ab12/2', 'yammy/ab12/3'], ['yammy/ab12/2']])
+  assert.ok(result.pruned.includes('origin/yammy/ab12/1'))
+  assert.match(reasonOf(result, 'yammy/ab12/3'), /고르지 않은/)
+  assert.deepEqual([result.removed.yammy, result.keptUnlanded], [1, 2])
+})
+
+// A comparison as `vibe ab` records it: one worktree and branch per variant.
+async function comparison({ root, workspace, add }, slug, names, extra = {}) {
+  const variants = {}
+  for (const name of names) variants[name] = { branch: `ab/${slug}/${name}`, path: await add(`ab-${slug}-${name}`, `ab/${slug}/${name}`), runs: [], ...extra[name] }
+  await mkdir(path.join(runtimeRoot(workspace), 'ab'), { recursive: true })
+  await writeFile(path.join(runtimeRoot(workspace), 'ab', `${slug}.json`), JSON.stringify({ slug, variants }))
+  return variants
+}
+async function choose(root, slug, selected) {
+  const id = `showcase:${slug}`
+  const group = (await choices({ targetRoot: root, localOnly: true })).groups.find((entry) => entry.id === id)
+  await choices({ targetRoot: root, action: 'select', id, revision: group.revision, selected })
+}
+
+test('a comparison with a recorded choice loses the variants not chosen, and one without a choice keeps all', async (t) => {
+  const setup = await project(t)
+  const cart = await comparison(setup, 'cart', ['a', 'b', 'c'])
+  const menu = await comparison(setup, 'menu', ['a', 'b'])
+  await choose(setup.root, 'cart', ['b'])
+  const result = await setup.prune()
+  assert.deepEqual(Object.values(cart).map((tree) => existsSync(tree.path)), [false, true, false], JSON.stringify(result))
+  assert.deepEqual(Object.values(menu).map((tree) => existsSync(tree.path)), [true, true])
+  assert.deepEqual(await setup.heads(), ['ab/cart/b', 'ab/menu/a', 'ab/menu/b'])
+  assert.match(reasonOf(result, 'ab/menu/a'), /고르지 않은 비교/)
+  assert.deepEqual([result.removed.variant, result.freedBytes, result.keptUnlanded], [2, 8192, 2])
+})
+
+const act = async (root, slug, action) => {
+  const id = `showcase:${slug}`
+  const group = (await choices({ targetRoot: root, localOnly: true })).groups.find((entry) => entry.id === id)
+  await choices({ targetRoot: root, action, id, revision: group.revision })
+}
+
+test('a cleared selection and an archive without a selection keep every variant, a discarded comparison loses all', async (t) => {
+  const setup = await project(t)
+  const cart = await comparison(setup, 'cart', ['a', 'b'])
+  const menu = await comparison(setup, 'menu', ['a', 'b'])
+  const side = await comparison(setup, 'side', ['a', 'b'])
+  await choose(setup.root, 'cart', ['b']); await act(setup.root, 'cart', 'clear')
+  await act(setup.root, 'menu', 'dismiss')
+  await act(setup.root, 'side', 'discard')
+  const result = await setup.prune()
+  assert.deepEqual([cart, menu, side].map((set) => Object.values(set).map((tree) => existsSync(tree.path))), [[true, true], [true, true], [false, false]], JSON.stringify(result))
+  for (const branch of ['ab/cart/a', 'ab/cart/b', 'ab/menu/a', 'ab/menu/b']) assert.match(reasonOf(result, branch), /고르지 않은 비교/)
+  assert.deepEqual([result.removed.variant, result.keptUnlanded], [2, 4])
+})
+
+test('a removal run from a variant not chosen takes the other one and leaves that checkout', async (t) => {
+  const setup = await project(t)
+  const cart = await comparison(setup, 'cart', ['a', 'b', 'c'])
+  await choose(setup.root, 'cart', ['b'])
+  const result = await setup.prune({ targetRoot: cart.a.path })
+  assert.deepEqual(Object.values(cart).map((tree) => existsSync(tree.path)), [true, true, false], JSON.stringify(result))
+  assert.deepEqual(await setup.heads(), ['ab/cart/a', 'ab/cart/b'])
+  assert.equal(result.removed.variant, 1)
+})
+
+test('without a land branch the variants not chosen still go, and the other kinds stay', async (t) => {
+  const setup = await project(t)
+  await writeFile(path.join(setup.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: current\n')
+  await git(setup.root, 'add', '-A'); await git(setup.root, 'commit', '-q', '-m', 'land current')
+  const session = await setup.add('start-done-1', 'gusta-session-start-done-1', { land: true })
+  const cart = await comparison(setup, 'cart', ['a', 'b'])
+  await choose(setup.root, 'cart', ['b'])
+  const result = await setup.prune()
+  assert.deepEqual([existsSync(session), ...Object.values(cart).map((tree) => existsSync(tree.path))], [true, false, true], JSON.stringify(result))
+  assert.deepEqual(result.removed, { session: 0, candidate: 0, yammy: 0, variant: 1 })
+})
+
+test('a closing that still prepares holds its candidate by token, until it expires or falls quiet', () => {
+  const now = Date.parse('2026-01-01T00:10:00Z'), tree = { branch: 'integration/tok1', path: '/w/integration-tok1' }
+  const gate = { token: 'tok1', phase: 'preparing', closing: { branch: 'main-next' }, at: '2026-01-01T00:09:00Z', signal: '2026-01-01T00:09:00Z' }
+  assert.equal(gateHolds(gate, tree, now), true)
+  assert.equal(gateHolds({ ...gate, token: 'tok2' }, tree, now), false)
+  assert.equal(gateHolds({ ...gate, token: 'tok2', path: tree.path }, tree, now), true)
+  assert.equal(gateHolds(null, tree, now), false)
+  assert.equal(gateHolds(gate, tree, now + 24 * 3600000), false)
+})
+
+test('kept in every kind: changed files, live work, an undecided choice, a branch GUSTA did not create and a remote branch that moved', async (t) => {
+  const setup = await project(t)
+  const { root, temporary, workspace, add, prune } = setup
+  // Changed or untracked files.
+  const dirty = { session: await add('start-dirty-1', 'gusta-session-start-dirty-1', { land: true }), candidate: await add('integration-dirty', 'integration/dirty', { land: true }), yammy: await add('self-improve-dd11-1', 'yammy/dd11/1', { land: true }) }
+  for (const tree of Object.values(dirty)) await writeFile(path.join(tree, 'untracked.txt'), 'work\n')
+  // A live loop in a session, and a live run in a variant of a decided comparison.
+  const live = await add('start-live-1', 'gusta-session-start-live-1', { land: true })
+  const gitDir = await git(live, 'rev-parse', '--absolute-git-dir')
+  await writeFile(path.join(gitDir, 'gusta-session.json'), JSON.stringify({ schemaVersion: 1, kind: 'start', tag: 'live', branch: 'gusta-session-start-live-1', root: live, sourceRoot: root }))
+  await mkdir(path.join(workspace.git.commonDir, 'gusta', 'v1', 'loops', 'live'), { recursive: true })
+  await writeFile(path.join(workspace.git.commonDir, 'gusta', 'v1', 'loops', 'live', 'loop.json'), JSON.stringify({ running: true }))
+  const cart = await comparison(setup, 'cart', ['a', 'b', 'c'], { a: { active: process.pid } })
+  await writeFile(path.join(cart.c.path, 'untracked.txt'), 'work\n')
+  await choose(root, 'cart', ['b'])
+  // Not GUSTA's: a manual worktree in the home on a branch of another name, and one elsewhere on a branch named like a session's.
+  const manual = await add('fix-login', 'fix/login', { land: true })
+  const elsewhere = await add('by-hand', 'gusta-session-by-hand', { land: true, at: temporary })
+  // A landed session whose remote branch moved since: the local one goes, the remote one stays.
+  const moved = await add('start-moved-1', 'gusta-session-start-moved-1', { land: true })
+  await git(root, 'push', '-q', 'origin', `${await git(root, 'rev-parse', 'main~1')}:refs/heads/gusta-session-start-moved-1`)
+
+  const result = await prune()
+  assert.deepEqual([...Object.values(dirty), live, ...Object.values(cart).map((tree) => tree.path), manual, elsewhere, moved].map((tree) => existsSync(tree)),
+    [true, true, true, true, true, true, true, true, true, false], JSON.stringify(result))
+  for (const branch of ['gusta-session-start-dirty-1', 'integration/dirty', 'yammy/dd11/1', 'ab/cart/c']) assert.match(reasonOf(result, branch), /미커밋 변경/)
+  assert.match(reasonOf(result, 'gusta-session-start-live-1'), /loop가 실행 중/)
+  assert.match(reasonOf(result, 'ab/cart/a'), /실행이 진행 중/)
+  assert.match(reasonOf(result, 'origin/gusta-session-start-moved-1'), /원격 브랜치/)
+  assert.deepEqual(await setup.remoteHeads(), ['gusta-session-start-moved-1'])
+  assert.deepEqual(await setup.heads(), ['ab/cart/a', 'ab/cart/b', 'ab/cart/c', 'fix/login', 'gusta-session-by-hand', 'gusta-session-start-dirty-1', 'gusta-session-start-live-1', 'integration/dirty', 'yammy/dd11/1'])
+  assert.deepEqual(result.removed, { session: 1, candidate: 0, yammy: 0, variant: 0 })
+})
+
+test('vibe prune prints counts by kind, the space freed and the count kept for work not landed in one line', async (t) => {
+  const { root, add, prune } = await project(t)
+  await add('start-done-1', 'gusta-session-start-done-1', { land: true })
+  await add('start-open-1', 'gusta-session-start-open-1')
+  const result = await prune({ measure: async () => 3 * 2 ** 20 })
+  assert.equal(result.summary, '정리: 세션 1 · 통합 후보 0 · Yammy 후보 0 · 비교 변형 0 · 3.0 MB 확보 · 반영 전이라 보존 1')
+  await add('integration-cli', 'integration/cli', { land: true })
+  const printed = await execute(process.execPath, [new URL('../bin/gusta.mjs', import.meta.url).pathname, 'vibe', 'prune'], { cwd: root, encoding: 'utf8' })
+  const lines = printed.stderr.trim().split('\n')
+  assert.equal(lines.length, 1)
+  assert.match(lines[0], /^정리: 세션 0 · 통합 후보 1 · Yammy 후보 0 · 비교 변형 0 · \d+(\.\d)? (KB|MB|GB) 확보 · 반영 전이라 보존 1$/)
+  assert.equal(JSON.parse(printed.stdout).summary, lines[0])
+})
+
+test('prune-branches: false removes no branch and no worktree', async (t) => {
+  const setup = await project(t)
+  const { root, add, prune } = setup
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: main\n- prune-branches: false\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'keep everything')
+  const trees = [await add('start-done-1', 'gusta-session-start-done-1', { land: true }), await add('integration-tok1', 'integration/tok1', { land: true }), await add('self-improve-ab12-1', 'yammy/ab12/1', { land: true })]
+  const cart = await comparison(setup, 'cart', ['a', 'b'])
+  await choose(root, 'cart', ['b'])
+  const result = await prune()
+  assert.equal(result.skipped, 'prune-branches: false')
+  assert.deepEqual([...trees, cart.a.path, cart.b.path].map((tree) => existsSync(tree)), [true, true, true, true, true])
+  assert.deepEqual(await setup.heads(), ['ab/cart/a', 'ab/cart/b', 'gusta-session-start-done-1', 'integration/tok1', 'yammy/ab12/1'])
+})
+
+test('a loop that ended with an error still calls the removal, and keeps its own snapshot', async (t) => {
+  const { root } = await fixture(t, 1)
+  const passed = async () => ({ ok: true, checks: [] })
+  const calls = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'bbbb', provider: 'codex', maxUnits: 1 }, {
+    preflight: passed, monitor: passed, check: passed, push: passed,
+    prune: async (options) => { calls.push(options); return { ok: true, pruned: [], kept: [] } },
+    execute: async () => { throw new Error('the unit broke') },
+  })
+  assert.equal(result.ok, false)
+  assert.ok(result.error)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].tag, undefined)
+})

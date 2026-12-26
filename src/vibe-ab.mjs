@@ -1203,13 +1203,14 @@ async function commitPending(variant, message) {
 // their worktrees and branches, here and on the remote where their tip has not moved since it was last published. The
 // chosen variants, the scaffold and the record stay for `vibe ab keep`: the record goes up first, naming the closed
 // variants, so another device resumes the ones left. A record that does not go up leaves the remote branches too. SETTINGS prune-branches false only stops the servers. A variant with
-// uncommitted work refuses the removal and nothing is removed. Returns the names removed.
+// uncommitted work refuses the removal and nothing is removed. `only` narrows the removal to the variants it names.
+// Returns the names removed.
 export async function abClose(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   const record = await readFile(recordFile(ctx, slug), 'utf8').then(JSON.parse).catch(() => null)
   if (!record) return []
   const chosen = new Set(options.chosen ?? [])
-  const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name))
+  const trees = Object.entries(record.variants).filter(([name]) => !chosen.has(name) && (!options.only || options.only.includes(name)))
   await update(ctx, slug, stopAll)
   if (!(await readSetting({ root: ctx.root }, 'prune-branches'))) return []
   const last = await publishedTips(ctx, record), tips = {}

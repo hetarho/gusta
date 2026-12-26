@@ -36,13 +36,30 @@ async function tipOf(root, branch) {
   return ref ? (await git(root, ['rev-parse', `${ref}^{commit}`])).trim() : null
 }
 
-// Detached, so the branch can stay checked out where it is.
-async function checkOut(root, tree, tip) {
-  // Forced: installers and dev servers rewrite tracked files there, and nobody else works in it.
-  if (await access(path.join(tree, '.git')).then(() => true, () => false)) return git(tree, ['checkout', '--quiet', '--force', '--detach', tip])
+// Detached, so the branch can stay checked out where it is. Returns the worktree it serves from.
+async function checkOut(root, base, tip, previous) {
+  const { markTree, reusableTree } = await import('./hyper-previews.mjs')
+  const there = tree => access(tree).then(() => true, () => false)
+  // The open preview's own worktree. Forced: installers and dev servers rewrite tracked files there, and nobody else works in it.
+  if (previous?.path && path.dirname(previous.path) === path.dirname(base) && await there(path.join(previous.path, '.git'))) {
+    await git(previous.path, ['checkout', '--quiet', '--force', '--detach', tip])
+    return previous.path
+  }
   await git(root, ['worktree', 'prune'])
-  await mkdir(path.dirname(tree), { recursive: true })
-  await git(root, ['worktree', 'add', '--quiet', '--detach', tree, tip])
+  // A worktree a closed preview left is kept for the files it holds, or is someone else's: the next free name beside it serves.
+  for (let slot = 1; ; slot++) {
+    const tree = slot === 1 ? base : `${base}.${slot}`
+    if (await there(tree)) {
+      if (!(await reusableTree(tree))) continue
+      await git(tree, ['checkout', '--quiet', '--detach', tip])
+      return tree
+    }
+    await mkdir(path.dirname(tree), { recursive: true })
+    await git(root, ['worktree', 'add', '--quiet', '--detach', tree, tip])
+    // Without its record, only a marked worktree is removed as a preview's.
+    await markTree(tree)
+    return tree
+  }
 }
 
 export async function freePort(env) {
@@ -90,10 +107,10 @@ async function start({ values, root, workspace, env, t, removeTree }) {
   const records = path.join(runtimeRoot(workspace), 'previews')
   const name = fileName(branch), record = path.join(records, `${name}.json`), log = path.join(records, `${name}.log`)
   // Vite and others refuse files under .git, so the worktree is not in the runtime folder.
-  const tree = path.join(worktreeHome(workspace), `preview-${name}`)
+  const base = path.join(worktreeHome(workspace), `preview-${name}`)
 
   return controlTransaction(`${record}.lock`, async () => {
-    let pid, replaced = false
+    let pid, tree, replaced = false
     try {
       const tip = await tipOf(root, branch)
       if (!tip) fail(t(`There is no branch ${branch}.`, `브랜치 ${branch}가 없습니다.`))
@@ -101,7 +118,7 @@ async function start({ values, root, workspace, env, t, removeTree }) {
       // When nothing listens on its port, the recorded pid may belong to someone else by now.
       if (previous && (await probeView(`http://127.0.0.1:${previous.port}/`, 1000)).error !== 'ECONNREFUSED') await stopGroup(previous.pid)
       replaced = true
-      await checkOut(root, tree, tip)
+      tree = await checkOut(root, base, tip, previous)
       await rm(log, { force: true })
       const port = await freePort(env)
       pid = await launch(command, { cwd: tree, port, log, env })
@@ -127,6 +144,7 @@ async function start({ values, root, workspace, env, t, removeTree }) {
       if (replaced) {
         // Nothing is left to look at: the worktree goes with its record and log. This start holds their lock.
         await (removeTree ?? (await import('./hyper-previews.mjs')).dropTree)(root, { file: record, tree })
+          .then(left => { if (left?.kept) tail.push(t(`The worktree stays at ${tree}: ${left.kept}.`, `worktree를 ${tree}에 남겼습니다: ${left.kept}.`)) })
           .catch(failure => tail.push(t(`The worktree was not removed (${failure.code ?? failure.message}).`, `worktree를 지우지 못했습니다(${failure.code ?? failure.message}).`)))
         await withdraw({ root, kind: 'branch', name: branch }, { env })
       }

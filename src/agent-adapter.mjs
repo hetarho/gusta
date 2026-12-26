@@ -431,6 +431,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
   const collector = usageMeasurement || job.observe ? usageCollector(provider, model) : null
   let sessionId = job.resume ?? null, returned, succeeded = false, failure, observed = null
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'gusta-agent-'))
+  await writeFile(path.join(temporary, 'owner.pid'), String(process.pid)) // hyper-sweep.mjs removes the folder of a dead owner
   const files = { schema: path.join(temporary, 'schema.json'), result: path.join(temporary, 'result.json') }
   try {
     await writeFile(files.schema, JSON.stringify(RESULT_SCHEMAS[job.role]))
