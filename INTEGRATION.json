@@ -1137,13 +1137,50 @@
       "branch": "gusta-chat-9fb2ea3a",
       "head": "f66e69e304da7f57f2d50201ba4035280ac3fdd8",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T19:45:23.235Z",
+      "status": "paused",
+      "at": "2026-12-26T19:45:24.825Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "3aee23d8-8b68-4f2f-8e74-5ec2725c0aac",
+    "owner": "69811752",
+    "ownerId": "8d61d6cbc407d854826c6dca",
+    "via": "merge",
+    "land": "main",
+    "base": "fab4ba63cffac7560deb05f9327d92be258e61b9",
+    "closing": {
+      "branch": "main-next",
+      "tip": "f66e69e304da7f57f2d50201ba4035280ac3fdd8"
+    },
+    "at": "2026-12-26T19:45:24.825Z",
+    "deadline": "2026-12-26T20:45:18.054Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3366378
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T19:45:24.825Z",
+    "cohort": [
+      {
+        "id": "8d61d6cbc407d854826c6dca",
+        "tag": "69811752",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-9fb2ea3a",
+        "head": "f66e69e304da7f57f2d50201ba4035280ac3fdd8",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "12f48d15-65c5-4bff-b1a7-18feb5576c5f",
