@@ -1028,10 +1028,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-acctrch-ba19be95",
-      "head": "c81251386d9fca0abc1b956f33ef17b3db14df50",
+      "head": "29f91a305ac81fba216a1f42d427718c510ee34b",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-26T10:28:57.926Z",
+      "status": "working",
+      "at": "2026-12-26T10:29:04.226Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "unfinished"
