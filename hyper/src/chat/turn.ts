@@ -10,6 +10,7 @@ const labels = {
   web: 'activityWeb',
   agent: 'activityAgent',
   tool: 'activityTool',
+  waiting: 'activityWaiting',
 } as const;
 
 /** The words for what a turn does now. */

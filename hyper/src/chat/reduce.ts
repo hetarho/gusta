@@ -40,7 +40,8 @@ export type Conversation = {
   messages: Message[];
   partial: string;
   active: boolean;
-  turn?: { started: number; updated: number; activity?: string };
+  /** `waited`: when the session began to wait for its background work (ARCH-13), while it waits. */
+  turn?: { started: number; updated: number; activity?: string; waited?: number };
   plan?: Plan;
   approval?: Approval | null;
   questions?: Options[] | { count: number; work?: string } | null;
@@ -199,7 +200,8 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       return state;
     case 'progress':
       return { ...state, partial: frame.text,
-        turn: state.turn && { ...state.turn, activity: frame.activity } };
+        turn: state.turn && { ...state.turn, activity: frame.activity,
+          waited: frame.activity === 'waiting' ? state.turn.waited ?? at : undefined } };
     case 'plan':
       return { ...state, plan: frame.snapshot };
     case 'answer': {

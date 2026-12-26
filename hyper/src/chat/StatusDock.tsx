@@ -21,6 +21,9 @@ export function StatusDock({ lang, turn, plan, stopping, stop, stopDisabled }: {
   const now = useNow();
   const since = (at: number) => durationLabel(lang, now - at);
   const label = turn ? t(lang, stopping ? 'stopping' : activityLabel(turn.activity)) : t(lang, plan ? 'plan' : 'working');
+  // While the session waits for its background work, the second time is the time waited (HYPER-36).
+  const second = turn && (turn.waited === undefined
+    ? { name: t(lang, 'lastOutput'), time: since(turn.updated) } : { name: t(lang, 'waited'), time: since(turn.waited) });
   const counts = plan && planCounts(plan);
   // The first delegated task stands for the step that waits for it.
   const step = (plan && delegatedLines(lang, plan)[0]) ?? plan?.plan?.steps?.[plan.plan.completed];
@@ -34,7 +37,7 @@ export function StatusDock({ lang, turn, plan, stopping, stop, stopDisabled }: {
           {turn && (
             <span className="status-time tabular-nums">
               <span className="sr-only">{t(lang, 'elapsed')} </span>{since(turn.started)}
-              <span className="sr-only"> · {t(lang, 'lastOutput')} {since(turn.updated)}</span>
+              <span className="sr-only"> · {second!.name} {second!.time}</span>
             </span>
           )}
           {step && <span className="status-step">{step}</span>}
@@ -58,7 +61,7 @@ export function StatusDock({ lang, turn, plan, stopping, stop, stopDisabled }: {
               <strong>{label}</strong>
               <dl className="tabular-nums">
                 <div><dt>{t(lang, 'elapsed')}</dt><dd>{since(turn.started)}</dd></div>
-                <div><dt>{t(lang, 'lastOutput')}</dt><dd>{since(turn.updated)}</dd></div>
+                <div><dt>{second!.name}</dt><dd>{second!.time}</dd></div>
               </dl>
             </div>
           )}

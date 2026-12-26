@@ -233,3 +233,17 @@ it('knows the texts the server ends a stopped turn with', () => {
   const server = readFileSync(new URL('../../../src/editor-chat.mjs', import.meta.url), 'utf8');
   expect(server).toContain("t('Request stopped.', '요청을 중단했습니다.')");
 });
+
+it('counts the time waited from the frame that began the wait', () => {
+  const frames: [ChatFrame, number][] = [
+    [{ type: 'start', text: 'Request' }, 1000],
+    [{ type: 'progress', text: 'Started', activity: 'waiting' }, 4000],
+    [{ type: 'plan', snapshot: { plan: { steps: ['Work'], completed: 0 } } }, 6000],
+    [{ type: 'progress', text: 'Started', activity: 'waiting' }, 7000],
+  ];
+  const waiting = frames.reduce((state, [frame, at]) => reduceConversation(state, frame, at), emptyConversation);
+  expect(waiting.turn).toEqual({ started: 1000, updated: 7000, activity: 'waiting', waited: 4000 });
+  const answering = reduceConversation(waiting, { type: 'progress', text: 'Started. Done', activity: 'answering' }, 9000);
+  expect(answering.turn).toEqual({ started: 1000, updated: 9000, activity: 'answering', waited: undefined });
+  expect(reduceConversation(answering, { type: 'progress', text: 'Started. Done', activity: 'waiting' }, 11000).turn?.waited).toBe(11000);
+});

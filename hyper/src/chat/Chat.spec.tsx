@@ -464,6 +464,33 @@ it('shows turn activity and timing during a quiet tool call', async () => {
   });
 });
 
+it('says that the turn waits for delegated work and for how long', async () => {
+  await renderApp(async ({ host, store, emit }) => {
+    const now = Date.parse('2026-01-01T00:00:12Z');
+    const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const send = (id: number, secondsAgo: number, data: ChatFrame) => act(async () => {
+      emit({ id, at: at(secondsAgo), stream: 'room:sample', kind: 'frame', data });
+    });
+    const pill = () => host.querySelector('.status-pill [role="status"]');
+    try {
+      await act(async () => { store.navigate({ ...project, stream: 'room:sample' }); });
+      await send(1, 12, { type: 'start', text: 'Review' });
+      await send(2, 9, { type: 'progress', text: 'Started', activity: 'waiting' });
+      await send(3, 2, { type: 'plan', snapshot: { plan: { steps: ['Work'], completed: 0 } } });
+      expect(pill()?.textContent).toBe('Waiting for delegated work');
+      expect(pill()?.parentElement?.textContent).toMatch(/Elapsed 12s.*Waited 9s/);
+      expect(pill()?.parentElement?.textContent).not.toContain('Time since last output');
+      expect(host.querySelector('.status-pill .status-spinner')).not.toBeNull();
+      await send(4, 1, { type: 'progress', text: 'Started', activity: 'answering' });
+      expect(pill()?.textContent).toBe('Answering');
+      expect(pill()?.parentElement?.textContent).toMatch(/Elapsed 12s.*Time since last output 1s/);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
 it('shows the version and labels the new lobby notices with where each leads', async () => {
   await renderApp(async ({ store, emit }) => {
     await act(async () => store.navigate({ stream: 'lobby' }));
