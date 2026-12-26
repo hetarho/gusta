@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T04:30Z | T454 | gusta-session-start-dlgmodel-c67cb602 | c477ef6a8558 | 76d8b0db5f7ce7c53f03cd00 |
+| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T04:59Z | - | gusta-session-start-dlgmodel-c67cb602 | a72b3ccf81d2 | 76d8b0db5f7ce7c53f03cd00 |
 | lobbysrt | srv2304254 | autopilot | 2026-12-26T04:28Z | 2026-12-26T04:57Z | T457 | gusta-session-start-lobbysrt-6ce641eb | 4b1313afd4a0 | 7ee737e265fc0ecee0a84a33 |
 
 ## inbox
@@ -529,8 +529,10 @@ gusta-kind: sessions
 | T455 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 3e0d71a7fe1b | 2026-12-26T04:03Z |
 | T453 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | ab26d1df0b6a | 2026-12-26T04:25Z |
 | T456 | lobbysrt | gusta-session-start-lobbysrt-6ce641eb | dad88c1c72f1 | 2026-12-26T04:56Z |
+| T454 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | a72b3ccf81d2 | 2026-12-26T04:59Z |
 
 ## log
+- 261226 T454 done
 - 261226 T456 done
 - 261226 HYPER r44: HYPER-10 HYPER-32 → T456 T457
 - 261226 gusta-update-ssot HYPER start
@@ -550,4 +552,3 @@ gusta-kind: sessions
 - 261225 T445 done
 - 261225 T448 done
 - 261225 T447 done
-- 261225 T444 done
