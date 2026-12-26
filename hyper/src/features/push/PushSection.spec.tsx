@@ -19,10 +19,12 @@ let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
   await close?.();
   close = undefined;
+  vi.restoreAllMocks();
 });
 
 function fakeBrowser(permission: PushPermission = 'default', answer: PushPermission = 'granted') {
-  const state = { permission, subscribed: false, open: undefined as Parameters<PushPort['onOpenRoom']>[0] | undefined };
+  const state = { permission, subscribed: false, open: undefined as Parameters<PushPort['onOpenRoom']>[0] | undefined,
+    place: undefined as Parameters<PushPort['onOpenPlace']>[0] | undefined };
   const port = {
     permission: () => state.permission,
     requestPermission: vi.fn(async () => (state.permission = answer)),
@@ -30,6 +32,7 @@ function fakeBrowser(permission: PushPermission = 'default', answer: PushPermiss
     subscribe: vi.fn(async (_key: string) => { state.subscribed = true; return subscription; }),
     unsubscribe: vi.fn(async () => { state.subscribed = false; }),
     onOpenRoom: (open: Parameters<PushPort['onOpenRoom']>[0]) => { state.open = open; return () => { state.open = undefined; }; },
+    onOpenPlace: (open: Parameters<PushPort['onOpenPlace']>[0]) => { state.place = open; return () => { state.place = undefined; }; },
   } satisfies PushPort;
   return { port, state };
 }
@@ -69,7 +72,10 @@ async function mount({ push, session = { paired: true, language: 'en' }, on = fa
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => root.render(<App store={store} />));
+  // A test that mounts more than once leaves none of them on the page.
+  const earlier = close;
   close = async () => {
+    await earlier?.();
     await act(async () => root.unmount());
     host.remove();
     window.history.replaceState(initialHistory, '', '/');
@@ -215,6 +221,59 @@ it('opens the room of the address once and takes it out of the address', async (
   expect(app.heading()).toBe('Other project');
 });
 
+it('opens Settings, where the external access section is, for the place of the address or of a pressed notification', async () => {
+  window.history.replaceState(null, '', '/?open=external');
+  const first = await mount();
+  expect(window.location.search).toBe('');
+  expect(first.store.getState().view?.screen).toBe('settings');
+  expect(first.host.querySelector('section[aria-label="External access"]')).not.toBeNull();
+
+  window.history.replaceState(null, '', '/?open=accounts');
+  const unknown = await mount();
+  expect(window.location.search).toBe('');
+  expect(unknown.store.getState().view).toBeNull();
+
+  const { port, state } = fakeBrowser('granted');
+  const open = await mount({ push: port });
+  await act(async () => state.place!('external'));
+  expect(open.store.getState().view?.screen).toBe('settings');
+});
+
+it('shows the external access section at every press and keeps it in view while the content above still loads', async () => {
+  const observed = new Set<() => void>();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private changed: () => void) {}
+    observe() { observed.add(this.changed); }
+    disconnect() { observed.delete(this.changed); }
+  });
+  // How far below the top of the screen the section is drawn.
+  let below = 300;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return { top: this.getAttribute('aria-label') === 'External access' ? below : 0 } as DOMRect;
+  });
+  const { port, state } = fakeBrowser('granted');
+  const app = await mount({ push: port });
+  await act(async () => state.place!('external'));
+  const scroll = app.host.querySelector<HTMLElement>('section[aria-label="External access"]')!.closest<HTMLElement>('.chat-scroll')!;
+  expect(scroll.scrollTop).toBe(300);
+
+  // A list above arrives and pushes the section down.
+  below = 120;
+  await act(async () => { for (const changed of observed) changed(); });
+  expect(scroll.scrollTop).toBe(420);
+
+  // The owner scrolls away: the screen is theirs from there.
+  await act(async () => { scroll.dispatchEvent(new Event('wheel')); });
+  expect(observed.size).toBe(0);
+  scroll.scrollTop = 0;
+
+  // Settings is already in front: the next press shows the section again.
+  below = 420;
+  await act(async () => state.place!('external'));
+  expect(scroll.scrollTop).toBe(420);
+  expect(observed.size).toBe(1);
+});
+
 it('opens home when the room of the address is no longer there', async () => {
   window.history.replaceState(null, '', '/?room=gone');
   const app = await mount();
@@ -291,6 +350,14 @@ it('registers the worker and subscribes only when asked to', async () => {
   events.dispatchEvent(new MessageEvent('message', { data: { room: 'sample' } }));
   stop();
   events.dispatchEvent(new MessageEvent('message', { data: { room: 'other' } }));
+  expect(open.mock.calls).toEqual([['sample']]);
+
+  const place = vi.fn();
+  const stopPlace = push.onOpenPlace(place);
+  for (const data of [{ open: 'external' }, { open: 'accounts' }, { room: 'sample' }, null]) events.dispatchEvent(new MessageEvent('message', { data }));
+  stopPlace();
+  events.dispatchEvent(new MessageEvent('message', { data: { open: 'external' } }));
+  expect(place.mock.calls).toEqual([['external']]);
   expect(open.mock.calls).toEqual([['sample']]);
   expect(browserPush({ navigator: {} })).toBeUndefined();
 });

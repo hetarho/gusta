@@ -1,6 +1,6 @@
 import { PendingButton } from '../../ui/PendingButton';
-// External access on a trusted device: connect the host name, issue a code, answer the request it opens, end sessions
-// (HYPER-30, HYPER-31).
+// External access on a trusted device: connect the host name, issue a code, answer the request it or a reconnection
+// opens, end sessions, remove the devices that may reconnect (HYPER-30, HYPER-31, HYPER-52).
 import { useEffect, useRef, useState } from 'react';
 import type { Answer } from '../../api/accounts';
 import {
@@ -101,7 +101,11 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
     if ((await run('cancel', actions.cancel)).ok) setMade(null);
   }
 
-  const request = external?.request;
+  // A reconnection asks for the approval a code does, under its own name (HYPER-52).
+  const requests = external ? [
+    ...(external.request ? [{ request: external.request, name: t(lang, 'externalRequest') }] : []),
+    ...external.reconnects.map((request) => ({ request, name: t(lang, 'externalReconnectRequest') })),
+  ] : [];
 
   return (
     <section className="chat-card" aria-label={t(lang, 'externalAccess')}>
@@ -118,9 +122,9 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
       )}
       {external?.host && (
         <>
-          {request && (
-            <div role="group" aria-label={t(lang, 'externalRequest')}>
-              <p role="status">{t(lang, 'externalRequest')}</p>
+          {requests.map(({ request, name }) => (
+            <div key={request.id} role="group" aria-label={name}>
+              <p role="status">{name}</p>
               <p className="type-number">{request.confirm}</p>
               <p>{t(lang, 'externalCompare')}</p>
               <p>{request.device}</p>
@@ -128,16 +132,16 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
               <p>{scopeName(lang, request.projects, rooms)}</p>
               <p>{lobbyName(lang, request.lobby)}</p>
               <div className="chat-actions">
-                <PendingButton lang={lang} pending={busy === 'refuse'} type="button" disabled={off} onClick={() => void run('refuse', () => actions.answer(request.id, false))}>
+                <PendingButton lang={lang} pending={busy === `refuse ${request.id}`} type="button" disabled={off} onClick={() => void run(`refuse ${request.id}`, () => actions.answer(request.id, false))}>
                   {t(lang, 'refuse')}
                 </PendingButton>
-                <PendingButton lang={lang} pending={busy === 'approve'} type="button" className="primary" disabled={off}
-                  onClick={() => void run('approve', () => actions.answer(request.id, true))}>
+                <PendingButton lang={lang} pending={busy === `approve ${request.id}`} type="button" className="primary" disabled={off}
+                  onClick={() => void run(`approve ${request.id}`, () => actions.answer(request.id, true))}>
                   {t(lang, 'approve')}
                 </PendingButton>
               </div>
             </div>
-          )}
+          ))}
           {made && (
             <div role="group" aria-label={t(lang, 'externalCode')}>
               <p className="type-number">{made.code}</p>
@@ -207,6 +211,30 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
             <div className="chat-actions">
               <PendingButton lang={lang} pending={busy === 'all'} type="button" disabled={off} onClick={() => void run('all', actions.endAll)}>{t(lang, 'externalEndAll')}</PendingButton>
             </div>
+          )}
+          {external.rights.length > 0 && (
+            <>
+              <p><strong>{t(lang, 'externalRights')}</strong></p>
+              <ul className="view-list" aria-label={t(lang, 'externalRights')}>
+                {external.rights.map((right) => (
+                  <li key={right.id} className={`session-row${busy === `right ${right.id}` || busy === 'rights' ? ' text-muted' : ''}`}>
+                    <p>{right.device}</p>
+                    <p>{scopeName(lang, right.projects, rooms)}</p>
+                    <p>{lobbyName(lang, right.lobby)}</p>
+                    <p>{fill(t(lang, 'externalRightUntil'), { time: clockTime(lang, right.until) })}</p>
+                    <div className="chat-actions">
+                      <PendingButton lang={lang} pending={busy === `right ${right.id}`} type="button" disabled={off}
+                        onClick={() => void run(`right ${right.id}`, () => actions.removeRight(right.id))}>
+                        {t(lang, 'remove')}
+                      </PendingButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="chat-actions">
+                <PendingButton lang={lang} pending={busy === 'rights'} type="button" disabled={off} onClick={() => void run('rights', actions.removeRights)}>{t(lang, 'externalRemoveAll')}</PendingButton>
+              </div>
+            </>
           )}
         </>
       )}

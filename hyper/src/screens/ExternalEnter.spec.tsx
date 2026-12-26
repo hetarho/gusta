@@ -13,7 +13,7 @@ afterEach(async () => {
 
 const none = { plane: 'external', state: 'none', language: 'en' };
 const waiting = {
-  plane: 'external', state: 'waiting', confirm: '482913', minutes: 30, lobby: false, language: 'en',
+  plane: 'external', state: 'waiting', confirm: '482913', device: 'Chrome on Android', minutes: 30, lobby: false, language: 'en',
   projects: [{ id: project.id, name: project.name }],
 };
 
@@ -77,7 +77,7 @@ it('shows the number, the scope and the length while a trusted device decides', 
   await enter();
   expect(app.post).toHaveBeenCalledWith('/api/external/enter', { code: '12345678' });
   const text = app.host.textContent!;
-  for (const part of ['482913', 'Scope: Sample project', 'Ends 30 minutes after the last use.', 'The lobby’s conversation is not readable.',
+  for (const part of ['482913', 'Chrome on Android', 'Scope: Sample project', 'Ends 30 minutes after the last use.', 'The lobby’s conversation is not readable.',
     'Approve on a trusted device only if it shows the same number.']) expect(text).toContain(part);
   expect(app.host.querySelector('input, button')).toBeNull();
 
@@ -93,6 +93,77 @@ it('shows the number, the scope and the length while a trusted device decides', 
   expect(field().value).toBe('');
   await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs * 3));
   expect(reads()).toBe(before + 2);
+});
+
+const offered = { ...none, reconnect: true };
+const reconnect = () => [...app!.host.querySelectorAll('button')].find((button) => /Reconnect|Asking|다시 연결/.test(button.textContent!));
+
+it('shows Reconnect beside the code entry only when the session answer offers it, with no reason otherwise', async () => {
+  const { app } = await openPage();
+  expect(reconnect()).toBeUndefined();
+  expect(app.host.textContent).not.toMatch(/reconnect/i);
+  await app.unmount();
+
+  await openPage(offered);
+  expect(field()).not.toBeNull();
+  expect(reconnect()!.textContent).toBe('Reconnect');
+  expect(reconnect()!.disabled).toBe(false);
+});
+
+it('shows the press at once, then the waiting screen of a code, and the entry again when it was not approved', async () => {
+  const { app, answers } = await openPage(offered);
+  vi.useFakeTimers();
+  let answer!: (value: unknown) => void;
+  app.post.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  await act(async () => { reconnect()!.click(); });
+  expect(app.post).toHaveBeenCalledWith('/api/external/reconnect', {});
+  expect(reconnect()!.textContent).toBe('Asking…');
+  expect(reconnect()!.disabled).toBe(true);
+  expect(submit().disabled).toBe(true);
+
+  answers['/api/session'] = waiting;
+  await act(async () => { answer({ confirm: waiting.confirm }); });
+  const text = app.host.textContent!;
+  for (const part of ['482913', 'Scope: Sample project', 'Ends 30 minutes after the last use.']) expect(text).toContain(part);
+  // The label the server sent, as the trusted devices show it.
+  expect(app.host.querySelector('[data-device]')!.textContent).toBe('Chrome on Android');
+  expect(app.host.querySelector('input, button')).toBeNull();
+
+  // Unanswered, and the device may still reconnect.
+  answers['/api/session'] = offered;
+  await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs));
+  expect(app.host.textContent).toContain('The request ended without approval.');
+  expect(reconnect()).toBeDefined();
+
+  // Refused: the code entry alone.
+  app.post.mockResolvedValueOnce({ confirm: waiting.confirm });
+  answers['/api/session'] = waiting;
+  await act(async () => { reconnect()!.click(); });
+  answers['/api/session'] = none;
+  await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs));
+  expect(app.host.textContent).toContain('The request ended without approval.');
+  expect(field().value).toBe('');
+  expect(reconnect()).toBeUndefined();
+});
+
+it('says why a reconnect request failed without marking the code field', async () => {
+  const { app } = await openPage(offered);
+  app.post.mockRejectedValueOnce(new TypeError('offline'));
+  await act(async () => { reconnect()!.click(); });
+  expect(alert()).toBe('Could not ask to reconnect. Check your connection and try again.');
+  expect(field().getAttribute('aria-invalid')).toBeNull();
+  expect(reconnect()!.disabled).toBe(false);
+});
+
+it('opens home when a reconnect request is approved', async () => {
+  const { app, answers } = await openPage(offered);
+  vi.useFakeTimers();
+  app.post.mockResolvedValueOnce({ confirm: waiting.confirm });
+  answers['/api/session'] = waiting;
+  await act(async () => { reconnect()!.click(); });
+  answers['/api/session'] = { ...waiting, state: 'active' };
+  await act(() => vi.advanceTimersByTimeAsync(EXTERNAL_PAGE.pollMs));
+  expect(app.host.querySelector('#rooms-heading')).not.toBeNull();
 });
 
 it('goes to home when the request is approved', async () => {

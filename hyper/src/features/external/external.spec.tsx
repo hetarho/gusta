@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import type { External, ExternalSession } from '../../api/external';
+import type { External, ExternalRight, ExternalSession } from '../../api/external';
 import { HttpError, type Connection, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
 import { mount } from '../../test/harness';
@@ -12,11 +12,15 @@ const rooms = [
   { id: 'sample', name: 'Sample project', state: 'idle', status: '' },
   { id: 'other', name: 'Other project', state: 'idle', status: '' },
 ];
-const off: External = { host: null, code: null, request: null, sessions: [] };
+const off: External = { host: null, code: null, request: null, reconnects: [], rights: [], sessions: [] };
 const on: External = { ...off, host: 'out.example.test' };
 const session = (id: string, device: string): ExternalSession => ({
   id, device, projects: ['sample'], lobby: false,
   startedAt: new Date(2026, 0, 5, 9, 0).toISOString(), minutes: 30,
+});
+
+const right = (id: string, device: string): ExternalRight => ({
+  id, device, projects: ['sample'], lobby: false, until: new Date(2026, 0, 6, 9, 30).toISOString(),
 });
 
 let server: External;
@@ -173,6 +177,55 @@ it('shows a waiting request with what to compare and sends the answer', async ()
   expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/r1', { approve: false });
 });
 
+it('shows a waiting reconnect request as a reconnection, with what a code shows, and sends the answer', async () => {
+  server.reconnects = [{ id: 'q1', confirm: '104477', device: 'Safari on iPhone', projects: ['sample'], lobby: false, minutes: 240 }];
+  const view = await open();
+  expect(view.section().querySelector('[aria-label="A device asks to connect"]')).toBeNull();
+  const group = view.section().querySelector('[aria-label="A device asks to reconnect"]')!;
+  expect([...group.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+    'A device asks to reconnect', '104477',
+    'Compare this number with the one on the external screen. Approve only if they match.',
+    'Safari on iPhone', 'Ends 4 hours after the last use.', 'Sample project', 'The lobby’s conversation is not readable.',
+  ]);
+
+  view.post.mockResolvedValue(undefined);
+  await view.click('Approve');
+  expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/q1', { approve: true });
+  await view.click('Refuse');
+  expect(view.post).toHaveBeenLastCalledWith('/api/external/requests/q1', { approve: false });
+
+  // The server lists it no more once it is answered.
+  server.reconnects = [];
+  await view.click('Refuse');
+  expect(view.section().querySelector('[aria-label="A device asks to reconnect"]')).toBeNull();
+});
+
+it('lists the devices that may reconnect apart from the sessions and removes one or all', async () => {
+  server.sessions = [session('s1', 'Chrome on Windows')];
+  server.rights = [right('d1', 'Safari on iPhone'), { ...right('d2', 'Firefox on Linux'), projects: ['sample', 'other'], lobby: true }];
+  const view = await open();
+  const list = (name: string) => [...view.section().querySelectorAll(`ul[aria-label="${name}"] li`)];
+  const rows = () => list('Devices that may reconnect');
+  expect(list('Active external sessions').map((row) => row.querySelector('p')!.textContent)).toEqual(['Chrome on Windows']);
+  expect([...rows()[0].querySelectorAll('p')].map((line) => line.textContent!.replace(/\s/g, ' '))).toEqual([
+    'Safari on iPhone', 'Sample project', 'The lobby’s conversation is not readable.', 'May reconnect until 1/6, 9:30 AM',
+  ]);
+  expect(rows()[1].textContent).toContain('Firefox on LinuxSample project, Other projectThe lobby’s conversation is readable.');
+
+  server.rights = [server.rights[1]];
+  await act(async () => rows()[0].querySelector('button')!.click());
+  expect(view.del).toHaveBeenLastCalledWith('/api/external/rights/d1');
+  expect(rows().map((row) => row.querySelector('p')!.textContent)).toEqual(['Firefox on Linux']);
+
+  server.rights = [];
+  await view.click('Remove all');
+  expect(view.del).toHaveBeenLastCalledWith('/api/external/rights');
+  expect(view.text()).not.toContain('Devices that may reconnect');
+  expect(view.button('Remove all')).toBeUndefined();
+  // The session is untouched.
+  expect(list('Active external sessions')).toHaveLength(1);
+});
+
 it('ends one active session or all of them', async () => {
   server.sessions = [session('s1', 'Safari on iPhone'), { ...session('s2', 'Firefox on Linux'), projects: 'all', minutes: 240 }];
   const view = await open();
@@ -207,6 +260,14 @@ it('follows the server’s external event without a reload', async () => {
   answers['/api/external'] = { ...on, sessions: [session('s1', 'Safari on iPhone')] };
   await view.emit({ stream: 'system', kind: 'external' as 'domain', data: {} });
   expect(sectionOf(view.host).querySelector('li')!.textContent).toContain('Safari on iPhone');
+
+  // The session ended by its idle time, and its device asks to reconnect.
+  const waiting = { id: 'q1', confirm: '104477', device: 'Safari on iPhone', projects: ['sample'], lobby: false, minutes: 30 };
+  answers['/api/external'] = { ...on, rights: [right('d1', 'Safari on iPhone')], reconnects: [waiting] };
+  await view.emit({ stream: 'system', kind: 'external' as 'domain', data: {} });
+  expect(sectionOf(view.host).querySelector('ul[aria-label="Active external sessions"] li')).toBeNull();
+  expect(sectionOf(view.host).querySelector('ul[aria-label="Devices that may reconnect"] li')!.textContent).toContain('Safari on iPhone');
+  expect(sectionOf(view.host).querySelector('[aria-label="A device asks to reconnect"]')!.textContent).toContain('104477');
 });
 
 it('says that external access is off and offers no code', async () => {

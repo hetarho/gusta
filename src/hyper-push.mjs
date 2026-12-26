@@ -8,9 +8,13 @@ import { createVapidKeys, readSubscription, sendPush } from './web-push.mjs'
 
 // What the notice service marks a notice with → what a locked screen may show of it, per language of a device.
 const TEXTS = {
-  en: { question: 'Asks you a question', rights: 'Asks for administrator rights', ended: 'A run ended', failed: 'A turn failed' },
-  ko: { question: '질문이 있습니다', rights: '관리자 권한을 요청했습니다', ended: '실행이 끝났습니다', failed: '턴이 실패했습니다' },
+  en: { question: 'Asks you a question', rights: 'Asks for administrator rights', ended: 'A run ended', failed: 'A turn failed',
+    external: 'External access', reconnect: 'An external device asks to reconnect' },
+  ko: { question: '질문이 있습니다', rights: '관리자 권한을 요청했습니다', ended: '실행이 끝났습니다', failed: '턴이 실패했습니다',
+    external: '외부 접속', reconnect: '외부 기기가 다시 연결을 요청합니다' },
 }
+// The topic of a reconnect notification and the place it opens: one name, so a later one replaces the earlier one.
+const EXTERNAL_TOPIC = 'external'
 const refuse = message => Object.assign(new Error(message), { statusCode: 400 })
 const isLanguage = value => typeof value === 'string' && Object.hasOwn(TEXTS, value)
 
@@ -74,26 +78,34 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
     keep(({ device }) => paired.has(device))
   }
 
-  async function deliver(entry, { alert, project, conversation }) {
-    const result = await sendPush({
-      // A topic takes 32 characters, which a conversation id is without its hyphens.
-      subscription: entry.subscription, keys: state.keys, topic: conversation?.id.replaceAll('-', '') ?? project.id, urgency: 'high',
-      // `room` stays: an installed worker of an earlier client opens it. The title of the conversation is never sent.
-      payload: { title: project.name, body: TEXTS[entry.language][alert], room: project.id, ...(conversation && { conversation: conversation.id }) },
-    }, { request: (url, options) => request(url, { ...options, signal: AbortSignal.any([options.signal, closing.signal]) }) })
+  // `topic` takes 32 characters. A later message of one topic replaces the earlier one that is not delivered yet.
+  async function deliver(entry, topic, payload) {
+    const result = await sendPush(
+      { subscription: entry.subscription, keys: state.keys, topic, urgency: 'high', payload },
+      { request: (url, options) => request(url, { ...options, signal: AbortSignal.any([options.signal, closing.signal]) }) },
+    )
     // The device can have subscribed again meanwhile.
     if (result === 'gone') keep(other => other !== entry)
+  }
+
+  // `message(language)` → [topic, payload] for a device of that language.
+  function send(message) {
+    dropRevoked()
+    for (const entry of state.subscriptions) {
+      const sending = deliver(entry, ...message(entry.language)).finally(() => open.delete(sending))
+      open.add(sending)
+    }
   }
 
   dropRevoked()
   // Only live events come here, never what the journal replays at a start.
   const unsubscribe = journal.subscribe(({ stream, kind, data }) => {
     if (stream !== 'lobby' || kind !== 'notice' || !data?.alert || !data.project) return
-    dropRevoked()
-    for (const entry of state.subscriptions) {
-      const sending = deliver(entry, data).finally(() => open.delete(sending))
-      open.add(sending)
-    }
+    const { alert, project, conversation } = data
+    // A conversation id is 32 characters without its hyphens.
+    // `room` stays: an installed worker of an earlier client opens it. The title of the conversation is never sent.
+    send(language => [conversation?.id.replaceAll('-', '') ?? project.id,
+      { title: project.name, body: TEXTS[language][alert], room: project.id, ...(conversation && { conversation: conversation.id }) }])
   })
 
   return {
@@ -106,6 +118,11 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
     },
     unsubscribe(device) {
       if (state.subscriptions.some(entry => entry.device === device)) save({ ...state, subscriptions: state.subscriptions.filter(entry => entry.device !== device) })
+    },
+    // An external device asks to reconnect (HYPER-52). The message names no project, device, scope or confirmation
+    // number: the owner reads them on the approval. `open` is the place of the client the worker opens at a press.
+    reconnectAsked() {
+      send(language => [EXTERNAL_TOPIC, { title: TEXTS[language].external, body: TEXTS[language].reconnect, open: EXTERNAL_TOPIC }])
     },
     async dispose() {
       unsubscribe()

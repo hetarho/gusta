@@ -497,3 +497,28 @@ test('a reconnect request without a valid mark opens nothing, counts as an entry
   assert.ok(service.authenticate(second.token))
   assert.equal(service.view().request.kind, 'code')
 })
+
+test('a new waiting reconnect request tells the push service once, a code never, and a failed send stops nothing', async t => {
+  const { context, service, idle, start } = setup(t)
+  let told = 0
+  context.services.push = { reconnectAsked: () => { told++ } }
+  // A code's waiting approval is on the owner's own screen.
+  await start()
+  assert.equal(told, 0)
+  const { mark } = await idle()
+  assert.equal(told, 0)
+  const first = service.reconnect(mark)
+  assert.equal(told, 1)
+  // The same device asks again while its request waits: the same approval, no second notification.
+  service.reconnect(first.mark)
+  assert.equal(told, 1)
+  assert.throws(() => service.reconnect('unknown'), error => error.statusCode === 403)
+  assert.equal(told, 1)
+
+  const warn = t.mock.method(process, 'emitWarning', () => {})
+  context.services.push = { reconnectAsked: () => { throw Object.assign(new Error('x'), { code: 'EIO' }) } }
+  const other = await idle()
+  assert.match(service.reconnect(other.mark).confirm, /^\d+$/)
+  assert.equal(warn.mock.callCount(), 1)
+  assert.equal(service.view().reconnects.length, 1, 'the request waits all the same')
+})

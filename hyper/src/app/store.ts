@@ -203,6 +203,8 @@ export type ExternalMode = {
   state: 'none' | 'waiting' | 'active';
   /** While waiting, the number a trusted device shows for the same request. */
   confirm: string;
+  /** The label a trusted device shows for this device, to compare beside the number (HYPER-31). '' when the answer has none. */
+  device: string;
   projects: NonNullable<Session['projects']>;
   lobby: boolean;
   /** The chosen length. 0 until the session answer tells it. */
@@ -210,16 +212,21 @@ export type ExternalMode = {
   /** Why the code screen is shown again. */
   notice: 'ended' | 'unapproved' | null;
   /** Why the last code was not taken. `status` is 0 when the server did not answer. */
-  error: { status: number; refusal: string; triesLeft?: number } | null;
+  error: { status: number; refusal: string; triesLeft?: number; reconnect?: boolean } | null;
   entering: boolean;
+  /** Whether the session answer offers Reconnect to this device (HYPER-52). It never says why not. */
+  reconnect: boolean;
+  /** Reconnect was pressed and the server has not answered yet. */
+  reconnecting: boolean;
 };
 const externalMode = (patch: Partial<ExternalMode> = {}): ExternalMode => ({
-  state: 'none', confirm: '', projects: [], lobby: false, minutes: 0,
-  notice: null, error: null, entering: false, ...patch,
+  state: 'none', confirm: '', device: '', projects: [], lobby: false, minutes: 0,
+  notice: null, error: null, entering: false, reconnect: false, reconnecting: false, ...patch,
 });
-const readMode = ({ state, confirm, projects, lobby, minutes }: Session) => externalMode({
+const readMode = ({ state, confirm, device, projects, lobby, minutes, reconnect }: Session & { reconnect?: boolean }) => externalMode({
   state: state === 'waiting' || state === 'active' ? state : 'none',
-  confirm: confirm ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0,
+  confirm: confirm ?? '', device: device ?? '', projects: projects ?? [], lobby: lobby === true, minutes: minutes ?? 0,
+  reconnect: reconnect === true,
 });
 
 const upgradeStates = ['idle', 'running', 'waiting', 'moving', 'done', 'failed'] as const;
@@ -704,6 +711,18 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // Without a session the external page shows nothing of the server, the chosen theme included (HYPER-15).
     serverTheme = THEMES.default;
     clear({ phase: 'external', external: externalMode({ notice }) });
+    // A session that ended by its idle time may be reconnected: the session answer says so (HYPER-52).
+    if (notice === 'ended') void readOffer(generation);
+  }
+
+  async function readOffer(current: number) {
+    let session: Session;
+    try {
+      session = await transport.get<Session>(routes.session.path);
+    } catch { return; }
+    const mode = state.external;
+    if (current !== generation || state.phase !== 'external' || mode?.state !== 'none') return;
+    set({ external: { ...mode, reconnect: readMode(session).reconnect } });
   }
 
   // Everything read or typed in a pairing or a session leaves the store with it.
@@ -1200,7 +1219,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     client?.forget();
     const unapproved = next.state === 'none' && state.external?.state === 'waiting';
     serverTheme = THEMES.default;
-    set({ phase: 'external', external: unapproved ? externalMode({ notice: 'unapproved' }) : next, theme: serverTheme });
+    set({ phase: 'external', external: unapproved ? externalMode({ notice: 'unapproved', reconnect: next.reconnect }) : next, theme: serverTheme });
     // The server never counts this request as the owner's action.
     if (next.state === 'waiting') poll(current);
   }
@@ -1222,21 +1241,28 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     await applyMode(current, readMode(session));
   }
 
-  async function enterExternal(code: string) {
+  /** With a code, or without one as a device the session answer offers Reconnect to. */
+  async function enterExternal(code?: string) {
     const mode = state.external;
-    if (state.phase !== 'external' || mode?.state !== 'none' || mode.entering) return;
+    if (state.phase !== 'external' || mode?.state !== 'none' || mode.entering || mode.reconnecting) return;
+    const reconnect = code === undefined;
+    if (reconnect && !mode.reconnect) return;
     const current = generation;
-    set({ external: externalMode({ entering: true }) });
+    set({ external: externalMode({ reconnect: mode.reconnect, ...(reconnect ? { reconnecting: true } : { entering: true }) }) });
     let answer: { confirm?: string } | undefined;
     try {
-      answer = await transport.post(externalRoutes.enter.path, { code });
+      answer = reconnect ? await transport.post(externalRoutes.reconnect.path, {}) : await transport.post(externalRoutes.enter.path, { code });
     } catch (error) {
       if (current !== generation) return;
       const refused = error instanceof HttpError ? error : undefined;
-      set({ external: externalMode({ error: {
-        status: refused?.status ?? 0, refusal: refused ? refusalText(refused) : '',
-        triesLeft: (refused?.data as { triesLeft?: number } | null | undefined)?.triesLeft,
-      } }) });
+      set({ external: externalMode({
+        // A refused reconnect request is of a device that may not reconnect. Another failure leaves the offer.
+        reconnect: mode.reconnect && !(reconnect && refused?.status === 403),
+        error: {
+          status: refused?.status ?? 0, refusal: refused ? refusalText(refused) : '', reconnect,
+          triesLeft: (refused?.data as { triesLeft?: number } | null | undefined)?.triesLeft,
+        },
+      }) });
       return;
     }
     if (current !== generation) return;
@@ -3071,6 +3097,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       transport.post(routes.answerExternal.path.replace(':id', encodeURIComponent(id)), { approve })),
     end: (id) => changeExternal(() => transport.del(routes.endExternalSession.path.replace(':id', encodeURIComponent(id)))),
     endAll: () => changeExternal(() => transport.del(routes.endExternalSessions.path)),
+    removeRight: (id) => changeExternal(() => transport.del(routes.removeExternalRight.path.replace(':id', encodeURIComponent(id)))),
+    removeRights: () => changeExternal(() => transport.del(routes.removeExternalRights.path)),
   };
 
   // One request of a view. Its answer goes to the view that asked and is not kept here.

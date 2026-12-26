@@ -206,7 +206,12 @@ export function create({ settings, journal, services, clock, deps = {} }) {
       }
       right.request.tokenDigest = digest(token)
       right.markDigest = digest(next)
-      if (fresh) changed()
+      if (fresh) {
+        changed()
+        // The owner sits at this device, away from the trusted ones (HYPER-52). The request waits all the same.
+        try { services.push?.reconnectAsked() }
+        catch (error) { process.emitWarning(`The hyper orchestrator cannot send the reconnect notification: ${error?.code}`) }
+      }
       return { token, mark: next, confirm: right.request.confirm, expiresAt: iso(right.request.expiresAt) }
     },
 
