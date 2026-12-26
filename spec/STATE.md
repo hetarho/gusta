@@ -26,6 +26,7 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | agent-tool-updates | ready@261226 |
 | inbox-owner-language | open@261226 |
+| external-reconnect | open@261226 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
