@@ -197,6 +197,26 @@ test('by difficulty says under the list that GUSTA picks the model, and is saved
   assert.deepEqual(s.saves()[0].models, { claude: 'difficulty' })
 })
 
+test('a saved model the tool no longer lists is shown as such, and the tool\'s own setting replaces it', () => {
+  const answer = listed()
+  Object.assign(answer.tools[0], { model: 'old', names: { ...answer.tools[0].names, old: 'old 4.0' } })
+  // Without a list nothing says the model is gone, but the choice can still be cleared.
+  answer.tools[2].model = 'flash'
+  const s = sheet({ shown: { ...suggestion, value: 'performance' }, answer })
+  const note = () => s.$('#setupTools').children[0].children.find(item => item.tag === 'p')
+  const last = select => [select.value, select.children.at(-1).textContent, select.disabled]
+  assert.deepEqual(last(controls(s)[0]), ['old', 'old 4.0 (no longer listed)', false])
+  assert.deepEqual([note().textContent, note().hidden], ['The tool no longer lists this model, so GUSTA picks one by the work.', false])
+  assert.deepEqual(last(controls(s)[2]), ['flash', 'flash', false])
+  assert.ok(s.$('#setupAccept').disabled)
+  pick(controls(s)[0], '')
+  pick(controls(s)[2], '')
+  assert.equal(note().hidden, true)
+  assert.equal(s.$('#setupAccept').disabled, false)
+  s.save()
+  assert.deepEqual(s.saves()[0].models, { claude: null, agy: null })
+})
+
 test('Cancel discards the model choices', () => {
   const s = sheet({ answer: listed() }), { $ } = s
   pick(controls(s)[0], 'sonnet')

@@ -14,7 +14,7 @@ export type SetupInfo = {
   yammyLevel: string;
   tools: {
     tool: string; available: boolean; usage: { percent: number; at?: string } | null; usageReason?: UsageReason;
-    /** The models the tool lists and the saved choice: a model, BY_DIFFICULTY or null. */
+    /** The models the tool lists and the saved choice: a model, which the tool may no longer list, BY_DIFFICULTY or null. */
     models?: string[]; model?: string | null;
     /** What is shown for each model, and the model of the tool's own setting. An older server sends neither. */
     names?: Record<string, string>; own?: { model: string; name: string } | null;

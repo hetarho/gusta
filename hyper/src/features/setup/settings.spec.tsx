@@ -249,3 +249,23 @@ it('sends no model choice when the choices did not change', async () => {
   await app.click('Save');
   expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'product', global: false });
 });
+
+it('shows a saved model the tool no longer lists and what runs instead, and clears it with the tool’s own setting', async () => {
+  await suggest(yammy);
+  await app.click('Change and run again');
+  await reply(1000, { result: { ...listed, tools: listed.tools.map((entry) =>
+    entry.tool === 'claude' ? { ...entry, model: 'old', names: { ...entry.names, old: 'old 4.0' } }
+      : entry.tool === 'agy' ? { ...entry, model: 'flash' } : entry) } });
+  expect(control('Claude').value).toBe('old');
+  expect(offered('Claude').at(-1)).toEqual(['old', 'old 4.0 (no longer listed)']);
+  const note = 'The tool no longer lists this model, so GUSTA picks one by the work.';
+  expect(control('Claude').parentElement!.textContent).toContain(note);
+  // Without a list nothing says the model is gone, but the choice can still be cleared.
+  expect(offered('Antigravity').at(-1)).toEqual(['flash', 'flash']);
+  expect(control('Antigravity').parentElement!.textContent).not.toContain(note);
+  await choose('Claude', '');
+  await choose('Antigravity', '');
+  expect(control('Claude').parentElement!.textContent).not.toContain(note);
+  await app.click('Save');
+  expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'product', global: false, models: { claude: null, agy: null } });
+});

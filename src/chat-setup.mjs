@@ -22,18 +22,20 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
     yammyLevel: read.values['yammy-level'],
     yammyHours: read.values['yammy-hours'],
     // Signed out only when the tool says so: an unreadable login is never guessed.
-    // model null = the tool's own setting, also for a saved model the tool no longer lists: routing ignores it.
-    // `names`: each model as the sheet shows it. `own`: the model of the tool's own setting, null when not read.
+    // model null = the tool's own setting. A saved model the tool no longer lists stays: routing ignores it and picks
+    // by difficulty, so the sheet must show it and let the owner clear it.
+    // `names`: each model, and the saved one, as the sheet shows it. `own`: the model of the tool's own setting, null when not read.
     tools: await Promise.all(providers.map(async ({ provider, compatible }) => {
       const models = selectable(known.get(provider))
       const usageReason = known.get(provider)?.usageReason
       // One reading for a tool, never one for a model. It is not tried again.
       const setting = known.get(provider)?.installed ? await Promise.resolve().then(() => own(provider)).catch(() => null) : null
       if (setting) reported.add(setting)
-      const model = chosen[provider] === BY_DIFFICULTY || models.includes(chosen[provider]) ? chosen[provider] : null
+      const model = chosen[provider] ?? null
+      const shown = model === null || model === BY_DIFFICULTY || models.includes(model) ? models : [...models, model]
       return { tool: provider, available: compatible === true && known.get(provider)?.loggedIn !== false,
         usage: known.get(provider)?.usage ?? null, ...(usageReason && { usageReason }), models, model,
-        names: modelNames(provider, models, reported.all()),
+        names: modelNames(provider, shown, reported.all()),
         own: setting ? { model: setting, name: modelName(provider, setting, reported.all()) } : null }
     })),
     levels: [...YAMMY_LEVELS],

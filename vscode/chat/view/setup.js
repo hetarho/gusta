@@ -27,18 +27,29 @@ function setupSheet() {
     const select = element('select')
     select.setAttribute('aria-label', t(names[tool] + ' model', names[tool] + ' 모델'))
     const setting = own ? ' (' + own.name + ')' : ''
+    // A saved model the tool no longer lists stays visible, so the owner can replace it. An empty list says nothing about it.
+    const unlisted = current && current !== 'difficulty' && !models.includes(current) ? current : null
+    const gone = models.length ? unlisted : null
     for (const [value, label] of [['', t("Tool's setting", '도구 기본 설정') + setting], ['difficulty', t('By difficulty', '난이도에 맞춰')],
-      ...models.map(model => [model, shown?.[model] ?? model])]) {
+      ...models.map(model => [model, shown?.[model] ?? model]),
+      ...(unlisted ? [[unlisted, (shown?.[unlisted] ?? unlisted) + (gone ? t(' (no longer listed)', ' (목록에 없음)') : '')]] : [])]) {
       const option = element('option', label)
       option.value = value
       select.append(option)
     }
     select.value = (Object.hasOwn(job.models, tool) ? job.models[tool] : current) ?? ''
-    select.disabled = !models.length || job.saving
-    const note = element('p', t('GUSTA picks the model by the work.', '하는 일에 따라 GUSTA가 모델을 고릅니다.'), 'setupNote')
-    note.hidden = select.value !== 'difficulty'
+    const note = element('p', null, 'setupNote')
+    const refresh = () => {
+      // A saved choice can be cleared without a list.
+      select.disabled = !models.length && !current || job.saving
+      const ignored = gone !== null && select.value === gone
+      note.textContent = ignored ? t('The tool no longer lists this model, so GUSTA picks one by the work.',
+        '도구 목록에 없는 모델이라 하는 일에 따라 GUSTA가 모델을 고릅니다.') : t('GUSTA picks the model by the work.', '하는 일에 따라 GUSTA가 모델을 고릅니다.')
+      note.hidden = !ignored && select.value !== 'difficulty'
+    }
+    refresh()
     select.onchange = () => { job.models[tool] = select.value || null; job.error = ''; update() }
-    job.selects.push({ select, models, note })
+    job.refresh.push(refresh)
     return [select, note]
   }
   // Only the tools whose choice differs from the saved one are sent.
@@ -47,7 +58,7 @@ function setupSheet() {
       job.models[entry.tool] !== entry.model).map(entry => [entry.tool, job.models[entry.tool]]))
   }
   function build() {
-    job.selects = []
+    job.refresh = []
     tools.replaceChildren()
     levels.replaceChildren()
     const { info } = job
@@ -96,10 +107,7 @@ function setupSheet() {
     $('#setupTitle').textContent = key === 'yammy-level' ? t('How far should Yammy look?', 'Yammy가 어디까지 살펴볼까요?') : t('How should GUSTA use AI tools?', 'AI 도구를 어떻게 쓸까요?')
     interpretation()
     field.disabled = !info || saving
-    for (const { select, models: listed, note } of job.selects) {
-      select.disabled = !listed.length || saving
-      note.hidden = select.value !== 'difficulty'
-    }
+    for (const refresh of job.refresh) refresh()
     for (const button of levels.children) {
       button.ariaPressed = String(level === button.value)
       button.disabled = saving
@@ -118,7 +126,7 @@ function setupSheet() {
   function open(suggestion) {
     cancel()
     const { key, value, request } = suggestion
-    job = { request, key, value, info: null, models: {}, selects: [], sent: {}, text: key === 'agents' ? value : '', level: '', global: false,
+    job = { request, key, value, info: null, models: {}, refresh: [], sent: {}, text: key === 'agents' ? value : '', level: '', global: false,
       saving: false, error: '', message: '', id: ++serial }
     field.value = job.text
     build()

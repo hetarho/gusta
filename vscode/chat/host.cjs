@@ -27,7 +27,7 @@ function setupInfo(value, policyLength) {
       !policySources.includes(policy.source) || !(policy.warning === null || short(policy.warning, 300)) || !short(yammyLevel) ||
       !Array.isArray(found) || !Array.isArray(levels) || levels.length > 10 || !levels.every(level => short(level))) return null
   const { text, switchAt, source, warning } = policy
-  // What the sheet shows for the listed models and for the model of the tool's own setting. An older CLI sends neither.
+  // What the sheet shows for the listed models, the saved one and the model of the tool's own setting. An older CLI sends neither.
   const display = (models, names) => Object.fromEntries(models.filter(model => Object.hasOwn(names ?? {}, model) && modelName(names[model]))
     .map(model => [model, names[model]]))
   const setting = own => modelName(own?.model) && modelName(own?.name) ? { model: own.model, name: own.name } : null
@@ -40,7 +40,7 @@ function setupInfo(value, policyLength) {
         at: short(usage.at) ? usage.at : null } : null,
       // An older CLI sends no list: the sheet then shows no model control.
       ...(Array.isArray(models) ? { models: models.filter(modelName), model: modelName(model) ? model : null } : {}),
-      ...(Array.isArray(models) && names ? { names: display(models.filter(modelName), names) } : {}),
+      ...(Array.isArray(models) && names ? { names: display([...models, model].filter(modelName), names) } : {}),
       ...(own !== undefined ? { own: setting(own) } : {}) })),
     levels: [...levels],
   }

@@ -60,19 +60,26 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
                   const figure = usageLabel(lang, { percent: usage?.percent ?? null, at: usage?.at, reason: usageReason });
                   const unavailable = !available ? 'modelNeedsSignIn' : models.length ? undefined : 'noModels';
                   const chosen = Object.hasOwn(sheet.models, tool) ? sheet.models[tool] : model;
+                  // A saved model the tool no longer lists stays visible, so the owner can replace it. An empty list says nothing about it.
+                  const unlisted = model !== null && model !== BY_DIFFICULTY && !models.includes(model) ? model : null;
+                  const gone = models.length ? unlisted : null;
+                  const unlistedName = unlisted && (names?.[unlisted] ?? unlisted);
                   return (
                     <li key={tool}>
                       <strong>{toolName(tool)}</strong>{' '}
                       <small><SignInState lang={lang} state={available ? 'in' : 'out'}
                         text={available ? undefined : t(lang, 'checkSignIn')} />{figure && ` · ${figure}`}</small>
                       <select aria-label={fill(t(lang, 'modelFor'), { tool: toolName(tool) })}
-                        disabled={!!unavailable || busy} value={chosen ?? ''}
+                        // A saved choice can be cleared without a list.
+                        disabled={!available || (!models.length && model === null) || busy} value={chosen ?? ''}
                         onChange={({ target }) => edit({ models: { ...sheet.models, [tool]: target.value || null } })}>
                         <option value="">{own ? fill(t(lang, 'ownSettingModel'), { model: own.name }) : t(lang, 'ownSetting')}</option>
                         <option value={BY_DIFFICULTY}>{t(lang, 'byDifficulty')}</option>
                         {models.map((value) => <option key={value} value={value}>{names?.[value] ?? value}</option>)}
+                        {unlisted && <option value={unlisted}>{gone ? fill(t(lang, 'goneModel'), { model: unlistedName! }) : unlistedName}</option>}
                       </select>
                       {chosen === BY_DIFFICULTY && <small className="block">{t(lang, 'byDifficultyNote')}</small>}
+                      {gone && chosen === gone && <small className="block">{t(lang, 'goneModelNote')}</small>}
                       {unavailable && <small>{t(lang, unavailable)}</small>}
                     </li>
                   );

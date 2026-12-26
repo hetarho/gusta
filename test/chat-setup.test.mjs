@@ -6,9 +6,11 @@ import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { buildCatalog, modelMemory } from '../src/agent-catalog.mjs'
+import { modelsFromSettings } from '../src/agent-policy.mjs'
+import { routeAgent } from '../src/agent-route.mjs'
 import { readSetup, saveSetup } from '../src/chat-setup.mjs'
 import { ownSetting } from '../src/own-model.mjs'
-import { globalSettingsFile } from '../src/settings.mjs'
+import { globalSettingsFile, readSettings } from '../src/settings.mjs'
 
 const model = (name, extra = {}) => ({ model: name, efforts: ['low'], context: null, ...extra })
 const catalog = async () => buildCatalog({
@@ -34,7 +36,7 @@ async function project(t, lines = '') {
   return { root, file, written, save }
 }
 
-test('setup reads each tool with its selectable models and the current choice or automatic', async t => {
+test('setup reads each tool with its selectable models and the saved choice, also one the tool no longer lists', async t => {
   const { root } = await project(t, '- agents-models: claude:sonnet,codex:old\n')
   const read = () => readSetup({ root, env: {} }, {
     inspect: async () => ({ providers: ['claude', 'codex', 'agy'].map(provider => ({ provider, compatible: true })) }), catalog,
@@ -42,7 +44,24 @@ test('setup reads each tool with its selectable models and the current choice or
   const { tools } = await read()
   assert.deepEqual(tools.map(({ usageReason }) => usageReason), ['no-report-yet', 'tool-reports-none', 'tool-reports-none'])
   assert.deepEqual(tools.map(({ tool, models, model }) => [tool, models, model]),
-    [['claude', ['opus', 'sonnet'], 'sonnet'], ['codex', ['sol'], null], ['agy', [], null]])
+    [['claude', ['opus', 'sonnet'], 'sonnet'], ['codex', ['sol'], 'old'], ['agy', [], null]])
+  assert.deepEqual(tools[1].names, { sol: 'sol', old: 'old' })
+})
+
+test('a saved model the tool no longer lists runs by difficulty until the tool is set to its own setting', async t => {
+  const { root, save, written } = await project(t, '- agents-models: claude:sonnet,codex:old\n')
+  const route = async () => routeAgent({ policy: { tools: ['codex'], switchAt: 90 }, catalog: await catalog(),
+    models: modelsFromSettings((await readSettings({ root })).settings) })
+  const before = await route()
+  assert.match(before.warning, /codex:old/)
+  assert.equal(before.chosen.model, 'sol')
+  // Another tool's change leaves it as it is.
+  await save({ models: { claude: 'opus' } })
+  assert.equal((await written())[0], '- agents-models: claude:opus,codex:old')
+  await save({ models: { codex: null } })
+  assert.equal((await written())[0], '- agents-models: claude:opus')
+  const after = await route()
+  assert.deepEqual([after.warning, after.source, after.chosen.model], [undefined, 'own', null])
 })
 
 test('setup reads the saved Yammy hours beside the scope, and never saves them', async t => {

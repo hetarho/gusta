@@ -794,6 +794,9 @@ test('setup replies keep only the sheet fields, and only a bounded scope save le
   assert.deepEqual(relay({ result: named }).result, named)
   assert.deepEqual(relay({ result: { ...named, tools: [{ ...named.tools[0], names: { opus: 'opus 5.6', other: '/private', sonnet: 1 },
     own: { ...own, path: '/private' } }, named.tools[1]] } }).result, named)
+  // A saved model that is no longer listed keeps its name too.
+  const gone = { ...named, tools: [{ ...named.tools[0], model: 'old', names: { opus: 'opus 5.6', old: 'old 4.0' } }, named.tools[1]] }
+  assert.deepEqual(relay({ result: gone }).result, gone)
   c.handlers[0]({ type: 'start', text: 'hello', speaker: 'claude' })
   await c.send('setup', { request: 5 })
   await c.send('saveSetup', { request: 6, yammyLevel: 'ux', global: false })
