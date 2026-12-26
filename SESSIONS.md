@@ -519,6 +519,7 @@ gusta-kind: sessions
 - 261226 decided HYPER-10 T457: 채팅이 없는 방의 위치와 표시, 시각 표기? 자기 묶음의 맨 아래에 두고 아직 대화가 없다고 표시, 시각은 지난 대화 목록과 같은 날짜+시각을 둘째 줄에 두고 좁으면 상태 글을 먼저 줄임. 대안: 묶음 맨 위, 빈칸, 몇 분 전 같은 상대 표기. 이유: 최근에 쓴 방이 먼저 보이고 표기가 한 가지로 유지됨
 - 261226 decided HYPER-32 T456: 외부 세션의 방 목록에도 마지막 채팅 시각을 보일지? 허용된 범위의 방만 보임. 대안: 외부 세션에서는 숨김. 이유: 그 방의 지난 대화와 시각은 HYPER-32에서 이미 읽을 수 있어 새로 드러나는 정보가 없음
 - 261226 decided T454: T454 touches에 없는 파일을 고칠까? → 더한다: chat-setup.mjs(난이도 선택 읽기·저장), SettingSheet.tsx(웹 시트), 편집기 host.cjs(이름 중계)·style.css, 계약 주석과 테스트 (대안: 후속 태스크로 분리. 완료기준을 채울 수 없음)
+- 261226 decided T456: T456: 방 객체 전체를 비교하는 기존 테스트 3개(hyper-conversations-start·hyper-e2e·hyper-notices)가 새 lastChat 필드로 실패하는데 touches에 없었다 → 세 파일의 기댓값에만 lastChat을 더하고 touches에 적었다 (alt: 후속 태스크로 분리). 이유: 완료기준이 정한 필드라 그대로 두면 batch 검사가 깨진다
 
 ## unlanded
 | id | tag | branch | commit | at |
