@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| acctrch | srv2304254 | autopilot | 2026-12-26T09:19Z | 2026-12-26T09:19Z | T473 | gusta-session-start-acctrch-ba19be95 | 3938e176dd03 | 69c52022aa1d396b9bce2f67 |
+| acctrch | srv2304254 | autopilot | 2026-12-26T09:19Z | 2026-12-26T09:25Z | - | gusta-session-start-acctrch-ba19be95 | bc9d4c0e8f93 | 69c52022aa1d396b9bce2f67 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -541,7 +541,13 @@ gusta-kind: sessions
 - 261226 decided T469: T469: 클라이언트 판독기가 land·landDetail을 버려 touches에 hyper/src/api/kit.ts를 더했다 (alt: limits에만 남기기). 이유: 이 파일 없이는 카드가 값을 받지 못한다
 - 261226 decided T473: 방에서 계정을 고르는 코드(src/embedded-chat.mjs)가 T473 touches 밖인데 고칠까? → touches에 넣고 고쳤다 (alt: limits에만 남기기). 이유: 그대로 두면 방이 로비의 로그인으로 계정을 골라 목표가 깨진다. 자동 선택은 정책 순서에서 방에 로그인된 첫 도구다
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T473 | acctrch | gusta-session-start-acctrch-ba19be95 | bc9d4c0e8f93 | 2026-12-26T09:25Z |
+
 ## log
+- 261226 T473 done
 - 261226 docs history: review and coding measured by model class (review-tiers)
 - 261226 sketch account-reach: rooms part to ARCH r41 HYPER r48, T473-T476; machines part stays ready
 - 261226 gusta-create-task ARCH HYPER start
@@ -561,4 +567,3 @@ gusta-kind: sessions
 - 261226 gusta-update-ssot HYPER start
 - 261226 sketch kit-update-reaches-land start
 - 261226 T461 review P2 (unread result lost after journal rotation past 20000 events and a restart) accepted by the owner as a note at alpha: not fixed, integration proceeds
-- 261226 T462 done
