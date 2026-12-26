@@ -1494,3 +1494,20 @@ test('the state lists every tool with the reason of one that cannot run, and a t
   await assert.rejects(post({ type: 'send', text: 'hi' }), { statusCode: 409, message: /agents.*codex|codex.*agents/ })
   assert.equal(engine.opened.length, 0)
 })
+
+test('during an update of the agent tools the lobby keeps a message, an approval and a command, and each goes on by itself after it', async t => {
+  const { opened, received, editorChat: open } = fakeEngine(), carried = []
+  const owner = { on: true, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const editorChat = async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => { carried.push(entries.map(({ text }) => text)) } })
+  const { frames, start } = await lobby(t, { editorChat })
+  const { post, service, conversations } = start(process.env, { owner })
+  await post({ type: 'send', text: 'one' })
+  await post({ type: 'decision', id: 'p1', approve: true })
+  await post({ type: 'send', text: '/status' })
+  assert.deepEqual([opened.length, frames.filter(({ data }) => data.type === 'waiting').map(({ data }) => data.text), service.answering()], [0, ['one'], []])
+  owner.on = false
+  await service.deliverKept()
+  assert.deepEqual(received.map(([, { type, text }]) => [type, text]), [['decision', undefined], ['send', '/status']])
+  assert.deepEqual(carried.filter(texts => texts.length), [['one']])
+  await stop(service, conversations)
+})

@@ -11,6 +11,7 @@ import { readSetup } from './chat-setup.mjs'
 import { ownSetting } from './own-model.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
+import { waitsForTools } from './hyper-owner-view.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
@@ -320,6 +321,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     talk.attached = frame.type === 'attach'
     return true
   }
+  // The frames that wait for the end of an update of the agent tools, in the order sent, each with its `conversation`.
+  const forTools = []
   // The clients dropped them with the earlier server.
   kept.keys().forEach(showKept)
 
@@ -345,6 +348,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
           kept.gone(talk.id, frame.id)
           return void journal.append(STREAM, 'frame', { type: 'waiting', id: frame.id, withdrawn: true }, talk.id)
         }
+        // A command into a turn that works waits in its engine.
+        if (!(message && talk.working) && waitsForTools(services.owner, frame)) return void forTools.push({ ...frame, conversation: talk.id })
         if (keep(talk, frame)) return
         // The move can begin while the engine opens.
         if (message || frame.type === 'attach') {
@@ -388,6 +393,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     // So does what an engine got while no turn could start.
     async deliverKept() {
       if (disposed) return
+      // Each goes in again as it arrived. One that is refused then says so in its conversation.
+      for (const body of forTools.splice(0)) await this.receive(body).catch(error => journal.append(STREAM, 'frame', { type: 'notice', text: error.message }, body.conversation))
       for (const talk of talks.values()) if (talk.engine) work(talk, Promise.resolve(talk.engine.carry?.()))
       await Promise.allSettled(kept.keys().filter(id => kept.due(id).length).map(id => ready(talkOf(id))))
     },

@@ -11,6 +11,7 @@ import { policyFromSettings } from './agent-policy.mjs'
 import { openConversation } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contract.mjs'
+import { waitsForTools } from './hyper-owner-view.mjs'
 import { heldReason, isHeld, oneLine, readKit, unfitOutside, unfitReason } from './hyper-kit.mjs'
 import { closedToProjects, projectLauncher, refuseLobbyTool } from './hyper-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
@@ -741,6 +742,15 @@ export function create(context) {
     return Boolean(entry)
   }
 
+  // The frames that wait for the end of an update of the agent tools, in the order sent: { id, body, options, conversation }.
+  const forTools = []
+  // Each goes in again as it arrived. One that is refused then says so in its conversation.
+  async function deliverForTools(receive) {
+    for (const { id, body, options, conversation } of forTools.splice(0)) {
+      await receive(id, body, options).catch(error => journal.append(placeOf(id), 'frame', { type: 'notice', text: error.message }, conversation))
+    }
+  }
+
   function takeWaiting(room, talk, session) {
     const text = waitingText(session)
     for (const id of [...session.waiting.keys()]) forward(room, talk, session, { type: 'withdraw', id })
@@ -1097,16 +1107,16 @@ export function create(context) {
     else rights?.remark(room.project.id, talk.id)
   }
 
-  // Whether a turn or a run works in any conversation of the room, with or without an engine.
-  async function worksIn(room) {
-    const talks = [...room.talks.values()]
-    if (talks.some(busy)) return true
-    const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
-    const store = await (deps.openConversation ?? openConversation)(room.project.root)
+  // The conversations of a project with a stored run that works, with or without an engine and an open room.
+  async function runsOf({ id, root }) {
+    const { conversations: all } = await conversations.list(placeOf(id), { limit: Infinity })
+    const store = await (deps.openConversation ?? openConversation)(root), talks = rooms.get(id)?.talks, found = []
     // A run that ended stays stored until the coordinator has heard of it.
-    for (const { id } of all) if (room.talks.get(id)?.session?.run !== 'ended' && await store.runs(id)) return true
-    return false
+    for (const { id: conversation } of all) if (talks?.get(conversation)?.session?.run !== 'ended' && await store.runs(conversation)) found.push(conversation)
+    return found
   }
+  // Whether a turn or a run works in any conversation of the room.
+  const worksIn = async room => [...room.talks.values()].some(busy) || (await runsOf(room.project)).length > 0
 
   // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
   // something in it works.
@@ -1156,6 +1166,15 @@ export function create(context) {
       const open = [...rooms.values()].flatMap(room => [...room.talks.values()].filter(answers).map(talk => ({ room, talk })))
       const found = new Map([...open, ...[...onWay].filter(({ talk }) => talk)].map(({ room, talk }) => [talk.key, { room, talk }]))
       return [...found.values()].map(({ room, talk }) => ({ project: { id: room.project.id, name: room.project.name }, conversation: talk.id }))
+    },
+    // The turns and the stored runs of all projects (HYPER-51): [{ kind: 'turn' | 'run', project: { id, name }, conversation }].
+    async working() {
+      const turns = this.answering().map(turn => ({ kind: 'turn', ...turn }))
+      const runs = await Promise.all((await projects()).map(async project => {
+        const found = await runsOf(project).catch(() => [])
+        return found.map(conversation => ({ kind: 'run', project: { id: project.id, name: project.name }, conversation }))
+      }))
+      return [...turns, ...runs.flat()]
     },
     // What a hand-over asks first (HYPER-2): the conversation used last, and whether it would take a request now.
     // `opened`: the room had none, so this one was made for the hand-over.
@@ -1216,6 +1235,11 @@ export function create(context) {
       }
       // Not in the step above: the removal of a project waits for that one, and a slow read must not hold it.
       if (!begun && await restsHeld(room, talk, frame)) return view(room, talk)
+      // A command into a turn that works waits in its engine.
+      if (!(works && busy(talk)) && waitsForTools(context.services.owner, frame)) {
+        forTools.push({ id, body: { ...frame, conversation: talk.id }, options: { external }, conversation: talk.id })
+        return view(room, talk)
+      }
       if (keep(room, talk, frame)) return view(room, talk)
       const ready = async () => {
         if (begins(talk)) return arrive(room, talk)
@@ -1369,6 +1393,7 @@ export function create(context) {
     async deliverKept() {
       if (disposed) return
       delivering = true
+      await deliverForTools((...args) => this.receive(...args))
       // What an engine got while no turn could start.
       for (const room of rooms.values()) for (const talk of room.talks.values()) {
         const { session } = talk

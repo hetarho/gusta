@@ -483,3 +483,21 @@ test('a rejected sign-in of such a tool is recorded with the side that reported 
     { tool: 'claude', account: 'default', startedAt: 7 },
   ])
 })
+
+test('a sign-in asked for during an update of the agent tools starts after it, and one that runs is told as work', posix, async t => {
+  const { context, service, children, call } = await composed(t)
+  let held = true, release
+  const free = new Promise(resolve => { release = resolve })
+  context.services.owner = { holding: name => held && name === 'tools', released: () => free }
+  assert.deepEqual(service.working(), [])
+  const asked = call('signIn', { params: { tool: 'claude', label: 'default' } })
+  await settle()
+  assert.deepEqual([children.length, service.working()], [0, []])
+  held = false
+  release()
+  const { id } = await asked
+  assert.deepEqual([children.length, service.working()], [1, [{ tool: 'claude', account: 'default', side: 'lobby' }]])
+  children[0].emit('close')
+  await settle()
+  assert.deepEqual([(await call('signInState', { params: { id } })).state, service.working()], ['signed-in', []])
+})

@@ -2344,3 +2344,43 @@ test('a workspace that does not fit takes GUSTA after it did not move, and a ref
   answer = { commit: 'c' }
   assert.equal((await say()).state, 'working')
 })
+
+test('the rooms tell each turn and each stored run of every project, also of a room that is not open, and nothing when none works', async t => {
+  const { engine } = keepingEngine()
+  const { id, context, rooms, restart, last } = setup(t, { engine })
+  const project = { id, name: 'app' }
+  assert.deepEqual(await rooms.working(), [])
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const a = last()
+  assert.deepEqual(await rooms.working(), [{ kind: 'turn', project, conversation: a }])
+  await rooms.receive(id, { type: 'interrupt' })
+  for (let n = 0; (await rooms.working()).length; n++) { assert.ok(n < 100); await settled() }
+  context.deps.openConversation = async () => ({ runs: async conversation => conversation === a ? { tag: 'x', works: [] } : null })
+  assert.deepEqual(await rooms.working(), [{ kind: 'run', project, conversation: a }])
+  await rooms.dispose()
+  assert.deepEqual(await (await restart()).working(), [{ kind: 'run', project, conversation: a }])
+})
+
+test('during an update of the agent tools a room keeps a message, an approval and a command, and each goes on by itself after it', async t => {
+  const { turns, engine: keeping } = keepingEngine(), got = []
+  const engine = async options => {
+    const made = await keeping(options)
+    return { ...made, receive: frame => { got.push(frame.type); return made.receive(frame) } }
+  }
+  const { id, context, rooms, frames, last } = setup(t, { engine })
+  let held = false
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  await rooms.receive(id, { type: 'interrupt' })
+  const a = last(), { id: b } = await startOver(context, rooms, id)
+  held = true
+  await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
+  await rooms.receive(id, { type: 'send', text: '/yammy go', conversation: b })
+  await rooms.receive(id, { type: 'send', text: 'a message', conversation: a })
+  assert.deepEqual([turns.length, got.includes('decision'), waits(frames(a)).length, await rooms.working()], [1, false, 1, []])
+  held = false
+  await rooms.deliverKept()
+  for (let n = 0; turns.length < 3; n++) { assert.ok(n < 100, JSON.stringify(frames())); await settled() }
+  assert.equal(got.filter(type => type === 'decision').length, 1)
+  assert.deepEqual(turns.slice(1).map(({ conversation, texts }) => [conversation, texts]).sort(([, [one]], [, [two]]) => one.localeCompare(two)), [[b, ['/yammy go']], [a, ['a message']]])
+})

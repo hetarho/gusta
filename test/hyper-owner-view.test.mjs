@@ -128,3 +128,66 @@ test('a running server serves a changed reference after the local route says so'
   assert.equal(await sheet.text(), ':root {\n  --color-canvas: #123;\n}\n')
   assert.deepEqual(await (await call(CONTRACT.routes.additions.path, { headers })).json(), { additions: [] })
 })
+
+test('the hold of the agent tools and the hold of a move are released apart, and what waited goes on after the last one', async t => {
+  const made = await folder(t), delivered = []
+  const { transactionFile } = await import('../src/hyper-promote.mjs')
+  await mkdir(path.dirname(transactionFile(made.env)), { recursive: true })
+  await writeFile(transactionFile(made.env), '{}')
+  const services = { lobby: { answering: () => [], deliverKept: async () => delivered.push('lobby') }, rooms: { answering: () => [], deliverKept: async () => delivered.push('rooms') } }
+  const journal = createJournal({ dir: path.join(hyperStateDir(made.env), 'events-prod') })
+  const service = await view.create({ env: made.env, instance: 'prod', journal, services, deps: { sleep: async () => {} } })
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  // The start check of a move still runs.
+  assert.deepEqual([service.paused(), service.holding('tools')], [true, false])
+  const first = service.hold('tools')
+  assert.deepEqual([service.paused(), service.holding('tools')], [true, true])
+  first()
+  await service.released('tools')
+  await tick()
+  assert.deepEqual([service.paused(), service.holding('tools'), delivered], [true, false, []], 'the move still holds')
+  // The move is over while the tools are held.
+  const second = service.hold('tools')
+  await rm(transactionFile(made.env))
+  await service.moveOver()
+  assert.deepEqual([service.paused(), delivered], [true, []], 'the tools still hold')
+  // A go for a move that ends without a restart delivers nothing under the other hold either.
+  assert.deepEqual(await service.answering({ from: '1.0.0', to: '2.0.0' }), { answering: false, rooms: true })
+  for (let n = 0; service.move().state !== 'idle'; n++) { assert.ok(n < 100); await tick() }
+  assert.deepEqual([service.paused(), delivered], [true, []])
+  let waited = false
+  service.released('tools').then(() => { waited = true })
+  // Set again, the earlier release ends nothing.
+  const third = service.hold('tools')
+  second()
+  await tick()
+  assert.deepEqual([service.paused(), waited], [true, false])
+  third()
+  third()
+  await tick()
+  assert.deepEqual([service.paused(), waited, delivered.sort()], [false, true, ['lobby', 'rooms']])
+  assert.equal(await Promise.race([service.pausing().then(() => 'held'), tick().then(() => 'free')]), 'free')
+})
+
+test('one question names every turn, stored run and sign-in that works on the server, and nothing when none does', async t => {
+  const made = await folder(t)
+  const work = { lobby: [], rooms: [], accounts: [] }
+  const services = {
+    lobby: { answering: () => work.lobby }, rooms: { answering: () => [], working: async () => work.rooms }, accounts: { working: () => work.accounts },
+    conversations: { list: async place => ({ conversations: place === 'lobby' ? [{ id: 'l1', title: 'Server' }] : [{ id: 'r1', title: 'Plan' }, { id: 'r2', title: '' }] }) },
+  }
+  const journal = createJournal({ dir: path.join(hyperStateDir(made.env), 'events-prod') })
+  const service = await view.create({ env: made.env, instance: 'prod', journal, services })
+  assert.deepEqual(await service.working(), [])
+  const project = { id: 'p1', name: 'Shop' }
+  work.lobby = ['l1']
+  work.rooms = [{ kind: 'turn', project, conversation: 'r1' }, { kind: 'run', project, conversation: 'r2' }]
+  work.accounts = [{ tool: 'claude', account: 'default', side: 'lobby' }, { tool: 'codex', account: 'work', side: 'rooms' }]
+  assert.deepEqual(await service.working(), [
+    { kind: 'turn', project: null, conversation: 'l1', name: 'Lobby: a turn of Server' },
+    { kind: 'turn', project, conversation: 'r1', name: 'Shop: a turn of Plan' },
+    { kind: 'run', project, conversation: 'r2', name: 'Shop: the run of a conversation' },
+    { kind: 'sign-in', project: null, conversation: null, tool: 'claude', account: 'default', side: 'lobby', name: 'Sign-in to claude, account default' },
+    { kind: 'sign-in', project: null, conversation: null, tool: 'codex', account: 'work', side: 'rooms', name: 'Sign-in to codex, account work, for the rooms' },
+  ])
+})
