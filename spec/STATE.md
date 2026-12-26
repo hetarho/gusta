@@ -47,7 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T524 | The setting hyper-tools-update turns the server's agent tool update on or off | HYPER | - | todo |
 | T525 | The server tells what works and holds new starts during a tool update | HYPER | - | todo |
 | T526 | Agent tool versions are read, and a tool that stayed behind is updated the vendor's way | HYPER ARCH | - | todo |
 | T527 | The server checks its agent tools each hour and updates on the owner's command | HYPER | T524 T525 T526 | todo |
@@ -70,6 +69,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T525 T526
 - gusta-implement-task T535 T536
 - gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
