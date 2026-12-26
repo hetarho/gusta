@@ -222,6 +222,26 @@ async function lockAt(git, commit) {
   } finally { await rm(scratch, { recursive: true, force: true }).catch(() => {}) }
 }
 
+// The trailer that marks a commit of takeFiles. It names the commit of the land branch that the files came from.
+const TAKEN_FROM = 'GUSTA-Land'
+
+// The paths that the takes on this branch wrote, each with what the newest one took there. A commit with the same content
+// but without the mark is the workspace's own. So is a path of a marked commit that reads otherwise than the land branch
+// had it: the commit was amended. A take from before the last merge of the land branch (`base`) counts no more.
+async function takenSince(git, base, land) {
+  const marked = await git(['log', '--date-order', '--no-merges', `--format=%H %(trailers:key=${TAKEN_FROM},valueonly,separator=%x20)`, `${base}..HEAD`])
+  const takes = marked.split('\n').map(line => line.split(' ')).filter(([, from]) => from), took = new Map()
+  if (!takes.length) return took
+  const landed = new Set((await git(['rev-list', `${base}..${land}`])).split('\n'))
+  for (const [commit, from] of takes) {
+    if (!landed.has(from)) continue
+    const source = await entriesOf(git, from)
+    const wrote = await git(['--literal-pathspecs', 'diff-tree', '-r', '-z', '--name-only', '--no-commit-id', '--no-renames', commit, '--', ...OWN_TOPS])
+    for (const name of wrote.split('\0').filter(Boolean)) if (!took.has(name)) took.set(name, idOf(source.get(name)))
+  }
+  return took
+}
+
 // Commits GUSTA's own files as the commit `land` has them on the branch a workspace is on, and nothing else of it
 // (HYPER-46). It answers {commit}, {refused: 'changed', files} for files the workspace changed itself,
 // {refused: 'failed', detail} with the folder as before, or false when there is nothing to take. It never throws.
@@ -237,16 +257,10 @@ export async function takeFiles(folder, land) {
     const touches = name => own.some(file => `${file}/`.startsWith(`${name.replace(/\/$/, '')}/`) || name.startsWith(`${file}/`))
 
     const head = await entriesOf(git, 'HEAD'), base = await git(['merge-base', land, 'HEAD'])
-    // What the land branch held at a path since the two parted. That in the workspace is no change of its own: an
-    // earlier call of this put it there.
-    const log = (await git(['--literal-pathspecs', 'log', '-m', '--raw', '-z', '--no-renames', '--no-abbrev', '--format=', `${base}..${land}`, ...tops])).split('\0')
-    const held = new Set()
-    for (let at = 0; at + 1 < log.length; at += 2) {
-      const [, mode, , oid] = log[at].split(' ')
-      held.add(`${idOf({ mode, oid })}\t${log[at + 1]}`)
-    }
-    const committed = (await git(['--literal-pathspecs', 'diff', '--name-only', '-z', '--no-renames', base, 'HEAD', ...tops]))
-      .split('\0').filter(name => name && !held.has(`${idOf(head.get(name))}\t${name}`))
+    const took = await takenSince(git, base, land)
+    const differing = (await git(['--literal-pathspecs', 'diff', '--name-only', '-z', '--no-renames', base, 'HEAD', ...tops])).split('\0').filter(Boolean)
+    // What a take wrote is no change of the workspace, and undoing it is one.
+    const committed = [...new Set([...differing, ...took.keys()])].filter(name => took.get(name) !== idOf(head.get(name)))
     // Ignored files too: a checkout would write over them. Only where GUSTA's files can be, since the rest of a tool's
     // folder can hold much that is ignored. A top that is no folder stands in the way itself.
     const odd = await Promise.all(OWN_TOPS.map(name => lstat(path.join(folder, name)).then(stats => stats.isDirectory() ? null : name, () => null)))
@@ -263,7 +277,8 @@ export async function takeFiles(folder, land) {
     try {
       if (gone.length) await git(['rm', '--quiet', ...FROM_FILE], pathspecs(gone))
       if (taken.length) await git(['checkout', '--quiet', land, ...FROM_FILE], pathspecs(taken))
-      await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', `Update GUSTA to ${landLock.packageVersion}`, ...FROM_FILE], pathspecs(rows))
+      await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', `Update GUSTA to ${landLock.packageVersion}`,
+        '-m', `${TAKEN_FROM}: ${land}`, ...FROM_FILE], pathspecs(rows))
     } catch (error) {
       await git(['reset', '--quiet', ...FROM_FILE], pathspecs(rows)).finally(restore)
       throw error

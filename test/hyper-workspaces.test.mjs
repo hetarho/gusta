@@ -527,6 +527,51 @@ test('a workspace that changed one of GUSTA\'s files takes nothing, and the mess
   }
 })
 
+test('a commit of the workspace is its own change, also when the land branch once had the same content', async t => {
+  const room = await behind(t, ownWork), { root, write, folder, conversation } = room
+  const update = async text => {
+    await putKit(write, root, SERVER_VERSION, { [SKILL]: text, [RUN_SKILL]: 'run\n' })
+    await commitAll(root, `update to ${text}`)
+  }
+  const take = () => workspacesModule.takeKit(root, conversation)
+  const refusedAsItIs = async how => {
+    const before = await git(folder, 'rev-parse', 'HEAD')
+    assert.deepEqual(await take(), { refused: 'changed', files: [SKILL] }, how)
+    assert.equal(await git(folder, 'rev-parse', 'HEAD'), before, how)
+  }
+  const start = await git(folder, 'rev-parse', 'HEAD')
+  await write(SKILL, 'new\n', folder)
+  await commitAll(folder, 'own choice')
+  await update('newer\n')
+  await refusedAsItIs('without a take')
+
+  await git(folder, 'reset', '-q', '--hard', start)
+  assert.ok((await take()).commit)
+  const taken = await git(folder, 'rev-parse', 'HEAD')
+  await update('newest\n')
+  for (const text of ['new\n', 'old\n']) {
+    await write(SKILL, text, folder)
+    await commitAll(folder, 'an earlier text')
+    await refusedAsItIs(`after a take, back to ${text}`)
+    await git(folder, 'reset', '-q', '--hard', taken)
+  }
+  await write(SKILL, 'new\n', folder)
+  await git(folder, 'commit', '-qa', '--amend', '--no-edit')
+  await refusedAsItIs('in the amended commit of the take')
+
+  // Undone, the next take goes on. After a merge of the land branch an earlier take says nothing any more.
+  await git(folder, 'reset', '-q', '--hard', taken)
+  await write(SKILL, 'mine\n', folder)
+  await commitAll(folder, 'own')
+  await git(folder, 'revert', '--no-edit', 'HEAD')
+  assert.ok((await take()).commit)
+  await update('merged\n')
+  await git(folder, 'merge', '-q', '--no-edit', '-X', 'theirs', 'main')
+  await update('last\n')
+  assert.ok((await take()).commit)
+  assert.equal(await readFile(path.join(folder, SKILL), 'utf8'), 'last\n')
+})
+
 test('a take that fails leaves the folder as it was and says why', async t => {
   const { root, write, folder, conversation } = await behind(t, ownWork)
   // Another process holds the index.

@@ -46,7 +46,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T469 | The kit card says whether the land branch got the update | HYPER | T467 | todo |
-| T471 | Fix review findings of T468 | ARCH | - | todo |
+| T471 | Fix review findings of T468 | ARCH | - | doing@261226.a9395a2c |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
