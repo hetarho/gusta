@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r42 | Development and verification rules for the GUSTA kit.
+> r44 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -17,6 +17,10 @@ gusta-first: [1, 3, 5]
   - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Its launch of a session as the second user, project folder ownership and sign-in sharing were measured there with stand-in users and no agent tool (systemd 259, 261223). Android and desktop Chrome versions: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
+  - `.gusta-lock.json` holds only what follows from the installed package version and the installed files. It carries no wall-clock time and no value of the machine or the run. ← Git merges the same lock from two branches without a conflict
+    - Two installs of the same package version with the same files write a byte-identical lock.
+    - A lock that still carries an install time loses it at the next install. No migration step runs for it.
+    - A lock that differs for another version or other files has no merge rule of its own. ← the installed files differ then too, and only a new install makes both agree
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
   - `hyper/` is the hyper orchestrator's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
@@ -345,9 +349,29 @@ gusta-first: [1, 3, 5]
   - The coordinator asks for a publishing, with the commands when they are new or changed, and reads the state with `gusta hyper live` over the project's channel. The project is the token's, no step of it returns a value, and no step publishes or changes the kept commands →=HYPER-48.
     - The asking step ends as a rights request's does →~HYPER-18: the session ends its turn, and the end of the publishing is told in its conversation.
   - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
-
+- ARCH-33 [o] What GUSTA creates for a piece of work is removed once that work has landed, and nothing else is.
+  - It covers the worktrees GUSTA made and the branches it made for them: sessions, conversations →=HYPER-41, previews →=HYPER-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote.
+  - Work has landed when the land branch holds every commit of its branch, or holds the same changes after a landing that rewrote them (squash, rebase). A branch that holds nothing beyond the land branch has landed.
+  - An integration candidate has also landed when the integration branch holds its commits →~ARCH-30. ← a failed closing leaves its repairs there, and the candidate adds nothing
+  - Never removed:
+    - a worktree with a changed or untracked file, or one in which a session, a turn or a run works
+    - a branch or a worktree GUSTA did not create ← it can hold someone's work
+    - a candidate or a variant the owner has not decided on →~HYPER-6 ← the owner chooses what is adopted
+    - a remote branch whose tip moved since GUSTA pushed it
+  - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
+  - What was removed is reported in one line: counts by kind and the space freed. What was kept because it holds work not landed is counted in the same line.
+  - SETTINGS `prune-branches: false` keeps every branch and worktree. Removal of run records and temporary folders does not depend on it.
+  - Run records under the project's Git directory (loop folders, check logs, run logs, preview logs) are removed 14 days after their work landed or, without a branch of their own, 14 days after they were written. Records of work not landed stay.
+  - After a removal that freed something, Git's own maintenance runs on the clone: stale worktree entries are pruned and unreachable objects packed. ← nothing ran it before, and one clone held 3,900 loose objects after three days
+- ARCH-34 [o] No process and no temporary folder outlives the work it was started for.
+  - A process GUSTA starts to ask a tool something (version, model list, sign-in state) has a time limit. At the limit it is ended, and killed when it has not ended two seconds later. ← a signal that can be ignored leaves it alive for days
+  - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=HYPER-6.
+  - A temporary folder is removed by what made it, on success and on failure. At its start the hyper server removes GUSTA's temporary folders whose process no longer runs. ← a killed process removes nothing
+  - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
 
 ## chg
+- r44 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
+- r43 261226 ARCH-2✎ The lock recorded when it was installed → nothing but the package version and the files, so the same install writes the same bytes everywhere.
 - r42 261226 ARCH-8✎ ARCH-13✎ Delegated work as one step of the coordinator's plan → reported per task with its phase and count by the command that runs it. A session waiting for background work read as answering → named as waiting. One turn's answers joined → each by itself with its time. Throttled text could stay off the screen → shown within one second.
 - r41 261226 ARCH-16✎ ARCH-18✎ A tool whose sign-in cannot be shared ran in the lobby alone → it keeps a second sign-in of the second user for project sessions, which the owner starts from the accounts view.
 - r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.
