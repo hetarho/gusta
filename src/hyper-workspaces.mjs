@@ -1,6 +1,6 @@
 // The workspace of a further conversation of a room (HYPER-41): a worktree beside the project's folder, on a branch of
 // its own. Git keeps the record: whoever knows the conversation finds its branch and folder again. `sweepWorkspaces`
-// removes the ones whose work has landed (ARCH-33), and nothing else deletes one.
+// removes the ones whose work has landed (ARCH-33). `removeWorkspace` removes the one the owner named. Nothing else deletes one.
 import { execFile } from 'node:child_process'
 import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -128,6 +128,30 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
       commits: state.commits, dirty, why })
   }
   return result
+}
+
+// Removes the workspace of the conversation with whatever it holds, and its branch here and on every remote that has
+// it (HYPER-41): the owner said yes to the loss, so nothing is compared. Answers { removed }: false when it has none.
+// Only the branch `openWorkspace` made goes: one the owner switched the folder to stays. It throws when Git refuses to
+// remove the folder, and with `remote` set when the folder and the branch went but that remote kept its copy.
+// The server calls it as the project user when there is one. `deps.git(cwd, args)` rejects when Git fails.
+export async function removeWorkspace({ root, conversation }, deps = {}) {
+  const run = deps.git ?? git
+  const found = await look(root, conversation)
+  if (!found?.registered) return { removed: false }
+  const short = conversation.slice(0, 8)
+  await run(root, ['worktree', 'remove', '--force', found.place])
+  if (!found.tip) return { removed: true }
+  await run(root, ['branch', '-D', found.branch])
+  const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
+  await run(root, ['config', roundKey(short), String(round + 1)])
+  const remotes = (await run(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).split('\n')
+    .filter(ref => ref.split('/').slice(3).join('/') === found.branch).map(ref => ref.split('/')[2])
+  for (const remote of remotes) {
+    try { await run(root, ['push', '--quiet', remote, `:refs/heads/${found.branch}`]) }
+    catch (error) { throw Object.assign(new Error(`The remote ${remote} kept the branch.`), { code: 'REMOTE_KEPT', remote, cause: error }) }
+  }
+  return { removed: true }
 }
 
 // The workspace of the conversation, made when it is missing: { folder, problem }. `problem`: which of the project's

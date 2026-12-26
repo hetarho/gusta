@@ -249,6 +249,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   function pastOf(stream: string, before?: () => void) {
     return {
       state, stream, load: (more: boolean) => void store.loadPast(stream, more),
+      workspaces: store.workspaceActions,
       show: (id: string) => {
         before?.();
         store.showConversation(stream, id);

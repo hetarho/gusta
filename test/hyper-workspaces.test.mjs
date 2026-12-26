@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { projectId } from '../src/hyper-contract.mjs'
+import { CONTRACT, projectId } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import * as kitModule from '../src/hyper-kit.mjs'
@@ -14,6 +14,7 @@ import * as roomsModule from '../src/hyper-rooms.mjs'
 import * as workspacesModule from '../src/hyper-workspaces.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
+import { setUiLanguage } from '../src/ui-language.mjs'
 import { git as runGit } from '../src/workspace.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
@@ -756,4 +757,65 @@ test('the sweep keeps a workspace that the owner switched to a branch whose name
   assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, ['unknown']])
   assert.deepEqual([await exists(folder), await has(mine), await has(branch), Boolean(await git(remote, 'branch', '--list', mine))], [true, true, true, true])
   assert.equal(await runGit(root, ['config', '--get', `gusta-chat.${branch.slice('gusta-chat-'.length)}.round`], [1]), null)
+})
+
+test('the room lists the workspaces that hold work not landed, and removes one only when asked', async t => {
+  const room = await worked(t, { land: false })
+  const { base, root, id, b, folder, branch, write, has, another, send } = room
+  const remote = path.join(base, 'remote.git')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', branch)
+  // A further conversation whose workspace holds nothing of its own is not listed.
+  const c = await another()
+  await send(c)
+  await write('new.txt', '', folder)
+  const [listed, ...rest] = await room.rooms.workspaces(id)
+  assert.deepEqual(rest, [])
+  assert.deepEqual({ ...listed, bytes: typeof listed.bytes, age: typeof listed.age }, { conversation: b, bytes: 'number', age: 'number', commits: 1, dirty: 1 })
+  assert.deepEqual([await exists(folder), await has(branch)], [true, true], 'listing removes nothing')
+
+  const { roomWorkspaces, removeRoomWorkspace } = CONTRACT.routes
+  const routes = roomsModule.routes(room.context, room.rooms)
+  const route = contract => routes.find(({ method, path: at }) => method === contract.method && at === contract.path)
+  assert.deepEqual((await route(roomWorkspaces).handler({ params: { id } })).map(entry => entry.conversation), [b])
+  await assert.rejects(route(removeRoomWorkspace).handler({ params: { id, conversation: 'none' } }), { statusCode: 404 })
+  const before = await room.conversations.read(`room:${id}`, b)
+  assert.deepEqual(await route(removeRoomWorkspace).handler({ params: { id, conversation: b } }), { removed: true })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch)], [false, false, ''])
+  assert.deepEqual(await room.conversations.read(`room:${id}`, b), before, 'the conversation stays')
+  assert.deepEqual(await room.rooms.workspaces(id), [])
+  await assert.rejects(room.rooms.removeWorkspace(id, b), { statusCode: 404 })
+})
+
+test('the removal is refused in the owner\'s language while a turn works in that workspace', async t => {
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const calls = []
+  const room = await setup(t, { deps: {
+    workspaces: { removeWorkspace: async args => { calls.push(args); return { removed: true } } },
+    editorChat: async options => ({
+      receive: async frame => {
+        if (frame.type !== 'send') return
+        options.emit({ type: 'start', text: frame.text, speaker: 'claude' })
+        if (frame.text === 'long') await held
+        options.emit({ type: 'answer', text: 'done' })
+      },
+      dispose: () => {},
+    }),
+  } })
+  const { id, rooms, another } = room
+  await setUiLanguage('ko')
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const b = await another()
+  await rooms.receive(id, { type: 'send', text: 'hi', conversation: b })
+  const working = rooms.receive(id, { type: 'send', text: 'long', conversation: b })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await assert.rejects(rooms.removeWorkspace(id, b), error => error.statusCode === 409 && /작업 중/.test(error.message))
+  assert.deepEqual(calls, [])
+  release()
+  await working
+  // At rest the injected removal gets the project folder and the conversation, and nothing else.
+  assert.deepEqual(await rooms.removeWorkspace(id, b), { removed: true })
+  assert.deepEqual(calls, [{ root: room.root, conversation: b }])
 })

@@ -26,6 +26,7 @@ import { heldKit, kitPath, readKitChange, type KitChange } from '../api/kit';
 import { applyPreviewChange, mergePreviews, readPreviewChange, readPreviews, type Preview } from '../api/previews';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
+import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
 import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createProgressReads } from '../features/progress/reads';
@@ -3087,6 +3088,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  const workspaceActions: WorkspaceActions = {
+    load: (project) => ask(() => transport.get(workspacesPath(project)), readWorkspaces),
+    remove: (project, conversation) => ask(() => transport.del(workspacePath(project, conversation))),
+  };
+
   const settingActions: SettingActions = {
     load: (project) => ask(() => transport.get(settingsPath(project)), readSettingList),
     save: (project, change) => ask(() => transport.post(saveSettingPath(project), change), readSettingList),
@@ -3352,7 +3358,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openYammy: (view: View) => openYammy(inConversation(view)),
     startYammy: (view: View, choices: YammyChoices) => startYammy(inConversation(view), choices),
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
-    showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, dismissTabError, loadPreviews, loadAccounts, accountActions,
+    showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadPreviews, loadAccounts, accountActions,
     changeKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, moveNow, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
