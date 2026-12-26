@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r52 | One always-on server commands every project and administers itself from the owner's phone.
+> r53 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -318,14 +318,14 @@ gusta-first: [1, 2, 5]
   - A connection that fails says why, as a failed preview domain connection does →=HYPER-6.
   - Disconnecting the external host name ends every external session and closes the external page.
   - Without a connected external host name there is no external page, no external code and no external session.
-- HYPER-31 [o] An external session starts with a one-time external code and a trusted device's approval, and ends by itself.
+- HYPER-31 [o] An external session starts with a trusted device's approval, after a one-time external code or a reconnect request →=HYPER-52, and ends by itself.
   - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the idle time, then issues an external code.
     - Scope: every project, or the projects the owner ticks. Nothing is chosen beforehand.
     - Lobby's conversation: readable or not. Not readable unless the owner chooses it.
     - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours or 8 hours. 30 minutes unless the owner chooses another.
   - An external code is 8 random digits. It works once and expires after 2 minutes. Five wrong entries discard it. The owner can cancel it, and issuing a new one discards the earlier one.
   - Code entries are limited to 10 a minute for the whole server. Past that an entry is refused unchecked. ← a flood of guesses must not reach the code
-  - The external page asks for the code and shows nothing else of the server before a session starts.
+  - The external page asks for the code and shows nothing else of the server before a session starts. A device that may reconnect is also offered Reconnect →=HYPER-52.
   - After a right code the external page and the trusted devices show the same confirmation number, the external device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. A refusal, or no answer within 2 minutes, ends the request. ← a code that someone else entered first shows a number the owner does not see on their own screen
   - Scope, lobby reading and idle time are the ones chosen when the code was issued. Nothing sent from the external page changes them.
   - A session ends at whichever comes first:
@@ -335,11 +335,11 @@ gusta-first: [1, 2, 5]
     - the external host name being disconnected →=HYPER-30
     - a stop or a restart of the server
   - A session in use has no longest duration and no idle limit but the chosen one. ← a session must not end in the middle of the owner's work
-  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back.
+  - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back. A reconnection starts a new session →=HYPER-52.
   - The external page and the external access section say how long after the last use a session ends, never a clock time. ← each use moves the end
   - The external access section lists the active sessions with the device's label, the scope, the start and the idle time. It ends one of them or all.
   - When a session ends its event stream closes at once and its next request is refused. Work it started in a room continues →~HYPER-9.
-  - The external page keeps nothing on the device but the session's cookie →=ARCH-22: no saved draft, no offline copy and no home-screen install.
+  - The external page keeps nothing on the device but the session's cookie and the reconnect mark →=ARCH-22: no saved draft, no offline copy and no home-screen install.
 - HYPER-32 [o] An external session reads the lobby and commands only the rooms in its scope.
   - Lobby: the room list with each room's state and the time of its last chat →=HYPER-10, and the room notices →=HYPER-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
   - A room in scope: its conversations, open and past →=HYPER-39 →=HYPER-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its progress and reports →=HYPER-42 and its previews' addresses.
@@ -353,7 +353,7 @@ gusta-first: [1, 2, 5]
     - tool, model and language settings, the theme →=HYPER-15, and GUSTA settings of a project or of every project →=HYPER-44
     - the inbox →=HYPER-45
     - installing or updating a project's GUSTA →=HYPER-46
-    - pairing, a pairing code, an external code and the list of external sessions
+    - pairing, a pairing code, an external code, the list of external sessions and the list of devices that may reconnect →=HYPER-52
     - opening or closing a preview
     - closing a conversation's tab, and `/clear`
     - answering a rights request or withdrawing an always-allowed kind →=HYPER-33, and any other grant or change of a permission
@@ -379,9 +379,10 @@ gusta-first: [1, 2, 5]
     - a project asks for rights and the request waits →=HYPER-18
     - a run ends
     - a room's turn fails
+    - an external device asks to reconnect and the approval waits →=HYPER-52
   - None is sent for an answer that ends a turn without one of these, a turn the owner stopped, an answer in the lobby, or any other notice →~HYPER-4. ← a notification for every answer would teach the owner to ignore them
   - A question written as plain text without options counts as an ordinary answer.
-  - It shows the project's name and which of these happened, in the language of the client on that device. It never carries the question, the answer, the reason of a request or any other text of the project. ← it can be read on a locked screen
+  - It shows the project's name and which of these happened, in the language of the client on that device. For a reconnect request it shows that an external device asks to reconnect, without a project, and pressing it opens the approval. It never carries the question, the answer, the reason of a request or any other text of the project. ← it can be read on a locked screen
   - A later notification of the same conversation replaces the earlier one on the device. Two conversations of one room show two.
   - Pressing it opens the conversation in the installed client, or brings the open client to it.
   - A device whose client is in the foreground shows none. ← the notice is already on screen
@@ -665,12 +666,29 @@ gusta-first: [1, 2, 5]
   - A GUSTA upgrade →=HYPER-21 changes no agent tool.
   - dev runs no schedule →~HYPER-20. Only a trusted device starts an update or changes the schedule →=HYPER-32.
   - The Git host's client, the private network client and the container runtime are not updated by the command.
+- HYPER-52 [o] A device whose external session ended by its idle time asks for a new session with one press, without an external code.
+  - The external page of such a device shows Reconnect beside the code entry. Pressing it asks the trusted devices for an approval.
+  - The approval is the one of a code →=HYPER-31: the external page and the trusted devices show the same confirmation number, the device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. No answer within 2 minutes ends the request.
+  - A trusted device with notifications on shows a system notification for the waiting approval →=HYPER-34. ← the owner sits at the external device, away from the trusted device's screen
+  - An approved reconnection starts a new session. The ended one stays ended →=HYPER-31. To the owner it looks like a reconnection: the external page opens where a session opens, with no code typed.
+  - The new session has the scope, the lobby reading and the idle time of the ended one. Nothing sent from the external page changes them. Its projects are those of the ended session that are still registered, and a project added since is out of scope →=HYPER-32.
+  - The device may reconnect for 24 hours after its session ended by the idle time. A new session that ends by its idle time starts the 24 hours again.
+  - The device may no longer reconnect, and starts with a code again, after:
+    - log-out on the external page
+    - a trusted device ending the session or removing the device from the list
+    - a refused reconnect request
+    - 3 reconnect requests in a row without an answer ← a device left open somewhere must not keep asking the owner
+    - the external host name being disconnected →=HYPER-30
+    - a stop or a restart of the server
+  - One device has one waiting request at a time. Reconnect requests count against the limit of code entries →=HYPER-31.
+  - A device that may not reconnect sees the code entry alone. The page never says why Reconnect is gone.
+  - The external access section lists the devices that may reconnect with the label, the scope and the time until which they may. It removes one of them or all.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
-- notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) → device(client in the foreground ⇒ none) → owner presses → room
+- notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) | external device(reconnect request) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | report | accounts | preview | close)
 - press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
 - preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | server gone | land branch unopened for 24 hours | owner closes ⇒ closed, worktree removed, room told)
@@ -689,6 +707,7 @@ gusta-first: [1, 2, 5]
 - past conversations: owner(button at the end of the tab line) → sheet(newest first) → conversation(read, no session) → message ⇒ tab, continued from its native session or the saved history
 - external host: owner enters the host name and the DNS token → server(DNS record → certificate → external listener) → external page open under the owner's host name
 - external session: trusted device(scope | lobby's conversation | idle time → code) → external page(code) → both show the confirmation number → trusted device(approve | refuse) → session(reads the lobby | commands rooms in scope) → ends(idle time since the last use | log-out | ended from a trusted device | host name disconnected | restart)
+- external reconnect: session ends by its idle time → external page(Reconnect) → trusted device(notification → confirmation number) → owner(approve ⇒ new session with the same scope | refuse ⇒ code again | no answer ⇒ asks again, 3 in a row ⇒ code again)
 - external rights: external session commands a room ⇒ room marked → project asks → card(always allow not applied) → trusted device answers → trusted device closes the marked conversations and starts a new one ⇒ mark ends
 - orchestrator choice: owner(model control in the input box) → sheet(tool: automatic | one that can run · model: automatic | one of the tool) → kept on the server → next turn(model ⇒ same native session | tool ⇒ new session from the saved history)
 - entering a conversation: owner(opens | reloads) → newest turns(read fails | no answer ⇒ tried again, says it may be behind) → scrolls back ⇒ earlier turns join above
@@ -706,7 +725,8 @@ gusta-first: [1, 2, 5]
 ## constraints
 - The control listener is never reachable through the preview listener, the external listener or a public channel.
 - An external session reaches only what its allow-list names. It never reaches pairing, a device's token or a rights answer.
-- An external code and an external session exist in the server's memory only.
+- An external code, an external session and a device's right to reconnect exist in the server's memory only.
+- No external session starts without the owner's approval on a trusted device.
 - The hyper orchestrator never edits a project and never reads a project's files.
 - A project session, a preview server and a hosted product never hold administrator rights.
 - A saved environment value never leaves the server and is never shown, logged or put in a prompt.
@@ -719,6 +739,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r53 261226 HYPER-31✎ HYPER-32✎ HYPER-34✎ HYPER-52+ A new external session only after a new code → a device whose session ended by its idle time asks with one press for 24 hours, and the owner's approval starts a new session with the same scope. No notification for an external approval → one for a reconnect request.
 - r52 261226 HYPER-4✎ HYPER-17✎ HYPER-51+ No notice about agent tools → one for a failed or returned update. Fixed commands gain the update of the agent tools. The server updates Claude Code and Codex at a time of day the owner sets, off by default.
 - r51 261226 HYPER-2✎ HYPER-6✎ HYPER-21✎ HYPER-41✎ Hand-over to a working conversation not sent → sent to a new conversation. Workspaces kept for good → removed once landed, clean and quiet; the room lists those with work not landed. Land-branch and dead previews stayed open → close. Every version folder kept → the running one and the one before.
 - r50 261226 HYPER-46✎ The update committed on the local land branch whatever the remote one held → it takes the remote land branch first and commits nothing where that already has the same lock and files.
