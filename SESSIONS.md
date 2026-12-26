@@ -517,6 +517,7 @@ gusta-kind: sessions
 - 261226 suggest T454: T454: agents 시트의 난이도 선택은 지금 src/chat-setup.mjs가 지원하지 않는다(readSetup은 difficulty를 null로 주고 saveSetup은 거절) → T454 touches에 src/chat-setup.mjs와 test/chat-setup.test.mjs를 더한다. 이름은 setup의 names·own, 모델 상태의 names·ran을 쓴다
 - 261226 decided HYPER-10 T456: 홈 방 목록의 마지막 채팅 시각 기준? 방의 모든 대화(닫힌 대화 포함) 중 가장 최근 메시지로 정함, 빈 대화를 연 것은 채팅이 아님. 대안: 마지막으로 쓴 대화만, 내 메시지만. 이유: 지난 대화 목록의 시각과 같은 기준이라 두 화면이 어긋나지 않음
 - 261226 decided HYPER-10 T457: 채팅이 없는 방의 위치와 표시, 시각 표기? 자기 묶음의 맨 아래에 두고 아직 대화가 없다고 표시, 시각은 지난 대화 목록과 같은 날짜+시각을 둘째 줄에 두고 좁으면 상태 글을 먼저 줄임. 대안: 묶음 맨 위, 빈칸, 몇 분 전 같은 상대 표기. 이유: 최근에 쓴 방이 먼저 보이고 표기가 한 가지로 유지됨
+- 261226 decided HYPER-32 T456: 외부 세션의 방 목록에도 마지막 채팅 시각을 보일지? 허용된 범위의 방만 보임. 대안: 외부 세션에서는 숨김. 이유: 그 방의 지난 대화와 시각은 HYPER-32에서 이미 읽을 수 있어 새로 드러나는 정보가 없음
 
 ## unlanded
 | id | tag | branch | commit | at |
