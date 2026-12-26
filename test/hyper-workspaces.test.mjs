@@ -648,10 +648,11 @@ async function worked(t, { land = true } = {}) {
   return Object.assign(room, { b, folder, branch, sweep, has, later })
 }
 const exists = folder => realpath(folder).then(() => true, () => false)
-// A push by code of GUSTA: the push, then its record.
-async function gustaPush(cwd, remote, branch) {
-  await git(cwd, 'push', '-q', remote, branch)
-  assert.equal(await workspacesModule.recordPush({ root: cwd, remote, branch, commit: await git(cwd, 'rev-parse', branch) }), true)
+// A push by code of GUSTA: the push by commit as its callers send it, then its record. Answers whether it recorded.
+async function gustaPush(cwd, remote, branch, { expected = true } = {}) {
+  const commit = await git(cwd, 'rev-parse', branch)
+  const report = await runGit(cwd, ['push', workspacesModule.PUSH_REPORT, remote, `${commit}:refs/heads/${branch}`])
+  assert.equal(await workspacesModule.recordPush({ root: cwd, remote, branch, commit, report }), expected)
 }
 // A room whose further conversation has committed work that has not landed, and a bare remote `origin`.
 async function withRemote(t) {
@@ -945,7 +946,32 @@ test('the push of a session\'s work copy records its commit, and the removal the
   assert.equal((await publishSessionBranch(context)).pushed, true)
   assert.deepEqual([await record(), await git(remote, 'rev-parse', branch)], [tip, tip])
   // Only the branch of a conversation is recorded.
-  assert.equal(await workspacesModule.recordPush({ root, remote: 'origin', branch: 'main', commit: tip }), false)
+  assert.equal(await workspacesModule.recordPush({ root, remote: 'origin', branch: 'main', commit: tip, report: ` \t${tip}:refs/heads/main\t[ok]\n` }), false)
   assert.deepEqual(await remove(), { removed: true })
   assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch), await record()], [false, false, '', null])
+})
+
+test('a push by GUSTA that finds the owner\'s commit already on the remote records nothing, and the removal leaves the branch', async t => {
+  const { folder, branch, write, has, remote, remove, record } = await withRemote(t)
+  await gustaPush(folder, 'origin', branch)
+  const first = await record()
+  await write('mine.txt', '', folder)
+  await commitAll(folder, 'typed by the owner')
+  const mine = await git(folder, 'rev-parse', 'HEAD')
+  // The owner pushes the new commit by hand; publishing the same commit then changes nothing on the remote.
+  await git(folder, 'push', '-q', 'origin', branch)
+  await gustaPush(folder, 'origin', branch, { expected: false })
+  assert.equal(await record(), first)
+  await assert.rejects(remove(), { code: 'REMOTE_KEPT', remote: 'origin' })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'rev-parse', branch)], [false, false, mine])
+})
+
+test('a first push by GUSTA of a commit the owner already pushed records nothing', async t => {
+  const { folder, branch, remote, remove, record } = await withRemote(t)
+  const mine = await git(folder, 'rev-parse', 'HEAD')
+  await git(folder, 'push', '-q', 'origin', branch)
+  await gustaPush(folder, 'origin', branch, { expected: false })
+  assert.equal(await record(), null)
+  await assert.rejects(remove(), { code: 'REMOTE_KEPT', remote: 'origin' })
+  assert.equal(await git(remote, 'rev-parse', branch), mine)
 })
