@@ -1155,13 +1155,50 @@
       "branch": "gusta-chat-a3f6757b",
       "head": "e6cb97b8026dece8f8163851baf2c424d9f0e598",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T22:06:35.588Z",
+      "status": "paused",
+      "at": "2026-12-26T22:06:37.253Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "c8623e24-9075-449f-9e33-cdd5156cb230",
+    "owner": "hostprio",
+    "ownerId": "2842594d0633d2b48d7152ec",
+    "via": "merge",
+    "land": "main",
+    "base": "43289291331bf526378d73b53b7ba45bc8266ec8",
+    "closing": {
+      "branch": "main-next",
+      "tip": "e6cb97b8026dece8f8163851baf2c424d9f0e598"
+    },
+    "at": "2026-12-26T22:06:37.253Z",
+    "deadline": "2026-12-26T23:06:30.658Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 151083
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T22:06:37.253Z",
+    "cohort": [
+      {
+        "id": "2842594d0633d2b48d7152ec",
+        "tag": "hostprio",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-a3f6757b",
+        "head": "e6cb97b8026dece8f8163851baf2c424d9f0e598",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "3aee23d8-8b68-4f2f-8e74-5ec2725c0aac",
