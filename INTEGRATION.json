@@ -996,6 +996,22 @@
       "at": "2026-12-26T06:10:37.018Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "04ec9b58c13a7c8173fe859a": {
+      "id": "04ec9b58c13a7c8173fe859a",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "scouteff",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-scouteff-bf581ef0",
+      "head": "da1603a369f3de587d07722993b5cef43aa2951f",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-26T06:10:46.020Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
