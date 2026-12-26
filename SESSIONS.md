@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ce6ad357 | srv2304254 | autopilot | 2026-12-26T06:07Z | 2026-12-26T06:10Z | T464 | gusta-session-start-ce6ad357-88222062 | da1603a369f3 | 8b0f7f86cd92b31a34352f66 |
+| ce6ad357 | srv2304254 | autopilot | 2026-12-26T06:07Z | 2026-12-26T06:11Z | - | gusta-session-start-ce6ad357-88222062 | da1603a369f3 | 8b0f7f86cd92b31a34352f66 |
 | a9395a2c | srv2304254 | autopilot | 2026-12-26T06:11Z | 2026-12-26T06:11Z | T467 | gusta-session-start-a9395a2c-37b62714 | 204c8ec607e1 | b0fabb04763426c9de3fb550 |
 | scouteff | srv2304254 | autopilot | 2026-12-26T06:11Z | 2026-12-26T06:11Z | - | gusta-session-start-scouteff-bf581ef0 | 0880cbb5fd36 | 04ec9b58c13a7c8173fe859a |
 
@@ -542,8 +542,10 @@ gusta-kind: sessions
 | T466 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | fd7e86c28106 | 2026-12-26T05:48Z |
 | T462 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 4980852abc8e | 2026-12-26T05:52Z |
 | T463 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 4f1b90091fc4 | 2026-12-26T06:09Z |
+| T464 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | da1603a369f3 | 2026-12-26T06:11Z |
 
 ## log
+- 261226 T464 done
 - 261226 T463 done
 - 261226 sketch kit-update-reaches-land: HYPER r47 HYPER-46✎ → T467 T468 T469
 - 261226 gusta-create-task HYPER start
@@ -563,4 +565,3 @@ gusta-kind: sessions
 - 261226 gusta-update-ssot HYPER start
 - 261226 sketch lobby-notice-triage start
 - 261226 sketch model-control-at-input start
-- 261226 T458 done
