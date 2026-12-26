@@ -926,6 +926,22 @@
       "at": "2026-12-26T04:25:08.757Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "7ee737e265fc0ecee0a84a33": {
+      "id": "7ee737e265fc0ecee0a84a33",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "lobbysrt",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-lobbysrt-6ce641eb",
+      "head": "c0146162a685770bced3ba79ac84593a5119545a",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-26T04:28:50.585Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
