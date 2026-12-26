@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-extrecon
-> mode:autopilot | host:srv2304254 | from:2026-12-26T22:45:06.600Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T22:45:06.600Z | to:2026-12-26T23:10:13.679Z | push:-
 
 ## done
 - task T534: completed · claude/opus@high → claude[default] (821f18c6f945)
@@ -562,6 +562,10 @@ gusta-kind: report
 - review T536 (unit 4): changes_requested by codex, 2 findings → T540
 - review T540 (unit 5): approved by codex
 - review T537 (unit 6): approved by codex, 1 findings
+- time: 25m — implementation 21m/6 (model 20m, task checks 0m), gate 0m, CI 0m, host 5m; slowest T534 10m; input 6.6M tokens, cache read 94%
+- task checks: 6 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-extrecon-8c120f68 at 4a29caf1d15c18524e700a15cf3bc37dd5e75c8a
