@@ -951,10 +951,14 @@ export async function abResume(options = {}, injected = {}) {
   if (mine && (mine.base !== theirs.record.base || mine.createdAt !== theirs.record.createdAt)) fail(`원격의 비교 ${slug}는 이 기기의 것과 따로 시작한 다른 비교입니다. 한쪽을 stop --remove로 끝내세요.`)
   const record = mine ?? theirs.record
   const plan = [], apart = []
-  // A variant either device closed has no branch to take: this device keeps its own state of it.
+  // A variant either device closed has no branch to take: this device keeps its own state of it. One closed here that
+  // the remote has standing at a commit past that closing (keep or stop --remove on another device left it as someone's
+  // newer work) is opened again at the remote's tip.
+  const reopened = []
   for (const [name, tree] of standing(theirs.record)) {
-    if (mine?.variants[name]?.tip) continue
-    const tip = theirs.tips[tree.branch]
+    const tip = theirs.tips[tree.branch], shut = mine?.variants[name]?.tip
+    if (shut && (!tip || tip === shut || await git(ctx.root, ['merge-base', '--is-ancestor', tip, shut]).then(() => true, () => false))) continue
+    if (shut) reopened.push(name)
     if (!tip) fail(`원격 ${ctx.remote}에 ${tree.branch}가 없습니다. 올린 기기에서 vibe ab publish ${slug}를 다시 실행하세요.`)
     const local = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}^{commit}`], [1]))?.trim() || null
     const within = async (older, newer) => (await git(ctx.root, ['merge-base', '--is-ancestor', older, newer], [1])) !== null
@@ -973,6 +977,7 @@ export async function abResume(options = {}, injected = {}) {
     if (entry.name === BASE || entry.path) continue
     const free = await freePort(record, port)
     Object.assign(record.variants[entry.name], await addTree(ctx, slug, entry.name, null, copies), { port: free, server: null })
+    if (reopened.includes(entry.name)) delete record.variants[entry.name].tip
     resumed.push(entry.name)
   }
   const { closed, local: localWork } = mine ? await takeClosed(ctx, record, theirs.record) : { closed: [], local: [] }

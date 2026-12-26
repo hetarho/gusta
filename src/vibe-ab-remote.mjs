@@ -98,8 +98,9 @@ export async function fetchComparison(context, slug) {
 // last published: the one this device last published or received, for a closed variant the one its closing saw
 // published (closed.tips; without that, it stays). Such a branch is `kept` with the scaffold branch it may stand on,
 // and the record is replaced by one of what is left: the kept variants stand, the others are closed, so another
-// device resumes that work. Each deletion holds only while the remote is at the tip read here. Returns what was
-// removed, or null when this device never published.
+// device resumes that work. Each deletion holds only while the remote is at the tip read here. A record of what is
+// left that holds a secret value is refused as a publish is (secret-leak): the remote stays as it is. Returns what
+// was removed, or null when this device never published.
 export async function dropRemote(context, slug, record, { branches }) {
   const { root, remote } = context
   if (!remote || record.published?.remote !== remote) return null
@@ -113,14 +114,17 @@ export async function dropRemote(context, slug, record, { branches }) {
     const kept = others.filter((branch) => moved.includes(branch) || (moved.length && branch === record.scaffoldTree?.branch))
     const removed = Object.keys(theirs).filter((branch) => branch === name ? !kept.length : branches && !kept.includes(branch))
     const pushes = removed.map((branch) => `:refs/heads/${branch}`)
-    if (kept.length) pushes.push(`${await remainder(root, slug, record, theirs, known, kept)}:refs/heads/${name}`)
+    const left = kept.length ? await remainder(root, slug, record, theirs, known, kept) : null
+    if (kept.length && !left) return { removed: [], reason: 'secret-leak', ref: name }
+    if (left) pushes.push(`${left}:refs/heads/${name}`)
     if (pushes.length) await runRemote(context, ['push', '--quiet', ...[...removed, ...(kept.length ? [name] : [])].map((branch) => `--force-with-lease=refs/heads/${branch}:${theirs[branch] ?? ''}`), remote, ...pushes])
     return { removed, ...(kept.length ? { kept } : {}) }
   } catch (error) { return { removed: [], reason: 'push-failed', error: reason(error) } }
 }
 
 // The record commit of an ended comparison that left branches on the remote: a kept variant stands at the remote's
-// tip, every other one is closed at the tip it was removed at (one without a known tip is left out).
+// tip, every other one is closed at the tip it was removed at (one without a known tip is left out). null when it
+// holds a secret value: it carries runs this device may never have published.
 async function remainder(root, slug, record, theirs, known, kept) {
   const left = portable(record)
   for (const [variant, entry] of Object.entries(left.variants)) {
@@ -129,7 +133,9 @@ async function remainder(root, slug, record, theirs, known, kept) {
     if (!kept.includes(entry.branch) && !entry.tip) delete left.variants[variant]
   }
   const feedback = await git(root, ['show', `${record.published.state}:feedback.json`]).then(JSON.parse).catch(() => ({ notes: {}, chosen: null }))
-  const tree = await recordTree(root, { 'record.json': text(left), 'feedback.json': text(feedback), 'tips.json': text(Object.fromEntries(kept.map((branch) => [branch, theirs[branch]]))) })
+  const files = { 'record.json': text(left), 'feedback.json': text(feedback), 'tips.json': text(Object.fromEntries(kept.map((branch) => [branch, theirs[branch]]))) }
+  if (await refuseSecrets(root, Object.values(files).join('\n'), 'record').then(() => false, () => true)) return null
+  const tree = await recordTree(root, files)
   return (await git(root, ['commit-tree', tree, '-m', `ab ${slug}: comparison record`])).trim()
 }
 

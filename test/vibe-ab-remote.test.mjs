@@ -7,6 +7,8 @@ import { machines, git, signedIn } from './helpers/vibe-fixture.mjs'
 import { abStart, abRun, abExec, abStatus, abPublish, abResume, abKeep, abStop, abClose } from '../src/vibe-ab.mjs'
 import { hubMain } from '../src/vibe-ab-hub.mjs'
 import { choices } from '../src/choices.mjs'
+import { renderIntake } from '../src/toolkit-doc.mjs'
+import { writeKitSecrets } from '../src/toolkit-secrets.mjs'
 
 const exists = (file) => access(file).then(() => true, () => false)
 const providers = async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }] })
@@ -320,4 +322,58 @@ test('resume keeps a closed variant that stands here one commit behind the tip i
   assert.deepEqual([taken.ok, taken.closed, taken.localWork, taken.published.pushed], [true, undefined, ['a'], false], JSON.stringify(taken))
   assert.equal(await git(b, 'rev-parse', 'ab/behind/a'), here)
   assert.ok(await exists(first.variants[0].path))
+})
+
+test('stop --remove does not put a record with a secret value on the remote: the record and the branches stay as they are', async (t) => {
+  const { a, b, remote, temporary } = await devices(t, 'held')
+  const value = 'fixture-secret-0123456789-abcdef'
+  process.env.GUSTA_SECRETS_HOME = path.join(temporary, 'config-home')
+  t.after(() => { delete process.env.GUSTA_SECRETS_HOME })
+  await mkdir(path.join(a, 'spec/kits/sample'), { recursive: true })
+  await writeFile(path.join(a, 'spec/kits/sample/INTAKE.md'), renderIntake({ name: 'sample', version: '1.0.0', answers: [], secrets: [{ id: 'api', env: 'SAMPLE_API_KEY', state: 'provided', spendCap: null }] }))
+  await git(a, 'add', '-A'); await git(a, 'commit', '-q', '-m', 'kit intake')
+  await writeKitSecrets(a, 'sample', { SAMPLE_API_KEY: value })
+  await abStart({ targetRoot: a, slug: 'held', variants: 2, basePort: 4971 })
+  for (const variant of ['a', 'b']) await run(a, 'held', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  // A run whose summary holds the value: the publish is refused, so the remote has the record without it.
+  const leaking = async ({ job }) => ({ ...(await session('a again')({ job })), summary: `called the API with ${value}` })
+  const refused = await run(a, 'held', 'a', { promptFile: await prompt(temporary, 'again.md', 'Again.') }, leaking)
+  assert.deepEqual([refused.published.pushed, refused.published.reason], [false, 'secret-leak'], JSON.stringify(refused.published))
+  // Another device goes on with variant b, so the cleanup would leave it with a record of what is left.
+  await git(b, 'fetch', '-q', 'origin'); await git(b, 'checkout', '-q', '-b', 'ab/held/b', 'origin/ab/held/b')
+  await git(b, 'commit', '-q', '--allow-empty', '-m', 'more'); await git(b, 'push', '-q', 'origin', 'ab/held/b')
+  const before = await git(remote, 'for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads/ab/held/')
+  const stopped = await abStop({ targetRoot: a, slug: 'held', remove: true })
+  assert.deepEqual(stopped.remoteCopy, { removed: [], reason: 'secret-leak', ref: 'ab/held/record' })
+  assert.equal(await git(remote, 'for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads/ab/held/'), before)
+  assert.ok(!(await git(remote, 'show', 'refs/heads/ab/held/record:record.json')).includes(value))
+})
+
+test('a device that took a closing over opens the variant again once keep elsewhere left it standing at a newer commit', async (t) => {
+  const { a, b, remote, temporary } = await devices(t, 'back')
+  await abStart({ targetRoot: a, slug: 'back', variants: 3, basePort: 4981 })
+  for (const variant of ['a', 'b', 'c']) await run(a, 'back', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  assert.deepEqual((await abResume({ targetRoot: b, slug: 'back', basePort: 4991 })).resumed, ['a', 'b', 'c'])
+  // A third device goes on with c: the remote's c moves while both devices still stand at the published tip.
+  const published = await git(b, 'rev-parse', 'ab/back/c')
+  const changed = await git(b, 'commit-tree', `${published}^{tree}`, '-p', published, '-m', 'more')
+  await git(b, 'push', '-q', 'origin', `${changed}:refs/heads/ab/back/c`)
+  await choose(a, 'back', 'b')
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'back', chosen: ['b'] }), ['a', 'c'])
+  // The second device takes the closing over: c is closed here too.
+  const taken = await abResume({ targetRoot: b, slug: 'back' })
+  assert.deepEqual([taken.closed, taken.localWork], [['a', 'c'], undefined], JSON.stringify(taken))
+  assert.deepEqual(await local(b, 'back'), ['ab/back/b'])
+  // The first device keeps b: the changed c stays on the remote, standing in the record left.
+  assert.equal((await abResume({ targetRoot: a, slug: 'back' })).ok, true)
+  assert.deepEqual((await abKeep({ targetRoot: a, slug: 'back', variant: 'b' })).remoteCopy, { removed: ['ab/back/b'], kept: ['ab/back/c'] })
+  const again = await abResume({ targetRoot: b, slug: 'back' })
+  assert.deepEqual([again.ok, again.resumed], [true, ['c']], JSON.stringify(again))
+  const c = again.variants.find((variant) => variant.variant === 'c')
+  assert.equal(await git(c.path, 'rev-parse', 'HEAD'), changed)
+  // Publishing from here leaves c open on the remote at the changed commit.
+  assert.equal((await abPublish({ targetRoot: b, slug: 'back' })).ok, true)
+  assert.equal(JSON.parse(await git(remote, 'show', 'refs/heads/ab/back/record:record.json')).variants.c.tip, undefined)
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/back/c'), changed)
+  assert.equal((await abResume({ targetRoot: b, slug: 'back' })).variants.find((variant) => variant.variant === 'c').path, c.path)
 })
