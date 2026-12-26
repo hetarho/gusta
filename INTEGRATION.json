@@ -1161,8 +1161,8 @@
       "host": "srv2304254",
       "pid": 3366378
     },
-    "phase": "checking",
-    "signal": "2026-12-26T19:45:28.666Z",
+    "phase": "failed",
+    "signal": "2026-12-26T19:51:16.001Z",
     "cohort": [
       {
         "id": "8d61d6cbc407d854826c6dca",
@@ -1177,14 +1177,99 @@
       }
     ],
     "candidate": "f66e69e304da7f57f2d50201ba4035280ac3fdd8",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 344737,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "fab4ba63cffac7560deb05f9327d92be258e61b9",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "f66e69e304da7f57f2d50201ba4035280ac3fdd8",
+        "tree": "9180a8f2f1307faef3876c9896bbc375f7c90380",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-28ccf023-d0b4-461b-b3df-981f0949171a.log",
+        "tail": [
+          "        at Object.post (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-3aee23d8-8b68-4f2f-8e74-5ec2725c0aac/test/hyper-upgrade.test.mjs:545:74)",
+          "        at TestContext.<anonymous> (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-3aee23d8-8b68-4f2f-8e74-5ec2725c0aac/test/hyper-upgrade.test.mjs:578:31)",
+          "        at async Test.run (node:internal/test_runner/test:1439:7)",
+          "        at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7),",
+          "    expected: { statusCode: 409, message: /2\\.0\\.0 waits on dev/ },",
+          "    operator: 'rejects',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "f66e69e304da7f57f2d50201ba4035280ac3fdd8",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 344737,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "fab4ba63cffac7560deb05f9327d92be258e61b9",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "f66e69e304da7f57f2d50201ba4035280ac3fdd8",
+            "tree": "9180a8f2f1307faef3876c9896bbc375f7c90380",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-28ccf023-d0b4-461b-b3df-981f0949171a.log",
+            "tail": [
+              "        at Object.post (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-3aee23d8-8b68-4f2f-8e74-5ec2725c0aac/test/hyper-upgrade.test.mjs:545:74)",
+              "        at TestContext.<anonymous> (file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-3aee23d8-8b68-4f2f-8e74-5ec2725c0aac/test/hyper-upgrade.test.mjs:578:31)",
+              "        at async Test.run (node:internal/test_runner/test:1439:7)",
+              "        at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7),",
+              "    expected: { statusCode: 409, message: /2\\.0\\.0 waits on dev/ },",
+              "    operator: 'rejects',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-26T19:51:16.002Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-3aee23d8-8b68-4f2f-8e74-5ec2725c0aac",
     "branch": "integration/3aee23d8-8b68-4f2f-8e74-5ec2725c0aac",
     "version": {
       "skipped": "off"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
