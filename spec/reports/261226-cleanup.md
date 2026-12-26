@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-cleanup
-> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:2026-12-26T19:27:35.117Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:- | push:-
 
 ## done
 - task T494: completed · claude/sonnet@high → claude[default] (c5a1ac0c5c04)
