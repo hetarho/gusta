@@ -85,7 +85,7 @@ it('lists the addresses, adds a name, keeps a refused one and removes one', asyn
   answers[HOSTS] = hostNames;
   await openSheet('Host names');
   expect(lines().map((row) => row.querySelector('a, strong')!.textContent))
-    .toEqual(['app.example.test', 'other.example.test', 'shop.example.test']);
+    .toEqual(['other.example.test', 'shop.example.test', 'app.example.test']);
   expect(line('other.example.test').textContent).toContain('Connected');
   expect(line('shop.example.test').textContent).toContain('Not connected');
   expect(line('shop.example.test').textContent).toContain('It was not connected yet.');
