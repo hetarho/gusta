@@ -312,6 +312,7 @@ npx @haeram/gusta vibe claim --tag a1b2 --task T001 # 조정 브랜치에서 선
 npx @haeram/gusta vibe inbox add --kind decided --ref T012 --text '<question> → <choice> (alt: <a>)'  # 결정함 한 줄 (날짜는 CLI, 따옴표·|가 섞이면 --file <path>)
 npx @haeram/gusta vibe inbox list --kind parked     # 결정함 보기 (--ref로 좁힘) — 줄마다 id
 npx @haeram/gusta vibe inbox resolve --id <id> --log 'confirmed T012'  # owner가 확인한 줄 삭제 + log 한 줄 (--line·--file도)
+npx @haeram/gusta vibe inbox rewrite --file <path>  # 저장된 줄의 본문만 한 번에 교체: 파일 한 줄에 `<id> <새 본문>` (날짜·kind·refs·until 유지, 결과에 id→newId와 건너뛴 id·이유). inbox 번역 요청은 `/gusta start`가 이 명령 한 번으로 합니다
 npx @haeram/gusta vibe log --text 'fix settings: typo'  # 활동 기록 한 줄 (최신 20줄 유지, 본문 없으면 목록)
 npx @haeram/gusta vibe checkpoint --tag k3f9    # 작업 트리 스냅샷을 wip/k3f9로 (현재 브랜치는 그대로)
 npx @haeram/gusta vibe checkpoint --tag k3f9 --handoff --next 'continue pending verification' --json

@@ -7,7 +7,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { inspectWorkspace } from './workspace.mjs'
 import { sections, tableRows, parseSsot, yymmdd, INBOX_LINE, SESSION_TAG, TASK_ID } from './spec-format.mjs'
-import { readSessions, applyEvent, inboxEntries, lineId } from './coord-doc.mjs'
+import { readSessions, applyEvent, inboxEntries, lineId, rewriteLine } from './coord-doc.mjs'
 import { vibeSession } from './vibe.mjs'
 import { coordWrite, coordView, assertCoordinator, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -17,7 +17,7 @@ import { refuseSecrets } from './secret-guard.mjs'
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
 const STATE = 'spec/STATE.md'
-const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] (--text <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox list [--kind <kind>] [--ref <ref>]'
+const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] (--text <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>]'
 
 async function readOptional(file) {
   try { return await readFile(file, 'utf8') } catch (error) {
@@ -90,9 +90,57 @@ async function backend(options, command, injected) {
     write: (mutate, settings) => coordWrite(context, mutate, { tag: options.tag ?? null, injected, ...settings }) }
 }
 
+// rewrite: the texts of saved lines are replaced (a translation the owner asked for), all in one
+// write. The file holds one entry per line, `<id> <new text>`: the id is the first word and the
+// rest of the line is the text as it stands, so quotes and | need no escaping. Only the text
+// changes; an until clause is the saved one whatever the new text holds, since the loop host runs it.
+const UNTIL_TAIL = / — until@\S+: `.+`$/
+function rewritten(line, text) {
+  const [entry] = inboxEntries([line])
+  const saved = waitOf(entry)
+  const words = text.replace(UNTIL_TAIL, '').trim()
+  const next = rewriteLine(line, `${words}${saved ? entry.text.slice(saved.what.length) : ''}`)
+  // A clause the saved line never had would turn the line into a wait.
+  if (!next || !words || (!saved && waitOf({ text }))) return { reason: 'format' }
+  // The finished line is read the way the loop host reads it: text that holds a clause
+  // before its end would run another command on another host.
+  const wait = waitOf(inboxEntries([next])[0])
+  if (wait?.host !== saved?.host || wait?.command !== saved?.command) return { reason: 'format' }
+  return next === line.trim() ? { reason: 'unchanged' } : { next }
+}
+async function rewrite(options, target) {
+  if (options.file === undefined) fail('바꿀 줄을 --file <path>로 지정하세요: 한 줄에 `<id> <새 본문>`.', [USAGE])
+  const entries = (await body({ file: options.file })).split('\n').filter((line) => line.trim()).map((line) => line.trim().match(/^([0-9a-f]{8})(?:\s+(.*))?$/) ?? fail('rewrite 항목은 `<id> <새 본문>` 한 줄입니다(id는 vibe inbox list의 8자).', [line]))
+    .map(([, id, text = '']) => ({ id, text }))
+  if (!entries.length) fail('--file에 항목이 없습니다: 한 줄에 `<id> <새 본문>`.')
+  const twice = [...new Set(entries.map((entry) => entry.id).filter((id, index, ids) => ids.indexOf(id) !== index))]
+  if (twice.length) fail('같은 id가 두 번 있습니다. 기록하지 않았습니다.', twice)
+  for (const entry of entries) await refuseSecrets(target.root, entry.text, 'inbox 줄')
+  let replaced = []
+  let skipped = []
+  const written = await target.write((current) => {
+    const saved = readSessions(current).inbox
+    const taken = new Set(saved.map((line) => line.trim()))
+    replaced = []
+    skipped = []
+    for (const { id, text } of entries) {
+      const line = saved.find((entry) => lineId(entry) === id)
+      const { next, reason } = line ? rewritten(line, text) : { reason: 'missing' }
+      if (!next || taken.has(next)) { skipped.push({ id, reason: reason ?? 'duplicate' }); continue }
+      taken.add(next)
+      replaced.push({ id, newId: lineId(next), line: next, from: line })
+    }
+    return replaced.length ? applyEvent(current, { type: 'inbox-rewrite', lines: replaced.map(({ from, line }) => ({ line: from, next: line })) }) : { text: current, changed: false }
+  }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox rewrite`, flush: 'unregistered' })
+  // missing: settled or changed since it was read (or still only in STATE's old inbox). format: the
+  // new text makes no inbox line. unchanged: the same text. duplicate: another line already says it.
+  return { schemaVersion: 1, ok: true, replaced: replaced.map(({ from, ...entry }) => entry), skipped, coordination: written.coordination }
+}
+
 export async function vibeInbox(options = {}, injected = {}) {
-  if (!['add', 'resolve', 'list'].includes(options.step)) fail(USAGE)
+  if (!['add', 'resolve', 'rewrite', 'list'].includes(options.step)) fail(USAGE)
   const target = await backend(options, 'inbox', injected)
+  if (options.step === 'rewrite') return rewrite(options, target)
   if (options.step === 'list') {
     if (options.kind !== undefined && !KINDS.includes(options.kind)) fail(`--kind는 ${KINDS.join('|')}입니다.`)
     const { doc, sessions, coordination } = await target.read()

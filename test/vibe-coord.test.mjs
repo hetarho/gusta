@@ -280,6 +280,55 @@ test('vibe inbox add·resolve·list와 vibe log: 쓰는 시점에 형식과 참�
   assert.equal(await git(root, 'status', '--porcelain'), '?? spec/tasks/done/')
 })
 
+test('vibe inbox rewrite: 저장된 줄의 본문만 한 번의 쓰기로 바꾸고 날짜·kind·refs·until 절은 그대로 둔다', async (t) => {
+  const { root, temporary } = await fixture(t)
+  const at = clock(NOW)
+  const add = (extra) => vibeInbox({ targetRoot: root, step: 'add', ...extra }, at)
+  const decided = await add({ kind: 'decided', ref: ['ARCH-1', 'T001'], text: 'runtime → node (alt: deno)' })
+  const parked = await add({ kind: 'parked', ref: ['T002'], text: 'needs the owner: billing change' })
+  const waiting = await add({ kind: 'waiting', ref: ['T003'], text: 'the long run', until: 'test -f done.txt' })
+  const plain = await add({ kind: 'suggest', text: 'tidy the fixtures' })
+  const settled = await add({ kind: 'suggest', text: 'settled meanwhile' })
+  await vibeInbox({ targetRoot: root, step: 'resolve', id: [settled.id] }, at)
+  const clause = waiting.line.slice(waiting.line.indexOf(' — until@'))
+  const file = path.join(temporary, 'rewrite.txt')
+  const rewrite = async (lines) => { await writeFile(file, `${lines.join('\n')}\n`); return vibeInbox({ targetRoot: root, step: 'rewrite', file, tag: 'aaaa' }, at) }
+  const [before, logBefore] = [Number(await commits(root)), (await sessions(root)).log]
+  // 따옴표·|·백틱은 그대로 본문이다. 새 본문이 until 절을 달고 와도 저장된 절이 남는다.
+  const result = await rewrite([
+    `${decided.id} 런타임 → node "LTS" | 대안: \`deno\` (owner's call)`, '',
+    `${waiting.id}   긴 실행 — until@elsewhere: \`true\``,
+    `${settled.id} 이미 해소된 줄`,
+    `${parked.id}`,
+    `${plain.id} tidy the fixtures`])
+  const first = `- 261013 decided ARCH-1 T001: 런타임 → node "LTS" | 대안: \`deno\` (owner's call)`
+  const second = `- 261013 waiting T003: 긴 실행${clause}`
+  assert.deepEqual([result.ok, result.replaced.map((entry) => [entry.id, entry.line])], [true, [[decided.id, first], [waiting.id, second]]])
+  assert.deepEqual(result.replaced.map((entry) => entry.newId), (await vibeInbox({ targetRoot: root, step: 'list' })).inbox.filter((entry) => [first, second].includes(entry.line)).map((entry) => entry.id))
+  assert.deepEqual(result.skipped, [{ id: settled.id, reason: 'missing' }, { id: parked.id, reason: 'format' }, { id: plain.id, reason: 'unchanged' }])
+  // 순서는 그대로, 쓰기는 한 번, log 줄은 없다.
+  assert.deepEqual((await sessions(root)).inbox, [first, parked.line, second, plain.line])
+  assert.deepEqual([Number(await commits(root)) - before, (await sessions(root)).log, result.coordination.changed], [1, logBefore, true])
+  // 바꿀 것이 없으면 쓰지 않는다: 옛 id, until 절이 없던 줄에 붙이는 절, 다른 줄과 같아지는 본문.
+  const other = await add({ kind: 'suggest', text: 'another' })
+  const count = await commits(root)
+  const none = await rewrite([`${decided.id} again`, `${parked.id} wait — until@here: \`true\``, `${other.id} tidy the fixtures`])
+  assert.deepEqual([none.ok, none.replaced, none.skipped.map((entry) => entry.reason), none.coordination.changed], [true, [], ['missing', 'format', 'duplicate'], false])
+  assert.equal(await commits(root), count)
+  // 절 뒤에 설명이 붙은 본문은 완성된 줄의 host·명령을 바꾸므로 그 항목만 건너뛰고, 나머지는 바뀐다.
+  const held = result.replaced[1].newId
+  const mixed = await rewrite([`${held} 설명 — until@other: \`true\` (예시)`, `${other.id} 다른 제안`])
+  assert.deepEqual([mixed.replaced.map((entry) => entry.line), mixed.skipped], [['- 261013 suggest -: 다른 제안'], [{ id: held, reason: 'format' }]])
+  assert.ok((await sessions(root)).inbox.includes(second))
+  // 같은 id 두 번, id 없는 줄, 빈 파일, --file 없음은 호출을 거절하고 아무것도 쓰지 않는다.
+  const after = await commits(root)
+  await assert.rejects(rewrite([`${parked.id} one`, `${parked.id} two`]), (error) => /같은 id가 두 번/.test(error.message) && error.details[0] === parked.id)
+  await assert.rejects(rewrite(['not an id: text']), /<id> <새 본문>/)
+  await assert.rejects(rewrite(['']), /항목이 없습니다/)
+  await assert.rejects(vibeInbox({ targetRoot: root, step: 'rewrite' }, at), /--file <path>/)
+  assert.equal(await commits(root), after)
+})
+
 test('task-done → unlanded → landed: 끝낸 태스크는 land에 들어갈 때까지 다른 세션이 다시 집지 못한다', async (t) => {
   const { a, b } = await machines(t)
   await vibeBeat({ targetRoot: a, tag: 'aaaa', mode: 'autopilot' })

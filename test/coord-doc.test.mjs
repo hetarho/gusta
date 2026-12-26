@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { SESSIONS_FILE, EMPTY_SESSIONS, STALE_MINUTES, REFRESH_MINUTES, ClaimError, readSessions, splitState, mergeSessions, claimTask, applyEvent, sweepStale, refreshDue, isStale, legacySections, mergeLegacy, inboxEntries, lineId } from '../src/coord-doc.mjs'
+import { SESSIONS_FILE, EMPTY_SESSIONS, STALE_MINUTES, REFRESH_MINUTES, ClaimError, readSessions, splitState, mergeSessions, claimTask, applyEvent, sweepStale, refreshDue, isStale, legacySections, mergeLegacy, inboxEntries, lineId, rewriteLine } from '../src/coord-doc.mjs'
 import { ACTIVE_HEADER, SESSION_ACTIVE_HEADER, activeRows, upsertActive, closeTasks, mergeState, taskRow, setTaskSt } from '../src/state-doc.mjs'
 
 const NOW = '2026-10-13T07:44Z'
@@ -197,6 +197,14 @@ test('applyEvent inbox·log·task-done·landed: 섹션 순서는 사건 순서�
   assert.deepEqual(applyEvent(built.text, { type: 'inbox-resolve', line: '- 261013 parked T404: gone' }), { text: built.text, changed: false })
   assert.deepEqual(readSessions(applyEvent(built.text, { type: 'inbox-resolve', line: parked }).text).inbox, ['- 261013 decided ARCH-1 T003: runtime → node (alt: deno)'])
   assert.equal(applyEvent(added.text, { type: 'inbox-resolve', line: parked }).text, EMPTY_SESSIONS)
+  // inbox-rewrite: 본문만 바꾼 줄이 제자리에 선다. 없는 줄은 아무것도 바꾸지 않는다.
+  const moved = rewriteLine(parked, ' 결정이 필요하다: "a" | b ')
+  assert.equal(moved, '- 261013 parked T002: 결정이 필요하다: "a" | b')
+  assert.deepEqual([rewriteLine(parked, '  '), rewriteLine(parked, 'two\nlines'), rewriteLine('no line', 'x')], [null, null, null])
+  const swapped = applyEvent(built.text, { type: 'inbox-rewrite', lines: [{ line: parked, next: moved }, { line: '- 261013 parked T404: gone', next: '- 261013 parked T404: 없음' }] })
+  assert.deepEqual([swapped.changed, readSessions(swapped.text).inbox], [true, [moved, '- 261013 decided ARCH-1 T003: runtime → node (alt: deno)']])
+  assert.deepEqual(applyEvent(built.text, { type: 'inbox-rewrite', lines: [{ line: '- 261013 parked T404: gone', next: '- 261013 parked T404: 없음' }] }), { text: built.text, changed: false })
+  assert.throws(() => applyEvent(built.text, { type: 'inbox-rewrite', lines: [{ line: parked, next: 'no line' }] }), /inbox 줄 형식/)
   // log: 최신이 위, STATE와 같은 20줄 한도.
   let logged = EMPTY_SESSIONS
   for (let index = 1; index <= 22; index += 1) logged = applyEvent(logged, { type: 'log', text: `event ${index}`, now: NOW }).text

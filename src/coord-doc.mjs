@@ -83,6 +83,14 @@ export const lineId = (line) => createHash('sha1').update(line.trim()).digest('h
 export const inboxEntries = (lines) => lines.map((line) => line.trim().match(INBOX_LINE)).filter(Boolean)
   .map(([line, date, kind, refs, text]) => ({ id: lineId(line), line, date, kind, refs: refs.split(/\s+/), text }))
 
+// A saved inbox line with another text: the date, the kind and the refs stay as written. null
+// when the result is not an inbox line (an empty text, a line break).
+export function rewriteLine(line, text) {
+  const saved = `${line ?? ''}`.trim().match(INBOX_LINE)
+  const next = saved ? `- ${saved[1]} ${saved[2]} ${saved[3]}: ${`${text ?? ''}`.trim()}` : ''
+  return INBOX_LINE.test(next) && !/[\r\n]/.test(next) ? next : null
+}
+
 // Take active, inbox and log out of a STATE text. `state` keeps every other byte (a section cut
 // from the end takes the blank line before it along); `sessions` is the SESSIONS.md they make,
 // active widened to eight cells; `moved` names the sections found. rows: false and line(text) →
@@ -240,6 +248,18 @@ const EVENTS = {
     if (!block || kept.length === block.body.length) return { text, changed: false }
     if (kept.some((entry) => entry.trim() !== '')) block.body = kept
     else blocks.splice(blocks.indexOf(block), 1)
+    return { text: renderState(blocks), changed: true }
+  },
+  // Saved lines get a new text where they stand: `lines` pairs each saved line with its
+  // replacement (rewriteLine). A pair whose line is not there changes nothing.
+  'inbox-rewrite'(text, { lines = [] }) {
+    const blocks = parseState(text)
+    const block = blocks.find((entry) => entry.name === 'inbox')
+    const next = new Map(lines.map(({ line, next: entry }) => [line.trim(), entry]))
+    for (const entry of next.values()) need(INBOX_LINE.test(entry) && !/[\r\n]/.test(entry), 'inbox 줄 형식 오류 (- YYMMDD decided|parked|suggest|waiting <refs>: <text>)', [entry])
+    const body = block?.body.map((entry) => next.get(entry.trim()) ?? entry) ?? []
+    if (!block || body.every((entry, index) => entry === block.body[index])) return { text, changed: false }
+    block.body = body
     return { text: renderState(blocks), changed: true }
   },
   // `line`, or text·now to build it. Newest on top, the STATE log limit kept.
