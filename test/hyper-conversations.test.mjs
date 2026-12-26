@@ -481,7 +481,10 @@ test('the last result of a place is its newest ended turn or run, of closed conv
   assert.equal(service.lastResult('lobby'), second, 'a closed one')
   const ended = frame('lobby', { type: 'run', state: 'ended' }, open)
   assert.deepEqual([service.lastResult('lobby'), service.lastResult(ROOM)], [ended, null])
-  assert.equal(serve().service.lastResult('lobby'), ended)
+  const restarted = serve().service
+  assert.equal(restarted.lastResult('lobby'), ended)
+  // Both write what they announce, so they end before the folder is removed.
+  await Promise.all([service.dispose(), restarted.dispose()])
 })
 
 test('the last chat is there after a restart from the saved conversations alone', async t => {

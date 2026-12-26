@@ -187,7 +187,9 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   // The run is shown, and its end is noticed, although nobody has opened the room.
   await resumed.until(frame(stream, 'run'))
   assert.equal(resumed.seen[0].id, last + 1)
-  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat: null, result: null }])
+  // The turn that ended before the restart is still the room's last result.
+  const ended = second.server.context.journal.since(0).filter(frame(stream, 'answer')).at(-1).id
+  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', lastChat: null, result: ended }])
   assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
