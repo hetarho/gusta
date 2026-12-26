@@ -76,6 +76,8 @@ it('has a name and a line in both languages for every key of the registry', () =
   for (const key of Object.keys(SETTINGS)) {
     for (const lang of ['en', 'ko'] as const) expect(settingText(lang, key)?.every(Boolean), `${lang} ${key}`).toBe(true);
   }
+  expect(settingText('en', 'hyper-tools-update')?.[1]).toContain('own automatic update is not affected');
+  expect(settingText('ko', 'hyper-tools-update')?.[1]).toContain('자동 업데이트에는 영향 없음');
 });
 
 it('lists the keys by purpose over the room, each with its name, line, key and control', async () => {

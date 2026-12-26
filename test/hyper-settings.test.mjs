@@ -171,3 +171,17 @@ test('saves that arrive together are all kept', async t => {
   const list = await room()
   for (const [key, value] of Object.entries(wanted)) assert.equal(rowOf(list, key).value, value, key)
 })
+
+test('the agent tool update is a switch of the lobby, saved as on or off for every project only', async t => {
+  const { room, saveRoom, saveEvery, every, global } = await setup(t, { users: true })
+  const row = async list => { const { kind, values, value, inherited, lobbyOnly } = rowOf(await list, 'hyper-tools-update'); return [kind, values, value, inherited, lobbyOnly] }
+  assert.deepEqual(await row(every()), ['switch', null, true, true, false])
+  assert.deepEqual(await row(saveEvery({ key: 'hyper-tools-update', value: false })), ['switch', null, false, true, false])
+  assert.match(await global('server'), /- hyper-tools-update: off/)
+  assert.equal(await global('project'), null)
+  assert.deepEqual(await row(room()), ['switch', null, false, false, true])
+  await assert.rejects(saveRoom({ key: 'hyper-tools-update', value: true }), refused(409, 'lobby-only'))
+  await assert.rejects(saveEvery({ key: 'hyper-tools-update', value: 'sometimes' }), refused(400, 'value'))
+  assert.deepEqual(await row(saveEvery({ key: 'hyper-tools-update', value: true })), ['switch', null, true, true, false])
+  assert.match(await global('server'), /- hyper-tools-update: on/)
+})
