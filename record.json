@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "tag": "lobbysrt",
+  "branch": "gusta-session-start-lobbysrt-6ce641eb",
+  "host": "srv2304254",
+  "report": "spec/reports/261226-lobbysrt.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T456",
+    "T457"
+  ],
+  "request": {
+    "digest": "b5e08f771e2d74dc",
+    "planned": true
+  },
+  "requiredVerificationTiers": true
+}
