@@ -733,3 +733,27 @@ test('the room\'s sweep keeps the workspace of a conversation that had a message
   const result = await room.rooms.sweepWorkspaces(room.id, { sizes: false })
   assert.deepEqual([result.removed, result.kept.map(entry => entry.why), await exists(room.folder)], [0, ['recent'], true])
 })
+
+test('the sweep keeps a workspace when no land branch is known and the project folder is on no branch', async t => {
+  const { root, write, folder, branch, sweep, has } = await worked(t, { land: false })
+  // No land setting, no remote, and the only branches checked out are the ones made for conversations.
+  await write('spec/SETTINGS.md', '# SETTINGS\n\n- orchestrator: claude\n')
+  await git(root, 'checkout', '-q', '--detach')
+  const tip = await git(root, 'rev-parse', branch)
+  const result = await sweep()
+  assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, ['unknown']])
+  assert.deepEqual([await exists(folder), await has(branch), await git(root, 'rev-parse', branch)], [true, true, tip])
+})
+
+test('the sweep keeps a workspace that the owner switched to a branch whose name only starts like its own', async t => {
+  const { base, root, folder, branch, sweep, has } = await worked(t)
+  const remote = path.join(base, 'remote.git'), mine = `${branch}-backup`
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(folder, 'checkout', '-q', '-b', mine)
+  await git(root, 'push', '-q', 'origin', mine)
+  const result = await sweep()
+  assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, ['unknown']])
+  assert.deepEqual([await exists(folder), await has(mine), await has(branch), Boolean(await git(remote, 'branch', '--list', mine))], [true, true, true, true])
+  assert.equal(await runGit(root, ['config', '--get', `gusta-chat.${branch.slice('gusta-chat-'.length)}.round`], [1]), null)
+})

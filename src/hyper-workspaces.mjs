@@ -55,12 +55,15 @@ async function landCommit(root, worktrees) {
   return commitOf(root, 'HEAD')
 }
 
-// The commits where the project's work lands: the land branch here and on the remote. Work that either holds has landed.
-async function landCommits(root, worktrees) {
+// Where the project's work lands: the land `branch` and its `commits` here and on the remote. Work that either holds has
+// landed. Without a land setting and a remote default, only a branch checked out outside `home` counts: a branch GUSTA
+// made for a piece of work is no proof that work has landed (ARCH-33). No branch: nothing can be said to have landed.
+async function landCommits(root, worktrees, home) {
   const { land } = branchPlan((await readSettings({ root })).values)
-  const branch = land ?? await defaultBranch(root, worktrees)
-  if (!branch) return []
-  return [...new Set((await Promise.all([`refs/heads/${branch}`, `refs/remotes/origin/${branch}`].map(ref => commitOf(root, ref)))).filter(Boolean))]
+  const branch = land ?? await defaultBranch(root, worktrees.filter(tree => path.dirname(tree.path) !== home))
+  if (!branch) return { branch: null, commits: [] }
+  const commits = await Promise.all([`refs/heads/${branch}`, `refs/remotes/origin/${branch}`].map(ref => commitOf(root, ref)))
+  return { branch, commits: [...new Set(commits.filter(Boolean))] }
 }
 
 const run = promisify(execFile)
@@ -73,7 +76,8 @@ const folderBytes = async folder => Number((await run('du', ['-sk', folder])).st
 // Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, why }] }. `freed`: the bytes of the
 // removed ones. `age`: milliseconds since the workspace was made. `dirty`: its changed and untracked files.
 // `why` it stays: off (SETTINGS prune-branches), unknown (no conversation is known, or Git cannot say), busy, recent,
-// ahead (commits not landed), dirty, failed (Git refused the removal).
+// ahead (commits not landed), dirty, failed (Git refused the removal). A folder that is not on the conversation's own
+// branch, or whose branch is where work lands, is unknown: only the branch GUSTA made goes, and never as its own proof.
 // `deps.git(cwd, args)` rejects when Git fails. `deps.now` and `deps.size(folder)` replace the clock and the measuring.
 export async function sweepWorkspaces({ root, conversations = [], remove = true, sizes = true }, deps = {}) {
   const run = deps.git ?? git, now = deps.now ?? Date.now, size = deps.size ?? folderBytes
@@ -81,7 +85,7 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
   const result = { removed: 0, freed: 0, kept: [] }
   if (!workspace.git) return result
   const home = worktreeHome(workspace), prune = Boolean(await readSetting({ root }, 'prune-branches'))
-  const lands = await landCommits(root, workspace.git.worktrees)
+  const lands = await landCommits(root, workspace.git.worktrees, home)
   const measure = folder => sizes ? size(folder).catch(() => null) : null
   // A turn can work in the folder: reading its state must not hold the lock of its index.
   const status = (cwd, args) => run(cwd, ['--no-optional-locks', ...args])
@@ -90,8 +94,10 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
     // Only what `openWorkspace` made: under the home of GUSTA's worktrees, under its name and on its branch.
     if (path.dirname(tree.path) !== home || !path.basename(tree.path).startsWith(PLACE) || tree.prunable) continue
     const talks = conversations.filter(({ id }) => id.slice(0, 8) === short)
-    const own = tree.branch?.startsWith(`${BRANCH}${short}`) ? tree.branch : null
-    const states = own ? await Promise.all(lands.map(land => landedState({ cwd: root, branch: `refs/heads/${own}`, land, git: run }))) : []
+    // The branch `openWorkspace` made last for the conversation, by name: another one there is the owner's.
+    const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
+    const own = tree.branch === branchOf(short, round) && tree.branch !== lands.branch ? tree.branch : null
+    const states = own ? await Promise.all(lands.commits.map(land => landedState({ cwd: root, branch: `refs/heads/${own}`, land, git: run }))) : []
     const state = states.find(({ state }) => state === 'landed') ?? states.find(({ state }) => state === 'ahead') ?? { state: 'unknown', commits: 0 }
     const clean = await worktreeClean({ cwd: tree.path, git: status })
     let why = !prune ? 'off' : !talks.length ? 'unknown' : talks.some(({ busy }) => busy) ? 'busy'
@@ -105,7 +111,7 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
         result.removed += 1
         result.freed += bytes ?? 0
         await run(root, ['branch', '-D', own])
-        await run(root, ['config', roundKey(short), String(Number(own.slice(`${BRANCH}${short}-`.length) || 1))])
+        await run(root, ['config', roundKey(short), String(round + 1)])
         // Git deletes the remote's copy only while it is at the commit removed here.
         const remotes = (await run(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).split('\n')
           .filter(ref => ref.split('/').slice(3).join('/') === own).map(ref => ref.split('/')[2])
