@@ -388,6 +388,8 @@ gusta-kind: report
 - 261226 decided ARCH-13: T483 touches에 src/conversations.mjs, src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 저장소 검증(conversations)이 메시지 없는 파트를 거절해 턴의 파트 전체가 저장되지 않고, 서버 재시작으로 끊긴 턴과 외부 세션이 새 answered 프레임을 모르면 앞선 답을 잃는다(T383과 같은 이유).
 - 261226 decided ARCH-13: T483 답마다의 시각을 어느 턴에 저장하나 → 선택: 백그라운드 작업을 기다리며 열려 있던 턴(result가 새 답을 시작한 턴)의 모든 답에만 at을 저장하고 보인다. 전달한 메시지만으로 나뉜 턴과 답이 하나인 턴은 지금처럼 시각 없이 저장한다. 대안: 파트가 있는 모든 턴에 시각 저장. 이유: 완료기준이 메시지 턴은 지금처럼 저장하고 기존 파트 테스트를 그대로 통과시키라고 했다.
 - 261226 decided T488: T488 P2: 답변이 둘 이상인 턴은 메시지가 불렀든 백그라운드 작업이 불렀든 각 답변의 시각을 저장한다(ARCH-13). 답변 하나인 턴과 이전 기록은 그대로. 대안: 백그라운드 대기 턴만 저장(T483) - ARCH-13과 달라 버림
+- 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
+- 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -443,10 +445,15 @@ gusta-kind: report
 - review T482 (unit 6): approved by codex
 - review T483 (unit 7): changes_requested by codex, 3 findings → T488
 - review T488 (unit 8): approved by codex
-- time: 1h02m — implementation 56m/8 (model 43m, task checks 13m), gate 0m, CI 0m, host 6m; slowest T483 17m; input 18.0M tokens, cache read 96%
+- shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log)
+- shared integration: integration-failed (3e180d0eb7f1aa66954cb42471e4600c8a8763f6); full verification is not repeated automatically.
+- time: 1h14m — implementation 56m/8 (model 43m, task checks 13m), gate 0m, CI 0m, host 18m; slowest T483 17m; input 18.0M tokens, cache read 96%
 - task checks: 25 runs, 13m
 
 ## next
-- loop stopped: scope-done
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-waitview-e9798664 at bf27f840dff0a2ba9a6ebbbea08d2b2cb9102e20
+- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
+- verification: 1 rounds, 1 failed; pending repair: T490; code pushed: false
+- priority task: T490
+- landing waits: integration-failed (gate ceff61a2-aa90-406e-8f9d-3709c6b75597) — The host queued T490 for a fresh unit. Follow continuation to resume within the original deadline.
+  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log)
+- session branch on origin: gusta-session-start-waitview-e9798664 at 2ef1fd38be98b3e9b32e08c4da545f9c69d21daf
