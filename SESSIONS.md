@@ -545,6 +545,7 @@ gusta-kind: sessions
 - 261226 decided T474: T474 방용 로그인 구현 판단: (1) 프로젝트 사용자 폴더 삭제가 실패하면 계정은 이미 등록에서 빠진 채 500과 안내문으로 답한다 (alt: 폴더를 먼저 지우고 실패하면 계정을 남긴다 - 기본 계정·미등록 검증 전에 지우게 됨). (2) 방 쪽 식별자는 launcher.status의 출력을 accountIdentity의 기존 판독기에 넘겨 읽는다 (alt: 판독 정규식을 뷰에 복제). (3) 알림(hyper-notices)은 touches 밖이라 side별로 나누지 않았다: 한쪽 로그인이 다른 쪽 알림도 지운다 - 후속 태스크 후보
 - 261226 decided T478: T478: 마감 단계(integration·verification)에는 실행 중 태스크가 없어 마지막으로 끝난 태스크 이름으로 쓴다(대안: 태스크 없는 항목 허용 — 완료기준이 태스크 ID를 요구해 택하지 않음). 스냅샷은 항상 delegated 배열을 싣고, 세션의 태스크는 GUSTA_CHAT_TASK 환경변수로 넘긴다.
 - 261226 parked T474: T474: review findings remain after 2 fix rounds (P1 T486 · src/account-sign-in.mjs:147–156); decide how to proceed
+- 261226 decided T475: T475 touches에 없는 파일을 고칠까? 고침: 계정 카드는 hyper/src/screens/Accounts.tsx에 있고 sides 읽기·side 전송·문구는 api/accounts.ts, app/store.ts, i18n/strings.ts에 있어 이 넷 없이는 완료기준을 채울 수 없음. 알림 문구는 서버(src/hyper-notices.mjs)가 T484부터 side를 이미 말하므로 바꾸지 않음. 대안: 태스크를 다시 쪼개기
 
 ## unlanded
 | id | tag | branch | commit | at |
