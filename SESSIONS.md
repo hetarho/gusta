@@ -579,6 +579,7 @@ gusta-kind: sessions
 - 261226 decided T524: T524: hyper-tools-update를 on/off 글자로 저장하면서 스위치로 보이게 하려면? → 레지스트리는 on|off만 받고, src/hyper-settings.mjs가 on|off 키도 스위치로 내보내며 웹의 true/false를 on/off로 바꿔 저장한다(touches에 src/hyper-settings.mjs 추가, 웹 클라이언트는 그대로). 대안: 다른 켬·끔 키처럼 true|false로 저장. 이유: HYPER-51과 완료기준이 값을 on·off로 정했고, 스위치 판정은 true|false 키만 알았다
 - 261226 decided T536: T536: Reconnect를 어떻게 연결하나? → touches 안에서 enterExternal()을 코드 없이 부르면 재연결 요청으로 하고(App.tsx 미변경), 세션이 끝나면 세션 상태를 한 번 읽어 Reconnect 제공 여부를 정한다. 요청이 403이면 버튼을 거두고 그 밖의 실패는 남긴다 (대안: 별도 store 함수와 App.tsx 배선). 이유: App.tsx·transport.ts가 touches 밖이다
 - 261226 decided T525: T525: 도구 업데이트 hold 동안 무엇을 어떻게 기다리게 할까? 선택: (1) 메시지는 이동(HYPER-20) 때와 같은 경로로 대기 목록에 남고 hold가 풀리면 스스로 전달. (2) 제안 승인과 /명령은 엔진이 거절하므로 방·로비가 화면 표시 없이 잡아 두었다가 풀리면 다시 넣는다 (alt: 엔진처럼 다시 보내라고 안내). (3) 로그인 시작 요청은 hold가 풀릴 때까지 응답을 미룬다 (alt: 새 대기 상태를 계약에 추가). 이유: 보낸 것을 잃지 않고 touches 밖의 계약·클라이언트를 바꾸지 않는다. 서버 전체 조회는 owner.working(), hold는 owner.hold(tools)이며 이동 hold와 따로 풀린다
+- 261226 decided T541: T541: 도구 업데이트 대기 중인 명령·승인을 어떻게 재시작 너머로 지킬까 → 상태 폴더의 held-<rooms|lobby>.json에 저장(0600)하고 대화별로 턴이 끝난 뒤 하나씩 전달. 대안: 전달될 때까지 이동을 늦추기(두 대기가 겹치면 서로 기다림). 이전 버전으로 되돌릴 때는 전달하지 않고 지운 뒤 그 대화에 실행되지 않았다는 안내를 남김(버전이 지난 뒤 명령이 저절로 실행되는 것을 막기 위해)
 
 ## unlanded
 | id | tag | branch | commit | at |
