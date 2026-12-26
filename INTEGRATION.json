@@ -1191,10 +1191,11 @@
       "branch": "gusta-session-start-extrecon-8c120f68",
       "head": "aa46b44d815c6d2e5cb6996ff5021d5a0e54bfaf",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T23:10:22.468Z",
+      "status": "paused",
+      "at": "2026-12-26T23:10:24.152Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "b918a32a059580b6c53e0d4e": {
       "id": "b918a32a059580b6c53e0d4e",
