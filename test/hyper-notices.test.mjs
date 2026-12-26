@@ -463,8 +463,8 @@ test('a usage limit on every allowed tool shows its reset time in the room', { t
   const { text, failure } = await turn.answer('room:a', () => turn.rooms.send('a', 'limited'))
   assert.equal(text, `claude could not finish. Usage limit until ${until}.`)
   assert.deepEqual(failure, { kind: 'usage-limit', tool: 'claude', account: 'default', resetAt })
-  const { conversations: [{ at: lastChat }] } = await turn.context.services.conversations.list('room:a')
-  assert.deepEqual(await turn.rooms.list(), [{ id: 'a', name: 'app', state: 'idle', status: text, kit: CURRENT_KIT, lastChat }])
+  const { conversations: [{ at: lastChat, result }] } = await turn.context.services.conversations.list('room:a')
+  assert.deepEqual(await turn.rooms.list(), [{ id: 'a', name: 'app', state: 'idle', status: text, kit: CURRENT_KIT, lastChat, result }])
   assert.deepEqual((await turn.notices.list()).map(({ data }) => [data.kind, data.summary]), [['stopped', text]])
 })
 

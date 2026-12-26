@@ -49,7 +49,7 @@ gusta-registered: true
 | T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
 | T463 | The room list carries the last result of each room | HYPER | - | todo |
 | T464 | A room turns unread from its results | HYPER | T463 | todo |
-| T466 | Fix review findings of T465 | ARCH | - | todo |
+| T466 | Fix review findings of T465 | ARCH | - | doing@261226.ce6ad357 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

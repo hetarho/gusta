@@ -627,6 +627,24 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     keep(`hyper:seen:${stream}`, String(id));
   }
 
+  // Only up: the journal replays earlier states. Returns whether it is a newer one.
+  function raiseResult(stream: string, id: number | null | undefined) {
+    if (!id || id <= (results.get(stream) ?? 0)) return false;
+    results.set(stream, id);
+    return true;
+  }
+
+  function showResults() {
+    if (state.view) markRead(state.view.stream);
+    updateUnread();
+  }
+
+  // An ordinary answer has no notice (HYPER-4): the list tells the room's last result.
+  function takeRoomResults() {
+    for (const { id, result } of state.rooms) raiseResult(roomStream(id), result);
+    showResults();
+  }
+
   function updateUnread() {
     set({ unread: Object.fromEntries(state.rooms.map(({ id }) => {
       const stream = roomStream(id);
@@ -806,12 +824,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const notices = [...new Map([...incoming, ...state.notices].map((notice) => [key(notice), notice])).values()]
       .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (b.id ?? 0) - (a.id ?? 0));
     set({ notices, unreadNotices: noticeMarks ? notices.filter((notice) => !noticeIsRead(noticeMarks!, notice)) : [], latestNotice: notices[0]?.summary ?? state.latestNotice });
-    // The newest notice of a project is the last result of its room.
-    for (const { id, project } of incoming) {
-      if (project && id) results.set(roomStream(project.id), Math.max(id, results.get(roomStream(project.id)) ?? 0));
-    }
-    if (state.view) markRead(state.view.stream);
-    updateUnread();
+    // A notice of a project is a result of its room.
+    for (const { id, project } of incoming) if (project) raiseResult(roomStream(project.id), id);
+    showResults();
   }
 
   async function loadNotices() {
@@ -879,7 +894,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         if (refresh.generation !== generation) return;
         if (!refresh.pending) {
           set({ rooms: roomList(response) });
-          updateUnread();
+          takeRoomResults();
           if (refresh.reconnected) void refreshRunStatus();
         }
       } while (refresh.pending && refresh.generation === generation);
@@ -1040,6 +1055,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (typeof found === 'object') cursor = found.list.at ?? cursor;
       forgetConversations();
       set({ phase: 'home', rooms, connection: 'connecting', places: {}, histories: {}, past: {} });
+      takeRoomResults();
       if (!single) {
         readConversationMarks();
         // An external session without the lobby has no list of it.
@@ -1705,6 +1721,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const record = readConversationRecord(data);
     if (!record || (data as { removed?: unknown }).removed) return;
     raiseLastChat(stream, record);
+    if (raiseResult(stream, record.result)) showResults();
     const place = state.places[stream];
     if (!place) return;
     const tab = place.order.includes(record.id) || place.opening.includes(record.id);

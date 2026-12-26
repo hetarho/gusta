@@ -13,6 +13,8 @@ export type Room = {
   id: string; name: string; state: RoomState; status: string;
   /** ISO time of the newest message, null without one. Absent from a server that does not tell it. */
   lastChat?: string | null;
+  /** Event id of the newest ended turn or run, null without one. Absent from a server that does not tell it. */
+  result?: number | null;
 };
 export type Notice = {
   project: { id: string; name: string } | null;

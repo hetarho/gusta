@@ -39,6 +39,7 @@ const chatAt = (hour: number) => `2026-01-01T0${hour}:00:00.000Z`;
 
 async function chattedRooms(rooms: Room[]) {
   let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
   let roomReads = 0;
   let answer = async () => rooms;
   const store = createStore({
@@ -50,13 +51,14 @@ async function chattedRooms(rooms: Room[]) {
     },
     post: async <T,>() => ({}) as T,
     del: async () => { throw new HttpError(404, null); },
-    events: (_streams, _id, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+    events: (_streams, _id, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
   });
   await store.start();
   await settled();
   let id = 0;
   return {
     store,
+    connection: (next: 'online' | 'lost') => connection(next),
     reads: () => roomReads,
     answerWith: (next: () => Promise<Room[]>) => { answer = next; },
     order: () => orderRooms(store.getState().rooms, {}).map((room) => [room.id, room.lastChat]),
@@ -85,6 +87,48 @@ it('moves a room up at a newer message of a conversation it has not opened, with
   chat('first', '', chatAt(5));
   chat('second', 'Hello', chatAt(1));
   expect(order()).toEqual([['second', chatAt(4)], ['first', chatAt(3)]]);
+  expect(reads()).toBe(before);
+});
+
+it('marks a room unread from the last result of the list, without a notice, until it is opened', async () => {
+  const withResults = (first: number | null, second?: number) => twoRooms().map((room) => ({ ...room, result: room.id === 'first' ? first : second }));
+  const { store, connection, event, answerWith } = await chattedRooms(withResults(7));
+  expect(store.getState()).toMatchObject({ notices: [], unread: { first: true, second: false } });
+  store.navigate({ stream: 'room:first', id: 'first' });
+  store.navigate(null);
+  expect(store.getState().unread).toEqual({ first: false, second: false });
+  // An answer that ended while the connection was lost.
+  connection('lost');
+  answerWith(async () => withResults(7, 9));
+  connection('online');
+  await settled();
+  expect(store.getState().unread).toEqual({ first: false, second: true });
+  // A result of the room that is shown is read.
+  store.navigate({ stream: 'room:second', id: 'second' });
+  answerWith(async () => withResults(null, 12));
+  event('rooms', 'second', null);
+  await settled();
+  store.navigate(null);
+  expect(store.getState().unread).toEqual({ first: false, second: false });
+});
+
+it('marks a room unread at once from a newer result of a conversation, also of a closed one', async () => {
+  const { store, event, reads } = await chattedRooms(twoRooms());
+  const before = reads();
+  const told = (result: number | null) => event('conversations', 'second',
+    { id: conversationId(1), title: 'Hello', state: 'idle', status: '', open: false, at: chatAt(4), result });
+  told(null);
+  expect(store.getState().unread).toEqual({ first: false, second: false });
+  told(5);
+  expect(store.getState()).toMatchObject({ notices: [], unread: { first: false, second: true } });
+  store.navigate({ stream: 'room:second', id: 'second' });
+  store.navigate(null);
+  // The journal replays an earlier state.
+  told(4);
+  told(5);
+  expect(store.getState().unread.second).toBe(false);
+  told(6);
+  expect(store.getState().unread.second).toBe(true);
   expect(reads()).toBe(before);
 });
 
