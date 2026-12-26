@@ -2231,7 +2231,8 @@ process.stdin.on('data', data => { input += data; if (input.endsWith('\\n')) end
   const conversation = last()
   await choose('codex')
   await ask('go on')
-  const calls = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  // Without the sign-in checks of the account chooser, which are no turns.
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(({ text }) => !text.startsWith('auth status'))
   assert.deepEqual(calls.map(({ tool }) => tool), ['claude', 'codex'])
   assert.match(calls[1].text, /add login/)
   assert.doesNotMatch(calls[1].text, /resume/)
