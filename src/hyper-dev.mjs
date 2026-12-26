@@ -23,7 +23,7 @@ export const DEV_ROUTES = {
   session: 'own', ownerScreens: 'own', additions: 'own',
   events: 'prod', theme: 'prod', rooms: 'prod', report: 'prod', notices: 'prod', projects: 'prod',
   previews: 'prod', accounts: 'prod', signInState: 'prod', rights: 'prod', roomProgress: 'prod', roomSettings: 'prod', settings: 'prod', roomInbox: 'prod', roomKit: 'prod',
-  domain: 'prod', version: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
+  domain: 'prod', version: 'prod', tools: 'prod', memory: 'prod', lobbyModel: 'prod', roomModel: 'prod',
   lobbyConversations: 'prod', lobbyConversation: 'prod', roomConversations: 'prod', roomConversation: 'prod',
   lobbyWaiting: 'prod', roomWaiting: 'prod',
   ...Object.fromEntries(LIVE_ROUTES.map(name => [name, 'own'])),
@@ -51,6 +51,7 @@ export const DEV_SERVICES = {
   owner: 'read the working tree without notices or writes',
   memory: 'prod owns memory changes',
   upgrade: 'prod owns version and upgrade operations',
+  tools: 'prod checks and updates the agent tools: dev runs no check and starts no update',
   theme: 'prod owns the theme choice',
 }
 

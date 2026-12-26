@@ -25,7 +25,7 @@ const REFUSED = [
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
   'openLobbyConversation', 'openRoomConversation', 'lobbyWaiting', 'roomWaiting', 'chooseTheme',
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting',
-  'roomInbox', 'confirmInboxEntry', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'startMove',
+  'roomInbox', 'confirmInboxEntry', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'startMove', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
 ]
@@ -177,7 +177,7 @@ const KINDS = {
   rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
-  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null,
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, tools: null,
   publish: { stream: 'room:a', data: publishRequest('waiting', { commands: COMMANDS_ASKED }), shown: publishRequest('waiting') },
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },
   theme: { stream: 'system', data: { theme: 'ebony', root: '/secret' }, shown: { theme: 'ebony' } },

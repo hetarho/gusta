@@ -47,7 +47,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T527 | The server checks its agent tools each hour and updates on the owner's command | HYPER | T524 T525 T526 | todo |
+| T527 | The server checks its agent tools each hour and updates on the owner's command | HYPER | T524 T525 T526 | doing@261226.atu1 |
 | T528 | A tool that stays behind or stops working after an update posts a notice | HYPER | T527 | todo |
 | T529 | The lobby's Settings shows each agent tool's version and updates at a press | HYPER | T527 T528 | todo |
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |

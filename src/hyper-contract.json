@@ -1,6 +1,6 @@
 {
   "streams": ["lobby", "room:<projectId>", "system"],
-  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit", "move", "live", "publish"],
+  "eventKinds": ["frame", "notice", "rooms", "previews", "accounts", "connection", "rights", "domain", "owner", "upgrade", "external", "model", "conversations", "theme", "kit", "move", "live", "publish", "tools"],
   "roomStates": ["idle", "working", "question", "locked", "stopped"],
   "moveStates": ["idle", "waiting", "starting"],
   "kitStates": ["current", "missing", "older", "newer"],
@@ -125,6 +125,8 @@
     "startUpgrade": { "method": "POST", "path": "/api/upgrade" },
     "move": { "method": "GET", "path": "/api/move" },
     "startMove": { "method": "POST", "path": "/api/move" },
+    "tools": { "method": "GET", "path": "/api/tools" },
+    "startToolsUpdate": { "method": "POST", "path": "/api/tools" },
     "memory": { "method": "GET", "path": "/api/memory" },
     "deleteMemory": { "method": "DELETE", "path": "/api/memory/:id" }
   },
@@ -151,6 +153,7 @@
     "external": "/local/external",
     "owner": "/local/owner",
     "upgrade": "/local/upgrade",
+    "tools": "/local/tools",
     "memory": "/local/memory"
   },
   "projectRoutes": {
