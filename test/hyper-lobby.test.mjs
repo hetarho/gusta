@@ -1495,19 +1495,18 @@ test('the state lists every tool with the reason of one that cannot run, and a t
   assert.equal(engine.opened.length, 0)
 })
 
-test('during an update of the agent tools the lobby keeps a message, an approval and a command, and each goes on by itself after it', async t => {
+test('during an update of the agent tools the lobby keeps a message and a command, and each goes on by itself after it', async t => {
   const { opened, received, editorChat: open } = fakeEngine(), carried = []
   const owner = { on: true, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
   const editorChat = async options => ({ ...await open(options), carry: async ({ entries = [] } = {}) => { carried.push(entries.map(({ text }) => text)) } })
   const { frames, start } = await lobby(t, { editorChat })
   const { post, service, conversations } = start(process.env, { owner })
   await post({ type: 'send', text: 'one' })
-  await post({ type: 'decision', id: 'p1', approve: true })
   await post({ type: 'send', text: '/status' })
   assert.deepEqual([opened.length, frames.filter(({ data }) => data.type === 'waiting').map(({ data }) => data.text), service.answering()], [0, ['one'], []])
   owner.on = false
   await service.deliverKept()
-  assert.deepEqual(received.map(([, { type, text }]) => [type, text]), [['decision', undefined], ['send', '/status']])
+  assert.deepEqual(received.map(([, { type, text }]) => [type, text]), [['send', '/status']])
   assert.deepEqual(carried.filter(texts => texts.length), [['one']])
   await stop(service, conversations)
 })
@@ -1572,4 +1571,50 @@ test('an earlier version gets no command that waited for the agent tools: its co
   owner.on = false
   await start(process.env, { owner }).service.deliverKept()
   assert.equal(received.length, 0)
+})
+
+test('the real engine runs a message and a command that waited for the agent tools without an engine, the message first, and refuses neither', async t => {
+  const { root, frames, start } = await lobby(t)
+  const { env } = await fakeCoordinator(root, 'claude')
+  const owner = { on: true, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { post, service } = start(env, { owner })
+  await post({ type: 'send', text: 'hello' })
+  await post({ type: 'send', text: '/status' })
+  owner.on = false
+  await service.deliverKept()
+  const of = type => frames.filter(({ data }) => data.type === type).map(({ data }) => data)
+  for (let n = 0; of('answer').length < 2; n++) { assert.ok(n < 400, JSON.stringify(frames.map(({ data }) => data))); await delay(25) }
+  assert.deepEqual([of('start').map(({ text }) => text), of('notice')], [['hello', '/status'], []])
+  await assert.rejects(readFile(heldFile(env, 'lobby')), { code: 'ENOENT' })
+})
+
+test('an answer to an open proposal that waits for the agent tools holds a move and runs once, and one whose proposal a restart ended says that it did not run', async t => {
+  const { received, answer, editorChat } = fakeEngine()
+  const owner = { on: false, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { frames, start } = await lobby(t, { editorChat })
+  const first = start(process.env, { owner })
+  await first.post({ type: 'send', text: 'plan' })
+  const conversation = first.conversations.last('lobby'), decisions = () => received.filter(([, { type }]) => type === 'decision').map(([, { id }]) => id)
+  answer(conversation, { approval: { id: 'p1', action: 'work' } })
+  assert.deepEqual(first.service.answering(), [])
+  owner.on = true
+  await first.post({ type: 'decision', id: 'p1', approve: true })
+  // A move that asks now waits: its restart would end the proposal.
+  assert.deepEqual([decisions(), first.service.answering()], [[], [conversation]])
+  owner.on = false
+  await first.service.deliverKept()
+  assert.deepEqual([decisions(), first.service.answering()], [['p1'], []])
+  await first.service.deliverKept()
+  assert.deepEqual(decisions(), ['p1'])
+  // The owner lets the move cut it, or the server ends another way.
+  owner.on = true
+  await first.post({ type: 'decision', id: 'p1', approve: true })
+  await stop(first.service, first.conversations)
+  owner.on = false
+  const again = start(process.env, { owner })
+  assert.deepEqual(again.service.answering(), [])
+  await again.service.deliverKept()
+  assert.deepEqual(decisions(), ['p1'])
+  assert.deepEqual(frames.filter(({ data }) => data.type === 'notice').map(({ conversation: id, data }) => [id, /no longer open|열려 있지 않습니다/.test(data.text)]), [[conversation, true]])
+  await assert.rejects(readFile(heldFile(process.env, 'lobby')), { code: 'ENOENT' })
 })

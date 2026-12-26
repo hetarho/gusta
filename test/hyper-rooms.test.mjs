@@ -2362,8 +2362,9 @@ test('the rooms tell each turn and each stored run of every project, also of a r
 })
 
 test('during an update of the agent tools a room keeps a message, an approval and a command, and each goes on by itself after it', async t => {
-  const { turns, engine: keeping } = keepingEngine(), got = []
+  const { turns, engine: keeping } = keepingEngine(), got = [], emits = new Map()
   const engine = async options => {
+    emits.set(options.conversation, options.emit)
     const made = await keeping(options)
     return { ...made, receive: frame => { got.push(frame.type); return made.receive(frame) } }
   }
@@ -2372,7 +2373,10 @@ test('during an update of the agent tools a room keeps a message, an approval an
   context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
   await rooms.receive(id, { type: 'send', text: 'one' })
   await rooms.receive(id, { type: 'interrupt' })
-  const a = last(), { id: b } = await startOver(context, rooms, id)
+  const a = last()
+  // The turn left a proposal open.
+  emits.get(a)({ type: 'answer', text: 'A plan', error: false, approval: { id: 'p1', action: 'work' }, canShare: false })
+  const { id: b } = await startOver(context, rooms, id)
   held = true
   await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
   await rooms.receive(id, { type: 'send', text: '/yammy go', conversation: b })
@@ -2450,4 +2454,38 @@ test('a command that waited for the agent tools and is then refused tells only a
   const outside = context.journal.since(0, [`room:${id}`]).map(event => filterEvent(event, grant)).filter(event => event?.kind === 'frame' && event.data.type === 'notice').map(({ data }) => data.text)
   assert.equal(outside.length, 1)
   assert.doesNotMatch(outside[0], /claude|gusta install/)
+})
+
+test('an answer to an open proposal that waits for the agent tools holds a move and runs once, and one whose proposal a restart ended says that it did not run', async t => {
+  const { engine: keeping } = keepingEngine(), got = [], emits = new Map()
+  const engine = async options => {
+    emits.set(options.conversation, options.emit)
+    const made = await keeping(options)
+    return { ...made, receive: frame => { got.push(frame.type); return made.receive(frame) } }
+  }
+  const { id, context, rooms, frames, restart, last } = setup(t, { engine })
+  let held = false
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: 'plan' })
+  const a = last(), decisions = () => got.filter(type => type === 'decision').length
+  emits.get(a)({ type: 'answer', text: 'A plan', error: false, approval: { id: 'p1', action: 'work' }, canShare: false })
+  assert.deepEqual(rooms.answering(), [])
+  held = true
+  await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
+  // A move that asks now waits: its restart would end the proposal.
+  assert.deepEqual([decisions(), rooms.answering().map(({ conversation }) => conversation)], [0, [a]])
+  held = false
+  await rooms.deliverKept()
+  await settled()
+  assert.deepEqual([decisions(), rooms.answering()], [1, []])
+  // The owner lets the move cut it, or the server ends another way.
+  held = true
+  await rooms.receive(id, { type: 'decision', id: 'p1', approve: true, conversation: a })
+  await rooms.dispose()
+  held = false
+  const again = await restart()
+  await again.deliverKept()
+  await settled()
+  assert.equal(decisions(), 1)
+  assert.deepEqual(frames(a).filter(({ type }) => type === 'notice').map(({ text }) => /no longer open|열려 있지 않습니다/.test(text)), [true])
 })

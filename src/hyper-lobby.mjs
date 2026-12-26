@@ -15,7 +15,7 @@ import { waitsForTools } from './hyper-owner-view.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
 import { chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, openFrames } from './hyper-turns.mjs'
-import { heldFrames, keptMessages } from './hyper-waiting.mjs'
+import { heldDecision, heldFrames, keptMessages, proposalGone } from './hyper-waiting.mjs'
 import { accountKey, activeLimits, earliestReset, limitBlocks, limitKey, limitsRuntime, limitTimes, readLimits, routingUsage, usageShare } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -139,7 +139,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     if (frame.type === 'answer' && talk.used) ownerModels.finished(talk.key, talk.used.tool, frame.model)
     if (['answer', 'fatal'].includes(frame.type)) {
       const done = talk.ends
-      Object.assign(talk, { working: false, failed: frame.type === 'fatal', approval: Boolean(frame.approval), ends: null, turn: null })
+      Object.assign(talk, { working: false, failed: frame.type === 'fatal', approval: frame.approval ? frame.approval.id ?? true : false, ends: null, turn: null })
       done?.(frame.type === 'answer' && !frame.error)
       // Not now: the engine first starts the turn of what waits in it.
       if (held.first(talk.id)) setImmediate(() => giveHeld(talk.id))
@@ -376,6 +376,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         if (!again) held.add(talk.id, { body: { ...frame, conversation: talk.id } })
         return HELD
       }
+      // The engine would drop it without a word: the proposal ended with a turn or with the server that had it.
+      if (again && frame.type === 'decision' && talk.approval !== frame.id) refuse(409, proposalGone())
       if (keep(talk, frame)) return
       // The move can begin while the engine opens.
       if (message || frame.type === 'attach') {
@@ -385,6 +387,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       await ready(talk)
     } finally { arriving.delete(way) }
     if (disposed) refuse(409, 'The hyper orchestrator is stopping.')
+    // The engine that opened for it has begun the turn of what waited longer, and would refuse a command into it.
+    if (again && talk.working) return HELD
     if (['send', 'attach'].includes(frame.type)) talk.attached = frame.type === 'attach'
     // A button on the owner's screens arrives as `send` too (ARCH-17). A message the engine drops starts no turn.
     // A message sent mid-turn waits in the engine and starts its turn later (ARCH-13).
@@ -419,7 +423,9 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     turn: conversation => talks.get(conversation)?.turn ?? null,
     // The conversations where a turn runs or a message for one is on its way: a move that restarts the server waits for
     // them (HYPER-20).
-    answering: () => [...new Set([...arriving, ...[...talks.values()].filter(({ working, owned, began }) => working || owned || began)].map(({ id }) => id))],
+    // `decided`: with those where an answer to an open proposal waits for the agent tools. The proposal would end with the server.
+    answering: (decided = true) => [...new Set([...[...arriving, ...[...talks.values()].filter(({ working, owned, began }) => working || owned || began)].map(({ id }) => id),
+      ...decided ? held.keys(heldDecision).filter(id => talks.get(id)?.approval) : []])],
     // What waited when the server stopped becomes the next turn of its conversation. An engine that fails to open says why.
     // So does what an engine got while no turn could start.
     async deliverKept() {

@@ -105,6 +105,7 @@ import { fileURLToPath } from 'node:url'
  *   it before it creates the next service.
  * @property {() => {project: {id: string, name: string}, conversation: string}[]} answering the conversations that answer a
  *   message or are about to. A run is not one. The lobby's gives ids alone.
+ *   Also those where an answer to an open proposal waits for the agent tools, unless called with false.
  * @property {() => Promise<void>} deliverKept starts the turns of the messages that waited when the server stopped. The lobby
  *   has it too. The server calls it once no move is at work. Until then `paused()` of the owner service is true, and no
  *   turn starts in the lobby or a room.

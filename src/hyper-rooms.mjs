@@ -18,7 +18,7 @@ import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper
 import { ownSetting } from './own-model.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { heldFrames, keptMessages } from './hyper-waiting.mjs'
+import { heldDecision, heldFrames, keptMessages, proposalGone } from './hyper-waiting.mjs'
 import { findWorkspace, followLand, openWorkspace, removeWorkspace, sweepWorkspaces, takeKit } from './hyper-workspaces.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
@@ -1191,6 +1191,8 @@ export function create(context) {
       held.add(talk.key, { id, body: { ...frame, conversation: talk.id }, options: { external } })
       return view(room, talk)
     }
+    // The engine would drop it without a word: the proposal ended with a turn or with the server that had it.
+    if (again && frame.type === 'decision' && talk.approval?.id !== frame.id) throw refuse(409, proposalGone())
     if (keep(room, talk, frame)) return view(room, talk)
     const ready = async () => {
       if (begins(talk)) return arrive(room, talk)
@@ -1218,6 +1220,8 @@ export function create(context) {
       checked = await checkAgain(room, talk)
     }
     if (frame.type === 'attach' && frame.index === 0) session.photosAt = checked
+    // The engine that opened for it can have begun the turn of what waited longer, and would refuse a command into it.
+    if (again && busy(talk)) return HELD
     // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
     if (frame.type === 'send' && !busy(talk)) {
       const { ok, ...now } = await deliver(room, talk, session, frame)
@@ -1257,14 +1261,16 @@ export function create(context) {
     },
     state: id => roomView(id).state,
     // For a move that restarts the server (HYPER-20).
-    answering() {
-      const open = [...rooms.values()].flatMap(room => [...room.talks.values()].filter(answers).map(talk => ({ room, talk })))
+    // `decided`: with those where an answer to an open proposal waits for the agent tools. The proposal would end with the server.
+    answering(decided = true) {
+      const waits = new Set(decided ? held.keys(heldDecision) : [])
+      const open = [...rooms.values()].flatMap(room => [...room.talks.values()].filter(talk => answers(talk) || talk.approval && waits.has(talk.key)).map(talk => ({ room, talk })))
       const found = new Map([...open, ...[...onWay].filter(({ talk }) => talk)].map(({ room, talk }) => [talk.key, { room, talk }]))
       return [...found.values()].map(({ room, talk }) => ({ project: { id: room.project.id, name: room.project.name }, conversation: talk.id }))
     },
     // The turns and the stored runs of all projects (HYPER-51): [{ kind: 'turn' | 'run', project: { id, name }, conversation }].
     async working() {
-      const turns = this.answering().map(turn => ({ kind: 'turn', ...turn }))
+      const turns = this.answering(false).map(turn => ({ kind: 'turn', ...turn }))
       const runs = await Promise.all((await projects()).map(async project => {
         const found = await runsOf(project).catch(() => [])
         return found.map(conversation => ({ kind: 'run', project: { id: project.id, name: project.name }, conversation }))

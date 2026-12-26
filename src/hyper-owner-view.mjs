@@ -149,7 +149,7 @@ export async function create(context) {
     // A message on its way to start a turn counts as that turn. Empty when nothing works.
     async working() {
       const { lobby, rooms, accounts } = context.services ?? {}
-      const talks = [...(lobby?.answering() ?? []).map(conversation => ({ kind: 'turn', project: null, conversation })), ...await rooms?.working?.() ?? []]
+      const talks = [...(lobby?.answering(false) ?? []).map(conversation => ({ kind: 'turn', project: null, conversation })), ...await rooms?.working?.() ?? []]
       const title = await titlesOf(talks)
       return [
         ...talks.map(work => ({ ...work, name: `${work.project?.name ?? 'Lobby'}: ${work.kind === 'run' ? 'the run of' : 'a turn of'} ${title(work)}` })),

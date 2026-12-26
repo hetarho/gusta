@@ -176,10 +176,13 @@ function earlierProd({ tx, persist, env, files, callSystem, alive, now, sleep, p
 }
 
 // Whether the version that `executable` starts delivers what waited over the restart. null starts the server's first copy.
+// 'messages': it delivers the waiting messages, and knows no commands and approvals that waited for the agent tools.
 export async function deliversWaiting(executable, files, firstCopy = path.join(path.dirname(HYPER_RUNTIME.bin), 'gusta')) {
   const root = executable ? path.dirname(path.dirname(executable)) : firstCopy
   const has = file => files.access(path.join(root, file)).then(() => true, () => false)
-  return await has('src/hyper-waiting.mjs') || !await has('package.json')
+  const source = await files.readFile(path.join(root, 'src/hyper-waiting.mjs'), 'utf8').catch(() => null)
+  if (source === null) return !await has('package.json')
+  return /^export function heldFrames\b/m.test(source) || 'messages'
 }
 
 const watcherDeps = deps => ({ check: deps.checkPromotion, projectAccess: deps.projectAccess, alive: deps.alive, delivers: deps.deliversWaiting,
@@ -208,10 +211,11 @@ export async function runVersionWatcher({ env, owner, files = fs, callSystem, ca
   // `ended`: the watcher has already ended the server that ran.
   const restart = async (executable, ended = false) => {
     await systemctl(callSystem, ['daemon-reload'])
-    if (await delivers(executable, files)) return systemctl(callSystem, [ended ? 'start' : 'restart', PROD_UNIT])
+    const delivered = await delivers(executable, files)
+    if (delivered === true) return systemctl(callSystem, [ended ? 'start' : 'restart', PROD_UNIT])
     // The stopping server writes down what waits, and the journal has one writer at a time.
     await systemctl(callSystem, ['stop', PROD_UNIT])
-    try { leaveAsCut({ env }) } catch (error) { process.emitWarning(`What waited is not shown by the earlier version: ${error.code ?? error.name}`) }
+    try { leaveAsCut({ env, messages: delivered !== 'messages' }) } catch (error) { process.emitWarning(`What waited is not shown by the earlier version: ${error.code ?? error.name}`) }
     await systemctl(callSystem, ['start', PROD_UNIT])
   }
   const ownerAt = async () => (await owner.candidate()).prod

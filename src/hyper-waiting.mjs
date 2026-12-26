@@ -133,7 +133,8 @@ export function heldFrames({ env, name, fs = nodeFs }) {
   let held = Array.isArray(read) ? read : []
   const save = () => writeKept(fs, file, held.length ? held : null)
   return {
-    keys: () => [...new Set(held.map(({ key }) => key))],
+    // `only`: of the entries it accepts.
+    keys: (only = () => true) => [...new Set(held.filter(entry => only(entry)).map(({ key }) => key))],
     // The one its conversation takes next.
     first: key => held.find(entry => entry.key === key),
     add(key, entry) {
@@ -161,8 +162,9 @@ export function heldFrames({ env, name, fs = nodeFs }) {
 // turn that a stop cut (HYPER-9). So it gets what waits as that: in the turn that was cut, or as one of its own. A photo
 // is then its label, as in every saved conversation (HYPER-25). The messages stay in their files with the photos, and the
 // next version that knows the files gives them back to the owner.
-export function leaveAsCut({ env, fs = nodeFs }) {
-  const found = ['rooms', 'lobby'].map(name => ({ name, kept: keptMessages({ env, name, fs }) })).filter(({ kept }) => kept.keys().some(key => kept.due(key).length))
+// `messages`: false for a version that delivers the waiting messages itself and knows no held frames.
+export function leaveAsCut({ env, fs = nodeFs, messages = true }) {
+  const found = !messages ? [] : ['rooms', 'lobby'].map(name => ({ name, kept: keptMessages({ env, name, fs }) })).filter(({ kept }) => kept.keys().some(key => kept.due(key).length))
   const held = ['rooms', 'lobby'].map(name => ({ name, frames: heldFrames({ env, name, fs }) })).filter(({ frames }) => frames.keys().length)
   if (!found.length && !held.length) return
   const journal = createJournal({ dir: path.join(hyperStateDir(env), 'events'), fs })
@@ -194,6 +196,12 @@ export function leaveAsCut({ env, fs = nodeFs }) {
 const leftNotice = () => translatorNow()(
   'Some messages here waited when the server went back to an earlier version, which could not deliver them. They are not sent by themselves, because you may have sent them again. Take one back to get its text and photos into the input box.',
   '이 대화에는 서버가 이전 버전으로 돌아갈 때 대기하던 메시지가 있습니다. 이전 버전은 전달하지 못했습니다. 이미 다시 보냈을 수 있어 저절로 전달하지 않습니다. 철회하면 글과 사진이 입력란으로 돌아옵니다.')
+// An answer to a proposal lives in the engine that made it, and no later engine has it (src/editor-chat.mjs).
+export const proposalGone = () => translatorNow()(
+  'The answer to a proposal sent here during an update of the agent tools did not run: the proposal is no longer open. Ask for it again.',
+  '에이전트 도구를 업데이트하는 동안 여기에 보낸 제안의 승인 또는 취소가 실행되지 않았습니다. 그 제안은 더 이상 열려 있지 않습니다. 다시 요청해 주세요.')
+// Whether a held entry answers a proposal. Its conversation counts as answering until it is given: a restart would end the proposal.
+export const heldDecision = ({ body }) => body?.type === 'decision'
 const notRun = () => translatorNow()(
   'A command or an approval sent here during an update of the agent tools did not run: the server went back to an earlier version. Send it again.',
   '에이전트 도구를 업데이트하는 동안 여기에 보낸 명령이나 승인이 실행되지 않았습니다. 서버가 이전 버전으로 돌아갔습니다. 다시 보내 주세요.')
