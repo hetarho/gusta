@@ -546,6 +546,7 @@ gusta-kind: sessions
 | T464 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | da1603a369f3 | 2026-12-26T06:11Z |
 
 ## log
+- 261226 gusta-create-task ARCH r40: T470 created (work scout --effort)
 - 261226 sketch account-reach start
 - 261226 T464 done
 - 261226 T463 done
@@ -565,4 +566,3 @@ gusta-kind: sessions
 - 261226 sketch model-control-at-input: HYPER r45 (HYPER-23 HYPER-38 HYPER-39 HYPER-50), T459 T460
 - 261226 gusta-update-ssot HYPER r45: lobby notices only for what the owner has to know, mark all read
 - 261226 gusta-update-ssot HYPER start
-- 261226 sketch lobby-notice-triage start
