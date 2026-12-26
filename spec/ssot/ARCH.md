@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r45 | Development and verification rules for the GUSTA kit.
+> r46 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -228,7 +228,12 @@ gusta-first: [1, 3, 5]
   - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
   - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict, without a lifetime of its own. Its value is random and the server keeps only its hash.
   - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
-  - External codes, waiting approvals and sessions live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
+  - External codes, waiting approvals, sessions and reconnect rights live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
+  - The reconnect mark →~HYPER-52 is a second cookie with the session cookie's prefix and attributes and a random value of its own. The server keeps only its hash.
+    - It has a lifetime of its own that outlasts the reconnect period. The server alone decides whether it still works. ← a cookie without a lifetime is lost when the browser closes
+    - The server sets it with the session cookie at the approval and clears it at log-out.
+    - The allow-list names the reconnect request as a route that needs no session. It is answered for a valid mark alone, and it is no action of the owner.
+    - An approved reconnection issues a new session cookie and a new mark. The earlier values work no more.
   - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
     - The external page reports a press or a key of the owner at once, then at most every 10 seconds. The last one reaches the server within those 10 seconds, or at once when the page is hidden. ← an unreported action would end the session early
     - Such a report writes no event to the journal.
@@ -383,6 +388,7 @@ gusta-first: [1, 3, 5]
   - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
+- r46 261226 ARCH-22✎ The external device kept the session cookie alone → also a reconnect mark, a cookie with a lifetime whose hash the server keeps in memory, answered on one route without a session.
 - r45 261226 ARCH-35+ No rule named the language of an inbox line → its text is in cfg.lang, and saved lines in another language are translated on the owner's request by a session, with the CLI replacing only the text.
 - r44 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
 - r43 261226 ARCH-2✎ The lock recorded when it was installed → nothing but the package version and the files, so the same install writes the same bytes everywhere.
