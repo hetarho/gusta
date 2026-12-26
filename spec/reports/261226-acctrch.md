@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-acctrch
-> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:2026-12-26T09:56:40.439Z | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:- | push:-
 
 ## done
 - task T473: completed · claude[default]/opus@medium (dec77995dc50)
