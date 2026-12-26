@@ -574,6 +574,7 @@ gusta-kind: sessions
 | T488 | waitview | gusta-session-start-waitview-e9798664 | 4083fc7171e3 | 2026-12-26T10:58Z |
 
 ## log
+- 261226 gusta-create-task ARCH-16 relay credential fix start
 - 261226 T474 review finding (quoted Bearer token left in the sign-in relay): the owner chose one more fix round, run as a request
 - 261226 T488 done
 - 261226 T483 done
@@ -593,4 +594,3 @@ gusta-kind: sessions
 - 261226 T477 done
 - 261226 sketch turn-wait-view start
 - 261226 T473 done
-- 261226 docs history: review and coding measured by model class (review-tiers)
