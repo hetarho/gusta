@@ -1,8 +1,9 @@
 // Whether a project's GUSTA fits the server's, and its install or update (HYPER-46). A project whose GUSTA is missing or
 // older is held: its room starts nothing new. The version comes from the project's lock, and no model is called.
-import { chmod, lstat, mkdir, readFile, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import { LOCK_FILE } from './constants.mjs'
+import { LOCK_FILE, skillRoots } from './constants.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { installSkills, readLock } from './installer.mjs'
@@ -103,10 +104,104 @@ async function keepFiles(root, names) {
   }
 }
 
-// Installs GUSTA in a project's folder and commits the files of the installer alone, on the branch the folder is on.
-// Runs as the project user when there is one. `layout` is for a project without GUSTA. A project that has it keeps the
-// agents its lock names. It answers {commit, publish}, or {refused, files?, detail?}. After a refusal, and after an error
-// it throws, the folder is as before. `broken` alone says that it is not.
+const remoteTip = async (session, ref) => (await runRemote(session, ['ls-remote', session.remote, ref])).split('\t')[0] || null
+
+// Everything under here is where GUSTA's own files can be.
+const OWN_TOPS = [LOCK_FILE, ...new Set(skillRoots().map(folder => folder.split('/')[0]))]
+async function entriesOf(git, commit) {
+  const listed = await git(['--literal-pathspecs', 'ls-tree', '-r', '-z', '--full-tree', commit, '--', ...OWN_TOPS])
+  return new Map(listed.split('\0').filter(Boolean).map(row => {
+    const tab = row.indexOf('\t'), [mode, , oid] = row.slice(0, tab).split(' ')
+    return [row.slice(tab + 1), { mode, oid }]
+  }))
+}
+
+// Gives the land branch GUSTA's files as the folder's commit has them, in a commit of their own and without a checkout
+// (HYPER-46). `names`: the files of the folder's commit. It answers {land: 'committed' | 'same', landDetail?} or
+// {land: 'refused', landReason?, landFiles?, landDetail?}, and never throws. `landDetail` is a line of Git: with
+// `committed` it says why the commit was not published.
+async function reachLand(root, { session, commit, names, message, version }) {
+  const { land } = session.branches, git = gitAt(root), ref = `refs/heads/${land}`
+  const refused = (landReason, landFiles = []) => ({ land: 'refused', landReason, landFiles, landBranch: land })
+  let scratch
+  try {
+    const tip = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => null)
+    if (!tip) return refused('no-branch')
+    const theirs = await entriesOf(git, tip), ours = await entriesOf(git, commit)
+
+    // A repository of its own over the project's objects: its index and its folder are not the project's.
+    scratch = await mkdtemp(path.join(os.tmpdir(), 'gusta-kit-land-'))
+    const objects = path.resolve(root, await git(['rev-parse', '--git-path', 'objects']))
+    await gitAt(scratch)(['init', '--quiet', '--template=', `--object-format=${await git(['rev-parse', '--show-object-format'])}`])
+    const work = gitAt(scratch, objects)
+    await work(['read-tree', tip])
+    const checkout = list => work(['checkout-index', '--stdin', '-z'], list.filter(name => theirs.has(name)).map(name => `${name}\0`).join(''))
+    await checkout([LOCK_FILE])
+    const lock = await readLock(scratch)
+    if (SEMVER.test(lock.packageVersion ?? '') && compareVersions(lock.packageVersion, version) > 0) return { ...refused('newer'), landVersion: lock.packageVersion }
+    // What the land branch's lock names and the folder's commit left behind goes too, for the tools of the folder.
+    const { agents } = await readLock(root), folders = skillRoots(agents.includes('shared') ? [...agents, 'codex'] : agents)
+    const stale = Object.keys(lock.files).filter(name => !names.includes(name))
+    const others = stale.filter(name => !folders.some(folder => name.startsWith(`${folder}/`)))
+    if (others.length) return refused('tools', others)
+    const all = [...names, ...stale]
+
+    // A file or a link of the owner's where a folder has to be, or anything but a file in the place of one.
+    const inWay = all.flatMap(name => name.split('/').map((_, index, parts) => parts.slice(0, index + 1).join('/'))
+      .filter(part => theirs.has(part) && (part !== name || !theirs.get(part).mode.startsWith('100'))))
+    if (inWay.length) return refused('changed', [...new Set(inWay)])
+    await checkout(all.filter(name => name !== LOCK_FILE))
+    // The installer says which files there are not as GUSTA installed them.
+    const changed = await installSkills({ targetRoot: scratch, agents, dryRun: true }).then(() => [], error => {
+      if (!error.details?.length) throw error
+      return error.details.map(detail => detail.split(': ')[0])
+    })
+    // Nothing claims these there, and the folder's commit has none: they are the owner's.
+    changed.push(...all.filter(name => theirs.has(name) && !ours.has(name) && !lock.files[name]))
+    if (changed.length) return refused('changed', changed)
+
+    const rows = all.map(name => {
+      const entry = ours.get(name)
+      return `${entry ? `${entry.mode} ${entry.oid}` : `0 ${'0'.repeat(tip.length)}`}\t${name}\0`
+    })
+    await work(['update-index', '-z', '--index-info'], rows.join(''))
+    const tree = await work(['write-tree'])
+    if (tree === await git(['rev-parse', '--verify', `${tip}^{tree}`])) return { land: 'same' }
+    const next = await git(['commit-tree', tree, '-p', tip, '-m', message])
+
+    // Asked before the branch moves: another commit on one side alone is not this action's to publish.
+    let alone = false, unpublished
+    if (session.remote && session.target === land) {
+      try { alone = await remoteTip(session, ref) === tip } catch (error) { unpublished = oneLine(error) }
+    }
+    const holder = session.workspace.git.worktrees.find(({ branch, prunable }) => branch === land && !prunable)
+    if (!holder) await git(['update-ref', ref, next, tip])
+    else {
+      // Its files follow. Git refuses a changed file in the way, also one that the project ignores.
+      const there = gitAt(holder.path)
+      try { await there(['merge', '--quiet', '--ff-only', '--no-overwrite-ignore', next]) } catch (error) {
+        const status = await there(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--', ...OWN_TOPS]).catch(() => '')
+        const files = status.split('\0').map(row => row.slice(3)).filter(name => all.includes(name))
+        if (files.length) return { ...refused('uncommitted', files), landDetail: oneLine(error) }
+        throw error
+      }
+    }
+    if (alone) await runRemote(session, ['push', '--quiet', '--no-follow-tags', session.remote, `${next}:${ref}`]).catch(async error => {
+      if (await remoteTip(session, ref).catch(() => null) !== next) unpublished = oneLine(error)
+    })
+    return { land: 'committed', ...unpublished && { landDetail: unpublished } }
+  } catch (error) {
+    return { land: 'refused', landDetail: oneLine(error) }
+  } finally {
+    if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+// Installs GUSTA in a project's folder and commits the files of the installer alone, on the branch the folder is on. From
+// another branch than the land branch, the land branch gets the same files too. Runs as the project user when there is
+// one. `layout` is for a project without GUSTA. A project that has it keeps the agents its lock names. It answers
+// {commit, publish, land, ...} with `land` null or as reachLand says, or {refused, files?, detail?}. After a refusal, and
+// after an error it throws, the folder is as before. `broken` alone says that it is not.
 export async function changeKit(root, { version, layout }) {
   // The package on disk can be another version after an update of the server that waits for its restart.
   if ((await getPackageInfo()).version !== version) return { refused: 'version' }
@@ -129,12 +224,12 @@ export async function changeKit(root, { version, layout }) {
 
   const head = await git(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null), ref = `refs/heads/${branch}`
   const publishes = Boolean(remote) && session.target === branch
-  const tip = async () => (await runRemote(session, ['ls-remote', remote, ref])).split('\t')[0] || null
   // Another commit on one side alone is not this action's to publish or to take in.
-  const alone = publishes && head !== null && await tip() === head
+  const alone = publishes && head !== null && await remoteTip(session, ref) === head
 
   const changes = plan.actions.filter(({ type }) => type !== 'unchanged').map(({ relativePath }) => relativePath)
   const restore = await keepFiles(root, [LOCK_FILE, ...changes])
+  const message = first ? `Install GUSTA ${version}` : `Update GUSTA to ${version}`
   let names, staged = false, commit = null
   try {
     await installSkills(options)
@@ -144,13 +239,12 @@ export async function changeKit(root, { version, layout }) {
     await git(['add', '--force', '--all', ...FROM_FILE], pathspecs(names))
     staged = true
     // --only leaves out what the owner has staged.
-    await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', first ? `Install GUSTA ${version}` : `Update GUSTA to ${version}`, ...FROM_FILE], pathspecs(names))
+    await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', message, ...FROM_FILE], pathspecs(names))
     commit = await git(['rev-parse', '--verify', 'HEAD'])
     if (alone) await runRemote(session, ['push', '--quiet', '--no-follow-tags', remote, `${commit}:${ref}`]).catch(async error => {
       // The answer of a push can be lost after the remote took it.
-      if (await tip().catch(() => null) !== commit) throw error
+      if (await remoteTip(session, ref).catch(() => null) !== commit) throw error
     })
-    return { commit, publish: alone ? 'published' : publishes ? 'apart' : 'off' }
   } catch (error) {
     const detail = oneLine(error)
     try {
@@ -160,11 +254,35 @@ export async function changeKit(root, { version, layout }) {
     } catch (left) { return { refused: 'broken', detail: `${detail} / ${oneLine(left)}` } }
     return { refused: 'failed', detail }
   }
+  const { land } = session.branches
+  return {
+    commit, publish: alone ? 'published' : publishes ? 'apart' : 'off',
+    ...land && land !== branch ? await reachLand(root, { session, commit, names, message, version }) : { land: null },
+  }
+}
+
+const namedFiles = (t, files) => files.slice(0, NAMED_FILES).join(', ') +
+  (files.length > NAMED_FILES ? t(` and ${files.length - NAMED_FILES} more`, ` 외 ${files.length - NAMED_FILES}개`) : '')
+
+// Why the land branch did not take the files, for the owner, when no line of Git says it.
+function landText(t, { landReason, landFiles = [], landBranch, landVersion }, server) {
+  const named = namedFiles(t, landFiles)
+  return {
+    'no-branch': () => t(`There is no local branch ${landBranch}.`, `로컬 브랜치 ${landBranch}가 없습니다.`),
+    newer: () => t(`${landBranch} has GUSTA ${landVersion}, which is newer than the server's ${server}.`,
+      `${landBranch}의 GUSTA ${landVersion}이 서버의 ${server}보다 새 버전입니다.`),
+    changed: () => t(`These files on ${landBranch} are not as GUSTA installed them: ${named}.`,
+      `${landBranch}에서 GUSTA가 설치한 내용과 다른 파일: ${named}.`),
+    tools: () => t(`${landBranch} has GUSTA for a tool that the project's folder lacks: ${named}.`,
+      `${landBranch}에는 프로젝트 폴더에 없는 도구의 GUSTA가 있습니다: ${named}.`),
+    uncommitted: () => t(`The folder that has ${landBranch} checked out has changes that are not committed: ${named}.`,
+      `${landBranch}를 체크아웃한 폴더에 커밋하지 않은 변경이 있습니다: ${named}.`),
+  }[landReason]()
 }
 
 // Why nothing was installed or updated, for the owner.
 function refusalText(t, { refused, files = [], detail }) {
-  const named = files.slice(0, NAMED_FILES).join(', ') + (files.length > NAMED_FILES ? t(` and ${files.length - NAMED_FILES} more`, ` 외 ${files.length - NAMED_FILES}개`) : '')
+  const named = namedFiles(t, files)
   return {
     'not-held': () => t('The GUSTA of this project needs no install and no update.', '이 프로젝트의 GUSTA는 설치하거나 업데이트할 필요가 없습니다.'),
     working: () => t('A turn or a run works in this room. Try again when it has ended.', '이 방에서 작업이 진행 중입니다. 끝난 뒤 다시 누르세요.'),
@@ -211,7 +329,11 @@ export function create({ env, services, journal, clock = Date.now, deps = {} }) 
       const options = { version: server, layout: tool ? layoutOf(tool) : null }
       return users ? users.invoke('./hyper-kit.mjs', 'changeKit', root, options) : changeKit(root, options)
     })().catch(error => ({ refused: 'unknown', detail: oneLine(error) }))
-    if (!result.refused) return tell(id, { state: 'done', ...change, commit: result.commit, publish: result.publish })
+    if (!result.refused) {
+      const { commit, publish, land } = result
+      const landDetail = result.landReason ? landText(translator(await readUiLanguage()), result, server) : result.landDetail
+      return tell(id, { state: 'done', ...change, commit, publish, land, ...landDetail && { landDetail } })
+    }
     const reason = CONTRACT.kitRefusals.includes(result.refused) ? result.refused : 'failed', files = result.files ?? []
     const error = refusalText(translator(await readUiLanguage()), result)
     tell(id, { state: 'failed', ...change, reason, files, error })
