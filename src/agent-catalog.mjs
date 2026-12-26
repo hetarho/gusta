@@ -1,5 +1,4 @@
-import { execFile } from 'node:child_process'
-import { parseArgs, promisify } from 'node:util'
+import { parseArgs } from 'node:util'
 import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, ownSignIn, signInPlace, unsafeSignIn } from './accounts.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
@@ -7,8 +6,8 @@ import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.m
 import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
 import { accountKey, limitsRuntime, readLimits, reportedUsage, usageShare, usageStatement } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { runProbe } from './probe-run.mjs'
 
-const execute = promisify(execFile)
 
 // Chat keeps healthy sign-in checks between turns. A provider's authentication
 // error takes precedence until a probe observes a new sign-in.
@@ -185,7 +184,7 @@ export function parseCodexLogin(result) {
 
 // `until`: keep stdin open until the output satisfies it, for a server that drops requests at EOF.
 async function run(command, args, { env, cwd, input, until, timeout = 10000 }) {
-  const call = execute(command, args, { env, cwd, timeout, maxBuffer: 32 * 1024 * 1024 })
+  const call = runProbe(command, args, { env, cwd, timeoutMs: timeout, maxBuffer: 32 * 1024 * 1024 })
   const stdin = call.child?.stdin
   if (until) {
     let output = ''

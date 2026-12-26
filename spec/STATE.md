@@ -53,7 +53,7 @@ gusta-registered: true
 | T498 | One removal covers every kind of worktree GUSTA creates | HYPER ARCH | T493 | todo |
 | T499 | The hyper server runs the removal for every project at its start and every hour | HYPER ARCH | T496 T498 T500 | todo |
 | T500 | Run records are removed 14 days after their work landed, and Git's maintenance runs | ARCH | T498 | todo |
-| T501 | A probe of a tool is killed when it ignores its time limit | ARCH | - | todo |
+| T501 | A probe of a tool is killed when it ignores its time limit | ARCH | - | doing@261226.cleanup |
 | T502 | An upgrade keeps the running version and the one before it | HYPER ARCH | - | todo |
 | T503 | Tests leave no process and no folder behind | ARCH | - | todo |
 

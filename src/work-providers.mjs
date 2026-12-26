@@ -1,6 +1,4 @@
 import { accounts } from './accounts.mjs'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import os from 'node:os'
@@ -16,8 +14,9 @@ import { EFFORTS } from './spec-format.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { git } from './workspace.mjs'
 import { readLimits, activeLimits, limitBlocks, routingUsage } from './provider-limits.mjs'
+import { runProbe } from './probe-run.mjs'
 
-const execute = promisify(execFile)
+const PROBE_TIMEOUT_MS = 5000
 const adapter = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
 // Preserve the existing auto-probe priority, independent of the settings display order.
 const supported = ['codex', ...AGENT_TOOLS.filter((name) => name !== 'codex')]
@@ -29,8 +28,8 @@ const knownKey = (provider, env) => `${provider}\0${env.PATH ?? ''}`
 async function probe(provider, cwd, env) {
   try {
     const [{ stdout: version }, usage] = await Promise.all([
-      execute(provider, ['--version'], { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 }),
-      execute(provider, PROVIDERS[provider].help, { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 }),
+      runProbe(provider, ['--version'], { cwd, env, timeoutMs: PROBE_TIMEOUT_MS, maxBuffer: 1024 * 1024 }),
+      runProbe(provider, PROVIDERS[provider].help, { cwd, env, timeoutMs: PROBE_TIMEOUT_MS, maxBuffer: 1024 * 1024 }),
     ])
     // agy prints its help to stderr.
     const help = usage.stdout + usage.stderr
@@ -46,12 +45,12 @@ async function probe(provider, cwd, env) {
 // The optional flags a provider CLI supports, without a model call: this process's inspection
 // when it ran, else one cached `--help`. A failed probe (even a synchronous spawn error) means none.
 // The cache lives for the process: a CLI updated mid-run keeps its first answer until the next run.
-export async function providerFlags(provider, { env = process.env, cwd, run = execute } = {}) {
+export async function providerFlags(provider, { env = process.env, cwd, run = runProbe } = {}) {
   if (!PROVIDERS[provider]?.optional?.length) return []
   const key = knownKey(provider, env)
   if (!known.has(key)) known.set(key, (async () => {
     try {
-      const help = run(provider, PROVIDERS[provider].help, { cwd, env, timeout: 5000, maxBuffer: 1024 * 1024 })
+      const help = run(provider, PROVIDERS[provider].help, { cwd, env, timeoutMs: PROBE_TIMEOUT_MS, maxBuffer: 1024 * 1024 })
       help.child?.stdin?.end()
       const { stdout, stderr } = await help
       return listed(provider, stdout + stderr)
@@ -75,10 +74,10 @@ export async function inspectOrca(options = {}) {
   ]
   for (const command of candidates) {
     let version
-    try { version = (await execute(command, ['--version'], { env, cwd: options.targetRoot, timeout: 5000 })).stdout.trim() } catch { continue }
+    try { version = (await runProbe(command, ['--version'], { env, cwd: options.targetRoot, timeoutMs: PROBE_TIMEOUT_MS })).stdout.trim() } catch { continue }
     let reachable = false, capabilities = [], error = null
     try {
-      const receipt = JSON.parse((await execute(command, ['status', '--json'], { env, cwd: options.targetRoot, timeout: 5000, maxBuffer: 1024 * 1024 })).stdout)
+      const receipt = JSON.parse((await runProbe(command, ['status', '--json'], { env, cwd: options.targetRoot, timeoutMs: PROBE_TIMEOUT_MS, maxBuffer: 1024 * 1024 })).stdout)
       reachable = receipt.ok === true && receipt.result?.runtime?.reachable === true
       capabilities = (receipt.result?.runtime?.capabilities ?? []).filter((value) => value.startsWith('orchestration.'))
       if (!reachable) error = 'runtime-unavailable'
