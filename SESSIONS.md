@@ -584,6 +584,7 @@ gusta-kind: sessions
 - 261226 parked T525: T525: review findings remain after 2 fix rounds (P2 T542 · src/hyper-rooms.mjs:1224, 528-532, P2 T542 · test/hyper-lobby.test.mjs:1593-1619, test/hyper-rooms.test.mjs:2459-2491); decide how to proceed
 - 261226 decided T526: agy의 최신 버전을 어디서 읽나 → 벤더 설치 스크립트가 읽는 manifest(버전만, 게시 시각 없음)를 쓰고, 게시 시각이 없으면 서버가 그 버전을 처음 본 때부터 24시간을 센다 (alt: 문서화된 출처가 없으니 최신 버전 없음으로 두어 agy는 서버가 갱신하지 않음). Codex 갱신 명령 → codex update가 아니라 설치 명령에 읽은 버전을 붙인 npm install (alt: codex update, npm 설치에서의 동작이 문서에 없음). 기록 파일에는 계정 라벨을 넣지 않고 어느 사용자의 사본·계정인지만 남긴다
 - 261226 decided T527 HYPER-51: T527: 설정이 off일 때 손으로 시작한 업데이트를 할까? → 한다. off는 서버가 스스로 하는 업데이트와 알림만 끄고, 소유자가 명령·버튼으로 시작한 업데이트는 실행한다 (대안: off면 손으로도 거절). 이유: HYPER-51은 손 업데이트를 소유자의 명령으로 따로 정했다. 함께 정한 것: 첫 검사는 서버 시작 때가 아니라 첫 주기에 하고 상태 조회는 마지막 읽기가 한 주기보다 오래되면 다시 읽는다(시작 직후는 버전 이동의 시작 검사 중일 수 있다). --after-turn은 요청 때 열려 있던 로비 턴만 기다리고, 그 뒤 다른 작업이 있으면 거절을 system 이벤트(tools, event refused)로 남긴다. 버전 이동이 진행 중이면 업데이트를 미룬다. 새 이벤트 종류 tools 때문에 test/hyper-external-allow.test.mjs의 표와 새 테스트 파일을 touches에 더했다
+- 261226 decided T544: hyper-tools-update가 off일 때 수동 업데이트(터미널·설정 버튼·로비 요청)를 허용할까? 선택: 거절한다(HYPER-51 문장 그대로, 리뷰 추천). 대안: off에서도 수동은 허용 — 그러려면 HYPER-51을 먼저 바꾼다. 이유: SSOT가 off에서 서버가 도구를 업데이트하지 않는다고 적고 있고 되돌리기 쉽다
 
 ## unlanded
 | id | tag | branch | commit | at |
