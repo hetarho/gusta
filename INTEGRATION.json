@@ -1102,11 +1102,11 @@
       "branch": "gusta-session-start-lockfix-0fa0a286",
       "head": "4cd4d8fbdfd2be8bd550cc56a29a018e8da893c7",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T15:30:03.785Z",
+      "status": "paused",
+      "at": "2026-12-26T15:30:05.536Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "de6762b00f55639ed3ad159f375c0e67e956cc32"
     }
   },
