@@ -15,6 +15,8 @@ const plain = (text, limit = 500) => stripVTControlCharacters(String(text ?? '')
   .replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ' ').trim().slice(0, limit)
 const slugPattern = /^[a-z0-9][a-z0-9-]{0,39}$/
 const parse = text => { try { return JSON.parse(text) } catch { return null } }
+export const decisionRef = id => 'refs/gusta/choices/' + id.replace(':', '/')
+
 const refTip = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', ref], [1, 128]))?.trim()
 
 // Name below refs/heads → { ref, commit } of what others published, in this clone's regular tracking refs.
@@ -162,6 +164,27 @@ export async function liveHubs({ runtime }, alive = processAlive) {
   return hubs
 }
 
+// A comparison closed on its choice says so in its record (abClose). The choice named the record as it was before that.
+function beforeClose(record) {
+  const { closed, ...rest } = record
+  return { ...rest, variants: Object.fromEntries(Object.entries(record.variants).map(([id, variant]) => {
+    if (!variant || typeof variant !== 'object') return [id, variant]
+    const { tip, ...open } = variant
+    return [id, open]
+  })) }
+}
+
+// The record commit a closed comparison's choice was made on, or null once it no longer names what is published: the
+// comparison is not closed, or a variant left was published at another tip than closing left it at (closed.tips; a
+// record closed before that field existed names its commit for good).
+async function closedAt(root, tip, closed) {
+  if (typeof closed?.state !== 'string') return null
+  if (!closed.tips || typeof closed.tips !== 'object') return closed.state
+  const [now] = await batchShow(root, [tip + ':tips.json'])
+  const left = parse(now)
+  return left && Object.entries(left).every(([branch, sha]) => closed.tips[branch] === sha) ? closed.state : null
+}
+
 async function showcases(ctx, published) {
   const { root, runtime, shared } = ctx
   const groups = [], records = new Map()
@@ -178,9 +201,9 @@ async function showcases(ctx, published) {
     if (!name.endsWith('.json') || !slugPattern.test(slug) || records.has(slug)) continue
     const local = await readJSON(path.join(dir, name)).catch(() => null)
     if (!local || (shared && local.published?.state)) continue
-    records.set(slug, { record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
+    records.set(slug, { local, record: portable(local), feedback: await readFeedback(path.join(dir, slug, 'feedback.json')), published: false })
   }
-  for (const [slug, { record, feedback, published: listed, tip }] of records) {
+  for (const [slug, { record, feedback, published: listed, tip, local }] of records) {
     if (record?.slug !== slug || !record.variants) continue
     const options = []
     for (const [id, variant] of Object.entries(record.variants)) {
@@ -190,18 +213,22 @@ async function showcases(ctx, published) {
       const detail = [run?.view, run?.outcome, feedback?.notes?.[id]?.note, variant.branch].map(v => plain(v)).filter(Boolean).join(' · ')
       options.push({ id, title, summary: plain(run?.summary || variant.approach), detail })
     }
-    // Published record commits include the variant tips. Compare local
-    // branches directly when the project has sharing disabled.
-    const tips = tip ?? await Promise.all(options.map(o => refTip(root, 'refs/heads/ab/' + slug + '/' + o.id)))
+    // Published record commits include the variant tips: a closed comparison names the commit its choice was made on
+    // while the variants left stand where that commit published them. One published again since then names a new source.
+    // Compare local branches directly when the project has sharing disabled. A variant removed once the choice was
+    // recorded keeps the tip its record holds, so that choice still names this source.
+    const tips = (tip && (await closedAt(root, tip, record.closed) ?? tip)) ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
     const chosen = feedback?.chosen?.variant
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
-      chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([record, feedback?.chosen, tips]) })
+      chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([beforeClose(record), feedback?.chosen, tips]) })
   }
   return groups
 }
 
-export async function choiceSources(ctx) {
+const KINDS = { yammy: improvements, sketch: sketches, showcase: showcases }
+// `kinds` narrows what is read to those comparison kinds.
+export async function choiceSources(ctx, kinds = Object.keys(KINDS)) {
   const published = await publishedRefs(ctx)
-  const sets = await Promise.all([improvements(ctx, published), sketches(ctx, published), showcases(ctx, published)])
+  const sets = await Promise.all(kinds.map(kind => KINDS[kind](ctx, published)))
   return sets.flat().filter(g => g.options.length).sort((a, b) => a.id.localeCompare(b.id))
 }

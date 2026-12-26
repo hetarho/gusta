@@ -5,15 +5,18 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { projectId } from '../src/hyper-contract.mjs'
+import { CONTRACT, projectId } from '../src/hyper-contract.mjs'
 import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import * as kitModule from '../src/hyper-kit.mjs'
 import * as progressModule from '../src/hyper-progress.mjs'
 import * as roomsModule from '../src/hyper-rooms.mjs'
 import * as workspacesModule from '../src/hyper-workspaces.mjs'
+import { publishSessionBranch } from '../src/session-publish.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
+import { setUiLanguage } from '../src/ui-language.mjs'
+import { git as runGit } from '../src/workspace.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 
@@ -207,9 +210,11 @@ test('with the two users the project user makes, reads and moves the workspace, 
   await send()
   const b = await another(), folder = path.join(base, '.gusta-worktrees')
   await assert.rejects(send(b), { statusCode: 409, message: /^The workspace of this conversation has no GUSTA for claude\./ })
-  const place = invoked.at(-1).at(-1)
+  const place = invoked.findLast(([, name]) => name !== 'sweepWorkspaces').at(-1)
   assert.ok(place.startsWith(folder))
-  assert.deepEqual(invoked, [
+  // The sweep a message causes runs beside it.
+  assert.deepEqual(invoked.filter(([, name]) => name === 'sweepWorkspaces').map(([module, , { root: swept }]) => [module, swept]), [['./hyper-workspaces.mjs', root]])
+  assert.deepEqual(invoked.filter(([, name]) => name !== 'sweepWorkspaces'), [
     ['./hyper-kit.mjs', 'installedVersion', root], ['./hyper-kit.mjs', 'installedVersion', root],
     ['./hyper-workspaces.mjs', 'openWorkspace', root, b], ['./hyper-kit.mjs', 'installedVersion', place],
     ['./hyper-workspaces.mjs', 'followLand', root, b], ['./hyper-workspaces.mjs', 'takeKit', root, b],
@@ -625,4 +630,348 @@ test('a take that fails leaves the folder as it was and says why', async t => {
   assert.match(result.detail, /index\.lock/)
   await rm(lock)
   assert.deepEqual([await git(folder, 'rev-parse', 'HEAD'), await git(folder, 'status', '--porcelain')], [before, ''])
+})
+
+// A room with one further conversation whose work in its workspace is committed, and a clock two hours on.
+async function worked(t, { land = true } = {}) {
+  const room = await setup(t)
+  const { root, write, send, another } = room
+  await send()
+  const b = await another(), folder = await send(b), branch = `gusta-chat-${b.slice(0, 8)}`
+  await write('b.txt', 'b\n', folder)
+  await commitAll(folder, 'work')
+  if (land) await git(root, 'merge', '-q', '--ff-only', branch)
+  const later = Date.now() + 2 * workspacesModule.WORKSPACE_QUIET_MS
+  const sweep = (talk = {}, { remove, sizes, ...deps } = {}) => workspacesModule.sweepWorkspaces(
+    { root, conversations: [{ id: b, busy: false, at: new Date().toISOString(), ...talk }], remove, sizes }, { now: () => later, size: async () => 2048, ...deps })
+  const has = async name => Boolean(await git(root, 'branch', '--list', name))
+  return Object.assign(room, { b, folder, branch, sweep, has, later })
+}
+const exists = folder => realpath(folder).then(() => true, () => false)
+// A push by code of GUSTA: the push by commit as its callers send it, then its record. Answers whether it recorded.
+async function gustaPush(cwd, remote, branch, { expected = true } = {}) {
+  const commit = await git(cwd, 'rev-parse', branch)
+  const report = await runGit(cwd, ['push', workspacesModule.PUSH_REPORT, remote, `${commit}:refs/heads/${branch}`])
+  assert.equal(await workspacesModule.recordPush({ root: cwd, remote, branch, commit, report }), expected)
+}
+// A room whose further conversation has committed work that has not landed, and a bare remote `origin`.
+async function withRemote(t) {
+  const room = await worked(t, { land: false }), remote = path.join(room.base, 'remote.git')
+  await git(room.base, 'init', '-q', '--bare', remote)
+  await git(room.root, 'remote', 'add', 'origin', remote)
+  const remove = () => workspacesModule.removeWorkspace({ root: room.root, conversation: room.b })
+  const record = async () => (await runGit(room.root, ['rev-parse', '--verify', '--quiet', `refs/gusta/pushed/origin/${room.branch}`], [1]))?.trim() ?? null
+  return Object.assign(room, { remote, remove, record })
+}
+
+test('the sweep removes a workspace whose work has landed, with its branch here and the remote\'s copy at the same commit', async t => {
+  const { base, root, folder, branch, sweep, has } = await worked(t)
+  const remote = path.join(base, 'remote.git')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', branch)
+  assert.deepEqual(await sweep(), { removed: 1, freed: 2048, kept: [] })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch)], [false, false, ''])
+})
+
+test('the sweep leaves a remote branch whose tip is not the local tip', async t => {
+  const { base, root, folder, branch, sweep, has } = await worked(t)
+  const remote = path.join(base, 'remote.git')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', branch)
+  // Someone else pushed to it since: this clone still sees the commit it pushed.
+  await git(root, 'push', '-q', 'origin', `main~1:refs/heads/${branch}`, '--force')
+  await git(root, 'update-ref', `refs/remotes/origin/${branch}`, branch)
+  assert.equal((await sweep()).removed, 1)
+  assert.deepEqual([await exists(folder), await has(branch), Boolean(await git(remote, 'branch', '--list', branch))], [false, false, true])
+})
+
+test('the sweep keeps a workspace for each condition that does not hold, and says which', async t => {
+  const { root, write, folder, branch, sweep, has, b, later } = await worked(t)
+  const kept = async (why, ...args) => {
+    const result = await sweep(...args)
+    assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, [why]], why)
+    assert.deepEqual([await exists(folder), await has(branch)], [true, true], why)
+    return result.kept[0]
+  }
+  await kept('busy', { busy: true })
+  await kept('recent', { at: new Date(later - workspacesModule.WORKSPACE_QUIET_MS + 1000).toISOString() })
+  await kept('unknown', { id: 'another-conversation' })
+  const fails = match => async (cwd, args) => {
+    if (match(args)) throw Object.assign(new Error('git failed'), { code: 128 })
+    return runGit(cwd, args)
+  }
+  // Git cannot say whether the work has landed.
+  await kept('unknown', {}, { git: fails(args => args[0] === 'rev-list') })
+  await kept('failed', {}, { git: fails(args => args[0] === 'worktree' && args[1] === 'remove') })
+  await write('spec/SETTINGS.md', '# SETTINGS\n\n- orchestrator: claude\n- land: main\n- prune-branches: false\n')
+  await kept('off')
+  await git(root, 'checkout', '-q', 'spec/SETTINGS.md')
+
+  await write('new.txt', '', folder)
+  assert.deepEqual(await kept('dirty'), { conversation: b, path: folder, bytes: 2048, age: (await kept('dirty')).age, commits: 0, dirty: 1, own: true, why: 'dirty' })
+  await rm(path.join(folder, 'new.txt'))
+  await write('b.txt', 'changed\n', folder)
+  assert.equal((await kept('dirty')).dirty, 1)
+  await commitAll(folder, 'more')
+  const ahead = await kept('ahead', { at: new Date(0).toISOString() })
+  assert.deepEqual([ahead.commits, ahead.dirty, ahead.age > workspacesModule.WORKSPACE_QUIET_MS], [1, 0, true])
+  // Only listing removes nothing, also what could go.
+  await git(root, 'merge', '-q', '--ff-only', branch)
+  assert.deepEqual(await sweep({}, { remove: false, sizes: false }), { removed: 0, freed: 0, kept: [] })
+  assert.equal(await exists(folder), true)
+  assert.equal((await sweep()).removed, 1)
+})
+
+test('after a removal the conversation keeps its history, and its next message makes a new workspace from the land branch under a new branch name', async t => {
+  const room = await worked(t)
+  const { root, id, b, folder, branch, send, has } = room
+  // The room's own sweep, two hours on.
+  room.context.clock = () => Date.now() + 2 * workspacesModule.WORKSPACE_QUIET_MS
+  await room.restart()
+  const before = await room.conversations.read(`room:${id}`, b)
+  const result = await room.rooms.sweepWorkspaces(id, { sizes: false })
+  assert.deepEqual([result.removed, await exists(folder), await has(branch)], [1, false, false])
+  assert.deepEqual(await room.conversations.read(`room:${id}`, b), before)
+  await git(root, 'commit', '-q', '--allow-empty', '-m', 'later')
+  const again = await send(b, 'more')
+  assert.equal(again, folder)
+  assert.deepEqual([await git(again, 'branch', '--show-current'), await git(again, 'rev-parse', 'HEAD')], [`${branch}-2`, await git(root, 'rev-parse', 'main')])
+  assert.equal(room.frames(b).filter(frame => frame.type === 'answer').length, 2)
+  // Removed while its engine is open: the next message opens one in a new workspace again.
+  assert.equal((await room.rooms.sweepWorkspaces(id, { sizes: false })).removed, 1)
+  assert.equal(await send(b, 'last'), folder)
+  assert.equal(await git(folder, 'branch', '--show-current'), `${branch}-3`)
+})
+
+test('the room\'s sweep keeps the workspace of a conversation that had a message within the hour', async t => {
+  const room = await worked(t)
+  const result = await room.rooms.sweepWorkspaces(room.id, { sizes: false })
+  assert.deepEqual([result.removed, result.kept.map(entry => entry.why), await exists(room.folder)], [0, ['recent'], true])
+})
+
+test('the sweep keeps a workspace when no land branch is known and the project folder is on no branch', async t => {
+  const { root, write, folder, branch, sweep, has } = await worked(t, { land: false })
+  // No land setting, no remote, and the only branches checked out are the ones made for conversations.
+  await write('spec/SETTINGS.md', '# SETTINGS\n\n- orchestrator: claude\n')
+  await git(root, 'checkout', '-q', '--detach')
+  const tip = await git(root, 'rev-parse', branch)
+  const result = await sweep()
+  assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, ['unknown']])
+  assert.deepEqual([await exists(folder), await has(branch), await git(root, 'rev-parse', branch)], [true, true, tip])
+})
+
+test('the sweep keeps a workspace that the owner switched to a branch whose name only starts like its own', async t => {
+  const { base, root, folder, branch, sweep, has } = await worked(t)
+  const remote = path.join(base, 'remote.git'), mine = `${branch}-backup`
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(folder, 'checkout', '-q', '-b', mine)
+  await git(root, 'push', '-q', 'origin', mine)
+  const result = await sweep()
+  assert.deepEqual([result.removed, result.kept.map(entry => entry.why)], [0, ['unknown']])
+  assert.deepEqual([await exists(folder), await has(mine), await has(branch), Boolean(await git(remote, 'branch', '--list', mine))], [true, true, true, true])
+  assert.equal(await runGit(root, ['config', '--get', `gusta-chat.${branch.slice('gusta-chat-'.length)}.round`], [1]), null)
+})
+
+test('the room lists the workspaces that hold work not landed, and removes one only when asked', async t => {
+  const room = await worked(t, { land: false })
+  const { base, root, id, b, folder, branch, write, has, another, send } = room
+  const remote = path.join(base, 'remote.git')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await gustaPush(root, 'origin', branch)
+  // A further conversation whose workspace holds nothing of its own is not listed.
+  const c = await another()
+  await send(c)
+  await write('new.txt', '', folder)
+  const [listed, ...rest] = await room.rooms.workspaces(id)
+  assert.deepEqual(rest, [])
+  assert.deepEqual({ ...listed, bytes: typeof listed.bytes, age: typeof listed.age }, { conversation: b, bytes: 'number', age: 'number', commits: 1, dirty: 1 })
+  assert.deepEqual([await exists(folder), await has(branch)], [true, true], 'listing removes nothing')
+
+  const { roomWorkspaces, removeRoomWorkspace } = CONTRACT.routes
+  const routes = roomsModule.routes(room.context, room.rooms)
+  const route = contract => routes.find(({ method, path: at }) => method === contract.method && at === contract.path)
+  assert.deepEqual((await route(roomWorkspaces).handler({ params: { id } })).map(entry => entry.conversation), [b])
+  await assert.rejects(route(removeRoomWorkspace).handler({ params: { id, conversation: 'none' } }), { statusCode: 404 })
+  const before = await room.conversations.read(`room:${id}`, b)
+  assert.deepEqual(await route(removeRoomWorkspace).handler({ params: { id, conversation: b } }), { removed: true })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch)], [false, false, ''])
+  assert.deepEqual(await room.conversations.read(`room:${id}`, b), before, 'the conversation stays')
+  assert.deepEqual(await room.rooms.workspaces(id), [])
+  await assert.rejects(room.rooms.removeWorkspace(id, b), { statusCode: 404 })
+})
+
+test('a workspace switched to another branch is not listed, and its removal is refused with everything kept', async t => {
+  const room = await worked(t, { land: false })
+  const { root, id, b, folder, branch, write, has } = room
+  await git(folder, 'checkout', '-q', '-b', 'mine')
+  await write('new.txt', '', folder)
+  assert.deepEqual(await room.rooms.workspaces(id), [])
+  await assert.rejects(room.rooms.removeWorkspace(id, b), { statusCode: 409 })
+  await assert.rejects(workspacesModule.removeWorkspace({ root, conversation: b }), { code: 'NOT_OWN' })
+  assert.deepEqual([await exists(path.join(folder, 'new.txt')), await has('mine'), await has(branch)], [true, true, true])
+})
+
+test('the removal leaves a remote branch that got a commit since, and removes one that is only behind', async t => {
+  const room = await worked(t, { land: false })
+  const { base, root, id, b, folder, branch, write, has } = room
+  const [moved, behind] = ['moved.git', 'behind.git'].map(name => path.join(base, name))
+  for (const [name, remote] of [['moved', moved], ['behind', behind]]) {
+    await git(base, 'init', '-q', '--bare', remote)
+    await git(root, 'remote', 'add', name, remote)
+    await gustaPush(root, name, branch)
+  }
+  // Someone else pushed to the one: this clone still sees the commit it pushed. The workspace went on past the other.
+  const other = path.join(base, 'other')
+  await git(base, 'clone', '-q', '--branch', branch, moved, other)
+  for (const [key, value] of [['user.name', 'O'], ['user.email', 'o@example.test']]) await git(other, 'config', key, value)
+  await write('theirs.txt', '', other)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', 'theirs')
+  await git(other, 'push', '-q', 'origin', branch)
+  const theirs = await git(other, 'rev-parse', 'HEAD')
+  await write('more.txt', '', folder)
+  await git(folder, 'add', '.')
+  await git(folder, 'commit', '-qm', 'more')
+  await assert.rejects(room.rooms.removeWorkspace(id, b), error => error.statusCode === 424 && /moved/.test(error.message))
+  assert.deepEqual([await exists(folder), await has(branch)], [false, false])
+  assert.deepEqual([await git(moved, 'rev-parse', branch), await git(behind, 'branch', '--list', branch)], [theirs, ''])
+})
+
+test('the removal leaves a remote branch whose new commit was pulled into the workspace', async t => {
+  const room = await worked(t, { land: false })
+  const { base, root, id, b, folder, branch, write, has } = room
+  const remote = path.join(base, 'remote.git'), other = path.join(base, 'other')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await gustaPush(folder, 'origin', branch)
+  await git(base, 'clone', '-q', '--branch', branch, remote, other)
+  for (const [key, value] of [['user.name', 'O'], ['user.email', 'o@example.test']]) await git(other, 'config', key, value)
+  await write('theirs.txt', '', other)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', 'theirs')
+  await git(other, 'push', '-q', 'origin', branch)
+  const theirs = await git(other, 'rev-parse', 'HEAD')
+  // The pull moves the branch and what this clone knows of the remote to their commit: nothing here pushed it.
+  await git(folder, 'pull', '-q', '--ff-only', 'origin', branch)
+  assert.equal(await git(root, 'rev-parse', `refs/remotes/origin/${branch}`), theirs)
+  await assert.rejects(room.rooms.removeWorkspace(id, b), { statusCode: 424 })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'rev-parse', branch)], [false, false, theirs])
+})
+
+test('the removal takes a remote branch that the workspace pushed again after a pull', async t => {
+  const room = await worked(t, { land: false })
+  const { base, root, id, b, folder, branch, write, has } = room
+  const remote = path.join(base, 'remote.git'), other = path.join(base, 'other')
+  await git(base, 'init', '-q', '--bare', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await gustaPush(folder, 'origin', branch)
+  await git(base, 'clone', '-q', '--branch', branch, remote, other)
+  for (const [key, value] of [['user.name', 'O'], ['user.email', 'o@example.test']]) await git(other, 'config', key, value)
+  await write('theirs.txt', '', other)
+  await git(other, 'add', '.')
+  await git(other, 'commit', '-qm', 'theirs')
+  await git(other, 'push', '-q', 'origin', branch)
+  await git(folder, 'pull', '-q', '--ff-only', 'origin', branch)
+  await write('more.txt', '', folder)
+  await git(folder, 'add', '.')
+  await git(folder, 'commit', '-qm', 'more')
+  await gustaPush(folder, 'origin', branch)
+  assert.deepEqual(await room.rooms.removeWorkspace(id, b), { removed: true })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch)], [false, false, ''])
+})
+
+test('the removal is refused in the owner\'s language while a turn works in that workspace', async t => {
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const calls = []
+  const room = await setup(t, { deps: {
+    workspaces: { removeWorkspace: async args => { calls.push(args); return { removed: true } } },
+    editorChat: async options => ({
+      receive: async frame => {
+        if (frame.type !== 'send') return
+        options.emit({ type: 'start', text: frame.text, speaker: 'claude' })
+        if (frame.text === 'long') await held
+        options.emit({ type: 'answer', text: 'done' })
+      },
+      dispose: () => {},
+    }),
+  } })
+  const { id, rooms, another } = room
+  await setUiLanguage('ko')
+  await rooms.receive(id, { type: 'send', text: 'hi' })
+  const b = await another()
+  await rooms.receive(id, { type: 'send', text: 'hi', conversation: b })
+  const working = rooms.receive(id, { type: 'send', text: 'long', conversation: b })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await assert.rejects(rooms.removeWorkspace(id, b), error => error.statusCode === 409 && /작업 중/.test(error.message))
+  assert.deepEqual(calls, [])
+  release()
+  await working
+  // At rest the injected removal gets the project folder and the conversation, and nothing else.
+  assert.deepEqual(await rooms.removeWorkspace(id, b), { removed: true })
+  assert.deepEqual(calls, [{ root: room.root, conversation: b }])
+})
+
+test('the removal leaves a remote branch at a commit the owner pushed from the same clone after GUSTA\'s push', async t => {
+  const { root, folder, branch, write, has, remote, remove, record } = await withRemote(t)
+  await gustaPush(folder, 'origin', branch)
+  await write('owner.txt', '', folder)
+  await commitAll(folder, 'owner')
+  const owner = await git(folder, 'rev-parse', 'HEAD')
+  await git(folder, 'push', '-q', 'origin', branch)
+  assert.equal(await git(root, 'rev-parse', `refs/remotes/origin/${branch}`), owner)
+  await assert.rejects(remove(), { code: 'REMOTE_KEPT', remote: 'origin' })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'rev-parse', branch), await record()], [false, false, owner, null])
+})
+
+test('the removal leaves a remote branch without a record of GUSTA\'s push, or with one that is no commit', async t => {
+  for (const unreadable of [false, true]) {
+    const { root, folder, branch, has, remote, remove, record } = await withRemote(t)
+    await git(folder, 'push', '-q', 'origin', branch)
+    const tip = await git(folder, 'rev-parse', 'HEAD')
+    if (unreadable) await git(root, 'update-ref', `refs/gusta/pushed/origin/${branch}`, await git(root, 'rev-parse', 'HEAD:a.txt'))
+    await assert.rejects(remove(), { code: 'REMOTE_KEPT' })
+    assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'rev-parse', branch), await record()], [false, false, tip, null])
+  }
+})
+
+test('the push of a session\'s work copy records its commit, and the removal then takes the remote branch', async t => {
+  const { root, folder, branch, has, remote, remove, record } = await withRemote(t)
+  const context = { root: folder, remote: 'origin', branch, branches: { sessionPush: true } }
+  const tip = await git(folder, 'rev-parse', 'HEAD')
+  assert.equal((await publishSessionBranch(context)).pushed, true)
+  assert.deepEqual([await record(), await git(remote, 'rev-parse', branch)], [tip, tip])
+  // Only the branch of a conversation is recorded.
+  assert.equal(await workspacesModule.recordPush({ root, remote: 'origin', branch: 'main', commit: tip, report: ` \t${tip}:refs/heads/main\t[ok]\n` }), false)
+  assert.deepEqual(await remove(), { removed: true })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'branch', '--list', branch), await record()], [false, false, '', null])
+})
+
+test('a push by GUSTA that finds the owner\'s commit already on the remote records nothing, and the removal leaves the branch', async t => {
+  const { folder, branch, write, has, remote, remove, record } = await withRemote(t)
+  await gustaPush(folder, 'origin', branch)
+  const first = await record()
+  await write('mine.txt', '', folder)
+  await commitAll(folder, 'typed by the owner')
+  const mine = await git(folder, 'rev-parse', 'HEAD')
+  // The owner pushes the new commit by hand; publishing the same commit then changes nothing on the remote.
+  await git(folder, 'push', '-q', 'origin', branch)
+  await gustaPush(folder, 'origin', branch, { expected: false })
+  assert.equal(await record(), first)
+  await assert.rejects(remove(), { code: 'REMOTE_KEPT', remote: 'origin' })
+  assert.deepEqual([await exists(folder), await has(branch), await git(remote, 'rev-parse', branch)], [false, false, mine])
+})
+
+test('a first push by GUSTA of a commit the owner already pushed records nothing', async t => {
+  const { folder, branch, remote, remove, record } = await withRemote(t)
+  const mine = await git(folder, 'rev-parse', 'HEAD')
+  await git(folder, 'push', '-q', 'origin', branch)
+  await gustaPush(folder, 'origin', branch, { expected: false })
+  assert.equal(await record(), null)
+  await assert.rejects(remove(), { code: 'REMOTE_KEPT', remote: 'origin' })
+  assert.equal(await git(remote, 'rev-parse', branch), mine)
 })

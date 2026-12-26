@@ -2205,9 +2205,10 @@ export async function vibeLoop(options = {}, injected = {}) {
         await (await openIntegration(context)).close({ tag: options.tag, empty: !changed.length, reason: reason ?? 'session-stopped' }).catch((caught) => event('integration-close-error', { error: caught.message }))
       }
     }
-    // After the last push: this loop's wip/<tag> and merged work leftovers (prune-branches). A failed
-    // loop keeps its snapshot for recovery; a prune error is reported, never a loop failure.
-    if (initialized && !error) pruned = await deps.prune({ ...options, targetRoot: root, tag: options.tag }).catch((caught) => ({ ok: false, error: caught.message }))
+    // After the last push: the one removal of what has landed (prune-branches), also when the loop ended
+    // with an error. Only a loop that ended well gives up its wip/<tag>: a failed one keeps that snapshot
+    // for recovery. A prune error is reported, never a loop failure.
+    if (initialized) pruned = await deps.prune({ ...options, targetRoot: root, tag: error ? undefined : options.tag }).catch((caught) => ({ ok: false, error: caught.message }))
     clearInterval(watcher)
     if (watching) await watching
     if (initialized) objective = await objectiveFacts().catch(() => null)

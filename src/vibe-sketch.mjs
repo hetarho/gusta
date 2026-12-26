@@ -175,6 +175,23 @@ export async function sketchServe(options = {}, injected = {}) {
   return { ...result, ...await previewFields({ root: ctx.main, kind: 'sketch', name: slug, port: result.port, stop: { pid: result.pid } }, { env: options.env }) }
 }
 
+// Stops the recorded server of a sketch and removes its record and log. False when none is recorded.
+const forget = (ctx, slug, deps) => locked(ctx, slug, async () => {
+  const file = recordFile(ctx, slug)
+  const record = await readJSON(file).catch(() => ({})) // unreadable: nothing to signal, the record still goes
+  if (!record) return false
+  await halt(record.pid, deps)
+  await rm(file, { force: true })
+  await rm(path.join(ctx.records, `${slug}.log`), { force: true })
+  return true
+})
+
+// For the hyper orchestrator, which closed the sketch's preview itself: the same as a stop, without telling it.
+export async function sketchForget(options = {}, injected = {}) {
+  const deps = { ...DEFAULTS, ...injected }
+  return forget(await context(options, deps), slugOf(options.slug, 'sketch'), deps)
+}
+
 export async function sketchStop(options = {}, injected = {}) {
   const deps = { ...DEFAULTS, ...injected }
   if (Boolean(options.all) === Boolean(options.slug)) fail('vibe sketch stop <slug> 또는 vibe sketch stop --all')
@@ -182,15 +199,7 @@ export async function sketchStop(options = {}, injected = {}) {
   const slugs = options.all ? await recorded(ctx) : [slugOf(options.slug, 'vibe sketch stop <slug>')]
   const stopped = []
   for (const slug of slugs) {
-    await locked(ctx, slug, async () => {
-      const file = recordFile(ctx, slug)
-      const record = await readJSON(file).catch(() => ({})) // unreadable: nothing to signal, the record still goes
-      if (!record) return
-      await halt(record.pid, deps)
-      await rm(file, { force: true })
-      await rm(path.join(ctx.records, `${slug}.log`), { force: true })
-      stopped.push(slug)
-    })
+    if (await forget(ctx, slug, deps)) stopped.push(slug)
     await withdraw({ root: ctx.main, kind: 'sketch', name: slug }, { env: options.env })
   }
   return { schemaVersion: 1, ok: true, stopped }

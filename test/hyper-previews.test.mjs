@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { create, PREVIEW, routes } from '../src/hyper-previews.mjs'
+import { choices } from '../src/choices.mjs'
+import { PROJECT_ENV } from '../src/hyper-contract.mjs'
+import { previewCLI } from '../src/hyper-preview-cli.mjs'
+import { choiceStates, create, dropTree, markTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes } from '../src/hyper-previews.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
+import { fakeHyper } from './helpers/fake-hyper.mjs'
 
 const PROJECTS = [{ id: 'aaa', name: 'Shop', root: '/srv/shop' }, { id: 'bbb', name: 'notes', root: '/srv/notes' }]
 
@@ -21,13 +25,16 @@ function machine(t, settings = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   // `theirs` are pids of another user's processes, `startedIn` the project a pid's environment names.
-  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), theirs: new Set(), startedIn: new Map(), signals: [], commands: [], events: [], time: 0 }
+  const world = { ports: new Set([5001, 5002, 5003, 5004]), pids: new Set(), theirs: new Set(), startedIn: new Map(), signals: [], commands: [], events: [], trees: [], told: [], time: 0 }
   const context = {
     env: { XDG_STATE_HOME: dir },
     root: '/srv',
     settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com', ...settings },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
-    services: { projects: { find: async key => PROJECTS.find(({ id, name }) => [id, name].includes(key)) } },
+    services: {
+      projects: { find: async key => PROJECTS.find(({ id, name }) => [id, name].includes(key)) },
+      rooms: { tell: async (project, text) => { world.told.push([project, text]) } },
+    },
     clock: () => world.time,
     // The projects run under this account.
     deps: { projectAccess: async () => null, previews: {
@@ -42,6 +49,11 @@ function machine(t, settings = {}) {
         if (signal) { world.signals.push([pid, signal]); world.pids.delete(-pid) }
       },
       run: async (command, { cwd }) => { world.commands.push([command, cwd]) },
+      // `trees` holds the previews whose worktree was asked to go. A project that exists loses it.
+      removeTree: async (root, entry) => {
+        world.trees.push(entry.name)
+        if (existsSync(root)) return removeTree(root, entry)
+      },
     } },
   }
   const start = async () => {
@@ -203,23 +215,31 @@ async function repository(t) {
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const root = path.join(base, 'shop')
   const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
-  // The message keeps commits made in the same second apart.
-  const commit = message => git('commit', '-q', '--allow-empty', '-m', message)
+  // Each commit changes a file of its own: a branch of empty commits changes nothing, and so counts as landed.
+  const commit = message => {
+    writeFileSync(path.join(root, `${message}.txt`), message)
+    git('add', '-A')
+    git('commit', '-q', '-m', message)
+  }
   mkdirSync(path.join(root, 'spec'), { recursive: true })
   execFileSync('git', ['init', '-q', '-b', 'trunk', root])
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n')
+  writeFileSync(path.join(root, '.gitignore'), 'node_modules/\n')
   commit('start')
   const workspace = await inspectWorkspace({ targetRoot: root })
   const records = path.join(runtimeRoot(workspace), 'previews')
   mkdirSync(records, { recursive: true })
-  const serve = (name, port) => {
+  // What an installer leaves is ignored, so the worktree counts as clean.
+  const serve = async (name, port) => {
     const tree = path.join(worktreeHome(workspace), `preview-${name}`), record = path.join(records, `${name}.json`)
     git('worktree', 'add', '-q', '--detach', tree, name)
-    writeFileSync(path.join(tree, 'installed.txt'), '')
+    await markTree(tree)
+    mkdirSync(path.join(tree, 'node_modules'))
+    writeFileSync(path.join(tree, 'node_modules/installed.txt'), '')
     writeFileSync(record, JSON.stringify({ branch: name, path: tree, port, pid: 1 }))
     return { tree, record }
   }
-  return { base, root, git, commit, serve }
+  return { base, root, git, commit, serve, home: worktreeHome(workspace) }
 }
 const settled = async check => { for (let n = 0; !check(); n++) { assert.ok(n < 200, 'it did not happen'); await delay(20) } }
 
@@ -232,7 +252,7 @@ test('a branch preview closes when its branch lands or is gone, and only its own
   git('branch', 'fresh')
   const other = path.join(base, 'other')
   git('worktree', 'add', '-q', other, 'landing')
-  const landing = serve('landing', 5001), dropped = serve('dropped', 5002), staying = serve('staying', 5003)
+  const landing = await serve('landing', 5001), dropped = await serve('dropped', 5002), staying = await serve('staying', 5003)
   world.pids.add(71)
   const { service } = await start()
   await service.open(branch('landing', 5001, { stop: { pid: 71 } }))
@@ -251,6 +271,209 @@ test('a branch preview closes when its branch lands or is gone, and only its own
   assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
   assert.deepEqual([existsSync(other), existsSync(staying.tree), existsSync(staying.record)], [true, true, true])
   assert.match(git('branch', '--list', 'landing'), /landing/)
+})
+
+const shop = root => async key => ['aaa', 'Shop'].includes(key) ? { id: 'aaa', name: 'Shop', root } : undefined
+const left = ({ tree, record }) => [tree, record, record.replace(/json$/, 'log')].filter(file => existsSync(file))
+
+test('a preview the owner closes and one whose server is gone lose their worktree, record and log', async t => {
+  const { root, git, commit, serve } = await repository(t)
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  for (const name of ['mine', 'ended', 'staying']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  git('checkout', '-q', 'trunk')
+  const mine = await serve('mine', 5001), ended = await serve('ended', 5002), staying = await serve('staying', 5003)
+  for (const { record } of [mine, ended, staying]) writeFileSync(record.replace(/json$/, 'log'), 'listening')
+  const { service } = await start()
+  const opened = await service.open(branch('mine', 5001))
+  await service.open(branch('ended', 5002))
+  await service.open(branch('staying', 5003))
+
+  await service.close(opened.id)
+  await settled(() => !left(mine).length)
+  world.ports.delete(5002)
+  assert.deepEqual(await names(service), ['staying'])
+  await settled(() => !left(ended).length)
+  assert.deepEqual(world.trees, ['mine', 'ended'])
+  assert.deepEqual(closed(world), [['aaa', 'mine', 'closed'], ['aaa', 'ended', 'gone']])
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(world.told, [['aaa', 'Previews closed: mine — closed on request.'], ['aaa', 'Previews closed: ended — server gone.']])
+  assert.equal(left(staying).length, 3)
+  // A variant has no worktree of this registry's.
+  const variant = await service.open({ project: 'aaa', kind: 'variant', name: 'staying', port: 5004 })
+  await service.close(variant.id)
+  assert.equal(left(staying).length, 3)
+})
+
+test('a preview asked to close is told to its room, several of a project in one line', async t => {
+  const { world, start } = machine(t)
+  const { service } = await start()
+  await service.open(branch('one', 5001))
+  await service.open(branch('two', 5002))
+  await service.open({ ...branch('far', 5003), project: 'bbb' })
+  const last = await service.open(branch('last', 5004))
+  await service.closeMatching({ project: 'aaa', kind: 'branch', name: 'one' })
+  await settled(() => world.told.length === 1)
+  await service.close(last.id)
+  await settled(() => world.told.length === 2)
+  world.ports.add(5005)
+  await service.open(branch('three', 5005))
+  await Promise.all([service.closeMatching({ project: 'aaa' }), service.closeMatching({ project: 'bbb' })])
+  await settled(() => world.told.length === 4)
+  assert.deepEqual(world.told, [
+    ['aaa', 'Previews closed: one — closed on request.'],
+    ['aaa', 'Previews closed: last — closed on request.'],
+    ['aaa', 'Previews closed: two, three — closed on request.'],
+    ['bbb', 'Previews closed: far — closed on request.'],
+  ])
+  // Nothing matches any more, and nothing is told.
+  assert.deepEqual(await service.closeMatching({ project: 'aaa' }), { closed: [] })
+  assert.equal(world.told.length, 4)
+})
+
+test('a worktree with changed or untracked files, one under prune-branches false and other work beside the previews stay', async t => {
+  const { root, git, commit, serve, home } = await repository(t)
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  context.services.projects.list = async () => [{ id: 'aaa', name: 'Shop', root }]
+  for (const name of ['edited', 'added', 'clean', 'cut', 'plan']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  git('checkout', '-q', 'trunk')
+  const edited = await serve('edited', 5001), added = await serve('added', 5002), clean = await serve('clean', 5003)
+  writeFileSync(path.join(edited.tree, 'edited.txt'), 'work in progress')
+  writeFileSync(path.join(added.tree, 'notes.txt'), 'work in progress')
+  // A start that was cut left this one with a file. Its record is gone.
+  const cut = await serve('cut', 5004)
+  rmSync(cut.record)
+  writeFileSync(path.join(cut.tree, 'notes.txt'), 'work in progress')
+  // A work group named `preview` keeps its workspaces in the same folder, one of them with uncommitted work.
+  const group = path.join(home, 'preview-plan'), tidy = path.join(home, 'preview-unit')
+  git('worktree', 'add', '-q', group, 'plan')
+  git('worktree', 'add', '-q', '-b', 'unit', tidy, 'trunk')
+  writeFileSync(path.join(group, 'draft.txt'), 'uncommitted')
+  const warnings = []
+  const heard = warning => warnings.push(warning.message)
+  process.on('warning', heard)
+  t.after(() => process.off('warning', heard))
+
+  const { service, dispose } = await start()
+  for (const [name, port] of [['edited', 5001], ['added', 5002], ['clean', 5003]]) await service.open(branch(name, port))
+  await service.closeMatching({ project: 'aaa' })
+  await settled(() => !existsSync(clean.tree) && world.told.length === 1 && warnings.length === 2)
+  // The records and logs go, the worktrees that hold work stay and are named.
+  assert.deepEqual([edited, added].map(preview => left(preview)), [[edited.tree], [added.tree]])
+  assert.deepEqual(warnings.map(text => /stays at (\S+): it holds changed or untracked files\.$/.exec(text)?.[1]).sort(), [added.tree, edited.tree].sort())
+  assert.equal(readFileSync(path.join(edited.tree, 'edited.txt'), 'utf8'), 'work in progress')
+  assert.deepEqual([cut.tree, group, tidy, path.join(group, 'draft.txt')].map(file => existsSync(file)), [true, true, true, true])
+  assert.equal(await removeOrphans(root), 0)
+  await dispose()
+
+  // The owner turned removal off: a clean one stays too, with or without its record.
+  git('-C', added.tree, 'clean', '-q', '-f')
+  rmSync(path.join(cut.tree, 'notes.txt'))
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n- prune-branches: false\n')
+  const off = await serve('clean', 5003)
+  assert.deepEqual(await removeTree(root, { name: 'clean', port: 5003 }), [{ path: off.tree, why: 'prune-branches: false' }])
+  assert.equal(await removeOrphans(root), 0)
+  assert.deepEqual([off.tree, added.tree, cut.tree, off.record].map(file => existsSync(file)), [true, true, true, false])
+  // Turned on again, the next start removes the clean ones a preview start marked, and nothing else.
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n')
+  assert.equal(await removeOrphans(root), 3)
+  assert.deepEqual([off.tree, added.tree, cut.tree, edited.tree, group, tidy].map(file => existsSync(file)), [false, false, false, true, true, true])
+})
+
+test('a start that failed leaves no worktree, record or log', async t => {
+  const { root, git, commit } = await repository(t)
+  git('checkout', '-q', '-b', 'broken'); commit('broken'); git('checkout', '-q', 'trunk')
+  const { env, bodies } = await fakeHyper(t)
+  // Run inside a project session, the command would call that session's orchestrator over its project channel.
+  for (const name of Object.values(PROJECT_ENV)) delete env[name]
+  const removed = []
+  const run = removeTree => previewCLI('preview', ['start', '--branch', 'broken', '--command', 'echo boom >&2; exit 3', '--target', root], { env, stdout: { write() {} }, removeTree })
+  let failure
+  await assert.rejects(run(async (...args) => { removed.push(args); await dropTree(...args) }), error => { failure = error; return true })
+  const [[asked, { file, tree }]] = removed
+  assert.equal(asked, root)
+  assert.equal(path.basename(tree).startsWith('preview-broken'), true)
+  assert.deepEqual(left({ tree, record: file }), [])
+  assert.doesNotMatch(git('worktree', 'list'), /preview-broken/)
+  // The reason and the end of the log still reach the caller and the room, and no path of a removed file does.
+  assert.ok(failure.details.includes('boom'))
+  assert.ok(!failure.details.some(line => line.endsWith('.log')))
+  assert.equal(bodies.at(-1).failed.name, 'broken')
+  // A removal that fails is said, and the failure of the start stays the error.
+  await assert.rejects(run(async () => { throw new Error('busy') }), error => /did not start/.test(error.message) && error.details.some(line => /busy/.test(line)))
+})
+
+test('a branch landed by a squash closes, also when its preview opened after the landing', async t => {
+  const { root, git, commit, serve } = await repository(t)
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  for (const name of ['squashed', 'before', 'working']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  const squash = name => { git('checkout', '-q', 'trunk'); git('merge', '-q', '--squash', name); git('commit', '-q', '-m', `land ${name}`) }
+  squash('before')
+  const squashed = await serve('squashed', 5001), before = await serve('before', 5002)
+  const { service } = await start()
+  await service.open(branch('squashed', 5001))
+  await service.open(branch('working', 5003))
+  // Never seen ahead: the land branch already held its changes when it opened.
+  await service.open(branch('before', 5002))
+  assert.deepEqual(await names(service), ['squashed', 'working'])
+  squash('squashed')
+  assert.deepEqual(await names(service), ['working'])
+  await settled(() => world.told.length === 2 && !left(squashed).length && !left(before).length)
+  assert.deepEqual(world.told.map(([, text]) => text), ['Previews closed: before — its branch landed.', 'Previews closed: squashed — its branch landed.'])
+  assert.deepEqual(closed(world), [['aaa', 'before', 'closed'], ['aaa', 'squashed', 'closed']])
+})
+
+test('a preview of the land branch or of an empty branch stays while it is opened and closes after PREVIEW_IDLE_MS', async t => {
+  const { root, git, commit, serve } = await repository(t)
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  git('branch', 'fresh')
+  git('branch', 'grew')
+  const fresh = await serve('fresh', 5002)
+  const { service } = await start()
+  const land = await service.open(branch('trunk', 5001))
+  await service.open(branch('fresh', 5002))
+  await service.open(branch('grew', 5003))
+  // Work on a branch that was empty makes it a branch that lands.
+  git('checkout', '-q', 'grew'); commit('grew'); git('checkout', '-q', 'trunk')
+  world.time = PREVIEW_IDLE_MS - 1
+  assert.deepEqual(await names(service), ['trunk', 'fresh', 'grew'])
+  service.touch(land.id)
+  world.time = PREVIEW_IDLE_MS
+  assert.deepEqual(await names(service), ['trunk', 'grew'])
+  await settled(() => world.told.length && !left(fresh).length)
+  world.time = 2 * PREVIEW_IDLE_MS - 2
+  assert.deepEqual(await names(service), ['trunk', 'grew'])
+  git('merge', '-q', '--no-ff', '-m', 'land', 'grew')
+  world.time = 2 * PREVIEW_IDLE_MS - 1
+  // One pass, one line: the reasons side by side.
+  assert.deepEqual(await names(service), [])
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(world.told, [
+    ['aaa', 'Previews closed: fresh — not opened for 24 hours.'],
+    ['aaa', 'Previews closed: trunk — not opened for 24 hours; grew — its branch landed.'],
+  ])
+  assert.deepEqual(closed(world).map(([, , reason]) => reason), ['closed', 'closed', 'closed'])
+})
+
+test('at its start the registry removes the preview worktrees no record names', async t => {
+  const { base, root, git, commit, serve } = await repository(t)
+  const { context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  context.services.projects.list = async () => [{ id: 'aaa', name: 'Shop', root }]
+  for (const name of ['lost', 'kept', 'elsewhere']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  git('checkout', '-q', 'trunk')
+  const lost = await serve('lost', 5001), kept = await serve('kept', 5002)
+  rmSync(lost.record)
+  const other = path.join(base, 'other')
+  git('worktree', 'add', '-q', other, 'elsewhere')
+  await start()
+  await settled(() => !existsSync(lost.tree))
+  assert.deepEqual([existsSync(kept.tree), existsSync(kept.record), existsSync(other)], [true, true, true])
+  assert.match(git('branch', '--list', 'lost'), /lost/)
+  assert.equal(await removeOrphans(root), 0)
 })
 
 test('the timer closes an ended branch preview without a visit', async t => {
@@ -419,4 +642,139 @@ test('no preview takes the name or the port of a hosted product', async t => {
   assert.equal(service.productAddress('live--shop'), 'https://live--shop.preview.example.com')
   await service.rebase('-')
   assert.equal(service.productAddress('live--shop'), null)
+})
+
+// A machine whose comparisons have the choices of `world.choices` (`<kind>:<name>` → state, an Error = unreadable).
+function comparing(t) {
+  const made = machine(t), { world, context } = made
+  Object.assign(world, { choices: new Map(), removals: [] })
+  Object.assign(context.deps.previews, {
+    choiceStates: async (root, previews) => previews.map(({ kind, name }) => {
+      const state = world.choices.get(`${kind}:${name}`) ?? null
+      if (state instanceof Error) throw state
+      return state
+    }),
+    removeUnchosen: async (root, asked) => { world.removals.push([root, asked]) },
+  })
+  return made
+}
+const preview = (kind, name, port, pid) => ({ project: 'aaa', kind, name, port, stop: { pid } })
+const chose = (slug, ...chosen) => ({ slug, chosen, dropped: false, at: 1000 })
+
+test('the previews of a comparison close together when its choice is recorded, and the room is told once', async t => {
+  const { world, start } = comparing(t)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const { service } = await start()
+  world.pids.add(71).add(72).add(73).add(74)
+  await service.open(preview('variant', 'cart-flow-a', 5001, 71))
+  await service.open(preview('variant', 'cart-flow-b', 5002, 72))
+  await service.open(preview('variant', 'menu-a', 5003, 73))
+  await service.open(preview('sketch', 'home', 5004, 74))
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await delay(50)
+  assert.deepEqual([closed(world), world.removals, world.told], [[], [], []])
+
+  for (const name of ['cart-flow-a', 'cart-flow-b']) world.choices.set(`variant:${name}`, chose('cart-flow', 'a'))
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await settled(() => world.told.length)
+  assert.deepEqual(closed(world), [['aaa', 'cart-flow-a', 'chosen'], ['aaa', 'cart-flow-b', 'chosen']])
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM'], [-72, 'SIGTERM']])
+  assert.deepEqual(world.removals, [['/srv/shop', { kind: 'variant', slug: 'cart-flow', chosen: ['a'] }]])
+  assert.deepEqual(world.told, [['aaa', 'Previews closed: cart-flow-a, cart-flow-b — the choice for cart-flow was recorded.']])
+  assert.deepEqual(await names(service), ['menu-a', 'home'])
+
+  // A dropped comparison keeps no variant. A sketch has none.
+  world.choices.set('sketch:home', { slug: 'home', chosen: [], dropped: true, at: 1000 })
+  t.mock.timers.tick(PREVIEW.branchCheckMs)
+  await settled(() => world.told.length === 2)
+  assert.deepEqual(world.removals[1], ['/srv/shop', { kind: 'sketch', slug: 'home', chosen: [] }])
+  assert.match(world.told[1][1], /^Previews closed: home — the comparison home was dropped\.$/)
+  assert.deepEqual(await names(service), ['menu-a'])
+})
+
+test('a choice recorded while the server was down closes its previews at the start', async t => {
+  const { world, start } = comparing(t)
+  const first = await start()
+  world.pids.add(71)
+  await first.service.open(preview('sketch', 'home', 5001, 71))
+  await first.service.open(branch('staying', 5002))
+  await first.dispose()
+  world.choices.set('sketch:home', chose('home', 'index.html'))
+  await start()
+  assert.deepEqual(closed(world), [['aaa', 'home', 'chosen']])
+  await settled(() => world.told.length)
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+})
+
+test('an unreadable choice, an empty one and one older than the preview leave it open and remove nothing', async t => {
+  const { world, start } = comparing(t)
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  world.time = 5000
+  const { service } = await start()
+  world.pids.add(71).add(72)
+  await service.open(preview('variant', 'cart-a', 5001, 71))
+  await service.open(preview('sketch', 'home', 5002, 72))
+  for (const state of [new Error('unreadable'), { slug: 'cart', chosen: [], dropped: false, at: 9000 }, chose('cart', 'a')]) {
+    world.choices.set('variant:cart-a', state)
+    t.mock.timers.tick(PREVIEW.branchCheckMs)
+    await delay(50)
+    assert.deepEqual(await names(service), ['cart-a', 'home'])
+  }
+  assert.deepEqual([closed(world), world.removals, world.told, world.signals], [[], [], [], []])
+})
+
+test('only a choice that decides the comparison as it is now counts, and it still stands once the variants not chosen are removed', async t => {
+  const { root, git } = await repository(t)
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  const variants = {}
+  for (const name of ['a', 'b', 'c']) {
+    const tree = path.join(worktreeHome(workspace), 'ab', `cart-flow-${name}`)
+    git('worktree', 'add', '-q', '-b', `ab/cart-flow/${name}`, tree, 'trunk')
+    variants[name] = { branch: `ab/cart-flow/${name}`, path: tree, runs: [] }
+  }
+  git('branch', 'other')
+  mkdirSync(path.join(runtimeRoot(workspace), 'ab'), { recursive: true })
+  writeFileSync(path.join(runtimeRoot(workspace), 'ab', 'cart-flow.json'), JSON.stringify({ slug: 'cart-flow', variants }))
+  const asked = [{ kind: 'variant', name: 'cart-flow-b' }, { kind: 'variant', name: 'cart-z' }, { kind: 'sketch', name: 'home' }]
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+
+  const ref = 'refs/gusta/choices/showcase/cart-flow'
+  const record = content => {
+    const blob = execFileSync('git', ['-C', root, 'hash-object', '-w', '--stdin'], { input: JSON.stringify(content), encoding: 'utf8' }).trim()
+    const tree = execFileSync('git', ['-C', root, 'mktree'], { input: `100644 blob ${blob}\tselection.json\n`, encoding: 'utf8' }).trim()
+    git('update-ref', `refs/gusta/choices/${content.id.replace(':', '/')}`, git('commit-tree', tree, '-m', 'Record choice').trim())
+  }
+  const refs = () => git('for-each-ref', '--format=%(refname)', 'refs/heads').trim().split('\n')
+  const everything = ['refs/heads/ab/cart-flow/a', 'refs/heads/ab/cart-flow/b', 'refs/heads/ab/cart-flow/c', 'refs/heads/other', 'refs/heads/trunk']
+  // A record of another source decides nothing, whatever it selects, and so does a record that is no selection.
+  record({ schemaVersion: 1, id: 'showcase:cart-flow', source: 'x', selected: ['b'], dismissed: false })
+  record({ schemaVersion: 1, id: 'sketch:home', source: 'x', selected: [], dismissed: true, discarded: true })
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+  git('update-ref', ref, git('rev-parse', 'trunk').trim())
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+  git('update-ref', '-d', ref)
+
+  // The owner's choice, saved as the gallery saves it.
+  const listed = async () => (await choices({ targetRoot: root, localOnly: true })).groups.find(group => group.id === 'showcase:cart-flow')
+  await choices({ targetRoot: root, action: 'select', id: 'showcase:cart-flow', revision: (await listed()).revision, selected: ['b'] })
+  const saved = git('rev-parse', ref).trim()
+  const [variant, unknown] = await choiceStates(root, asked)
+  assert.deepEqual([variant.slug, variant.chosen, variant.dropped, unknown], ['cart-flow', ['b'], false, null])
+  assert.ok(variant.at > Date.now() - 60_000)
+  // The same source with a variant the comparison lacks: nothing is decided.
+  record({ ...JSON.parse(git('show', `${saved}:selection.json`)), selected: ['d'] })
+  assert.deepEqual(await choiceStates(root, asked), [null, null, null])
+  git('update-ref', ref, saved)
+
+  // SETTINGS prune-branches false keeps every branch and worktree.
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n- prune-branches: false\n')
+  assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'cart-flow', chosen: ['b'] }), [])
+  assert.deepEqual([refs(), Object.values(variants).map(tree => existsSync(tree.path))], [everything, [true, true, true]])
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: trunk\n')
+
+  assert.deepEqual(await removeUnchosen(root, { kind: 'variant', slug: 'cart-flow', chosen: ['b'] }), ['a', 'c'])
+  assert.deepEqual(refs(), ['refs/heads/ab/cart-flow/b', 'refs/heads/other', 'refs/heads/trunk'])
+  assert.deepEqual([existsSync(variants.a.path), existsSync(variants.b.path), existsSync(variants.c.path)], [false, true, false])
+  // The choice names the same comparison after the removal.
+  assert.deepEqual([(await listed()).selected, (await choiceStates(root, asked))[0].chosen], [['b'], ['b']])
 })

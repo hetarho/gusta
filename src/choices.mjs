@@ -7,11 +7,10 @@ import { vibeYammy } from './vibe-yammy.mjs'
 import { runRemote } from './session-publish.mjs'
 import { readJSON, atomicJSON, controlTransaction } from './loop-control.mjs'
 import { translator } from './ui-language.mjs'
-import { choiceSources, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
+import { choiceSources, decisionRef, digest, liveHubs, refreshSources } from './choice-catalog.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
 const actionTypes = ['list', 'select', 'clear', 'dismiss', 'discard', 'prepare', 'finish']
-const decisionRef = id => 'refs/gusta/choices/' + id.replace(':', '/')
 const reviewFile = (ctx, group) => path.join(ctx.runtime, 'choices', group.revision + '.json')
 const valid = (options, ids, kind) => Array.isArray(ids) && ids.length <= (kind === 'showcase' ? 1 : 64) &&
   ids.length === new Set(ids).size && ids.every(id => options.some(option => option.id === id))
@@ -49,7 +48,21 @@ async function decorate(ctx, group) {
       data.prepared = review.branch
     }
   }
-  return { data, source, ref, local, tip, assets: group.assets }
+  return { data, source, ref, local, tip, decided: matches, assets: group.assets }
+}
+
+// The choice stored for a comparison as its gallery reads it now: {selected, discarded, at}, `at` being when it was
+// recorded, in ms. null when the catalog has no such comparison or nothing is stored at the ref it uses, and when the
+// record names another source or an option the comparison lacks: such a record decides nothing.
+export async function recordedChoice(targetRoot, kind, slug) {
+  const ctx = await context(targetRoot)
+  if (!ctx) return null
+  const group = (await choiceSources(ctx, [kind])).find(source => source.id === kind + ':' + slug)
+  if (!group) return null
+  const { data, decided, tip } = await decorate(ctx, group)
+  if (!decided) return null
+  const at = Number(await git(ctx.root, ['show', '-s', '--format=%ct', tip])) * 1000
+  return { selected: data.selected, discarded: data.discarded === true, at }
 }
 
 // Each selection replaces one small parentless record, independently of the

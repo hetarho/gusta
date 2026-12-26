@@ -6,6 +6,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { previewCLI } from '../src/hyper-preview-cli.mjs'
+import { removeOrphans, removeTree } from '../src/hyper-previews.mjs'
 import { announce, announceFailure, previewFields, previewsOf, withdraw } from '../src/hyper-preview-sources.mjs'
 import { PROJECT_ENV, projectId } from '../src/hyper-contract.mjs'
 import { processAlive } from '../src/loop-control.mjs'
@@ -63,6 +64,41 @@ test('start serves the branch from its own worktree and prints the address; the 
   assert.equal(processAlive(first.stop.pid), false)
   assert.deepEqual(await trees(), before)
   assert.equal(open.size, 1)
+})
+
+test('a start after a close that kept the worktree for its files serves from a new worktree and leaves those files', async t => {
+  const { root, open, commit, run } = await setup(t)
+  const start = async () => JSON.parse(await run('start', '--branch', 'feat/cart', '--command', SERVER, '--json'))
+  const trees = async () => (await git(root, 'worktree', 'list', '--porcelain')).split('\n').filter(line => line.startsWith('worktree ')).map(line => line.slice('worktree '.length))
+  await start()
+  const [first] = open.values()
+  const [, kept] = await trees()
+  await writeFile(path.join(kept, 'page.txt'), 'my edit')
+  await writeFile(path.join(kept, 'note.txt'), 'my note')
+  // The close: the server stops and the worktree stays for the files it holds.
+  process.kill(-first.stop.pid, 'SIGKILL')
+  assert.deepEqual((await removeTree(root, { name: 'feat/cart', port: first.port })).map(({ path }) => path), [kept])
+
+  await commit('cart 2')
+  const again = await start()
+  assert.equal(await served(again), 'cart 2')
+  assert.equal(await readFile(path.join(kept, 'page.txt'), 'utf8'), 'my edit')
+  assert.equal(await readFile(path.join(kept, 'note.txt'), 'utf8'), 'my note')
+  assert.deepEqual(await trees(), [root, kept, `${kept}.2`])
+  // The serving worktree is its record's, and the kept one still holds files: neither is an orphan to remove.
+  assert.equal(await removeOrphans(root), 0)
+  assert.deepEqual(await trees(), [root, kept, `${kept}.2`])
+
+  // Once the kept worktree holds nothing to lose, a start after the next close uses it again.
+  await git(kept, 'checkout', '-q', '--force', 'HEAD')
+  await rm(path.join(kept, 'note.txt'))
+  const [second] = [...open.values()].filter(({ port }) => port === again.port)
+  process.kill(-second.stop.pid, 'SIGKILL')
+  await removeTree(root, { name: 'feat/cart', port: again.port })
+  const third = await start()
+  assert.equal(await served(third), 'cart 2')
+  assert.equal((await trees())[1], kept)
+  assert.equal(await git(kept, 'rev-parse', 'HEAD'), await git(root, 'rev-parse', 'feat/cart'))
 })
 
 test('a server that does not answer or ends is stopped, not registered, and announced with the reason', async t => {

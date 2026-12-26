@@ -80,6 +80,8 @@
     "saveRoomSetting": { "method": "POST", "path": "/api/rooms/:id/settings" },
     "settings": { "method": "GET", "path": "/api/settings" },
     "saveSetting": { "method": "POST", "path": "/api/settings" },
+    "roomWorkspaces": { "method": "GET", "path": "/api/rooms/:id/workspaces" },
+    "removeRoomWorkspace": { "method": "DELETE", "path": "/api/rooms/:id/workspaces/:conversation" },
     "roomInbox": { "method": "GET", "path": "/api/rooms/:id/inbox" },
     "confirmInboxEntry": { "method": "POST", "path": "/api/rooms/:id/inbox/:entry" },
     "roomKit": { "method": "GET", "path": "/api/rooms/:id/kit" },

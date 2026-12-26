@@ -5,24 +5,32 @@
 //   {failed: {project, name, reason}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
-// {closed: {id, project, kind, name, reason}} with reason `closed` or `gone`. A branch preview whose
-// branch is gone or landed is `closed`.
+// {closed: {id, project, kind, name, reason}} with reason `closed`, `gone` or `chosen`. A branch preview whose
+// branch is gone or landed, or that nobody opened for PREVIEW_IDLE_MS, is `closed`. One whose server no longer
+// runs is `gone`. A variant or sketch preview whose comparison has a recorded choice, or was dropped, is `chosen`.
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readdir, readFile, rm } from 'node:fs/promises'
+import { access as exists, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { CONTRACT, hyperStateDir, PROJECT_ENV } from './hyper-contract.mjs'
+import { landedState, worktreeClean } from './landed.mjs'
 import { createPreviewServer, previewAddress, productAddress, PRODUCT_LABEL } from './hyper-preview-server.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
-import { branchPlan, readSettings } from './settings.mjs'
+import { branchPlan, readSetting, readSettings } from './settings.mjs'
 import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 
 export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, commandMs: 30_000, branchCheckMs: 60_000, maxLabel: 63 }
+// How long a preview of a branch that never lands stays open after its address was last opened.
+export const PREVIEW_IDLE_MS = 24 * 60 * 60 * 1000
+// Why a preview closed by itself, as the room reads it.
+const WHY = { branchGone: 'its branch is gone', landed: 'its branch landed', serverGone: 'server gone', idle: 'not opened for 24 hours' }
+// Why the room reads that a preview closed when it was asked to: by the owner, or by the session that served it.
+const ASKED = 'closed on request'
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const isText = value => typeof value === 'string' && value.trim() !== '' && value.length <= 300
@@ -35,39 +43,128 @@ const connects = port => new Promise(resolve => {
   socket.once('connect', () => done(true)).once('error', () => done(false)).setTimeout(PREVIEW.connectMs, () => done(true))
 })
 
-// {gone} or {landed}: whether the project's `land` branch, here or on a remote, holds the branch's tip.
+// {gone}, or {state, empty} as `landedState` reads the branch against the project's `land` branch, here or on a
+// remote: the copy that holds the most of the branch counts.
 export async function branchState(root, name, land) {
-  const refsOf = async (branch, ...options) => (await git(root, ['for-each-ref', '--format=%(objectname) %(refname)', ...options, `refs/heads/${branch}`, `refs/remotes/*/${branch}`]))
+  const refsOf = async branch => (await git(root, ['for-each-ref', '--format=%(objectname) %(refname)', `refs/heads/${branch}`, `refs/remotes/*/${branch}`]))
     .split('\n').map(line => line.split(' ')).filter(([, ref]) => ref === `refs/heads/${branch}` || ref?.startsWith('refs/remotes/') && ref.split('/').slice(3).join('/') === branch)
   const [tip] = await refsOf(name)
   if (!tip) return { gone: true }
-  return { landed: Boolean(land) && land !== name && (await refsOf(land, `--contains=${tip[0]}`)).length > 0 }
+  const bases = land ? [...new Set((await refsOf(land)).map(([commit]) => commit))] : []
+  const states = await Promise.all(bases.map(base => landedState({ cwd: root, branch: tip[0], land: base, git })))
+  const landed = states.filter(({ state }) => state === 'landed')
+  if (landed.length) return { state: 'landed', empty: landed.some(({ empty }) => empty) }
+  return { state: states.some(({ state }) => state === 'ahead') ? 'ahead' : 'unknown', empty: false }
+}
+
+const PREFIX = 'preview-'
+const recordsOf = workspace => path.join(runtimeRoot(workspace), 'previews')
+const isOurs = (workspace, tree) => path.dirname(tree) === worktreeHome(workspace) && path.basename(tree).startsWith(PREFIX)
+  && workspace.git.worktrees.some(other => other.path === tree)
+
+// The mark of a worktree `gusta hyper preview start` made, in that worktree's own Git folder. Other work can sit
+// beside it under a name that starts the same way (a work group named preview…), so a worktree no record names
+// is a preview's only with this mark.
+const MARK = 'gusta-preview'
+const markOf = async tree => path.join((await git(tree, ['rev-parse', '--absolute-git-dir'])).trim(), MARK)
+export async function markTree(tree) {
+  await writeFile(await markOf(tree), '')
+}
+const isMarked = async tree => exists(await markOf(tree)).then(() => true, () => false)
+// Whether a new start may check out into a worktree found at a preview's place: a preview's own, with no file to lose.
+export const reusableTree = tree => (async () => await isMarked(tree) && await worktreeClean({ cwd: tree, git }))().catch(() => false)
+
+// Removes a preview's worktree unless it is kept (ARCH-33): one not shown to be a preview's (`recorded`: a
+// preview record names it), one with a changed or untracked file, and every one under SETTINGS prune-branches
+// false. Returns why it stays, or undefined.
+async function removeWorktree(root, tree, workspace, { recorded = false } = {}) {
+  if (!isOurs(workspace, tree) || !recorded && !(await isMarked(tree))) return 'not made for a preview'
+  if (!(await readSetting({ root }, 'prune-branches'))) return 'prune-branches: false'
+  if (!(await worktreeClean({ cwd: tree, git }))) return 'it holds changed or untracked files'
+  // Not forced: Git refuses when a file was written there meanwhile.
+  await git(root, ['worktree', 'remove', tree])
+}
+
+// Removes a preview's record and log files and its worktree. The caller holds the lock of the record `file`.
+// Returns { kept: why } for a worktree that stays.
+export async function dropTree(root, { file, tree }, workspace) {
+  workspace ??= await inspectWorkspace({ targetRoot: root })
+  const kept = tree ? await removeWorktree(root, tree, workspace, { recorded: true }) : undefined
+  await rm(file, { force: true })
+  await rm(file.replace(/json$/, 'log'), { force: true })
+  return kept ? { kept } : {}
 }
 
 // Removes the worktree `gusta hyper preview start` made for this preview, found by the record it keeps there.
+// Returns [{ path, why }] of the worktrees that stay.
 export async function removeTree(root, { name, port }) {
   const workspace = await inspectWorkspace({ targetRoot: root })
-  const records = path.join(runtimeRoot(workspace), 'previews')
+  const records = recordsOf(workspace)
   const files = await readdir(records).catch(error => { if (error.code === 'ENOENT') return []; throw error })
+  const kept = []
   for (const file of files.filter(file => file.endsWith('.json')).map(file => path.join(records, file))) {
     const own = async () => { const record = await readJSON(file); return record?.branch === name && record.port === port ? record : null }
     if (!(await own())) continue
     // A start holds this lock. The one that comes first replaces the record, and the worktree is its own then.
     await controlTransaction(`${file}.lock`, async () => {
       const record = await own()
-      if (!record) return
-      const { path: tree } = record
-      const isOurs = path.dirname(tree) === worktreeHome(workspace) && path.basename(tree).startsWith('preview-')
-      // Forced, as its checkout is: installers and dev servers write there, and nobody else works in it.
-      if (isOurs && workspace.git.worktrees.some(other => other.path === tree)) await git(root, ['worktree', 'remove', '--force', tree])
-      await rm(file, { force: true })
-      await rm(file.replace(/json$/, 'log'), { force: true })
+      const why = record && (await dropTree(root, { file, tree: record.path }, workspace)).kept
+      if (why) kept.push({ path: record.path, why })
     })
   }
+  return kept
+}
+
+// Removes the preview worktrees no record names: a start that was cut, or a close that lost its worktree's record
+// or kept the worktree for the files it held. Returns how many went.
+export async function removeOrphans(root) {
+  const workspace = await inspectWorkspace({ targetRoot: root })
+  const records = recordsOf(workspace)
+  let removed = 0
+  for (const { path: tree } of workspace.git.worktrees.filter(({ path: tree }) => isOurs(workspace, tree))) {
+    // A start serves from `preview-<record name>`, or from `.<n>` beside a worktree that was kept there.
+    const file = path.join(records, `${path.basename(tree).slice(PREFIX.length).split('.')[0]}.json`)
+    // A start makes the worktree before its record, under this lock.
+    await controlTransaction(`${file}.lock`, async () => {
+      const record = await readJSON(file)
+      if (record && (!record.path || record.path === tree)) return
+      if (!(await removeWorktree(root, tree, workspace))) removed++
+    })
+  }
+  return removed
+}
+
+// The comparison kind of the choice catalog behind a preview kind.
+const COMPARISON = { variant: 'showcase', sketch: 'sketch' }
+
+// For each {kind, name} of a project's comparison previews: {slug, chosen, dropped, at} of the choice recorded for its
+// comparison, or null when no comparison of the project has that preview or no record decides the comparison as it
+// is now (none, one of another source, one that names an option it lacks).
+export async function choiceStates(root, previews) {
+  const [{ recordedChoice }, { previewVariant }] = await Promise.all([import('./choices.mjs'), import('./vibe-ab.mjs')])
+  const read = new Map()
+  return Promise.all(previews.map(async ({ kind, name }) => {
+    const slug = kind === 'sketch' ? name : (await previewVariant({ targetRoot: root }, name))?.slug
+    if (!slug) return null
+    const key = `${kind}:${slug}`
+    if (!read.has(key)) read.set(key, recordedChoice(root, COMPARISON[kind], slug))
+    const choice = await read.get(key)
+    return choice && { slug, chosen: choice.selected, dropped: choice.discarded, at: choice.at }
+  }))
+}
+
+// What a comparison leaves once its choice is recorded: the variants not chosen with their worktrees and branches
+// (kept under SETTINGS prune-branches false), and a sketch's server record. Returns the variants removed.
+export async function removeUnchosen(root, { kind, slug, chosen }) {
+  if (kind === 'sketch') {
+    await (await import('./vibe-sketch.mjs')).sketchForget({ targetRoot: root, slug })
+    return []
+  }
+  return (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, chosen })
 }
 
 const DEFAULTS = {
-  branchState, removeTree, connects,
+  branchState, removeTree, removeOrphans, connects, choiceStates, removeUnchosen,
   environ: pid => readFile(`/proc/${pid}/environ`, 'utf8'),
   kill: (pid, signal) => process.kill(pid, signal),
   run: promisify(exec),
@@ -187,33 +284,124 @@ export async function create({ env, root, settings: initial, journal, services, 
     } catch { return null }
   }
 
-  // Not awaited by callers: a start that is opening its preview holds the lock this waits for.
+  // Work that goes on after a preview left the registry. `dispose` waits for it.
   const ending = new Set()
-  function endBranch(entry) {
-    remove(entry, 'closed')
-    const done = stopProcess(entry)
-      .then(async () => inProject('removeTree', (await services.projects.find(entry.project)).root, entry))
-      .catch(error => process.emitWarning(`The worktree of preview ${entry.label} was not removed (${error.code ?? error.message}).`))
-      .finally(() => ending.delete(done))
+  function later(work, warning) {
+    const done = work.catch(error => process.emitWarning(`${warning} (${error.code ?? error.message}).`)).finally(() => ending.delete(done))
     ending.add(done)
+    return done
   }
 
-  async function prune(keep = () => false) {
-    const checked = await Promise.all([...entries.values()].filter(entry => !keep(entry)).map(async entry => {
-      const [ok, branch] = await Promise.all([usable(entry) && deps.connects(entry.port), branchOf(entry)])
-      return { entry, ok, branch }
+  // Removes the worktree of a branch preview that left the registry, once `after` settled. Not awaited by callers:
+  // a start that is opening its preview holds the lock this waits for.
+  const dropTreeOf = (entry, after = Promise.resolve()) => later(after.then(async () => {
+    const root = entry.kind === 'branch' && (await services.projects?.find(entry.project))?.root
+    for (const { path: tree, why } of (root && await inProject('removeTree', root, entry)) || []) process.emitWarning(`The worktree of preview ${entry.label} stays at ${tree}: ${why}.`)
+  }), `The worktree of preview ${entry.label} was not removed`)
+
+  // A preview that closed by itself: stopped unless its server is gone, then its worktree goes.
+  function end(entry, reason, { stop = true } = {}) {
+    remove(entry, reason)
+    return dropTreeOf(entry, stop ? stopProcess(entry) : undefined)
+  }
+
+  // Before `emptyAtOpen` an entry carried `ahead`: seen with commits that are not landed.
+  const emptyAtOpen = entry => entry.emptyAtOpen ?? entry.ahead === false
+
+  // Entry → the choice that closes it, for the comparison previews among `checked`. A project whose choices cannot
+  // be read closes none. A choice older than the preview was made before it was served again, so it stays open.
+  async function choicesOf(checked) {
+    const found = new Map()
+    const projects = new Map()
+    for (const entry of checked.filter(entry => COMPARISON[entry.kind])) projects.set(entry.project, [...projects.get(entry.project) ?? [], entry])
+    await Promise.all([...projects].map(async ([project, own]) => {
+      try {
+        const root = (await services.projects?.find(project))?.root
+        if (!root) return
+        const states = await inProject('choiceStates', root, own.map(({ kind, name }) => ({ kind, name })))
+        own.forEach((entry, at) => {
+          const state = states?.[at]
+          const decided = state && (state.dropped || state.chosen?.length > 0) && state.at >= Math.floor(Date.parse(entry.servedAt ?? entry.openedAt) / 1000) * 1000
+          if (decided) found.set(entry, { root, kind: entry.kind, slug: state.slug, chosen: state.dropped ? [] : state.chosen, dropped: state.dropped })
+        })
+      } catch { /* It stays open. */ }
     }))
+    return found
+  }
+
+  // Every preview of a comparison closes together. Returns the work that goes on, as `end`.
+  function endComparison(closing, { root, kind, slug, chosen }) {
+    for (const entry of closing) remove(entry, 'chosen')
+    return later(Promise.all(closing.map(stopProcess)).then(() => inProject('removeUnchosen', root, { kind, slug, chosen })),
+      `What the comparison ${slug} left was not removed`)
+  }
+
+  // Why a checked preview closes by itself, or undefined. A preview that never lands closes only when it idles.
+  function closes({ entry, ok, branch }) {
+    const neverLands = emptyAtOpen(entry) && branch?.empty
+    if (branch?.gone) return WHY.branchGone
+    if (branch?.state === 'landed' && !neverLands) return WHY.landed
+    if (!ok) return WHY.serverGone
+    if (neverLands && clock() - Date.parse(entry.lastSeenAt) >= PREVIEW_IDLE_MS) return WHY.idle
+  }
+
+  // `alive: false` leaves out the check that a server still answers.
+  async function prune(keep = () => false, { alive = true } = {}) {
+    const all = [...entries.values()].filter(entry => !keep(entry))
+    const [checked, choices] = await Promise.all([Promise.all(all.map(async entry => {
+      const [ok, branch] = await Promise.all([!alive || (usable(entry) && deps.connects(entry.port)), branchOf(entry)])
+      return { entry, ok, branch }
+    })), choicesOf(all)])
     let changed = false
+    // Project → what closed in this pass: [{ names, why, done }]. The room is told once, when all of it is done.
+    const closed = new Map()
+    const note = (project, names, why, done) => closed.set(project, [...closed.get(project) ?? [], { names, why, done }])
+    const comparisons = new Map()
+    for (const [entry, choice] of choices) {
+      if (entries.get(entry.id) !== entry) continue
+      const key = `${entry.project} ${choice.kind}:${choice.slug}`
+      if (!comparisons.has(key)) comparisons.set(key, { closing: [], choice })
+      comparisons.get(key).closing.push(entry)
+    }
+    for (const { closing, choice } of comparisons.values()) {
+      const why = choice.dropped ? `the comparison ${choice.slug} was dropped` : `the choice for ${choice.slug} was recorded`
+      note(closing[0].project, closing.map(entry => entry.name), why, endComparison(closing, choice))
+    }
     for (const { entry, ok, branch } of checked) {
       // An entry opened again during the check is a new object.
       if (entries.get(entry.id) !== entry) continue
-      if (branch?.gone || (branch?.landed && entry.ahead)) endBranch(entry)
-      else if (!ok) remove(entry, 'gone')
-      else if (branch?.landed === false && !entry.ahead) entry.ahead = true
+      const why = closes({ entry, ok, branch })
+      if (why) note(entry.project, [entry.name], why, end(entry, why === WHY.serverGone ? 'gone' : 'closed', { stop: why !== WHY.serverGone }))
+      // It holds work now, and closes when that lands.
+      else if (emptyAtOpen(entry) && branch?.state === 'ahead') entry.emptyAtOpen = false
       else continue
       changed = true
     }
-    if (changed) await save()
+    tellClosed(closed)
+    if (changed || closed.size) await save()
+  }
+
+  // Tells each room once, in one line, what closed and why, when all of it is done.
+  // `closed`: project → [{ names, why, done }].
+  function tellClosed(closed) {
+    for (const [project, parts] of closed) {
+      const reasons = [...new Set(parts.map(({ why }) => why))]
+      const line = `Previews closed: ${reasons.map(why => `${parts.filter(part => part.why === why).flatMap(({ names }) => names).join(', ')} — ${why}`).join('; ')}.`
+      later(Promise.all(parts.map(({ done }) => done)).then(() => services.rooms?.tell(project, line)), `The room was not told that previews closed: ${line}`)
+    }
+  }
+
+  // Closes the entries someone asked to close. The room of each project is told once.
+  async function closeAsked(asked) {
+    const closed = new Map()
+    const stopping = asked.filter(entry => entries.get(entry.id) === entry).map(entry => {
+      remove(entry, 'closed')
+      const stopped = stopProcess(entry)
+      closed.set(entry.project, [...closed.get(entry.project) ?? [], { names: [entry.name], why: ASKED, done: dropTreeOf(entry, stopped) }])
+      return stopped
+    })
+    tellClosed(closed)
+    await Promise.all([save(), ...stopping])
   }
 
   const service = {
@@ -241,7 +429,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       // Over the channel a port cannot take over, and so close, another project's preview.
       if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves another preview.`)
       // The port answers for this preview now, so the server registered there before is gone.
-      for (const entry of others.filter(entry => entry.port === preview.port)) remove(others.splice(others.indexOf(entry), 1)[0], 'gone')
+      for (const entry of others.filter(entry => entry.port === preview.port)) end(others.splice(others.indexOf(entry), 1)[0], 'gone', { stop: false })
       const entry = {
         id: known?.id ?? randomBytes(6).toString('hex'),
         ...preview,
@@ -250,8 +438,9 @@ export async function create({ env, root, settings: initial, journal, services, 
         label: known?.label ?? labelFor(slug(preview.name) || preview.kind, slug(project.name) || project.id, new Set(others.map(other => other.label))),
         openedAt: known?.openedAt ?? now(),
         lastSeenAt: now(),
-        // Seen with commits that are not landed. Without it a new branch would count as landed at once.
-        ahead: branch?.landed === false,
+        servedAt: now(),
+        // It held nothing beyond the land branch, as the land branch itself: it never lands, and closes when it idles.
+        emptyAtOpen: Boolean(branch?.empty),
       }
       entries.set(entry.id, entry)
       if (known && known.port !== entry.port) server.drop(entry.id)
@@ -262,9 +451,7 @@ export async function create({ env, root, settings: initial, journal, services, 
 
     async close(id) {
       const entry = entries.get(id)
-      if (!entry) return
-      remove(entry, 'closed')
-      await Promise.all([save(), stopProcess(entry)])
+      if (entry) await closeAsked([entry])
     },
 
     async list(project) {
@@ -277,7 +464,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       if (!isText(id) && !isText(project)) throw refusal(400, 'Name the preview to close by id or by project.')
       const wanted = Object.entries({ id, project, kind, name }).filter(([, value]) => value !== undefined)
       const found = [...entries.values()].filter(entry => wanted.every(([key, value]) => entry[key] === value))
-      await Promise.all(found.map(entry => service.close(entry.id)))
+      await closeAsked(found)
       return { closed: found.map(entry => entry.id) }
     },
 
@@ -325,10 +512,18 @@ export async function create({ env, root, settings: initial, journal, services, 
 
   const server = createPreviewServer({ previews: service, product: async asked => services.live?.route?.(asked), settings, deps })
   listenPort = await server.listen()
-  const branchCheck = setInterval(() => {
-    prune(entry => entry.kind !== 'branch').catch(error => process.emitWarning(`The branch previews were not checked (${error.code ?? error.name}).`))
-  }, PREVIEW.branchCheckMs)
+  // Branches and choices change without a visit, also while the server is down.
+  const check = options => prune(entry => entry.kind !== 'branch' && !COMPARISON[entry.kind], options)
+    .catch(error => process.emitWarning(`The previews were not checked (${error.code ?? error.name}).`))
+  const branchCheck = setInterval(check, PREVIEW.branchCheckMs)
   branchCheck.unref()
+  // A restarted server keeps the address of a preview whose server answers later, so the first check asks no port.
+  await check({ alive: false })
+  // A start that was cut leaves a worktree no record names.
+  later(Promise.resolve(services.projects?.list?.()).then(projects => Promise.all((projects ?? []).map(async ({ root, name }) => {
+    try { await inProject('removeOrphans', root) }
+    catch (error) { process.emitWarning(`The preview worktrees of ${name} that no record names were not removed (${error.code ?? error.message}).`) }
+  }))), 'The preview worktrees that no record names were not removed')
   return service
 }
 
