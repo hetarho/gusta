@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T474 | The accounts service signs an account in for rooms | ARCH HYPER | T473 | todo |
 | T475 | An account with two sign-ins shows a line for the lobby and a line for rooms | HYPER ARCH | T474 | todo |
 | T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
 | T478 | Delegated work reports each task and its phase to the turn's plan | ARCH | - | todo |
@@ -67,7 +66,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T474 T476
+- gusta-implement-task T475
+- gusta-implement-task T476
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T478
