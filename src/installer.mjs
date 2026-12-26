@@ -327,13 +327,12 @@ export async function installSkills({
       schemaVersion: 1,
       packageName: PACKAGE_NAME,
       packageVersion: info.version,
-      installedAt: lock.installedAt,
       agents: installed,
       agentVersions,
       files: sortObject(retainedFiles),
     }
-    if (!lock.installedAt || actions.some(({ type }) => type !== 'unchanged') || !isDeepStrictEqual(lock, nextLock)) {
-      nextLock.installedAt = new Date().toISOString()
+    // The lock holds only the package version and the installed files, so equal installs write equal bytes.
+    if (!isDeepStrictEqual(lock, nextLock)) {
       await writeFile(path.join(resolvedTarget, LOCK_FILE), `${JSON.stringify(nextLock, null, 2)}\n`)
     }
   }

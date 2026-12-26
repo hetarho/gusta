@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { chmod, mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -277,4 +278,79 @@ test('공용 설치로 전환하면 Codex의 중복 진입점만 정리하고 �
   assert.deepEqual(await installedAgents(fixture.targetRoot), ['shared'])
   assert.ok((await checkSkills({ ...fixture, agents: ['codex'] })).ok)
   assert.equal((await installSkills({ ...fixture, agents: ['codex'] })).counts.create, 0)
+})
+
+const installFixture = (fixture, packageVersion = '1.0.0') =>
+  installSkills({ skillsRoot: fixture.skillsRoot, targetRoot: fixture.targetRoot, packageVersion })
+
+test('two installs of one version at different times write byte-identical locks without a clock value', async (t) => {
+  const locks = []
+  for (const now of ['2026-01-01T00:00:00.000Z', '2027-06-15T12:34:56.789Z']) {
+    const fixture = await createFixture()
+    t.after(() => rm(fixture.root, { recursive: true, force: true }))
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(now) })
+    await installFixture(fixture)
+    t.mock.timers.reset()
+    locks.push(await readFile(path.join(fixture.targetRoot, LOCK_FILE), 'utf8'))
+  }
+
+  assert.equal(locks[0], locks[1])
+  assert.deepEqual(Object.keys(JSON.parse(locks[0])), [
+    'schemaVersion', 'packageName', 'packageVersion', 'agents', 'agentVersions', 'files',
+  ])
+  assert.doesNotMatch(locks[0], /installedAt|20\d\d-\d\d-\d\dT/)
+  assert.ok(!locks[0].includes(os.tmpdir()) && !locks[0].includes(os.hostname()))
+})
+
+test('the next install drops installedAt from an older lock and leaves an up-to-date lock unwritten', async (t) => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const lockPath = path.join(fixture.targetRoot, LOCK_FILE)
+  await installFixture(fixture)
+  const written = await readFile(lockPath, 'utf8')
+  const { schemaVersion, packageName, packageVersion, ...rest } = JSON.parse(written)
+  const legacy = { schemaVersion, packageName, packageVersion, installedAt: '2026-01-01T00:00:00.000Z', ...rest }
+  await writeFile(lockPath, `${JSON.stringify(legacy, null, 2)}\n`)
+
+  const result = await installFixture(fixture)
+  assert.equal(result.counts.unchanged, 5)
+  assert.equal(await readFile(lockPath, 'utf8'), written)
+
+  // A read-only lock makes any write fail, so a passing install proves the file was left alone.
+  await chmod(lockPath, 0o444)
+  const { mtimeMs } = await stat(lockPath)
+  await installFixture(fixture)
+  assert.equal((await stat(lockPath)).mtimeMs, mtimeMs)
+  assert.equal(await readFile(lockPath, 'utf8'), written)
+})
+
+test('two branches that install the same version over an older lock merge without a lock conflict', async (t) => {
+  const fixture = await createFixture()
+  t.after(() => rm(fixture.root, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', [
+    '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args,
+  ], { cwd: fixture.targetRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  const commitAll = (message) => { git('add', '-A'); git('commit', '-q', '-m', message) }
+
+  git('init', '-q', '-b', 'base')
+  await installFixture(fixture, '1.0.0')
+  const lockPath = path.join(fixture.targetRoot, LOCK_FILE)
+  const old = JSON.parse(await readFile(lockPath, 'utf8'))
+  await writeFile(lockPath, `${JSON.stringify({ ...old, installedAt: '2026-01-01T00:00:00.000Z' }, null, 2)}\n`)
+  commitAll('base')
+
+  for (const [branch, now] of [['one', '2026-02-01T00:00:00.000Z'], ['two', '2026-03-01T00:00:00.000Z']]) {
+    git('checkout', '-q', '-b', branch, 'base')
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(now) })
+    await installFixture(fixture, '1.1.0')
+    t.mock.timers.reset()
+    await writeFile(path.join(fixture.targetRoot, `${branch}.txt`), branch)
+    commitAll(branch)
+  }
+
+  git('merge', '-q', '--no-edit', 'one')
+  assert.equal(git('status', '--porcelain'), '')
+  const merged = JSON.parse(await readFile(lockPath, 'utf8'))
+  assert.equal(merged.packageVersion, '1.1.0')
+  assert.equal('installedAt' in merged, false)
 })
