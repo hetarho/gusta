@@ -538,6 +538,7 @@ gusta-kind: sessions
 - 261226 suggest HYPER-29: T468 중 확인: test/hyper-notices.test.mjs의 로그인 거절 알림 테스트가 이 기기에서 시작 커밋 소스로도 실패한다(로비 알림이 없음). 원인 확인 태스크 추천
 - 261226 decided T471 HYPER-46: T471: 작업 공간의 직접 커밋과 자동으로 가져온 GUSTA 커밋을 어떻게 구별할까? → 가져온 커밋에 GUSTA-Land 트레일러로 출처 커밋을 남기고 그 커밋이 쓴 내용만 제외한다. T468의 내용 일치 결정을 대신한다 (alt: land가 가졌던 내용과 같으면 모두 제외, merge-base와 다르면 모두 거절). 이유: 직접 커밋한 내용을 덮어쓰지 않고 다음 업데이트도 막지 않는다
 - 261226 decided T472 HYPER-46: T472: T468 코드가 표시 없이 가져온 커밋을 위한 이행 처리를 둘까? → 두지 않는다 (alt: 제목과 내용이 land 커밋과 같으면 가져온 커밋으로 인정). 이유: T468은 배포된 적이 없고 이 세션 브랜치에만 있어 T471·T472와 함께 나간다. 표시 없는 커밋을 내용으로 추정하면 작업 공간의 변경을 덮어쓸 수 있다
+- 261226 decided T469: T469: 클라이언트 판독기가 land·landDetail을 버려 touches에 hyper/src/api/kit.ts를 더했다 (alt: limits에만 남기기). 이유: 이 파일 없이는 카드가 값을 받지 못한다
 
 ## unlanded
 | id | tag | branch | commit | at |
