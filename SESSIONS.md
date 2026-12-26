@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| a9395a2c | srv2304254 | autopilot | 2026-12-26T06:11Z | 2026-12-26T06:27Z | T471 | gusta-session-start-a9395a2c-37b62714 | 3201a381b50d | b0fabb04763426c9de3fb550 |
+| a9395a2c | srv2304254 | autopilot | 2026-12-26T06:11Z | 2026-12-26T06:29Z | - | gusta-session-start-a9395a2c-37b62714 | 3f7f4f17f43c | b0fabb04763426c9de3fb550 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -550,8 +550,10 @@ gusta-kind: sessions
 | T467 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | 7e90e6a2a2c7 | 2026-12-26T06:16Z |
 | T470 | scouteff | gusta-session-start-scouteff-bf581ef0 | 99d2df6606f8 | 2026-12-26T06:18Z |
 | T468 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | c1a3fe0e5b76 | 2026-12-26T06:25Z |
+| T471 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | 3f7f4f17f43c | 2026-12-26T06:29Z |
 
 ## log
+- 261226 T471 done
 - 261226 T468 done
 - 261226 T470 done
 - 261226 T467 done
@@ -571,4 +573,3 @@ gusta-kind: sessions
 - 261226 T459 done
 - 261226 gusta-create-task T463 T464: room unread without a notice (follow-up of T461)
 - 261226 T461 done
-- 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
