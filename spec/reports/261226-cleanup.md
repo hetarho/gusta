@@ -19,6 +19,7 @@ gusta-kind: report
 - task T495: completed · claude/opus@high → claude[default] (bc89457284b2)
 - task T510: completed · claude[default] (a6b1d2bbeb4b)
 - task T511: completed · claude[default] (3fdc79ee9679)
+- task T496: completed · claude/opus@high → claude[default] (c23c23de1efa)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -400,6 +401,7 @@ gusta-kind: report
 - 261226 decided T408: T408: 선택 기록이 프리뷰를 마지막으로 연 시각보다 오래됐으면 닫을까? → 닫지 않는다. 선택 뒤 같은 이름으로 다시 연 비교는 새로 볼 것이 있다고 보고, 옛 기록으로 새 변형을 지우지 않는다 (alt: 기록이 있으면 항상 닫고 지운다). 고르지 않은 변형은 로컬 worktree와 브랜치만 지우고 원격 사본은 vibe ab keep이나 stop --remove가 지운다. 미커밋 변경이 있는 변형이 있으면 그 비교는 아무것도 지우지 않는다
 - 261226 decided T507: T507: 미선택 변형의 원격 브랜치는 이 기기가 가진 tip과 원격 tip이 같을 때만 lease로 삭제하고, 삭제한 변형의 tip은 기기 기록에 남겨 선택 기록의 source를 유지한다. 대안: 기록을 다시 게시해 source를 새로 계산(저장된 선택이 무효가 됨)
 - 261226 decided T495: T495 미리보기 닫힘 판단 세 가지 → (1) 소유자가 직접 닫은 미리보기는 방에 알리지 않는다(스스로 닫힌 것만 한 줄, alt: 직접 닫은 것도 알림). (2) land 브랜치가 로컬과 원격에 따로 있으면 그중 하나라도 landed라고 읽히면 landed로 본다(이전 규칙 유지, alt: 로컬만). (3) 열 때 비어 있던 브랜치에 커밋이 생기면 그때부터 보통 브랜치처럼 반영되면 닫는다(alt: 계속 24시간 규칙만). 이전 버전이 남긴 항목은 ahead가 false였으면 열 때 비어 있던 것으로 읽는다.
+- 261226 decided T496: T496: 반영된 작업 공간을 지운 뒤 같은 대화의 새 브랜치 이름을 어떻게 정할까 → 프로젝트 Git 설정(gusta-chat.<8자>.round)에 지운 횟수를 남기고 다음 작업 공간은 gusta-chat-<8자>-2, -3 순으로 만든다. 폴더 경로는 그대로 쓴다 (alt: 같은 이름 재사용 / 시각을 붙인 이름). 이유: 원격에 이전 브랜치가 남아 있을 수 있고, 지운 뒤에는 Git에 흔적이 없어 횟수를 따로 적어야 한다. 메시지 때의 정리는 방마다 10분에 한 번만, 그 메시지를 기다리게 하지 않고 돈다 (alt: 메시지마다 실행). 이유: 작업 공간마다 Git을 여러 번 부른다. 반환값에 freed(지운 용량)와 why(남긴 이유)를 더했다 — T497·T499가 쓴다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -461,6 +463,7 @@ gusta-kind: report
 - review T495 (unit 12): changes_requested by codex, 3 findings → T510
 - review T510 (unit 13): changes_requested by codex, 1 findings → T511
 - review T511 (unit 14): approved by codex
+- review T496 (unit 15): changes_requested by codex, 2 findings → T512
 
 ## next
 - continue remaining work
