@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r43 | Development and verification rules for the GUSTA kit.
+> r46 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -17,6 +17,10 @@ gusta-first: [1, 3, 5]
   - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Its launch of a session as the second user, project folder ownership and sign-in sharing were measured there with stand-in users and no agent tool (systemd 259, 261223). Android and desktop Chrome versions: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
+  - `.gusta-lock.json` holds only what follows from the installed package version and the installed files. It carries no wall-clock time and no value of the machine or the run. ← Git merges the same lock from two branches without a conflict
+    - Two installs of the same package version with the same files write a byte-identical lock.
+    - A lock that still carries an install time loses it at the next install. No migration step runs for it.
+    - A lock that differs for another version or other files has no merge rule of its own. ← the installed files differ then too, and only a new install makes both agree
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
   - `hyper/` is the hyper orchestrator's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
@@ -224,7 +228,12 @@ gusta-first: [1, 3, 5]
   - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
   - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict, without a lifetime of its own. Its value is random and the server keeps only its hash.
   - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
-  - External codes, waiting approvals and sessions live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
+  - External codes, waiting approvals, sessions and reconnect rights live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
+  - The reconnect mark →~HYPER-52 is a second cookie with the session cookie's prefix and attributes and a random value of its own. The server keeps only its hash.
+    - It has a lifetime of its own that outlasts the reconnect period. The server alone decides whether it still works. ← a cookie without a lifetime is lost when the browser closes
+    - The server sets it with the session cookie at the approval and clears it at log-out.
+    - The allow-list names the reconnect request as a route that needs no session. It is answered for a valid mark alone, and it is no action of the owner.
+    - An approved reconnection issues a new session cookie and a new mark. The earlier values work no more.
   - A session's idle time starts again on a request the allow-list names as the owner's action. The event stream, the read of the session's state and a reconnection are never named so →~HYPER-31.
     - The external page reports a press or a key of the owner at once, then at most every 10 seconds. The last one reaches the server within those 10 seconds, or at once when the page is hidden. ← an unreported action would end the session early
     - Such a report writes no event to the journal.
@@ -364,9 +373,25 @@ gusta-first: [1, 3, 5]
   - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=HYPER-6.
   - A temporary folder is removed by what made it, on success and on failure. At its start the hyper server removes GUSTA's temporary folders whose process no longer runs. ← a killed process removes nothing
   - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
+- ARCH-35 [o] The text of an inbox line is in the owner's language, cfg.lang.
+  - A session that adds an inbox line writes its text in cfg.lang. ← the owner settles the inbox, and a line they cannot read holds every line beside it
+  - Identifiers stay as written in any language: decision and task IDs, refs, commands, paths, setting keys, code and document literals, and the `until@<host>` clause. ← they are looked up as written
+  - The date, the kind word and the refs of a line keep FORMAT notation. Spec documents keep the document language →=ARCH-3.
+  - Log lines are not covered.
+  - The CLI never refuses a line for its language. ← no check without a model tells the language of a line for every cfg.lang; the rule is in the texts a writing session reads
+  - Lines saved in another language are translated on the owner's request, never by themselves.
+    - A session translates. The reads of the inbox and of Progress stay without a model call →~HYPER-42 →~HYPER-45.
+    - Only the text changes. The date, the kind, the refs and the `until@<host>` clause stay, and the question, the choice, the alternatives and the reason all remain.
+    - A line already in cfg.lang is left alone.
+    - The CLI replaces the texts of one request in one coordination event. A line that was settled or changed since it was read is skipped and reported, and the other lines are still replaced.
+    - A replaced line has a new id. ← the id is derived from the line
+  - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
-- r43 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
+- r46 261226 ARCH-22✎ The external device kept the session cookie alone → also a reconnect mark, a cookie with a lifetime whose hash the server keeps in memory, answered on one route without a session.
+- r45 261226 ARCH-35+ No rule named the language of an inbox line → its text is in cfg.lang, and saved lines in another language are translated on the owner's request by a session, with the CLI replacing only the text.
+- r44 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
+- r43 261226 ARCH-2✎ The lock recorded when it was installed → nothing but the package version and the files, so the same install writes the same bytes everywhere.
 - r42 261226 ARCH-8✎ ARCH-13✎ Delegated work as one step of the coordinator's plan → reported per task with its phase and count by the command that runs it. A session waiting for background work read as answering → named as waiting. One turn's answers joined → each by itself with its time. Throttled text could stay off the screen → shown within one second.
 - r41 261226 ARCH-16✎ ARCH-18✎ A tool whose sign-in cannot be shared ran in the lobby alone → it keeps a second sign-in of the second user for project sessions, which the owner starts from the accounts view.
 - r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.

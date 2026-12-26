@@ -5,7 +5,7 @@ gusta-kind: ideation
 > st:open@261226 | stage:1 | The lobby's rights: the owner wants the hyper orchestrator to have nearly the same rights as the user
 
 ## vision
-The owner asked the lobby to look at the server for weak points in size and speed. The removal of what has landed, the hand-over to a new conversation, the processes, the temporary folders, the run records and the version folders went to ARCH r43 and HYPER r50, tasks T493 to T503.
+The owner asked the lobby to look at the server for weak points in size and speed. The removal of what has landed, the hand-over to a new conversation, the processes, the temporary folders, the run records and the version folders went to ARCH r44 and HYPER r51, tasks T493 to T503.
 What is left is one sentence of the owner: "The hyper orchestrator must have nearly the same rights as the user."
 
 ## explored
