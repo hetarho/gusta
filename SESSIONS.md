@@ -580,6 +580,7 @@ gusta-kind: sessions
 | T531 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | 530a39666499 | 2026-12-26T22:37Z |
 
 ## log
+- 261226 gusta-update-ssot HYPER r53 ARCH r46: HYPER-52+ reconnect by approval; ideation external-reconnect converted; gusta-create-task T534-T537
 - 261226 T531 done
 - 261226 gusta-update-ssot HYPER start
 - 261226 gusta-create-task ARCH r45: T531 T532 T533 (inbox language); ideation inbox-owner-language stays ready for the screen question
@@ -599,4 +600,3 @@ gusta-kind: sessions
 - 261226 T519 done
 - 261226 T520 done
 - 261226 T518 done
-- 261226 gusta-create-task T518 T519: request 261226, one more repair of T497 and T408
