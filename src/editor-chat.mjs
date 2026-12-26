@@ -28,6 +28,8 @@ const fail = message => { throw new SkillPackageError(message) }
 // A pasted image arrives in its own frame before the message it belongs to.
 // One frame stays under the frame limit, so the editor sends at most this much.
 export const IMAGE_LIMIT = { count: 4, bytes: 520 * 1024 }
+// Text alone is sent once in this many milliseconds while a turn works.
+const PROGRESS_MS = 75
 // The longest message a turn takes.
 export const MESSAGE_LIMIT = 24000
 const SIGNATURES = {
@@ -147,14 +149,37 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     const messages = [...turns.slice(first).flatMap(turnMessages), ...toldMessages(told)]
     return viewed({ ...snapshot, messages, ...(first > 0 || next ? { more: true, before: turns[first].id } : {}) })
   }
-  // A new activity is sent at once. Text alone waits out the throttle. The text passes the check of a whole answer first:
+  // A new activity is sent at once. Text alone waits out the throttle: the latest is sent when the window ends, also when
+  // nothing follows it (ARCH-13). The text passes the check of a whole answer first, at the time it is sent:
   // a hyper server also writes this frame to its journal.
   // `open`: the text after the last read message.
-  function progress(text, activity, open) {
-    if (!active || active.signal.aborted || activity === shown && Date.now() - painted < 75) return
-    painted = Date.now()
+  const clock = { now: Date.now, setTimeout, clearTimeout, ...deps.clock }
+  let held = null, trailing
+  function paint(text, activity, open) {
+    painted = clock.now()
     shown = activity
     send({ type: 'progress', text: hideChoices(plain(chat.openText(whole ? open : text, open))).slice(0, 12000), ...(ACTIVITIES.includes(activity) ? { activity } : {}) })
+  }
+  // Called where the turn's session ends, where the turn is stopped and where the chat is disposed: no frame follows.
+  function dropHeld() {
+    clock.clearTimeout(trailing)
+    held = trailing = null
+  }
+  function progress(text, activity, open) {
+    if (!active || active.signal.aborted) return
+    const rest = PROGRESS_MS - (clock.now() - painted)
+    if (activity !== shown || rest <= 0) {
+      dropHeld()
+      return paint(text, activity, open)
+    }
+    held = [text, activity, open]
+    if (trailing) return
+    trailing = clock.setTimeout(() => {
+      const latest = held
+      held = trailing = null
+      if (latest && active && !active.signal.aborted) paint(...latest)
+    }, rest)
+    trailing?.unref?.()
   }
   const conversation = await openConversation(home, requested, { keepId })
   // The Yammy run this chat started. While it works, a message starts a turn that carries its status (ARCH-13).
@@ -264,6 +289,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
   function interrupt() {
     if (!active) return
     interrupted = true
+    dropHeld()
     active.abort()
   }
   // Choices are structured UI events, never fed to a provider or interpreted as commands.
@@ -397,6 +423,8 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     try {
       const taken = chat.pass(entry.text, before => {
         entry.read = true
+        // The read frame has the text before it. What is held was written before the read too.
+        if (whole && held) held[2] = ''
         const written = whole && before ? listed(before) : ''
         send({ type: 'passed', id: entry.id, read: true, ...(written ? { [WRITTEN]: written } : {}) })
       })
@@ -554,7 +582,7 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
         await Promise.race([inOrder(() => check()), new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))])
       }
       followed = locked() ? run.tag : null
-      text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined, passWaiting)
+      text = await chat.turn(line, signal, expectedDecision, images, followed ? run : undefined, passWaiting).finally(dropHeld)
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
         else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history, at })
@@ -632,6 +660,6 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
       return submit(message)
     },
     waits, release, carry, park,
-    dispose() { disposed = true; waiting = []; clearTimeout(timer); unwatch(); active?.abort(); discovery.abort() },
+    dispose() { disposed = true; waiting = []; clearTimeout(timer); dropHeld(); unwatch(); active?.abort(); discovery.abort() },
   }
 }
