@@ -58,6 +58,24 @@ test('landedState: a rebase landing holds the same patches, also after land chan
   assert.deepEqual(await state(cwd), { state: 'landed', empty: false, commits: 2 })
 })
 
+test('landedState: a change made in a merge commit of the branch keeps it ahead when only its patches landed', async (t) => {
+  // work merges main; main then takes the two ordinary commits of work, so `git cherry` matches every patch.
+  const build = async (resolve) => {
+    const { cwd, commit } = await repository(t)
+    await commit('other.txt', 'other\n')
+    await git(cwd, ['checkout', '-q', 'work'])
+    await git(cwd, ['merge', '-q', '--no-ff', '--no-commit', 'main'])
+    if (resolve) { await writeFile(path.join(cwd, 'a.txt'), 'a\nadded while merging\n'); await git(cwd, ['add', '-A']) }
+    await git(cwd, ['commit', '-q', '-m', 'merge main'])
+    await git(cwd, ['checkout', '-q', 'main'])
+    await git(cwd, ['cherry-pick', 'work^1~1', 'work^1'])
+    assert.match(await git(cwd, ['cherry', 'main', 'work']), /^(- [0-9a-f]+\n)+$/)
+    return cwd
+  }
+  assert.deepEqual(await state(await build(true)), { state: 'ahead', empty: false, commits: 3 })
+  assert.deepEqual(await state(await build(false)), { state: 'landed', empty: false, commits: 3 })
+})
+
 test('landedState: one change land lacks keeps the branch ahead', async (t) => {
   const { cwd, commit } = await repository(t)
   assert.deepEqual(await state(cwd), { state: 'ahead', empty: false, commits: 2 })

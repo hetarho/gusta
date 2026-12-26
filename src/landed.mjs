@@ -17,9 +17,14 @@ export async function landedState({ cwd, branch, land, git }) {
     if (!tip || !base || !Number.isInteger(commits)) return UNKNOWN
     if (commits === 0) return { state: 'landed', empty: true, commits }
     const answer = state => ({ state, empty: false, commits })
-    // Merge commits carry no patch of their own, so an empty answer proves nothing.
-    const patches = (await run(['cherry', base, tip])).split('\n').filter(Boolean)
-    if (patches.length && patches.every(line => line.startsWith('-'))) return answer('landed')
+    // `git cherry` leaves merge commits out: an empty answer proves nothing, and a merge on the branch
+    // can hold a change of its own (a conflict resolution), which only the merged tree below shows.
+    const merges = Number(await run(['rev-list', '--count', '--merges', `${base}..${tip}`]))
+    if (!Number.isInteger(merges)) return UNKNOWN
+    if (merges === 0) {
+      const patches = (await run(['cherry', base, tip])).split('\n').filter(Boolean)
+      if (patches.length && patches.every(line => line.startsWith('-'))) return answer('landed')
+    }
     const merged = await run(['merge-tree', '--write-tree', base, tip]).catch(error => {
       if (error?.code === 1) return null // a conflict: the branch changes what land changed otherwise
       throw error
