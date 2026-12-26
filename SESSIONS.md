@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| waitview | srv2304254 | autopilot | 2026-12-26T09:57Z | 2026-12-26T10:26Z | T481 | gusta-session-start-waitview-e9798664 | e1d623dac999 | 77343a1e5630033c30236b3d |
+| waitview | srv2304254 | autopilot | 2026-12-26T09:57Z | 2026-12-26T10:26Z | - | gusta-session-start-waitview-e9798664 | e1d623dac999 | 77343a1e5630033c30236b3d |
 | acctrch | srv2304254 | autopilot | 2026-12-26T09:58Z | 2026-12-26T10:26Z | - | gusta-session-start-acctrch-ba19be95 | 4feb6ad53156 | 69c52022aa1d396b9bce2f67 |
 
 ## inbox
@@ -564,8 +564,10 @@ gusta-kind: sessions
 | T479 | waitview | gusta-session-start-waitview-e9798664 | 1de23adf8032 | 2026-12-26T10:21Z |
 | T480 | waitview | gusta-session-start-waitview-e9798664 | 7b705e79cb73 | 2026-12-26T10:24Z |
 | T476 | acctrch | gusta-session-start-acctrch-ba19be95 | 4feb6ad53156 | 2026-12-26T10:26Z |
+| T481 | waitview | gusta-session-start-waitview-e9798664 | e1d623dac999 | 2026-12-26T10:26Z |
 
 ## log
+- 261226 T481 done
 - 261226 T476 done
 - 261226 T480 done
 - 261226 T479 done
@@ -585,4 +587,3 @@ gusta-kind: sessions
 - 261226 gusta-update-ssot ARCH HYPER start
 - 261226 T469 done
 - 261226 T472 done
-- 261226 T471 done
