@@ -55,6 +55,7 @@ gusta-registered: true
 | T535 | A waiting reconnect request reaches the trusted devices as a system notification | HYPER | T534 | todo |
 | T536 | The external page offers Reconnect to a device that may reconnect | HYPER | T534 | todo |
 | T537 | The external access section approves a reconnection and lists the devices that may reconnect | HYPER | T534 T536 | todo |
+| T541 | Fix review findings of T525 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -68,6 +69,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T541
 - gusta-implement-task T526
 - gusta-implement-task T535 T536
 - gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
