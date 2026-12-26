@@ -1127,7 +1127,31 @@
       "reason": "unfinished"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "0c9b811b-0a66-4c9d-9274-e40fdfea2da4",
+    "owner": "cleanup",
+    "ownerId": "bf8badc238261d3e44411c57",
+    "via": "merge",
+    "land": "main",
+    "base": "e50f29c3645e542dcd6033e722f551223d45ea88",
+    "closing": {
+      "branch": "main-next",
+      "tip": "ef5e743942c952f6b7f5e8be24c83dd538838eb7"
+    },
+    "at": "2026-12-26T17:55:46.829Z",
+    "deadline": "2026-12-27T01:51:16.545Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1295530
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T17:55:46.829Z",
+    "cohort": [],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "921bdbeb-36cc-4454-8568-b3422b941905",
