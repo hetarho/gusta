@@ -29,7 +29,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 39 | 39 | - | 0 |
-| HYPER | 45 | 45 | - | 0 |
+| HYPER | 46 | 46 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -52,6 +52,8 @@ gusta-registered: true
 | T457 | Home sorts rooms by last chat and shows its time | HYPER | T456 | todo |
 | T459 | The model control stands in the input box | HYPER | - | todo |
 | T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
+| T461 | The lobby gets a notice only for what the owner has to know | HYPER | - | todo |
+| T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -69,3 +71,5 @@ gusta-registered: true
 - gusta-implement-task T452
 - gusta-implement-task T456
 - gusta-implement-task T459
+- gusta-implement-task T461
+- gusta-implement-task T462
