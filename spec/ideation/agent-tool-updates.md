@@ -36,5 +36,7 @@ The owner proposed two triggers: together with a GUSTA upgrade, or a batch at a 
 - [x] ARCH: no decision changes ← the setting key lives in the settings registry, and HYPER-51 points to ARCH-18 for the two copies
 
 ## open
+- The owner on 261226, after HYPER-51 r52 and T524 to T530 were written: "the aim is to update automatically, not to hit a time. If the newest models can always be used, no time is needed and it may be left to the tools." The tasks are blocked until the owner chooses.
+- Measured 261226. Claude Code (official setup page): checks at startup and while running, installs in the background and applies at the next start; an npm global install updates itself when its folder is writable, as the server's `~/.local` is. Not confirmed for the server's headless sessions: the installed 2.1.358 is still the newest. Codex (help text and config reference): `check_for_update_on_startup` only checks, and `codex update` installs; nothing found that installs by itself. agy: updates itself by its changelog, not confirmed on this server.
 - Notices only for a failed or returned update, 2 hours of waiting for work to end, the tools' own automatic update turned off, and an update-now button are the recommendation written to HYPER-51 r52. The owner has not answered on these four.
 - Deferred: the check reporting that a GUSTA version needs a newer agent tool. GUSTA names no minimum tool version today.

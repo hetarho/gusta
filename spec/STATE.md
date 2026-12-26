@@ -48,13 +48,13 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T524 | The setting hyper-tools-update holds the time of day of the agent tool update | HYPER | - | todo |
-| T525 | The server tells what works and holds new starts during a tool update | HYPER | - | todo |
-| T526 | The update of Claude Code and Codex: choose, install, check and return | HYPER ARCH | - | todo |
-| T527 | The tools update runs on the owner's schedule and by hand | HYPER | T524 T525 T526 | todo |
-| T528 | A failed or returned tool update posts a notice | HYPER | T527 | todo |
-| T529 | The lobby's Settings shows the agent tools and updates them at a press | HYPER | T527 T528 | todo |
-| T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
+| T524 | The setting hyper-tools-update holds the time of day of the agent tool update | HYPER | - | blocked@261226 |
+| T525 | The server tells what works and holds new starts during a tool update | HYPER | - | blocked@261226 |
+| T526 | The update of Claude Code and Codex: choose, install, check and return | HYPER ARCH | - | blocked@261226 |
+| T527 | The tools update runs on the owner's schedule and by hand | HYPER | T524 T525 T526 | blocked@261226 |
+| T528 | A failed or returned tool update posts a notice | HYPER | T527 | blocked@261226 |
+| T529 | The lobby's Settings shows the agent tools and updates them at a press | HYPER | T527 T528 | blocked@261226 |
+| T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | blocked@261226 |
 | T531 | A session writes the text of an inbox line in cfg.lang | ARCH | - | todo |
 | T532 | `vibe inbox rewrite` replaces the text of saved inbox lines | ARCH | - | todo |
 | T533 | A request to translate the inbox is carried out by a session through `vibe inbox rewrite` | ARCH | T532 | todo |
