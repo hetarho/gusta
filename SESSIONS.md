@@ -587,13 +587,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T534 | extrecon | gusta-session-start-extrecon-8c120f68 | b0646050faf0 | 2026-12-26T22:55Z |
-| T535 | extrecon | gusta-session-start-extrecon-8c120f68 | affc4fce6c55 | 2026-12-26T22:59Z |
-| T524 | atu1 | gusta-session-start-atu1-5d93c742 | 244e10ea1b09 | 2026-12-26T22:59Z |
-| T539 | extrecon | gusta-session-start-extrecon-8c120f68 | 4e434e617af6 | 2026-12-26T23:01Z |
-| T536 | extrecon | gusta-session-start-extrecon-8c120f68 | f5b1f94c05e5 | 2026-12-26T23:04Z |
-| T540 | extrecon | gusta-session-start-extrecon-8c120f68 | 173e20a6d998 | 2026-12-26T23:06Z |
-| T537 | extrecon | gusta-session-start-extrecon-8c120f68 | a5e8950f | 2026-12-26T23:09Z |
 | T525 | atu1 | gusta-session-start-atu1-5d93c742 | e8f47e170009 | 2026-12-26T23:10Z |
 | T541 | atu1 | gusta-session-start-atu1-5d93c742 | 1d92a1c6ec5f | 2026-12-26T23:21Z |
 | T542 | atu1 | gusta-session-start-atu1-5d93c742 | 2676dd92c7be | 2026-12-26T23:30Z |
