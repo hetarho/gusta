@@ -428,3 +428,54 @@ test('a line the server told while a turn worked stays in that turn on every lat
   assert.deepEqual(last(await service.read(ROOM, id)), { request: 'two\n\nmore', ended: 'cut', told: undefined,
     parts: [{ messages: ['two'], text: 'half' }, { messages: ['more'], told: ['stopped'] }] })
 })
+
+const atOf = (journal, id) => journal.since(id - 1)[0].at
+
+test('the last chat of a place is its newest message, of closed conversations too, and no opening or cleared one', async t => {
+  const { start: serve, root } = await server(t)
+  const { id: older, saved } = await stored(root, 'older')
+  await delay(3)
+  await stored(root, 'newer')
+  const { service, journal, frame } = serve()
+  const newest = (await (await openConversation(root)).list()).conversations[0].at
+  assert.equal(await service.lastChat('lobby'), newest, 'both are closed')
+  assert.equal(await service.lastChat(ROOM), null, 'none')
+  await delay(3)
+  await service.create('lobby')
+  await service.create(ROOM)
+  assert.deepEqual([await service.lastChat('lobby'), await service.lastChat(ROOM)], [newest, null], 'opening is no chat')
+
+  const asked = frame('lobby', start('again'), older)
+  assert.equal(await service.lastChat('lobby'), atOf(journal, asked), 'the message of the owner')
+  await delay(3)
+  const answered = frame('lobby', answer(), older)
+  assert.equal(await service.lastChat('lobby'), atOf(journal, answered), 'the answer')
+
+  await delay(3)
+  frame('lobby', { type: 'start', text: '/clear', speaker: null }, older)
+  await saved.clear()
+  frame('lobby', { type: 'history', messages: [] }, older)
+  frame('lobby', answer('cleared'), older)
+  assert.equal(await service.lastChat('lobby'), newest, 'the cleared one does not count')
+
+  const only = (await service.create(ROOM)).id
+  frame(ROOM, start('forget this'), only)
+  frame(ROOM, { type: 'start', text: '/clear', speaker: null }, only)
+  frame(ROOM, { type: 'history', messages: [] }, only)
+  frame(ROOM, answer('cleared'), only)
+  assert.equal(await service.lastChat(ROOM), null, 'a cleared one alone')
+})
+
+test('the last chat is there after a restart from the saved conversations alone', async t => {
+  const { start: serve, root, project } = await server(t)
+  await stored(root, 'one')
+  await stored(project, 'in the room')
+  await delay(3)
+  await stored(root, 'two')
+  const { service, journal } = serve()
+  assert.deepEqual(journal.since(0), [])
+  for (const [place, folder] of [['lobby', root], [ROOM, project]]) {
+    const [newest] = (await (await openConversation(folder)).list()).conversations
+    assert.equal(await service.lastChat(place), newest.at)
+  }
+})

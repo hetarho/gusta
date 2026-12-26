@@ -998,9 +998,11 @@ export function create(context) {
     cutShown: cut.shown,
     async list() {
       const all = await projects()
+      // All at once, and before the rest, so that states and kits are those at the time of the answer.
+      const chats = await Promise.all(all.map(({ id }) => conversations.lastChat(placeOf(id)).catch(() => null)))
       // One that was added since the start. Its state follows as an event.
       for (const project of all) if (!kits.has(project.id)) refreshKit(project)
-      return all.map(({ id, name }) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null }))
+      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, lastChat: chats[index] }))
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
     // A held room starts nothing, so what does not work now does not begin to before `change` has ended.

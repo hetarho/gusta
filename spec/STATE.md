@@ -46,7 +46,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
 | T454 | The sheets show three model choices and model versions | ARCH HYPER | T452 T453 | todo |
-| T456 | The room list carries the time of each room's last chat | HYPER | - | todo |
+| T456 | The room list carries the time of each room's last chat | HYPER | - | doing@261226.lobbysrt |
 | T457 | Home sorts rooms by last chat and shows its time | HYPER | T456 | todo |
 
 ## work

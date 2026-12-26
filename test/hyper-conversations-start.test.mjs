@@ -192,9 +192,11 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   // The watched run: its engine opens without a visit, and its room is locked.
   await until(event => event.stream === `room:${old.web}` && event.id > old.last && event.data?.type === 'run')
   assert.deepEqual(opened, [old.places.web.current.id])
+  // The last chat of a room has the time of its newest past conversation (HYPER-10).
+  const lastChat = async id => (await get(`/api/rooms/${id}/conversations`)).conversations[0].at
   assert.deepEqual(await get('/api/rooms'), [
-    { id: old.app, name: 'app', state: 'idle', status: '', kit: CURRENT_KIT },
-    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT },
+    { id: old.app, name: 'app', state: 'idle', status: '', kit: CURRENT_KIT, lastChat: await lastChat(old.app) },
+    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT, lastChat: await lastChat(old.web) },
   ])
 
   for (const [name, place] of Object.entries(base(old))) {

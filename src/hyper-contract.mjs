@@ -68,7 +68,9 @@ import { fileURLToPath } from 'node:url'
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
- * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null}[]>} list
+ * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, lastChat: string | null}[]>} list
+ *   `lastChat`: ISO time of the newest message of the room (HYPER-10), null without one or when its conversations cannot be
+ *   read. The `rooms` event does not carry it: a client reads the list again after one.
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
  * @property {(id: string) => Promise<KitState | null>} kit reads the project's GUSTA again
  * @property {<T>(id: string, change: (kit: KitState) => Promise<T>) => Promise<T>} changeKit runs `change` while the room stays
@@ -196,6 +198,8 @@ import { fileURLToPath } from 'node:url'
  * @property {(place: string, id: string, now: {state: RoomState, status?: string}) => void} setState
  *   not stored. A new status alone announces nothing.
  * @property {(place: string) => string | null} last the conversation used last
+ * @property {(place: string) => Promise<string | null>} lastChat ISO time of the newest message of the place, closed
+ *   conversations included. null without one: an empty or a cleared conversation has none.
  * @property {(place: string) => string | null} folder the conversation that works in the project folder
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
  * @property {() => Promise<void>} dispose

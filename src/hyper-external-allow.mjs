@@ -85,6 +85,8 @@ const pick = (value, fields) => Object.fromEntries(fields.filter(field => value?
 const room = value => ({
   ...pick(value, ['id', 'name', 'state', 'status']),
   ...(value?.kit !== undefined && { kit: value.kit && pick(value.kit, ['state', 'installed', 'server']) }),
+  // As `kit`: the list has it, the `rooms` event does not.
+  ...(value?.lastChat !== undefined && { lastChat: value.lastChat }),
 })
 const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'openedAt', 'lastSeenAt'])
 // Without the owner's answer, their words and the administrator's result.
