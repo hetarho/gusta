@@ -214,3 +214,67 @@ test('after a choice closed the other variants, another device resumes the chose
   assert.deepEqual([kept.pushed, kept.remoteCopy.removed], [true, ['ab/left/b', 'ab/left/record']])
   assert.equal(await git(remote, 'show', 'refs/heads/sketch/left:app.js'), 'module.exports = "b"')
 })
+
+const choose = async (root, slug, variant) => {
+  const group = (await choices({ targetRoot: root })).groups.find((entry) => entry.id === `showcase:${slug}`)
+  await choices({ targetRoot: root, action: 'select', id: group.id, revision: group.revision, selected: [variant] })
+}
+const chosenOn = async (root, slug) => (await choices({ targetRoot: root })).groups.find((entry) => entry.id === `showcase:${slug}`).selected
+const local = async (root, slug) => (await git(root, 'for-each-ref', '--format=%(refname:short)', `refs/heads/ab/${slug}/`)).split('\n').filter(Boolean)
+
+test('keep leaves a remote variant another device changed after the publish, and the record with it', async (t) => {
+  const { a, b, remote, temporary } = await devices(t, 'moved')
+  await abStart({ targetRoot: a, slug: 'moved', variants: 3, basePort: 4901 })
+  for (const variant of ['a', 'b', 'c']) await run(a, 'moved', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  // Another device goes on with variant c after the publish.
+  await git(b, 'fetch', '-q', 'origin'); await git(b, 'checkout', '-q', '-b', 'ab/moved/c', 'origin/ab/moved/c')
+  await git(b, 'commit', '-q', '--allow-empty', '-m', 'more'); await git(b, 'push', '-q', 'origin', 'ab/moved/c')
+  const changed = await git(b, 'rev-parse', 'ab/moved/c')
+  await choose(a, 'moved', 'b')
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'moved', chosen: ['b'] }), ['a', 'c'])
+  assert.equal((await abResume({ targetRoot: a, slug: 'moved' })).ok, true)
+  const kept = await abKeep({ targetRoot: a, slug: 'moved', variant: 'b' })
+  assert.deepEqual([kept.pushed, kept.remoteCopy], [true, { removed: ['ab/moved/b'], kept: ['ab/moved/c'] }])
+  assert.deepEqual(await heads(remote, 'moved'), ['ab/moved/c', 'ab/moved/record'])
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/moved/c'), changed)
+})
+
+test('a choice stands across its closing and is asked again once the chosen variant is published at a new commit', async (t) => {
+  const { a, temporary } = await devices(t, 'again')
+  const started = await abStart({ targetRoot: a, slug: 'again', variants: 2, basePort: 4911 })
+  for (const variant of ['a', 'b']) await run(a, 'again', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  await choose(a, 'again', 'b')
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'again', chosen: ['b'] }), ['a'])
+  // The closing (the record with the closed variant, its branch removed) and a publish of nothing new leave the choice.
+  assert.equal((await abPublish({ targetRoot: a, slug: 'again' })).ok, true)
+  assert.deepEqual(await chosenOn(a, 'again'), ['b'])
+  await writeFile(path.join(started.variants[1].path, 'app.js'), 'module.exports = "b, edited after the choice"\n')
+  assert.deepEqual(await abPublish({ targetRoot: a, slug: 'again' }).then((result) => [result.ok, result.committed]), [true, ['b']])
+  assert.deepEqual(await chosenOn(a, 'again'), [])
+})
+
+test('resume on a second device takes a closing over: unchanged variants close here, changed ones stay, nothing is published', async (t) => {
+  const { a, b, remote, temporary } = await devices(t, 'both')
+  await abStart({ targetRoot: a, slug: 'both', variants: 4, basePort: 4921 })
+  for (const variant of ['a', 'b', 'c', 'd']) await run(a, 'both', variant, { promptFile: await prompt(temporary, `${variant}.md`, `Make it ${variant}.`) }, session(variant))
+  const first = await abResume({ targetRoot: b, slug: 'both', basePort: 4931 })
+  assert.deepEqual(first.resumed, ['a', 'b', 'c', 'd'])
+  // The second device has a commit of its own on c and an uncommitted file in d: neither was published.
+  await git(first.variants[2].path, 'commit', '-q', '--allow-empty', '-m', 'local work')
+  await writeFile(path.join(first.variants[3].path, 'draft.js'), 'draft\n')
+  await choose(a, 'both', 'b')
+  assert.deepEqual(await abClose({ targetRoot: a, slug: 'both', chosen: ['b'] }), ['a', 'c', 'd'])
+  const closedState = JSON.parse(await git(remote, 'show', 'refs/heads/ab/both/record:record.json')).closed.state
+  const before = await git(remote, 'rev-parse', 'refs/heads/ab/both/record')
+
+  const taken = await abResume({ targetRoot: b, slug: 'both' })
+  assert.deepEqual([taken.ok, taken.closed, taken.localWork, taken.published.pushed], [true, ['a'], ['c', 'd'], false], JSON.stringify(taken))
+  assert.deepEqual(taken.variants.map((variant) => [variant.variant, Boolean(variant.path)]), [['a', false], ['b', true], ['c', true], ['d', true]])
+  assert.deepEqual(await local(b, 'both'), ['ab/both/b', 'ab/both/c', 'ab/both/d'])
+  assert.ok(await exists(path.join(first.variants[3].path, 'draft.js')))
+  // The remote is as the closing left it, and the choice stands on both devices.
+  assert.deepEqual(await heads(remote, 'both'), ['ab/both/b', 'ab/both/record'])
+  assert.equal(await git(remote, 'rev-parse', 'refs/heads/ab/both/record'), before)
+  assert.equal(JSON.parse(await git(remote, 'show', 'refs/heads/ab/both/record:record.json')).closed.state, closedState)
+  assert.deepEqual([await chosenOn(a, 'both'), await chosenOn(b, 'both')], [['b'], ['b']])
+})

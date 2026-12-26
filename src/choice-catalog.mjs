@@ -174,6 +174,17 @@ function beforeClose(record) {
   })) }
 }
 
+// The record commit a closed comparison's choice was made on, or null once it no longer names what is published: the
+// comparison is not closed, or a variant left was published at another tip than closing left it at (closed.tips; a
+// record closed before that field existed names its commit for good).
+async function closedAt(root, tip, closed) {
+  if (typeof closed?.state !== 'string') return null
+  if (!closed.tips || typeof closed.tips !== 'object') return closed.state
+  const [now] = await batchShow(root, [tip + ':tips.json'])
+  const left = parse(now)
+  return left && Object.entries(left).every(([branch, sha]) => closed.tips[branch] === sha) ? closed.state : null
+}
+
 async function showcases(ctx, published) {
   const { root, runtime, shared } = ctx
   const groups = [], records = new Map()
@@ -202,10 +213,11 @@ async function showcases(ctx, published) {
       const detail = [run?.view, run?.outcome, feedback?.notes?.[id]?.note, variant.branch].map(v => plain(v)).filter(Boolean).join(' · ')
       options.push({ id, title, summary: plain(run?.summary || variant.approach), detail })
     }
-    // Published record commits include the variant tips: a closed comparison names the commit its choice was made on.
+    // Published record commits include the variant tips: a closed comparison names the commit its choice was made on
+    // while the variants left stand where that commit published them. One published again since then names a new source.
     // Compare local branches directly when the project has sharing disabled. A variant removed once the choice was
     // recorded keeps the tip its record holds, so that choice still names this source.
-    const tips = (tip && (typeof record.closed?.state === 'string' ? record.closed.state : tip)) ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
+    const tips = (tip && (await closedAt(root, tip, record.closed) ?? tip)) ?? await Promise.all(options.map(async o => await refTip(root, 'refs/heads/ab/' + slug + '/' + o.id) || local?.variants[o.id]?.tip))
     const chosen = feedback?.chosen?.variant
     groups.push({ kind: 'showcase', id: 'showcase:' + slug, title: slug, options, published: listed, hub: hubs.get(slug),
       chosen: options.some(o => o.id === chosen) ? [chosen] : [], source: digest([beforeClose(record), feedback?.chosen, tips]) })

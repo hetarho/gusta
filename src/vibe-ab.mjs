@@ -975,7 +975,9 @@ export async function abResume(options = {}, injected = {}) {
     Object.assign(record.variants[entry.name], await addTree(ctx, slug, entry.name, null, copies), { port: free, server: null })
     resumed.push(entry.name)
   }
+  const { closed, local: localWork } = mine ? await takeClosed(ctx, record, theirs.record) : { closed: [], local: [] }
   if (mine) mergeRecord(record, theirs.record)
+  if (theirs.record.closed) record.closed ??= theirs.record.closed
   // The combination the remote has was saved first, so it is the comparison's.
   record.route = theirs.record.route ?? record.route
   record.difficulty ??= theirs.record.difficulty
@@ -988,9 +990,38 @@ export async function abResume(options = {}, injected = {}) {
   const installed = depsReport(Object.fromEntries(await Promise.all(resumed.map(async (name) => [name, await prepare(ctx, slug, prep, { name, ...record.variants[name] }, blockers)]))))
   const missing = []
   for (const file of resumed.length ? copies : []) if (!(await exists(path.join(ctx.root, file)))) missing.push(file)
-  return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), resumed, feedback,
-    variants: await described(ctx, record), ...installed.report, ...(missing.length ? { copyMissing: missing } : {}),
+  const result = { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(record.scaffold ? { origin: record.origin, scaffold: record.scaffold } : {}), resumed, feedback,
+    ...(closed.length ? { closed } : {}), ...(localWork.length ? { localWork } : {}),
+    variants: await described(ctx, record), ...installed.report, ...(missing.length ? { copyMissing: missing } : {}) }
+  // What another device closed is not put back by taking it: this device's record, with the variants it still holds
+  // as work of its own, goes up only when it is published by hand.
+  if (closed.length || localWork.length) return { ...result, published: { pushed: false, reason: 'closed-elsewhere', remote: ctx.remote, next: `vibe ab publish ${slug}` },
+    next: `다른 기기에서 선택이 기록돼 닫힌 비교다.${localWork.length ? ` 이 기기에서 고친 변형(${localWork.join(', ')})은 그대로 두었다.` : ''} 남은 변형은 vibe ab keep ${slug} --variant <이름>으로 마무리한다.` }
+  return sent(ctx, slug, { ...result,
     next: `서버와 hub는 기기마다 따로다: vibe ab serve ${slug} --command '<개발 서버>'로 이 기기에서 다시 띄운다.` })
+}
+
+// The variants the remote's record closed (abClose on another device) and this device still holds. One that stands
+// here at the tip it was closed at holds nothing of this device: its worktree and branch go as abClose removes them,
+// and it is closed in this record too. One with a commit or an uncommitted file of its own stays as it is, and so
+// does every one under SETTINGS prune-branches false. Returns { closed, local }: the names taken over and kept.
+async function takeClosed(ctx, record, theirs) {
+  const closed = [], local = []
+  const prune = await readSetting({ root: ctx.root }, 'prune-branches')
+  for (const [name, { tip }] of Object.entries(theirs.variants)) {
+    const variant = record.variants[name]
+    if (!tip || !variant || variant.tip) continue
+    const here = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${variant.branch}^{commit}`], [1, 128]))?.trim() || null
+    const own = here && here !== tip && (await git(ctx.root, ['merge-base', '--is-ancestor', here, tip], [1, 128])) === null
+    const busy = variant.active && processAlive(variant.active)
+    if (!prune || own || busy || await dirty(variant) || (variant.path && await assertVariantBranch(variant).then(() => false, () => true))) { local.push(name); continue }
+    stopServer(variant)
+    if (variant.path) await git(ctx.root, ['worktree', 'remove', variant.path])
+    await pruneBranches(ctx, [[name, variant]])
+    Object.assign(variant, { path: null, server: null, tip })
+    closed.push(name)
+  }
+  return { closed, local }
 }
 
 // Every worktree and branch the comparison made: the variants and the branch its scaffold session
@@ -1217,9 +1248,10 @@ export async function abClose(options = {}) {
   for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`], [1, 128]))?.trim()
   await removeWorktrees(ctx, trees)
   // A removed worktree has no path. The tip stays in the record: the recorded choice names the comparison by it, and
-  // by the record commit it was made on once the record with the closed variants replaces that on the remote.
+  // by the record commit it was made on once the record with the closed variants replaces that on the remote. That
+  // commit names the choice only while the variants left stand at the tips it published (closed.tips).
   const live = await update(ctx, slug, (live) => {
-    if (live.published?.state) live.closed ??= { state: live.published.state }
+    if (live.published?.state) live.closed ??= { state: live.published.state, ...(live.published.state === record.published?.state && Object.keys(last).length ? { tips: last } : {}) }
     for (const [name, tree] of trees) if (live.variants[name]) Object.assign(live.variants[name], { path: null, ...(tips[tree.branch] ? { tip: tips[tree.branch] } : {}) })
   })
   await pruneBranches(ctx, trees)

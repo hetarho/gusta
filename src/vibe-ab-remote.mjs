@@ -93,18 +93,24 @@ export async function fetchComparison(context, slug) {
     tips: Object.fromEntries(refs.map(([sha, ref]) => [`ab/${slug}/${ref.slice(tracking.length + 1)}`, sha])) }
 }
 
-// When a comparison ends its remote copy goes too: always the record (nothing is left to resume), the
-// branches under the same rule as the local ones. A remote record this device has not seen is another
-// device's newer work and stays. Returns what was removed, or null when this device never published.
+// When a comparison ends its remote copy goes too, the branches under the same rule as the local ones. A remote
+// record this device has not seen is another device's newer work and stays. So does a branch that moved since this
+// device last published or received it (for a closed variant: since it was closed here): it is `kept`, and the
+// record stays with it so that work can still be found. Each deletion holds only while the remote is at the tip
+// read here. Returns what was removed, or null when this device never published.
 export async function dropRemote(context, slug, record, { branches }) {
   const { remote } = context
   if (!remote || record.published?.remote !== remote) return null
   try {
     const theirs = await listRemote(context, slug), name = recordBranch(slug)
     if (theirs[name] && theirs[name] !== record.published.state) return { removed: [], reason: 'remote-ahead' }
-    const removed = Object.keys(theirs).filter((branch) => branches || branch === name)
-    if (removed.length) await runRemote(context, ['push', '--quiet', remote, '--delete', ...removed.map((branch) => `refs/heads/${branch}`)])
-    return { removed }
+    const known = await publishedTips(context, record)
+    for (const tree of [...Object.values(record.variants ?? {}), record.scaffoldTree]) if (tree?.tip && theirs[tree.branch] === tree.tip) known[tree.branch] = tree.tip
+    const others = Object.keys(theirs).filter((branch) => branch !== name)
+    const kept = branches ? others.filter((branch) => theirs[branch] !== known[branch]) : []
+    const removed = Object.keys(theirs).filter((branch) => branch === name ? !kept.length : branches && !kept.includes(branch))
+    if (removed.length) await runRemote(context, ['push', '--quiet', ...removed.map((branch) => `--force-with-lease=refs/heads/${branch}:${theirs[branch]}`), remote, ...removed.map((branch) => `:refs/heads/${branch}`)])
+    return { removed, ...(kept.length ? { kept } : {}) }
   } catch (error) { return { removed: [], reason: 'push-failed', error: reason(error) } }
 }
 
