@@ -1065,11 +1065,11 @@
       "branch": "gusta-session-start-waitview-e9798664",
       "head": "601de7ec0e1e40b969ba7615d027d7fad4593306",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T11:12:00.286Z",
+      "status": "paused",
+      "at": "2026-12-26T11:12:02.111Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "2f8820dd72b43b4b8054e1dfb09fad9a3d6037c0"
     }
   },
