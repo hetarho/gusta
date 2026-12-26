@@ -20,6 +20,7 @@ import { PROJECT_ENV } from './hyper-contract.mjs'
 import { HYPER_USERS } from './hyper-users.mjs'
 import { coordinatorSkill } from './orchestrator.mjs'
 import { ownModel } from './own-model.mjs'
+import { reportedModels } from './agent-catalog.mjs'
 import { readSettings, RUN_KEYS, SETTINGS_PROJECT } from './settings.mjs'
 import { translator } from './ui-language.mjs'
 
@@ -320,6 +321,7 @@ export function cliCoordinator({ root, project = root, provider, model, account,
     // A resumed agy session takes its own setting.
     if (agy || !session || !given?.chosen) return undefined
     const own = await ownModel({ tool: provider, signal, start: (args, stop) => begin(args, {}, stop) })
+    reportedModels.add(own)
     if (!own && !warned) {
       warned = true
       notify?.(t(`Could not read the model in the settings of ${provider}. This conversation stays on ${given.model}.`,
@@ -435,8 +437,11 @@ export function cliCoordinator({ root, project = root, provider, model, account,
             written.finish(complete ? answer : undefined)
           }
         } else if (claude) {
-          // A choice keeps the name the owner picked.
-          if (!chosen && event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') onModel?.(event.model)
+          // A choice keeps the name the owner picked. The ID still tells which version that name stands for.
+          if (event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') {
+            reportedModels.add(event.model)
+            if (!chosen) onModel?.(event.model)
+          }
           // Only a turn that takes messages waits for background work with its input open.
           if (input === passing && event.type === 'system') {
             if (event.subtype === 'init') input.working()

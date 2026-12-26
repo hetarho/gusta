@@ -1,6 +1,6 @@
 import { parseSettings, readGlobalSettings, readSettings, vibeSettings, YAMMY_LEVELS, AGENT_TOOLS } from './settings.mjs'
 import { modelsFromSettings, parseModels, policyFromSettings } from './agent-policy.mjs'
-import { agentCatalog } from './agent-catalog.mjs'
+import { agentCatalog, modelName, modelNames, reportedModels } from './agent-catalog.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -9,7 +9,9 @@ const selectable = (entry) => (entry?.models ?? []).filter((item) => !item.super
   parseModels(`${entry.tool}:${item.model}`) !== null).map((item) => item.model)
 
 // What the Chat policy sheet shows. Never forward version output, paths or other settings to the editor.
-export async function readSetup({ root, env }, { settings = readSettings, inspect = inspectProviders, catalog = agentCatalog } = {}) {
+// `own(tool)` reads the model of the tool's own setting without a model call. `reported`: see modelMemory.
+export async function readSetup({ root, env }, { settings = readSettings, inspect = inspectProviders, catalog = agentCatalog,
+  own = async () => null, reported = reportedModels } = {}) {
   const [read, { providers }, { tools }] = await Promise.all([settings({ root }), inspect({ targetRoot: root, env }),
     catalog({ targetRoot: root, env })])
   const { text, tools: routed, switchAt, source, warning = null } = policyFromSettings(read.settings)
@@ -21,12 +23,18 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
     yammyHours: read.values['yammy-hours'],
     // Signed out only when the tool says so: an unreadable login is never guessed.
     // model null = automatic, also for a saved choice the tool no longer lists: routing ignores it.
-    tools: providers.map(({ provider, compatible }) => {
+    // `names`: each model as the sheet shows it. `own`: the model of the tool's own setting, null when not read.
+    tools: await Promise.all(providers.map(async ({ provider, compatible }) => {
       const models = selectable(known.get(provider))
       const usageReason = known.get(provider)?.usageReason
+      // One reading for a tool, never one for a model. It is not tried again.
+      const setting = known.get(provider)?.installed ? await Promise.resolve().then(() => own(provider)).catch(() => null) : null
+      if (setting) reported.add(setting)
       return { tool: provider, available: compatible === true && known.get(provider)?.loggedIn !== false,
-        usage: known.get(provider)?.usage ?? null, ...(usageReason && { usageReason }), models, model: models.includes(chosen[provider]) ? chosen[provider] : null }
-    }),
+        usage: known.get(provider)?.usage ?? null, ...(usageReason && { usageReason }), models, model: models.includes(chosen[provider]) ? chosen[provider] : null,
+        names: modelNames(provider, models, reported.all()),
+        own: setting ? { model: setting, name: modelName(provider, setting, reported.all()) } : null }
+    })),
     levels: [...YAMMY_LEVELS],
   }
 }

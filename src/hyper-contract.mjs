@@ -159,6 +159,20 @@ import { fileURLToPath } from 'node:url'
  * @property {string | null} model the model chosen for that tool, null for automatic
  * @property {string[]} models the models that tool lists
  * @property {ToolState[]} tools
+ * @property {Record<string, string>} [names] what a screen shows for `models` and for `model`, with the version where
+ *   the tool reported one. `model` and a ModelRequest keep the tool's own name.
+ * @property {{model: string, name: string}} [ran] the model of the last turn of `tool` since the server started, as its
+ *   `answer` frame named it, and what a screen shows for it
+ *
+ * @typedef {object} SetupTool one of the `tools` in the result of a `setup` frame, what the `agents` sheet reads
+ * @property {string} tool
+ * @property {boolean} available
+ * @property {object | null} usage
+ * @property {string} [usageReason]
+ * @property {string[]} models the models that can be chosen
+ * @property {string | null} model the saved choice, null for none
+ * @property {Record<string, string>} [names] what a screen shows for each of `models`
+ * @property {{model: string, name: string} | null} [own] the model of the tool's own setting, null when it cannot be read
  *
  * @typedef {object} ModelRequest the body of a choice. Without `choice` it changes only the model, without `model` only the tool.
  * @property {{tool: string | null}} [choice]

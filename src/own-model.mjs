@@ -1,6 +1,9 @@
 // The model in a tool's own setting, read without a model call. A resumed session stays on its last model, so a
 // coordinator that goes back to automatic has to name this one. What was measured: docs/design-notes.md (Chat).
+import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { accountArguments } from './accounts.mjs'
+import { providerEnvironment } from './agent-adapter.mjs'
 
 const OWN_MODEL_TIMEOUT_MS = 15_000
 
@@ -80,4 +83,39 @@ export async function ownModel({ tool, start, signal, timeout = OWN_MODEL_TIMEOU
     clearTimeout(timer)
     done.abort()
   }
+}
+
+// The own model of a tool as a session in `cwd` has it, for a screen: with the default account, and through the
+// launcher of a hyper server if there is one. null = it could not be read.
+export function ownSetting({ tool, cwd, env = process.env, launcher, spawn: launch = spawn, timeout }) {
+  async function start(args, signal) {
+    const stdio = { stdio: 'pipe', shell: false, windowsHide: true }
+    const launched = await launcher?.prepare({ tool, args, cwd, values: {} })
+    if (signal.aborted) launched?.release()
+    signal.throwIfAborted()
+    const child = launched
+      ? launch(launched.command, launched.args, { env: launched.env, ...stdio })
+      : launch(tool, [...accountArguments(tool), ...args], { cwd, env: providerEnvironment(tool, env), ...stdio })
+    let timer
+    const closed = new Promise(resolve => {
+      // A tool that cannot start says so here. Its output then ends without a model.
+      child.on('error', () => {})
+      child.once('close', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
+    const cancel = () => {
+      if (launched) return void launched.stop(closed)
+      child.kill('SIGTERM')
+      timer = setTimeout(() => child.kill('SIGKILL'), 1500)
+      timer.unref()
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    return { child, end() {
+      signal.removeEventListener('abort', cancel)
+      launched?.release()
+    } }
+  }
+  return ownModel({ tool, start, signal: new AbortController().signal, timeout }).catch(() => null)
 }

@@ -119,6 +119,34 @@ export const familyTier = (tool, model) => {
   return family ? { tier: TIERS[tool][family], known: true } : { tier: UNKNOWN_TIER, known: false }
 }
 
+// A Claude model ID: the family word, its version, a release date and a suffix such as [1m].
+const CLAUDE_ID = /^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?(\[[\w-]+\])?$/
+const claudeVersion = (model) => {
+  const [, family, major, minor, suffix] = CLAUDE_ID.exec(String(model ?? '')) ?? []
+  return family ? { family, major: Number(major), minor: Number(minor ?? 0), name: `${family} ${[major, minor].filter(Boolean).join('.')}`, suffix } : null
+}
+
+// The model IDs with a version that the tools reported in this process: all that gives an alias its version.
+export function modelMemory() {
+  const ids = new Set()
+  return { add: (id) => { if (claudeVersion(id)) ids.add(id) }, all: () => [...ids] }
+}
+export const reportedModels = modelMemory()
+
+// The name of a model as a screen shows it, such as `opus 5.6`. A Claude alias names the latest model of its family,
+// so it takes the highest version among the `reported` IDs. A name without a known version stays as it is, and so
+// does a Codex slug, which carries its own.
+export function modelName(tool, model, reported = []) {
+  const own = claudeVersion(model)
+  if (own) return own.suffix ? `${own.name} ${own.suffix}` : own.name
+  if (tool !== 'claude') return model
+  const [, family, suffix] = /^([a-z]+)(\[[\w-]+\])?$/.exec(String(model ?? '')) ?? []
+  const [latest] = reported.map(claudeVersion).filter((entry) => entry && entry.family === family)
+    .sort((a, b) => b.major - a.major || b.minor - a.minor)
+  return latest ? [latest.name, suffix].filter(Boolean).join(' ') : model
+}
+export const modelNames = (tool, models, reported) => Object.fromEntries(models.map((model) => [model, modelName(tool, model, reported)]))
+
 // `claude --help`: the --effort levels and the aliases quoted in --model's description.
 export function parseClaudeHelp(text) {
   const block = (flag) => text.match(new RegExp(`\\n\\s*${flag}\\b[^\\n]*(?:\\n\\s{8,}[^\\n-][^\\n]*)*`))?.[0] ?? ''

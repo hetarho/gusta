@@ -889,7 +889,9 @@ test('setup serves the policy, signed-in tools with usage and Yammy scopes, and 
   const seen = { percent: 34, resetAt: null, at: new Date().toISOString() }
   await recordUsage(await limitsRuntime(root), { tool: 'claude', ...seen })
   await vibeSettings({ root, set: ['agents=?'] })
-  const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits' })
+  // The own setting is read by an injected reader: no tool starts for it.
+  const ownModel = async ({ tool }) => tool === 'claude' ? 'claude-opus-5-6' : null
+  const session = await editorChat({ ...setup, env, provider: 'claude', access: 'acceptEdits', deps: { ownModel } })
   t.after(() => session.dispose())
   assert.equal(events[0].setup, true)
   const read = async () => {
@@ -898,9 +900,10 @@ test('setup serves the policy, signed-in tools with usage and Yammy scopes, and 
     const { tools, ...result } = events.at(-1).result
     return { ...result, tools: Object.fromEntries(tools.map(({ tool, ...state }) => [tool, state])) }
   }
-  const signedIn = { claude: { available: true, usage: seen, models: ['haiku', 'sonnet', 'opus', 'fable'], model: null },
-    codex: { available: false, usage: null, usageReason: 'tool-reports-none', models: [], model: null },
-    agy: { available: true, usage: null, usageReason: 'tool-reports-none', models: ['test-agent'], model: null } }
+  const signedIn = { claude: { available: true, usage: seen, models: ['haiku', 'sonnet', 'opus', 'fable'], model: null,
+      names: { haiku: 'haiku', sonnet: 'sonnet', opus: 'opus 5.6', fable: 'fable' }, own: { model: 'claude-opus-5-6', name: 'opus 5.6' } },
+    codex: { available: false, usage: null, usageReason: 'tool-reports-none', models: [], model: null, names: {}, own: null },
+    agy: { available: true, usage: null, usageReason: 'tool-reports-none', models: ['test-agent'], model: null, names: { 'test-agent': 'test-agent' }, own: null } }
   assert.deepEqual(await read(), {
     policy: { text: DEFAULT_AGENTS_POLICY, tools: ['claude', 'codex', 'agy'], switchAt: 90, source: 'default', warning: null },
     yammyLevel: 'performance', yammyHours: '2', tools: signedIn, levels: ['performance', 'quality', 'design', 'ux', 'product'],

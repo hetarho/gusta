@@ -33,7 +33,8 @@ const modelState = (tool, model, models, usable = tool ? [tool] : [], reasons) =
 
 // The lobby with the conversations service of the same server.
 function create({ services, ...rest }) {
-  const context = { env: process.env, clock: Date.now, deps: {}, ...rest, journal: { subscribe: () => () => {}, ...rest.journal } }
+  // No test starts a real tool to read its own setting.
+  const context = { env: process.env, clock: Date.now, ...rest, deps: { ownModel: async () => null, ...rest.deps }, journal: { subscribe: () => () => {}, ...rest.journal } }
   const conversations = conversationsModule.create({ ...context, services: {} })
   const service = createLobby({ ...context, services: { conversations, ...services } })
   return { ...service, dispose: () => stop(service, conversations) }
@@ -1309,7 +1310,8 @@ test('a limit of the chosen model leaves the lobby its tool, so the owner can go
   await assert.rejects(ask(frames, post, 'Go on'), /usage limit|사용량 한도/)
   assert.equal((await calls()).length, ran, 'the limited model did not run')
   const limited = modelState('claude', 'opus', models)
-  assert.deepEqual(await service.model(), limited)
+  // The last turn's model is known until the server stops.
+  assert.deepEqual(await service.model(), { ...limited, ran: { model: 'opus', name: 'opus' } })
   assert.equal(frames.some(({ kind, data }) => kind === 'model' && data.tool === null), false, 'no device lost the tool')
   // A lobby that has not run a turn since its start finds the tool too.
   assert.deepEqual(await start(env).service.model(), limited)
@@ -1337,7 +1339,7 @@ test('with every tool limited the lobby shows the one that a limit holds for one
   await limit({ tool: 'claude', family: 'opus' })
   await assert.rejects(ask(frames, post, 'Go on'), /usage limit|사용량 한도/)
   const limited = modelState('claude', 'opus', models, ['claude', 'codex'])
-  assert.deepEqual(await service.model(), limited)
+  assert.deepEqual(await service.model(), { ...limited, ran: { model: 'opus', name: 'opus' } })
   assert.deepEqual(await start(env).service.model(), limited)
   await service.chooseModel({ tool: 'claude', model: 'sonnet' })
   await ask(frames, post, 'Go on')

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { PassThrough } from 'node:stream'
 import test from 'node:test'
-import { buildCatalog } from '../src/agent-catalog.mjs'
+import { buildCatalog, modelMemory } from '../src/agent-catalog.mjs'
 import { readSetup, saveSetup } from '../src/chat-setup.mjs'
+import { ownSetting } from '../src/own-model.mjs'
 import { globalSettingsFile } from '../src/settings.mjs'
 
 const model = (name, extra = {}) => ({ model: name, efforts: ['low'], context: null, ...extra })
@@ -87,4 +90,62 @@ test('setup refuses a model the tool does not list and writes nothing', async t 
   }
   assert.equal(await readFile(file, 'utf8'), before)
   await assert.rejects(readFile(globalSettingsFile()), { code: 'ENOENT' })
+})
+
+const inspect = async () => ({ providers: ['claude', 'codex', 'agy'].map(provider => ({ provider, compatible: true })) })
+const named = tools => tools.map(({ tool, models, names, own }) => [tool, models, names, own])
+
+test('setup names each model with its version and the model of the tool\'s own setting, read once for a tool', async t => {
+  const { root } = await project(t)
+  const asked = []
+  const own = async tool => {
+    asked.push(tool)
+    return { claude: 'claude-opus-5-6', codex: 'gpt-5.6-sol' }[tool]
+  }
+  const { tools } = await readSetup({ root, env: {} }, { inspect, catalog, own, reported: modelMemory() })
+  assert.deepEqual(named(tools), [
+    ['claude', ['opus', 'sonnet'], { opus: 'opus 5.6', sonnet: 'sonnet' }, { model: 'claude-opus-5-6', name: 'opus 5.6' }],
+    ['codex', ['sol'], { sol: 'sol' }, { model: 'gpt-5.6-sol', name: 'gpt-5.6-sol' }],
+    ['agy', [], {}, null],
+  ])
+  // A tool that is not installed is not asked.
+  assert.deepEqual(asked.sort(), ['claude', 'codex'])
+})
+
+test('setup whose reader fails gives names without a version and no own setting, and asks once', async t => {
+  const { root } = await project(t)
+  const asked = []
+  const own = tool => {
+    asked.push(tool)
+    if (tool === 'claude') throw new Error('cannot start')
+    return Promise.reject(new Error('timed out'))
+  }
+  const { tools } = await readSetup({ root, env: {} }, { inspect, catalog, own, reported: modelMemory() })
+  assert.deepEqual(named(tools).slice(0, 2), [['claude', ['opus', 'sonnet'], { opus: 'opus', sonnet: 'sonnet' }, null], ['codex', ['sol'], { sol: 'sol' }, null]])
+  assert.deepEqual(asked.sort(), ['claude', 'codex'])
+})
+
+test('the own setting is read by one command that calls no model, and a tool that is silent or missing gives null', async t => {
+  const { root } = await project(t)
+  const started = []
+  const fake = says => (command, args, options) => {
+    const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() })
+    child.kill = () => {
+      child.stdout.end()
+      setImmediate(() => child.emit('close', null))
+      return true
+    }
+    started.push({ command, args, cwd: options.cwd })
+    setImmediate(() => says(child))
+    return child
+  }
+  const read = (spawn, timeout) => ownSetting({ tool: 'claude', cwd: root, env: {}, spawn, timeout })
+  assert.equal(await read(fake(child => child.stdout.write(JSON.stringify({ type: 'system', subtype: 'init', model: 'claude-opus-5-6' }) + '\n'))), 'claude-opus-5-6')
+  assert.equal(await read(fake(() => {}), 20), null)
+  assert.equal(await read(fake(child => {
+    child.emit('error', Object.assign(new Error('missing'), { code: 'ENOENT' }))
+    child.kill()
+  })), null)
+  assert.equal(started.length, 3, 'nothing is tried again')
+  assert.ok(started.every(({ command, args, cwd }) => command === 'claude' && args.join(' ').includes('-p /usage') && cwd === root))
 })

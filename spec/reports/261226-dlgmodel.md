@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - task T452: completed · claude[default]/opus@medium (c295a8c35a32)
 - task T455: completed · claude[default]/opus@high (fffa5550f377)
+- task T453: completed · claude[default]/sonnet@high (dcb5a25d9ea1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -353,6 +354,7 @@ gusta-kind: report
 - 261225 decided T450: Which side of the descriptor test to change? The test, not the keeper: in production the service manager starts the product, so a descriptor of the asking process cannot reach it. Alternative: close every descriptor above 2 in the start of the unit.
 - 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 - 261226 decided T452: T452: 기본값이 도구 자체 설정으로 바뀌며 touches 밖 두 곳도 같이 고쳐야 했다 → 선택: touches를 넓혀 work-providers(Yammy는 이 선택을 받지 않음, 난이도 알림 출력)와 work-scout(도구가 하나면 같은 설정으로 한 번 더)를 고치고, 옛 기본값을 가정한 테스트 6개 파일은 difficulty 설정으로 옮겼다. 대안: 후속 태스크로 분리(그동안 Yammy 세션이 자체 설정으로 돌고 탐색 재시도가 막힘).
+- 261226 decided T453: T453 HYPER-38: 모델 상태는 로비·작업방 코드가 만들어 touches를 그 호출부까지 넓혔다. 값은 도구의 이름 그대로 두고 선택 필드 names·ran을 더했다. 별칭의 버전은 도구가 알려 준 가장 높은 값이다. 설정 모델은 화면을 볼 때도 읽고(작업방은 프로젝트 사용자, 10분에 한 번) 첫 화면은 그 응답을 기다린다(최대 15초). 대안: 턴이 돈 뒤에만 버전 표시
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -400,6 +402,7 @@ gusta-kind: report
 ## checks
 - review T452 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T455
 - review T455 (unit 2): approved by codex/gpt-6.1-terra@ultra
+- review T453 (unit 3): approved by codex/gpt-6.1-terra@high
 
 ## next
 - continue remaining work

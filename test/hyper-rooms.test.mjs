@@ -75,7 +75,7 @@ function setup(t, { skills = true, kit = SERVER_VERSION, onReceive, onOpen, orch
     env: { KEEP: 'yes', XDG_STATE_HOME: path.join(base, 'state'), GUSTA_ORCHESTRATOR: 'x', GUSTA_VIBE_UNIT: 'x', GUSTA_ROLE: 'x' },
     services: { projects: { list: async () => [project], find: async key => [id, 'app'].includes(key) ? project : undefined } },
     deps: {
-      projectAccess, sharedSignIns, agentCatalog, accountSignIn, workspaces: plainFolders,
+      projectAccess, sharedSignIns, agentCatalog, accountSignIn, workspaces: plainFolders, ownModel: async () => null,
       editorChat: engine ?? (async options => {
         log.push(['open', options])
         const engine = { emit: options.emit, disposed: false, conversation: options.conversation }

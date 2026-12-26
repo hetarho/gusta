@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { modelMemory } from '../src/agent-catalog.mjs'
 import { CONTRACT } from '../src/hyper-contract.mjs'
 import { modelChoices, modelLists, MODELS } from '../src/hyper-models.mjs'
 import { modelEvent, modelState } from './helpers/model-state.mjs'
@@ -16,6 +17,7 @@ function setup(t, world = {}) {
   Object.assign(world, { tool: 'claude', tools: [entry('claude', 'opus', 'sonnet'), entry('codex', 'terra')], now: 0, reads: 0, ...world })
   const file = path.join(dir, 'state/models.json'), events = []
   const open = () => modelChoices({ file, clock: () => world.now, announce: (key, now) => events.push([key, now]), ...world.usable && { tools: async key => world.usable(key) },
+    ...world.own && { own: world.own }, reported: world.reported ?? modelMemory(),
     catalog: async () => { world.reads++; if (!world.tools) throw new Error('no tools'); return { tools: world.tools } } })
   const tools = { known: () => world.tool, find: async () => world.found ?? null }
   return { world, file, events, open, tools, choices: open(), later: () => { world.now += MODELS.keepMs } }
@@ -93,7 +95,7 @@ test('a choice rests while another tool runs or its model is not listed, and cou
   // A list that cannot be read says nothing against the choice.
   world.tools = null
   later()
-  assert.deepEqual([await choices.state('a', tools), await choices.turn('a')], [modelState('claude', 'opus', []), { claude: 'opus' }])
+  assert.deepEqual([await choices.state('a', tools), await choices.turn('a')], [{ ...modelState('claude', 'opus', []), names: { opus: 'opus' } }, { claude: 'opus' }])
 })
 
 test('a tool that changes while the models are read is read again', async t => {
@@ -139,7 +141,7 @@ const usable = () => [can('claude'), can('codex'), cannot('agy', 'signed-out')]
 test('a chosen tool is stored, told and kept over a restart, and automatic keeps the models', async t => {
   const { choices, tools, file, events, open } = setup(t, { usable })
   await choices.choose('a', tools, { tool: 'claude', model: 'opus' })
-  const chosen = { choice: { tool: 'codex' }, tool: 'codex', model: null, models: ['terra'], tools: usable() }
+  const chosen = { choice: { tool: 'codex' }, tool: 'codex', model: null, models: ['terra'], names: { terra: 'terra' }, tools: usable() }
   assert.deepEqual(await choices.choose('a', tools, { choice: { tool: 'codex' } }), chosen)
   assert.deepEqual(events.at(-1), ['a', { choice: { tool: 'codex' }, tool: 'codex', model: null }])
   for (const from of [choices, open()]) assert.deepEqual([from.chosen('a'), await from.state('a', tools)], ['codex', chosen])
@@ -206,4 +208,47 @@ test('a file of the earlier version has no tool chosen, and an unknown tool in t
   assert.deepEqual(await open().state('a', tools), modelState('claude', 'opus', ['opus', 'sonnet']))
   writeFileSync(file, '{"a":{":tool":"other","claude":"opus"}}')
   assert.deepEqual([open().chosen('a'), await open().turn('a')], [null, { claude: 'opus' }])
+})
+
+test('the state names each listed model and the last turn\'s with its version, and a choice keeps the tool\'s own name', async t => {
+  const reported = modelMemory(), asked = []
+  const own = async (key, tool) => {
+    asked.push([key, tool])
+    return 'claude-sonnet-5-6'
+  }
+  const { choices, tools, events, file } = setup(t, { own, reported })
+  const first = await choices.state('a', tools)
+  assert.deepEqual([first.models, first.names, 'ran' in first], [['opus', 'sonnet'], { opus: 'opus', sonnet: 'sonnet 5.6' }, false])
+  const chosen = await choices.choose('a', tools, { tool: 'claude', model: 'opus' })
+  assert.deepEqual([chosen.model, chosen.models], ['opus', ['opus', 'sonnet']])
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { a: { claude: 'opus' } })
+  await assert.rejects(choices.choose('a', tools, { tool: 'claude', model: 'sonnet 5.6' }), { statusCode: 409 })
+
+  // The turn that ran the chosen alias reported which model it stands for.
+  reported.add('claude-opus-5-6')
+  events.length = 0
+  choices.finished('a', 'claude', 'opus')
+  choices.finished('a', 'claude', 'opus')
+  choices.finished('a', 'claude', undefined)
+  await new Promise(setImmediate)
+  assert.deepEqual(events, [['a', modelEvent('claude', 'opus')]], 'the devices read again, once')
+  const after = await choices.state('a', tools)
+  assert.deepEqual([after.ran, after.names], [{ model: 'opus', name: 'opus 5.6' }, { opus: 'opus 5.6', sonnet: 'sonnet 5.6' }])
+  assert.deepEqual(asked, [['a', 'claude']], 'one reading serves them all')
+  choices.finished('a', 'codex', 'terra')
+  assert.equal('ran' in await choices.state('a', tools), false, 'the last turn was of another tool')
+  choices.forget('a')
+  assert.equal('ran' in await choices.state('a', tools), false)
+  assert.equal(asked.length, 2)
+})
+
+test('a reader of the own setting that fails leaves the names as they are and is not asked again', async t => {
+  let asked = 0
+  const { choices, tools, later } = setup(t, { own: async () => { asked++; throw new Error('timed out') } })
+  const models = ['opus', 'sonnet']
+  assert.deepEqual([await choices.state('a', tools), await choices.state('a', tools)], [modelState('claude', null, models), modelState('claude', null, models)])
+  assert.equal(asked, 1)
+  later()
+  await choices.state('a', tools)
+  assert.equal(asked, 2, 'read again only with the lists')
 })
