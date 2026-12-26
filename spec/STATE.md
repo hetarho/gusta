@@ -49,6 +49,8 @@ gusta-registered: true
 | T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
 | T461 | The lobby gets a notice only for what the owner has to know | HYPER | - | todo |
 | T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
+| T463 | The room list carries the last result of each room | HYPER | - | todo |
+| T464 | A room turns unread from its results | HYPER | T463 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,3 +68,5 @@ gusta-registered: true
 - gusta-implement-task T459
 - gusta-implement-task T461
 - gusta-implement-task T462
+- gusta-implement-task T463
+- gusta-implement-task T464
