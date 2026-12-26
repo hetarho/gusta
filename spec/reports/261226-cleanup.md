@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-cleanup
-> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:2026-12-26T17:50:49.802Z | push:-
 
 ## done
 - task T494: completed · claude/sonnet@high → claude[default] (c5a1ac0c5c04)
@@ -29,6 +29,7 @@ gusta-kind: report
 - task T500: completed · claude/sonnet@high → claude[default] (1cdfa1dc30dd)
 - task T516: completed · claude[default] (02a49fb55be4)
 - task T517: completed · claude[default] (05da3ba580f6)
+- session T499: cancelled (signal) · claude/sonnet@high → claude[default] (015a1f7a2e0b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -486,6 +487,10 @@ gusta-kind: report
 - review T500 (unit 22): changes_requested by codex, 2 findings → T516
 - review T516 (unit 23): changes_requested by codex, 1 findings → T517
 - review T517 (unit 24): approved by codex
+- time: 2h00m — implementation 1h39m/24 (model 1h34m, task checks 4m), failed 3m/1, gate 0m, CI 0m, host 18m; slowest T503 19m; input 28.1M tokens, cache read 94%
+- task checks: 35 runs, 4m
 
 ## next
-- continue remaining work
+- loop stopped: signal
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-cleanup-220737c0 at 015a1f7a2e0bafbc6c79712240080bab8a287681
