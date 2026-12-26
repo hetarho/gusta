@@ -51,7 +51,8 @@ function publicState(record) {
   if (!STATES.includes(record?.state)) return { state: 'idle', from: null, to: null, step: null }
   const { state, from = null, to = null, step = null } = record
   // `waits: 'answer'`: the move starts when the open answers end (HYPER-20). It means nothing in another state.
-  const extra = ['reason', 'report', 'address', ...(state === 'moving' ? ['waits'] : [])].filter(key => record[key] !== undefined).map(key => [key, record[key]])
+  // `unremoved`: the older version folders that could not be removed after the move (HYPER-21).
+  const extra = ['reason', 'report', 'address', ...(state === 'moving' ? ['waits'] : []), ...(state === 'done' ? ['unremoved'] : [])].filter(key => record[key] !== undefined).map(key => [key, record[key]])
   return { state, from, to, step, ...Object.fromEntries(extra) }
 }
 
@@ -161,14 +162,16 @@ export async function discardUpgradeCandidate(env, files = fs, owner = null) {
 }
 
 // The running version and the one an undo returns to are never replaced.
-async function versionInUse(directory, env, files, home) {
+const unitFile = (home, name) => path.join(home, '.config', 'systemd', 'user', name)
+
+async function versionsInUse(env, files, home) {
   const used = [
     await readIfPresent(files, previousVersionFile(env)),
-    await readIfPresent(files, path.join(home, '.config', 'systemd', 'user', 'gusta-hyper.service')),
+    await readIfPresent(files, unitFile(home, 'gusta-hyper.service')),
   ]
   try { used.push(await files.readlink(stableCommand(env))) }
   catch (error) { if (error.code !== 'ENOENT') throw error }
-  return used.some(text => text?.includes(directory + path.sep))
+  return directory => used.some(text => text?.includes(directory + path.sep))
 }
 
 async function devRunning(env, files, alive = processAlive) {
@@ -179,6 +182,28 @@ async function devRunning(env, files, alive = processAlive) {
   }
   // A record from before the last boot is stale, even when its pid is in use again.
   return alive(record?.pid) && !(Date.parse(record.startedAt) < Date.now() - uptime() * 1000)
+}
+
+// Once prod runs a version, its folder and the one a return goes to stay, and every older one goes (HYPER-21).
+// The caller knows that the move was kept. Returns the names of the folders that could not be removed.
+export async function removeOlderVersions({ env, files = fs, home = homedir(), alive }) {
+  const root = versionRoot(env)
+  let names
+  try { names = await files.readdir(root) }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error }
+  // A kept upgrade wrote the record of the previous version. Without it nothing says where a return goes.
+  if (await readIfPresent(files, previousVersionFile(env)) === null) return []
+  const inUse = await versionsInUse(env, files, home), candidate = await readUpgradeCandidate(env, files)
+  const dev = await devRunning(env, files, alive) ? await readIfPresent(files, unitFile(home, 'gusta-hyper-dev.service')) : ''
+  // Dev runs, and what it runs from is unknown.
+  if (dev === null) return []
+  const unremoved = []
+  for (const name of names) {
+    const directory = path.join(root, name)
+    if (name.startsWith('.install-') || directory === candidate?.directory || dev.includes(directory + path.sep) || inUse(directory)) continue
+    try { await files.rm(directory, { recursive: true, force: true }) } catch { unremoved.push(name) }
+  }
+  return unremoved
 }
 
 const migrationError = (kind, name, expected) => ({ kind, name: String(name), where: '', expected })
@@ -316,10 +341,28 @@ export async function create(context) {
     if (text !== shown) { shown = text; journal.append('system', 'upgrade', next) }
     return next
   }
+  // The move ended this process's predecessor, or waited for an answer: the server it started removes the older folders.
+  let cleared = context.instance === 'dev'
+  async function clearOlder(done) {
+    try {
+      const { transactionFile, resultFile } = await import('./hyper-promote.mjs')
+      if (await readIfPresent(files, transactionFile(env)) !== null) return done
+      const result = JSON.parse(await readIfPresent(files, resultFile(env)))
+      if (result?.state !== 'kept' || result.version !== info.version) return done
+      const unremoved = await removeOlderVersions({ env, files, home: own.home, alive: own.alive })
+      cleared = true
+      const { unremoved: _earlier, ...rest } = done
+      return unremoved.length ? { ...rest, unremoved } : rest
+    } catch (error) {
+      process.emitWarning(`The older version folders could not be removed (${error?.code ?? error?.name}).`)
+      return done
+    }
+  }
   const state = () => inTurn(async () => {
     const record = await readUpgradeRun(env, files)
     shown ??= JSON.stringify(publicState(record))
-    return change(await settleRun(record, { env, files, version: info.version, writerAlive }))
+    const settled = await settleRun(record, { env, files, version: info.version, writerAlive })
+    return change(settled.state === 'done' && !cleared ? await clearOlder(settled) : settled)
   })
   const report = next => inTurn(() => change(next))
 
@@ -416,7 +459,7 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
     if ((await owner.candidate()).commit) throw new UpgradeRefusal('Keep or drop the existing owner candidate before upgrading.')
     if (await devRunning(env, files, deps.alive)) throw new UpgradeRefusal('A dev instance is already being checked. Keep or drop it first.')
     const candidateFile = upgradeCandidateFile(env), versions = versionRoot(env), destination = path.join(versions, version)
-    if (await versionInUse(destination, env, files, deps.home ?? homedir())) throw new UpgradeRefusal(`Version ${version} is still in use as the running or return version.`)
+    if ((await versionsInUse(env, files, deps.home ?? homedir()))(destination)) throw new UpgradeRefusal(`Version ${version} is still in use as the running or return version.`)
     await files.mkdir(path.dirname(candidateFile), { recursive: true, mode: 0o700 })
     await files.mkdir(versions, { recursive: true, mode: 0o700 })
     // Without a record, a backup or an install folder is left over.
@@ -483,6 +526,17 @@ export async function upgradeCLI(_command, args = [], deps = {}) {
         () => (deps.keepVersion ?? keepVersion)({ candidate, owner, env, files, deps }))
       const moved = result.state === 'kept'
       output(`${result.message}\n${moved || result.state === 'held' ? '' : `${waits}\n`}`)
+      if (moved) {
+        // Never a failure of the upgrade: prod already runs the new version.
+        const unremoved = await removeOlderVersions({ env, files, home: deps.home, alive: deps.alive }).catch(error => {
+          process.emitWarning(`The older version folders could not be removed (${error?.code ?? error?.name}).`)
+          return []
+        })
+        if (unremoved.length) {
+          await tell({ state: 'done', from: current, to: version, report, unremoved })
+          output(`These older version folders could not be removed: ${unremoved.join(', ')}\n`)
+        }
+      }
       return { ...done, moved }
     } catch (error) {
       output(`The move to prod failed: ${error.message}\n${waits} Check ${dev.address}\n`)

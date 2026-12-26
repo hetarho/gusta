@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { access, mkdir, mkdtemp, readFile, readdir, readlink, rm, stat, writeFile } from 'node:fs/promises'
+import * as nodeFiles from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -311,6 +312,80 @@ test('prod that does not start after the upgrade moved it returns by itself', as
   assert.equal(await readFile(f.unitFile, 'utf8'), f.unit)
   assert.equal(f.notices.length, 1)
   await access(upgradeCandidateFile(f.env))
+})
+
+// Prod runs from the versions folder, with two older versions beside it.
+async function olderVersions(f) {
+  const root = versionRoot(f.env)
+  for (const name of ['0.8.0', '0.9.0', '1.0.0']) await mkdir(path.join(root, name), { recursive: true })
+  f.unit = `ExecStart="${root}/1.0.0/bin/gusta.mjs" hyper serve\n`
+  await writeFile(f.unitFile, f.unit)
+  return { root, left: async () => (await readdir(root)).sort() }
+}
+
+test('a kept upgrade leaves the running version, the previous one and an install in progress', async t => {
+  const f = await promotionFixture(t), { root, left } = await olderVersions(f)
+  const result = await start({ ...f.deps, loadMigration: migrated(),
+    checkPromotion: async () => { await mkdir(path.join(root, '.install-next')); return true } })
+  assert.equal(result.moved, true)
+  assert.deepEqual(await left(), ['.install-next', '1.0.0', '2.0.0'])
+  assert.equal((await readRun(f.env)).unremoved, undefined)
+  assert.equal((await ownerCLI('owner', ['undo'], f.deps)).version, '1.0.0')
+})
+
+test('nothing is removed when prod returned, the move could not start or the candidate waits', async t => {
+  const all = ['0.8.0', '0.9.0', '1.0.0', '2.0.0']
+  for (const deps of [{ loadMigration: migrated(), checkPromotion: async ({ version }) => version === '1.0.0' },
+    { loadMigration: migrated(), keepVersion: async () => { throw new Error('no user manager') } }, {}]) {
+    const f = await promotionFixture(t), { left } = await olderVersions(f)
+    assert.equal((await start({ ...f.deps, ...deps })).moved, false)
+    assert.deepEqual(await left(), all)
+  }
+})
+
+test('a folder that dev runs stays, and one that cannot be removed is told without failing the upgrade', async t => {
+  const f = await promotionFixture(t), { root, left } = await olderVersions(f), text = []
+  await mkdir(path.join(root, '0.7.0'))
+  let dev = false
+  const rm = async (target, options) => {
+    if (target === path.join(root, '0.8.0')) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+    return nodeFiles.rm(target, options)
+  }
+  const result = await start({ ...f.deps, loadMigration: migrated(), fs: { ...nodeFiles, rm }, output: line => text.push(line), alive: () => dev,
+    checkPromotion: async () => {
+      dev = true
+      await writeFile(path.join(hyperStateDir(f.env), 'server-dev.json'), JSON.stringify({ pid: 7, startedAt: new Date().toISOString() }))
+      await writeFile(path.join(f.unitDir, 'gusta-hyper-dev.service'), `ExecStart="${root}/0.9.0/bin/gusta.mjs" hyper serve\n`)
+      return true
+    } })
+  assert.equal(result.moved, true)
+  assert.deepEqual(await left(), ['0.8.0', '0.9.0', '1.0.0', '2.0.0'])
+  assert.deepEqual(shown(await readRun(f.env)).unremoved, ['0.8.0'])
+  assert.match(text.join(''), /could not be removed: 0\.8\.0\n/)
+})
+
+test('the server a move started removes the older folders once the move was kept', async t => {
+  const f = await promotionFixture(t), { left } = await olderVersions(f)
+  await mkdir(path.join(versionRoot(f.env), '2.0.0'))
+  await writeFile(f.unitFile, f.unit.replace('1.0.0', '2.0.0'))
+  await writeFile(path.join(hyperStateDir(f.env), 'owner-previous-version.json'), JSON.stringify({ fromUnit: f.unit }))
+  await putRun(f, { state: 'moving', from: '1.0.0', to: '2.0.0', pid: 1 })
+  // The start check has not ended yet.
+  await writeFile(transactionFile(f.env), JSON.stringify({ phase: 'checking', toVersion: '2.0.0' }))
+  const rm = async (target, options) => {
+    if (target === path.join(versionRoot(f.env), '0.9.0')) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+    return nodeFiles.rm(target, options)
+  }
+  const server = await serve(f, { version: '2.0.0', fs: { ...nodeFiles, rm } })
+  assert.equal((await left()).length, 4)
+  await writeFile(resultFile(f.env), JSON.stringify({ state: 'kept', version: '2.0.0' }))
+  await rm(transactionFile(f.env), { force: true })
+  assert.deepEqual((await server.get()).unremoved, ['0.9.0'])
+  assert.deepEqual(await left(), ['0.9.0', '1.0.0', '2.0.0'])
+  // dev runs the new version before prod does, and removes nothing.
+  await mkdir(path.join(versionRoot(f.env), '0.8.0'))
+  await (await serve(f, { version: '2.0.0', instance: 'dev' })).get()
+  assert.deepEqual(await left(), ['0.8.0', '0.9.0', '1.0.0', '2.0.0'])
 })
 
 test('dropping a base-only version removes only the candidate installation', async t => {
