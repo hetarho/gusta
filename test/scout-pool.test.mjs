@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile, rm, writeFile } from 'node:fs/promises'
-import { readLimits } from '../src/provider-limits.mjs'
+import { readLimits, recordLimit } from '../src/provider-limits.mjs'
 import { runWorkCLI } from '../src/work-cli.mjs'
 import path from 'node:path'
 import test from 'node:test'
@@ -84,7 +84,9 @@ test('SETTINGS agents-models reaches scouts and variants, a pinned tool included
     assert.deepEqual(await route({ difficulty: 'hard' }, role), ['claude', 'sonnet', 'high'])
     assert.deepEqual(await route({ provider: 'claude' }, role), ['claude', 'sonnet', effort])
     assert.deepEqual(await route({ provider: 'claude', model: 'opus' }, role), ['claude', 'opus', effort])
-    assert.deepEqual(await route({ provider: 'claude', model: 'opus', effort: 'max' }, role), ['claude', 'opus', 'max'])
+    const beyond = route({ provider: 'claude', model: 'opus', effort: 'max' }, role)
+    if (role === 'variant') assert.deepEqual(await beyond, ['claude', 'opus', 'max'])
+    else await assert.rejects(beyond, /--effort max.*claude\/opus의 effort는 low\|high/)
   }
   await git(root, 'checkout', '-q', '-b', 'yammy/run01/1')
   assert.deepEqual(await route({}, 'variant'), ['claude', 'sonnet', 'high'])
@@ -310,4 +312,106 @@ test('a scout in a folder without Git answers as before', async t => {
   await rm(path.join(options.targetRoot, '.git'), { recursive: true, force: true })
   const result = await workScout(options, { ...deps, execute: async () => { await writeFile(path.join(options.targetRoot, 'new'), 'x'); return { summary: 'found', proposals: [] } } })
   assert.deepEqual([result.ok, result.checkoutChanged], [true, undefined])
+})
+
+// Tools whose models take different efforts, one model per class.
+const model = (name, efforts) => ({ model: name, efforts: efforts.split(' '), context: null })
+const LEVELS = {
+  claude: { ...TOOL, models: [model('haiku', 'low medium high'), model('sonnet', 'low medium high'), model('opus', 'low medium high xhigh max')] },
+  codex: { ...TOOL, models: [model('luna', 'low medium high'), model('terra', 'low medium high xhigh'), model('sol', 'low medium high xhigh max ultra')] },
+}
+const levels = (tools = LEVELS) => async () => buildCatalog(tools, Object.keys(tools))
+// One dry or real scout as [provider, model, effort] per slot, claude first in the policy.
+async function pins(t, models, tools) {
+  const context = await repeats(t, [], models)
+  const deps = { ...context.deps, catalog: levels(tools) }
+  const slots = async extra => (await workScout({ ...context.options, ...extra, dryRun: true }, deps)).slots.map(routeOf)
+  return { ...context, deps, slots }
+}
+
+test('--effort takes the six levels and another value is refused as work run refuses it', async t => {
+  const { options, slots } = await pins(t, undefined, { codex: LEVELS.codex })
+  for (const effort of ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']) {
+    assert.equal((await slots({ effort, difficulty: 'hard' }))[0][2], effort)
+    assert.deepEqual((await slots({ effort, difficulty: 'hard', providers: 'codex,auto' })).map(route => route[2]), [effort, effort])
+  }
+  const names = /--effort는 low\|medium\|high\|xhigh\|max\|ultra 중 하나입니다\./
+  await assert.rejects(slots({ effort: 'huge' }), names)
+  await assert.rejects(runWorkCLI(['scout', '--prompt-file', options.promptFile, '--target', options.targetRoot, '--effort', 'huge', '--dry-run']), names)
+})
+
+test('a pinned effort keeps the model the tool would run without it, by difficulty, pin or choice', async t => {
+  const { options, slots } = await pins(t)
+  assert.deepEqual(await slots({ effort: 'high' }), [['claude', 'sonnet', 'high']])
+  assert.deepEqual(await slots({ effort: 'low', difficulty: 'hard' }), [['claude', 'opus', 'low']])
+  assert.deepEqual(await slots({ effort: 'medium', difficulty: 'simple' }), [['claude', 'haiku', 'medium']])
+  assert.deepEqual(await slots({ effort: 'xhigh', model: 'opus' }), [['claude', 'opus', 'xhigh']])
+  assert.deepEqual(await slots({ effort: 'max', provider: 'claude', model: 'claude-opus-4-1' }), [['claude', 'claude-opus-4-1', 'max']])
+  assert.deepEqual(await slots({ effort: 'ultra', providers: 'codex', difficulty: 'hard' }), [['codex', 'sol', 'ultra']])
+  await writeFile(path.join(options.targetRoot, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:opus\n')
+  assert.deepEqual(await slots({ effort: 'max' }), [['claude', 'opus', 'max']])
+
+  // A tool without the start class keeps the class it takes today.
+  const bare = await pins(t, undefined, { claude: { ...TOOL, models: [LEVELS.claude.models[2]] } })
+  assert.deepEqual(await bare.slots({ effort: 'max' }), [['claude', 'opus', 'max']])
+})
+
+test('at the tools own setting a pinned effort goes with no model, refused only when no listed model takes it', async t => {
+  const { slots } = await pins(t, '-')
+  assert.deepEqual(await slots({ effort: 'max' }), [['claude', null, 'max']])
+  assert.deepEqual(await slots({ effort: 'ultra' }), [['codex', null, 'ultra']])
+  await assert.rejects(slots({ effort: 'ultra', provider: 'claude' }), /--effort ultra.*claude의 effort는 low\|medium\|high\|xhigh\|max\./)
+})
+
+test('an effort the pinned model or class does not take is refused before any session starts', async t => {
+  const { options, deps, calls } = await pins(t)
+  for (const [extra, reason] of [
+    [{ provider: 'claude', effort: 'max' }, /--effort max.*claude\/sonnet의 effort는 low\|medium\|high\./],
+    [{ provider: 'codex', effort: 'ultra', difficulty: 'simple' }, /codex\/luna의 effort는 low\|medium\|high\./],
+    [{ provider: 'claude', model: 'sonnet', effort: 'xhigh' }, /claude\/sonnet의 effort는 low\|medium\|high\./],
+    [{ model: 'opus', effort: 'ultra' }, /claude\/opus의 effort는 low\|medium\|high\|xhigh\|max\./],
+    [{ providers: 'codex,claude', effort: 'xhigh' }, /claude\/sonnet의 effort/],
+  ]) await assert.rejects(workScout({ ...options, ...extra }, deps), reason)
+  assert.equal(calls.length, 0)
+})
+
+test('without a pinned tool the next tool that takes the effort runs, and none refuses', async t => {
+  const { options, deps, slots, calls } = await pins(t)
+  assert.deepEqual(await slots({ effort: 'xhigh' }), [['codex', 'terra', 'xhigh']])
+  await assert.rejects(workScout({ ...options, effort: 'ultra' }, deps), /claude\/sonnet의 effort는 low\|medium\|high, codex\/terra의 effort는 low\|medium\|high\|xhigh\./)
+  assert.equal(calls.length, 0)
+})
+
+test('a pinned effort holds when a limit moves the scout to another model', async t => {
+  const { options, deps } = await pins(t)
+  const root = options.targetRoot, runtime = path.join(root, '.git/gusta/v1')
+  await recordLimit(runtime, { kind: 'usage-limit', scope: 'family', tool: 'claude', family: 'sonnet', message: 'limit reached' })
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:difficulty\n- agents: claude\n')
+  const route = await workScout({ ...options, effort: 'high', dryRun: true }, deps)
+  assert.deepEqual(routeOf(route.slots[0]), ['claude', 'haiku', 'high'])
+})
+
+test('a tool whose models cannot be read gets the effort as named, and claude shows the max it runs', async t => {
+  const unread = { claude: { ...TOOL, models: [], error: 'help-unparsed' } }
+  const { options, deps, slots, calls } = await pins(t, undefined, unread)
+  assert.deepEqual(await slots({ effort: 'xhigh' }), [['claude', null, 'xhigh']])
+  assert.deepEqual(await slots({ effort: 'ultra' }), [['claude', null, 'max']])
+  assert.deepEqual(await slots({ effort: 'ultra', provider: 'claude', model: 'opus' }), [['claude', 'opus', 'max']])
+  const result = await workScout({ ...options, effort: 'ultra' }, { ...deps, execute: async ({ effort }) => ({ summary: effort, proposals: [] }) })
+  assert.deepEqual([result.effort, result.summary], ['max', 'max'])
+  assert.equal(calls.length, 0)
+})
+
+test('the result shows the pinned effort and such a scout is not repeated', async t => {
+  const { options, deps } = await pins(t)
+  const done = async () => ({ summary: 'found', proposals: [] })
+  assert.equal((await workScout({ ...options, effort: 'high' }, { ...deps, execute: done })).effort, 'high')
+  const { slots } = await workScout({ ...options, effort: 'low', providers: 'codex,claude' }, { ...deps, execute: done })
+  assert.deepEqual(slots.map(slot => slot.effort), ['low', 'low'])
+  for (const nothing of [async () => { throw new Error('boom') }, async () => ({ summary: ' ', proposals: [] })]) {
+    let ran = 0
+    const execute = () => { ran++; return nothing() }
+    await assert.rejects(workScout({ ...options, effort: 'high' }, { ...deps, execute }), /boom|summary/)
+    assert.equal(ran, 1)
+  }
 })

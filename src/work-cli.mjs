@@ -29,9 +29,10 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work run --work <name> (--status | --stop)   --detach는 분리된 호스트로 시작해 {runId,pid,log}만 반환. --status는 파일만 읽어
                                     호스트 생존·dispatch 로그 경로·종료 결과 요약을, --stop은 호스트에 정상 종료 신호(SIGTERM)를 보낸다
   work runner-recover --work <name>
-  work scout --prompt-file <file> [--provider auto|codex|claude|agy | --providers claude,codex] [--model <id>] [--difficulty simple|normal|hard] [--parallel 3] [--timeout-ms 900000] [--dry-run]
+  work scout --prompt-file <file> [--provider auto|codex|claude|agy | --providers claude,codex] [--model <id>] [--effort <level>] [--difficulty simple|normal|hard] [--parallel 3] [--timeout-ms 900000] [--dry-run]
                                     읽기 전용 탐색. --providers는 여러 세션의 제안을 입력 순서로 모은다(동시 실행 최대 8개).
-                                    실패하거나 빈손인 탐색은 그 조합을 피해 한 번 더 돈다(도구·모델을 지정했거나 더 나은 조합이 없으면 그대로 실패)
+                                    --effort는 그 에포트로만 돈다(받는 모델이 없으면 시작 전 거절). --difficulty와 함께면 계열은 난이도, 에포트는 --effort
+                                    실패하거나 빈손인 탐색은 그 조합을 피해 한 번 더 돈다(도구·모델·에포트를 지정했거나 더 나은 조합이 없으면 그대로 실패)
   work status [--work <name>] [--details]     기본은 소유권·현재 태스크 요약; 전체 기록은 --details
   work monitor [--work <name> [--task <T###>]]               태스크·담당·질문·최근 활동 조회
   work board --work <name>
@@ -85,7 +86,7 @@ const allowed = {
   'review-claim': ['work', 'owner', 'attempt', 'wait'], 'review-finish': ['review', 'result-file'],
   'review-update': ['review'], 'review-release': ['review', 'reason'],
   doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
-  scout: ['prompt-file', 'provider', 'providers', 'parallel', 'model', 'difficulty', 'timeout-ms'],
+  scout: ['prompt-file', 'provider', 'providers', 'parallel', 'model', 'effort', 'difficulty', 'timeout-ms'],
   history: ['work', 'task'], sync: ['work'], publish: ['work'], pull: ['work'],
   monitor: ['work', 'task'], status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
   submit: ['attempt', 'verify', 'verify-timeout-ms'], integrate: ['attempt', 'verify', 'verify-timeout-ms'], finish: ['work', 'verify', 'verify-timeout-ms'], release: ['attempt', 'reason'],
