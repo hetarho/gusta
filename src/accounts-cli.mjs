@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises'
 import { signInTerminal } from './account-sign-in.mjs'
-import { accounts, addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount } from './accounts.mjs'
+import { accounts, addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace } from './accounts.mjs'
 import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
@@ -31,7 +31,17 @@ async function askTerminal(question) {
   finally { prompt.close() }
 }
 
-async function run(args, { write, probe, identity, signIn, confirm, place }) {
+// The sign-in of the project user for an account whose tool keeps one per user (ARCH-16), asked as that user.
+// The identifier is read from the tool's status text and never stored. Unknown where no session can run as that user.
+async function projectSignIn(tool, label, { identity }) {
+  try {
+    const [{ projectLauncher }, { projectAccess }] = await Promise.all([import('./hyper-launch.mjs'), import('./hyper-users.mjs')])
+    const status = await projectLauncher({ users: await projectAccess(), env: { ...process.env, GUSTA_HYPER: '1' } }).status(tool, label)
+    return { signedIn: status.code === 0, identifier: status.code === 0 ? await identity(tool, label, { call: async () => status }) : null }
+  } catch { return { signedIn: null, identifier: null } }
+}
+
+async function run(args, { write, probe, identity, signIn, confirm, place, rooms }) {
   const [action, tool, label] = args
   async function enter(name) {
     if (!await signIn({ tool, label: name }, { probe })) throw new SkillPackageError(`${tool}/${name} is not signed in.`)
@@ -39,9 +49,12 @@ async function run(args, { write, probe, identity, signIn, confirm, place }) {
   }
   if (action === 'list' && args.length === 1) {
     const states = await accountStates({ entries: accounts(), probe, identity })
-    const lines = states.map(({ tool, label, signedIn, identifier }) =>
-      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...(ownSignIn(tool, place) ? ['lobby only: project sessions cannot use it'] : [])].join('\t'))
-    write(lines.join('\n') + '\n')
+    const line = ({ tool, label, signedIn, identifier }, side) =>
+      [tool, label, signedIn === true ? 'signed in' : signedIn === false ? 'signed out' : 'unknown', identifier ?? '', ...side].join('\t')
+    // The service user sees both sign-ins of such an account. Any other user sees its own.
+    const lines = await Promise.all(states.map(async state => place?.role === 'service' && ownSignIn(state.tool, place)
+      ? [line(state, ['lobby']), line({ ...state, ...await rooms(state.tool, state.label, { identity }) }, ['project sessions'])] : [line(state, [])]))
+    write(lines.flat().join('\n') + '\n')
     return
   }
   if (args.length === 3 && action === 'add') {
@@ -61,7 +74,7 @@ async function run(args, { write, probe, identity, signIn, confirm, place }) {
 }
 
 export async function accountsCLI(args, { write = text => process.stdout.write(text), probe = accountSignIn,
-  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal, place } = {}) {
-  try { await run(args, { write, probe, identity, signIn, confirm, place }) }
+  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal, place = signInPlace(), rooms = projectSignIn } = {}) {
+  try { await run(args, { write, probe, identity, signIn, confirm, place, rooms }) }
   catch (error) { throw new SkillPackageError(accountFailure(error), error.details) }
 }

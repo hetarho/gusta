@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { accountIdentity, accountUsageReport, agentCatalog, buildCatalog, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint, modelName, modelNames, modelMemory } from '../src/agent-catalog.mjs'
+import { accountIdentity, accountUsageReport, agentCatalog, buildCatalog, projectSignInLine, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint, modelName, modelNames, modelMemory } from '../src/agent-catalog.mjs'
 import { formatRoute } from '../src/agent-policy.mjs'
+import { routeAgent } from '../src/agent-route.mjs'
+import { translator } from '../src/ui-language.mjs'
 import { USAGE_TTL_MS } from '../src/provider-limits.mjs'
 
 const CLAUDE_HELP = `Usage: claude [options] [command] [prompt]
@@ -213,6 +215,41 @@ test('catalog probes sign-in under each profile and reports labels without profi
     { label: 'default', loggedIn: false }, { label: 'team', loggedIn: true }, { label: 'backup', loggedIn: false },
   ].map(row => ({ ...row, usage: null, usageReason: 'tool-reports-none' })))
   assert.doesNotMatch(JSON.stringify(catalog), /\/profile\/|someone@example\.com/)
+})
+
+test('a project session reports a tool with its own sign-in as not signed in for project sessions, never as not installed', async () => {
+  const user = role => ({ role, folder: '/shared/' + role, look: '/shared/' + role, profiles: '/profiles' })
+  const read = (answers, place) => agentCatalog({}, { call: fakeCall(answers), agents: 'agy,claude', limits: async () => null, accounts: () => [], place })
+  const signedOut = { agy: { '--version': ok('1.0.0\n'), 'login --status': { code: 1, stdout: '', stderr: 'not signed in\n' } } }
+  const signedIn = { agy: { ...signedOut.agy, 'login --status': ok('Signed in as someone@example.com (x).\n') } }
+  const of = (catalog, tool = 'agy') => catalog.tools.find(entry => entry.tool === tool)
+
+  // The server installs it at the rooms sign-in, so a missing one is the same missing step as a signed-out one.
+  for (const answers of [BOTH, { ...BOTH, ...signedOut }]) {
+    const catalog = await read(answers, user('project')), agy = of(catalog)
+    assert.deepEqual([agy.status, agy.loggedIn, agy.installed], ['signed-out-for-projects', false, Object.hasOwn(answers, 'agy')])
+    assert.equal(JSON.parse(JSON.stringify(catalog)).tools.find(entry => entry.tool === 'agy').status, 'signed-out-for-projects')
+    assert.ok(catalog.options.every(option => option.tool !== 'agy'))
+    const route = routeAgent({ role: 'worker', policy: catalog.policy, catalog })
+    assert.equal(route.chosen.tool, 'claude')
+    assert.deepEqual(route.skipped.filter(({ option }) => option.tool === 'agy').map(({ reason }) => reason), ['signed-out-for-projects'])
+  }
+  for (const language of ['en', 'ko']) {
+    const line = projectSignInLine('agy', translator(language))
+    assert.match(line, language === 'ko' ? /^agy\t프로젝트 세션용 로그인이 없습니다.*계정 화면/ : /^agy\tnot signed in for project sessions.*accounts view/)
+    assert.doesNotMatch(line, /not installed|설치/i)
+    assert.doesNotMatch(line, /\n/)
+  }
+
+  // Signed in for project sessions, and a tool whose sign-in both users share, read as on any machine.
+  assert.notEqual(of(await read({ ...BOTH, ...signedIn }, user('project'))).status, 'signed-out-for-projects')
+  assert.equal(of(await read({}, user('project')), 'codex').status, 'not-installed')
+  // The service user and a machine without the two users: unchanged.
+  for (const place of [user('service'), null]) {
+    assert.deepEqual([of(await read(BOTH, place)).status, of(await read(BOTH, place)).installed], ['not-installed', false])
+    const agy = of(await read({ ...BOTH, ...signedOut }, place))
+    assert.deepEqual([agy.status, agy.loggedIn, agy.installed, 'ownSignIn' in agy], ['unknown', false, true, false])
+  }
 })
 
 test('account identity parses status and rejects missing or failed answers', async () => {

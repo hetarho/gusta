@@ -318,7 +318,7 @@ async function main() {
   }
 
   if (command === 'agents') {
-    const { agentCatalog } = await import('../src/agent-catalog.mjs')
+    const { agentCatalog, projectSignInLine, SIGNED_OUT_FOR_PROJECTS } = await import('../src/agent-catalog.mjs')
     const result = { ...await agentCatalog(options), coordinators: COORDINATORS }
     if (options.json) printJSON(result)
     else {
@@ -326,6 +326,7 @@ async function main() {
       process.stdout.write(`SETTINGS agents: ${result.policy.text}\n해석 (${result.policy.source}): ${result.agents.join(',')}\n`)
       if (result.policy.warning) process.stdout.write(`경고: ${result.policy.warning}\n`)
       for (const tool of result.tools) {
+        if (tool.status === SIGNED_OUT_FOR_PROJECTS) { process.stdout.write(`${projectSignInLine(tool.tool, t)}\n`); continue }
         const login = tool.loggedIn === null ? '확인 불가' : tool.loggedIn ? '됨' : '안 됨'
         process.stdout.write(`${tool.tool}\t${tool.installed ? tool.version ?? '?' : '설치 안 됨'}\t로그인 ${login}\t모델 ${tool.models.filter((model) => !model.superseded).length}개\t${tool.allowed ? '허용' : '-'}\t사용량 ${tool.usage ? `${tool.usage.percent}%` : '모름'}${tool.error ? `\t${tool.error}` : ''}\n`)
       }

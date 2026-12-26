@@ -208,15 +208,22 @@ test('both users of a server select the same sign-in and keep profiles of their 
   assert.deepEqual(await readdir(claude.dir), [])
 })
 
-test('an account without a shared folder signs in through its profile, and agy serves the lobby only', async t => {
+test('an account without a shared folder signs in through its profile, and agy lists a sign-in for the lobby and one for project sessions', async t => {
   await isolate(t)
   const { place } = await sharedLocation(t)
   assert.deepEqual(accountEnvironment('claude', 'default', { PATH: '/bin' }, [], place(990)), { PATH: '/bin' })
   assert.deepEqual(['claude', 'codex', 'agy'].map(sharedSignIn), [true, true, false])
-  const list = async from => { let output = ''; await accountsCLI(['list'], { write: text => { output += text }, probe: async () => true, identity: async () => null, place: from }); return output }
-  assert.match(await list(place(990)), /^agy\tdefault\tsigned in\t\tlobby only: project sessions cannot use it$/m)
-  assert.equal((await list(place(990))).match(/lobby only/g).length, 1)
-  assert.doesNotMatch(await list(null), /lobby only/)
+  const asked = []
+  const rooms = async (tool, label) => { asked.push(`${tool}/${label}`); return { signedIn: false, identifier: null } }
+  const list = async from => { let output = ''; await accountsCLI(['list'], { write: text => { output += text }, probe: async () => true, identity: async () => 'owner@example.com', place: from, rooms }); return output }
+  const service = await list(place(990))
+  assert.match(service, /^agy\tdefault\tsigned in\towner@example\.com\tlobby\nagy\tdefault\tsigned out\t\tproject sessions$/m)
+  assert.match(service, /^claude\tdefault\tsigned in\towner@example\.com$/m)
+  assert.doesNotMatch(service, /lobby only/)
+  assert.deepEqual(asked, ['agy/default'])
+  // The project user, and a machine without the two users, list the one sign-in they have.
+  for (const from of [place(991), null]) assert.match(await list(from), /^agy\tdefault\tsigned in\towner@example\.com$/m)
+  assert.deepEqual(asked, ['agy/default'])
 })
 
 test('the suite reads its own shared location, not that of the machine it runs on', { skip: !process.getuid?.() && 'needs a user id other than root' }, async t => {

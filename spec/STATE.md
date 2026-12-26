@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T476 | A project session names the missing sign-in for project sessions | ARCH | T473 | todo |
 | T479 | The plan shows delegated tasks under its current step | HYPER ARCH | T478 | todo |
 | T480 | A session that waits for its background work is named as waiting | ARCH | - | todo |
 | T481 | The pill and the sheet say that the turn waits and for how long | HYPER ARCH | T480 | todo |
@@ -64,7 +63,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T476
+- gusta-implement-task T480
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T479

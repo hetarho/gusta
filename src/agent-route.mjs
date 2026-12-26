@@ -1,7 +1,7 @@
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountKey } from './provider-limits.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
-import { capability, costOrder, familyTier, modelFamily } from './agent-catalog.mjs'
+import { capability, costOrder, familyTier, modelFamily, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN_SETTING } from './agent-policy.mjs'
 import { AGENT_TOOLS } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -55,7 +55,7 @@ const matches = (pattern, option) => pattern.tool === option.tool && (!option.mo
   (!pattern.effort || pattern.effort === option.effort) && (!pattern.family || modelFamily(option.tool, option.model) === pattern.family)))
 // The lower median: the default sits mid-catalog and leans to the cheaper side of a tie.
 const median = (scores) => scores.length ? [...scores].sort((a, b) => a - b)[Math.floor((scores.length - 1) / 2)] : null
-const toolState = (entry) => !entry?.installed ? 'not-installed' : entry.loggedIn === false && !entry.accounts?.some(account => account.loggedIn !== false) ? 'not-logged-in' : entry.status !== 'ok' ? 'unknown' : null
+const toolState = (entry) => entry?.status === SIGNED_OUT_FOR_PROJECTS ? SIGNED_OUT_FOR_PROJECTS : !entry?.installed ? 'not-installed' : entry.loggedIn === false && !entry.accounts?.some(account => account.loggedIn !== false) ? 'not-logged-in' : entry.status !== 'ok' ? 'unknown' : null
 // The wanted effort when the model takes it, else its highest one below, else its lowest. No wanted effort
 // leaves the tool's own; an unknown list takes it as written.
 const fitEffort = (efforts, wanted) => {

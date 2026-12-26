@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { parseArgs, promisify } from 'node:util'
-import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, unsafeSignIn } from './accounts.mjs'
+import { accountArguments, accountEnvironment, accounts, DEFAULT_ACCOUNT, ownSignIn, signInPlace, unsafeSignIn } from './accounts.mjs'
 import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
@@ -225,7 +225,7 @@ function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), 
     selected = accountEnvironment(tool, account, env, entries, null)
   }
   const childEnv = tool === 'agy' ? agyEnvironment(selected) : selected
-  const runner = (command, args, extra = {}) => call(command, [...accountArguments(tool, account, entries), ...args], { env: childEnv, cwd, ...extra })
+  const runner = (command, args, extra = {}) => call(command, [...accountArguments(tool, account, entries, place), ...args], { env: childEnv, cwd, ...extra })
   return Object.assign(runner, { refused })
 }
 
@@ -315,6 +315,13 @@ const PROBES = {
   },
 }
 
+// The state of a tool that keeps a sign-in of the project user's own (ARCH-16), read by a project session that has none.
+export const SIGNED_OUT_FOR_PROJECTS = 'signed-out-for-projects'
+// What `gusta agents` prints for it: a room's coordinator reads the line to say why the tool is not used.
+export const projectSignInLine = (tool, t) => `${tool}\t${t(
+  'not signed in for project sessions: the owner signs in to it for rooms from the accounts view',
+  '프로젝트 세션용 로그인이 없습니다. 소유자가 계정 화면에서 방용 로그인을 하면 쓸 수 있습니다')}`
+
 // The catalog from probe results. Options are offered models × known efforts, one per tool·tier·effort
 // (a known model first, then the tool's own picker priority), cheapest first.
 export function buildCatalog(probes, agents = null, { limits = null, now = Date.now() } = {}) {
@@ -331,7 +338,9 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
   const tools = AGENT_TOOLS.map((tool) => {
     const probe = probes[tool] ?? { installed: false }
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))
-    const status = !probe.installed ? 'not-installed' : probe.error ? 'unknown' : 'ok'
+    // The server installs such a tool for the project user at the rooms sign-in, so a missing one is not signed in yet.
+    const closed = probe.ownSignIn && (!probe.installed || (probe.accounts ?? [probe]).every((account) => account.loggedIn === false))
+    const status = closed ? SIGNED_OUT_FOR_PROJECTS : !probe.installed ? 'not-installed' : probe.error ? 'unknown' : 'ok'
     return { tool, installed: Boolean(probe.installed), version: probe.version ?? null, loggedIn: probe.installed ? probe.loggedIn ?? null : false,
       ...(probe.auth ? { auth: probe.auth } : {}), allowed: Boolean(agents?.includes(tool)), status, usage: usage(tool), ...reason(tool), models, ...(probe.accounts ? { accounts: accountRows(tool, probe.accounts) } : {}), ...(probe.error ? { error: probe.error } : {}) }
   })
@@ -364,14 +373,15 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
 export async function agentCatalog(options = {}, deps = {}) {
   const entries = (deps.accounts ?? accounts)()
   const cwd = options.targetRoot ?? process.cwd()
-  const scope = { env: options.env, cwd, entries, call: deps.call, place: deps.place }
+  const place = deps.place === undefined ? signInPlace() : deps.place
+  const scope = { env: options.env, cwd, entries, call: deps.call, place }
   const policy = deps.agents !== undefined ? resolvePolicy({ agents: deps.agents, route: deps.route }) : policyFromSettings((await readSettings(options)).settings)
   const probes = Object.fromEntries(await Promise.all(AGENT_TOOLS.map(async (tool) => {
     const probe = await PROBES[tool](accountRunner(tool, DEFAULT_ACCOUNT, scope))
     const named = await Promise.all(entries.filter(entry => entry.tool === tool).map(async ({ label }) => ({
       label, loggedIn: probe.installed ? await accountSignIn(tool, label, scope) : false,
     })))
-    return [tool, { ...probe, accounts: [{ label: DEFAULT_ACCOUNT, loggedIn: probe.installed ? probe.loggedIn ?? null : false }, ...named] }]
+    return [tool, { ...probe, ownSignIn: place?.role === 'project' && ownSignIn(tool, place), accounts: [{ label: DEFAULT_ACCOUNT, loggedIn: probe.installed ? probe.loggedIn ?? null : false }, ...named] }]
   })))
   const readHeld = deps.limits ?? (async () => { const runtime = await limitsRuntime(cwd); return runtime ? readLimits(runtime) : null })
   return { schemaVersion: 1, modelRequests: 0, agents: policy.tools, policy, ...buildCatalog(probes, policy.tools, { limits: await readHeld(), now: deps.now?.() }) }
