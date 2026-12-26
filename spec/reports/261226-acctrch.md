@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-acctrch
-> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:2026-12-26T10:28:49.270Z | push:-
 
 ## done
 - task T473: completed · claude[default]/opus@medium (dec77995dc50)
@@ -433,14 +433,16 @@ gusta-kind: report
 
 ## checks
 - review T473 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 2 findings → T477
-- time: 37m — implementation 6m/1 (model 6m, task checks 0m), failed 21m/1 (model 21m, task checks 0m), gate 0m, CI 0m, host 10m; slowest T473 6m; input 1.8M tokens, cache read 91%
-- task checks: 2 runs, 0m
 - review T474 (unit 1): changes_requested by codex, 2 findings → T484
 - review T484 (unit 2): changes_requested by codex, 1 findings → T486
 - review T486 (unit 3): changes_requested by codex, 1 findings → parked
 - review T475 (unit 4): approved by codex
 - review T476 (unit 5): changes_requested by codex, 1 findings → T487
 - review T487 (unit 6): approved by codex
+- time: 30m — implementation 26m/6 (model 22m, task checks 4m), gate 0m, CI 0m, host 4m; slowest T476 7m; input 8.6M tokens, cache read 95%
+- task checks: 8 runs, 4m
 
 ## next
-- loop stopped: host-lost
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-acctrch-ba19be95 at 5b0087b0b34ef962e60cb9459b953b39acb6b0f9
