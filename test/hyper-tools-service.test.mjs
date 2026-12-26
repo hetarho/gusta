@@ -10,8 +10,8 @@ import { create, routes, TOOLS_CHECK_MS, toolsCLI } from '../src/hyper-tools-ser
 
 const HOUR = 3600000, START = Date.parse('2026-01-10T00:00:00.000Z')
 const ago = (now, hours) => new Date(now - hours * HOUR).toISOString()
-const TURN = { kind: 'turn', project: null, conversation: 'c1', name: 'Lobby: a turn of Server' }
-const RUN = { kind: 'run', project: { id: 'p', name: 'Shop' }, conversation: 'c2', name: 'Shop: the run of Checkout' }
+const TURN = { kind: 'turn', project: null, conversation: 'c1', title: 'Server', name: 'Lobby: a turn of Server' }
+const RUN = { kind: 'run', project: { id: 'p', name: 'Shop' }, conversation: 'c2', title: 'Checkout', name: 'Shop: the run of Checkout' }
 const english = en => en
 
 // `behind`: hours since the newer version of claude was published, or null when it is current.
@@ -33,7 +33,7 @@ function setup(test, { behind = 30, setting = 'on', working = [], paused = false
     deps: { tools: {
       timers: { set: (run, ms) => { w.timers.push({ run, ms }); return timer }, clear: given => { timer.cleared = given === timer } },
       setting: async () => w.setting,
-      deps: async () => 'deps',
+      deps: async () => { if (w.noDeps) throw w.noDeps; return 'deps' },
       log: text => w.logs.push(text),
       words: async () => english,
       sleep: async ms => { w.sleeps.push(ms); await w.onSleep?.() },
@@ -132,7 +132,7 @@ test('the hold is released in every outcome, and a second start while an update 
   assert.deepEqual([w.held, w.events.map(({ data }) => [data.event, data.failed])], [false, [['update', true]]])
   assert.match(w.logs.join(''), /stopped \(Error\)/)
   const { done } = await w.service.start()
-  await done
+  assert.equal((await done).message, 'boom', 'the one who waits is given the error')
   assert.deepEqual([w.held, w.events.at(-1).data.failed, w.events.at(-1).data.mode], [false, true, 'hand'])
 
   w.fails = false
@@ -152,10 +152,10 @@ test('the hold is released in every outcome, and a second start while an update 
 })
 
 test('by hand every tool that is behind is updated at once, and work refuses it with its names', async t => {
-  const w = await started(t, { behind: 2, setting: 'off' })
+  const w = await started(t, { behind: 2 })
   const { state, done } = await w.service.start()
   assert.equal(state.running, true)
-  await done
+  assert.equal(await done, undefined)
   assert.deepEqual(w.calls, ['update hand deps held:tools'])
   assert.deepEqual(w.events.map(({ data }) => [data.event, data.mode, data.results]), [['update', 'hand', [{ tool: 'claude', result: 'updated' }]]])
 
@@ -169,8 +169,57 @@ test('by hand every tool that is behind is updated at once, and work refuses it 
     assert.deepEqual(error.data, { working: [TURN.name, RUN.name] })
     return true
   })
-  await assert.rejects(again.start(), { message: new RegExp(`^작업이 진행 중이라 에이전트 도구를 업데이트하지 않습니다:\n- ${TURN.name}`) })
+  await assert.rejects(again.start(), { message: '작업이 진행 중이라 에이전트 도구를 업데이트하지 않습니다:\n- 로비: Server의 턴\n- Shop: Checkout 실행' })
   assert.deepEqual([busy.calls, busy.held, busy.events], [[], false, []])
+  // A move to another version is named in the owner's language too.
+  busy.paused = true
+  await assert.rejects(again.start(), { message: /:\n- 서버를 다른 버전으로 옮기는 중$/ })
+  await assert.rejects(busy.service.start(), { message: /:\n- A move of the server to another version$/ })
+})
+
+test('with the setting off no start by hand updates a tool, from the terminal, a device or the lobby', async t => {
+  const w = await started(t, { setting: 'off', working: [TURN] })
+  const table = routes(w.context, w.service)
+  const post = (path, body) => table.find(entry => entry.method === 'POST' && entry.path === path).handler({ body })
+  const off = { statusCode: 409, message: /^No agent tool is updated while hyper-tools-update is off\./ }
+  await assert.rejects(post('/api/tools'), off)
+  await assert.rejects(post('/local/tools', { update: true }), off)
+  await assert.rejects(post('/local/tools', { update: true, afterTurn: true }), off)
+  assert.deepEqual([w.calls, w.events, w.holds, w.sleeps, (await w.service.state()).waiting], [['read deps'], [], 0, [], false])
+  const korean = await create({ ...w.context, deps: { tools: { ...w.context.deps.tools, words: async () => (_en, ko) => ko } } })
+  t.after(() => korean.dispose())
+  await assert.rejects(korean.start(), { message: /^hyper-tools-update가 off인 동안에는/ })
+  // Turned off while a start waits for the lobby turn: refused then, and the journal says so.
+  w.setting = 'on'
+  w.onSleep = async () => { w.setting = 'off'; w.working = [] }
+  await (await w.service.startAfterTurn()).done
+  assert.deepEqual([w.calls.length, w.events.map(({ data }) => [data.event, data.held])], [1, [['refused', []]]])
+  w.setting = 'on'
+  await (await w.service.start()).done
+  assert.equal(w.calls.at(-1), 'update hand deps held:tools')
+})
+
+test('an update by hand that throws fails the terminal command, with the hold released and the journal written', async t => {
+  const w = await started(t)
+  w.fails = true
+  const table = routes(w.context, w.service)
+  const local = table.find(entry => entry.method === 'POST' && entry.local)
+  await assert.rejects(local.handler({ body: { update: true } }), { statusCode: 500, message: /^The update of the agent tools stopped \(Error\)\./ })
+  assert.deepEqual([w.held, w.events.map(({ data }) => [data.event, data.mode, data.failed])], [false, [['update', 'hand', true]]])
+  // The command gives the server's refusal on and writes no state.
+  const out = []
+  const callLocal = async (_path, body) => { await local.handler({ body }); assert.fail('the route failed') }
+  await assert.rejects(toolsCLI('tools', ['update'], { t: english, env: {}, write: text => out.push(text), callLocal }), { message: /^The update of the agent tools stopped/ })
+  assert.deepEqual(out, [])
+  // A device's start has answered before the update ends: its failure is only in the journal and the log.
+  assert.equal((await table.find(entry => entry.method === 'POST' && !entry.local).handler({})).running, true)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(w.events.length, 3)
+  // The dependencies of the tools that cannot be made ready fail it the same way.
+  w.fails = false
+  w.noDeps = Object.assign(new Error('no users'), { code: 'ENOUSER' })
+  await assert.rejects(local.handler({ body: { update: true } }), { statusCode: 500, message: /stopped \(ENOUSER\)/ })
+  assert.equal(w.held, false)
 })
 
 test('asked in a lobby turn, the update is accepted and starts once that turn has ended', async t => {
@@ -186,7 +235,7 @@ test('asked in a lobby turn, the update is accepted and starts once that turn ha
   assert.deepEqual([w.events.at(-1).data.event, w.events.at(-1).data.waiting, w.held], ['update', false, false])
   // Another turn of the lobby that began meanwhile is not waited for, and what works then refuses the update.
   const other = await started(t, { working: [TURN] })
-  other.onSleep = async () => { other.working = [{ ...TURN, conversation: 'c9', name: 'Lobby: a turn of Other' }, RUN] }
+  other.onSleep = async () => { other.working = [{ ...TURN, conversation: 'c9', title: 'Other', name: 'Lobby: a turn of Other' }, RUN] }
   await (await other.service.startAfterTurn()).done
   assert.deepEqual(other.calls, [])
   assert.deepEqual(other.events.map(({ data }) => [data.event, data.held]), [['refused', ['Lobby: a turn of Other', RUN.name]]])

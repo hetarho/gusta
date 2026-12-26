@@ -11,6 +11,7 @@ import { openOwner } from '../src/hyper-owner.mjs'
 import * as view from '../src/hyper-owner-view.mjs'
 import { CATALOG } from '../src/hyper-screens.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
+import { create as createTools } from '../src/hyper-tools-service.mjs'
 
 const screen = (id, part = 'text') => ({
   format: 1, catalog: CATALOG.catalog, id, title: `Title of ${id}`,
@@ -184,10 +185,23 @@ test('one question names every turn, stored run and sign-in that works on the se
   work.rooms = [{ kind: 'turn', project, conversation: 'r1' }, { kind: 'run', project, conversation: 'r2' }]
   work.accounts = [{ tool: 'claude', account: 'default', side: 'lobby' }, { tool: 'codex', account: 'work', side: 'rooms' }]
   assert.deepEqual(await service.working(), [
-    { kind: 'turn', project: null, conversation: 'l1', name: 'Lobby: a turn of Server' },
-    { kind: 'turn', project, conversation: 'r1', name: 'Shop: a turn of Plan' },
-    { kind: 'run', project, conversation: 'r2', name: 'Shop: the run of a conversation' },
+    { kind: 'turn', project: null, conversation: 'l1', title: 'Server', name: 'Lobby: a turn of Server' },
+    { kind: 'turn', project, conversation: 'r1', title: 'Plan', name: 'Shop: a turn of Plan' },
+    { kind: 'run', project, conversation: 'r2', title: '', name: 'Shop: the run of a conversation' },
     { kind: 'sign-in', project: null, conversation: null, tool: 'claude', account: 'default', side: 'lobby', name: 'Sign-in to claude, account default' },
     { kind: 'sign-in', project: null, conversation: null, tool: 'codex', account: 'work', side: 'rooms', name: 'Sign-in to codex, account work, for the rooms' },
   ])
+  // The refusal of an update of the agent tools names that work in the owner's language (HYPER-51).
+  const korean = ['로비: Server의 턴', 'Shop: Plan의 턴', 'Shop: 대화 실행', 'claude 로그인, 계정 default', 'codex 로그인, 계정 work, 방용']
+  const tools = await createTools({ env: made.env, services: { owner: service }, deps: { tools: {
+    timers: { set: () => null, clear() {} }, setting: async () => 'on', words: async () => (_english, ko) => ko,
+    update: async () => assert.fail('nothing is updated while work goes on'),
+  } } })
+  t.after(() => tools.dispose())
+  await assert.rejects(tools.start(), error => {
+    assert.equal(error.message, `작업이 진행 중이라 에이전트 도구를 업데이트하지 않습니다:\n${korean.map(name => `- ${name}`).join('\n')}`)
+    assert.deepEqual(error.data, { working: korean })
+    return true
+  })
+  assert.equal(service.holding(view.TOOLS_HOLD), false)
 })

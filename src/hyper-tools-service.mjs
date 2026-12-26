@@ -4,7 +4,7 @@
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
-import { TOOLS_HOLD } from './hyper-owner-view.mjs'
+import { TOOLS_HOLD, workName } from './hyper-owner-view.mjs'
 import { COPIES, due, readTools, serverDeps, TOOLS_UPDATE, updateTools } from './hyper-tools.mjs'
 import { effectiveSettings, readGlobalSettings, SETTINGS } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -70,7 +70,7 @@ export async function create(context) {
     if (running) throw new ToolsRefusal('An update of the agent tools is already running.')
     const { owner } = services
     // A move to another version restarts the server (HYPER-20).
-    if (owner?.paused?.()) return { working: [{ name: 'A move of the server to another version' }] }
+    if (owner?.paused?.()) return { working: [{ kind: 'move', name: 'A move of the server to another version' }] }
     running = mode
     const release = owner?.hold?.(TOOLS_HOLD)
     try {
@@ -87,9 +87,11 @@ export async function create(context) {
       release?.()
     }
   }
+  // Resolves to the error, for the one who waits for the update.
   const stoppedUpdate = (mode, value) => error => {
     log(`The update of the agent tools stopped (${error?.code ?? error?.name}).\n`)
     tell('update', value, { mode, results: [], failed: true })
+    return error
   }
 
   // The hourly look. With the setting off nothing is read. A tool that is behind while work goes on is left to the
@@ -101,30 +103,39 @@ export async function create(context) {
     const states = await look()
     if (stopped || !states) return
     if (running || !states.some(state => due(state, SCHEDULED, clock()))) return tell('check', value)
-    const outcome = await run(SCHEDULED).catch(stoppedUpdate(SCHEDULED, value))
+    const outcome = await run(SCHEDULED).catch(error => { stoppedUpdate(SCHEDULED, value)(error) })
     if (outcome?.working) tell('check', value, { held: outcome.working.map(({ name }) => name) })
     else if (outcome) tell('update', value, { mode: SCHEDULED, results: ended(outcome.results) })
   }
 
   async function refuseWorking(working) {
-    const t = await words(), names = working.map(({ name }) => name), list = names.map(name => `- ${name}`).join('\n')
+    const t = await words(), names = working.map(work => work.kind === 'move' ? t(work.name, '서버를 다른 버전으로 옮기는 중') : workName(work, t)), list = names.map(name => `- ${name}`).join('\n')
     throw Object.assign(new ToolsRefusal(t(`No agent tool is updated while work goes on:\n${list}`, `작업이 진행 중이라 에이전트 도구를 업데이트하지 않습니다:\n${list}`)), { data: { working: names } })
+  }
+  // With the setting off the server updates no tool (HYPER-51), by hand neither.
+  async function refuseOff(value) {
+    if (value !== 'off') return
+    const t = await words()
+    throw new ToolsRefusal(t(`No agent tool is updated while ${SETTING} is off. Turn it on in the lobby's Settings or with gusta config --global.`, `${SETTING}가 off인 동안에는 에이전트 도구를 업데이트하지 않습니다. 로비의 설정이나 gusta config --global로 켜세요.`))
   }
   const refuseSecond = () => {
     if (stopped) throw new ToolsRefusal('The server is stopping.')
     if (running || waiting) throw new ToolsRefusal('An update of the agent tools is already running.')
   }
 
-  // The update by hand: every tool that is behind, whatever the setting says. Refused, with what works, while work
-  // goes on. Resolves to { state, done } when the update has started: `done` ends with it and never rejects.
+  // The update by hand: every tool that is behind. Refused with the setting off and, with what works, while work
+  // goes on. Resolves to { state, done } when the update has started: `done` ends with it and never rejects, and
+  // resolves to the error of an update that threw.
   async function start() {
     refuseSecond()
     let begun
     const first = new Promise(resolve => { begun = resolve })
     const value = await setting().catch(() => SETTINGS[SETTING].default)
+    await refuseOff(value)
+    refuseSecond()
     const outcome = run(HAND, begun)
     const done = outcome.then(({ results }) => { if (results) tell('update', value, { mode: HAND, results: ended(results) }) },
-      error => { if (!(error instanceof ToolsRefusal)) stoppedUpdate(HAND, value)(error) })
+      error => error instanceof ToolsRefusal ? undefined : stoppedUpdate(HAND, value)(error))
     const early = await Promise.race([first, outcome.catch(error => { if (error instanceof ToolsRefusal) throw error })])
     if (early?.working) await refuseWorking(early.working)
     return { state: view(value), done }
@@ -141,6 +152,7 @@ export async function create(context) {
     try {
       open = new Set(await lobbyTurns())
       value = await setting().catch(() => SETTINGS[SETTING].default)
+      await refuseOff(value)
     } catch (error) { waiting = false; throw error }
     const done = (async () => {
       try {
@@ -179,7 +191,8 @@ export function routes(_context, service) {
     // `afterTurn`: the command of a lobby turn. Else the terminal waits for the update and gets the state after it.
     { method: 'POST', path: CONTRACT.localRoutes.tools, local: true, handler: async ({ body }) => {
       if (body?.afterTurn === true) return (await service.startAfterTurn()).state
-      await (await service.start()).done
+      const failed = await (await service.start()).done
+      if (failed) throw Object.assign(new Error(`The update of the agent tools stopped (${failed.code ?? failed.name}). The server's log has the error.`), { statusCode: 500 })
       return service.state()
     } },
   ]
