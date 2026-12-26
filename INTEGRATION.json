@@ -1006,10 +1006,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-scouteff-bf581ef0",
-      "head": "abde17ea003d6e18445a44515efda5c87275cede",
+      "head": "99d2df6606f84c6454be33028e99c256a0cecedd",
       "land": "main",
       "status": "working",
-      "at": "2026-12-26T06:13:18.250Z",
+      "at": "2026-12-26T06:18:16.930Z",
       "agentChecks": [],
       "verificationCommands": []
     }
