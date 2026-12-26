@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | ce6ad357 | srv2304254 | autopilot | 2026-12-26T06:07Z | 2026-12-26T06:11Z | - | gusta-session-start-ce6ad357-88222062 | da1603a369f3 | 8b0f7f86cd92b31a34352f66 |
 | a9395a2c | srv2304254 | autopilot | 2026-12-26T06:11Z | 2026-12-26T06:18Z | T468 | gusta-session-start-a9395a2c-37b62714 | 4d2487f17dc2 | b0fabb04763426c9de3fb550 |
-| scouteff | srv2304254 | autopilot | 2026-12-26T06:11Z | 2026-12-26T06:18Z | T470 | gusta-session-start-scouteff-bf581ef0 | 99d2df6606f8 | 04ec9b58c13a7c8173fe859a |
+| scouteff | srv2304254 | autopilot | 2026-12-26T06:11Z | 2026-12-26T06:18Z | - | gusta-session-start-scouteff-bf581ef0 | 99d2df6606f8 | 04ec9b58c13a7c8173fe859a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -547,8 +547,10 @@ gusta-kind: sessions
 | T463 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 4f1b90091fc4 | 2026-12-26T06:09Z |
 | T464 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | da1603a369f3 | 2026-12-26T06:11Z |
 | T467 | a9395a2c | gusta-session-start-a9395a2c-37b62714 | 7e90e6a2a2c7 | 2026-12-26T06:16Z |
+| T470 | scouteff | gusta-session-start-scouteff-bf581ef0 | 99d2df6606f8 | 2026-12-26T06:18Z |
 
 ## log
+- 261226 T470 done
 - 261226 T467 done
 - 261226 gusta-create-task ARCH r40: T470 created (work scout --effort)
 - 261226 sketch account-reach start
@@ -568,4 +570,3 @@ gusta-kind: sessions
 - 261226 T461 done
 - 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
 - 261226 sketch model-control-at-input: HYPER r45 (HYPER-23 HYPER-38 HYPER-39 HYPER-50), T459 T460
-- 261226 gusta-update-ssot HYPER r45: lobby notices only for what the owner has to know, mark all read
