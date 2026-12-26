@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
-import { SIGN_IN, signInArguments, signInTerminal, startSignIn } from '../src/account-sign-in.mjs'
+import { SIGN_IN, signInArguments, signInTerminal, startSignIn, withoutCredentials } from '../src/account-sign-in.mjs'
 import { accounts, accountSignInCommand, addAccount } from '../src/accounts.mjs'
 
 const CODE = 'made-up#code-1234'
@@ -240,6 +240,24 @@ test('a tool that echoes by itself does not bring the typed line back', async ()
   assert.deepEqual(relay.read().lines, ['Code:', 'rejected', 'Try again?', 'yes, retrying'])
   child.emit('close', 0)
   assert.equal(await relay.done, 'signed-in')
+})
+
+test('a credential the tool prints never enters the relayed lines', async () => {
+  const { child, clock, relay } = fakeRelay()
+  const jwt = 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJtYWRlLXVwIn0.c2lnbmF0dXJl'
+  child.stdout.write(`Open https://example.test/auth?token=link-part&code=1\nToken: made-up-token-1\nSaved api_key=made-up-key-2 for you\nBearer ${jwt} ok\n`)
+  await settle()
+  // A line that pauses after its label keeps the rest of that line out too.
+  child.stdout.write('Your secret is made-')
+  await settle(); clock.advance(200)
+  child.stdout.write('up-rest-3\nSigned in as someone@example.test\n')
+  await settle()
+  const { lines } = relay.read()
+  assert.deepEqual(lines, ['Open https://example.test/auth?token=link-part&code=1', 'Token:', 'Saved api_key= for you', 'Bearer  ok', 'Your secret is', 'Signed in as someone@example.test'])
+  assert.doesNotMatch(JSON.stringify(lines), /made-up|eyJ/)
+  assert.equal(withoutCredentials('Enter the key: '), 'Enter the key: ')
+  child.emit('close', 0)
+  await relay.done
 })
 
 test('a relay keeps the last lines and their positions', async () => {

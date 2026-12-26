@@ -385,6 +385,11 @@ test('a rooms sign-in runs the tool as the project user after its installation, 
   await settle()
   assert.deepEqual([children[0].typed, children[1].typed], ['typed-secret-code\r', ''])
   children[0].stdout.write('typed-secret-code\nToken: private-token-value\n')
+  await settle()
+  // While it runs, neither the code the owner typed nor the token the tool printed is in what the client reads.
+  const shown = await call('signInState', { params: rooms })
+  assert.deepEqual(shown, { lines: ['Open https://example.test/private-link', 'Paste code:', 'Token:'], next: 3, state: 'running' })
+  assert.doesNotMatch(JSON.stringify(shown), /typed-secret|private-token/)
   children[0].emit('close')
   await settle()
   assert.deepEqual(await call('signInState', { params: rooms }), { lines: [], next: 3, state: 'signed-in' })
@@ -452,9 +457,9 @@ test('removing such an account deletes the project user\'s folder for it and end
 })
 
 test('a rejected sign-in of such a tool is recorded with the side that reported it', async t => {
-  const { context, service, events } = await composed(t, twoUsers().deps)
+  const { context, service, events } = await composed(t, { ...twoUsers().deps, readLimits: async () => ({ usage: {} }) })
   const id = '012345abcdef'
-  context.services.projects = { find: async project => project === id ? { id, name: 'app' } : null }
+  context.services.projects = { list: async () => [], find: async project => project === id ? { id, name: 'app' } : null }
   await service.rejected({ tool: 'agy', account: 'default', project: id })
   await service.rejected({ tool: 'agy', account: 'default', project: null })
   await service.rejected({ tool: 'claude', account: 'default', project: id })
@@ -462,5 +467,19 @@ test('a rejected sign-in of such a tool is recorded with the side that reported 
     { tool: 'agy', account: 'default', project: { id, name: 'app' }, side: 'rooms' },
     { tool: 'agy', account: 'default', project: null, side: 'lobby' },
     { tool: 'claude', account: 'default', project: { id, name: 'app' } },
+  ])
+
+  // Whether a rejection has ended is asked of the user whose sign-in was rejected, and a session that worked names its side.
+  const worked = []
+  context.services.notices = { worked: data => worked.push(data) }
+  assert.deepEqual(await service.signInState('agy', 'default', 'rooms'), { loggedIn: true, usedAt: NaN })
+  assert.equal((await service.signInState('agy', 'default', 'lobby')).loggedIn, true)
+  assert.deepEqual(await service.signInState('claude', 'default', 'rooms'), { loggedIn: null, usedAt: NaN })
+  await service.worked({ tool: 'agy', account: 'default', startedAt: 5, project: id })
+  await service.worked({ tool: 'agy', account: 'default', startedAt: 6, project: null })
+  await service.worked({ tool: 'claude', account: 'default', startedAt: 7, project: id })
+  assert.deepEqual(worked, [
+    { tool: 'agy', account: 'default', startedAt: 5, side: 'rooms' }, { tool: 'agy', account: 'default', startedAt: 6, side: 'lobby' },
+    { tool: 'claude', account: 'default', startedAt: 7 },
   ])
 })

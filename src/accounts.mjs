@@ -49,6 +49,8 @@ export function projectSignInPlace({ uid, home }, { base = sharedBase(), stat = 
 
 // Whether each of the two users has a sign-in of its own for this tool's accounts: a server whose users cannot share it.
 export const ownSignIn = (tool, place = signInPlace()) => place !== null && !sharedSignIn(tool)
+// Which of the two sign-ins of such an account a session counts (ARCH-16). undefined where one sign-in serves both.
+export const signInSide = (tool, inProject, place = signInPlace()) => AGENT_TOOLS.includes(tool) && ownSignIn(tool, place) ? (inProject ? 'rooms' : 'lobby') : undefined
 
 // The project user's place for such a tool. It needs no shared location.
 export const ownPlace = ({ home }) => ({ role: 'project', profiles: projectProfiles(home) })

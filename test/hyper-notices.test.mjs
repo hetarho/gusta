@@ -303,6 +303,69 @@ test('a sign-in from the accounts view or a removal ends the standing sign-in no
   await service.dispose()
 })
 
+test('the two sign-ins of one account stand and end apart', async () => {
+  const events = [], listeners = new Set()
+  const journal = {
+    append(stream, kind, data) { const event = { id: events.length + 1, at: new Date(events.length * 1000).toISOString(), stream, kind, data }; events.push(event); for (const fn of listeners) fn(event) },
+    since(id, streams) { return events.filter(e => e.id > id && (!streams || streams.includes(e.stream))) },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
+  }
+  // Each side has a status of its own. The lobby's tool does not say.
+  const status = { lobby: null, rooms: false }, asked = []
+  const context = {
+    journal, deps: { signInPlace: () => ({ role: 'service' }) },
+    services: { accounts: { signInState: async (tool, account, side) => { asked.push(side); return { loggedIn: status[side], usedAt: NaN } } } },
+  }
+  const account = data => journal.append('system', 'accounts', data)
+  let service = create(context)
+  // One at a time, as sessions report them: each is handled before the next. A room's own engine and the lobby's name
+  // no side: their project tells it.
+  const reject = async side => { account({ signIn: { tool: 'agy', account: 'default', project: side === 'rooms' ? { id: 'a', name: 'A' } : null } }); await service.list() }
+  const summaries = async () => (await service.list()).filter(e => e.data.kind === 'sign-in').map(e => e.data.summary)
+  const answers = () => events.filter(e => e.data.signedIn).map(e => e.data.signedIn)
+  await reject('rooms')
+  await reject('rooms')
+  assert.deepEqual(await summaries(), ['agy: default (rooms) — sign in again from the accounts view'])
+  assert.deepEqual([...new Set(asked)], ['rooms'])
+
+  // What the lobby does ends nothing of the rooms: its relay signs in, a lobby session works, and its own rejection is told.
+  account({ signedIn: { tool: 'agy', account: 'default', side: 'lobby' } })
+  service.worked({ tool: 'agy', account: 'default', side: 'lobby', startedAt: Date.now() })
+  await reject('rooms')
+  assert.equal((await summaries()).length, 1)
+  await reject('lobby')
+  assert.deepEqual((await summaries()).slice(1), ['agy: default (lobby) — sign in again from the accounts view'])
+  assert.deepEqual(answers().filter(({ after }) => after !== undefined), [])
+
+  // The same after a restart, and a session that worked in a room ends the rooms' alone, with its side.
+  await service.dispose()
+  service = create(context)
+  await reject('rooms')
+  await reject('lobby')
+  assert.equal((await summaries()).length, 2)
+  const standing = events.findLast(e => e.data.signIn?.project)
+  service.worked({ tool: 'agy', account: 'default', project: 'a', startedAt: Date.now() })
+  await reject('lobby')
+  assert.equal((await summaries()).length, 2)
+  assert.deepEqual(answers().at(-1), { tool: 'agy', account: 'default', after: standing.id, side: 'rooms' })
+  await reject('rooms')
+  assert.equal((await summaries()).length, 3)
+
+  // A status of the rooms' user that turns good ends the rooms' rejection, so the next one is told. The lobby's still stands.
+  const last = events.findLast(e => e.data.signIn?.project)
+  status.rooms = true
+  await reject('rooms')
+  await reject('lobby')
+  assert.equal((await summaries()).length, 4)
+  assert.deepEqual(answers().at(-1), { tool: 'agy', account: 'default', after: last.id, side: 'rooms' })
+  // A removal ends both.
+  account({ removed: { tool: 'agy', label: 'default' } })
+  await reject('lobby')
+  await reject('rooms')
+  assert.equal((await summaries()).length, 6)
+  await service.dispose()
+})
+
 const FIRST = '11111111-1111-4111-8111-111111111111', SECOND = '22222222-2222-4222-8222-222222222222'
 
 // Two conversations of one room. `folder` is the one that works in the project folder.

@@ -141,6 +141,25 @@ function echoTail(text, typed) {
   return length
 }
 
+// A tool can print the credential it just received. Its value never enters the relay (ARCH-16): the owner needs
+// the link and the prompts only. A link keeps its query, which is how the tool's own sign-in page is reached.
+const LABELLED = /(^|[\s"'(\[])((?:[a-z]+[ _-])?(?:token|key|secret|password|passphrase|credential)s?)(\s*[:=]\s*|\s+is\s+)(?!https?:\/\/)\S+/gi
+const SHAPED = [
+  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g, /\bgh[pousr]_[A-Za-z0-9]{20,}/g, /\bgithub_pat_[A-Za-z0-9_]{20,}/g, /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+  /\bya29\.[A-Za-z0-9._-]{20,}/g, /\bAIza[A-Za-z0-9_-]{30,}/g, /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?/g,
+]
+// A long word of mixed letters and digits outside a link is taken for a credential.
+const OPAQUE = /^[A-Za-z0-9_+=.~-]{40,}$/
+const opaque = word => OPAQUE.test(word) && /[a-z]/.test(word) && /[A-Z]/.test(word) && /\d/.test(word)
+export function withoutCredentials(text) {
+  text = text.replace(LABELLED, '$1$2$3')
+  return text.split(/(\s+)/).map(word => {
+    if (/^\W*https?:\/\//.test(word)) return word
+    for (const shape of SHAPED) word = word.replace(shape, '')
+    return opaque(word) ? '' : word
+  }).join('')
+}
+
 const running = new Set()
 
 // Everything the tool prints and the owner types stays in this closure: no file, journal or log.
@@ -150,7 +169,8 @@ export function startSignIn(request, { spawn = nodeSpawn, clock = globalThis, pr
   const { file, args, env } = wrap(prepared, find)
 
   const lines = [], typed = []
-  let first = 0, state = 'running', exited = false, idle, quiet, kill, resolveDone
+  // `hiding`: a credential stood in the line that is still arriving, so the rest of that line is not relayed either.
+  let first = 0, state = 'running', exited = false, hiding = false, idle, quiet, kill, resolveDone
   const done = new Promise(resolve => { resolveDone = resolve })
 
   const add = text => {
@@ -163,7 +183,9 @@ export function startSignIn(request, { spawn = nodeSpawn, clock = globalThis, pr
   function flush(complete) {
     const text = withoutTyped(screen.line, typed), tail = echoTail(text, typed)
     screen.line = complete ? '' : text.slice(text.length - tail)
-    add(complete && tail < LONG ? text : text.slice(0, text.length - tail))
+    const shown = complete && tail < LONG ? text : text.slice(0, text.length - tail), open = withoutCredentials(shown)
+    if (!hiding) add(open)
+    hiding = !complete && (hiding || open !== shown)
   }
   const touch = () => { clock.clearTimeout(idle); idle = clock.setTimeout(() => stop('failed'), SIGN_IN.idleMs) }
   const release = () => { if (exited && state !== 'running') { running.delete(key); resolveDone(state) } }

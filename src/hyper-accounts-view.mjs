@@ -1,5 +1,5 @@
 import { startSignIn } from './account-sign-in.mjs'
-import { addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace } from './accounts.mjs'
+import { addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace, signInSide } from './accounts.mjs'
 import { accountIdentity, accountSignIn, accountUsageReport, agentCatalog } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
@@ -17,13 +17,15 @@ function refused(error) {
 }
 
 // When each account last signed in, and whether a rejection of it still stands, from the journal. A `signedIn` with
-// `after` answers one rejection: the sign-in happened at some time since then.
+// `after` answers one rejection: the sign-in happened at some time since then. The usage it bounds is read with
+// the lobby's sign-in, so what names the rooms' side of an account with two sign-ins is left out.
 function signIns(journal) {
   const states = new Map()
   for (const { id, at, kind, data } of journal?.since(0, ['system']) ?? []) {
     if (kind !== 'accounts') continue
     const { added, signIn, signedIn } = data ?? {}
     if (added) states.set(accountKey(added.tool, added.label), { since: Date.parse(at) })
+    else if ((signIn ?? signedIn)?.side === 'rooms') continue
     else if (signIn) {
       const key = accountKey(signIn.tool, signIn.account)
       states.set(key, { ...states.get(key), rejected: { id, at } })
@@ -50,6 +52,8 @@ export function create(context) {
   // Whether an account of this tool has a sign-in of the project user beside the lobby's (ARCH-16).
   const place = deps.signInPlace ?? signInPlace
   const twoSides = tool => AGENT_TOOLS.includes(tool) && ownSignIn(tool, place())
+  // The side an event of a session names.
+  const sideOf = (tool, room) => { const side = signInSide(tool, Boolean(room), place()); return side ? { side } : {} }
   // What runs a tool as the project user, as the rooms service builds it. null without the two users.
   const launcherOf = deps.projectLauncher ?? (async () => projectLauncher({ users: await projectAccess({ env }), env: { ...env, GUSTA_HYPER: '1' } }))
   // The prepared sign-in of the project user for the relay.
@@ -141,16 +145,21 @@ export function create(context) {
       // The event names only a conversation of its room. A project session can report any id.
       const met = room && typeof conversation === 'string'
         ? await context.services.conversations?.resolve(`room:${room.id}`, conversation).catch(() => undefined) : undefined
-      context.journal.append('system', 'accounts', { signIn: { tool, account, project: room, ...(twoSides(tool) && { side: room ? 'rooms' : 'lobby' }) } }, ...(met ? [met] : []))
+      context.journal.append('system', 'accounts', { signIn: { tool, account, project: room, ...sideOf(tool, room) } }, ...(met ? [met] : []))
     },
     async worked({ tool, account, startedAt, project } = {}) {
-      await checked('sign-in report', { tool, project }, [account])
+      const room = await checked('sign-in report', { tool, project }, [account])
       if (!Number.isFinite(startedAt)) throw Object.assign(new Error('Invalid sign-in report.'), { statusCode: 400 })
-      context.services.notices?.worked({ tool, account, startedAt })
+      context.services.notices?.worked({ tool, account, startedAt, ...sideOf(tool, room) })
     },
     // What tells, without a model call, that an account works again: the tool's own status (null = it does
-    // not say) and when the account's usage was last reported (NaN = never).
-    async signInState(tool, account) {
+    // not say) and when the account's usage was last reported (NaN = never). `rooms` asks the project user's
+    // sign-in. Usage is read with the lobby's, so it shows nothing of the rooms'.
+    async signInState(tool, account, side) {
+      if (side === 'rooms') {
+        const { signedIn } = twoSides(tool) ? await roomsSide(await launcherOf().catch(() => null), tool, account) : { signedIn: null }
+        return { loggedIn: signedIn, usedAt: NaN }
+      }
       const [loggedIn, { usage }] = await Promise.all([signIn(tool, account, { env, cwd: root }).catch(() => null), accountUsage(context)])
       return { loggedIn, usedAt: Date.parse(usage[accountKey(tool, account)]?.at) }
     },

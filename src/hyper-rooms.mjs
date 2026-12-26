@@ -503,7 +503,7 @@ export function create(context) {
         if (!frame.error && session.asked) {
           // Unknown while the tool has several accounts and the engine has named none yet.
           const account = session.account ?? (accounts(session.provider).length ? null : DEFAULT_ACCOUNT)
-          if (account) context.services.notices?.worked?.({ tool: session.provider, account, startedAt: session.asked })
+          if (account) context.services.notices?.worked?.({ tool: session.provider, account, startedAt: session.asked, project: id })
         }
         if (frame.failure?.kind === 'auth') {
           toolbox.outdate()

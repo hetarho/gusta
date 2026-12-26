@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { DEFAULT_ACCOUNT } from './accounts.mjs'
+import { DEFAULT_ACCOUNT, signInPlace, signInSide } from './accounts.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { findWorkspace } from './hyper-workspaces.mjs'
 
@@ -20,7 +20,8 @@ function runText(value) {
   return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}${value.limit ? ` Usage limit until ${value.limit}.` : ''}`
 }
 
-const signInText = ({ tool, account }) => `${tool}: ${label(account)} — sign in again from the accounts view`
+// `side` is named for an account with two sign-ins, so the owner knows which one to renew.
+const signInText = ({ tool, account, side }) => `${tool}: ${label(account)}${side ? ` (${side})` : ''} — sign in again from the accounts view`
 const rightsText = ({ kind, reason }) => summary(`${kind}: ${reason.trim().split(/[\r\n]/, 1)[0]}`)
 // Their texts come masked from the live service. The commands of a request are never put in a notice.
 const publishText = ({ commit, subject }) => summary(`Waits for your press: ${commit.slice(0, 12)} ${subject ?? ''}`)
@@ -48,13 +49,21 @@ export function create(context) {
   const workspaces = { findWorkspace, ...context.deps?.workspaces }
   const access = () => (context.deps?.projectAccess ?? projectAccess)({ env: context.env })
   const states = new Map()
-  // Accounts whose sign-in notice still stands, by tool and label. `id` and `at` are those of the last rejection.
+  // Sign-ins whose notice still stands, by tool, label and side. `id` and `at` are those of the last rejection.
+  // An account with two sign-ins (ARCH-16) names its `side`, and each side stands and ends apart.
   const rejected = new Map()
-  const accountOf = ({ tool, account }) => `${tool}/${label(account)}`
-  // The accounts view's events that end a rejection by themselves: its relay signed the account in, or the
-  // account is gone. A `signedIn` with `after` answers one rejection only and is this service's own.
-  const endedBy = ({ signedIn, removed }) => removed ? accountOf({ tool: removed.tool, account: removed.label })
-    : signedIn && signedIn.after === undefined ? accountOf(signedIn) : null
+  const accountOf = ({ tool, account, side }) => `${tool}/${label(account)}/${side ?? ''}`
+  // The lobby's and a room's own engine report without a side: a project is the rooms' side.
+  const place = context.deps?.signInPlace ?? signInPlace
+  const sideOf = ({ tool, side, project }) => side ?? signInSide(tool, Boolean(project), place())
+  // The accounts view's events that end a rejection by themselves: its relay signed that side in, or the
+  // account is gone, which ends every side. A `signedIn` with `after` answers one rejection only and is this service's own.
+  function endRejected({ signedIn, removed }) {
+    if (removed) {
+      const account = `${removed.tool}/${label(removed.label)}/`
+      for (const key of [...rejected.keys()]) if (key.startsWith(account)) rejected.delete(key)
+    } else if (signedIn && signedIn.after === undefined) rejected.delete(accountOf(signedIn))
+  }
   const newState = () => ({ run: null, turnNotice: false, active: false, questionCount: 0, questionWork: null, ended: new Set() })
   // Each conversation of a room has its own (HYPER-39). An earlier version named none in its events: it had the one in
   // the project folder.
@@ -80,11 +89,12 @@ export function create(context) {
   }
   for (const event of journal.since(0)) {
     if (event.stream === 'system' && event.kind === 'accounts') {
-      const { signIn, signedIn } = event.data ?? {}
-      rejected.delete(endedBy(event.data ?? {}))
+      const { signedIn } = event.data ?? {}
+      const signIn = event.data?.signIn && { ...event.data.signIn, side: sideOf(event.data.signIn) }
+      endRejected(event.data ?? {})
       // The owner can have signed in while the server was down, so the next good status counts as a new sign-in.
       if (signIn) {
-        rejected.set(accountOf(signIn), { tool: signIn.tool, account: label(signIn.account), id: event.id, at: event.at, signedOut: true, told: rejected.get(accountOf(signIn))?.told })
+        rejected.set(accountOf(signIn), { tool: signIn.tool, account: label(signIn.account), side: signIn.side, id: event.id, at: event.at, signedOut: true, told: rejected.get(accountOf(signIn))?.told })
       }
       if (signedIn?.after !== undefined) {
         const entry = rejected.get(accountOf(signedIn))
@@ -160,16 +170,16 @@ export function create(context) {
     if (project) journal.append('lobby', 'notice', { project: { id: project.id, name: project.name }, ...await about(project, conversation), kind, summary: text, links: { room: roomLink(id) }, at, ...(alert && { alert }) })
   }
 
-  function endRejection({ tool, account, id }) {
-    rejected.delete(accountOf({ tool, account }))
-    journal.append('system', 'accounts', { signedIn: { tool, account, after: id } })
+  function endRejection({ tool, account, side, id }) {
+    rejected.delete(accountOf({ tool, account, side }))
+    journal.append('system', 'accounts', { signedIn: { tool, account, after: id, ...(side && { side }) } })
   }
 
   // A tool can call a rejected sign-in valid, so only a status that was signed out before, or usage reported
   // since the rejection, shows a new one. A session that worked since then shows it too: see `worked`.
   async function signedInAgain(entry) {
-    const { tool, account, at } = entry
-    const { loggedIn, usedAt } = await services.accounts.signInState(tool, account)
+    const { tool, account, side, at } = entry
+    const { loggedIn, usedAt } = await services.accounts.signInState(tool, account, side)
     if (loggedIn === false) entry.signedOut = true
     if (!(loggedIn === true && entry.signedOut) && !(usedAt > Date.parse(at))) return false
     endRejection(entry)
@@ -179,16 +189,16 @@ export function create(context) {
   async function handle(event) {
     if (event.stream === 'system') {
       const data = event.data ?? {}
-      if (event.kind === 'accounts') rejected.delete(endedBy(data))
+      if (event.kind === 'accounts') endRejected(data)
       if (event.kind === 'accounts' && data.switch) {
         const { project, tool, from, to } = data.switch
         await post(project, 'account-switch', `${tool}: ${label(from)} → ${label(to)}`, event.at, { conversation: event.conversation })
       } else if (event.kind === 'accounts' && data.signIn) {
-        const { project, tool, account } = data.signIn
-        const key = accountOf(data.signIn), standing = rejected.get(key)
+        const { project, tool, account } = data.signIn, side = sideOf(data.signIn)
+        const key = accountOf({ tool, account, side }), standing = rejected.get(key)
         // Without the accounts service nothing shows a new sign-in, so every rejection is posted.
         if (standing && services.accounts && !await signedInAgain(standing)) return void Object.assign(standing, { id: event.id, at: event.at })
-        const entry = { tool, account: label(account), id: event.id, at: event.at, signedOut: false }
+        const entry = { tool, account: label(account), side, id: event.id, at: event.at, signedOut: false }
         // Kept only once the notice is out: after a failed post the next rejection posts it.
         await post(project, 'sign-in', signInText(entry), event.at, { accounts: true, conversation: event.conversation })
         rejected.set(key, entry)
@@ -272,10 +282,10 @@ export function create(context) {
   }, NOTICE.signInCheckMs)
   signInCheck.unref()
   return {
-    // A session worked on this account. One that began before the rejection ran on the old sign-in and shows nothing.
-    worked({ tool, account = DEFAULT_ACCOUNT, startedAt }) {
+    // A session worked on this account, on the `side` it names or that of its `project`. One that began before the rejection ran on the old sign-in and shows nothing.
+    worked({ tool, account = DEFAULT_ACCOUNT, side, project, startedAt }) {
       enqueue(() => {
-        const standing = rejected.get(accountOf({ tool, account }))
+        const standing = rejected.get(accountOf({ tool, account, side: sideOf({ tool, side, project }) }))
         if (standing && startedAt >= Date.parse(standing.at)) endRejection(standing)
       })
     },
