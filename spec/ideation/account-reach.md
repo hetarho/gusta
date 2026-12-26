@@ -11,6 +11,10 @@ The owner wants the accounts shown in the accounts view to be usable "on any ser
 ## explored
 - [o] Every room of one server uses every account, agy included ← ARCH-18 keeps a tool whose sign-in cannot be shared in the lobby alone; whether agy's sign-in can be shared without the rest of its profile is not measured
 - [o] One sign-in serves every machine, with GUSTA moving the credential ← changes ARCH-16 (GUSTA never reads, stores or copies a credential); the owner said yes on 261224; two machines refreshing one sign-in is not measured
+- [?] Rooms, shape A: share agy's sign-in alone, as claude and codex do ← needs a credential location apart from the profile; agy's refresh renames over the token's own path, so a link does not survive; not measured
+- [?] Rooms, shape B: the agy account lives with the project user alone, and the lobby does not run agy ← one sign-in, nothing shared with the administrator, ARCH-18's boundary unchanged; the lobby loses agy
+- [?] Rooms, shape C: each user keeps its own agy sign-in, so the owner signs in twice for the same account ← nothing shared; against "registered once, used everywhere"
+- [?] Rooms, shape D: share agy's whole folder and start lobby sessions with profile settings off ← how agy loads commands from its profile is not measured; a missed path gives a project administrator rights
 - [x] Machines share the list of accounts (tool and label) and the owner signs in once per machine ← the owner wants one registration to serve every machine
 
 ## shape
@@ -34,4 +38,6 @@ The owner wants the accounts shown in the accounts view to be usable "on any ser
 ## open
 - Does a tool's server rotate the refresh token and refuse the earlier one? Needs two machines with the same sign-in.
 - Which machine receives a sign-in when it runs no hyper server?
+- The owner asked on 261226 to review opening agy to rooms (a room reported agy as not installed and signed out while the accounts view showed it signed in). Which of shapes A to D? Recommended: measure A, and fall back to B when no separate credential location exists. Asked, not answered.
+- The accounts view does not mark an account that serves the lobby alone, and a room's coordinator explains it as not installed. Fix with whichever shape is chosen, or alone when none is.
 - For agy in project rooms: the tool is not installed for the project user, and its token refresh replaces the token file at its own path. A measurement needs administrator rights and a signed-in disposable profile.
