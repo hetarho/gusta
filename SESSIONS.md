@@ -520,6 +520,7 @@ gusta-kind: sessions
 - 261226 decided T454: T454 touches에 없는 파일을 고칠까? → 더한다: chat-setup.mjs(난이도 선택 읽기·저장), SettingSheet.tsx(웹 시트), 편집기 host.cjs(이름 중계)·style.css, 계약 주석과 테스트 (대안: 후속 태스크로 분리. 완료기준을 채울 수 없음)
 - 261226 decided T456: T456: 방 객체 전체를 비교하는 기존 테스트 3개(hyper-conversations-start·hyper-e2e·hyper-notices)가 새 lastChat 필드로 실패하는데 touches에 없었다 → 세 파일의 기댓값에만 lastChat을 더하고 touches에 적었다 (alt: 후속 태스크로 분리). 이유: 완료기준이 정한 필드라 그대로 두면 batch 검사가 깨진다
 - 261226 suggest ARCH-15: ARCH-15: 고른 모델이 도구 목록에서 사라지면 시트는 도구 기본 설정으로 보이는데 라우팅은 난이도로 돈다(T452·T454). 추천: 라우팅도 도구 기본 설정으로 돌리고 경고한다
+- 261226 suggest ARCH-5: move task check `bash /tmp/t458-check.sh` to the final gate (ARCH batch): it averaged 61s over 2 runs
 
 ## log
 - 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
