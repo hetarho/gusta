@@ -56,7 +56,6 @@ gusta-registered: true
 | T501 | A probe of a tool is killed when it ignores its time limit | ARCH | - | todo |
 | T502 | An upgrade keeps the running version and the one before it | HYPER ARCH | - | todo |
 | T503 | Tests leave no process and no folder behind | ARCH | - | todo |
-| T505 | Fix review findings of T494 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -70,7 +69,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T505
 - gusta-implement-task T501
 - gusta-implement-task T408
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
