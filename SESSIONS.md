@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T16:36Z | T507 | gusta-session-start-cleanup-220737c0 | 6d9bc3373434 | bf8badc238261d3e44411c57 |
+| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T16:36Z | - | gusta-session-start-cleanup-220737c0 | 6d9bc3373434 | bf8badc238261d3e44411c57 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -570,8 +570,10 @@ gusta-kind: sessions
 | T506 | cleanup | gusta-session-start-cleanup-220737c0 | 8b2cbf5161a1 | 2026-12-26T16:06Z |
 | T503 | cleanup | gusta-session-start-cleanup-220737c0 | b7282bf7 | 2026-12-26T16:23Z |
 | T408 | cleanup | gusta-session-start-cleanup-220737c0 | c4a03b70e77c | 2026-12-26T16:32Z |
+| T507 | cleanup | gusta-session-start-cleanup-220737c0 | 6d9bc3373434 | 2026-12-26T16:36Z |
 
 ## log
+- 261226 T507 done
 - 261226 T408 done
 - 261226 T503 done
 - 261226 T506 done
@@ -591,4 +593,3 @@ gusta-kind: sessions
 - 261226 T490 done
 - 261226 T489 done
 - 261226 gusta-create-task T489 created (ARCH-16 relay fix, no ssot change)
-- 261226 gusta-create-task ARCH-16 relay credential fix start
