@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extrecon | srv2304254 | autopilot | 2026-12-26T22:45Z | 2026-12-26T23:10Z | - | gusta-session-start-extrecon-8c120f68 | aa46b44d815c | 93d981459ae326989811fe35 |
 | atu1 | srv2304254 | autopilot | 2026-12-26T22:57Z | 2026-12-26T23:00Z | T525 | gusta-session-start-atu1-5d93c742 | a1bfa664ebf7 | b918a32a059580b6c53e0d4e |
 
 ## inbox
