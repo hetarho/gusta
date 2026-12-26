@@ -14,6 +14,7 @@ import { CONTRACT, hyperStateDir, PROJECT_ENV, projectId } from './hyper-contrac
 import { heldReason, isHeld, readKit, unfitOutside, unfitReason } from './hyper-kit.mjs'
 import { closedToProjects, projectLauncher, projectTools, refuseLobbyTool } from './hyper-launch.mjs'
 import { allowedLabels, chosenRefusal, modelChoices, toolCatalog } from './hyper-models.mjs'
+import { ownSetting } from './own-model.mjs'
 import { endCutTurns, openFrames, saveCutTurn } from './hyper-turns.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { keptMessages } from './hyper-waiting.mjs'
@@ -163,8 +164,14 @@ export function create(context) {
     const [users, policy] = await Promise.all([access().catch(() => null), policyOf(root)])
     return toolbox.states(policy, users ? closedToProjects : undefined)
   }
+  // The own setting as a session of the project has it. With the two users only the project user runs a tool there.
+  async function ownOf(key, tool) {
+    const [{ root }, users] = await Promise.all([projectOf(key.split('/')[0]), access()])
+    const launcher = projectLauncher({ users, env: { ...env, GUSTA_HYPER: '1' }, shared: deps.sharedSignIns })
+    return (deps.ownModel ?? ownSetting)({ tool, cwd: root, env, launcher })
+  }
   const ownerModels = modelChoices({
-    file: path.join(hyperStateDir(env), 'models.json'), clock, fs,
+    file: path.join(hyperStateDir(env), 'models.json'), clock, fs, own: ownOf,
     catalog: toolbox.list, tools: async key => toolStates(await projectOf(key.split('/')[0])),
     announce: (key, now) => {
       const [id, conversation] = key.split('/')
@@ -452,6 +459,7 @@ export function create(context) {
     }
     // A turn the owner stopped ends as a failed one does. The mark tells the two apart.
     journal.append(room.place, 'frame', frame.type === 'answer' && frame.error && talk.interrupted ? { ...frame, stopped: true } : frame, talk.id)
+    if (frame.type === 'answer') ownerModels.finished(talk.key, session.provider, frame.model)
     switch (frame.type) {
       case 'ready':
         room.ready = frame

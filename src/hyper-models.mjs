@@ -2,6 +2,7 @@
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
+import { modelName, modelNames, reportedModels } from './agent-catalog.mjs'
 import { accountKey } from './provider-limits.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -114,12 +115,16 @@ export function modelLists(catalog, clock = Date.now) {
  *   tells every device
  * @param {(key: string, running: string | null) => ToolState[] | Promise<ToolState[]>} [tools] which tools can run in the
  *   place of the key, a ToolState of the contract each. Without it the running tool is the only one.
+ * @param {(key: string, tool: string) => Promise<string | null>} [own] reads the model of the tool's own setting in the
+ *   place of the key, without a model call. `reported`: see modelMemory.
  */
-export function modelChoices({ file, catalog, announce, clock, fs = nodeFs,
+export function modelChoices({ file, catalog, announce, clock = Date.now, fs = nodeFs, own = async () => null, reported = reportedModels,
   tools = (_, running) => running ? [{ tool: running, available: true, reason: null }] : [] }) {
   const list = modelLists(catalog, clock)
   let stored = load()
   const shown = new Map() // key → the tool the devices know of
+  const turns = new Map() // key → { tool, model } of the last turn that named its model
+  const settings = new Map() // place and tool → one reading of the tool's own setting
 
   // A missing or damaged file only loses the choices.
   function load() {
@@ -154,6 +159,25 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs,
     return model && (!models || models.includes(model)) ? model : null
   }
 
+  // The own setting is read once for the time of the model lists, also when it could not be read.
+  async function readOwn(key, tool) {
+    const at = `${placeOf(key)}\0${tool}`
+    let reading = settings.get(at)
+    if (!reading || clock() - reading.at >= MODELS.keepMs) {
+      reading = { at: clock(), model: Promise.resolve().then(() => own(key, tool)).catch(() => null) }
+      settings.set(at, reading)
+    }
+    const model = await reading.model
+    if (model) reported.add(model)
+  }
+
+  // The names the screens show, beside the values that choose: of the listed models and of the last turn's.
+  function named(key, tool, models) {
+    const ids = reported.all(), last = turns.get(key)
+    return { names: modelNames(tool, models, ids),
+      ...(last && last.tool === tool && { ran: { model: last.model, name: modelName(tool, last.model, ids) } }) }
+  }
+
   // `known()` is the tool the conversation runs, or undefined before it ran one. `find()` then works it out. A chosen
   // tool comes before both: the conversation is never left on another one. `choice` stands for one not stored yet.
   // The tool can change while its models are read.
@@ -163,9 +187,13 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs,
     do {
       before = settled()
       tool = before ?? await find()
-      ;[models, usable] = await Promise.all([tool && list(tool), tools(key, tool)])
+      ;[models, usable] = await Promise.all([tool && list(tool), tools(key, tool), tool && readOwn(key, tool)])
     } while (![before, tool].includes(settled()))
-    return { choice: { tool: choice ? choice.tool : chosen(key) }, tool, model: choiceOf(key, tool, models), models: models ?? [], tools: usable }
+    const model = choiceOf(key, tool, models)
+    // A choice stays while the list cannot be read, so it has a name too.
+    const listed = models ?? []
+    return { choice: { tool: choice ? choice.tool : chosen(key) }, tool, model, models: listed, tools: usable,
+      ...named(key, tool, model && !listed.includes(model) ? [model, ...listed] : listed) }
   }
 
   async function state(key, running) {
@@ -192,6 +220,13 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs,
     chosen,
     // Says which tool the conversation runs now. The devices hear of a change.
     ran,
+    // A turn of this tool ended and named its model. The devices read the state again for its name.
+    finished(key, tool, model) {
+      const last = turns.get(key)
+      if (!tool || !model || (last?.tool === tool && last.model === model)) return
+      turns.set(key, { tool, model })
+      if (shown.get(key) === tool) void moved(key, tool)
+    },
     // The models of a turn that starts now, { [tool]: model }. A later change is for the next turn.
     async turn(key) {
       const models = modelsOf(key)
@@ -234,7 +269,8 @@ export function modelChoices({ file, catalog, announce, clock, fs = nodeFs,
     },
     // The place is gone, with the choices of all its conversations.
     forget(place) {
-      for (const key of shown.keys()) if (placeOf(key) === place) shown.delete(key)
+      for (const map of [shown, turns]) for (const key of map.keys()) if (placeOf(key) === place) map.delete(key)
+      for (const at of settings.keys()) if (at.split('\0')[0] === place) settings.delete(at)
       const kept = [...stored].filter(([key]) => placeOf(key) !== place)
       if (kept.length < stored.size) save(new Map(kept))
     },

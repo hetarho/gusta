@@ -12,6 +12,7 @@ import { AGENT_TOOLS, validChatModel } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { agentList, readSettings } from './settings.mjs'
 import { readSetup, saveSetup } from './chat-setup.mjs'
+import { ownSetting } from './own-model.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
@@ -292,7 +293,9 @@ export async function editorChat({ targetRoot, project, whole = false, env = pro
     return agentCatalog({ targetRoot: launcher.outside, env }, { agents: values.agents, route: values['agents-route'], limits: () => readLimits(limitsDirectory) })
   }
   const toolCatalog = launcher ? outsideCatalog : () => agentCatalog({ targetRoot: home, env })
-  const currentSetup = () => readSetup({ root: home, env }, launcher && { inspect: () => inspectProviders({ targetRoot: launcher.outside, env }), catalog: outsideCatalog })
+  // The own setting of a tool is asked where the conversation's sessions run: through the launcher if there is one.
+  const own = tool => (deps.ownModel ?? ownSetting)({ tool, cwd: home, env, launcher })
+  const currentSetup = () => readSetup({ root: home, env }, { own, ...(launcher && { inspect: () => inspectProviders({ targetRoot: launcher.outside, env }), catalog: outsideCatalog }) })
   let catalog
   async function models(tool) {
     if (tool !== undefined) return

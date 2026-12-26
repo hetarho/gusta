@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
 import { readSetup } from './chat-setup.mjs'
+import { ownSetting } from './own-model.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { CONTRACT, hyperStateDir } from './hyper-contract.mjs'
 import { routes as handoverRoutes } from './hyper-handover.mjs'
@@ -65,7 +66,7 @@ export async function accountUsage({ env = process.env, services, deps = {} }) {
 }
 
 export function create({ env, root, journal, services, clock = Date.now, deps = {} }) {
-  const { editorChat: openChat = editorChat, readSetup: setup = readSetup, accountSignIn: signIn = accountSignIn } = deps
+  const { editorChat: openChat = editorChat, readSetup: setup = readSetup, accountSignIn: signIn = accountSignIn, ownModel = ownSetting } = deps
   const { conversations } = services
   const cleaned = { ...env }
   for (const key of NOT_INHERITED) delete cleaned[key]
@@ -134,6 +135,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       talk.began?.()
     }
     if (frame.type === 'answer' && !frame.error && talk.used) services.notices?.worked?.({ tool: talk.used.tool, account: talk.used.account, startedAt: talk.startedAt })
+    if (frame.type === 'answer' && talk.used) ownerModels.finished(talk.key, talk.used.tool, frame.model)
     if (['answer', 'fatal'].includes(frame.type)) {
       const done = talk.ends
       Object.assign(talk, { working: false, failed: frame.type === 'fatal', approval: Boolean(frame.approval), ends: null, turn: null })
@@ -165,6 +167,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   }
   const ownerModels = modelChoices({
     file: path.join(lobbyDirectory(env), 'models.json'), clock, catalog: toolbox.list, tools: toolStates,
+    own: (_, tool) => ownModel({ tool, cwd: root, env: cleaned }),
     announce: (key, now) => { if (!disposed) journal.append(STREAM, 'model', now, key.slice(STREAM.length + 1)) },
   })
   // `models`: the owner's choices as the turn started. A limit of one's family counts against its tool.

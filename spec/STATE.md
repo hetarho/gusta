@@ -45,7 +45,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T453 | The model lists carry a version and the model of the tool's own setting | ARCH HYPER | - | todo |
+| T453 | The model lists carry a version and the model of the tool's own setting | ARCH HYPER | - | doing@261226.dlgmodel |
 | T454 | The sheets show three model choices and model versions | ARCH HYPER | T452 T453 | todo |
 
 ## work
