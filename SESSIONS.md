@@ -558,6 +558,7 @@ gusta-kind: sessions
 - 261226 decided T492: 로컬 land가 원격 land와 갈라졌거나 원격을 읽지 못할 때 호스트 업데이트를 어떻게 할까 → 병합하지 않고 지금처럼 커밋한다(HYPER-46@50). 대안: 업데이트를 거절한다, 원격을 병합해 들인다. 이유: 같은 버전의 잠금은 이제 바이트가 같아 나중 병합이 충돌하지 않고, 버튼 하나가 다른 작업을 병합해 들이면 안 되며, 오프라인에서도 방이 풀려야 한다.
 
 ## log
+- 261226 gusta-update-ssot ARCH r43 ARCH-2✎, HYPER r50 HYPER-46✎; gusta-create-task T491 T492 (request lockfix)
 - 261226 gusta-create-task ARCH HYPER start
 - 261226 sketch cleanup-on-land start
 - 261226 fix hyper upgrade notice: close mark moved to the card corner
@@ -577,4 +578,3 @@ gusta-kind: sessions
 - 261226 T475 done
 - 261226 T485 done
 - 261226 T486 done
-- 261226 T484 done
