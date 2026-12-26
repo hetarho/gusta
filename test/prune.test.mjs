@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
-import { vibePrune } from '../src/prune.mjs'
+import { gateHolds, vibePrune } from '../src/prune.mjs'
 import { choices } from '../src/choices.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
@@ -93,6 +93,58 @@ test('a comparison with a recorded choice loses the variants not chosen, and one
   assert.deepEqual(await setup.heads(), ['ab/cart/b', 'ab/menu/a', 'ab/menu/b'])
   assert.match(reasonOf(result, 'ab/menu/a'), /고르지 않은 비교/)
   assert.deepEqual([result.removed.variant, result.freedBytes, result.keptUnlanded], [2, 8192, 2])
+})
+
+const act = async (root, slug, action) => {
+  const id = `showcase:${slug}`
+  const group = (await choices({ targetRoot: root, localOnly: true })).groups.find((entry) => entry.id === id)
+  await choices({ targetRoot: root, action, id, revision: group.revision })
+}
+
+test('a cleared selection and an archive without a selection keep every variant, a discarded comparison loses all', async (t) => {
+  const setup = await project(t)
+  const cart = await comparison(setup, 'cart', ['a', 'b'])
+  const menu = await comparison(setup, 'menu', ['a', 'b'])
+  const side = await comparison(setup, 'side', ['a', 'b'])
+  await choose(setup.root, 'cart', ['b']); await act(setup.root, 'cart', 'clear')
+  await act(setup.root, 'menu', 'dismiss')
+  await act(setup.root, 'side', 'discard')
+  const result = await setup.prune()
+  assert.deepEqual([cart, menu, side].map((set) => Object.values(set).map((tree) => existsSync(tree.path))), [[true, true], [true, true], [false, false]], JSON.stringify(result))
+  for (const branch of ['ab/cart/a', 'ab/cart/b', 'ab/menu/a', 'ab/menu/b']) assert.match(reasonOf(result, branch), /고르지 않은 비교/)
+  assert.deepEqual([result.removed.variant, result.keptUnlanded], [2, 4])
+})
+
+test('a removal run from a variant not chosen takes the other one and leaves that checkout', async (t) => {
+  const setup = await project(t)
+  const cart = await comparison(setup, 'cart', ['a', 'b', 'c'])
+  await choose(setup.root, 'cart', ['b'])
+  const result = await setup.prune({ targetRoot: cart.a.path })
+  assert.deepEqual(Object.values(cart).map((tree) => existsSync(tree.path)), [true, true, false], JSON.stringify(result))
+  assert.deepEqual(await setup.heads(), ['ab/cart/a', 'ab/cart/b'])
+  assert.equal(result.removed.variant, 1)
+})
+
+test('without a land branch the variants not chosen still go, and the other kinds stay', async (t) => {
+  const setup = await project(t)
+  await writeFile(path.join(setup.root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: current\n')
+  await git(setup.root, 'add', '-A'); await git(setup.root, 'commit', '-q', '-m', 'land current')
+  const session = await setup.add('start-done-1', 'gusta-session-start-done-1', { land: true })
+  const cart = await comparison(setup, 'cart', ['a', 'b'])
+  await choose(setup.root, 'cart', ['b'])
+  const result = await setup.prune()
+  assert.deepEqual([existsSync(session), ...Object.values(cart).map((tree) => existsSync(tree.path))], [true, false, true], JSON.stringify(result))
+  assert.deepEqual(result.removed, { session: 0, candidate: 0, yammy: 0, variant: 1 })
+})
+
+test('a closing that still prepares holds its candidate by token, until it expires or falls quiet', () => {
+  const now = Date.parse('2026-01-01T00:10:00Z'), tree = { branch: 'integration/tok1', path: '/w/integration-tok1' }
+  const gate = { token: 'tok1', phase: 'preparing', closing: { branch: 'main-next' }, at: '2026-01-01T00:09:00Z', signal: '2026-01-01T00:09:00Z' }
+  assert.equal(gateHolds(gate, tree, now), true)
+  assert.equal(gateHolds({ ...gate, token: 'tok2' }, tree, now), false)
+  assert.equal(gateHolds({ ...gate, token: 'tok2', path: tree.path }, tree, now), true)
+  assert.equal(gateHolds(null, tree, now), false)
+  assert.equal(gateHolds(gate, tree, now + 24 * 3600000), false)
 })
 
 test('kept in every kind: changed files, live work, an undecided choice, a branch GUSTA did not create and a remote branch that moved', async (t) => {

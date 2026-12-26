@@ -294,6 +294,11 @@ const folderBytes = async (folder) => Number((await promisify(execFile)('du', ['
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' } }
 const sized = (bytes) => bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
 
+// Whether the closing that holds the gate uses this candidate. While it prepares, the gate names no branch
+// or path yet: the token names the candidate it is making.
+export const gateHolds = (gate, tree, now = Date.now()) => Boolean(gate && !gateExpired(gate, now) && !gateQuiet(gate, now) &&
+  (gate.branch === tree.branch || gate.path === tree.path || tree.branch === `integration/${gate.token}`))
+
 // What one removal took and left, in one line: counts by kind, the space freed, and what stays for work not landed.
 export const pruneSummary = ({ removed, freedBytes, keptUnlanded }) =>
   `정리: ${KINDS.map(({ kind }) => `${LABELS[kind]} ${removed[kind] ?? 0}`).join(' · ')} · ${sized(freedBytes)} 확보 · 반영 전이라 보존 ${keptUnlanded}`
@@ -302,18 +307,18 @@ export const pruneSummary = ({ removed, freedBytes, keptUnlanded }) =>
 // GUSTA's when its branch carries a kind's prefix and it lives under the GUSTA worktree home (or carries the
 // session marker for that branch). Kept, with the reason: this checkout, one with a changed or untracked file,
 // work land lacks, a path held elsewhere (an active work group, a path this sweep kept), a live session, loop,
-// closing or run, and a Yammy candidate or a comparison variant the owner has not decided on. A comparison with
-// a recorded choice loses the variants not chosen (abClose), landed or not.
+// closing or run, and a Yammy candidate or a comparison variant the owner has not decided on. A comparison the
+// owner chose from or discarded loses the variants not chosen (abClose), landed or not and whatever land is.
+// The other kinds wait for a land branch to compare with.
 // Returns { pruned, kept, tags, removed: {kind: count}, freedBytes }. A kept entry with `unlanded` holds work not landed.
 async function pruneCreated(context, held, { activity, gate }, measure = folderBytes) {
   const { root, remote } = context
   const result = { pruned: [], kept: [], tags: [], removed: Object.fromEntries(KINDS.map(({ kind }) => [kind, 0])), freedBytes: 0 }
   const land = context.branches.land ?? context.branches.landTarget
-  if (!land) return result
-  const tracking = remote ? `refs/remotes/${remote}/${land}` : null
+  const tracking = remote && land ? `refs/remotes/${remote}/${land}` : null
   const fetched = tracking ? await fetchBranch(root, remote, `refs/heads/${land}`, tracking).catch(() => false) : false
-  const landRef = fetched ? tracking : `refs/heads/${land}`
-  if (!(await commitOf(root, landRef))) return result
+  const landRef = [fetched ? tracking : null, land ? `refs/heads/${land}` : null].find(Boolean)
+  const landKnown = Boolean(landRef && await commitOf(root, landRef))
   const home = worktreeHome(context.workspace, root)
   const run = (cwd, args) => git(cwd, args)
   const keep = (tree, reason, unlanded = false) => result.kept.push({ path: tree.path, branch: tree.branch, reason, ...(unlanded ? { unlanded } : {}) })
@@ -344,13 +349,15 @@ async function pruneCreated(context, held, { activity, gate }, measure = folderB
       if (!slug) continue
       if (!variants.has(slug)) variants.set(slug, { choice: await (await import('./choices.mjs')).recordedChoice(root, 'showcase', slug).catch(() => null), record: JSON.parse(await readFile(path.join(context.runtime, 'ab', `${slug}.json`), 'utf8').catch(() => 'null')), trees: [] })
       const entry = variants.get(slug)
-      if (!entry.choice) keep(tree, '소유자가 아직 고르지 않은 비교입니다.', true)
+      // A cleared selection and an archive without one decide nothing.
+      if (!entry.choice || !(entry.choice.discarded || entry.choice.selected.length)) keep(tree, '소유자가 아직 고르지 않은 비교입니다.', true)
       else if (!entry.choice.discarded && entry.choice.selected.includes(name)) keep(tree, '소유자가 고른 변형입니다.')
       else if (pidAlive(entry.record?.variants?.[name]?.active)) keep(tree, '이 변형의 실행이 진행 중입니다.')
       else if (held.has(path.resolve(tree.path))) keep(tree, held.get(path.resolve(tree.path)))
       else entry.trees.push({ tree, name })
       continue
     }
+    if (!landKnown) continue
     const state = await landedIn(tree.branch, type.kind === 'candidate' && context.branches.integration
       ? [landRef, ...(remote ? [`refs/remotes/${remote}/${context.branches.integration}`] : []), `refs/heads/${context.branches.integration}`] : [landRef])
     if (state.state !== 'landed') { keep(tree, type.kind === 'candidate' ? `${land}와 통합 브랜치에 없는 커밋이 있습니다.` : `${land}에 없는 커밋이 있습니다.`, true); continue }
@@ -360,7 +367,7 @@ async function pruneCreated(context, held, { activity, gate }, measure = folderB
       const yammy = JSON.parse(await readFile(path.join(context.runtime, 'yammy', `${yammyTag}.json`), 'utf8').catch(() => 'null'))
       if (yammy && !yammy.closed && String(yammy.item) === item) { keep(tree, '소유자가 아직 고르지 않은 Yammy 후보입니다.', true); continue }
     }
-    const current = type.kind === 'candidate' && gate && (gate.branch === tree.branch || gate.path === tree.path) && !gateExpired(gate) && !gateQuiet(gate, Date.now())
+    const current = type.kind === 'candidate' && gateHolds(gate, tree)
     const reason = current ? '진행 중인 마감이 쓰는 후보입니다.' : held.get(path.resolve(tree.path)) ?? await activity(tree.branch, tag)
     if (reason) { keep(tree, reason); continue }
     const bytes = present ? await measure(tree.path).catch(() => 0) : 0
@@ -379,13 +386,12 @@ async function pruneCreated(context, held, { activity, gate }, measure = folderB
       else if (tip && await git(root, ['push', '--quiet', `--force-with-lease=${ref}:${tip}`, remote, `:${ref}`], [1, 128]) !== null) result.pruned.push(`${remote}/${tree.branch}`)
     }
   }
-  for (const [slug, { choice, trees }] of variants) {
+  for (const [slug, { trees }] of variants) {
     if (!trees.length) continue
     const sizes = new Map()
     for (const { tree, name } of trees) sizes.set(name, await measure(tree.path).catch(() => 0))
-    // abClose removes every variant outside `chosen`: the ones this sweep keeps are named with the chosen ones.
-    const staying = result.kept.filter((entry) => entry.branch?.startsWith(`ab/${slug}/`)).map((entry) => entry.branch.split('/')[2])
-    const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, chosen: [...new Set([...(choice.discarded ? [] : choice.selected), ...staying])] })
+    // Only the variants this sweep found safe: this checkout and a path it did not examine stay.
+    const gone = await (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, only: trees.map(({ name }) => name) })
       .catch((error) => { for (const { tree } of trees) keep(tree, error.message); return [] })
     for (const { tree, name } of trees) {
       if (!gone.includes(name) || await exists(tree.path)) continue
