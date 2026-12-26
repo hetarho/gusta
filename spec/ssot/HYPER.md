@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r46 | One always-on server commands every project and administers itself from the owner's phone.
+> r47 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -526,11 +526,18 @@ gusta-first: [1, 2, 5]
   - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=HYPER-35.
   - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
   - A room that is not held still takes a message only when the folder of its conversation →=HYPER-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
-  - A workspace that lacks it first moves on to the latest commit of the land branch, when all its own work has landed and no run works in it. Otherwise it stays unchanged, and the message is refused with what to commit or merge. An external session reads only that the folder is not ready →=HYPER-32.
+  - A workspace that lacks it gets it from the land branch by itself, while no run works in it. ← the owner updates once, never once per conversation
+    - With all its own work landed it moves on to the latest commit of the land branch.
+    - With work that has not landed it takes GUSTA's own files as the land branch has them, in one commit of their own on its branch. No other file changes, and none of the other work that landed comes in. ← its own work stays apart from what landed since
+    - It takes nothing when one of those files was changed in the workspace, in a commit that has not landed or without a commit. Then it stays unchanged, and the message is refused with the file and what to commit or merge. With a run working there it stays unchanged too.
+    - An external session reads only that the folder is not ready →=HYPER-32.
   - Both checks, of the project and of the conversation's folder, are made anew each time a turn or an approved proposal is about to begin, also in a session that passed them before. A message into a turn that works is not held up by the folder. ← a turn can switch the branch or the files of its folder
   - A message that waited for the end of a turn is checked then, before the next turn begins with it. When refused it starts nothing and stays in the conversation with the reason.
   - The button runs the install or update in the project's folder as the second user →=ARCH-18, without a model call →=HYPER-17, and the card shows that it runs and then what changed. On success the input box returns.
-  - It changes only GUSTA's own files in the project, commits them alone on the branch the folder is on, and publishes them only as the project's push setting says. It deletes nothing the owner wrote.
+  - It changes only GUSTA's own files in the project and commits them alone on the branch the folder is on. It deletes nothing the owner wrote.
+  - When the folder is on another branch than the land branch, the land branch gets the same files in a commit of their own too. A project without a land branch keeps the commit on the folder's branch alone. ← every other conversation gets GUSTA from the land branch
+  - When the land branch cannot take them, the folder's commit stays, and the card says that the land branch was not reached and why.
+  - The commits are published only as the project's push setting says.
   - When one of those files has an uncommitted change, nothing is touched and the card says which file. A failure leaves the room held, shows the reason and keeps the button.
   - A project that never held a spec is only installed. Its first setup happens in the conversation.
   - Home shows a held room with a mark that names install or update →~HYPER-10. Its other state is kept.
@@ -641,7 +648,7 @@ gusta-first: [1, 2, 5]
 - room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
-- kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → success ⇒ input box | failure ⇒ reason, card stays
+- kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → success ⇒ commit on the folder's branch and the land branch, input box | failure ⇒ reason, card stays
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
 - yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
 
@@ -661,6 +668,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r47 261226 HYPER-46✎ The update committed on the folder's branch alone → on the land branch too. A workspace with work that has not landed refused the message → takes GUSTA's files from the land branch in a commit of their own.
 - r46 261226 HYPER-4✎ HYPER-29✎ A notice for every turn's end → only for what the owner has to know, and earlier ones of ordinary answers hidden. Read one at a time → also all at once with one button.
 - r45 261226 HYPER-23✎ HYPER-38✎ HYPER-39✎ HYPER-50✎ The model control in the header's title → in the input box, the title a name only. The header stepping away while the owner reads and with the keyboard open → always in sight.
 - r44 261226 HYPER-10✎ HYPER-32✎ Rooms of one group in no stated order and without a time → by their last chat, the latest first, with its time in every row, also in an external session.
