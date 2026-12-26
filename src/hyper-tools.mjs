@@ -10,7 +10,6 @@ import { hyperStateDir } from './hyper-contract.mjs'
 import { UPDATE } from './hyper-prepare.mjs'
 import { writeRecord } from './hyper-upgrade.mjs'
 import { run } from './hyper-users.mjs'
-import { clean } from './tui-view.mjs'
 
 // behindHours: how long a tool's own update gets before the server's. noticeDays: after how long a tool that is
 // still behind is told to the owner. checkMinutes: how often the server looks.
@@ -31,7 +30,10 @@ export function toolVersion(text) {
   return version && stable(version) ? version : null
 }
 const instant = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null
-const said = ({ stderr, code }) => String(stderr ?? '').split('\n').map(clean).join(' ').trim().slice(-300) || `exit code ${code}`
+// Why an update failed, as it is kept and told: what a command printed can name an account or carry a credential,
+// so only its exit code is said.
+const ended = ({ code }) => `the update command ended with exit code ${Number.isInteger(code) ? code : 1}`
+const NOT_RUN = 'the update command could not be run', NOT_CHECKED = 'the update could not be checked'
 
 // {present, version} of one user's copy. A copy that is there and does not answer has no version.
 async function readCopy(shell, tool) {
@@ -104,7 +106,7 @@ export async function readTools(deps) {
 export const due = (state, mode, now) => state.behind && (mode === 'hand' || now - Date.parse(state.behindSince) > TOOLS_UPDATE.behindHours * 3600000)
 
 // Updates the copies that are older than `state.newest`, reads the versions again and checks that the tool still
-// works. Resolves to {state, last, notWorking}; notWorking names an account, `last` does not.
+// works: every copy of a server's user answers, so a copy that user never had is not working and is not installed. Resolves to {state, last, notWorking}; notWorking names an account, `last` does not.
 async function updateTool(state, known, deps) {
   const { tool, newest } = state, at = new Date(deps.now()).toISOString()
   const versions = from => Object.fromEntries(COPIES.map(copy => [copy, from[copy]]))
@@ -112,14 +114,14 @@ async function updateTool(state, known, deps) {
   const before = await signedIn(), failures = []
   for (const copy of COPIES) {
     if (!newer(newest, state[copy])) continue
-    const result = await deps.shell[copy](UPDATE[tool].command(newest), { timeout: TIMEOUT.update }).catch(error => ({ code: 1, stderr: error.message }))
-    if (result.code !== 0) failures.push(`${copy}: ${said(result)}`)
+    const result = await deps.shell[copy](UPDATE[tool].command(newest), { timeout: TIMEOUT.update }).catch(() => null)
+    if (result?.code !== 0) failures.push(`${copy}: ${result ? ended(result) : NOT_RUN}`)
   }
   const copies = await readCopies(tool, deps)
   const after = judge(tool, copies, { newest, published: state.published }, known, deps.now())
   const still = await signedIn()
   const notWorking = [
-    ...COPIES.filter(copy => state.present[copy] && !after[copy]).map(copy => ({ copy })),
+    ...COPIES.filter(copy => deps.shell[copy] && !after[copy]).map(copy => ({ copy })),
     ...before.filter(was => !still.some(is => is.copy === was.copy && is.account === was.account)).map(({ copy, account }) => ({ copy, account })),
   ]
   const earlier = COPIES.filter(copy => newer(state[copy], after[copy])).map(copy => `${copy}: an earlier version was installed`)
@@ -138,7 +140,7 @@ export async function updateTools({ mode = 'scheduled' } = {}, deps) {
   for (const tool of TOOLS) {
     let state = await readTool(tool, record[tool], deps), answer = { result: state.installed && !state.behind ? 'current' : null }
     if (due(state, mode, deps.now())) {
-      const failed = error => ({ state, notWorking: [], last: { at: new Date(deps.now()).toISOString(), result: 'failed', newest: state.newest, reason: said({ stderr: error.message, code: 1 }) } })
+      const failed = () => ({ state, notWorking: [], last: { at: new Date(deps.now()).toISOString(), result: 'failed', newest: state.newest, reason: NOT_CHECKED } })
       const { state: after, last, notWorking } = await updateTool(state, record[tool], deps).catch(failed)
       state = after
       lasts[tool] = last
@@ -167,6 +169,10 @@ export function fileRecord(env = process.env, files = fs) {
   }
 }
 
+// Whether an account of the tool is signed in, asked in a process of the project user. `programs` is that user's
+// PATH: sudo hands on its own, which lacks the folder a tool is installed in.
+export const projectSignIn = (tool, account, programs, options = {}) => accountSignIn(tool, account, { ...options, env: { ...options.env ?? process.env, PATH: programs } })
+
 // The platform name of agy's manifest.
 const PLATFORM = `${process.platform === 'darwin' ? 'darwin' : 'linux'}_${process.arch === 'arm64' ? 'arm64' : 'amd64'}`
 
@@ -185,7 +191,7 @@ export function serverDeps({ users, launcher, env = process.env, call = run, req
         service: account => accountSignIn(tool, account, { env, cwd: outside }),
         // A tool with a sign-in of the project user's own is asked by the launcher (ARCH-16), another one in a
         // process of the project user, which reads the shared sign-in.
-        project: users && (account => ownSignIn(tool) ? launcher.signedIn(tool, account) : users.invoke('./agent-catalog.mjs', 'accountSignIn', tool, account)),
+        project: users && (account => ownSignIn(tool) ? launcher.signedIn(tool, account) : users.path().then(programs => users.invoke('./hyper-tools.mjs', 'projectSignIn', tool, account, programs))),
       }
       return Promise.all(COPIES.filter(copy => ask[copy]).flatMap(copy => labels.map(async account => ({ copy, account, signedIn: await asked(Promise.resolve().then(() => ask[copy](account))) }))))
     },

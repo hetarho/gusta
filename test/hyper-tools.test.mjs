@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { INSTALL, UPDATE } from '../src/hyper-prepare.mjs'
-import { fileRecord, readTools, serverDeps, TOOLS_UPDATE, toolsRecordFile, toolVersion, updateTools } from '../src/hyper-tools.mjs'
+import { fileRecord, projectSignIn, readTools, serverDeps, TOOLS_UPDATE, toolsRecordFile, toolVersion, updateTools } from '../src/hyper-tools.mjs'
 
 const HOUR = 3600000, NOW = Date.parse('2026-01-10T00:00:00.000Z')
 const ago = hours => new Date(NOW - hours * HOUR).toISOString()
@@ -125,18 +125,63 @@ test('first install and update use the same command, and an update names the ver
   assert.equal(UPDATE.agy.command('1.2.3'), 'agy update')
 })
 
-test('a failing tool does not stop the next, and its reason is kept', async () => {
+test('a failing tool does not stop the next, and its reason is kept without what the command printed', async () => {
   const w = world({
     installed: both({ claude: '2.0.0', codex: '0.180.0' }),
     published: { claude: { version: '2.1.0', time: ago(40) }, codex: { version: '0.181.0', time: ago(40) } },
-    update: (copy, tool) => tool === 'claude' ? { code: 1, stdout: '', stderr: 'npm error \x1b[31mEACCES\x1b[0m\n' } : null,
+    update: (copy, tool) => tool === 'claude' ? { code: 1, stdout: '', stderr: 'npm error 401 owner@example.test token=sk-secret-1\n' } : null,
   })
   const results = await updateTools({}, w.deps)
   assert.equal(of(results, 'claude').result, 'failed')
-  assert.equal(of(results, 'claude').reason, 'service: npm error EACCES; project: npm error EACCES')
+  assert.equal(of(results, 'claude').reason, 'service: the update command ended with exit code 1; project: the update command ended with exit code 1')
   assert.equal(of(results, 'claude').behind, true)
   assert.equal(of(results, 'codex').result, 'updated')
   assert.equal(w.record().claude.last.reason, of(results, 'claude').reason)
+  assert.doesNotMatch(JSON.stringify([results, w.record()]), /example\.test|sk-secret|401/)
+
+  // The same for a command that could not be run and for a check that threw.
+  const thrown = world({ installed: both({ claude: '2.0.0' }), published: { claude: { version: '2.1.0', time: ago(40) } },
+    update: () => { throw new Error('spawn failed for owner@example.test') } })
+  assert.equal(of(await updateTools({}, thrown.deps), 'claude').reason, 'service: the update command could not be run; project: the update command could not be run')
+  const unchecked = world({ installed: both({ claude: '2.0.0' }), published: { claude: { version: '2.1.0', time: ago(40) } },
+    signIns: () => { throw new Error('no sign-in of owner@example.test') } })
+  assert.deepEqual((({ result, reason }) => [result, reason])(of(await updateTools({}, unchecked.deps), 'claude')), ['failed', 'the update could not be checked'])
+  assert.doesNotMatch(JSON.stringify([thrown.record(), unchecked.record()]), /example\.test/)
+})
+
+test('a server with two users reports a copy its project user lacks as not-working and does not install it', async () => {
+  const published = { claude: { version: '2.1.0', time: ago(40) } }
+  const two = world({ installed: { service: { claude: '2.0.0' }, project: {} }, published })
+  const claude = of(await updateTools({}, two.deps), 'claude')
+  assert.deepEqual([claude.result, claude.notWorking, claude.service, claude.project], ['not-working', [{ copy: 'project' }], '2.1.0', null])
+  assert.deepEqual(two.updates(), [`service: ${UPDATE.claude.command('2.1.0')}`])
+  // One user: there is no second copy to answer.
+  const one = world({ installed: { service: { claude: '2.0.0' }, project: {} }, published })
+  one.deps.shell.project = null
+  assert.equal(of(await updateTools({}, one.deps), 'claude').result, 'updated')
+})
+
+test('the project user\'s sign-in is asked with that user\'s PATH, and a sign-in lost there is not-working', async () => {
+  // The tool is only in the project user's own folder: without that PATH it is not found.
+  let signedIn = true
+  const call = async (command, args, { env }) => env.PATH === '/project/bin'
+    ? { code: 0, stdout: JSON.stringify({ loggedIn: signedIn }), stderr: '' }
+    : { code: 1, missing: true, stdout: '', stderr: '' }
+  const invoked = []
+  const users = {
+    path: async () => '/project/bin', as: async () => ({ code: 0, stdout: '', stderr: '' }),
+    invoke: async (module, name, ...args) => { invoked.push([module, name, ...args]); return { projectSignIn }[name](...args, { env: { PATH: '/usr/bin', HOME: '/home/project' }, call, entries: [] }) },
+  }
+  const server = serverDeps({ users, launcher: {}, env: { XDG_STATE_HOME: '/state', PATH: '/bin', HOME: '/home/service' }, call: async () => ({ code: 0, stdout: JSON.stringify({ loggedIn: true }), stderr: '' }) })
+  // The accounts the machine itself holds are not this test's.
+  const project = async () => (await server.signIns('claude')).filter(entry => entry.copy === 'project' && entry.account === 'default')
+  assert.deepEqual(await project(), [{ copy: 'project', account: 'default', signedIn: true }])
+  assert.deepEqual(invoked[0], ['./hyper-tools.mjs', 'projectSignIn', 'claude', 'default', '/project/bin'])
+
+  const w = world({ installed: both({ claude: '2.0.0' }), published: { claude: { version: '2.1.0', time: ago(40) } }, update: () => { signedIn = false } })
+  w.deps.signIns = server.signIns
+  const claude = of(await updateTools({}, w.deps), 'claude')
+  assert.deepEqual([claude.result, claude.notWorking], ['not-working', [{ copy: 'project', account: 'default' }]])
 })
 
 test('an update that leaves the tool behind or brings an earlier version is failed', async () => {
