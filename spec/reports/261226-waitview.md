@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - task T478: completed · claude/sonnet@high → claude[default] (3b7d38f5e4e0)
+- task T485: completed · claude[default] (8d80a66fca58)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -376,6 +377,7 @@ gusta-kind: report
 - 261226 decided T473: 방에서 계정을 고르는 코드(src/embedded-chat.mjs)가 T473 touches 밖인데 고칠까? → touches에 넣고 고쳤다 (alt: limits에만 남기기). 이유: 그대로 두면 방이 로비의 로그인으로 계정을 골라 목표가 깨진다. 자동 선택은 정책 순서에서 방에 로그인된 첫 도구다
 - 261226 decided T474: T474 방용 로그인 구현 판단: (1) 프로젝트 사용자 폴더 삭제가 실패하면 계정은 이미 등록에서 빠진 채 500과 안내문으로 답한다 (alt: 폴더를 먼저 지우고 실패하면 계정을 남긴다 - 기본 계정·미등록 검증 전에 지우게 됨). (2) 방 쪽 식별자는 launcher.status의 출력을 accountIdentity의 기존 판독기에 넘겨 읽는다 (alt: 판독 정규식을 뷰에 복제). (3) 알림(hyper-notices)은 touches 밖이라 side별로 나누지 않았다: 한쪽 로그인이 다른 쪽 알림도 지운다 - 후속 태스크 후보
 - 261226 decided T478: T478: 마감 단계(integration·verification)에는 실행 중 태스크가 없어 마지막으로 끝난 태스크 이름으로 쓴다(대안: 태스크 없는 항목 허용 — 완료기준이 태스크 ID를 요구해 택하지 않음). 스냅샷은 항상 delegated 배열을 싣고, 세션의 태스크는 GUSTA_CHAT_TASK 환경변수로 넘긴다.
+- 261226 decided T475: T475 touches에 없는 파일을 고칠까? 고침: 계정 카드는 hyper/src/screens/Accounts.tsx에 있고 sides 읽기·side 전송·문구는 api/accounts.ts, app/store.ts, i18n/strings.ts에 있어 이 넷 없이는 완료기준을 채울 수 없음. 알림 문구는 서버(src/hyper-notices.mjs)가 T484부터 side를 이미 말하므로 바꾸지 않음. 대안: 태스크를 다시 쪼개기
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -420,9 +422,11 @@ gusta-kind: report
 - 261225 parked HYPER-15: T446 반영 뒤 소유자 확인: 휴대폰에서 (1) 대화 탭 줄이 옆으로 잘 밀리는지, (2) iOS와 Android에서 키보드가 열렸을 때 입력 상자와 대화가 가려지지 않는지, (3) 네 테마 모두 글이 잘 읽히는지, (4) 작업 중 표시가 끊김 없이 도는지, (5) 뷰가 네 개일 때(Live가 들어온 뒤) 머리줄에서 방 이름의 첫 글자들과 고른 뷰가 보이고 뷰 전환이 옆으로 밀리는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261226 parked T474: T474: review findings remain after 2 fix rounds (P1 T486 · src/account-sign-in.mjs:147–156); decide how to proceed
 
 ## checks
 - review T478 (unit 1): changes_requested by codex, 2 findings → T485
+- review T485 (unit 2): approved by codex, 1 findings
 
 ## next
 - continue remaining work
