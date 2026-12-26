@@ -447,9 +447,9 @@ gusta-kind: report
 - review T483 (unit 7): changes_requested by codex, 3 findings → T488
 - review T488 (unit 8): approved by codex
 - shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-774f1436-9d89-481c-8de1-6a2905c20c15.log)
-- shared integration: integration-failed (3e180d0eb7f1aa66954cb42471e4600c8a8763f6); full verification is not repeated automatically.
 - review T490 (unit 1): approved by codex
-- time: 3m — implementation 2m/1 (model 1m, task checks 1m), gate 0m, CI 0m, host 1m; slowest T490 2m; input 0.7M tokens, cache read 94%
+- shared integration: landed (48eab1a04b8c350beb311746c66d8c54162f9a69); full verification is not repeated automatically.
+- time: 9m — implementation 2m/1 (model 1m, task checks 1m), gate 0m, CI 0m, host 7m; slowest T490 2m; input 0.7M tokens, cache read 94%
 - task checks: 4 runs, 1m
 
 ## next
