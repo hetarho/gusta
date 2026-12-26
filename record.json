@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "tag": "waitview",
+  "branch": "gusta-session-start-waitview-e9798664",
+  "host": "srv2304254",
+  "report": "spec/reports/261226-waitview.md",
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T490"
+  ],
+  "requiredVerificationTiers": true
+}
