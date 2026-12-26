@@ -319,6 +319,54 @@ test('a session that answered and waits for background work takes a message and 
   assert.equal(reads, 2)
 })
 
+test('a session that answered and waits for background work is waiting until it writes or reads again (ARCH-13)', async t => {
+  const seen = []
+  const { chat, start } = await played(t, { progress: (text, activity) => seen.push(activity) })
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  await turn.send(running('a', 'b'))
+  await turn.send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'started' } } })
+  assert.equal(seen.at(-1), 'answering')
+  await turn.result('started')
+  assert.equal(seen.at(-1), 'waiting')
+  // One task ends and the other still runs.
+  await turn.send(running('b'))
+  assert.equal(seen.at(-1), 'waiting')
+  await turn.send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'a is done' } } })
+  assert.equal(seen.at(-1), 'answering')
+  await turn.result('a is done')
+  assert.equal(seen.at(-1), 'waiting')
+  await turn.send({ type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'tool_use', name: 'Read' } } })
+  assert.equal(seen.at(-1), 'reading')
+  await turn.result('looked')
+  assert.equal(seen.at(-1), 'waiting')
+  // A message the session has not read is not background work.
+  assert.equal(await chat.pass('meanwhile'), true)
+  await turn.send(begins)
+  await turn.read('User: meanwhile')
+  assert.equal(seen.at(-1), 'thinking')
+  await turn.send(running())
+  await turn.result('b is done')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  await answer
+  assert.notEqual(seen.at(-1), 'waiting', 'the result that ends the turn')
+  assert.equal(seen.filter(activity => activity === 'waiting').length, 3)
+})
+
+test('a result that ends the turn sends no waiting frame', async t => {
+  const seen = []
+  const { start } = await played(t, { progress: (text, activity) => seen.push(activity) })
+  const { turn, answer } = await start('one')
+  await turn.read(turn.written[0])
+  await turn.send({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'done' } } })
+  await turn.result('done')
+  assert.equal(turn.closed(), true)
+  turn.end(0)
+  assert.equal(await answer, 'done')
+  assert.ok(seen.includes('answering') && !seen.includes('waiting'))
+})
+
 test('a turn ends at its result when its background work ended before, and without a word about that work', async t => {
   const { start } = await played(t)
   const { turn, answer } = await start('one')

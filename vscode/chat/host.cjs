@@ -10,7 +10,7 @@ const IMAGE_LABELS = 100
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const tools = ['claude', 'codex', 'agy']
 // What the coordinator is doing, as src/chat-activity.mjs names it. Anything else shows as waiting.
-const activities = ['thinking', 'answering', 'reading', 'searching', 'editing', 'running', 'web', 'agent', 'tool']
+const activities = ['thinking', 'answering', 'reading', 'searching', 'editing', 'running', 'web', 'agent', 'tool', 'waiting']
 const policySources = ['default', 'list', 'route', 'stale']
 const modelName = value => typeof value === 'string' && value.length > 0 && value.length <= 200
 // The owner's changes in the sheet: { tool: model | 'difficulty' | null = the tool's own setting }.

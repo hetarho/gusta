@@ -136,6 +136,10 @@ function claudeTurn(signal) {
       if (!unread.length && !background) this.end()
       return ended
     },
+    // The session has answered all it read and its background work still runs.
+    waiting() {
+      return idle && background && !ended && !unread.length
+    },
     // The session began to answer a message or the end of a background task.
     working() {
       idle = false
@@ -446,6 +450,8 @@ export function cliCoordinator({ root, project = root, provider, model, account,
           if (input === passing && event.type === 'system') {
             if (event.subtype === 'init') input.working()
             else if (event.subtype === 'background_tasks_changed' && Array.isArray(event.tasks)) input.tasks(event.tasks)
+            // A task that ends while others run leaves the session waiting.
+            if (was === 'waiting' && input.waiting()) activity = was
           }
           if (event.type === 'stream_event' && event.event?.type === 'content_block_start') written.block()
           if (event.type === 'stream_event' && event.event?.delta?.type === 'text_delta') {
@@ -459,7 +465,11 @@ export function cliCoordinator({ root, project = root, provider, model, account,
             written.finish(succeeded(event) ? event.result : undefined)
             denied ||= Boolean(event.permission_denials?.length)
             answer = results.map(({ result }) => typeof result === 'string' ? framed(result) : '').filter(Boolean).join('\n\n')
-            if (!input.answered() && partial) partial += '\n\n'
+            if (!input.answered()) {
+              if (partial) partial += '\n\n'
+              // The turn stays open for background work only: the session writes nothing until that ends (ARCH-13).
+              if (input.waiting()) activity = 'waiting'
+            }
           } else if (event.type === 'user' && event.isReplay) {
             if (input.read(event)) from = partial.length
           }

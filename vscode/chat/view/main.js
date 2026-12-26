@@ -180,6 +180,7 @@ const ACTIVITY = {
   reading: ['Reading files', '파일을 읽는 중'], searching: ['Searching', '찾는 중'], editing: ['Editing files', '파일을 고치는 중'],
   running: ['Running a command', '명령을 실행하는 중'], web: ['Checking the web', '웹을 확인하는 중'],
   agent: ['Working with an agent', '에이전트와 작업하는 중'], tool: ['Using a tool', '도구를 쓰는 중'],
+  waiting: ['Waiting for background work', '맡긴 작업을 기다리는 중'],
 }
 let since = 0, updated = 0, ticker = null
 function duration(ms) {
