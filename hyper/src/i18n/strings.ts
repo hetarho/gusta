@@ -1,4 +1,4 @@
-import type { UsageReason } from '../api/accounts';
+import type { SignInSide, UsageReason } from '../api/accounts';
 import type { Room } from '../api/transport';
 
 const en = {
@@ -225,6 +225,9 @@ const en = {
   signedIn: 'Signed in',
   signedOut: 'Signed out',
   signInUnknown: 'Sign-in unknown',
+  sideRooms: 'Rooms',
+  signedOutForRooms: 'Not signed in for rooms: rooms cannot use this account.',
+  signedOutForLobby: 'Not signed in for the lobby: the lobby cannot use this account.',
   checkSignIn: 'Check sign-in or installation',
   usage: 'Usage',
   usageNoReport: 'No session has reported usage since sign-in.',
@@ -431,6 +434,7 @@ const en = {
   toolSignedOut: 'Not signed in.',
   toolNotAllowed: 'The agents policy does not allow it.',
   toolNotInRooms: 'Cannot be used in a room.',
+  toolSignedOutInRooms: 'Not signed in for rooms. Sign in from the accounts view.',
   toolCannotRun: 'Cannot run here now.',
   upgradeAvailable: 'GUSTA {version} is available.',
   upgradeNow: 'Update',
@@ -834,6 +838,9 @@ const ko: Record<Key, string> = {
   signedIn: '로그인됨',
   signedOut: '로그인 안 됨',
   signInUnknown: '로그인 확인 불가',
+  sideRooms: '작업방',
+  signedOutForRooms: '작업방용으로 로그인되어 있지 않습니다. 작업방에서 이 계정을 쓸 수 없습니다.',
+  signedOutForLobby: '로비용으로 로그인되어 있지 않습니다. 로비에서 이 계정을 쓸 수 없습니다.',
   checkSignIn: '로그인·설치 확인 필요',
   usage: '사용량',
   usageNoReport: '로그인한 뒤 사용량을 알려 준 세션이 아직 없습니다.',
@@ -1040,6 +1047,7 @@ const ko: Record<Key, string> = {
   toolSignedOut: '로그인되어 있지 않습니다.',
   toolNotAllowed: 'agents 정책이 허용하지 않습니다.',
   toolNotInRooms: '작업방에서 쓸 수 없습니다.',
+  toolSignedOutInRooms: '작업방용으로 로그인되어 있지 않습니다. 계정 화면에서 로그인하세요.',
   toolCannotRun: '지금 여기에서 쓸 수 없습니다.',
   upgradeAvailable: '새 버전 GUSTA {version}이 있습니다.',
   upgradeNow: '업데이트',
@@ -1338,6 +1346,9 @@ export function ageLabel(lang: Language, at: string | undefined, now: number) {
 }
 
 // The figure with when it was reported, or why there is none; '' when the server says neither.
+/** The name of one of an account's two sign-ins. */
+export const sideLabel = (lang: Language, side: SignInSide) => t(lang, side === 'rooms' ? 'sideRooms' : 'lobby');
+
 export function usageLabel(lang: Language, { percent, at, reason }: {
   percent: number | null; at?: string; reason?: UsageReason;
 }, now = Date.now()) {

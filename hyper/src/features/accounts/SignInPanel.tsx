@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { toolName, type AccountActions, type AccountRef } from '../../api/accounts';
-import { t, type Language } from '../../i18n/strings';
+import { toolName, type AccountActions, type AccountRef, type SignInSide } from '../../api/accounts';
+import { sideLabel, t, type Language } from '../../i18n/strings';
 import { useSignInLines, type SignInEnd } from './relay';
 import { Sheet } from './Sheet';
 
@@ -16,8 +16,8 @@ function Line({ text }: { text: string }) {
   );
 }
 
-export function SignInPanel({ lang, account, id, online, actions, end, close }: {
-  lang: Language; account: AccountRef; id: string; online: boolean; actions: AccountActions;
+export function SignInPanel({ lang, account, side, id, online, actions, end, close }: {
+  lang: Language; account: AccountRef; side?: SignInSide; id: string; online: boolean; actions: AccountActions;
   /** Must be stable: a new function restarts the polling. */
   end: (result: SignInEnd) => void;
   /** The owner closed the panel: the relay is to be cancelled. */
@@ -39,7 +39,7 @@ export function SignInPanel({ lang, account, id, online, actions, end, close }: 
   }
 
   return (
-    <Sheet title={`${t(lang, 'signInStart')} · ${toolName(account.tool)} ${account.label}`} close={close}>
+    <Sheet title={`${t(lang, 'signInStart')} · ${toolName(account.tool)} ${account.label}${side ? ` · ${sideLabel(lang, side)}` : ''}`} close={close}>
       <div ref={output} className="message max-h-[40dvh] overflow-y-auto" role="log" aria-label={t(lang, 'signInLines')}>
         {lines.length ? lines.map((line, at) => <Line key={at} text={line} />) : <p>{t(lang, 'signInWaiting')}</p>}
       </div>

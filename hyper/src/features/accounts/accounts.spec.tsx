@@ -17,7 +17,11 @@ beforeEach(async () => {
   visibility = 'visible';
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
   relay = { lines: [], state: 'running' };
-  app = await mountAccounts({ accounts: [account] });
+  await mount([account]);
+});
+
+async function mount(accounts: unknown[]) {
+  app = await mountAccounts({ accounts });
   const list = app.get.getMockImplementation()!;
   app.get.mockImplementation(async (path: string) => {
     if (!path.startsWith(`${state}?after=`)) return list(path);
@@ -25,7 +29,7 @@ beforeEach(async () => {
     return { lines: relay.lines.slice(after), next: relay.lines.length, state: relay.state };
   });
   app.post.mockImplementation(async (path: string) => path.endsWith('/sign-in') ? { id: 'relay-1' } : {});
-});
+}
 afterEach(async () => {
   await app.unmount();
   delete (document as { visibilityState?: unknown }).visibilityState;
@@ -193,4 +197,69 @@ it('keeps an added account label while the request is pending and after refusal'
   await act(async () => reject(new HttpError(409, { error: 'Label unavailable.' })));
   expect(app.host.querySelector<HTMLInputElement>('form input')!.value).toBe('second');
   expect(app.host.querySelector('form [role="alert"]')!.textContent).toBe('Label unavailable.');
+});
+
+// An account with two sign-ins (ARCH-16): the lobby's is signed in, the rooms' is not.
+const twoSides = (rooms: object = {}, lobby: object = {}) => ({
+  tool: 'agy', label: 'work', identifier: 'owner@lobby.example', loggedIn: true, usage: null,
+  sides: {
+    lobby: { signedIn: true, identifier: 'owner@lobby.example', ...lobby },
+    rooms: { signedIn: false, identifier: null, ...rooms },
+  },
+});
+const mountTwoSides = async (...sides: object[]) => {
+  await app.unmount();
+  await mount([twoSides(...sides)]);
+};
+const line = (side: string) => app.host.querySelector<HTMLElement>(`[role="group"][aria-label="Antigravity work ${side}"]`)!;
+
+it('draws an account with two sign-ins as one card with a line for the lobby and one for rooms', async () => {
+  await mountTwoSides();
+  expect(app.host.querySelectorAll('li.chat-card')).toHaveLength(1);
+  expect(line('Lobby').textContent).toContain('Lobby Signed in');
+  expect(line('Rooms').textContent).toContain('Rooms Signed out');
+  expect(line('Lobby').querySelector('.sign-in-state')!.getAttribute('data-state')).toBe('in');
+  expect(line('Rooms').querySelector('.sign-in-state')!.getAttribute('data-state')).toBe('out');
+  // The lines report different identifiers, so each has its own.
+  expect(line('Lobby').textContent).toContain('owner@lobby.example');
+  expect(line('Rooms').textContent).not.toContain('owner@lobby.example');
+  // One Remove for the account, and a sign-in button on each line.
+  const names = [...app.host.querySelectorAll('li.chat-card button')].map((button) => button.getAttribute('aria-label'));
+  expect(names).toEqual(['Sign in Antigravity work Lobby', 'Sign in Antigravity work Rooms', 'Remove Antigravity work']);
+});
+
+it('starts the sign-in of the line that was pressed', async () => {
+  await mountTwoSides();
+  await app.click('Sign in Antigravity work Rooms');
+  expect(app.post).toHaveBeenCalledExactlyOnceWith('/api/accounts/agy/work/sign-in', { side: 'rooms' });
+  expect(app.dialog()!.getAttribute('aria-label')).toBe('Sign in · Antigravity work · Rooms');
+  // What it came to stands on that line alone.
+  relay.state = 'failed';
+  await tick();
+  expect(line('Rooms').querySelector('[role="alert"]')!.textContent).toBe('Sign-in failed. Start it again.');
+  expect(line('Lobby').querySelector('[role="alert"]')).toBeNull();
+  await app.click('Sign in Antigravity work Lobby');
+  expect(app.post).toHaveBeenLastCalledWith('/api/accounts/agy/work/sign-in', { side: 'lobby' });
+});
+
+it('says on a signed-out line where the account cannot be used', async () => {
+  await mountTwoSides();
+  expect(line('Rooms').textContent).toContain('Not signed in for rooms: rooms cannot use this account.');
+  expect(line('Lobby').textContent).not.toContain('cannot use this account');
+  await mountTwoSides({ signedIn: true }, { signedIn: false });
+  expect(line('Lobby').textContent).toContain('Not signed in for the lobby: the lobby cannot use this account.');
+  expect(line('Rooms').textContent).not.toContain('cannot use this account');
+});
+
+it('shows the identifier once when both sign-ins report the same one', async () => {
+  await mountTwoSides({ signedIn: true, identifier: 'owner@lobby.example' });
+  expect(app.host.querySelector('li.chat-card')!.textContent!.split('owner@lobby.example')).toHaveLength(2);
+  expect(line('Lobby').textContent).toBe('Lobby Signed inSign in');
+});
+
+it('draws an account without two sign-ins as before', async () => {
+  await app.unmount();
+  await mount([{ ...account, identifier: 'owner@one.example', sides: null }]);
+  expect(app.host.querySelector('li.chat-card [role="group"]')).toBeNull();
+  expect(app.host.querySelector('li.chat-card')!.textContent).toBe('Claude workowner@one.exampleSigned outSign inRemove');
 });

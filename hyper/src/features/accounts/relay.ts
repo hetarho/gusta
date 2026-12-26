@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { AccountActions, SignInState } from '../../api/accounts';
+import type { AccountActions, AccountRef, SignInSide, SignInState } from '../../api/accounts';
 
 export const SIGN_IN_POLL_MS = 1500;
+
+/** A sign-in the owner started: `side` for an account with two sign-ins. */
+export type SignInTarget = { account: AccountRef; side?: SignInSide };
+/** One relay runs per account and side, so its start and its result belong to that line alone. */
+export const signInKey = ({ account: { tool, label }, side }: SignInTarget) => `${tool}/${label}/${side ?? ''}`;
 
 export type SignInEnd = { state: Exclude<SignInState, 'running'> } | { state: 'gone'; refusal: string };
 

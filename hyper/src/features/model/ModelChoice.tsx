@@ -12,6 +12,8 @@ const TOOL_REASONS = {
   'not-installed': 'toolNotInstalled',
   'signed-out': 'toolSignedOut',
   'not-allowed': 'toolNotAllowed',
+  'signed-out-in-rooms': 'toolSignedOutInRooms',
+  // What an earlier server sends.
   'not-in-rooms': 'toolNotInRooms',
 } as const;
 

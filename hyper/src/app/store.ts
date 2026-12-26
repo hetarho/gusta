@@ -4,7 +4,7 @@ import {
 } from '../api/transport';
 import {
   accountPath, readAccounts, readSignInChunk, signInPath,
-  type Account, type AccountActions, type AccountRef, type Answer,
+  type Account, type AccountActions, type Answer,
 } from '../api/accounts';
 import {
   applyDomainEvent, readDomain, readDomainProgress, type Domain, type DomainActions, type DomainProgress,
@@ -3138,7 +3138,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const accountActions: AccountActions = {
     add: ({ tool, label }) => changeAccounts(() => transport.post(routes.addAccount.path, { tool, label })),
     remove: (account) => changeAccounts(() => transport.del(accountPath(routes.removeAccount.path, account))),
-    startSignIn: (account: AccountRef) => ask(() => transport.post(accountPath(routes.signIn.path, account), {}), (data) => {
+    startSignIn: (account, side) => ask(() => transport.post(accountPath(routes.signIn.path, account), side ? { side } : {}), (data) => {
       const id = (data as { id?: unknown } | null)?.id;
       return typeof id === 'string' && id ? id : undefined;
     }),

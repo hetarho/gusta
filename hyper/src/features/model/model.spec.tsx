@@ -335,10 +335,13 @@ it('lists the tools above the models, marks the conversation’s and says what a
 });
 
 it.each([
-  ['en', ['Not installed on the server.', 'Not signed in.', 'The agents policy does not allow it.', 'Cannot be used in a room.']],
-  ['ko', ['서버에 설치되어 있지 않습니다.', '로그인되어 있지 않습니다.', 'agents 정책이 허용하지 않습니다.', '작업방에서 쓸 수 없습니다.']],
+  ['en', ['Not installed on the server.', 'Not signed in.', 'The agents policy does not allow it.', 'Cannot be used in a room.',
+    'Not signed in for rooms. Sign in from the accounts view.']],
+  ['ko', ['서버에 설치되어 있지 않습니다.', '로그인되어 있지 않습니다.', 'agents 정책이 허용하지 않습니다.', '작업방에서 쓸 수 없습니다.',
+    '작업방용으로 로그인되어 있지 않습니다. 계정 화면에서 로그인하세요.']],
 ])('lists a tool that cannot run with its reason in words (%s)', async (language, reasons) => {
-  const codes = ['not-installed', 'signed-out', 'not-allowed', 'not-in-rooms'];
+  // `not-in-rooms` is what an earlier server sends for `signed-out-in-rooms`.
+  const codes = ['not-installed', 'signed-out', 'not-allowed', 'not-in-rooms', 'signed-out-in-rooms'];
   const { app } = await open({ language, room: { ...offered(), tools: codes.map((reason) => (
     { tool: reason, available: false, reason })) } });
   await app.open(roomView);
