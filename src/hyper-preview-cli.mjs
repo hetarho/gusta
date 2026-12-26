@@ -43,6 +43,8 @@ async function checkOut(root, tree, tip) {
   await git(root, ['worktree', 'prune'])
   await mkdir(path.dirname(tree), { recursive: true })
   await git(root, ['worktree', 'add', '--quiet', '--detach', tree, tip])
+  // Without its record, only a marked worktree is removed as a preview's.
+  await (await import('./hyper-previews.mjs')).markTree(tree)
 }
 
 export async function freePort(env) {
@@ -127,6 +129,7 @@ async function start({ values, root, workspace, env, t, removeTree }) {
       if (replaced) {
         // Nothing is left to look at: the worktree goes with its record and log. This start holds their lock.
         await (removeTree ?? (await import('./hyper-previews.mjs')).dropTree)(root, { file: record, tree })
+          .then(left => { if (left?.kept) tail.push(t(`The worktree stays at ${tree}: ${left.kept}.`, `worktree를 ${tree}에 남겼습니다: ${left.kept}.`)) })
           .catch(failure => tail.push(t(`The worktree was not removed (${failure.code ?? failure.message}).`, `worktree를 지우지 못했습니다(${failure.code ?? failure.message}).`)))
         await withdraw({ root, kind: 'branch', name: branch }, { env })
       }
