@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.26.1
+
+Released: 2026-12-26.
+
+- The Hyper lobby gets a notice only for what the owner has to know: a question, a rights or publish request, the end of a run, a failed turn, an account switch, an expired sign-in, and a preview or a published version that failed. An ordinary answer and a turn the owner stopped post none, and earlier notices of ordinary answers are no longer shown. Nothing is deleted.
+- A room is marked unread from its results, without a notice. The room list carries the newest ended turn or run of each room.
+- The notice panel has a button that marks all notices read at once. It is shown while a notice is unread.
+- Home lists the rooms of each group by their last chat, the latest first, and every room row shows its day and time.
+- The model control stands in the input box, in the lobby and in a room's Chat view, and the header's title is a name only. The header and the tab line stay in place while the owner reads and types.
+- Delegated sessions run at the tool's own setting by default. `<tool>:difficulty` in `agents-models` keeps the routing by difficulty, and `<tool>:<model>` is unchanged. The `agents` sheets of the web client and of the editor's Chat show three choices: the tool's setting, by difficulty and one model. Model names carry the version the tool reports.
+- A saved model that the tool no longer lists is shown as no longer listed and can be cleared.
+- `gusta work scout --effort` runs each scout at exactly that effort, or refuses the whole command before a session starts and names the efforts the model takes.
+- A project's GUSTA update in a Hyper room reaches the land branch in a commit of its own, and the card says whether it did. A workspace that holds work of its own takes GUSTA's files from the land branch in one commit on its branch. A workspace's own change to one of those files refuses the step, and the message names the file.
+- A line told between two turns stands between them when the clock shows one time for both.
+- Known limits: a room's unread mark for an ordinary answer is lost when more than 20,000 later events were recorded before the server restarts. The land branch steps of a GUSTA update were not run on a server with two users. A time on home is worded when it is drawn, so today turns into yesterday at the next redraw.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone.
+
 ## 0.26.0
 
 Released: 2026-12-26.
