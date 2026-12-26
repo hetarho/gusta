@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
@@ -25,7 +25,13 @@ async function withWorkingIndex(root, run, ref = null) {
       await gitWith(root, ['read-tree', ref], env)
     } else {
       const index = path.resolve(root, await gitWith(root, ['rev-parse', '--git-path', 'index']))
-      try { await copyFile(index, temporary) } catch (error) {
+      try {
+        const { atime, mtime } = await stat(index)
+        await copyFile(index, temporary)
+        // Git rereads a file as old as its index instead of trusting its size and time. A copy made now is
+        // newer than every file, so it keeps the time of the real index.
+        await utimes(temporary, atime, mtime)
+      } catch (error) {
         if (error.code !== 'ENOENT') throw error
         await gitWith(root, ['read-tree', 'HEAD'], env)
       }

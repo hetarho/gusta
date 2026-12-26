@@ -131,7 +131,8 @@ async function serve(t, { command, env = {}, more = [] }) {
 const served = { skip: process.platform !== 'linux', timeout: 20_000 }
 
 test('the end of the serve command ends the unit while a process it left holds the output', served, async t => {
-  const { base, end, ended, printed } = await serve(t, { command: '(trap "" TERM; while [ ! -e go ]; do sleep 0.05; done; echo late) & echo up; echo wrong >&2; exit 7' })
+  const { base, end, ended, printed } = await serve(t, { command: '(trap "" TERM; : > ready; while [ ! -e go ]; do sleep 0.05; done; echo late) & while [ ! -e ready ]; do sleep 0.01; done; echo up; echo wrong >&2; exit 7' })
+  // The command ends only once the left process ignores TERM (`ready`): a TERM before its trap would end it too.
   // The left process ends only after `go`, so this wait would not end if the unit waited for it.
   assert.deepEqual(await ended, { code: 7, signal: null })
   // systemd now asks what is left to end. What it still prints is kept.
