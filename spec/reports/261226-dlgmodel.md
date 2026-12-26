@@ -8,6 +8,7 @@ gusta-kind: report
 - task T452: completed · claude[default]/opus@medium (c295a8c35a32)
 - task T455: completed · claude[default]/opus@high (fffa5550f377)
 - task T453: completed · claude[default]/sonnet@high (dcb5a25d9ea1)
+- task T454: completed · claude[default]/sonnet@high (82658adcc8e4)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -355,6 +356,11 @@ gusta-kind: report
 - 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 - 261226 decided T452: T452: 기본값이 도구 자체 설정으로 바뀌며 touches 밖 두 곳도 같이 고쳐야 했다 → 선택: touches를 넓혀 work-providers(Yammy는 이 선택을 받지 않음, 난이도 알림 출력)와 work-scout(도구가 하나면 같은 설정으로 한 번 더)를 고치고, 옛 기본값을 가정한 테스트 6개 파일은 difficulty 설정으로 옮겼다. 대안: 후속 태스크로 분리(그동안 Yammy 세션이 자체 설정으로 돌고 탐색 재시도가 막힘).
 - 261226 decided T453: T453 HYPER-38: 모델 상태는 로비·작업방 코드가 만들어 touches를 그 호출부까지 넓혔다. 값은 도구의 이름 그대로 두고 선택 필드 names·ran을 더했다. 별칭의 버전은 도구가 알려 준 가장 높은 값이다. 설정 모델은 화면을 볼 때도 읽고(작업방은 프로젝트 사용자, 10분에 한 번) 첫 화면은 그 응답을 기다린다(최대 15초). 대안: 턴이 돈 뒤에만 버전 표시
+- 261226 decided HYPER-10 T456: 홈 방 목록의 마지막 채팅 시각 기준? 방의 모든 대화(닫힌 대화 포함) 중 가장 최근 메시지로 정함, 빈 대화를 연 것은 채팅이 아님. 대안: 마지막으로 쓴 대화만, 내 메시지만. 이유: 지난 대화 목록의 시각과 같은 기준이라 두 화면이 어긋나지 않음
+- 261226 decided HYPER-10 T457: 채팅이 없는 방의 위치와 표시, 시각 표기? 자기 묶음의 맨 아래에 두고 아직 대화가 없다고 표시, 시각은 지난 대화 목록과 같은 날짜+시각을 둘째 줄에 두고 좁으면 상태 글을 먼저 줄임. 대안: 묶음 맨 위, 빈칸, 몇 분 전 같은 상대 표기. 이유: 최근에 쓴 방이 먼저 보이고 표기가 한 가지로 유지됨
+- 261226 decided HYPER-32 T456: 외부 세션의 방 목록에도 마지막 채팅 시각을 보일지? 허용된 범위의 방만 보임. 대안: 외부 세션에서는 숨김. 이유: 그 방의 지난 대화와 시각은 HYPER-32에서 이미 읽을 수 있어 새로 드러나는 정보가 없음
+- 261226 decided T454: T454 touches에 없는 파일을 고칠까? → 더한다: chat-setup.mjs(난이도 선택 읽기·저장), SettingSheet.tsx(웹 시트), 편집기 host.cjs(이름 중계)·style.css, 계약 주석과 테스트 (대안: 후속 태스크로 분리. 완료기준을 채울 수 없음)
+- 261226 decided T456: T456: 방 객체 전체를 비교하는 기존 테스트 3개(hyper-conversations-start·hyper-e2e·hyper-notices)가 새 lastChat 필드로 실패하는데 touches에 없었다 → 세 파일의 기댓값에만 lastChat을 더하고 touches에 적었다 (alt: 후속 태스크로 분리). 이유: 완료기준이 정한 필드라 그대로 두면 batch 검사가 깨진다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -403,6 +409,7 @@ gusta-kind: report
 - review T452 (unit 1): changes_requested by codex/gpt-6.1-terra@max, 1 findings → T455
 - review T455 (unit 2): approved by codex/gpt-6.1-terra@ultra
 - review T453 (unit 3): approved by codex/gpt-6.1-terra@high
+- review T454 (unit 4): changes_requested by codex/gpt-6.1-terra@high, 1 findings → T458
 
 ## next
 - continue remaining work
