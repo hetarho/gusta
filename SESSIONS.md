@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extrecon | srv2304254 | autopilot | 2026-12-26T22:45Z | 2026-12-26T23:05Z | T540 | gusta-session-start-extrecon-8c120f68 | 3c2739138f1b | 93d981459ae326989811fe35 |
+| extrecon | srv2304254 | autopilot | 2026-12-26T22:45Z | 2026-12-26T23:06Z | - | gusta-session-start-extrecon-8c120f68 | 173e20a6d998 | 93d981459ae326989811fe35 |
 | atu1 | srv2304254 | autopilot | 2026-12-26T22:57Z | 2026-12-26T23:00Z | T525 | gusta-session-start-atu1-5d93c742 | a1bfa664ebf7 | b918a32a059580b6c53e0d4e |
 
 ## inbox
@@ -588,8 +588,10 @@ gusta-kind: sessions
 | T524 | atu1 | gusta-session-start-atu1-5d93c742 | 244e10ea1b09 | 2026-12-26T22:59Z |
 | T539 | extrecon | gusta-session-start-extrecon-8c120f68 | 4e434e617af6 | 2026-12-26T23:01Z |
 | T536 | extrecon | gusta-session-start-extrecon-8c120f68 | f5b1f94c05e5 | 2026-12-26T23:04Z |
+| T540 | extrecon | gusta-session-start-extrecon-8c120f68 | 173e20a6d998 | 2026-12-26T23:06Z |
 
 ## log
+- 261226 T540 done
 - 261226 T536 done
 - 261226 T539 done
 - 261226 T524 done
@@ -609,4 +611,3 @@ gusta-kind: sessions
 - 261226 sketch inbox-owner-language start
 - 261226 gusta-create-task HYPER start
 - 261226 gusta-update-ssot HYPER r52: HYPER-4✎ HYPER-17✎ HYPER-51+
-- 261226 gusta-update-ssot HYPER start
