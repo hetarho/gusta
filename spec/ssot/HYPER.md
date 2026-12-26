@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r48 | One always-on server commands every project and administers itself from the owner's phone.
+> r49 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -397,9 +397,12 @@ gusta-first: [1, 2, 5]
     - What comes and goes there moves no word of the conversation.
     - A narrow screen shows the words, the count and Stop. A wide window also shows the time and the current step.
     - Pressing the pill opens a sheet with the time the turn has worked, the time since its last output, the plan with its steps, and Stop.
+    - While the session waits for work it started in the background →=ARCH-13, the pill says that it waits for that work, and the sheet shows the time waited in place of the time since the last output.
   - The mark of work in the pill, in the run band and at the plan's current step turns evenly for as long as the work lasts, also with reduced motion. ← a mark that stands still reads as stuck, and nothing else there says that the work goes on
   - The plan →=ARCH-8 has the number of finished steps and of all steps at the end of a thin bar: a recessed groove for the track and the accent for the finished part. The finished part grows smoothly to its new length.
   - Finished steps have a check mark, the current one is emphasised and the later ones are quieter. The browser's own progress bar is not used.
+  - Delegated work →=ARCH-8 stands under the plan's current step: one line for each running task with the task, its phase and the finished of all tasks, as "T12 review · 2/4". The pill of a wide window shows the first of these lines as its current step.
+  - The answers of one turn →=ARCH-13 are separate answers in the conversation, each with the time of day it was written. Only the last has choice buttons.
   - A length of time is written in hours, minutes and seconds in the interface language, as "1시간 2분 5초" or "1h 2m 5s". Units before the first one that counts are left out. It applies to the time a turn has worked, the time since its last output and the plan's verification times.
 - HYPER-37 [o] The web client's surfaces share one finish. ← parts that appear abruptly or sit unstyled make the client look unfinished
   - A sheet rises from the bottom and the notice panel →=HYPER-29 comes down from the top, each with its scrim fading in, and each leaves the way it came. A sheet that a press outside closes can also be pushed down. It takes 0.2 to 0.35 seconds and slows down towards its end.
@@ -672,6 +675,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r49 261226 HYPER-36✎ The plan showed the coordinator's steps alone → also each delegated task with its phase and count under the current step. A turn waiting for background work said that it answers → says that it waits, with the time waited. One turn's answers in one message → separate answers with their times.
 - r48 261226 HYPER-10✎ HYPER-13✎ One state and one sign-in button per account → an account with two sign-ins shows a line for the lobby and a line for rooms. A lobby-only tool chosen in a room was refused as unusable there → the room names the missing sign-in for rooms.
 - r47 261226 HYPER-46✎ The update committed on the folder's branch alone → on the land branch too. A workspace with work that has not landed refused the message → takes GUSTA's files from the land branch in a commit of their own.
 - r46 261226 HYPER-4✎ HYPER-29✎ A notice for every turn's end → only for what the owner has to know, and earlier ones of ordinary answers hidden. Read one at a time → also all at once with one button.
