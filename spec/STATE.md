@@ -48,6 +48,8 @@ gusta-registered: true
 | T459 | The model control stands in the input box | HYPER | - | todo |
 | T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
 | T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
+| T463 | The room list carries the last result of each room | HYPER | - | todo |
+| T464 | A room turns unread from its results | HYPER | T463 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -63,4 +65,6 @@ gusta-registered: true
 ## next
 - gusta-implement-task T408
 - gusta-implement-task T459
+- gusta-implement-task T463
+- gusta-implement-task T464
 - gusta-implement-task T462
