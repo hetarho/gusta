@@ -1120,11 +1120,11 @@
       "branch": "gusta-session-start-cleanup-220737c0",
       "head": "d4976b01b6cd977ef07368a28c87aa8c014359c2",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T19:43:49.016Z",
+      "status": "paused",
+      "at": "2026-12-26T19:43:50.767Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     }
   },
   "gate": null,
