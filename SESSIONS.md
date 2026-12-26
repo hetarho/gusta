@@ -595,6 +595,7 @@ gusta-kind: sessions
 | T499 | cleanup | gusta-session-start-cleanup-220737c0 | a8526efb551d | 2026-12-26T17:53Z |
 
 ## log
+- 261226 gusta-create-task T518 T519: request 261226, one more repair of T497 and T408
 - 261226 owner 261226: repair once more through the loop request
 - 261226 owner 261226: repair once more through the loop request
 - 261226 T499 done
@@ -614,4 +615,3 @@ gusta-kind: sessions
 - 261226 T509 done
 - 261226 T493 done
 - 261226 T508 done
-- 261226 T507 done
