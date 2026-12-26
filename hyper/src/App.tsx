@@ -300,8 +300,6 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (
                 <motion.section ref={conversation} key={view.stream} className="conversation"
-                  // The tabs take the place of a header that steps away. An older server has none, and its header stays.
-                  data-tabbed={state.places[view.stream] ? '' : undefined}
                   initial={reduceMotion ? false : { x: '100%' }}
                   animate={{ x: 0 }}
                   exit={reduceMotion ? undefined : { x: '100%' }}
@@ -315,8 +313,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     }
                   }}
                 >
-                  {/* While the owner reads on it is out of the way. The keyboard brings it back. */}
-                  <header className="conversation-heading" onFocus={({ currentTarget }) => currentTarget.parentElement?.removeAttribute('data-reading')}>
+                  <header className="conversation-heading">
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
                     {/* The title takes the free width: a long name shortens down to its least width, then the switch scrolls.
                         On larger text the switch has a line of its own. */}

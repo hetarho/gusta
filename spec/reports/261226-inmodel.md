@@ -2,10 +2,11 @@
 gusta-kind: report
 ---
 # REPORT 261226-inmodel
-> mode:autopilot | host:srv2304254 | from:2026-12-26T05:36:40.629Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T05:36:40.629Z | to:2026-12-26T05:50:51.250Z | push:-
 
 ## done
 - task T459: completed · claude[default]/sonnet@high (241d99e24efb)
+- task T460: completed · claude[default]/sonnet@medium (1502fef81b24)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -362,6 +363,8 @@ gusta-kind: report
 - 261226 decided T461: T461 뒤에는 일반 답에 방 목록의 안 읽음 표시가 생기지 않는다(클라이언트가 알림에서만 만듦, HYPER-4·HYPER-10과 어긋남). 어떻게 할까? → T461은 완료기준대로 마감하고 T463(서버)·T464(클라이언트)를 추가해 먼저 처리하도록 순서에 넣음. T464 전에는 반영하지 않기를 권장. 대안: T461을 열어 두고 한 태스크에서 클라이언트까지 수정
 - 261226 decided T459: 선택을 아직 못 읽었을 때 컨트롤의 단어? → Model(모델), 읽은 뒤에는 규칙대로 (대안: 자동이라고 적기, 컨트롤 숨기기). 이유: 모르는 선택을 자동이라고 말하지 않고, 도구가 상태에 따라 사라지지 않는다
 - 261226 decided T459: dev 화면에서 모델 컨트롤은? → 입력 상자의 다른 도구처럼 비활성, 시트의 dev 이유 문구 경로는 제거 (대안: dev에서도 시트를 열게 함). 이유: dev는 상자 전체가 보기 전용이고 배너가 이유를 말한다
+- 261226 decided T465 T463 T464: T461 리뷰의 P1(일반 답변이 방을 읽지 않음으로 표시하지 않음)을 T465에서 고칠까? T465에서는 고치지 않고 이미 기획된 T463·T464에 맡긴다. 대안: T465에서 함께 구현. 이유: 같은 통합 브랜치에 있고 범위가 겹친다. 두 태스크가 끝나기 전에 T461만 land되면 읽지 않음 표시가 빠진다
+- 261226 decided T466: T461 리뷰의 P1을 T466에서 어떻게 닫을까? 선택: T463·T464의 코드를 T466에서 함께 구현. 대안: 다시 두 태스크로 미루기. 이유: 리뷰가 연기만으로는 결함이 풀리지 않는다고 했고 변경이 작다. T463·T464는 확인 후 마감만 남는다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -406,9 +409,15 @@ gusta-kind: report
 - 261225 parked HYPER-15: T446 반영 뒤 소유자 확인: 휴대폰에서 (1) 대화 탭 줄이 옆으로 잘 밀리는지, (2) iOS와 Android에서 키보드가 열렸을 때 입력 상자와 대화가 가려지지 않는지, (3) 네 테마 모두 글이 잘 읽히는지, (4) 작업 중 표시가 끊김 없이 도는지, (5) 뷰가 네 개일 때(Live가 들어온 뒤) 머리줄에서 방 이름의 첫 글자들과 고른 뷰가 보이고 뷰 전환이 옆으로 밀리는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261226 parked T459: T459 반영 뒤 소유자 확인: 휴대폰에서 입력 상자의 모델 단어가 엄지로 눌리는지, 긴 모델 이름이 말줄임되고 입력칸이 좁아지지 않는지, 여러 줄일 때 도구 줄에 남는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261226 parked T461: T461: review findings remain after 2 fix rounds (P2 src/hyper-conversations.mjs:294); decide how to proceed
 
 ## checks
 - review T459 (unit 1): approved by codex/gpt-6.1-terra@high
+- review T460 (unit 2): approved by codex/gpt-6-luna@max
+- time: 14m — implementation 7m/2 (model 7m, task checks 0m), gate 0m, CI 0m, host 7m; slowest T459 5m; input 4.0M tokens, cache read 94%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-inmodel-458cad6b at 0a778ae7c17a52e3f6f48ca02d4b53ee1cd6b83a

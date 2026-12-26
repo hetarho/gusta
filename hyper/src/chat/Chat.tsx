@@ -36,8 +36,6 @@ const SAME = 2;
 const AT_END = 48;
 /** How much text below the screen is worth a button to it. */
 const BELOW = 120;
-/** How far a finger scrolls in one direction before the header steps away or comes back. */
-const TURN = 24;
 
 /**
  * Where the list stands to show what is newest: at its end, or at the first line of a last answer that is longer than the screen, so that it
@@ -76,8 +74,6 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   // What the place was chosen for, and whether that is the end. Only new words choose it again: neither the keyboard nor typing does.
   const shownFor = useRef<(string | undefined)[]>([]);
   const showsEnd = useRef(true);
-  // The scroll place before and how far the finger went on in one direction: the header steps away for reading on and returns on the way back.
-  const way = useRef({ top: 0, gone: 0 });
   const [away, setAway] = useState(false);
   // The view's stream is the key of the shown conversation.
   const history = state.histories[view.stream];
@@ -93,15 +89,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     const box = input.current;
     box?.parentElement?.style.setProperty('--console-height', `${box.offsetHeight}px`);
   }
-  /** The header is out of the way while the owner reads on. It lies over the list, so no word moves with it. */
-  function standAside(aside: boolean) {
-    transcript.current?.closest('.conversation')?.toggleAttribute('data-reading', aside);
-  }
   function showNewest(list: HTMLElement, news = false) {
     const place = newestPlace(list, wantsEnd.current || (showsEnd.current && !news));
     showsEnd.current = place === list.scrollHeight;
     list.scrollTop = place;
-    placed.current = way.current.top = list.scrollTop;
+    placed.current = list.scrollTop;
   }
   const measureAway = (list: HTMLElement) => setAway(list.scrollHeight - list.clientHeight - list.scrollTop > BELOW);
   function goToEnd() {
@@ -113,10 +105,6 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   }
   // Before the effect below, which goes to the newest message.
   useLayoutEffect(measureInput, []);
-  useLayoutEffect(() => {
-    const view = transcript.current?.closest('.conversation');
-    return () => view?.removeAttribute('data-reading');
-  }, []);
   const started = conversation.turn?.started;
   useLayoutEffect(() => { if (started) wantsEnd.current = false; }, [started]);
   useLayoutEffect(() => {
@@ -136,7 +124,6 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     else if (before && (before.above !== above
       || (before.first !== first && before.first && conversation.messages.includes(before.first)))) {
       list.scrollTop += list.scrollHeight - before.height;
-      way.current.top = list.scrollTop;
     }
     drawn.current = { first, height: list.scrollHeight, above };
     measureAway(list);
@@ -147,13 +134,6 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     const atEnd = end - list.scrollTop <= AT_END;
     follow.current = atEnd || (follow.current && byItself);
     if (!byItself) wantsEnd.current = atEnd;
-    // A list pulled past one of its ends springs back: that is no way of the finger.
-    const top = Math.max(0, Math.min(list.scrollTop, end));
-    const step = top - way.current.top;
-    const gone = Math.sign(step) === Math.sign(way.current.gone) ? way.current.gone + step : step;
-    way.current = { top, gone: step ? gone : way.current.gone };
-    if (top <= NEAR_TOP) standAside(false);
-    else if (step && Math.abs(gone) > TURN) standAside(gone > 0);
     if (drawn.current) drawn.current.height = list.scrollHeight;
     measureAway(list);
   }
