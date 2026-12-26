@@ -508,6 +508,7 @@ gusta-kind: sessions
 - 261226 suggest -: 0.26.0 릴리스 뒤 후속(소유자 결정 261225~26): (1) test/hyper-live-units.test.mjs의 'the end of the serve command ends the unit' 테스트가 강한 부하에서 흔들린다 — 도우미가 5초만 기다림(T450 limits). (2) Live 탭에 새 디자인(smoked glass)이 아직 입혀지지 않았다 — T446 때 그 폴더가 checkout에 없었다. (3) 값·도메인 삭제 전 확인을 넣을지 미정(T422 decided fa01e69c).
 
 ## log
+- 261226 sketch delegated-default-model: ARCH r39 HYPER r43 -> T452 T453 T454
 - 261226 sketch delegated-default-model start
 - 261226 release 0.26.0: main 6fdc6ae5 pushed, CI passed, @haeram/gusta@0.26.0 on npm
 - 261225 T451 done
@@ -527,4 +528,3 @@ gusta-kind: sessions
 - 261225 ab chat-plain-ui-3: keep b as sketch/chat-answer-first — Smoked glass, the answer first: the conversation is the screen with one thin line above and below,…
 - 261225 T422 done
 - 261225 T417 done
-- 261225 T443 done
