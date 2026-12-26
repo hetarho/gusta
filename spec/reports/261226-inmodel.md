@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-inmodel
-> mode:autopilot | host:srv2304254 | from:2026-12-26T05:36:40.629Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T05:36:40.629Z | to:2026-12-26T05:50:51.250Z | push:-
 
 ## done
 - task T459: completed · claude[default]/sonnet@high (241d99e24efb)
@@ -414,6 +414,10 @@ gusta-kind: report
 ## checks
 - review T459 (unit 1): approved by codex/gpt-6.1-terra@high
 - review T460 (unit 2): approved by codex/gpt-6-luna@max
+- time: 14m — implementation 7m/2 (model 7m, task checks 0m), gate 0m, CI 0m, host 7m; slowest T459 5m; input 4.0M tokens, cache read 94%
+- task checks: 2 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-inmodel-458cad6b at 0a778ae7c17a52e3f6f48ca02d4b53ee1cd6b83a
