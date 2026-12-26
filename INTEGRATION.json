@@ -1102,13 +1102,51 @@
       "branch": "gusta-session-start-lockfix-0fa0a286",
       "head": "530c2de99ffb6e5012fa2ab6aba123b20cc99aff",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T15:24:07.616Z",
+      "status": "paused",
+      "at": "2026-12-26T15:24:09.429Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "c5441408-6120-460a-9b4e-0720162640e3",
+    "owner": "lockfix",
+    "ownerId": "bb90ee147bbaa300149d28ed",
+    "via": "merge",
+    "land": "main",
+    "base": "e642f364312d72ff514550676501dfbb26c74fff",
+    "upstream": "988a6a5744ac7782d2e165569328bdfa5bc7871b",
+    "closing": {
+      "branch": "main-next",
+      "tip": "530c2de99ffb6e5012fa2ab6aba123b20cc99aff"
+    },
+    "at": "2026-12-26T15:24:09.429Z",
+    "deadline": "2026-12-26T23:11:26.661Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3883610
+    },
+    "phase": "preparing",
+    "signal": "2026-12-26T15:24:09.429Z",
+    "cohort": [
+      {
+        "id": "bb90ee147bbaa300149d28ed",
+        "tag": "lockfix",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-lockfix-0fa0a286",
+        "head": "530c2de99ffb6e5012fa2ab6aba123b20cc99aff",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "25708fcb-c0e3-465b-850d-fb7013d08465",
