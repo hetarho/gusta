@@ -956,10 +956,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-ce6ad357-88222062",
-      "head": "1df3a90506975c87d3c4f3f44f4700d923d0439c",
+      "head": "ca1b748c736d2ed5a2f4e6dcd637a0ba55a0b1fb",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-26T06:19:06.312Z",
+      "status": "working",
+      "at": "2026-12-26T06:19:36.930Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
