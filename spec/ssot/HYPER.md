@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r43 | One always-on server commands every project and administers itself from the owner's phone.
+> r44 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -85,6 +85,9 @@ gusta-first: [1, 2, 5]
   - A turn that a stop or a restart ended is shown as cut after the next start, with that reason. It is never shown as working. The owner's next message there is taken as usual.
 - HYPER-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=HYPER-39 counts too.
+  - Within each of these groups the room with the latest last chat stands first. Rooms without a chat stand last in their group.
+  - A room's last chat is the newest message among all its conversations, closed ones included, the owner's or the answer. Opening an empty conversation is no chat.
+  - Every room row shows the time of its last chat in the form of the past conversations' rows →=HYPER-40, or says in words that there is no conversation yet. The time is always shown whole: the status beside it is shortened first.
   - A room opens full-screen with four views: Chat, Previews, Progress →=HYPER-42 and Live →=HYPER-48.
     - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~HYPER-39.
     - Where the header is too narrow for everything, the room's name keeps room for its first letters and the switch scrolls sideways to the chosen view. The buttons keep their size.
@@ -321,7 +324,7 @@ gusta-first: [1, 2, 5]
   - When a session ends its event stream closes at once and its next request is refused. Work it started in a room continues →~HYPER-9.
   - The external page keeps nothing on the device but the session's cookie →=ARCH-22: no saved draft, no offline copy and no home-screen install.
 - HYPER-32 [o] An external session reads the lobby and commands only the rooms in its scope.
-  - Lobby: the room list with each room's state and the room notices →=HYPER-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
+  - Lobby: the room list with each room's state and the time of its last chat →=HYPER-10, and the room notices →=HYPER-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
   - A room in scope: its conversations, open and past →=HYPER-39 →=HYPER-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its progress and reports →=HYPER-42 and its previews' addresses.
   - Never from an external session:
     - accounts and sign-ins
@@ -645,6 +648,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r44 261226 HYPER-10✎ HYPER-32✎ Rooms of one group in no stated order and without a time → by their last chat, the latest first, with its time in every row, also in an external session.
 - r43 261226 HYPER-38✎ Model names alone → with their version where the tool reports one.
 - r42 261225 HYPER-10✎ HYPER-15✎ HYPER-27✎ Header always one line → a second line for the switch, a new conversation and the lobby's update button where larger text leaves no room for one view.
 - r41 261225 HYPER-10✎ HYPER-12✎ HYPER-15✎ HYPER-18✎ HYPER-23✎ HYPER-24✎ HYPER-27✎ HYPER-28✎ HYPER-33✎ HYPER-36✎ HYPER-37✎ HYPER-38✎ HYPER-39✎ HYPER-42✎ HYPER-43✎ HYPER-44✎ HYPER-45✎ HYPER-46✎ HYPER-47✎ HYPER-49+ HYPER-50+ Image frames → smoked glass panes. Body text 14 → 15 CSS px, one scale. Pressing area 36 → 44 CSS px. Status, plan and Stop → a pill outside the conversation. Notices in the content → toasts. New conversation in the header → after the tabs, in the header only without a tab line. Tool and model line → the title's sheet.
