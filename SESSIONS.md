@@ -533,6 +533,7 @@ gusta-kind: sessions
 | T458 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 785de3baa21f | 2026-12-26T05:06Z |
 
 ## log
+- 261226 sketch lobby-notice-triage start
 - 261226 sketch model-control-at-input start
 - 261226 T458 done
 - 261226 T457 done
@@ -552,4 +553,3 @@ gusta-kind: sessions
 - 261225 T449 done
 - 261225 T423 review findings accepted as notes by the owner (261226): one P2 on the unconfirmed warning after a lost answer and a refused retry; no further fix round
 - 261225 T419 review findings accepted as notes by the owner (261226): two P2 on where the end line stands when a conversation is reopened; no further fix round
-- 261225 T446 done
