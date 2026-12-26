@@ -564,6 +564,7 @@ gusta-kind: sessions
 - 261226 suggest HYPER-6: T495: test/hyper-preview-cli.test.mjs는 process.env를 그대로 넘겨, 프로젝트 세션 안에서 돌리면 가짜가 아닌 실제 orchestrator의 프로젝트 채널로 요청한다(이 세션에서 한 번 실제 서버에 feat/cart·broken 시작 실패가 전달됐다). 테스트 env에서 GUSTA_HYPER_* 채널 변수를 지우는 작은 태스크를 추천. 또 이전 버전이 닫으면서 남긴, 기록은 있고 등록 항목은 없는 미리보기 worktree는 시작 때 정리 대상이 아니다(기록 없는 것만 지운다) → 필요하면 별도 태스크
 - 261226 decided T496: T496: 반영된 작업 공간을 지운 뒤 같은 대화의 새 브랜치 이름을 어떻게 정할까 → 프로젝트 Git 설정(gusta-chat.<8자>.round)에 지운 횟수를 남기고 다음 작업 공간은 gusta-chat-<8자>-2, -3 순으로 만든다. 폴더 경로는 그대로 쓴다 (alt: 같은 이름 재사용 / 시각을 붙인 이름). 이유: 원격에 이전 브랜치가 남아 있을 수 있고, 지운 뒤에는 Git에 흔적이 없어 횟수를 따로 적어야 한다. 메시지 때의 정리는 방마다 10분에 한 번만, 그 메시지를 기다리게 하지 않고 돈다 (alt: 메시지마다 실행). 이유: 작업 공간마다 Git을 여러 번 부른다. 반환값에 freed(지운 용량)와 why(남긴 이유)를 더했다 — T497·T499가 쓴다
 - 261226 suggest HYPER-41: T496 뒤 남은 틈: 프로젝트 폴더의 SETTINGS가 커밋되지 않은 채 작업 공간으로 옮겨지면 그 작업 공간은 바뀐 파일이 있는 것으로 보여 자동으로 지워지지 않는다(T497 목록에서 소유자가 지운다). 폴더가 사라진 작업 공간과 worktree 없이 남은 gusta-chat 브랜치도 정리 대상이 아니다. 추천: 프로젝트 폴더와 내용이 같은 설정 파일은 변경으로 보지 않고, 반영된 브랜치만 남은 경우도 지우는 태스크를 검토하기
+- 261226 decided T497: T497 범위: 목록 화면이 hyper/src/screens가 아니라 features/conversations/PastSheet.tsx에 있고 라우트는 계약 파일(hyper-contract.json)에 있어 touches를 실제 파일 9개로 좁혔다 (alt: 5개 한도에 맞춰 강제 삭제를 hyper-rooms.mjs에 넣기). 이유: 강제 삭제는 브랜치 이름 규칙을 아는 hyper-workspaces.mjs에 두어야 응집이 맞다. 원격이 브랜치 삭제를 거절하면 여기서는 이미 지운 뒤 어느 원격에 남았는지 알린다
 
 ## unlanded
 | id | tag | branch | commit | at |
