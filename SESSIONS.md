@@ -536,6 +536,7 @@ gusta-kind: sessions
 - 261226 decided T469: T469: 클라이언트 판독기가 land·landDetail을 버려 touches에 hyper/src/api/kit.ts를 더했다 (alt: limits에만 남기기). 이유: 이 파일 없이는 카드가 값을 받지 못한다
 
 ## log
+- 261226 gusta-create-task ARCH HYPER start
 - 261226 gusta-update-ssot ARCH HYPER start
 - 261226 T469 done
 - 261226 T472 done
@@ -555,4 +556,3 @@ gusta-kind: sessions
 - 261226 T462 done
 - 261226 T466 done
 - 261226 T460 done
-- 261226 T465 done
