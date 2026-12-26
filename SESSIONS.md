@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cd1c01cb | srv2304254 | autopilot | 2026-12-26T22:35Z | 2026-12-26T22:37Z | T532 | gusta-session-start-cd1c01cb-58610360 | 061331683709 | 067470c2644cfcc923cced0a |
+| cd1c01cb | srv2304254 | autopilot | 2026-12-26T22:35Z | 2026-12-26T22:40Z | - | gusta-session-start-cd1c01cb-58610360 | 95daf429f5ec | 067470c2644cfcc923cced0a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -579,8 +579,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T531 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | 530a39666499 | 2026-12-26T22:37Z |
+| T532 | cd1c01cb | gusta-session-start-cd1c01cb-58610360 | 95daf429f5ec | 2026-12-26T22:40Z |
 
 ## log
+- 261226 T532 done
 - 261226 gusta-update-ssot HYPER r53 ARCH r46: HYPER-52+ reconnect by approval; ideation external-reconnect converted; gusta-create-task T534-T537
 - 261226 T531 done
 - 261226 gusta-update-ssot HYPER start
@@ -600,4 +602,3 @@ gusta-kind: sessions
 - 261226 T521 done
 - 261226 T519 done
 - 261226 T520 done
-- 261226 T518 done
