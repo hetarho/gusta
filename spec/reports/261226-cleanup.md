@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-cleanup
-> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:2026-12-26T19:27:35.117Z | push:-
 
 ## done
 - task T494: completed · claude/sonnet@high → claude[default] (c5a1ac0c5c04)
@@ -501,15 +501,15 @@ gusta-kind: report
 - review T517 (unit 24): approved by codex
 - review T499 (unit 1): approved by claude[default], 2 findings
 - shared integration: landed (ef5e743942c952f6b7f5e8be24c83dd538838eb7); full verification is not repeated automatically.
-- time: 11m — implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 8m; slowest T499 2m
-- task checks: 4 runs, 0m
 - review T518 (unit 2): changes_requested by codex, 1 findings → T520
 - review T520 (unit 3): approved by codex
 - review T519 (unit 4): changes_requested by codex, 3 findings → T521
 - review T521 (unit 5): changes_requested by codex, 2 findings → T522
 - review T522 (unit 6): approved by codex
+- time: 38m — planning 3m/1, implementation 32m/5 (model 28m, task checks 4m), gate 0m, CI 0m, host 4m; slowest T518 12m; input 7.4M tokens, cache read 94%
+- task checks: 9 runs, 4m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-cleanup-220737c0 at 26993d483ad97a7d8ddd02df3d2b59ec838c3edc
+- session branch on origin: gusta-session-start-cleanup-220737c0 at 272d5ce27201c5ee3424f83c30103cb86cfbd299
