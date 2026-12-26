@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T15:57Z | T501 | gusta-session-start-cleanup-220737c0 | 061584c02594 | bf8badc238261d3e44411c57 |
+| cleanup | srv2304254 | autopilot | 2026-12-26T15:50Z | 2026-12-26T15:59Z | - | gusta-session-start-cleanup-220737c0 | 0802da1e8aa0 | bf8badc238261d3e44411c57 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -561,8 +561,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T494 | cleanup | gusta-session-start-cleanup-220737c0 | 4d75f8cc1456 | 2026-12-26T15:54Z |
 | T505 | cleanup | gusta-session-start-cleanup-220737c0 | 1087b33d29cf | 2026-12-26T15:57Z |
+| T501 | cleanup | gusta-session-start-cleanup-220737c0 | 0802da1e8aa0 | 2026-12-26T15:59Z |
 
 ## log
+- 261226 T501 done
 - 261226 T505 done
 - 261226 T494 done
 - 261226 owner confirmed the recommended choices of T491 and T492 (lock without install time, host update takes remote land first)
@@ -582,4 +584,3 @@ gusta-kind: sessions
 - 261226 T488 done
 - 261226 T483 done
 - 261226 T482 done
-- 261226 T487 done
