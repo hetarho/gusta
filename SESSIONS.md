@@ -533,6 +533,7 @@ gusta-kind: sessions
 | T458 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 785de3baa21f | 2026-12-26T05:06Z |
 
 ## log
+- 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
 - 261226 sketch model-control-at-input: HYPER r45 (HYPER-23 HYPER-38 HYPER-39 HYPER-50), T459 T460
 - 261226 gusta-update-ssot HYPER r45: lobby notices only for what the owner has to know, mark all read
 - 261226 gusta-update-ssot HYPER start
@@ -552,4 +553,3 @@ gusta-kind: sessions
 - 261226 release 0.26.0: main 6fdc6ae5 pushed, CI passed, @haeram/gusta@0.26.0 on npm
 - 261225 T451 done
 - 261225 T450 done
-- 261225 gusta-create-task T450 T451 (CI-only failures, no SSOT change)
