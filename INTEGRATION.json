@@ -1008,10 +1008,11 @@
       "branch": "gusta-session-start-scouteff-bf581ef0",
       "head": "34376af1a1bd7c0b83166d6a4b2c6afe137d1030",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T06:20:08.442Z",
+      "status": "paused",
+      "at": "2026-12-26T06:20:10.210Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
