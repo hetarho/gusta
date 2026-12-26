@@ -547,6 +547,7 @@ gusta-kind: sessions
 | T473 | acctrch | gusta-session-start-acctrch-ba19be95 | bc9d4c0e8f93 | 2026-12-26T09:25Z |
 
 ## log
+- 261226 sketch turn-wait-view start
 - 261226 T473 done
 - 261226 docs history: review and coding measured by model class (review-tiers)
 - 261226 sketch account-reach: rooms part to ARCH r41 HYPER r48, T473-T476; machines part stays ready
@@ -566,4 +567,3 @@ gusta-kind: sessions
 - 261226 gusta-create-task HYPER start
 - 261226 gusta-update-ssot HYPER start
 - 261226 sketch kit-update-reaches-land start
-- 261226 T461 review P2 (unread result lost after journal rotation past 20000 events and a restart) accepted by the owner as a note at alpha: not fixed, integration proceeds
