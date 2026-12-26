@@ -511,6 +511,7 @@ gusta-kind: sessions
 - 261225 decided T451: Where does a line stand that was told in the same millisecond the next turn began? Before that turn (strict comparison), because nothing of the turn was written yet. Alternative: a stored order number for lines and turns, which would also hold when the clock is set back but changes the stored files.
 - 261225 suggest T450: test/hyper-live-units.test.mjs: under heavy load (eight parallel copies of the hyper-live tests) the test of a left process that holds the output fails because printed() waits 5 s only; recommended: a longer wait in that helper
 - 261226 suggest -: 0.26.0 릴리스 뒤 후속(소유자 결정 261225~26): (1) test/hyper-live-units.test.mjs의 'the end of the serve command ends the unit' 테스트가 강한 부하에서 흔들린다 — 도우미가 5초만 기다림(T450 limits). (2) Live 탭에 새 디자인(smoked glass)이 아직 입혀지지 않았다 — T446 때 그 폴더가 checkout에 없었다. (3) 값·도메인 삭제 전 확인을 넣을지 미정(T422 decided fa01e69c).
+- 261226 decided T452: T452: 기본값이 도구 자체 설정으로 바뀌며 touches 밖 두 곳도 같이 고쳐야 했다 → 선택: touches를 넓혀 work-providers(Yammy는 이 선택을 받지 않음, 난이도 알림 출력)와 work-scout(도구가 하나면 같은 설정으로 한 번 더)를 고치고, 옛 기본값을 가정한 테스트 6개 파일은 difficulty 설정으로 옮겼다. 대안: 후속 태스크로 분리(그동안 Yammy 세션이 자체 설정으로 돌고 탐색 재시도가 막힘).
 
 ## log
 - 261226 sketch delegated-default-model: ARCH r39 HYPER r43 -> T452 T453 T454
