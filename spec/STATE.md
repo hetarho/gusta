@@ -29,8 +29,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 42 | 42 | - | 0 |
-| HYPER | 49 | 49 | - | 0 |
+| ARCH | 43 | 43 | - | 0 |
+| HYPER | 50 | 50 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -46,6 +46,8 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
+| T491 | The install lock carries no wall-clock value | ARCH | - | todo |
+| T492 | The host update takes the remote land branch before it commits | HYPER ARCH | T491 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -60,4 +62,5 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T408
+- gusta-implement-task T491
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)

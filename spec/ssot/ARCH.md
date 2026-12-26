@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r42 | Development and verification rules for the GUSTA kit.
+> r43 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -17,6 +17,10 @@ gusta-first: [1, 3, 5]
   - validation-baseline: macOS arm64, Node.js 26.8.1 and Git 2.44.0 (measured 261221). CI uses Node.js 24. Hyper orchestrator host: Ubuntu 26.04.1 LTS x86_64, Node.js 26.15.1 and Git 2.53.0 (measured 261222). Its launch of a session as the second user, project folder ownership and sign-in sharing were measured there with stand-in users and no agent tool (systemd 259, 261223). Android and desktop Chrome versions: unresolved until checked.
 - ARCH-2 [o] Keep skill sources in `skills/`, Node.js ES modules in `src/` and CLI entry points in `bin/`.
   - Commit the shared and Claude skill installations with `.gusta-lock.json` so new clones and worktrees can start immediately. Regenerate them from `skills/` with `node ./bin/gusta.mjs install`.
+  - `.gusta-lock.json` holds only what follows from the installed package version and the installed files. It carries no wall-clock time and no value of the machine or the run. ← Git merges the same lock from two branches without a conflict
+    - Two installs of the same package version with the same files write a byte-identical lock.
+    - A lock that still carries an install time loses it at the next install. No migration step runs for it.
+    - A lock that differs for another version or other files has no merge rule of its own. ← the installed files differ then too, and only a new install makes both agree
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
   - `hyper/` is the hyper orchestrator's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
@@ -348,6 +352,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r43 261226 ARCH-2✎ The lock recorded when it was installed → nothing but the package version and the files, so the same install writes the same bytes everywhere.
 - r42 261226 ARCH-8✎ ARCH-13✎ Delegated work as one step of the coordinator's plan → reported per task with its phase and count by the command that runs it. A session waiting for background work read as answering → named as waiting. One turn's answers joined → each by itself with its time. Throttled text could stay off the screen → shown within one second.
 - r41 261226 ARCH-16✎ ARCH-18✎ A tool whose sign-in cannot be shared ran in the lobby alone → it keeps a second sign-in of the second user for project sessions, which the owner starts from the accounts view.
 - r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.
