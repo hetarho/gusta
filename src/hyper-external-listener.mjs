@@ -2,7 +2,7 @@
 // session. A proxy forwards to it, so neither the address nor a forwarding header of a request proves anything.
 import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
-import { allowFrame, allowRoute, filterAnswer, filterEvent, streamsFor } from './hyper-external-allow.mjs'
+import { allowFrame, allowOwn, allowRoute, filterAnswer, filterEvent, streamsFor } from './hyper-external-allow.mjs'
 import { externalRoutes, requireSession } from './hyper-external.mjs'
 import {
   canonicalHost, closeListener, listenOn, readBody, refuse, requestHost, requestListener, runHandler, send, sendJSON, sendStatic, startStream, under,
@@ -68,7 +68,10 @@ export function createExternalListener(context, { external, routes, clientDist, 
     }
 
     const caller = { headers, setHeader: (key, value) => res.setHeader(key, value) }
-    const route = own.find(route => route.method === method && route.path === pathname)
+    // Only what the allow-list names is mounted, the listener's own routes too.
+    const named = allowOwn(method, pathname)
+    const route = named && own.find(route => route.method === method && route.path === pathname)
+    if (named?.session) requireSession(external, caller)
     const result = route
       ? await runHandler(async () => route.handler({ body: reads ? undefined : await readBody(req, OWN_BODY_BYTES) }, caller), `external ${method} ${route.path}`, log)
       : await answerAllowed(req, res, pathname, new URLSearchParams(search), caller)

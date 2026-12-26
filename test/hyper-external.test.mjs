@@ -31,12 +31,25 @@ function setup(t, settings = { 'hyper-external-host': 'remote.example.com' }) {
   t.after(() => service.dispose())
   const start = async (scope = {}) => {
     const { code } = await service.issue({ ...DEFAULT, ...scope })
-    const { token } = service.enter(code, PHONE)
+    const { token, mark } = service.enter(code, PHONE)
     const { id } = service.view().request
     await service.answer(id, true)
-    return { id, token }
+    return { id, token, mark }
   }
-  return { context, service, time, projects, events, ended, touchedFiles, start }
+  // Starts a session and lets it end by its idle time, which leaves the right to reconnect.
+  const idle = async scope => {
+    const started = await start(scope)
+    time.now += ({ ...DEFAULT, ...scope }).minutes * MINUTE
+    return started
+  }
+  // Asks to reconnect and answers the request on a trusted device.
+  const reconnect = async (mark, approve = true) => {
+    const asked = service.reconnect(mark)
+    const { id } = service.view().reconnects.at(-1)
+    await service.answer(id, approve)
+    return { id, ...asked }
+  }
+  return { context, service, time, projects, events, ended, touchedFiles, start, idle, reconnect }
 }
 const wrongFor = code => String((Number(code) + 1) % 10 ** EXTERNAL.codeLength).padStart(EXTERNAL.codeLength, '0')
 
@@ -51,7 +64,7 @@ test('a code is issued for a chosen scope, lobby reading and length only', async
   assert.match(made.code, /^\d{8}$/)
   const expiresAt = new Date(time.now + EXTERNAL.codeTtlMs).toISOString()
   assert.equal(made.expiresAt, expiresAt)
-  assert.deepEqual(service.view(), { host: 'remote.example.com', code: { expiresAt, projects: ['a'], lobby: true, minutes: 60 }, request: null, sessions: [] })
+  assert.deepEqual(service.view(), { host: 'remote.example.com', code: { expiresAt, projects: ['a'], lobby: true, minutes: 60 }, request: null, reconnects: [], rights: [], sessions: [] })
 
   const next = await service.issue(DEFAULT)
   assert.throws(() => service.enter(made.code), { statusCode: 403 })
@@ -67,14 +80,14 @@ test('a right code opens one waiting request and works once', async t => {
   assert.match(confirm, /^\d{6}$/)
   assert.equal(expiresAt, new Date(time.now + EXTERNAL.approvalMs).toISOString())
   const { request } = service.view()
-  assert.deepEqual(request, { id: request.id, confirm, device: 'Chrome on Android', projects: ['a'], lobby: false, minutes: 30, expiresAt })
-  assert.deepEqual(service.state(token), { state: 'waiting', confirm, device: 'Chrome on Android', minutes: 30, scope: ['a'], lobby: false })
+  assert.deepEqual(request, { kind: 'code', id: request.id, confirm, device: 'Chrome on Android', projects: ['a'], lobby: false, minutes: 30, expiresAt })
+  assert.deepEqual(service.state(token), { state: 'waiting', confirm, device: 'Chrome on Android', minutes: 30, scope: ['a'], lobby: false, reconnect: false })
   assert.throws(() => service.enter(code, PHONE), { statusCode: 403 })
   assert.equal(service.view().request.id, request.id)
 
   // A new code takes the unanswered request of the earlier one with it.
   const late = await service.issue(DEFAULT)
-  assert.deepEqual(service.state(token), { state: 'none' })
+  assert.deepEqual(service.state(token), { state: 'none', reconnect: false })
   await assert.rejects(service.answer(request.id, true), { statusCode: 404 })
   time.now += EXTERNAL.codeTtlMs
   assert.throws(() => service.enter(late.code), { statusCode: 403, data: { triesLeft: 0 } })
@@ -115,7 +128,7 @@ test('only an approval in time starts a session', async t => {
   await assert.rejects(service.answer(left.id, true), { statusCode: 404 })
   for (const { token } of [refused, late, left]) {
     assert.equal(service.authenticate(token), null)
-    assert.deepEqual(service.state(token), { state: 'none' })
+    assert.deepEqual(service.state(token), { state: 'none', reconnect: false })
   }
 
   const good = await ask()
@@ -258,7 +271,7 @@ test('without a host name no code is issued, and a code or request in flight die
 })
 
 test('the trusted routes serve paired devices only, and dev has none of them', async t => {
-  const names = ['external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions']
+  const names = ['external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions', 'removeExternalRight', 'removeExternalRights']
   assert.deepEqual(routes({}, {}).map(({ method, path }) => ({ method, path })), names.map(name => CONTRACT.routes[name]))
   assert.ok(routes({}, {}).every(route => !route.local && !route.project && !route.raw))
   assert.ok(DEV_SERVICES.external)
@@ -300,6 +313,13 @@ test('the trusted routes serve paired devices only, and dev has none of them', a
   assert.equal(external.authenticate(token), null)
   assert.equal((await call('DELETE', '/api/external/code', undefined, device)).status, 204)
   assert.equal((await call('DELETE', '/api/external/sessions', undefined, device)).status, 204)
+  assert.equal((await call('DELETE', '/api/external/rights/x', undefined, device)).status, 404)
+  assert.equal((await call('DELETE', '/api/external/rights', undefined, device)).status, 204)
+  // The control listener answers no reconnect request, with a mark or a paired device or neither.
+  const { mark } = external.enter((await external.issue(DEFAULT)).code)
+  const { method, path: reconnect } = CONTRACT.externalRoutes.reconnect
+  assert.equal((await call(method, reconnect, {}, { cookie: `${externalModule.EXTERNAL_MARK_COOKIE}=${mark}` })).status, 401)
+  assert.equal((await call(method, reconnect, {}, device)).status, 404)
 
   const written = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile())
     .map(entry => readFileSync(path.join(entry.parentPath, entry.name), 'utf8'))
@@ -312,4 +332,168 @@ test('the external port differs from the other hyper ports', () => {
   for (const key of ['hyper-port', 'hyper-dev-port', 'hyper-preview-port']) {
     assert.throws(() => validateHyperPorts({ [key]: '4700', 'hyper-external-port': '4700' }), /hyper-external-port and .* must differ/)
   }
+})
+
+test('an approved session has a reconnect mark of which the server keeps the hash, in memory', async t => {
+  const { service, events, touchedFiles, start, time } = setup(t)
+  const { token, mark } = await start()
+  assert.match(mark, /^[\w-]{43}$/)
+  assert.notEqual(mark, token)
+  assert.equal(service.marks(mark), true)
+  assert.equal(service.marks(token), false)
+  // The mark opens no session, and offers nothing while its session is active.
+  assert.equal(service.authenticate(mark), null)
+  assert.deepEqual(service.state(undefined, mark), { state: 'none', reconnect: false })
+  assert.throws(() => service.reconnect(mark), { statusCode: 403 })
+  time.now += 30 * MINUTE
+  assert.deepEqual(service.state(token, mark), { state: 'none', reconnect: true })
+  const kept = JSON.stringify([service.view(), events])
+  for (const secret of [mark, token]) assert.ok(!kept.includes(secret))
+  assert.ok(events.every(event => event.length === 2 && event[1] === 'external'))
+  assert.deepEqual(touchedFiles, [])
+})
+
+test('a reconnect request with the mark waits for an approval and starts a new session with the scope of the ended one', async t => {
+  const { service, time, projects, idle } = setup(t)
+  const old = await idle({ projects: 'all', lobby: true, minutes: 60 })
+  projects.push({ id: 'c' })
+  const until = new Date(time.now + EXTERNAL.reconnectMs).toISOString()
+  assert.deepEqual(service.view().rights, [{ id: old.id, device: 'Chrome on Android', projects: ['a', 'b'], lobby: true, minutes: 60, until }])
+
+  const asked = service.reconnect(old.mark)
+  assert.match(asked.confirm, /^\d{6}$/)
+  const expiresAt = new Date(time.now + EXTERNAL.approvalMs).toISOString()
+  assert.equal(asked.expiresAt, expiresAt)
+  const [waiting, ...more] = service.view().reconnects
+  assert.equal(more.length, 0)
+  assert.deepEqual(waiting, { kind: 'reconnect', id: waiting.id, confirm: asked.confirm, device: 'Chrome on Android', projects: ['a', 'b'], lobby: true, minutes: 60, expiresAt })
+  assert.deepEqual(service.state(asked.token, asked.mark), { state: 'waiting', confirm: asked.confirm, device: 'Chrome on Android', minutes: 60, scope: ['a', 'b'], lobby: true, reconnect: false })
+  assert.equal(service.authenticate(asked.token), null)
+
+  // A project that left since is out, and one added since never comes in.
+  projects.splice(1, 1)
+  await service.answer(waiting.id, true)
+  const grant = service.authenticate(asked.token)
+  assert.deepEqual([grant.id, [...grant.projects], grant.lobby], [waiting.id, ['a'], true])
+  const [session] = service.view().sessions
+  assert.deepEqual([session.id, session.projects, session.lobby, session.minutes], [waiting.id, ['a'], true, 60])
+  assert.deepEqual([service.view().rights, service.view().reconnects], [[], []])
+  // The earlier cookie and mark open nothing, and the ended session stays ended.
+  assert.equal(service.authenticate(old.token), null)
+  assert.equal(service.marks(old.mark), false)
+  assert.throws(() => service.reconnect(old.mark), { statusCode: 403 })
+  assert.notEqual(asked.mark, old.mark)
+
+  // The new session ends by its idle time and starts the period again.
+  time.now += 60 * MINUTE
+  assert.equal(service.authenticate(asked.token), null)
+  assert.equal(service.view().rights[0].until, new Date(time.now + EXTERNAL.reconnectMs).toISOString())
+  assert.deepEqual(service.state(undefined, asked.mark), { state: 'none', reconnect: true })
+})
+
+test('the right to reconnect ends with its period and with each way of losing it', async t => {
+  const { service, time, context, idle, start, reconnect } = setup(t)
+  const refusal = error => {
+    assert.deepEqual([error.statusCode, error.message, error.data], [403, 'This device cannot reconnect. Enter a code.', undefined])
+    return true
+  }
+  const lost = mark => {
+    assert.throws(() => service.reconnect(mark), refusal)
+    assert.deepEqual(service.state(undefined, mark), { state: 'none', reconnect: false })
+    assert.equal(service.marks(mark), false)
+    time.now += MINUTE // the entries of this minute
+  }
+  assert.throws(() => service.reconnect(undefined), refusal)
+
+  const late = await idle()
+  time.now += EXTERNAL.reconnectMs - 1
+  assert.equal(service.state(undefined, late.mark).reconnect, true)
+  time.now += 1
+  lost(late.mark)
+
+  const left = await idle()
+  service.logout(undefined, left.mark)
+  lost(left.mark)
+  const out = await start()
+  service.logout(out.token, out.mark)
+  time.now += 30 * MINUTE
+  lost(out.mark)
+
+  const cut = await start()
+  service.end(cut.id)
+  lost(cut.mark)
+  const cutAll = await start()
+  service.endAll()
+  lost(cutAll.mark)
+
+  const removed = await idle(), other = await idle()
+  service.removeRight(removed.id)
+  assert.throws(() => service.removeRight(removed.id), { statusCode: 404 })
+  lost(removed.mark)
+  assert.equal(service.state(undefined, other.mark).reconnect, true)
+  service.removeRights()
+  lost(other.mark)
+
+  const refused = await idle()
+  const no = await reconnect(refused.mark, false)
+  assert.equal(service.authenticate(no.token), null)
+  lost(no.mark)
+
+  const silent = await idle()
+  let mark = silent.mark
+  for (let missed = 1; missed <= EXTERNAL.reconnectMisses; missed++) {
+    assert.equal(service.state(undefined, mark).reconnect, true, `before request ${missed}`)
+    ;({ mark } = service.reconnect(mark))
+    time.now += EXTERNAL.approvalMs
+  }
+  assert.deepEqual(service.view().rights, [])
+  lost(mark)
+
+  const unplugged = await idle()
+  context.settings['hyper-external-host'] = '-'
+  lost(unplugged.mark)
+  context.settings['hyper-external-host'] = 'remote.example.com'
+  lost(unplugged.mark)
+
+  const stopped = await idle()
+  service.dispose()
+  lost(stopped.mark)
+})
+
+test('a reconnect request without a valid mark opens nothing, counts as an entry, and one device waits once', async t => {
+  const { service, time, events, idle } = setup(t)
+  const device = await idle()
+  service.view()
+  const before = events.length
+  for (const mark of [undefined, '', 'x'.repeat(43), device.token, 7]) assert.throws(() => service.reconnect(mark), { statusCode: 403 })
+  assert.deepEqual([service.view().reconnects, events.length], [[], before])
+
+  // A code request and a reconnect request wait side by side.
+  const { code } = await service.issue(DEFAULT)
+  const first = service.reconnect(device.mark)
+  const entered = service.enter(code, PHONE)
+  assert.deepEqual([service.view().request.kind, service.view().reconnects.length], ['code', 1])
+  // The second request of the device is the first one, with a new cookie and a new mark.
+  const second = service.reconnect(first.mark)
+  assert.deepEqual([second.confirm, second.expiresAt], [first.confirm, first.expiresAt])
+  assert.equal(service.view().reconnects.length, 1)
+  assert.equal(service.state(first.token).state, 'none')
+  assert.equal(service.state(second.token).state, 'waiting')
+  assert.throws(() => service.reconnect(first.mark), { statusCode: 403 })
+  assert.equal(service.state(entered.token).state, 'waiting')
+  // 5 refused requests, 3 reconnect requests and the code make 9 entries of this minute.
+  assert.throws(() => service.reconnect(device.mark), { statusCode: 403 })
+  assert.throws(() => service.reconnect(second.mark), { statusCode: 429 })
+  assert.throws(() => service.enter(code, PHONE), { statusCode: 429 })
+
+  const [{ id }] = service.view().reconnects
+  await service.answer(service.view().request.id, false)
+  assert.equal(service.view().reconnects.length, 1)
+  const again = await service.issue(DEFAULT)
+  assert.equal(service.view().reconnects.length, 1)
+  time.now += MINUTE
+  service.enter(again.code, PHONE)
+  await service.answer(id, true)
+  assert.ok(service.authenticate(second.token))
+  assert.equal(service.view().request.kind, 'code')
 })

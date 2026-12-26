@@ -110,6 +110,8 @@
     "answerExternal": { "method": "POST", "path": "/api/external/requests/:id" },
     "endExternalSession": { "method": "DELETE", "path": "/api/external/sessions/:id" },
     "endExternalSessions": { "method": "DELETE", "path": "/api/external/sessions" },
+    "removeExternalRight": { "method": "DELETE", "path": "/api/external/rights/:id" },
+    "removeExternalRights": { "method": "DELETE", "path": "/api/external/rights" },
     "externalHost": { "method": "GET", "path": "/api/external/host" },
     "connectExternalHost": { "method": "POST", "path": "/api/external/host" },
     "disconnectExternalHost": { "method": "DELETE", "path": "/api/external/host" },
@@ -129,6 +131,7 @@
   "externalRoutes": {
     "session": { "method": "GET", "path": "/api/session" },
     "enter": { "method": "POST", "path": "/api/external/enter" },
+    "reconnect": { "method": "POST", "path": "/api/external/reconnect" },
     "logout": { "method": "POST", "path": "/api/external/logout" },
     "touch": { "method": "POST", "path": "/api/external/touch" }
   },

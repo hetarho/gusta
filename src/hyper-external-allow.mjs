@@ -42,6 +42,16 @@ const ROUTES = {
   liveRequests: { ...quiet, answer: ({ requests }, grant) => ({ requests: requests.filter(({ project }) => inScope(grant, project)).map(liveRequest) }) },
 }
 
+// The external listener's own routes, by their key in CONTRACT.externalRoutes. `session: false`: the route is answered
+// without a session. A reconnect request is one of those: its mark alone is asked, and it never renews a session.
+const OWN = {
+  session: { ...quiet, session: false },
+  enter: { ...quiet, session: false },
+  reconnect: { ...quiet, session: false },
+  logout: { ...quiet, session: false }, // also ends a request that waits, and a right to reconnect
+  touch: { ...acts, session: true },
+}
+
 // Client frame → the fields it may carry besides `type` and `conversation`. Another field, such as an access mode,
 // refuses the frame.
 const FRAMES = {
@@ -164,6 +174,15 @@ export function allowRoute(method, pathname, grant) {
     const params = route.method === method && paramsOf(route.path, pathname)
     if (!params) continue
     return 'id' in params && !inScope(grant, params.id) || lobby && !grant.lobby ? null : { name, action, marks, frame, params }
+  }
+  return null
+}
+
+/** @returns {{name: string, action: boolean, session: boolean} | null} null: the listener has no such route of its own */
+export function allowOwn(method, pathname) {
+  for (const [name, { action, session }] of Object.entries(OWN)) {
+    const route = CONTRACT.externalRoutes[name]
+    if (route.method === method && route.path === pathname) return { name, action, session }
   }
   return null
 }

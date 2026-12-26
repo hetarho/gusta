@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CONTRACT } from '../src/hyper-contract.mjs'
-import { allowFrame, allowRoute, filterAnswer, filterEvent, streamsFor } from '../src/hyper-external-allow.mjs'
+import { allowOwn, allowFrame, allowRoute, filterAnswer, filterEvent, streamsFor } from '../src/hyper-external-allow.mjs'
 
 const GRANT = { id: 's', projects: new Set(['a']), lobby: false }
 const READER = { ...GRANT, lobby: true }
@@ -18,7 +18,7 @@ const ALLOWED = {
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
   'accounts', 'addAccount', 'removeAccount', 'signIn', 'signInState', 'signInInput', 'signInCancel', 'answerRights', 'withdrawRights',
-  'external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions',
+  'external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions', 'removeExternalRight', 'removeExternalRights',
   'externalHost', 'connectExternalHost', 'disconnectExternalHost',
   'push', 'subscribePush', 'unsubscribePush',
   'domain', 'connectDomain', 'disconnectDomain', 'ownerScreens', 'additions', 'version', 'upgrade', 'startUpgrade', 'memory', 'deleteMemory',
@@ -316,4 +316,22 @@ test('every Live route is refused for an external session, the answer of a publi
   const live = Object.entries(CONTRACT.routes).filter(([name, { path }]) => name !== 'liveRequests' && /^\/api\/rooms\/:id\/live(\/|$)/.test(path))
   assert.ok(live.some(([name]) => name === 'answerLiveRequest'))
   for (const [name, { method, path }] of live) assert.equal(allowRoute(method, pathOf(path), READER), null, name)
+})
+
+test('the listener\'s own routes are named, and a reconnect request needs no session and is no action of the owner', () => {
+  const own = Object.fromEntries(Object.entries(CONTRACT.externalRoutes).map(([name, { method, path }]) => [name, allowOwn(method, path)]))
+  assert.deepEqual(own, {
+    session: { name: 'session', action: false, session: false },
+    enter: { name: 'enter', action: false, session: false },
+    reconnect: { name: 'reconnect', action: false, session: false },
+    logout: { name: 'logout', action: false, session: false },
+    touch: { name: 'touch', action: true, session: true },
+  })
+  const { method, path } = CONTRACT.externalRoutes.reconnect
+  for (const other of ['GET', 'HEAD', 'DELETE', 'PUT']) assert.equal(allowOwn(other, path), null)
+  assert.equal(allowOwn(method, `${path}/x`), null)
+  for (const grant of [GRANT, READER]) assert.equal(allowRoute(method, path, grant), null)
+  for (const name of ['removeExternalRight', 'removeExternalRights']) {
+    assert.equal(allowRoute(CONTRACT.routes[name].method, pathOf(CONTRACT.routes[name].path), READER), null)
+  }
 })

@@ -12,7 +12,7 @@ import * as externalModule from '../src/hyper-external.mjs'
 import { createHyperServer } from '../src/hyper-server.mjs'
 import { readUiLanguage } from '../src/ui-language.mjs'
 
-const { EXTERNAL, EXTERNAL_COOKIE } = externalModule
+const { EXTERNAL, EXTERNAL_COOKIE, EXTERNAL_MARK_COOKIE } = externalModule
 const HOST = 'remote.example.com'
 const ORIGIN = `https://${HOST}`
 const MINUTE = 60_000
@@ -105,12 +105,13 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
     const entered = await call('POST', '/api/external/enter', { body: { code }, headers: PHONE })
     assert.equal(entered.status, 200)
     const { id } = external.view().request
-    return { entered, id, headers: { cookie: entered.headers['set-cookie'][0].split(';')[0] }, approve: () => external.answer(id, true) }
+    const [cookie, mark] = entered.headers['set-cookie'].map(text => text.split(';')[0])
+    return { entered, id, headers: { cookie }, mark, approve: () => external.answer(id, true) }
   }
   const session = async scope => {
-    const { id, headers, approve } = await enter(scope)
+    const { id, headers, mark, approve } = await enter(scope)
     await approve()
-    return { id, headers }
+    return { id, headers, mark }
   }
   return { server, context, external, env, time, calls, logs, made, open, call, enter, session }
 }
@@ -183,10 +184,13 @@ test('before a session only the client files, the session state and the entry an
   assert.match(script.headers['content-security-policy'], /default-src 'self'/)
   assert.equal((await call('POST', '/')).status, 405)
   const state = await call('GET', '/api/session')
-  assert.deepEqual(state.json(), { plane: 'external', state: 'none', language: await readUiLanguage(), protocol: PROTOCOL })
+  assert.deepEqual(state.json(), { plane: 'external', state: 'none', reconnect: false, language: await readUiLanguage(), protocol: PROTOCOL })
   assert.equal(state.headers['cache-control'], 'no-store')
 
-  const { externalRoutes: { session, enter, ...own } } = CONTRACT
+  const { externalRoutes: { session, enter, reconnect, ...own } } = CONTRACT
+  // A reconnect request needs no session, and without a mark it is refused.
+  assert.equal((await call(reconnect.method, reconnect.path)).status, 403)
+  assert.equal((await call(reconnect.method, reconnect.path, { headers: { origin: undefined } })).status, 403)
   const targets = [...Object.values(CONTRACT.routes).filter(({ path }) => path !== session.path), ...Object.values(own),
     { method: 'GET', path: '/api' }, { method: 'GET', path: '/api/none' }, { method: 'HEAD', path: session.path }, { method: 'GET', path: enter.path }]
   for (const { method, path: target } of targets) assert.equal((await call(method, target.replace(/:\w+/g, 'a'))).status, 401, `${method} ${target}`)
@@ -208,12 +212,15 @@ test('a right code waits with the confirmation number and becomes active on appr
   assert.equal((await call('POST', '/api/external/enter', { body: { code: '1' } })).status, 400)
   assert.equal((await call('POST', '/api/external/enter', { body: { code: '1'.repeat(5000) } })).status, 413)
   const { entered, headers, approve } = await enter()
-  const [cookie, ...more] = entered.headers['set-cookie']
+  const [cookie, mark, ...more] = entered.headers['set-cookie']
   assert.equal(more.length, 0)
   assert.match(cookie, new RegExp(`^${EXTERNAL_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict$`))
+  // The mark outlasts the longest idle time and the reconnect period after it.
+  const [, lifetime] = mark.match(new RegExp(`^${EXTERNAL_MARK_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=(\\d+)$`))
+  assert.ok(lifetime * 1000 > EXTERNAL.reconnectMs + Math.max(...EXTERNAL.lengths) * MINUTE)
   const { confirm } = external.view().request
   assert.deepEqual(entered.json(), { confirm, expiresAt: new Date(time.now + EXTERNAL.approvalMs).toISOString() })
-  const shown = { plane: 'external', device: 'Chrome on Android', minutes: 30, lobby: false, projects: [{ id: 'a', name: 'One' }], language: await readUiLanguage(), protocol: PROTOCOL }
+  const shown = { plane: 'external', device: 'Chrome on Android', minutes: 30, lobby: false, reconnect: false, projects: [{ id: 'a', name: 'One' }], language: await readUiLanguage(), protocol: PROTOCOL }
   assert.deepEqual((await call('GET', '/api/session', { headers })).json(), { ...shown, state: 'waiting', confirm })
   const early = await call('GET', '/api/rooms', { headers })
   // The cookie of a waiting request stays.
@@ -526,4 +533,57 @@ test('only an action of the owner starts the idle time again', { timeout: 10_000
   assert.equal((await call('POST', '/api/rooms/a/frame', { headers, body: { type: 'models' } })).status, 403)
   time.now += 2000
   assert.equal((await call('GET', '/api/session', { headers })).json().state, 'none')
+})
+
+test('a device whose session ended by its idle time reconnects with its mark alone', { timeout: 10_000 }, async t => {
+  const { call, calls, external, session, time } = await start(t)
+  const { reconnect, logout, touch } = CONTRACT.externalRoutes
+  const cleared = name => `${name}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`
+  const ask = cookie => call(reconnect.method, reconnect.path, { headers: { cookie } })
+  const valueOf = text => text.split(';')[0]
+
+  const old = await session()
+  const both = `${old.headers.cookie}; ${old.mark}`
+  // The owner's action sets the mark again with a whole lifetime. A reconnect request during the session is refused and keeps it.
+  const touched = await call(touch.method, touch.path, { headers: { cookie: both } })
+  assert.deepEqual([touched.status, touched.headers['set-cookie'].map(valueOf)], [204, [old.mark]])
+  const early = await ask(both)
+  assert.deepEqual([early.status, early.headers['set-cookie']], [403, undefined])
+  const refusal = early.json()
+
+  time.now += 30 * MINUTE
+  const ended = await call('GET', '/api/session', { headers: { cookie: both } })
+  assert.deepEqual([ended.json().state, ended.json().reconnect], ['none', true])
+  assert.deepEqual(Object.keys(ended.json()).sort(), ['language', 'plane', 'protocol', 'reconnect', 'state'])
+  assert.deepEqual(ended.headers['set-cookie'], [cleared(EXTERNAL_COOKIE)])
+  // A request from another site, and one with a mark that never was, start nothing.
+  assert.equal((await call(reconnect.method, reconnect.path, { headers: { cookie: old.mark, origin: 'https://other.example' } })).status, 403)
+  const unknown = await ask(`${EXTERNAL_MARK_COOKIE}=${'x'.repeat(43)}`)
+  assert.deepEqual([unknown.status, unknown.json(), unknown.headers['set-cookie']], [403, refusal, [cleared(EXTERNAL_MARK_COOKIE)]])
+  assert.deepEqual(external.view().reconnects, [])
+
+  const asked = await ask(old.mark)
+  assert.equal(asked.status, 200)
+  const [waiting] = external.view().reconnects
+  assert.deepEqual(asked.json(), { confirm: waiting.confirm, expiresAt: waiting.expiresAt })
+  const [cookie, mark] = asked.headers['set-cookie'].map(valueOf)
+  assert.ok(cookie.startsWith(`${EXTERNAL_COOKIE}=`) && mark.startsWith(`${EXTERNAL_MARK_COOKIE}=`) && mark !== old.mark)
+  const headers = { cookie: `${cookie}; ${mark}` }
+  assert.equal((await call('GET', '/api/session', { headers })).json().confirm, waiting.confirm)
+  assert.equal((await call('GET', '/api/rooms', { headers })).status, 401)
+  await external.answer(waiting.id, true)
+  assert.equal((await call('GET', '/api/session', { headers })).json().state, 'active')
+  assert.deepEqual((await call('GET', '/api/rooms', { headers })).json().map(({ id }) => id), ['a'])
+  // The earlier cookie and mark open nothing, and the same refusal answers them.
+  const stale = await ask(both)
+  assert.deepEqual([stale.status, stale.json(), stale.headers['set-cookie']], [403, refusal, [cleared(EXTERNAL_MARK_COOKIE)]])
+
+  // Log-out with the mark alone ends the right and clears both cookies.
+  time.now += 30 * MINUTE
+  assert.equal(external.view().rights.length, 1)
+  const out = await call(logout.method, logout.path, { headers: { cookie: mark } })
+  assert.deepEqual([out.status, out.headers['set-cookie']], [204, [cleared(EXTERNAL_COOKIE), cleared(EXTERNAL_MARK_COOKIE)]])
+  assert.deepEqual(external.view().rights, [])
+  assert.equal((await call(logout.method, logout.path, { headers: { cookie: mark } })).status, 401)
+  assert.deepEqual(calls, [])
 })
