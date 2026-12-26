@@ -426,7 +426,4 @@ gusta-kind: report
 - task checks: 2 runs, 0m
 
 ## next
-- loop stopped: signal
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- priority task: T477
-- session branch on origin: gusta-session-start-acctrch-ba19be95 at 2872834f15bf34f3a21fad739e498e51238e1dea
+- loop stopped: host-lost
