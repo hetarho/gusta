@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| atu1 | srv2304254 | autopilot | 2026-12-26T22:57Z | 2026-12-26T23:31Z | T526 | gusta-session-start-atu1-5d93c742 | 858a408cda5d | b918a32a059580b6c53e0d4e |
+| atu1 | srv2304254 | autopilot | 2026-12-26T22:57Z | 2026-12-26T23:37Z | - | gusta-session-start-atu1-5d93c742 | 433416f05686 | b918a32a059580b6c53e0d4e |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -597,8 +597,10 @@ gusta-kind: sessions
 | T525 | atu1 | gusta-session-start-atu1-5d93c742 | e8f47e170009 | 2026-12-26T23:10Z |
 | T541 | atu1 | gusta-session-start-atu1-5d93c742 | 1d92a1c6ec5f | 2026-12-26T23:21Z |
 | T542 | atu1 | gusta-session-start-atu1-5d93c742 | 2676dd92c7be | 2026-12-26T23:30Z |
+| T526 | atu1 | gusta-session-start-atu1-5d93c742 | 433416f05686 | 2026-12-26T23:37Z |
 
 ## log
+- 261226 T526 done
 - 261226 T542 done
 - 261226 T541 done
 - 261226 T525 done
@@ -618,4 +620,3 @@ gusta-kind: sessions
 - 261226 gusta-update-ssot HYPER start
 - 261226 gusta-create-task ARCH r45: T531 T532 T533 (inbox language); ideation inbox-owner-language stays ready for the screen question
 - 261226 sketch external-reconnect start
-- 261226 gusta-update-ssot ARCH start
