@@ -57,6 +57,8 @@ gusta-registered: true
 | T501 | A probe of a tool is killed when it ignores its time limit | ARCH | - | todo |
 | T502 | An upgrade keeps the running version and the one before it | HYPER ARCH | - | todo |
 | T503 | Tests leave no process and no folder behind | ARCH | - | todo |
+| T518 | The owner's removal of a workspace takes a remote branch only at the commit GUSTA itself pushed | ARCH HYPER | - | todo |
+| T519 | A closed comparison keeps changed remote variants to its end, asks again after a new publish, and is taken over by another device | ARCH HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -75,3 +77,4 @@ gusta-registered: true
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T493
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
+- gusta-implement-task T518 T519
