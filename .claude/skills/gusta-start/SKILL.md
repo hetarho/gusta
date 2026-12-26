@@ -59,6 +59,7 @@ CLI는 `gusta` 뒤에 붙인다.
 | 규칙·동작을 바꾸는 요청 | [요청 실행](references/request.md)대로 `vibe loop --request-file` | 기획 단위 → 태스크 단위 |
 | 작은 버그·문구·스타일 수정 요청 | 아래 경량 경로 | 시작 대화 |
 | inbox 정리 요청 | `vibe inbox list`에서 확인받은 것만 `vibe inbox resolve --id <id> --log '<한 줄>'`. 결정을 바꾸는 요청은 /gusta sketch로 보낸다 | 시작 대화(CLI만) |
+| inbox 번역 요청 | [inbox 번역](references/inbox-translate.md)을 읽고 그대로 한다 | 시작 대화(CLI만) |
 | 원격에서 이어가기·상태 보존만 | 수정·반영 없이 `vibe checkpoint --handoff --tag <tag>` | 시작 대화(CLI만) |
 | 일 없음·parked만 남음 | 새 일을 만들지 않고 마감한다 | — |
 
