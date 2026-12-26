@@ -1035,10 +1035,11 @@ export function create(context) {
   }
 
   // The workspaces of the room that hold work not landed (HYPER-41): [{ conversation, bytes, age, commits, dirty }].
-  // `dirty` is null when Git could not count the changed files. One whose conversation is not known is left out.
+  // `dirty` is null when Git could not count the changed files. One whose conversation is not known is left out, and
+  // one the owner switched to another branch: what is there is not the conversation's, and is never removed here.
   async function unlanded(room) {
     const { kept: staying } = await sweep(room, { remove: false })
-    return staying.filter(({ conversation, commits, dirty }) => conversation && (commits > 0 || dirty !== 0))
+    return staying.filter(({ conversation, commits, dirty, own }) => conversation && own && (commits > 0 || dirty !== 0))
       .map(({ conversation, bytes, age, commits, dirty }) => ({ conversation, bytes, age, commits, dirty }))
   }
 
@@ -1058,6 +1059,8 @@ export function create(context) {
         if (!removed) throw refuse(404, t('This conversation has no workspace.', '이 대화에는 작업 공간이 없습니다.'))
       } catch (error) {
         if (error.statusCode) throw error
+        if (error.code === 'NOT_OWN') throw refuse(409, t('This workspace was switched to another branch. It is kept: remove it with Git when its work is no longer wanted.',
+          '이 작업 공간은 다른 브랜치로 전환되어 있어 지우지 않았습니다. 그 작업이 필요 없으면 Git으로 직접 지우세요.'))
         throw refuse(424, error.code === 'REMOTE_KEPT'
           ? t(`The workspace and its branch are removed here, but the remote ${error.remote} kept the branch.`, `작업 공간과 브랜치는 여기서 지웠지만 원격 ${error.remote}에는 브랜치가 남았습니다.`)
           : t('Git could not remove the workspace.', 'Git이 작업 공간을 지우지 못했습니다.'))

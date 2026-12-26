@@ -73,8 +73,9 @@ const folderBytes = async folder => Number((await run('du', ['-sk', folder])).st
 // the same commit, there (HYPER-41, ARCH-33). The server calls it as the project user when there is one.
 // `conversations`: [{ id, busy, at }] of the room. `busy`: a turn or a run works in it, or it waits for an answer.
 // `at`: the time of its last message. `remove: false` only lists. `sizes: false` leaves `bytes` null: measuring is slow.
-// Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, why }] }. `freed`: the bytes of the
-// removed ones. `age`: milliseconds since the workspace was made. `dirty`: its changed and untracked files.
+// Answers { removed, freed, kept: [{ conversation, path, bytes, age, commits, dirty, own, why }] }. `freed`: the bytes of
+// the removed ones. `age`: milliseconds since the workspace was made. `dirty`: its changed and untracked files.
+// `own`: the folder is on the branch made for its conversation.
 // `why` it stays: off (SETTINGS prune-branches), unknown (no conversation is known, or Git cannot say), busy, recent,
 // ahead (commits not landed), dirty, failed (Git refused the removal). A folder that is not on the conversation's own
 // branch, or whose branch is where work lands, is unknown: only the branch GUSTA made goes, and never as its own proof.
@@ -96,7 +97,8 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
     const talks = conversations.filter(({ id }) => id.slice(0, 8) === short)
     // The branch `openWorkspace` made last for the conversation, by name: another one there is the owner's.
     const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
-    const own = tree.branch === branchOf(short, round) && tree.branch !== lands.branch ? tree.branch : null
+    const named = tree.branch === branchOf(short, round)
+    const own = named && tree.branch !== lands.branch ? tree.branch : null
     const states = own ? await Promise.all(lands.commits.map(land => landedState({ cwd: root, branch: `refs/heads/${own}`, land, git: run }))) : []
     const state = states.find(({ state }) => state === 'landed') ?? states.find(({ state }) => state === 'ahead') ?? { state: 'unknown', commits: 0 }
     const clean = await worktreeClean({ cwd: tree.path, git: status })
@@ -125,31 +127,38 @@ export async function sweepWorkspaces({ root, conversations = [], remove = true,
     const dirty = clean ? 0 : await status(tree.path, ['status', '--porcelain', '--untracked-files=all']).then(text => text.split('\n').filter(Boolean).length, () => null)
     const made = await stat(path.join(tree.path, '.git')).then(({ mtimeMs }) => mtimeMs, () => null)
     result.kept.push({ conversation: talks[0]?.id ?? null, path: tree.path, bytes: await measure(tree.path), age: made === null ? null : Math.max(0, now() - made),
-      commits: state.commits, dirty, why })
+      commits: state.commits, dirty, own: named, why })
   }
   return result
 }
 
-// Removes the workspace of the conversation with whatever it holds, and its branch here and on every remote that has
-// it (HYPER-41): the owner said yes to the loss, so nothing is compared. Answers { removed }: false when it has none.
-// Only the branch `openWorkspace` made goes: one the owner switched the folder to stays. It throws when Git refuses to
-// remove the folder, and with `remote` set when the folder and the branch went but that remote kept its copy.
+// Removes the workspace of the conversation with whatever it holds, and its branch here and on the remotes
+// (HYPER-41): the owner said yes to the loss of what the room listed. Answers { removed }: false when it has none.
+// It throws NOT_OWN and removes nothing when the folder is not on the branch `openWorkspace` made: what is there was
+// not listed. It throws when Git refuses to remove the folder, and REMOTE_KEPT with `remote` set when the folder and
+// the branch went but that remote kept its copy. A remote's copy goes only while it is where this clone saw it last,
+// with nothing beyond the branch removed here (ARCH-33): other commits there were not listed either.
 // The server calls it as the project user when there is one. `deps.git(cwd, args)` rejects when Git fails.
 export async function removeWorkspace({ root, conversation }, deps = {}) {
   const run = deps.git ?? git
   const found = await look(root, conversation)
   if (!found?.registered) return { removed: false }
+  if (found.folder && !await onOwnBranch(found)) throw Object.assign(new Error('The workspace is not on the branch of its conversation.'), { code: 'NOT_OWN' })
   const short = conversation.slice(0, 8)
   await run(root, ['worktree', 'remove', '--force', found.place])
   if (!found.tip) return { removed: true }
+  const remotes = (await run(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).split('\n')
+    .filter(ref => ref.split('/').slice(3).join('/') === found.branch).map(ref => ref.split('/')[2])
+  const seen = new Map()
+  for (const remote of remotes) seen.set(remote, await commitOf(root, `refs/remotes/${remote}/${found.branch}`))
   await run(root, ['branch', '-D', found.branch])
   const round = Number((await run(root, ['config', '--get', roundKey(short)]).catch(() => ''))?.trim()) || 0
   await run(root, ['config', roundKey(short), String(round + 1)])
-  const remotes = (await run(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes'])).split('\n')
-    .filter(ref => ref.split('/').slice(3).join('/') === found.branch).map(ref => ref.split('/')[2])
-  for (const remote of remotes) {
-    try { await run(root, ['push', '--quiet', remote, `:refs/heads/${found.branch}`]) }
-    catch (error) { throw Object.assign(new Error(`The remote ${remote} kept the branch.`), { code: 'REMOTE_KEPT', remote, cause: error }) }
+  for (const [remote, commit] of seen) {
+    try {
+      await run(root, ['merge-base', '--is-ancestor', commit, found.tip])
+      await run(root, ['push', '--quiet', `--force-with-lease=refs/heads/${found.branch}:${commit}`, remote, `:refs/heads/${found.branch}`])
+    } catch (error) { throw Object.assign(new Error(`The remote ${remote} kept the branch.`), { code: 'REMOTE_KEPT', remote, cause: error }) }
   }
   return { removed: true }
 }
