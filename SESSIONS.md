@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ce6ad357 | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:42Z | T465 | gusta-session-start-ce6ad357-88222062 | 3b09f39d4924 | 8b0f7f86cd92b31a34352f66 |
+| ce6ad357 | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:44Z | - | gusta-session-start-ce6ad357-88222062 | 7f9920a96d3b | 8b0f7f86cd92b31a34352f66 |
 | inmodel | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:43Z | T460 | gusta-session-start-inmodel-458cad6b | e855459f664d | 8a3461b5b00cbd2799822f5a |
 
 ## inbox
@@ -535,8 +535,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T461 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 2026-12-26T05:40Z |
 | T459 | inmodel | gusta-session-start-inmodel-458cad6b | cf49941dbe19 | 2026-12-26T05:41Z |
+| T465 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 7f9920a96d3b | 2026-12-26T05:44Z |
 
 ## log
+- 261226 T465 done
 - 261226 T459 done
 - 261226 gusta-create-task T463 T464: room unread without a notice (follow-up of T461)
 - 261226 T461 done
@@ -556,4 +558,3 @@ gusta-kind: sessions
 - 261226 T455 done
 - 261226 T452 done
 - 261226 sketch delegated-default-model: ARCH r39 HYPER r43 -> T452 T453 T454
-- 261226 sketch delegated-default-model start
