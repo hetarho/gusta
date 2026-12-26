@@ -513,6 +513,7 @@ gusta-kind: sessions
 - 261226 suggest -: 0.26.0 릴리스 뒤 후속(소유자 결정 261225~26): (1) test/hyper-live-units.test.mjs의 'the end of the serve command ends the unit' 테스트가 강한 부하에서 흔들린다 — 도우미가 5초만 기다림(T450 limits). (2) Live 탭에 새 디자인(smoked glass)이 아직 입혀지지 않았다 — T446 때 그 폴더가 checkout에 없었다. (3) 값·도메인 삭제 전 확인을 넣을지 미정(T422 decided fa01e69c).
 - 261226 decided T452: T452: 기본값이 도구 자체 설정으로 바뀌며 touches 밖 두 곳도 같이 고쳐야 했다 → 선택: touches를 넓혀 work-providers(Yammy는 이 선택을 받지 않음, 난이도 알림 출력)와 work-scout(도구가 하나면 같은 설정으로 한 번 더)를 고치고, 옛 기본값을 가정한 테스트 6개 파일은 difficulty 설정으로 옮겼다. 대안: 후속 태스크로 분리(그동안 Yammy 세션이 자체 설정으로 돌고 탐색 재시도가 막힘).
 - 261226 decided T453: T453 HYPER-38: 모델 상태는 로비·작업방 코드가 만들어 touches를 그 호출부까지 넓혔다. 값은 도구의 이름 그대로 두고 선택 필드 names·ran을 더했다. 별칭의 버전은 도구가 알려 준 가장 높은 값이다. 설정 모델은 화면을 볼 때도 읽고(작업방은 프로젝트 사용자, 10분에 한 번) 첫 화면은 그 응답을 기다린다(최대 15초). 대안: 턴이 돈 뒤에만 버전 표시
+- 261226 suggest T454: T454: agents 시트의 난이도 선택은 지금 src/chat-setup.mjs가 지원하지 않는다(readSetup은 difficulty를 null로 주고 saveSetup은 거절) → T454 touches에 src/chat-setup.mjs와 test/chat-setup.test.mjs를 더한다. 이름은 setup의 names·own, 모델 상태의 names·ran을 쓴다
 
 ## unlanded
 | id | tag | branch | commit | at |
