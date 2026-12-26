@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r39 | Development and verification rules for the GUSTA kit.
+> r40 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -109,6 +109,12 @@ gusta-first: [1, 3, 5]
     - A coordinator can name the difficulty of a scout or a comparison: simple (the smallest class with high effort), normal (the start above) or hard (one class above balanced with high effort).
     - Without that exact combination the nearest one by the catalog's capability score runs. A tie goes to the same model class, then to the cheaper one.
     - A tool whose models cannot be read runs at its own setting.
+  - A coordinator can also pin the effort of a scout, as it can pin the tool and the model. The pin holds for every session of that scout command. ← the difficulty names a class and an effort together, and a question can need only one of them changed
+    - With a pinned effort, the model is the pinned one, else the one the tool would run without the pin: the owner's chosen model, the class of the difficulty, or the tool's own.
+    - An effort that the tool or that model does not take is refused with the reason before any session of the command starts. It is never replaced by another effort, model or class. ← a pin that is changed silently is not a pin
+    - When no tool is pinned, a tool that cannot take the effort is passed over for the next one of the interpretation. The command is refused when none can.
+    - At the tool's own setting GUSTA does not know the model. The effort is refused only when no model the tool lists takes it. A tool whose models cannot be read gets the effort as named.
+    - The preview and the result show the effort that the session was given.
   - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
@@ -324,6 +330,7 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.
 - r39 261226 ARCH-9✎ ARCH-15✎ Delegated sessions by difficulty unless one model is chosen → at the tool's own setting by default, with by difficulty and one model as the other choices. Model names alone → with their version where the tool reports one.
 - r38 261225 ARCH-1✎ ARCH-32✎ A port checked before the connection → the open connection itself is checked before the request is sent. The tool that tells whose a port is was unstated → `ss` with `--cgroup`, reported by the setup check and installed by the first run.
 - r37 261225 ARCH-32✎ A product's port reached whoever listens on it → only the published version's unit, at a publishing and at each request.
