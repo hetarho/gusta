@@ -29,7 +29,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 39 | 39 | - | 0 |
-| HYPER | 44 | 44 | - | 0 |
+| HYPER | 45 | 45 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -50,6 +50,8 @@ gusta-registered: true
 | T454 | The sheets show three model choices and model versions | ARCH HYPER | T452 T453 | todo |
 | T456 | The room list carries the time of each room's last chat | HYPER | - | todo |
 | T457 | Home sorts rooms by last chat and shows its time | HYPER | T456 | todo |
+| T459 | The model control stands in the input box | HYPER | - | todo |
+| T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -66,3 +68,4 @@ gusta-registered: true
 - gusta-implement-task T408
 - gusta-implement-task T452
 - gusta-implement-task T456
+- gusta-implement-task T459
