@@ -71,7 +71,7 @@ function serve(t) {
     installedVersion: () => SERVER_VERSION, identityEnvironment: () => ({}), preferencePrompt: () => '',
     readProject: () => projectParts({}), readProposals: () => [], readReports: () => [],
     syncInbox: () => null, readInbox: () => ({ counts: {}, entries: [], next: null }), confirmEntry: () => ({ already: false }),
-    branchState: () => branch.state, removeTree: () => null,
+    branchState: () => branch.state, removeTree: () => null, removeOrphans: () => 0,
     readProjectFiles: async () => ({ text: await readFile(settings, 'utf8'), state: null }),
     vibeSettings: async options => { lock(false); try { return await vibeSettings(options) } finally { lock(true) } },
   }

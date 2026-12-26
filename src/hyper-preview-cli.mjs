@@ -77,7 +77,7 @@ async function launch(command, { cwd, port, log, env }) {
   } finally { await file.close() }
 }
 
-async function start({ values, root, workspace, env, t }) {
+async function start({ values, root, workspace, env, t, removeTree }) {
   const { branch, command } = values
   if (!branch) fail(t('--branch is required.', '--branch가 필요합니다.'))
   if (!command?.trim()) fail(t(
@@ -122,15 +122,17 @@ async function start({ values, root, workspace, env, t }) {
       return preview
     } catch (error) {
       if (pid) await stopGroup(pid)
+      // The notice carries the reason alone: a server log can hold secrets.
+      const tail = pid ? (await readFile(log, 'utf8').catch(() => '')).trimEnd().split('\n').slice(-8) : []
       if (replaced) {
-        await rm(record, { force: true })
+        // Nothing is left to look at: the worktree goes with its record and log. This start holds their lock.
+        await (removeTree ?? (await import('./hyper-previews.mjs')).dropTree)(root, { file: record, tree })
+          .catch(failure => tail.push(t(`The worktree was not removed (${failure.code ?? failure.message}).`, `worktree를 지우지 못했습니다(${failure.code ?? failure.message}).`)))
         await withdraw({ root, kind: 'branch', name: branch }, { env })
       }
       const told = await announceFailure({ root, name: branch, reason: error.message }, { env }).then(() => true, () => false)
-      // The notice carries the reason alone: a server log can hold secrets.
-      const tail = pid ? (await readFile(log, 'utf8').catch(() => '')).trimEnd().split('\n').slice(-8) : []
       fail(t(`The preview of ${branch} did not start: ${error.message}`, `${branch} 미리보기를 시작하지 못했습니다: ${error.message}`),
-        [...tail, ...(pid ? [log] : []), ...(told ? [] : [t('The room was not told.', '방에 알리지 못했습니다.')])])
+        [...tail, ...(told ? [] : [t('The room was not told.', '방에 알리지 못했습니다.')])])
     }
   })
 }
@@ -153,7 +155,8 @@ const COMMANDS = {
   },
 }
 
-export async function previewCLI(_command, [step, ...args], { env = process.env, stdout = process.stdout } = {}) {
+// `removeTree` stands in for the removal of a failed start's worktree.
+export async function previewCLI(_command, [step, ...args], { env = process.env, stdout = process.stdout, removeTree } = {}) {
   const t = translator(await readUiLanguage())
   if (!Object.hasOwn(COMMANDS, step ?? '')) fail(t('Use: gusta hyper preview <start|stop|list>', '사용법: gusta hyper preview <start|stop|list>'))
   let parsed
@@ -162,6 +165,6 @@ export async function previewCLI(_command, [step, ...args], { env = process.env,
   const { values, positionals } = parsed
   const workspace = await inspectWorkspace({ targetRoot: values.target })
   if (!workspace.git?.head) fail(t('Run this in a project folder with a commit.', '커밋이 있는 프로젝트 폴더에서 실행하세요.'))
-  const result = await COMMANDS[step].run({ values, positionals, workspace, root: mainRoot(workspace), env, t })
+  const result = await COMMANDS[step].run({ values, positionals, workspace, root: mainRoot(workspace), env, t, removeTree })
   stdout.write(`${values.json ? JSON.stringify(result) : COMMANDS[step].text(result, t)}\n`)
 }
