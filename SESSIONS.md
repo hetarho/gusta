@@ -568,6 +568,7 @@ gusta-kind: sessions
 - 261226 parked T497: T497: review findings remain after 2 fix rounds (P1 T514 · src/hyper-workspaces.mjs:170–172); decide how to proceed
 - 261226 decided T498: T498: how vibe prune prints its one line and what marks a worktree as GUSTA's. Chosen: the line goes to standard error and into the JSON as summary, so callers that parse standard output go on working (alternative: replace the JSON with the line). A worktree is GUSTA's by its branch prefix and by living under the worktree home, or for a session and a Yammy candidate by the session marker of that branch, because vibe session open accepts a path outside the home (alternative: the home alone, which would leave such sessions for good). A remote branch at another tip than the local one now stays even when land holds it.
 - 261226 decided T500: vibe prune의 요약 줄에 실행 기록 수를 항상 쓸까, 지운 것이 있을 때만 쓸까? 지운 것이 있을 때만 쓴다(실행 기록 N). 대안: 항상 쓰기. 이유: 기존 테스트 두 곳(test/prune.test.mjs, test/vibe.test.mjs)이 이전 줄과 결과를 그대로 검사하고 touches 밖이다
+- 261226 decided T499: T499 runs on codex instead of claude[default]: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 
 ## unlanded
 | id | tag | branch | commit | at |
