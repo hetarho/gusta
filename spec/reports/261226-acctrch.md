@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-acctrch
-> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T09:19:13.620Z | to:2026-12-26T11:04:35.296Z | push:-
 
 ## done
 - task T473: completed · claude[default]/opus@medium (dec77995dc50)
@@ -447,12 +447,11 @@ gusta-kind: report
 - review T476 (unit 5): changes_requested by codex, 1 findings → T487
 - review T487 (unit 6): approved by codex
 - shared integration: held (-); full verification is not repeated automatically.
-- time: 30m — implementation 26m/6 (model 22m, task checks 4m), gate 0m, CI 0m, host 5m; slowest T476 7m; input 8.6M tokens, cache read 95%
-- task checks: 8 runs, 4m
 - review T489 (unit 2): approved by codex
+- time: 4m — planning 2m/1, implementation 2m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T489 2m; input 0.8M tokens, cache read 89%
+- task checks: 1 runs, 0m
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- landing waits: held — The owner decides on the review findings of T474 (the parked inbox line) first.
-- session branch on origin: gusta-session-start-acctrch-ba19be95 at c81251386d9fca0abc1b956f33ef17b3db14df50
+- session branch on origin: gusta-session-start-acctrch-ba19be95 at 976a178a064c7f859d75b38d75dcf5c3bdf7a563
