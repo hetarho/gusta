@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | waitview | srv2304254 | autopilot | 2026-12-26T09:57Z | 2026-12-26T11:00Z | - | gusta-session-start-waitview-e9798664 | 2ef1fd38be98 | 77343a1e5630033c30236b3d |
-| acctrch | srv2304254 | autopilot | 2026-12-26T11:00Z | 2026-12-26T11:02Z | T489 | gusta-session-start-acctrch-ba19be95 | ecc249e3d1b2 | 69c52022aa1d396b9bce2f67 |
+| acctrch | srv2304254 | autopilot | 2026-12-26T11:00Z | 2026-12-26T11:04Z | - | gusta-session-start-acctrch-ba19be95 | ecc249e3d1b2 | 69c52022aa1d396b9bce2f67 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -574,8 +574,10 @@ gusta-kind: sessions
 | T482 | waitview | gusta-session-start-waitview-e9798664 | a772b42ac91e | 2026-12-26T10:32Z |
 | T483 | waitview | gusta-session-start-waitview-e9798664 | d853489dfaa3 | 2026-12-26T10:50Z |
 | T488 | waitview | gusta-session-start-waitview-e9798664 | 4083fc7171e3 | 2026-12-26T10:58Z |
+| T489 | acctrch | gusta-session-start-acctrch-ba19be95 | ecc249e3d1b2 | 2026-12-26T11:04Z |
 
 ## log
+- 261226 T489 done
 - 261226 gusta-create-task T489 created (ARCH-16 relay fix, no ssot change)
 - 261226 gusta-create-task ARCH-16 relay credential fix start
 - 261226 T474 review finding (quoted Bearer token left in the sign-in relay): the owner chose one more fix round, run as a request
@@ -595,4 +597,3 @@ gusta-kind: sessions
 - 261226 T474 done
 - 261226 sketch turn-wait-view done: ARCH r42 HYPER r49, T478-T483
 - 261226 T477 done
-- 261226 sketch turn-wait-view start
