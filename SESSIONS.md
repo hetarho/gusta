@@ -516,6 +516,7 @@ gusta-kind: sessions
 - 261226 decided T453: T453 HYPER-38: 모델 상태는 로비·작업방 코드가 만들어 touches를 그 호출부까지 넓혔다. 값은 도구의 이름 그대로 두고 선택 필드 names·ran을 더했다. 별칭의 버전은 도구가 알려 준 가장 높은 값이다. 설정 모델은 화면을 볼 때도 읽고(작업방은 프로젝트 사용자, 10분에 한 번) 첫 화면은 그 응답을 기다린다(최대 15초). 대안: 턴이 돈 뒤에만 버전 표시
 - 261226 suggest T454: T454: agents 시트의 난이도 선택은 지금 src/chat-setup.mjs가 지원하지 않는다(readSetup은 difficulty를 null로 주고 saveSetup은 거절) → T454 touches에 src/chat-setup.mjs와 test/chat-setup.test.mjs를 더한다. 이름은 setup의 names·own, 모델 상태의 names·ran을 쓴다
 - 261226 decided HYPER-10 T456: 홈 방 목록의 마지막 채팅 시각 기준? 방의 모든 대화(닫힌 대화 포함) 중 가장 최근 메시지로 정함, 빈 대화를 연 것은 채팅이 아님. 대안: 마지막으로 쓴 대화만, 내 메시지만. 이유: 지난 대화 목록의 시각과 같은 기준이라 두 화면이 어긋나지 않음
+- 261226 decided HYPER-10 T457: 채팅이 없는 방의 위치와 표시, 시각 표기? 자기 묶음의 맨 아래에 두고 아직 대화가 없다고 표시, 시각은 지난 대화 목록과 같은 날짜+시각을 둘째 줄에 두고 좁으면 상태 글을 먼저 줄임. 대안: 묶음 맨 위, 빈칸, 몇 분 전 같은 상대 표기. 이유: 최근에 쓴 방이 먼저 보이고 표기가 한 가지로 유지됨
 
 ## unlanded
 | id | tag | branch | commit | at |
