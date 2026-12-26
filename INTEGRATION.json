@@ -980,6 +980,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "b0fabb04763426c9de3fb550": {
+      "id": "b0fabb04763426c9de3fb550",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "a9395a2c",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-a9395a2c-37b62714",
+      "head": "c6f58c5373eb8a69f7d3a52c195d51dabd9f6156",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-26T06:10:37.018Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
