@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T03:49Z | T452 | gusta-session-start-dlgmodel-c67cb602 | 2ebf6e61ece3 | 76d8b0db5f7ce7c53f03cd00 |
+| dlgmodel | srv2304254 | autopilot | 2026-12-26T03:34Z | 2026-12-26T03:49Z | - | gusta-session-start-dlgmodel-c67cb602 | 2ebf6e61ece3 | 76d8b0db5f7ce7c53f03cd00 |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -513,7 +513,13 @@ gusta-kind: sessions
 - 261226 suggest -: 0.26.0 릴리스 뒤 후속(소유자 결정 261225~26): (1) test/hyper-live-units.test.mjs의 'the end of the serve command ends the unit' 테스트가 강한 부하에서 흔들린다 — 도우미가 5초만 기다림(T450 limits). (2) Live 탭에 새 디자인(smoked glass)이 아직 입혀지지 않았다 — T446 때 그 폴더가 checkout에 없었다. (3) 값·도메인 삭제 전 확인을 넣을지 미정(T422 decided fa01e69c).
 - 261226 decided T452: T452: 기본값이 도구 자체 설정으로 바뀌며 touches 밖 두 곳도 같이 고쳐야 했다 → 선택: touches를 넓혀 work-providers(Yammy는 이 선택을 받지 않음, 난이도 알림 출력)와 work-scout(도구가 하나면 같은 설정으로 한 번 더)를 고치고, 옛 기본값을 가정한 테스트 6개 파일은 difficulty 설정으로 옮겼다. 대안: 후속 태스크로 분리(그동안 Yammy 세션이 자체 설정으로 돌고 탐색 재시도가 막힘).
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T452 | dlgmodel | gusta-session-start-dlgmodel-c67cb602 | 2ebf6e61ece3 | 2026-12-26T03:49Z |
+
 ## log
+- 261226 T452 done
 - 261226 sketch delegated-default-model: ARCH r39 HYPER r43 -> T452 T453 T454
 - 261226 sketch delegated-default-model start
 - 261226 release 0.26.0: main 6fdc6ae5 pushed, CI passed, @haeram/gusta@0.26.0 on npm
@@ -533,4 +539,3 @@ gusta-kind: sessions
 - 261225 T424 done
 - 261225 ab chat-plain-ui-3: keep b as sketch/chat-answer-first — Smoked glass, the answer first: the conversation is the screen with one thin line above and below,…
 - 261225 T422 done
-- 261225 T417 done
