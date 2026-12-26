@@ -48,6 +48,7 @@
       "label": "default",
       "loggedIn": true,
       "identifier": null,
+      "sides": null,
       "usage": null,
       "usageReason": "no-report-yet"
     },
@@ -56,6 +57,7 @@
       "label": "backup",
       "loggedIn": true,
       "identifier": null,
+      "sides": null,
       "usage": 41.6,
       "usageAt": "2030-01-01T00:00:00.000Z"
     },
@@ -64,6 +66,7 @@
       "label": "default",
       "loggedIn": false,
       "identifier": null,
+      "sides": null,
       "usage": null,
       "usageReason": "tool-reports-none"
     },
@@ -72,6 +75,7 @@
       "label": "default",
       "loggedIn": null,
       "identifier": null,
+      "sides": null,
       "usage": null,
       "usageReason": "tool-reports-none"
     }

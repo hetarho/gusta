@@ -32,6 +32,7 @@ test('a command whose module is not in the build says so and exits 1', async t =
     await assert.rejects(run('hyper', command), { code: 1, stdout: '', stderr: `gusta hyper ${command}: not available in this build\n` })
   }
   await assert.rejects(run('agents', 'accounts', 'list'), { code: 1, stderr: 'gusta agents accounts: not available in this build\n' })
+  await assert.rejects(run('accounts'), { code: 1, stderr: 'gusta accounts: not available in this build\n' })
   await assert.rejects(run('hyper', 'constructor'), { code: 1, stderr: /gusta hyper constructor.*serve, pair/ })
 })
 

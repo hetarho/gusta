@@ -359,8 +359,8 @@ test('previews and an account switch cross the local routes to the client, and t
   assert.deepEqual(switched.project, { id, name: 'app' })
   const accounts = (await call('GET', '/api/accounts')).body
   assert.deepEqual(accounts.filter(({ tool }) => tool === 'claude'), [
-    { tool: 'claude', label: 'default', loggedIn: true, identifier: null, usage: null, usageReason: 'no-report-yet' },
-    { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, usage: 41.6, usageAt },
+    { tool: 'claude', label: 'default', loggedIn: true, identifier: null, sides: null, usage: null, usageReason: 'no-report-yet' },
+    { tool: 'claude', label: 'backup', loggedIn: true, identifier: null, sides: null, usage: 41.6, usageAt },
   ])
 
   await withdraw({ root: app, id: opened.id })

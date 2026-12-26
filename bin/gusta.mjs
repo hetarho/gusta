@@ -257,7 +257,7 @@ async function main() {
   // `gusta accounts` is the short form of `gusta agents accounts`.
   if (command === 'accounts' || (command === 'agents' && rawArgs[0] === 'accounts')) {
     const args = command === 'accounts' ? rawArgs : rawArgs.slice(1)
-    return (await import('../src/hyper-cli.mjs')).runModule('gusta accounts', { module: './accounts-cli.mjs', run: 'accountsCLI' }, [args])
+    return (await import('../src/hyper-cli.mjs')).runModule(command === 'accounts' ? 'gusta accounts' : 'gusta agents accounts', { module: './accounts-cli.mjs', run: 'accountsCLI' }, [args])
   }
   if (command === 'toolkit') return (await import('../src/toolkit-cli.mjs')).runToolkitCLI(rawArgs)
   const { readUiLanguage, translator } = await import('../src/ui-language.mjs')
