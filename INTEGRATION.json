@@ -1030,8 +1030,8 @@
       "branch": "gusta-session-start-acctrch-ba19be95",
       "head": "3e180d0eb7f1aa66954cb42471e4600c8a8763f6",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T11:06:14.118Z",
+      "status": "paused",
+      "at": "2026-12-26T11:06:18.320Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
