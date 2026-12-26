@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r53 | One always-on server commands every project and administers itself from the owner's phone.
+> r54 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -30,7 +30,7 @@ gusta-first: [1, 2, 5]
     - a room's turn fails
     - a session changes account →=ARCH-16 or a sign-in expires
     - a preview fails to start, or a published version fails to take over →~HYPER-48
-    - an update of an agent tool fails or is returned →~HYPER-51
+    - an agent tool stays behind its newest version or stops working after an update →~HYPER-51
   - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~HYPER-10. ← a notice for every answer buries the ones the owner has to act on
   - A notice of such an answer that was posted earlier is not shown.
   - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the conversation, the report and the previews. A notice that comes from no conversation links to the room.
@@ -637,35 +637,32 @@ gusta-first: [1, 2, 5]
   - New text is followed only while the owner is at the end. Further up, a small button leads to the end, and it is filled while something there waits for the owner's answer.
   - Short options of a question stand in two columns and long ones one above the other. Their words do not change in weight or place when work starts or ends.
   - An empty conversation shows one line and a hint on the lit wall.
-- HYPER-51 [o] The server updates its agent tools Claude Code and Codex at a time of day the owner sets. ← a tool otherwise stays at the version of the day it was installed
-  - One update command does it without a model call →=HYPER-17. The schedule runs that command, and so does the owner by hand: in a terminal, with the button in the lobby's Settings or by asking in the lobby.
-  - The `hyper-tools-update` setting holds the time as `HH:MM` in the server's time zone, or `-` for no schedule. It is `-` by default. ← an unattended change to the server is the owner's to turn on
-    - The owner changes it in the lobby's Settings →=HYPER-44. The time zone is the one of the server's system.
-    - A changed time holds from the next run on. A time that passed while the server was stopped is not made up for.
-    - On a day whose clock skips that time the run is left out, and on a day that has it twice it runs once.
-  - The command updates each of the two tools that is installed on the server, and installs none that is missing.
-    - The copy of the service user and the copy of the project user →~ARCH-18 move to the same version together.
-    - agy is not updated by the command. It keeps its own automatic update.
-  - The scheduled run installs the newest version that was published at least 24 hours before. ← nobody watches an unattended install, and a version withdrawn within a day never arrives
-    - A run by hand installs the newest version.
-  - No tool is replaced while work goes on: a turn of a conversation of the lobby or of a room, a run of a project, or a sign-in to an agent tool. ← replacing a tool under a session can break it
+- HYPER-51 [o] The server keeps its agent tools Claude Code, Codex and agy at their newest version, and sets no time for it. ← the newest models need the newest tools, and when an update happens does not matter
+  - A tool's own automatic update stays on. GUSTA never turns it off.
+  - The server updates only a tool that did not update itself: one whose copy has been behind the newest published version for more than 24 hours. ← the tool's own update comes first
+    - Once an hour, and without a model call →=HYPER-17, the server reads each installed tool's version and the newest version its vendor publishes.
+    - It reads the copy of the service user and the copy of the project user →~ARCH-18, and a tool is behind when either is.
+    - A tool whose newest version cannot be read is never behind, and only its installed version is shown.
+    - A tool that is not installed is not installed by this.
+  - The server updates a tool the vendor's own way for how it was installed, both copies together, and reads the versions again.
+    - It never chooses an earlier version and never returns to one.
+    - It then checks, without a model call, that both copies start and that every account of the tool that was signed in before is still signed in.
+  - No tool is updated by the server while work goes on: a turn of a conversation of the lobby or of a room, a run of a project, or a sign-in to an agent tool. ← replacing a tool under a session can break it
     - A preview, a hosted product and the server's own upkeep are not work.
-    - The scheduled run waits for the work to end for at most 2 hours and then leaves the update to the next day.
-    - A run by hand is refused and names what works.
-    - Asked in the lobby, the update starts once that turn has ended.
+    - A tool that is behind while work goes on is updated at a later hourly check.
     - A turn, a run or a sign-in that would start during the update starts after it.
     - Work that was started in a terminal, outside the server, is not seen.
-  - After replacing a tool the command checks, without a model call, that both copies start and that every account of the tool that was signed in before is still signed in.
-    - On a failed check both copies return to the version recorded before the update, and the check runs again.
-    - When the return fails too, the result says that the tool does not run and names the command that installs the recorded version.
-    - The command records for each tool the version before, the version after and the result.
-  - A tool's own automatic update is turned off for Claude Code and Codex where the tool has a switch for it. ← the version changes only at the set time or by the owner's hand, and never under a working session
-  - The lobby's Settings has a part for the agent tools. It shows the schedule with the server's time zone, the installed version of Claude Code, Codex and agy, the last update's time and result for each of the two, and a button that runs the update now.
-    - A run that updated a tool or found nothing newer posts no notice →=HYPER-4.
-    - A failed update and a returned one post a notice with the tool, the two versions and the reason.
+  - The `hyper-tools-update` setting is `on` by default. With `off` the server updates no tool and posts no notice about one, and still shows the versions. The owner changes it in the lobby's Settings →=HYPER-44.
+  - The owner updates by hand with the update command in a terminal, with the button in the lobby's Settings or by asking in the lobby.
+    - A run by hand updates every tool that is behind, without the 24 hours.
+    - While work goes on it is refused and names what works. Asked in the lobby, it starts once that turn has ended.
+  - The lobby's Settings has a part for the agent tools. For each tool it shows the installed version, the newest one, whether it is behind and since when, and the result of the server's last update. It has the button that updates now.
+  - A notice →=HYPER-4 is posted only for these, once for each version:
+    - a tool is still behind 3 days after the newer version was published, with the reason of the last update that failed
+    - after the server's update a copy does not start or an account is no longer signed in
   - A GUSTA upgrade →=HYPER-21 changes no agent tool.
-  - dev runs no schedule →~HYPER-20. Only a trusted device starts an update or changes the schedule →=HYPER-32.
-  - The Git host's client, the private network client and the container runtime are not updated by the command.
+  - dev updates no tool →~HYPER-20. Only a trusted device starts an update or changes the setting →=HYPER-32.
+  - The Git host's client, the private network client and the container runtime are not updated by this.
 - HYPER-52 [o] A device whose external session ended by its idle time asks for a new session with one press, without an external code.
   - The external page of such a device shows Reconnect beside the code entry. Pressing it asks the trusted devices for an approval.
   - The approval is the one of a code →=HYPER-31: the external page and the trusted devices show the same confirmation number, the device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. No answer within 2 minutes ends the request.
@@ -739,6 +736,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r54 261226 HYPER-4✎ HYPER-51✎ Claude Code and Codex updated at a time of day the owner sets, off by default, with a day of waiting and a return → the tools update themselves and the server updates only one that stayed behind for 24 hours, on by default, agy included, without a return. Notice for a failed or returned update → for a tool still behind after 3 days or not working after an update.
 - r53 261226 HYPER-31✎ HYPER-32✎ HYPER-34✎ HYPER-52+ A new external session only after a new code → a device whose session ended by its idle time asks with one press for 24 hours, and the owner's approval starts a new session with the same scope. No notification for an external approval → one for a reconnect request.
 - r52 261226 HYPER-4✎ HYPER-17✎ HYPER-51+ No notice about agent tools → one for a failed or returned update. Fixed commands gain the update of the agent tools. The server updates Claude Code and Codex at a time of day the owner sets, off by default.
 - r51 261226 HYPER-2✎ HYPER-6✎ HYPER-21✎ HYPER-41✎ Hand-over to a working conversation not sent → sent to a new conversation. Workspaces kept for good → removed once landed, clean and quiet; the room lists those with work not landed. Land-branch and dead previews stayed open → close. Every version folder kept → the running one and the one before.
