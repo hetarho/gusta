@@ -1065,8 +1065,8 @@
       "branch": "gusta-session-start-waitview-e9798664",
       "head": "601de7ec0e1e40b969ba7615d027d7fad4593306",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-26T11:12:02.111Z",
+      "status": "working",
+      "at": "2026-12-26T11:12:24.760Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended",
@@ -1091,7 +1091,7 @@
       "pid": 916376
     },
     "phase": "failed",
-    "signal": "2026-12-26T11:12:00.286Z",
+    "signal": "2026-12-26T11:12:24.760Z",
     "cohort": [
       {
         "id": "69c52022aa1d396b9bce2f67",
