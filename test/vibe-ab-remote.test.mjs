@@ -155,6 +155,8 @@ test('the hub publishes once, a moment after the last note or choice', async (t)
 
 test('a comparison resumed on another device keeps its combination', async (t) => {
   const { a, b, temporary } = await devices(t, 'kept')
+  // Each device's checkout routes by difficulty.
+  for (const root of [a, b]) { await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:difficulty\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'models') }
   const { buildCatalog } = await import('../src/agent-catalog.mjs')
   const catalog = async () => buildCatalog({ claude: { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map((model) => ({ model, efforts: ['high'], context: null })) } }, ['claude'])
   const seen = []

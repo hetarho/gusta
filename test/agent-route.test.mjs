@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { routeAgent, routeNamed, routeRecord, routeLabel, runLabel, DEFAULT_SCORE } from '../src/agent-route.mjs'
-import { resolvePolicy } from '../src/agent-policy.mjs'
+import { modelsFromSettings, resolvePolicy } from '../src/agent-policy.mjs'
 
 // Two signed-in tools: Claude's aliases at low..max, a Codex catalog of four families at low..xhigh.
 const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
@@ -326,4 +326,58 @@ test('agents-models: 도구가 제공하지 않는 모델은 무시하고 설정
   assert.deepEqual([label(free), free.skipped], ['claude/sonnet@high', []])
   const held = route({ models: { claude: 'opus' }, recommended: 'claude/sonnet@high', blocked })
   assert.deepEqual([held.chosen.tool, held.candidates.some((option) => option.tool === 'claude'), held.skipped.map((entry) => entry.reason)], ['codex', false, ['blocked', 'usage-limit']])
+})
+
+const chosen = (value) => modelsFromSettings([{ key: 'agents-models', value }])
+const DELEGATED = ['worker', 'reviewer', 'scout', 'variant']
+test('도구 자체 설정(-): 맡김 세션은 run:과 난이도가 있어도 모델·에포트 없이 돌고, 난이도에는 알림을 남긴다', () => {
+  const own = (tool) => ({ tool, model: null, effort: null })
+  const unread = catalog(BOTH, { claude: { ...CLAUDE, models: [], error: 'help-unparsed' } })
+  for (const read of [catalog(BOTH), unread, null]) for (const role of DELEGATED) {
+    const route = (input) => routeAgent({ role, policy: policy(BOTH), catalog: read, models: chosen('-'), ...input })
+    for (const difficulty of [null, 'simple', 'hard']) for (const recommended of [null, 'codex/sol@high', 'codex/retired@low']) {
+      const got = route({ difficulty, recommended }), tool = recommended && ['worker', 'reviewer'].includes(role) ? 'codex' : 'claude'
+      assert.deepEqual([got.chosen, got.source, got.score], [own(tool), 'own', null], `${role} ${difficulty} ${recommended}`)
+      assert.deepEqual(got.candidates.map(runLabel).sort(), BOTH)
+      if (difficulty) assert.match(got.notice, new RegExp(`^${tool}.*${difficulty}.*agents-models.*${tool}:difficulty`))
+      else assert.equal(got.notice, undefined)
+      assert.ok(!(got.notice ?? '').includes('\n'))
+    }
+    // A pin wins, and nothing fills in what it leaves open.
+    assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ explicit: { tool: 'claude', model: 'opus' }, difficulty: 'hard' })), label(route({ explicit: { tool: 'claude', effort: 'low' }, recommended: 'claude/opus@high' }))], ['codex', 'claude/opus', 'claude@low'])
+    assert.deepEqual(route({ explicit: { tool: 'claude', model: 'opus', effort: 'max' } }).chosen, { tool: 'claude', model: 'opus', effort: 'max' })
+    // With a catalog the reviewer goes to the other tool whatever the worker ran on.
+    if (read && role === 'reviewer') for (const worker of [own('claude'), { tool: 'claude', model: 'fable', effort: 'max' }]) assert.equal(label(route({ worker, recommended: 'claude/opus@high' })), 'codex')
+    // Usage and limits still move the tool.
+    assert.equal(label(route({ usage: { claude: 95 } })), 'codex')
+    assert.equal(label(route({ blocked: [{ tool: 'claude', reason: 'usage-limit' }], recommended: 'claude/opus@high', recovery: true })), 'codex')
+  }
+  // A probe and a coordinator are untouched.
+  for (const role of ['probe', 'coordinator']) assert.deepEqual(routeAgent({ role, policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('-') }), routeAgent({ role, policy: policy(BOTH), catalog: catalog(BOTH) }))
+})
+
+test('<도구>:difficulty는 선택이 없던 때와 같고, 적지 않은 도구는 자체 설정이다', () => {
+  for (const role of DELEGATED) for (const difficulty of [null, 'simple', 'normal', 'hard']) for (const recommended of [null, 'claude/opus@low', 'codex/terra@max']) for (const explicit of [{}, { tool: 'codex' }, { model: 'fable' }, { effort: 'low' }]) {
+    const input = { role, difficulty, recommended, explicit, policy: policy(BOTH), catalog: catalog(BOTH) }
+    assert.deepEqual(routeAgent({ ...input, models: chosen('claude:difficulty,codex:difficulty') }), routeAgent(input))
+  }
+  const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('claude:difficulty'), ...input })
+  assert.deepEqual([label(route({ recommended: 'claude/sonnet@low' })), label(route()), label(route({ recommended: 'codex/sol@high' }))], ['claude/sonnet@low', 'claude/opus@high', 'codex'])
+  assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ blocked: [{ tool: 'claude' }] }))], ['codex', 'codex'])
+  const mixed = route({ models: chosen('claude:sonnet') })
+  assert.deepEqual([label(mixed), mixed.source, label(route({ models: chosen('claude:sonnet'), explicit: { tool: 'codex' } }))], ['claude/sonnet@high', 'setting', 'codex'])
+})
+
+test('자체 설정에서 빈손으로 끝난 세션 다음은 다른 도구, 없으면 같은 도구의 같은 설정이고 모델을 올리지 않는다', () => {
+  const avoid = [{ tool: 'claude', model: null, effort: null }]
+  for (const read of [catalog(BOTH), null]) for (const role of DELEGATED) {
+    const route = (tools) => routeAgent({ role, policy: policy(tools), catalog: read, models: chosen('-'), avoid })
+    assert.deepEqual([label(route(BOTH)), route(BOTH).source], ['codex', 'escalated'])
+    assert.deepEqual([label(route(['claude'])), route(['claude']).source, route(['claude']).candidates.length], ['claude', 'own', 1])
+  }
+})
+
+test('도구를 고정한 자체 설정 실행은 카탈로그를 읽지 않는다', async () => {
+  const route = (explicit) => routeNamed({ policy: policy(BOTH), models: chosen('-'), explicit }, () => assert.fail('no catalog read'))
+  assert.deepEqual([label(await route({ tool: 'claude' })), label(await route({ tool: 'claude', model: 'opus' }))], ['claude', 'claude/opus'])
 })

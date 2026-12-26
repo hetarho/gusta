@@ -16,13 +16,14 @@ const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'o
 const CODEX = { installed: true, loggedIn: true, models: ['luna-mini', 'terra', 'sol', 'astra'].map((model, priority) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000, priority })) }
 const catalog = (agents) => () => buildCatalog({ claude: CLAUDE, codex: CODEX }, agents)
 
-// The planned run: of each task and SETTINGS agents, committed like a planning slice.
+const BY_DIFFICULTY = '- agents-models: claude:difficulty,codex:difficulty\n'
+// The planned run: of each task and SETTINGS agents (by difficulty), committed like a planning slice.
 async function plan(root, runs, agents) {
   for (const [id, run] of Object.entries(runs)) {
     const file = path.join(root, `spec/tasks/${id}.example.md`)
     await writeFile(file, (await readFile(file, 'utf8')).replace('touches:src/', `touches:src/ | run:${run}`))
   }
-  if (agents) await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${agents}\n`)
+  if (agents) await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${agents}\n${BY_DIFFICULTY}`)
   await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'plan runs')
 }
 const complete = (root, seen) => async (_options, job) => {
@@ -42,18 +43,19 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     const dry = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)
     assert.deepEqual([dry.reason, dry.agents], [undefined, ['claude', 'codex', 'agy']])
     assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
-      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'codex/sol@high', 'task', 'default', undefined], ['T003', 'claude/opus@high', 'default', 'default', undefined],
+      ['T001', 'claude', 'own', 'default', undefined], ['T002', 'codex', 'own', 'default', undefined], ['T003', 'claude', 'own', 'default', undefined],
     ])
-    // A named tool under the default policy runs the task's run: as written, with no catalog read, and a
-    // task without one at a loop unit's start on that tool.
+    // A named tool runs at its own setting too, with no catalog read.
     const pinned = async (options, injected) => (await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true, ...options }, { ...deps, ...injected })).routing.map(({ task, run, source }) => [task, run, source])
     const unread = { catalog: () => assert.fail('no catalog') }
-    const planned = [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit']]
-    assert.deepEqual(await pinned({ tasks: 'T001 T002' }, unread), planned)
-    assert.deepEqual(await pinned(), [...planned, ['T003', 'claude/opus@high', 'explicit']])
+    assert.deepEqual(await pinned({}, unread), ['T001', 'T002', 'T003'].map((task) => [task, 'claude', 'explicit']))
     assert.deepEqual(await pinned({ tasks: 'T003', model: 'haiku', effort: 'low' }, unread), [['T003', 'claude/haiku@low', 'explicit']])
     // The named tool runs even when the catalog says it cannot.
     assert.deepEqual(await pinned({ tasks: 'T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T003', 'claude', 'explicit']])
+    // By difficulty: the run: of the task, else a loop unit's start.
+    await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n${BY_DIFFICULTY}`)
+    assert.deepEqual((await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)).routing.map(({ run, source }) => [run, source]), [['claude/sonnet@high', 'task'], ['codex/sol@high', 'task'], ['claude/opus@high', 'default']])
+    assert.deepEqual(await pinned({ tasks: 'T001 T003' }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude/opus@high', 'explicit']])
     await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', model: 'opus', dryRun: true }, deps), /--model은 --provider와 함께/)
     await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', effort: 'huge', dryRun: true }, deps), /--effort/)
   }
@@ -61,6 +63,7 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
 
 test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어에 모델과 에포트를 넘긴다', async (t) => {
   const { root } = await fixture(t, 1)
+  await plan(root, {}, 'claude,codex')
   const seen = [], unit = complete(root, [])
   const execute = async (options, job) => {
     seen.push([job.role, job.route])

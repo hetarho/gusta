@@ -25,7 +25,7 @@ async function compared(t, slug, { agents = 'claude,codex', accounts = ['default
   t.after(async () => { if (root) await abStop({ targetRoot: root, slug }).catch(() => {}) })
   const made = await fixture(t)
   root = made.root
-  const settings = async (tools) => { await writeFile(path.join(made.root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${tools}\n`); await git(made.root, 'add', '-A'); await git(made.root, 'commit', '-q', '-m', `agents ${tools}`) }
+  const settings = async (tools) => { await writeFile(path.join(made.root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${tools}\n- agents-models: claude:difficulty,codex:difficulty\n`); await git(made.root, 'add', '-A'); await git(made.root, 'commit', '-q', '-m', `agents ${tools}`) }
   await settings(agents)
   const models = (...names) => names.map((model) => ({ model, efforts: ['medium', 'high'], context: null }))
   const probes = {

@@ -13,8 +13,12 @@ import { fixture, git } from './helpers/work-fixture.mjs'
 const TOOL = { installed: true, loggedIn: true, models: ['sonnet', 'opus'].map(model => ({ model, efforts: ['low', 'high'], context: null })) }
 const catalog = async () => buildCatalog({ claude: TOOL, codex: { ...TOOL, models: [] } }, ['claude', 'codex'])
 
-async function setup(t) {
+// models: SETTINGS agents-models, both tools by difficulty unless a test says otherwise.
+async function setup(t, models = 'claude:difficulty,codex:difficulty') {
   const { root, temporary } = await fixture(t)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents-models: ${models}\n`)
+  await git(root, 'add', 'spec/SETTINGS.md')
+  await git(root, 'commit', '-qm', 'agents-models')
   const promptFile = path.join(temporary, 'request')
   await writeFile(promptFile, 'Inspect only the requested area')
   const options = { targetRoot: root, promptFile, providers: 'codex,claude,codex', parallel: 2 }
@@ -106,11 +110,11 @@ test('a one-off session takes the difficulty and the routes to avoid, and refuse
 const two = async () => buildCatalog({ claude: TOOL, codex: { ...TOOL, models: ['terra', 'sol'].map(model => ({ ...TOOL.models[0], model })) } }, ['claude', 'codex'])
 const routeOf = ({ provider, model, effort }) => [provider, model, effort]
 // execute answers from the list in call order: an Error is thrown, a string is the summary.
-async function repeats(t, answers) {
-  const { options, deps } = await setup(t)
+async function repeats(t, answers, models) {
+  const { options, deps } = await setup(t, models)
   const calls = []
   const execute = async ({ provider, model, effort, job }) => {
-    calls.push({ route: [provider, model, effort], timeoutMs: job.timeoutMs })
+    calls.push({ route: [provider, model ?? null, effort], timeoutMs: job.timeoutMs })
     const answer = answers[calls.length - 1]
     if (typeof answer === 'function') return answer()
     if (answer instanceof Error) throw answer
@@ -180,6 +184,30 @@ test('a scout with no route above the failed one ends with the reason and never 
   const up = await repeats(t, [new Error('boom'), 'found'])
   await workScout(up.options, { ...up.deps, catalog: async () => buildCatalog({ claude: TOOL }, ['claude']) })
   assert.deepEqual(up.calls.map(call => call.route), [['claude', 'sonnet', 'low'], ['claude', 'sonnet', 'high']])
+})
+
+test('at the tools own setting a failed scout runs on another tool, or once more on the same one, and a difficulty changes nothing', async t => {
+  const moved = await repeats(t, [new Error('boom'), 'found'], '-')
+  await workScout(moved.options, moved.deps)
+  assert.deepEqual(moved.calls.map(call => call.route), [['claude', null, null], ['codex', null, null]])
+  const alone = await repeats(t, [new Error('boom'), 'found'], '-')
+  const result = await workScout(alone.options, { ...alone.deps, catalog: async () => buildCatalog({ claude: TOOL }, ['claude']) })
+  assert.deepEqual([alone.calls.map(call => call.route), result.summary], [[['claude', null, null], ['claude', null, null]], 'found'])
+
+  // The command says that the difficulty did not count.
+  const root = alone.options.targetRoot, written = []
+  const route = input => sessionRoute(input, 'scout', { root, inspect: alone.deps.inspect, catalog: two })
+  const write = t.mock.method(process.stderr, 'write', text => { written.push(text); return true })
+  const plain = await route({}), hard = await route({ difficulty: 'hard' }), pinned = await route({ provider: 'claude', model: 'opus' })
+  write.mock.restore()
+  assert.deepEqual([plain, hard], Array(2).fill({ tool: 'claude', model: null, effort: null, source: 'own' }))
+  assert.deepEqual([pinned.model, pinned.effort], ['opus', null])
+  assert.equal(written.length, 1)
+  assert.match(written[0], /^알림: claude.*난이도 hard.*claude:difficulty.*\n$/)
+  // Yammy's sessions keep the difficulty.
+  await git(root, 'checkout', '-q', '-b', 'yammy/run01/1')
+  const yammy = await route({ difficulty: 'hard' })
+  assert.deepEqual([yammy.model, yammy.effort], ['opus', 'high'])
 })
 
 test('a stopped scout, one out of time and one with a pinned tool or model are not repeated', async t => {

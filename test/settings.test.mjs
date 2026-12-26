@@ -4,7 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, handOverSettings, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList } from '../src/settings.mjs'
-import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, modelsFromSettings, parseModels } from '../src/agent-policy.mjs'
+import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, OWN_SETTING, modelsFromSettings, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
@@ -55,12 +55,13 @@ test('agents: 기본 정책이 있어 미정이 되지 않고, 한 줄 정책이
   assert.match(await readFile(path.join(root, 'spec/SETTINGS.md'), 'utf8'), /^- agents: codex,claude {2}# /m)
 })
 
-test('agents-models: 도구마다 모델 하나만 받고 그 밖의 모양은 거절한다', () => {
+test('agents-models: 도구마다 모델 하나나 difficulty만 받고 그 밖의 모양은 거절한다', () => {
   const read = (value) => parseSettings(`# SETTINGS\n- agents-models: ${value}\n`)
-  for (const value of ['-', 'claude:opus', 'codex:sol,claude:opus', 'agy:gemini-4-neon,codex:gpt-5.9:fast']) assert.deepEqual(read(value), { values: { 'agents-models': value }, errors: [], unknown: [] })
-  for (const value of ['?', '', 'opus', 'claude', 'claude:', ':opus', 'gemini:pro', 'claude:opus,claude:sonnet', 'claude:opus,', 'claude:opus, codex:sol', 'claude/opus', 'claude:opus@high', '-,claude:opus']) assert.match(read(value).errors[0] ?? '', /^agents-models: /, value)
+  for (const value of ['-', 'claude:opus', 'claude:difficulty', 'codex:sol,claude:difficulty', 'codex:sol,claude:opus', 'agy:gemini-4-neon,codex:gpt-5.9:fast']) assert.deepEqual(read(value), { values: { 'agents-models': value }, errors: [], unknown: [] })
+  for (const value of ['?', '', 'opus', 'claude', 'claude:', ':opus', 'gemini:pro', 'claude:opus,claude:sonnet', 'gemini:difficulty', 'claude:difficulty,claude:opus', 'difficulty', 'claude:opus,', 'claude:opus, codex:sol', 'claude/opus', 'claude:opus@high', '-,claude:opus']) assert.match(read(value).errors[0] ?? '', /^agents-models: /, value)
   assert.deepEqual([parseModels('-'), parseModels('codex:gpt-5.9:fast,claude:opus'), parseModels('claude:opus,claude:opus'), parseModels(undefined)], [{}, { codex: 'gpt-5.9:fast', claude: 'opus' }, null, null])
-  assert.deepEqual([modelsFromSettings(effectiveSettings(null).settings), modelsFromSettings(effectiveSettings('# SETTINGS\n- agents-models: claude:opus\n').settings)], [{}, { claude: 'opus' }])
+  assert.deepEqual([modelsFromSettings(effectiveSettings(null).settings), modelsFromSettings(effectiveSettings('# SETTINGS\n- agents-models: claude:opus,codex:difficulty\n').settings)],
+    [{ [OWN_SETTING]: true }, { claude: 'opus', codex: 'difficulty', [OWN_SETTING]: true }])
 })
 
 test('레지스트리의 모든 키는 FORMAT의 Settings 절에 정의돼 있다 (CLAUDE.md 원칙 4)', async () => {

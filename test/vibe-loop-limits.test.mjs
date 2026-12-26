@@ -20,7 +20,7 @@ const label = (route) => `${route.tool}${route.model ? `/${route.model}` : ''}`
 
 async function setup(t, agents) {
   const made = await fixture(t)
-  await writeFile(path.join(made.root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${agents}\n`)
+  await writeFile(path.join(made.root, 'spec/SETTINGS.md'), `# SETTINGS\n- agents: ${agents}\n- agents-models: claude:difficulty,codex:difficulty\n`)
   await git(made.root, 'add', '-A'); await git(made.root, 'commit', '-q', '-m', 'agents')
   const runtime = runtimeRoot(await inspectWorkspace({ targetRoot: made.root }))
   return { ...made, runtime }
@@ -117,7 +117,7 @@ test('리셋이 작업 시간 밖이면 usage-limit으로 멈추고(마감 관�
   assert.deepEqual([terminal.level, terminal.reason, terminal.hint], ['attention', 'usage-limit', stopped.hint])
   assert.equal((await events(stopped)).filter((event) => event.type === 'limit-stop').length, 1)
   // Another loop of this clone (another tag, Codex now allowed) never sends T002 to Claude.
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: codex:difficulty\n')
   await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'allow codex')
   const second = units(root, async () => 'complete')
   const catalog = () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex'])

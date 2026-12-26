@@ -2,20 +2,21 @@ import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountKey } from './provider-limits.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily } from './agent-catalog.mjs'
+import { BY_DIFFICULTY, OWN_SETTING } from './agent-policy.mjs'
 import { AGENT_TOOLS } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // Which tool·model·effort a headless session runs on. The CLI decides it from the task's `run:`
 // (planned with `gusta agents`) and the SETTINGS `agents` policy, never the model of the session that
 // starts it.
-// Order: explicit --provider/--model/--effort > the owner's model choice (SETTINGS agents-models) > the
-// task's run: > the default. No model call, no I/O: the caller hands in the catalog (agentCatalog) or
+// Order: explicit --provider/--model/--effort > the owner's choice for the tool (SETTINGS agents-models: its
+// own setting, one model, or by difficulty) > the task's run: > the default. No model call, no I/O: the caller hands in the catalog (agentCatalog) or
 // null when it did not read one (then the pin, the choice or the task's run: is taken as written).
 export const ROUTE_ROLES = ['worker', 'reviewer', 'probe', 'variant', 'scout', 'coordinator']
 export const runLabel = (route) => route?.tool ? `${route.tool}${route.account ? `[${route.account}]` : ''}${route.model ? `/${route.model}` : ''}${route.effort ? `@${route.effort}` : ''}` : '-'
 // What a report shows: the combination that ran, after the recommendation when they differ.
 export const routeLabel = (route) => route?.recommended && route.recommended !== runLabel({ ...route, account: undefined }) ? `${route.recommended} → ${runLabel(route)}` : runLabel(route)
-// Where a delegated session without a run: starts: a model tier (2 = balanced) and an effort, by its role
+// Where a delegated session without a run: starts on a tool routed by difficulty: a model tier (2 = balanced) and an effort, by its role
 // or by the difficulty its coordinator names (normal = the role's own start).
 const STARTS = Object.freeze({
   role: Object.freeze({ scout: { tier: 2, effort: 'medium' }, variant: { tier: 2, effort: 'high' }, worker: { tier: 3, effort: 'high' }, reviewer: { tier: 3, effort: 'high' } }),
@@ -59,6 +60,8 @@ const fitEffort = (efforts, wanted) => {
   const known = EFFORTS.filter((effort) => efforts.includes(effort))
   return known.filter((effort) => EFFORTS.indexOf(effort) <= EFFORTS.indexOf(wanted)).at(-1) ?? known[0] ?? null
 }
+// Whether delegated sessions on a tool run at its own setting: models carries the mode and does not name it.
+const atOwnSetting = (models, tool) => Boolean(models[OWN_SETTING]) && !Object.hasOwn(models, tool)
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
 
 // role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout, coordinator (a Chat
@@ -68,8 +71,10 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // split, continuation, gate or CI repair) never drops below what it would get otherwise.
 // policy: the resolved SETTINGS agents (agent-policy): its tools, in order, bound pins and run: alike,
 // and a tool at switchAt or above goes behind the others. usage: { tool: percent }, missing = unknown.
-// models: { tool: model } the owner chose for delegated sessions (SETTINGS agents-models). It decides the
-// model a tool runs, never which tool runs. Only callers that start such a session pass it.
+// models: { tool: model or BY_DIFFICULTY } the owner chose for delegated sessions (modelsFromSettings), with
+// OWN_SETTING when the other tools run at their own setting: no model and no effort but a pinned one. It
+// decides the model a tool runs, never which tool runs. Only callers that start such a session pass it.
+// notice: a named difficulty that changed nothing, because the tool runs at its own setting.
 // agents: a caller's plain tool list instead of a policy; a pin may leave it.
 // catalog: { tools, options } from agentCatalog or null.
 // explicit: { tool, model, effort } the user pinned; blocked: [{ tool, family?, model?, effort?, reason? }]
@@ -91,15 +96,22 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const listed = (tool, model) => (tools.get(tool)?.models ?? []).find((entry) => entry.model === model && !entry.superseded)
   // The effort of a session whose run: names none. Without a catalog it cannot be fitted to a model.
   const startEffort = catalog ? start?.effort : null
+  const own = (tool) => !['probe', 'coordinator'].includes(role) && atOwnSetting(models, tool)
+  const stateOf = (tool) => {
+    const state = toolState(tools.get(tool))
+    // Its own setting needs no model list.
+    return state === 'unknown' && own(tool) ? null : state
+  }
   const chosenModels = new Map(), stale = []
   if (role !== 'probe' && !pin.model) for (const [tool, model] of Object.entries(models)) {
+    if (model === BY_DIFFICULTY) continue
     const entry = listed(tool, model)
     if (!catalog || entry) chosenModels.set(tool, { model, effort: pin.effort ?? fitEffort(entry?.efforts, rec?.effort ?? startEffort) })
     // A tool that cannot run anyway has no model list to compare with.
     else if ((pin.tool ? pin.tool === tool : listedTools?.includes(tool)) && !toolState(tools.get(tool))) stale.push(`${tool}:${model}`)
   }
-  // What an option runs as: its tool's chosen model, else itself.
-  const settle = (option) => ({ ...option, ...chosenModels.get(option.tool) })
+  // What an option runs as: its tool's own setting or chosen model, else itself.
+  const settle = (option) => ({ ...option, ...(own(option.tool) ? { model: pin.model, effort: pin.effort } : chosenModels.get(option.tool)) })
   const exclusions = new Set(policy?.excludedAccounts ?? [])
   const choices = (tool) => (tools.get(tool)?.accounts ?? [{ label: DEFAULT_ACCOUNT }]).filter(account =>
     account.loggedIn !== false && !exclusions.has(accountKey(tool, account.label)))
@@ -132,9 +144,10 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
       ? { ...option, account } : option
   }
   const result = (chosen, source, candidates, skipped) => ({ role, chosen: chosen ? withAccount(chosen) : null,
-    source: chosenModels.has(chosen?.tool) && ['task', 'default'].includes(source) ? 'setting' : source,
+    source: chosen && own(chosen.tool) && ['task', 'default', 'nearest'].includes(source) ? 'own' : chosenModels.has(chosen?.tool) && ['task', 'default'].includes(source) ? 'setting' : source,
     recommended: label, score: chosen ? scoreOf(chosen) : null, candidates: candidates.map(withAccount), skipped,
-    ...(stale.length ? { warning: `agents-models의 ${stale.join(', ')}은 도구가 지금 제공하는 모델이 아니어서 무시합니다. gusta agents로 모델을 확인하고 설정을 고치세요.` } : {}) })
+    ...(stale.length ? { warning: `agents-models의 ${stale.join(', ')}은 도구가 지금 제공하는 모델이 아니어서 무시합니다. gusta agents로 모델을 확인하고 설정을 고치세요.` } : {}),
+    ...(difficulty && chosen && own(chosen.tool) ? { notice: `${chosen.tool}는 도구 자체 설정으로 돌아서 난이도 ${difficulty}를 적용하지 않았습니다. 난이도로 모델을 고르려면 agents-models에 ${chosen.tool}:${BY_DIFFICULTY}를 저장하세요.` } : {}) })
   const blockOf = (option) => choices(option.tool).map(account => blockedOn(option, account)).find(Boolean)
   const isBlocked = (option) => !pick(option)
   const withPin = (tool) => ({ tool, model: pin.model, effort: pin.effort })
@@ -142,38 +155,40 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     // Taken as written: the pin or the task's run:, then (unless a tool is pinned) the other allowed
     // tools at their own setting.
     const first = pin.tool ?? rec?.tool ?? null
-    const own = rec?.tool === first ? rec : null
-    const head = first && !excluded(first) ? [{ tool: first, model: pin.model ?? own?.model ?? null, effort: pin.effort ?? own?.effort ?? null }].map(settle) : []
+    const planned = rec?.tool === first ? rec : null
+    const head = first && !excluded(first) ? [{ tool: first, model: pin.model ?? planned?.model ?? null, effort: pin.effort ?? planned?.effort ?? null }].map(settle) : []
     const all = demote([...head, ...(pin.tool ? [] : ranked.filter((tool) => tool !== first).map(withPin).map(settle))])
-    const outside = own && excluded(own.tool)
-    const left = outside && !pin.tool ? [{ option: own, reason: 'not-in-policy' }] : refused
+    const outside = planned && excluded(planned.tool)
+    const left = outside && !pin.tool ? [{ option: planned, reason: 'not-in-policy' }] : refused
     if (!all.length) return result(null, 'none', [], left.length ? left : [{ option: {}, reason: 'no-tool' }])
     const skipped = [...left, ...all.filter(isBlocked).map((option) => ({ option, reason: blockOf(option)?.reason ?? 'blocked' }))]
     const open = all.filter((option) => !isBlocked(option)).map((option) => ({ ...option, score: scoreOf(option) }))
     if (!open.length) return result(null, 'none', [], skipped)
     const [candidates, source] = escalate(open, pinned ? 'explicit' : !rec ? 'default' : outside ? 'not-in-policy' : same(open[0], head[0]) ? 'task' : 'nearest')
     const { score, ...chosen } = candidates[0]
-    if (head.length && own && over(own.tool) && !isBlocked(head[0]) && chosen.tool !== own.tool) skipped.unshift({ option: own, reason: 'over-switch' })
+    if (head.length && planned && over(planned.tool) && !isBlocked(head[0]) && chosen.tool !== planned.tool) skipped.unshift({ option: planned, reason: 'over-switch' })
     return result(chosen, source, candidates, skipped)
   }
   const order = (tool) => ranked.includes(tool) ? ranked.indexOf(tool) : AGENT_TOOLS.length
   let scope = pin.tool ? (excluded(pin.tool) ? [] : [pin.tool]) : ranked
   // A model pinned without its tool narrows the scope to the tools that list it.
   if (pin.model && !pin.tool && scope.some((tool) => listed(tool, pin.model))) scope = scope.filter((tool) => listed(tool, pin.model))
-  const skipped = [...refused, ...scope.filter((tool) => toolState(tools.get(tool))).map((tool) => ({ option: { tool }, reason: toolState(tools.get(tool)) }))]
-  const usable = (catalog.options ?? []).filter((option) => scope.includes(option.tool) && !toolState(tools.get(option.tool)))
-  const ready = scope.filter((tool) => !toolState(tools.get(tool)))
+  const skipped = [...refused, ...scope.filter(stateOf).map((tool) => ({ option: { tool }, reason: stateOf(tool) }))]
+  const ready = scope.filter((tool) => !stateOf(tool))
+  // A tool at its own setting has that one option, of unknown capability.
+  const usable = [...(catalog.options ?? []).filter((option) => ready.includes(option.tool) && !own(option.tool)),
+    ...ready.filter(own).map((tool) => ({ ...withPin(tool), score: null, cost: 0 }))]
   for (const pattern of blocked) if (usable.some((option) => matches(pattern, settle(option))) || ready.some((tool) => matches(pattern, settle(withPin(tool))))) skipped.push({ option: named(pattern), reason: pattern.reason ?? 'blocked' })
   const open = usable.filter((option) => !isBlocked(option))
   // The recommendation runs as written when its tool may run, is signed in and lists that model and effort.
   let available = null, why = null
   if (rec) {
-    // With a choice for its tool the run: keeps its tool and effort, so its own model need not be listed.
-    const model = listed(rec.tool, rec.model), replaced = chosenModels.has(rec.tool)
+    // With a choice for its tool, or its own setting, the run:'s own model does not run and need not be listed.
+    const model = listed(rec.tool, rec.model), replaced = own(rec.tool) || chosenModels.has(rec.tool)
     why = pin.tool && rec.tool !== pin.tool ? 'pinned-tool' : excluded(rec.tool) || (!pin.tool && !listedTools?.includes(rec.tool)) ? 'not-in-policy'
-      : toolState(tools.get(rec.tool)) ?? (!replaced && !model ? 'model-unavailable' : !replaced && !model.efforts.includes(rec.effort) ? 'effort-unsupported' : isBlocked(rec) ? 'blocked' : null)
+      : stateOf(rec.tool) ?? (!replaced && !model ? 'model-unavailable' : !replaced && !model.efforts.includes(rec.effort) ? 'effort-unsupported' : isBlocked(rec) ? 'blocked' : null)
     if (why) skipped.unshift({ option: rec, reason: why })
-    else available = { ...rec, score: scoreOf(rec) }
+    else available = own(rec.tool) ? settle(rec) : { ...rec, score: scoreOf(rec) }
   }
   const workerScore = role === 'reviewer' && worker ? worker.score ?? scoreOf(worker) : null
   const other = role === 'reviewer' && worker?.tool && scope.length > 1 ? (option) => option.tool !== worker.tool : () => false
@@ -189,17 +204,19 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   if (workerScore !== null) { target = workerScore; floor = workerScore }
   if (recovery && target !== null && !defaulted) floor = Math.max(floor, target)
   const preferRec = workerScore === null
-  const meets = (option) => option.score >= floor
+  // An unknown capability is the tool's own level: never below the floor and at no distance from the target.
+  const known = (option) => typeof option.score === 'number'
+  const meets = (option) => !known(option) || option.score >= floor
   // The floor first, then usage: a tool past switchAt yields even the other-tool review and the run:.
   const key = (option) => role === 'probe'
     ? [order(option.tool), option.cost, -option.score]
     : [meets(option) ? 0 : 1, over(option.tool) ? 1 : 0, other(option) ? 0 : 1, preferRec && available && same(option, available) ? 0 : 1,
-        meets(option) ? Math.abs(option.score - (target ?? option.score)) : floor - option.score,
-        wanted && familyTier(option.tool, option.model).tier !== wanted.tier ? 1 : 0, option.cost, order(option.tool)]
+        !known(option) ? 0 : meets(option) ? Math.abs(option.score - (target ?? option.score)) : floor - option.score,
+        wanted && option.model && familyTier(option.tool, option.model).tier !== wanted.tier ? 1 : 0, option.cost, order(option.tool)]
   const compare = (a, b) => {
     const [x, y] = [key(a), key(b)]
     for (let index = 0; index < x.length; index++) if (x[index] !== y[index]) return x[index] - y[index]
-    return a.tool.localeCompare(b.tool) || a.model.localeCompare(b.model)
+    return a.tool.localeCompare(b.tool) || (a.model ?? '').localeCompare(b.model ?? '')
   }
   // The recommended model may be one the catalog folded into another of its tier: it still runs as written.
   const pool = available && !open.some((option) => same(option, available)) ? [...open, { ...available, cost: costOf(available) }] : open
@@ -209,22 +226,22 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // combination nearest the start, else (nothing listed) the tool's own setting. A blocked one is left
   // out, so the next tool's start comes before another combination of this tool.
   const first = (tool) => {
-    if (!wanted) return withPin(tool)
+    if (!wanted || own(tool)) return withPin(tool)
     const models = tools.get(tool)?.models ?? []
     if (pin.model) {
       const family = modelFamily(tool, pin.model)
       const entry = models.find((item) => item.model === pin.model) ?? (family && models.find((item) => modelFamily(tool, item.model) === family))
       return { ...withPin(tool), effort: pin.effort ?? (entry ? fitEffort(entry.efforts, wanted.effort) : null) }
     }
-    const own = usable.filter((option) => option.tool === tool).sort(compare)
-    if (!own.length) return withPin(tool)
-    const nearest = own.find((option) => option.effort === pin.effort) ??
-      (pin.effort && own.find((option) => familyTier(tool, option.model).tier === wanted.tier)) ?? own[0]
+    const options = usable.filter((option) => option.tool === tool).sort(compare)
+    if (!options.length) return withPin(tool)
+    const nearest = options.find((option) => option.effort === pin.effort) ??
+      (pin.effort && options.find((option) => familyTier(tool, option.model).tier === wanted.tier)) ?? options[0]
     return { tool, model: nearest.model, effort: pin.effort ?? nearest.effort }
   }
   const addFirst = (tool) => {
-    const own = settle(first(tool))
-    if (!isBlocked(own)) candidates.push({ ...own, score: scoreOf(own) })
+    const option = settle(first(tool))
+    if (!isBlocked(option)) candidates.push({ ...option, score: scoreOf(option) })
   }
   if (defaulted) [...ready].sort((a, b) => (other({ tool: a }) ? 0 : 1) - (other({ tool: b }) ? 0 : 1)).forEach(addFirst)
   for (const option of ordered) {
@@ -233,7 +250,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     if (!candidates.some((entry) => same(entry, next))) candidates.push({ ...next, score: scoreOf(next) })
   }
   // A tool whose models could not be read still runs, behind the readable ones.
-  if (wanted) scope.filter((tool) => toolState(tools.get(tool)) === 'unknown').forEach(addFirst)
+  if (wanted) scope.filter((tool) => stateOf(tool) === 'unknown').forEach(addFirst)
   if (!candidates.length) return result(null, 'none', [], skipped)
   // First routes precede the explicit combinations, so usage orders the two groups together.
   if (defaulted) candidates = demote(candidates)
@@ -245,11 +262,12 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
 
 // The route of a run that names its tool (--provider) under the default policy. That tool runs whatever the
 // catalog says of it (not installed, signed out, no model list): the catalog only fills in the model and the
-// effort. read() is called when there is no run: to take as written and the pin leaves one of the two open.
+// effort. read() is called when the tool is not at its own setting, there is no run: to take as written and
+// the pin leaves one of the two open.
 export async function routeNamed(options, read) {
-  const { recommended = null, explicit = {} } = options
+  const { recommended = null, explicit = {}, models = {} } = options
   const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
-  const catalog = planned || (explicit.model && explicit.effort) ? null : await read()
+  const catalog = planned || atOwnSetting(models, explicit.tool) || (explicit.model && explicit.effort) ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null
   return filled?.chosen ? filled : routeAgent({ ...options, catalog: null })
 }

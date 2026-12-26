@@ -312,7 +312,7 @@ test('변형과 탐색 세션의 도구는 CLI가 SETTINGS agents 안에서 배�
   const { inspectWorkspace } = await import('../src/workspace.mjs')
   const { runtimeRoot } = await import('../src/work-runtime.mjs')
   const { root, temporary } = await project(t, 'routed')
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: codex,claude\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'agents')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: codex,claude\n- agents-models: claude:difficulty,codex:difficulty\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'agents')
   const both = async () => ({ autoProvider: 'claude', providers: [{ provider: 'claude', compatible: true }, { provider: 'codex', compatible: true }] })
   const tool = { installed: true, loggedIn: true, models: [{ model: 'sonnet', efforts: ['low', 'high'], context: null }, { model: 'terra', efforts: ['low', 'high'], context: null }] }
   const catalog = () => buildCatalog({ claude: tool, codex: tool }, ['codex', 'claude'])

@@ -396,14 +396,14 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
     const file = path.join(group.path, `spec/tasks/${id}.md`)
     await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', `lane:- | run:${run}`))
   }
-  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: codex:sol\n')
+  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: codex:sol,claude:difficulty\n')
   await commit(group.path, 'plan runs')
   const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
   const CODEX = { installed: true, loggedIn: true, models: ['terra', 'sol'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000 })) }
   const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, { catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']) })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   const workers = Object.fromEntries((await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker').map(({ taskId, tool, model, effort, envEffort }) => [taskId, { tool, model, effort, envEffort }]))
-  // agents-models replaces the model of T001's run: and leaves Claude, which has no choice, as planned.
+  // agents-models replaces the model of T001's run: and leaves Claude, routed by difficulty, as planned.
   // Codex gets -m and -c model_reasoning_effort; Claude gets --effort and the same level in its env.
   assert.deepEqual(workers, { T001: { tool: 'codex', model: 'sol', effort: 'model_reasoning_effort=high', envEffort: null }, T002: { tool: 'claude', model: 'opus', effort: 'low', envEffort: 'low' } })
   const attempts = Object.values((await readRuntime(runtimeRoot(await inspectWorkspace(setup)))).attempts).filter((entry) => entry.group === group.id)
@@ -417,6 +417,7 @@ test('work run --provider: run: 없는 태스크의 워커와 리뷰어도 난�
   const setup = await fixture(t)
   const file = path.join(setup.root, 'spec/tasks/T002.runtime.md')
   await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', 'lane:- | run:claude/sonnet@low'))
+  await writeFile(path.join(setup.root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents-models: claude:difficulty,codex:difficulty\n')
   await commit(setup.root, 'plan T002')
   const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
   const group = await startWork({ ...setup, name: 'pinned', verify: ['node -e "0"'] })
@@ -451,7 +452,7 @@ test('맡김 work run: 사용량 한도는 max-task-runs를 쓰지 않고 같은
   const setup = await fixture(t)
   const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false, limitTask: 'T001' })
   const group = await startWork({ ...setup, name: 'limited', verify: ['node -e "0"'] })
-  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n')
+  await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: claude:difficulty,codex:difficulty\n')
   await commit(group.path, 'agents')
   const catalog = () => buildCatalog({ claude: LIMIT_CLAUDE, codex: LIMIT_CODEX }, ['claude', 'codex'])
   // One run per task: a limit that counted would leave T001 at the worker retry limit.

@@ -84,8 +84,8 @@ export const SETTINGS = {
     note: 'natural-language policy for the tools and models of every session gusta starts, saved with its interpretation by gusta agents policy; a comma list means only those tools, in that order' },
   'agents-route': { group: 'agents', default: '-', values: '-|<tools> switch:<1-100 or -> text:<digest>', accepts: (value) => value === '-' || parseRoute(value) !== null,
     note: 'interpretation of agents, written by the CLI (gusta agents policy --set); it routes only while its digest matches agents' },
-  'agents-models': { group: 'agents', default: '-', values: '-|<tool>:<model>[,<tool>:<model>]', accepts: (value) => parseModels(value) !== null,
-    note: 'one model per tool for delegated sessions (loop units, work workers and reviewers, scouts, variants), in place of the model of a task run:; an explicit --model wins; - = no choice' },
+  'agents-models': { group: 'agents', default: '-', values: '-|<tool>:<model or difficulty>[,<tool>:<model or difficulty>]', accepts: (value) => parseModels(value) !== null,
+    note: 'what each tool runs in delegated sessions (loop units, work workers and reviewers, scouts, variants): - or a tool not named = the own setting of the tool, <tool>:difficulty = the task run: or the difficulty of the work, <tool>:<model> = that model in place of the one of a task run:; an explicit --model or --effort wins' },
   orchestrator: { group: 'agents', default: 'off', ...oneOf('off', ...COORDINATORS), renamed: { google: 'agy', openrouter: 'off' },
     note: 'terminal coordinator. off = no coordinator selected. Calling a skill keeps the current session as coordinator. Worker routing follows agents' },
   // The hyper orchestrator serves every project on a machine, so its server reads these from the global file.

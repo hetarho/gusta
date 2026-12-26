@@ -56,8 +56,14 @@ export function resolvePolicy({ agents, route } = {}) {
   return text === DEFAULT_AGENTS_POLICY ? { ...fallback, source: 'default' } : { ...fallback, source: 'stale', warning: STALE }
 }
 
-// SETTINGS `agents-models`: `claude:opus,codex:sol` = the one model each tool runs in a delegated
-// session. `-` = no choice ({}). null = not a value the setting takes.
+// The word in a model's place that routes a tool by its task's run: or the difficulty of the work.
+export const BY_DIFFICULTY = 'difficulty'
+// The mode beside the models: every tool the setting does not name runs at its own setting. A symbol, so
+// the entries stay the owner's choices alone. A caller that hands plain models routes the rest by difficulty.
+export const OWN_SETTING = Symbol('own-setting')
+
+// SETTINGS `agents-models`: `claude:opus,codex:difficulty` = what each named tool runs in a delegated
+// session: one model, or BY_DIFFICULTY. `-` = no tool named ({}). null = not a value the setting takes.
 export function parseModels(value) {
   if (value === '-') return {}
   if (typeof value !== 'string') return null
@@ -71,7 +77,7 @@ export function parseModels(value) {
   return models
 }
 // Read by the callers that start delegated sessions, apart from the policy that every route takes.
-export const modelsFromSettings = (entries) => parseModels(entries.find((entry) => entry.key === 'agents-models')?.value) ?? {}
+export const modelsFromSettings = (entries) => ({ ...parseModels(entries.find((entry) => entry.key === 'agents-models')?.value), [OWN_SETTING]: true })
 
 // entries: readSettings().settings. A route saved in another place interprets another text.
 export function policyFromSettings(entries) {

@@ -9,7 +9,7 @@ import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
-import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { git } from './workspace.mjs'
 import { readLimits, activeLimits, limitBlocks, routingUsage } from './provider-limits.mjs'
@@ -98,10 +98,8 @@ export async function availableProvider(options = {}, inspect = inspectProviders
 
 // The owner's model choices for a session started from this checkout. Yammy's sessions take none.
 async function delegatedModels(entries, root) {
-  const models = modelsFromSettings(entries)
-  if (!Object.keys(models).length) return models
   const branch = (await git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'], [1, 128]))?.trim()
-  return yammyBranch(branch) ? {} : models
+  return yammyBranch(branch) ? {} : modelsFromSettings(entries)
 }
 
 // The tool·model·effort of a one-off headless session (an A/B variant or scaffold, a scout): a tool the
@@ -117,7 +115,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
   const inspection = await inspect(options)
   // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort.
-  const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed])
+  const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed] || models[fixed] === BY_DIFFICULTY)
     ? { tool: fixed, model: options.model ?? null, effort: options.effort ?? null, source: 'explicit' } : null
   if (asNamed) {
     const tool = await availableProvider(options, async () => inspection)
@@ -133,6 +131,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   if (!routed.chosen && asNamed) return asNamed
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
+  if (routed.notice) process.stderr.write(`알림: ${routed.notice}\n`)
   return { ...routed.chosen, source: routed.source, ...(routed.warning ? { warning: routed.warning } : {}) }
 }
 

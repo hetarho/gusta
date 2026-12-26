@@ -101,7 +101,8 @@ export async function workScout(options = {}, injected = {}) {
     try {
       const avoid = limited ? [] : [{ tool: route.provider, model: route.model, effort: route.effort ?? null }]
       const next = await sessionRoute({ ...options, provider: 'auto' }, 'scout', { ...routing, avoid })
-      if (avoid.length && !above(avoid)(next)) throw new SkillPackageError(`${runLabel(avoid[0])}보다 높은 수준이나 같은 수준 이상의 다른 도구가 없습니다.`)
+      // A tool at its own setting has no level to raise: with no other tool it runs once more as it was.
+      if (avoid.length && next.source !== 'own' && !above(avoid)(next)) throw new SkillPackageError(`${runLabel(avoid[0])}보다 높은 수준이나 같은 수준 이상의 다른 도구가 없습니다.`)
       other = shownRoute(next)
       otherFlags = await flagsOf(other.provider)
     } catch (error) {
