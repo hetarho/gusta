@@ -2255,3 +2255,37 @@ test('each room of the list has the time of its last chat, and null where the sa
   assert.equal(new Date(saved.at).toISOString(), saved.at)
   assert.deepEqual(await chats(), [[id, saved.at], ['gone', null]])
 })
+
+test('a workspace that does not fit takes GUSTA after it did not move, and a refusal names the files', async t => {
+  const calls = []
+  let answer, folder
+  const workspaces = { ...plainFolders,
+    followLand: async () => { calls.push('followLand'); return false },
+    takeKit: async () => {
+      calls.push('takeKit')
+      if (answer.commit) lockKit(folder)
+      return answer
+    } }
+  const { id, root, context, emit } = setup(t)
+  context.deps.workspaces = workspaces
+  const service = create(context)
+  t.after(() => service.dispose())
+  await service.receive(id, { type: 'send', text: 'one' })
+  const b = (await service.newConversation(id)).id, say = external => service.receive(id, { type: 'send', text: 'hi', conversation: b }, { external })
+  folder = plainFolders.at(root, b)
+  await say()
+  emit({ type: 'answer', text: 'done' })
+  lockKit(folder, '0.0.1')
+  calls.length = 0
+
+  answer = { refused: 'changed', files: ['a.md', 'b.md', 'c.md', 'd.md', 'e.md'] }
+  await assert.rejects(say(), { statusCode: 409, message: /changed there: a\.md, b\.md, c\.md and 2 more\. .*commit them.*merge the land branch/ })
+  await assert.rejects(say(true), { statusCode: 409, message: /^GUSTA is not ready in the folder of this conversation\. Prepare it from a trusted device, then send the message again\.$/ })
+  assert.deepEqual(calls, ['followLand', 'takeKit', 'followLand', 'takeKit'])
+  answer = { refused: 'failed', detail: 'fatal: no' }
+  await assert.rejects(say(), { statusCode: 409, message: /could not be taken from the land branch: fatal: no/ })
+  answer = false
+  await assert.rejects(say(), { statusCode: 409, message: /land branch has none that this workspace can take/ })
+  answer = { commit: 'c' }
+  assert.equal((await say()).state, 'working')
+})

@@ -1,5 +1,6 @@
 // The workspaces of the conversations of a room (HYPER-41), with a small real repository and a played engine.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -14,7 +15,7 @@ import * as workspacesModule from '../src/hyper-workspaces.mjs'
 import { readSetting, vibeSettings } from '../src/settings.mjs'
 import { registeredProjects, registerProject } from '../src/project-registry.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
-import { lockKit } from './helpers/kit.mjs'
+import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
 
 const SKILL = '.claude/skills/gusta/SKILL.md'
 
@@ -200,23 +201,24 @@ test('with the two users the project user makes, reads and moves the workspace, 
   }
   const fail = () => assert.fail('the server does nothing itself')
   const { base, root, write, send, another } = await setup(t, { skills: false, deps: {
-    projectAccess: async () => users, workspaces: { openWorkspace: fail, followLand: fail },
+    projectAccess: async () => users, workspaces: { openWorkspace: fail, followLand: fail, takeKit: fail },
   } })
   await write(SKILL, '')
   await send()
   const b = await another(), folder = path.join(base, '.gusta-worktrees')
   await assert.rejects(send(b), { statusCode: 409, message: /^The workspace of this conversation has no GUSTA for claude\./ })
-  const place = invoked.at(-2).at(-1)
+  const place = invoked.at(-1).at(-1)
   assert.ok(place.startsWith(folder))
   assert.deepEqual(invoked, [
     ['./hyper-kit.mjs', 'installedVersion', root], ['./hyper-kit.mjs', 'installedVersion', root],
     ['./hyper-workspaces.mjs', 'openWorkspace', root, b], ['./hyper-kit.mjs', 'installedVersion', place],
-    ['./hyper-workspaces.mjs', 'followLand', root, b],
+    ['./hyper-workspaces.mjs', 'followLand', root, b], ['./hyper-workspaces.mjs', 'takeKit', root, b],
+    ['./hyper-kit.mjs', 'installedVersion', place],
   ])
   assert.equal(await git(place, 'status', '--porcelain'), '')
 })
 
-test('a workspace with an older GUSTA follows the land branch when its work has landed, and is refused with the reason when not', async t => {
+test('a workspace with an older GUSTA follows the land branch when its work has landed, and takes its GUSTA files when not', async t => {
   const room = await setup(t)
   const { root, engines, frames, write, send, another } = room
   await send()
@@ -238,10 +240,8 @@ test('a workspace with an older GUSTA follows the land branch when its work has 
   assert.equal(await send(landed), folder)
   assert.deepEqual([await git(folder, 'rev-parse', 'HEAD'), await readFile(path.join(folder, 'note.txt'), 'utf8')], [await git(root, 'rev-parse', 'main'), 'kept\n'])
   const before = [await git(other, 'rev-parse', 'HEAD'), engines.length, frames(own).length]
-  await assert.rejects(send(own), { statusCode: 409, message: /has GUSTA 0\.0\.1, which is older than the server's .* merge that branch/, data: { state: 'idle', status: '' } })
-  assert.deepEqual([await git(other, 'rev-parse', 'HEAD'), engines.length, frames(own).length], before)
-  await git(other, 'merge', '-q', '--no-edit', 'main')
   assert.equal(await send(own), other)
+  assert.deepEqual([await git(other, 'rev-parse', 'HEAD^'), engines.length > before[1], frames(own).length > before[2]], [before[0], true, true])
 })
 
 test('a workspace is checked again before each new turn and approval, also in a session that passed before', async t => {
@@ -433,4 +433,109 @@ test('a workspace is no project of its own', async t => {
   const folder = await send(await another())
   for (const exact of [true, false]) assert.deepEqual(await registerProject({ targetRoot: folder, exact, mark: false }), { root, added: false, marked: false })
   assert.deepEqual((await registeredProjects()).map(project => project.root), [root])
+})
+
+const RUN_SKILL = '.claude/skills/gusta-run/SKILL.md', OLD_SKILL = '.claude/skills/gusta-old/SKILL.md'
+const sha = text => createHash('sha256').update(text).digest('hex')
+
+// Writes GUSTA of a version into a folder as an install leaves it: these files, and the lock that names them.
+async function putKit(write, folder, version, files) {
+  for (const [name, text] of Object.entries(files)) await write(name, text, folder)
+  await write('.gusta-lock.json', JSON.stringify({ schemaVersion: 1, packageName: '@haeram/gusta', packageVersion: version,
+    files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, { sha256: sha(text) }])) }), folder)
+}
+const commitAll = async (folder, message) => {
+  await git(folder, 'add', '-A')
+  await git(folder, 'commit', '-qm', message)
+  return git(folder, 'rev-parse', 'HEAD')
+}
+
+// A conversation whose workspace has GUSTA 0.0.1, while the project was updated on the land branch since.
+async function behind(t, work = async () => {}) {
+  const room = await setup(t)
+  const { root, write, send, another } = room
+  await send()
+  await putKit(write, root, '0.0.1', { [SKILL]: 'old\n', [OLD_SKILL]: 'gone later\n' })
+  await commitAll(root, 'older')
+  const conversation = await another(), { folder } = await workspacesModule.openWorkspace(root, conversation)
+  await work(folder, room)
+  await rm(path.join(root, OLD_SKILL))
+  await putKit(write, root, SERVER_VERSION, { [SKILL]: 'new\n', [RUN_SKILL]: 'run\n' })
+  await write('landed.txt', 'other work\n')
+  await commitAll(root, 'update')
+  return { ...room, conversation, folder }
+}
+const ownWork = async (folder, { write }) => {
+  await write('b.txt', 'mine\n', folder)
+  await commitAll(folder, 'not landed')
+}
+const changedBy = async (folder, from) => (await git(folder, 'diff', '--name-status', from, 'HEAD')).split('\n').sort()
+
+test('a workspace with work of its own takes GUSTA\'s files of the land branch in one commit, and nothing else', async t => {
+  const { root, write, folder, conversation, send } = await behind(t, ownWork)
+  await write('a.txt', 'open\n', folder)
+  await write('new.txt', '', folder)
+  await write('staged.txt', '', folder)
+  await git(folder, 'add', 'staged.txt')
+  const before = await git(folder, 'rev-parse', 'HEAD'), open = await git(folder, 'status', '--porcelain')
+
+  assert.equal(await send(conversation), folder, 'the message is taken')
+  assert.equal(await git(folder, 'rev-parse', 'HEAD^'), before, 'one commit')
+  assert.equal(await git(folder, 'log', '-1', '--format=%s'), `Update GUSTA to ${SERVER_VERSION}`)
+  assert.deepEqual(await changedBy(folder, before), [`A\t${RUN_SKILL}`, `D\t${OLD_SKILL}`, `M\t${SKILL}`, 'M\t.gusta-lock.json'].sort())
+  assert.equal(await git(folder, 'diff', 'main', 'HEAD', '--', '.claude', '.gusta-lock.json'), '')
+  assert.equal(await git(folder, 'status', '--porcelain'), open)
+  await assert.rejects(readFile(path.join(folder, 'landed.txt')), { code: 'ENOENT' })
+
+  // The next update of the project reaches it too: what it took before is no change of its own.
+  await putKit(write, root, SERVER_VERSION, { [SKILL]: 'newer\n', [RUN_SKILL]: 'run\n' })
+  await commitAll(root, 'update again')
+  const second = await git(folder, 'rev-parse', 'HEAD')
+  assert.deepEqual(Object.keys(await workspacesModule.takeKit(root, conversation)), ['commit'])
+  assert.deepEqual(await changedBy(folder, second), [`M\t${SKILL}`, 'M\t.gusta-lock.json'].sort())
+  assert.equal(await workspacesModule.takeKit(root, conversation), false, 'nothing is left to take')
+})
+
+test('a workspace that changed one of GUSTA\'s files takes nothing, and the message names the file', async t => {
+  for (const [how, work, undo] of [
+    ['in a commit', async (folder, room) => {
+      await room.write(SKILL, 'mine\n', folder)
+      await commitAll(folder, 'own skill')
+    }],
+    ['without a commit', async (folder, room) => {
+      await ownWork(folder, room)
+      await room.write(SKILL, 'mine\n', folder)
+    }],
+    ['with a file of its own where the land branch puts one', async (folder, room) => {
+      await ownWork(folder, room)
+      await room.write(RUN_SKILL, 'mine\n', folder)
+    }],
+    ['with an ignored one', async (folder, room) => {
+      await room.write('.gitignore', '.claude/skills/gusta-run/\n', folder)
+      await commitAll(folder, 'ignore')
+      await room.write(RUN_SKILL, 'mine\n', folder)
+    }],
+  ]) {
+    await t.test(how, async t => {
+      const { root, folder, conversation, send } = await behind(t, work)
+      const state = async () => [await git(folder, 'rev-parse', 'HEAD'), await git(folder, 'status', '--porcelain', '--ignored')]
+      const before = await state(), name = how.includes('where') || how.includes('ignored') ? RUN_SKILL : SKILL
+      assert.deepEqual(await workspacesModule.takeKit(root, conversation), { refused: 'changed', files: [name] })
+      await assert.rejects(send(conversation), { statusCode: 409, message: new RegExp(`GUSTA files were changed there: ${name.replaceAll('.', '\\.')}\\. .*commit them.*merge the land branch`) })
+      assert.deepEqual(await state(), before)
+    })
+  }
+})
+
+test('a take that fails leaves the folder as it was and says why', async t => {
+  const { root, write, folder, conversation } = await behind(t, ownWork)
+  // Another process holds the index.
+  const lock = path.join(await git(folder, 'rev-parse', '--absolute-git-dir'), 'index.lock')
+  const before = await git(folder, 'rev-parse', 'HEAD')
+  await write(path.relative(folder, lock), '', folder)
+  const result = await workspacesModule.takeKit(root, conversation)
+  assert.equal(result.refused, 'failed')
+  assert.match(result.detail, /index\.lock/)
+  await rm(lock)
+  assert.deepEqual([await git(folder, 'rev-parse', 'HEAD'), await git(folder, 'status', '--porcelain')], [before, ''])
 })

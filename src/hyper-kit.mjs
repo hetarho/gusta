@@ -51,16 +51,29 @@ export const heldReason = (t, { state, installed, server }) => state === 'missin
     `이 프로젝트의 GUSTA ${installed}이 서버의 ${server}보다 오래되었습니다. 먼저 업데이트한 뒤 다시 보내세요.`)
 
 // Why a conversation takes no message although its room is not held: its folder has no GUSTA for its tool, or an older one.
-// `kit`: the state of its workspace. `shared`: it works in the project's folder, whose state the room shows.
-export function unfitReason(t, { kit, provider, shared }) {
+// `kit`: the state of its workspace. `shared`: it works in the project's folder, whose state the room shows. Why the
+// workspace did not get it from the land branch: a run works there (`busy`), `files` of its own stand in the way, a step
+// failed (`detail`), or else the land branch has nothing it can take.
+export function unfitReason(t, { kit, provider, shared, busy, files, detail }) {
   if (shared) return t(`GUSTA is not installed for ${provider} in this project. Choose another tool for this conversation, or run gusta install --agent ${provider} in the project's folder. Then send the message again.`,
     `이 프로젝트에 ${provider}용 GUSTA가 설치되어 있지 않습니다. 이 대화의 도구를 바꾸거나 프로젝트 폴더에서 gusta install --agent ${provider}를 실행한 뒤 다시 보내세요.`)
   const found = kit?.state === 'older'
     ? t(`The workspace of this conversation has GUSTA ${kit.installed}, which is older than the server's ${kit.server}.`,
       `이 대화의 작업 공간에 있는 GUSTA ${kit.installed}이 서버의 ${kit.server}보다 오래되었습니다.`)
     : t(`The workspace of this conversation has no GUSTA for ${provider}.`, `이 대화의 작업 공간에 ${provider}용 GUSTA가 없습니다.`)
-  return `${found} ${t('Ask in the first conversation of this room to commit the GUSTA files on the land branch, and to merge that branch into the branch of this conversation when it has work that has not landed. Then send the message again.',
-    '이 방의 첫 대화에서 GUSTA 파일을 land 브랜치에 커밋해 달라고 하고, 이 대화에 아직 반영되지 않은 작업이 있으면 land 브랜치를 이 대화의 브랜치에 병합해 달라고 요청하세요. 그런 다음 다시 보내세요.')}`
+  return `${found} ${unfitStep(t, { busy, files, detail })}`
+}
+
+function unfitStep(t, { busy, files, detail }) {
+  if (files?.length) {
+    const named = namedFiles(t, files)
+    return t(`These GUSTA files were changed there: ${named}. Ask in the first conversation of this room to commit them in this workspace or undo the change, and to merge the land branch into the branch of this conversation. Then send the message again.`,
+      `작업 공간에서 바꾼 GUSTA 파일: ${named}. 이 방의 첫 대화에서 이 작업 공간에 커밋하거나 변경을 되돌리고, land 브랜치를 이 대화의 브랜치에 병합해 달라고 요청하세요. 그런 다음 다시 보내세요.`)
+  }
+  if (busy) return t('A run works there. Send the message again when it has ended.', '거기서 실행이 작업 중입니다. 끝난 뒤 다시 보내세요.')
+  if (detail) return t(`It could not be taken from the land branch: ${detail}`, `land 브랜치에서 가져오지 못했습니다: ${detail}`)
+  return t('The land branch has none that this workspace can take. Commit the GUSTA files for it on the land branch, then send the message again.',
+    '이 작업 공간이 land 브랜치에서 가져올 것이 없습니다. 필요한 GUSTA 파일을 land 브랜치에 커밋한 뒤 다시 보내세요.')
 }
 
 // The same for an external session, which learns nothing of the tools and the setup (HYPER-32).
@@ -69,7 +82,7 @@ export const unfitOutside = t => t('GUSTA is not ready in the folder of this con
 
 const DETAIL_CHARS = 300, NAMED_FILES = 3
 // The line of Git that says what is wrong, without a sign-in that an address carries.
-function oneLine(error) {
+export function oneLine(error) {
   const lines = String(error.stderr || error.message).trim().split('\n')
   const line = lines.find(text => /^(?:fatal|error|\s*!)/.test(text)) ?? lines.find(text => !text.startsWith('Command failed')) ?? lines[0]
   return line.trim().replace(/\/\/[^/@\s]+@/g, '//').slice(0, DETAIL_CHARS)
@@ -194,6 +207,70 @@ async function reachLand(root, { session, commit, names, message, version }) {
     return { land: 'refused', landDetail: oneLine(error) }
   } finally {
     if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+// A path that is not there has one name, whatever the repository's hash is.
+const idOf = entry => entry && entry.mode !== '000000' ? `${entry.mode} ${entry.oid}` : 'none'
+
+// The lock of a commit, read as readLock reads one in a folder.
+async function lockAt(git, commit) {
+  const scratch = await mkdtemp(path.join(os.tmpdir(), 'gusta-kit-lock-'))
+  try {
+    await writeFile(path.join(scratch, LOCK_FILE), await git(['show', `${commit}:${LOCK_FILE}`]))
+    return await readLock(scratch)
+  } finally { await rm(scratch, { recursive: true, force: true }).catch(() => {}) }
+}
+
+// Commits GUSTA's own files as the commit `land` has them on the branch a workspace is on, and nothing else of it
+// (HYPER-46). It answers {commit}, {refused: 'changed', files} for files the workspace changed itself,
+// {refused: 'failed', detail} with the folder as before, or false when there is nothing to take. It never throws.
+export async function takeFiles(folder, land) {
+  const git = gitAt(folder), tops = ['--', ...OWN_TOPS]
+  try {
+    const theirs = await entriesOf(git, land)
+    if (!theirs.has(LOCK_FILE)) return false
+    const landLock = await lockAt(git, land), { files } = await readLock(folder)
+    if (!SEMVER.test(landLock.packageVersion ?? '')) return false
+    const own = [...new Set([LOCK_FILE, ...Object.keys(landLock.files), ...Object.keys(files)])]
+    // Either one, or a folder above it.
+    const touches = name => own.some(file => `${file}/`.startsWith(`${name.replace(/\/$/, '')}/`) || name.startsWith(`${file}/`))
+
+    const head = await entriesOf(git, 'HEAD'), base = await git(['merge-base', land, 'HEAD'])
+    // What the land branch held at a path since the two parted. That in the workspace is no change of its own: an
+    // earlier call of this put it there.
+    const log = (await git(['--literal-pathspecs', 'log', '-m', '--raw', '-z', '--no-renames', '--no-abbrev', '--format=', `${base}..${land}`, ...tops])).split('\0')
+    const held = new Set()
+    for (let at = 0; at + 1 < log.length; at += 2) {
+      const [, mode, , oid] = log[at].split(' ')
+      held.add(`${idOf({ mode, oid })}\t${log[at + 1]}`)
+    }
+    const committed = (await git(['--literal-pathspecs', 'diff', '--name-only', '-z', '--no-renames', base, 'HEAD', ...tops]))
+      .split('\0').filter(name => name && !held.has(`${idOf(head.get(name))}\t${name}`))
+    // Ignored files too: a checkout would write over them. Only where GUSTA's files can be, since the rest of a tool's
+    // folder can hold much that is ignored. A top that is no folder stands in the way itself.
+    const odd = await Promise.all(OWN_TOPS.map(name => lstat(path.join(folder, name)).then(stats => stats.isDirectory() ? null : name, () => null)))
+    const where = [...new Set([LOCK_FILE, ...skillRoots(), ...odd.filter(Boolean)])]
+    const status = await git(['--literal-pathspecs', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored', '--no-renames', '--', ...where])
+    const changed = [...new Set([...committed, ...status.split('\0').filter(Boolean).map(row => row.slice(3))].filter(touches))]
+    if (changed.length) return { refused: 'changed', files: changed }
+
+    const rows = own.filter(name => idOf(head.get(name)) !== idOf(theirs.get(name)))
+    if (!rows.length) return false
+    if (await gitOperation(folder)) return { refused: 'failed', detail: 'A merge, rebase, cherry-pick or revert is not finished there.' }
+    const restore = await keepFiles(folder, rows)
+    const taken = rows.filter(name => theirs.has(name)), gone = rows.filter(name => !theirs.has(name))
+    try {
+      if (gone.length) await git(['rm', '--quiet', ...FROM_FILE], pathspecs(gone))
+      if (taken.length) await git(['checkout', '--quiet', land, ...FROM_FILE], pathspecs(taken))
+      await git(['commit', '--quiet', '--no-verify', '--no-gpg-sign', '--only', '-m', `Update GUSTA to ${landLock.packageVersion}`, ...FROM_FILE], pathspecs(rows))
+    } catch (error) {
+      await git(['reset', '--quiet', ...FROM_FILE], pathspecs(rows)).finally(restore)
+      throw error
+    }
+    return { commit: await git(['rev-parse', '--verify', 'HEAD']) }
+  } catch (error) {
+    return { refused: 'failed', detail: oneLine(error) }
   }
 }
 

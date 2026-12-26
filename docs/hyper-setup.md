@@ -127,7 +127,7 @@ Open **Inbox** from the room menu to read the project's coordination entries wit
 
 If a project's GUSTA is missing or older than the server's, its room and the home list say **Install** or **Update**. You can still read conversations, previews and progress, but the card replaces the input and no new message or Yammy run starts. On a trusted device, press the card's button once running work ends; it is dimmed while work is running. The install or update runs without a model, changes only GUSTA files and commits those files separately, following the project's push setting. It will not overwrite uncommitted changes to those files. A failure leaves the card with its reason; success brings the input back. If the project is newer, the room says the server is behind and does not hold it.
 
-Before each new turn or approved proposal, the server also checks GUSTA for that tool in the conversation's own folder. A workspace whose work has landed can first advance to the latest land branch; otherwise a refused message explains what needs committing or merging. A message waiting for a running turn is checked before the next turn and stays in the conversation with the reason if refused. Work already running is not stopped.
+Before each new turn or approved proposal, the server also checks GUSTA for that tool in the conversation's own folder. A workspace that lacks it gets it from the land branch by itself, unless a run works there. With all its work landed it advances to the latest land branch; otherwise it takes only GUSTA’s files of that branch, in one commit on its own branch. It takes nothing when one of those files was changed in the workspace: the refused message then names the files and says what to commit or merge. A message waiting for a running turn is checked before the next turn and stays in the conversation with the reason if refused. Work already running is not stopped.
 
 ## Who holds what
 
@@ -409,7 +409,7 @@ gusta hyper projects
 
 프로젝트에 GUSTA가 없거나 서버보다 오래되면 방과 홈 목록에 **설치** 또는 **업데이트**가 표시됩니다. 대화·미리보기·진행 상황은 계속 읽을 수 있지만 입력란 대신 카드가 나오고 새 메시지나 Yammy 실행은 시작하지 않습니다. 진행 중인 작업이 끝나면 신뢰 기기에서 카드의 버튼을 누르세요. 작업 중에는 버튼이 흐리게 보입니다. 모델 없이 GUSTA 파일만 바꾸어 별도 커밋하고 프로젝트의 push 설정을 따릅니다. 해당 파일의 커밋하지 않은 변경은 덮어쓰지 않습니다. 실패하면 이유와 카드가 남고 성공하면 입력란이 돌아옵니다. 프로젝트가 서버보다 최신이면 서버가 뒤처졌다고 알리고 방은 멈추지 않습니다.
 
-새 턴이나 승인된 제안을 시작하기 전마다 서버는 그 대화의 실제 폴더에 해당 도구의 GUSTA가 있는지도 확인합니다. 작업이 모두 반영된 작업 공간은 먼저 최신 land 브랜치로 이동할 수 있습니다. 그렇지 않아 메시지가 거절되면 커밋하거나 합쳐야 할 내용을 알려 줍니다. 진행 중인 턴을 기다린 메시지도 다음 턴 전에 검사하며, 거절되면 이유와 함께 대화에 남습니다. 진행 중인 작업은 멈추지 않습니다.
+새 턴이나 승인된 제안을 시작하기 전마다 서버는 그 대화의 실제 폴더에 해당 도구의 GUSTA가 있는지도 확인합니다. GUSTA가 없거나 오래된 작업 공간은 실행이 작업 중이 아니면 land 브랜치에서 스스로 가져옵니다. 작업이 모두 반영됐으면 최신 land 브랜치로 이동하고, 그렇지 않으면 그 브랜치의 GUSTA 파일만 자기 브랜치에 커밋 하나로 가져옵니다. 작업 공간에서 그 파일을 바꿨으면 아무것도 가져오지 않고, 거절 메시지가 파일 이름과 커밋하거나 합쳐야 할 내용을 알려 줍니다. 진행 중인 턴을 기다린 메시지도 다음 턴 전에 검사하며, 거절되면 이유와 함께 대화에 남습니다. 진행 중인 작업은 멈추지 않습니다.
 
 ### 누가 무엇을 가지는가
 
