@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-cleanup
-> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T15:50:49.740Z | to:2026-12-26T19:37:40.721Z | push:-
 
 ## done
 - task T494: completed · claude/sonnet@high → claude[default] (c5a1ac0c5c04)
@@ -508,14 +508,11 @@ gusta-kind: report
 - review T522 (unit 6): approved by codex
 - shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-738dcdf0-8ad1-4dca-be47-9ef339aca92f.log)
 - shared integration: integration-failed (179ab87fa2f81e8dc099218b9efb7e3baab8b2d3); full verification is not repeated automatically.
-- time: 45m — planning 3m/1, implementation 32m/5 (model 28m, task checks 4m), gate 0m, CI 0m, host 10m; slowest T518 12m; input 7.4M tokens, cache read 94%
-- task checks: 9 runs, 4m
 - review T523 (unit 1): approved by codex, 1 findings
+- time: 4m — implementation 3m/1 (model 3m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T523 3m; input 0.7M tokens, cache read 93%
+- task checks: 1 runs, 0m
 
 ## next
-- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
-- verification: 1 rounds, 1 failed; pending repair: T523; code pushed: false
-- priority task: T523
-- landing waits: integration-failed (gate 12f48d15-65c5-4bff-b1a7-18feb5576c5f) — The host queued T523 for a fresh unit. Follow continuation to resume within the original deadline.
-  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-738dcdf0-8ad1-4dca-be47-9ef339aca92f.log)
-- session branch on origin: gusta-session-start-cleanup-220737c0 at 54bbc123fae9f99c0443b5ee595a6c1eff95165f
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-cleanup-220737c0 at 8973ffb45a138ce3226c127cf81c3bf626a9f8c0
