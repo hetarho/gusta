@@ -64,7 +64,7 @@ export function KitCard({ lang, kit, change, result, starting, refusal, working,
     );
   }
   if (result && !external) {
-    const { action, from, to, commit, publish } = result;
+    const { action, from, to, commit, publish, land, landDetail } = result;
     const published = publishing[publish as keyof typeof publishing];
     return (
       <section className={CARD} aria-label="GUSTA">
@@ -72,6 +72,13 @@ export function KitCard({ lang, kit, change, result, starting, refusal, working,
           <p><strong>{fill(t(lang, action === 'install' ? 'kitInstalled' : 'kitUpdated'), { from, to })}</strong></p>
           {commit && <p>{fill(t(lang, 'kitCommit'), { commit: commit.slice(0, 8) })}</p>}
           {published && <p>{t(lang, published)}</p>}
+          {land === 'committed' && <p>{t(lang, 'kitLanded')}</p>}
+          {land === 'refused' && (
+            <>
+              <p className="caution-title"><WarningIcon /><strong>{t(lang, 'kitNotLanded')}</strong></p>
+              {landDetail && <p className="approval-preview">{landDetail}</p>}
+            </>
+          )}
         </div>
         <div className="chat-actions">
           <button type="button" onClick={dismiss}>{t(lang, 'close')}</button>
