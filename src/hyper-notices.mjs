@@ -28,7 +28,8 @@ const failedText = (commit, reason) => summary(`Publishing ${commit ? `${commit.
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
 // An earlier version posted a notice for an ordinary answer too. A run's end has a report link or an alert.
-const ofOrdinaryAnswer = ({ kind, alert, links }) => kind === 'done' && !alert && !links?.report
+// Neither the list nor an event stream shows such a one (HYPER-4).
+export const isHiddenNotice = ({ stream, kind, data }) => stream === 'lobby' && kind === 'notice' && data?.kind === 'done' && !data.alert && !data.links?.report
 
 // The newest report in the folder's own `spec/reports/`. Exported for the call as the project user.
 export async function latestReport(folder, files = fs) {
@@ -278,7 +279,7 @@ export function create(context) {
         if (standing && startedAt >= Date.parse(standing.at)) endRejection(standing)
       })
     },
-    async list(after = 0) { await queue; return journal.since(after, ['lobby']).filter(event => event.kind === 'notice' && !ofOrdinaryAnswer(event.data)) },
+    async list(after = 0) { await queue; return journal.since(after, ['lobby']).filter(event => event.kind === 'notice' && !isHiddenNotice(event)) },
     async dispose() { if (!disposed) { disposed = true; clearInterval(signInCheck); unsubscribe(); await queue } },
   }
 }
