@@ -17,6 +17,9 @@ import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelState } from './helpers/model-state.mjs'
 import { CURRENT_KIT, lockKit } from './helpers/kit.mjs'
 
+// These servers hold project folders that are not Git checkouts, and their tests are not about the removal: its pass is replaced, so it reads no project and no real temporary folder.
+const NO_SWEEP = { workspaces: async () => null, removal: async () => null, removeDeadFolders: async () => 0 }
+
 const SETTINGS = {
   'hyper-bind': '127.0.0.1', 'hyper-port': '0', 'hyper-hosts': '-', 'hyper-preview-port': '0', 'hyper-preview-base': '-',
   orchestrator: 'claude', 'permission-mode': 'bypass',
@@ -135,7 +138,7 @@ async function serve(t, { root, env }, cookie) {
   const server = await createHyperServer({
     env, root, settings: SETTINGS,
     deps: {
-      log: text => assert.fail(text), accountIdentity: async () => null, accountUsageReport: async () => null,
+      log: text => assert.fail(text), sweep: NO_SWEEP, accountIdentity: async () => null, accountUsageReport: async () => null,
       projectAccess: async () => null, accountSignIn: async () => true,
       readSetup: async () => ({ tools: [{ tool: 'claude', available: true }], policy: { source: null, tools: ['claude'] } }),
       agentCatalog: async () => ({ tools: [{ tool: 'claude', status: 'ok', models: [{ model: 'opus' }, { model: 'sonnet' }] }] }),

@@ -92,9 +92,12 @@ function fakeEngine() {
   return world
 }
 
+// These servers hold project folders that are not Git checkouts, and their tests are not about the removal: its pass is replaced, so it reads no project and no real temporary folder.
+const NO_SWEEP = { workspaces: async () => null, removal: async () => null, removeDeadFolders: async () => 0 }
+
 // The projects run under this account, as in a declared development run. `projectAccess` replaces that.
 async function serve(t, { root, deps, cookie, env = process.env }) {
-  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), accountIdentity: async () => null, accountUsageReport: async () => null, projectAccess: async () => null, ...deps } })
+  const server = await createHyperServer({ env, root, settings: SETTINGS, deps: { log: text => assert.fail(text), sweep: NO_SWEEP, accountIdentity: async () => null, accountUsageReport: async () => null, projectAccess: async () => null, ...deps } })
   t.after(() => server.close())
   const address = `http://127.0.0.1:${server.control.port}`
   const call = async (method, target, body) => {
