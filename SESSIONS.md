@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | ce6ad357 | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:40Z | - | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 8b0f7f86cd92b31a34352f66 |
-| inmodel | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:36Z | T459 | gusta-session-start-inmodel-458cad6b | 42ea259843b7 | 8a3461b5b00cbd2799822f5a |
+| inmodel | srv2304254 | autopilot | 2026-12-26T05:36Z | 2026-12-26T05:41Z | - | gusta-session-start-inmodel-458cad6b | cf49941dbe19 | 8a3461b5b00cbd2799822f5a |
 
 ## inbox
 - 261222 suggest T014: After a global save, compare the setup result with the saved values: a project line (even agents: ?) still wins, so the sheet should say so instead of resending and being held again.
@@ -533,8 +533,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T461 | ce6ad357 | gusta-session-start-ce6ad357-88222062 | 9f08e3e8f122 | 2026-12-26T05:40Z |
+| T459 | inmodel | gusta-session-start-inmodel-458cad6b | cf49941dbe19 | 2026-12-26T05:41Z |
 
 ## log
+- 261226 T459 done
 - 261226 gusta-create-task T463 T464: room unread without a notice (follow-up of T461)
 - 261226 T461 done
 - 261226 sketch lobby-notice-triage: HYPER r45, T461 T462 created
@@ -554,4 +556,3 @@ gusta-kind: sessions
 - 261226 T452 done
 - 261226 sketch delegated-default-model: ARCH r39 HYPER r43 -> T452 T453 T454
 - 261226 sketch delegated-default-model start
-- 261226 release 0.26.0: main 6fdc6ae5 pushed, CI passed, @haeram/gusta@0.26.0 on npm
