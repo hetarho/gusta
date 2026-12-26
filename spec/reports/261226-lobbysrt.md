@@ -6,6 +6,7 @@ gusta-kind: report
 
 ## done
 - planning T456 T457: completed · claude[default]/opus@high (afb5b2e67f7a)
+- task T456: completed · claude[default]/sonnet@high (e75766013cef)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -356,6 +357,8 @@ gusta-kind: report
 - 261226 decided HYPER-10 T456: 홈 방 목록의 마지막 채팅 시각 기준? 방의 모든 대화(닫힌 대화 포함) 중 가장 최근 메시지로 정함, 빈 대화를 연 것은 채팅이 아님. 대안: 마지막으로 쓴 대화만, 내 메시지만. 이유: 지난 대화 목록의 시각과 같은 기준이라 두 화면이 어긋나지 않음
 - 261226 decided HYPER-10 T457: 채팅이 없는 방의 위치와 표시, 시각 표기? 자기 묶음의 맨 아래에 두고 아직 대화가 없다고 표시, 시각은 지난 대화 목록과 같은 날짜+시각을 둘째 줄에 두고 좁으면 상태 글을 먼저 줄임. 대안: 묶음 맨 위, 빈칸, 몇 분 전 같은 상대 표기. 이유: 최근에 쓴 방이 먼저 보이고 표기가 한 가지로 유지됨
 - 261226 decided HYPER-32 T456: 외부 세션의 방 목록에도 마지막 채팅 시각을 보일지? 허용된 범위의 방만 보임. 대안: 외부 세션에서는 숨김. 이유: 그 방의 지난 대화와 시각은 HYPER-32에서 이미 읽을 수 있어 새로 드러나는 정보가 없음
+- 261226 decided T454: T454 touches에 없는 파일을 고칠까? → 더한다: chat-setup.mjs(난이도 선택 읽기·저장), SettingSheet.tsx(웹 시트), 편집기 host.cjs(이름 중계)·style.css, 계약 주석과 테스트 (대안: 후속 태스크로 분리. 완료기준을 채울 수 없음)
+- 261226 decided T456: T456: 방 객체 전체를 비교하는 기존 테스트 3개(hyper-conversations-start·hyper-e2e·hyper-notices)가 새 lastChat 필드로 실패하는데 touches에 없었다 → 세 파일의 기댓값에만 lastChat을 더하고 touches에 적었다 (alt: 후속 태스크로 분리). 이유: 완료기준이 정한 필드라 그대로 두면 batch 검사가 깨진다
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -401,6 +404,7 @@ gusta-kind: report
 - 261225 parked HYPER-10: T449 반영 뒤 소유자 확인: 휴대폰에서 브라우저 글자 크기를 크게 하고 방을 열어, 뷰 전환이 머리줄 둘째 줄에 다 보이고 눌리는지, 읽는 동안 두 줄이 함께 비켜나고 돌아오는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 
 ## checks
+- review T456 (unit 2): approved by codex/gpt-6.1-terra@high, 1 findings
 
 ## next
 - continue remaining work
