@@ -24,6 +24,7 @@ gusta-kind: report
 - task T497: completed · claude/opus@high → claude[default] (4a5033d08977)
 - task T513: completed · claude[default] (b62a95a3a02e)
 - task T514: completed · claude[default] (09de7b8d7d2c)
+- task T498: completed · claude/opus@high → claude[default] (02348e8acb30)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -407,6 +408,7 @@ gusta-kind: report
 - 261226 decided T495: T495 미리보기 닫힘 판단 세 가지 → (1) 소유자가 직접 닫은 미리보기는 방에 알리지 않는다(스스로 닫힌 것만 한 줄, alt: 직접 닫은 것도 알림). (2) land 브랜치가 로컬과 원격에 따로 있으면 그중 하나라도 landed라고 읽히면 landed로 본다(이전 규칙 유지, alt: 로컬만). (3) 열 때 비어 있던 브랜치에 커밋이 생기면 그때부터 보통 브랜치처럼 반영되면 닫는다(alt: 계속 24시간 규칙만). 이전 버전이 남긴 항목은 ahead가 false였으면 열 때 비어 있던 것으로 읽는다.
 - 261226 decided T496: T496: 반영된 작업 공간을 지운 뒤 같은 대화의 새 브랜치 이름을 어떻게 정할까 → 프로젝트 Git 설정(gusta-chat.<8자>.round)에 지운 횟수를 남기고 다음 작업 공간은 gusta-chat-<8자>-2, -3 순으로 만든다. 폴더 경로는 그대로 쓴다 (alt: 같은 이름 재사용 / 시각을 붙인 이름). 이유: 원격에 이전 브랜치가 남아 있을 수 있고, 지운 뒤에는 Git에 흔적이 없어 횟수를 따로 적어야 한다. 메시지 때의 정리는 방마다 10분에 한 번만, 그 메시지를 기다리게 하지 않고 돈다 (alt: 메시지마다 실행). 이유: 작업 공간마다 Git을 여러 번 부른다. 반환값에 freed(지운 용량)와 why(남긴 이유)를 더했다 — T497·T499가 쓴다
 - 261226 decided T497: T497 범위: 목록 화면이 hyper/src/screens가 아니라 features/conversations/PastSheet.tsx에 있고 라우트는 계약 파일(hyper-contract.json)에 있어 touches를 실제 파일 9개로 좁혔다 (alt: 5개 한도에 맞춰 강제 삭제를 hyper-rooms.mjs에 넣기). 이유: 강제 삭제는 브랜치 이름 규칙을 아는 hyper-workspaces.mjs에 두어야 응집이 맞다. 원격이 브랜치 삭제를 거절하면 여기서는 이미 지운 뒤 어느 원격에 남았는지 알린다
+- 261226 decided T498: T498: how vibe prune prints its one line and what marks a worktree as GUSTA's. Chosen: the line goes to standard error and into the JSON as summary, so callers that parse standard output go on working (alternative: replace the JSON with the line). A worktree is GUSTA's by its branch prefix and by living under the worktree home, or for a session and a Yammy candidate by the session marker of that branch, because vibe session open accepts a path outside the home (alternative: the home alone, which would leave such sessions for good). A remote branch at another tip than the local one now stays even when land holds it.
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 account sharing, revisit after the first run on a real server (owner 261223): keep the shared sign-in for now; if the id-mapped mount fails there or agy is wanted in project rooms, switch to a separate sign-in per user (two per account). That change touches the sign-in runner, the account lists (CLI, web, terminal), the first run, T074 and T073.
@@ -474,6 +476,7 @@ gusta-kind: report
 - review T497 (unit 17): changes_requested by codex, 4 findings → T513
 - review T513 (unit 18): changes_requested by codex, 2 findings → T514
 - review T514 (unit 19): changes_requested by codex, 1 findings → parked
+- review T498 (unit 20): changes_requested by codex, 4 findings → T515
 
 ## next
 - continue remaining work
