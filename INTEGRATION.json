@@ -1191,8 +1191,8 @@
       "branch": "gusta-session-start-extrecon-8c120f68",
       "head": "d94c089cbbc596b52e62a3856445756a63df269c",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T23:36:25.300Z",
+      "status": "paused",
+      "at": "2026-12-26T23:36:26.995Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
