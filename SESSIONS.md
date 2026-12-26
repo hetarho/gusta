@@ -553,6 +553,7 @@ gusta-kind: sessions
 - 261226 decided T488: T488 P2: 답변이 둘 이상인 턴은 메시지가 불렀든 백그라운드 작업이 불렀든 각 답변의 시각을 저장한다(ARCH-13). 답변 하나인 턴과 이전 기록은 그대로. 대안: 백그라운드 대기 턴만 저장(T483) - ARCH-13과 달라 버림
 - 261226 decided T489: How much of a quoted value after a credential label does the relay remove → everything to the closing quote, or the rest of the line when the quote is not closed (alt: the scheme word and one word only | the whole line after any label)
 - 261226 decided T489: Planning measured two more leaks of the same pattern, a quoted label ("token": "Bearer …") and an Authorization header: where are they fixed → in T489 with the reviewed finding, as the same ARCH-16 rule and the same function (alt: the reviewed form only | a separate task)
+- 261226 decided T491: 기존 잠금 파일의 설치 시각을 어떻게 없앨까 → 별도 이관 단계 없이 다음 설치가 지운다(ARCH-2@43). 대안: 이관 단계를 추가해 모든 프로젝트 잠금을 한 번에 고친다. 이유: 그 값을 읽는 코드가 없어 남아 있어도 동작이 같고, 설치가 잠금을 비교해 다시 쓰므로 단계가 따로 필요 없다.
 
 ## log
 - 261226 gusta-create-task ARCH HYPER start
