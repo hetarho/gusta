@@ -12,6 +12,27 @@ import { openTurns, translatorNow } from './hyper-turns.mjs'
 
 export const waitingFile = (env, name) => path.join(hyperStateDir(env), `waiting-${name}.json`)
 
+// What a file of waiting things holds, null without one.
+function readKept(fs, file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch (error) {
+    if (error.code === 'ENOENT') return null
+    if (!(error instanceof SyntaxError)) throw error
+    process.emitWarning('The messages that waited at the last stop could not be read.')
+    return null
+  }
+}
+// Writes it for the owner of the server alone, or removes the file with `null`. A failure only warns.
+function writeKept(fs, file, plain) {
+  const draft = `${file}.tmp`
+  try {
+    if (plain === null) return fs.rmSync(file, { force: true })
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+    fs.rmSync(draft, { force: true })
+    fs.writeFileSync(draft, JSON.stringify(plain), { mode: 0o600 })
+    fs.renameSync(draft, file)
+  } catch (error) { process.emitWarning(`The waiting messages could not be kept: ${error.code ?? error.name}`) }
+}
+
 /**
  * `name`: the service that keeps them. An entry is one of the engine's (src/editor-chat.mjs), by the key of its conversation.
  * `left`: an earlier version already showed it as cut (`leaveAsCut`), so the owner can have sent it again. No turn takes
@@ -22,27 +43,12 @@ export function keptMessages({ env, name, fs = nodeFs }) {
   const kept = new Map(Object.entries(load()).map(([key, entries]) =>
     [key, entries.map(({ images, ...entry }) => ({ ...entry, images: images.map(({ mediaType, data }) => ({ mediaType, bytes: Buffer.from(data, 'base64') })) }))]))
 
-  function load() {
-    try { return JSON.parse(fs.readFileSync(file, 'utf8')) ?? {} } catch (error) {
-      if (error.code === 'ENOENT') return {}
-      if (!(error instanceof SyntaxError)) throw error
-      process.emitWarning('The messages that waited at the last stop could not be read.')
-      return {}
-    }
-  }
+  function load() { return readKept(fs, file) ?? {} }
 
   // It must hold up neither a stop nor a turn.
   function save() {
-    const draft = `${file}.tmp`
-    try {
-      if (!kept.size) return fs.rmSync(file, { force: true })
-      const plain = Object.fromEntries([...kept].map(([key, entries]) =>
-        [key, entries.map(({ images, ...entry }) => ({ ...entry, images: images.map(({ mediaType, bytes }) => ({ mediaType, data: bytes.toString('base64') })) }))]))
-      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-      fs.rmSync(draft, { force: true })
-      fs.writeFileSync(draft, JSON.stringify(plain), { mode: 0o600 })
-      fs.renameSync(draft, file)
-    } catch (error) { process.emitWarning(`The waiting messages could not be kept: ${error.code ?? error.name}`) }
+    writeKept(fs, file, kept.size ? Object.fromEntries([...kept].map(([key, entries]) =>
+      [key, entries.map(({ images, ...entry }) => ({ ...entry, images: images.map(({ mediaType, bytes }) => ({ mediaType, data: bytes.toString('base64') })) }))])) : null)
   }
 
   // Images whose message is still to come, for a conversation without an engine. Only in memory, as in an engine.
@@ -115,13 +121,50 @@ export function keptMessages({ env, name, fs = nodeFs }) {
   }
 }
 
+export const heldFile = (env, name) => path.join(hyperStateDir(env), `held-${name}.json`)
+
+/**
+ * The commands and approvals that wait outside every engine for the end of an update of the agent tools (HYPER-51), in
+ * the order sent. In a file, so that a restart of the server during the update loses none. `name`: the service that
+ * holds them. An entry is what that service needs to take the frame again, under the `key` of its conversation.
+ */
+export function heldFrames({ env, name, fs = nodeFs }) {
+  const file = heldFile(env, name), read = readKept(fs, file)
+  let held = Array.isArray(read) ? read : []
+  const save = () => writeKept(fs, file, held.length ? held : null)
+  return {
+    keys: () => [...new Set(held.map(({ key }) => key))],
+    // The one its conversation takes next.
+    first: key => held.find(entry => entry.key === key),
+    add(key, entry) {
+      held.push({ key, ...entry })
+      save()
+    },
+    // Taken or refused.
+    remove(entry) {
+      const left = held.filter(other => other !== entry)
+      if (left.length === held.length) return
+      held = left
+      save()
+    },
+    // The conversations whose key begins with `prefix` are gone.
+    forget(prefix) {
+      const left = held.filter(({ key }) => !key.startsWith(prefix))
+      if (left.length === held.length) return
+      held = left
+      save()
+    },
+  }
+}
+
 // For a version from before these files, while no server runs. It delivers nothing of them, but it shows and saves every
 // turn that a stop cut (HYPER-9). So it gets what waits as that: in the turn that was cut, or as one of its own. A photo
 // is then its label, as in every saved conversation (HYPER-25). The messages stay in their files with the photos, and the
 // next version that knows the files gives them back to the owner.
 export function leaveAsCut({ env, fs = nodeFs }) {
   const found = ['rooms', 'lobby'].map(name => ({ name, kept: keptMessages({ env, name, fs }) })).filter(({ kept }) => kept.keys().some(key => kept.due(key).length))
-  if (!found.length) return
+  const held = ['rooms', 'lobby'].map(name => ({ name, frames: heldFrames({ env, name, fs }) })).filter(({ frames }) => frames.keys().length)
+  if (!found.length && !held.length) return
   const journal = createJournal({ dir: path.join(hyperStateDir(env), 'events'), fs })
   const cut = openTurns(journal, () => true)
   for (const { name, kept } of found) {
@@ -138,8 +181,19 @@ export function leaveAsCut({ env, fs = nodeFs }) {
     }
     kept.leave()
   }
+  // A command or an approval that runs versions later would surprise. Its conversation says that it did not run.
+  for (const { name, frames } of held) {
+    for (const key of frames.keys()) {
+      const [stream, conversation] = name === 'lobby' ? ['lobby', key] : [`room:${key.split('/')[0]}`, key.split('/')[1]]
+      journal.append(stream, 'frame', { type: 'notice', text: notRun() }, conversation)
+    }
+    frames.forget('')
+  }
 }
 
 const leftNotice = () => translatorNow()(
   'Some messages here waited when the server went back to an earlier version, which could not deliver them. They are not sent by themselves, because you may have sent them again. Take one back to get its text and photos into the input box.',
   '이 대화에는 서버가 이전 버전으로 돌아갈 때 대기하던 메시지가 있습니다. 이전 버전은 전달하지 못했습니다. 이미 다시 보냈을 수 있어 저절로 전달하지 않습니다. 철회하면 글과 사진이 입력란으로 돌아옵니다.')
+const notRun = () => translatorNow()(
+  'A command or an approval sent here during an update of the agent tools did not run: the server went back to an earlier version. Send it again.',
+  '에이전트 도구를 업데이트하는 동안 여기에 보낸 명령이나 승인이 실행되지 않았습니다. 서버가 이전 버전으로 돌아갔습니다. 다시 보내 주세요.')

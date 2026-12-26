@@ -2384,3 +2384,70 @@ test('during an update of the agent tools a room keeps a message, an approval an
   assert.equal(got.filter(type => type === 'decision').length, 1)
   assert.deepEqual(turns.slice(1).map(({ conversation, texts }) => [conversation, texts]).sort(([, [one]], [, [two]]) => one.localeCompare(two)), [[b, ['/yammy go']], [a, ['a message']]])
 })
+
+// As the real engine: a command into a turn that works is refused with a notice and is gone.
+function refusingEngine() {
+  const { turns, engine: keeping } = keepingEngine(), refused = []
+  async function engine(options) {
+    let works = false
+    const made = await keeping({ ...options, emit(frame) {
+      if (frame.type === 'start') works = true
+      if (frame.type === 'answer') works = false
+      options.emit(frame)
+    } })
+    return { ...made, async receive(frame) {
+      if (frame.type === 'send' && frame.text.startsWith('/') && works) {
+        refused.push(frame.text)
+        return options.emit({ type: 'notice', text: 'Commands cannot wait.' })
+      }
+      return made.receive(frame)
+    } }
+  }
+  return { turns, refused, engine }
+}
+
+test('commands that waited for the agent tools outlast a restart and a move, and each reaches its conversation only after the turn before it', async t => {
+  const { turns, refused, engine } = refusingEngine()
+  const { id, context, rooms, restart, last } = setup(t, { engine })
+  const owner = context.services.owner = { tools: true, move: false, paused: () => owner.tools || owner.move, holding: name => owner.tools && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: '/yammy one' })
+  const a = last()
+  await rooms.receive(id, { type: 'send', text: '/yammy two', conversation: a })
+  // The owner's move begins before the update has ended, and restarts the server.
+  owner.move = true
+  owner.tools = false
+  await rooms.deliverKept()
+  assert.equal(turns.length, 0)
+  await rooms.dispose()
+  const again = await restart()
+  owner.move = false
+  await again.deliverKept()
+  assert.deepEqual(turns.map(({ texts }) => texts), [['/yammy one']])
+  await again.receive(id, { type: 'interrupt', conversation: a })
+  for (let n = 0; turns.length < 2; n++) { assert.ok(n < 100); await settled() }
+  assert.deepEqual([turns.map(({ conversation, texts }) => [conversation, texts]), refused], [[[a, ['/yammy one']], [a, ['/yammy two']]], []])
+  // Nothing is given twice.
+  await again.receive(id, { type: 'interrupt', conversation: a })
+  await again.deliverKept()
+  await again.dispose()
+  await (await restart()).deliverKept()
+  await settled()
+  assert.equal(turns.length, 2)
+})
+
+test('a command that waited for the agent tools and is then refused tells only a trusted device the tool and the command', async t => {
+  const { id, root, context, rooms, frames, received } = setup(t)
+  let held = true
+  context.services.owner = { paused: () => held, holding: name => held && name === 'tools' }
+  await rooms.receive(id, { type: 'send', text: '/yammy go' })
+  rmSync(path.join(root, '.claude'), { recursive: true })
+  held = false
+  await rooms.deliverKept()
+  const notices = frames().filter(({ type }) => type === 'notice')
+  assert.equal(received.length, 0)
+  assert.match(notices.find(notice => notice.private)?.text ?? '', /gusta install/)
+  const grant = { id: 's', projects: new Set([id]), lobby: false }
+  const outside = context.journal.since(0, [`room:${id}`]).map(event => filterEvent(event, grant)).filter(event => event?.kind === 'frame' && event.data.type === 'notice').map(({ data }) => data.text)
+  assert.equal(outside.length, 1)
+  assert.doesNotMatch(outside[0], /claude|gusta install/)
+})
