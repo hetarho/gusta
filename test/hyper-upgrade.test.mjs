@@ -376,11 +376,16 @@ test('the server a move started removes the older folders once the move was kept
     if (target === path.join(versionRoot(f.env), '0.9.0')) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
     return nodeFiles.rm(target, options)
   }
-  const server = await serve(f, { version: '2.0.0', fs: { ...nodeFiles, rm } })
-  assert.equal((await left()).length, 4)
-  await writeFile(resultFile(f.env), JSON.stringify({ state: 'kept', version: '2.0.0' }))
-  await rm(transactionFile(f.env), { force: true })
-  assert.deepEqual((await server.get()).unremoved, ['0.9.0'])
+  // Nobody asks for the state: the server itself sees the watcher end the move.
+  let polls = 0
+  const sleep = async () => {
+    if (++polls !== 2) return
+    assert.equal((await left()).length, 4)
+    await writeFile(resultFile(f.env), JSON.stringify({ state: 'kept', version: '2.0.0' }))
+    await rm(transactionFile(f.env), { force: true })
+  }
+  const server = await serve(f, { version: '2.0.0', fs: { ...nodeFiles, rm }, sleep })
+  assert.deepEqual((await server.reached('done')).unremoved, ['0.9.0'])
   assert.deepEqual(await left(), ['0.9.0', '1.0.0', '2.0.0'])
   // dev runs the new version before prod does, and removes nothing.
   await mkdir(path.join(versionRoot(f.env), '0.8.0'))

@@ -54,7 +54,7 @@ gusta-registered: true
 | T499 | The hyper server runs the removal for every project at its start and every hour | HYPER ARCH | T496 T498 T500 | todo |
 | T500 | Run records are removed 14 days after their work landed, and Git's maintenance runs | ARCH | T498 | todo |
 | T503 | Tests leave no process and no folder behind | ARCH | - | todo |
-| T506 | Fix review findings of T502 | ARCH | - | todo |
+| T506 | Fix review findings of T502 | ARCH | - | doing@261226.cleanup |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

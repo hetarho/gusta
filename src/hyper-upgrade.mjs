@@ -395,6 +395,16 @@ export async function create(context) {
 
   // The start after a move tells its result.
   if (journal) await state().catch(error => process.emitWarning(`The upgrade state could not be read (${error?.code ?? error?.name}).`))
+  // The watcher ends the move after this server started, and nobody may ask for the state then.
+  async function afterMove() {
+    const { transactionFile, PROMOTE } = await import('./hyper-promote.mjs')
+    const sleep = own.sleep ?? (ms => new Promise(resolve => { setTimeout(resolve, ms).unref() }))
+    for (let left = 2 * PROMOTE.startCheckMs; left > 0 && !cleared; left -= PROMOTE.pollMs) {
+      if (await readIfPresent(files, transactionFile(env)) === null) return state()
+      await sleep(PROMOTE.pollMs)
+    }
+  }
+  if (journal && !cleared) afterMove().catch(error => process.emitWarning(`The end of the move could not be read (${error?.code ?? error?.name}).`))
   return { version, state, start }
 }
 
