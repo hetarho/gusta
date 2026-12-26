@@ -938,10 +938,11 @@
       "branch": "gusta-session-start-lobbysrt-6ce641eb",
       "head": "17adc4b87648d4827029d1a8f8af870eacacfc9e",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-26T05:01:31.811Z",
+      "status": "paused",
+      "at": "2026-12-26T05:01:33.516Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
