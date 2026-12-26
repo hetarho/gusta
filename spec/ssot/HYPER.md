@@ -637,24 +637,29 @@ gusta-first: [1, 2, 5]
   - Short options of a question stand in two columns and long ones one above the other. Their words do not change in weight or place when work starts or ends.
   - An empty conversation shows one line and a hint on the lit wall.
 - HYPER-51 [o] The server updates its agent tools Claude Code and Codex at a time of day the owner sets. ← a tool otherwise stays at the version of the day it was installed
-  - One update command does it without a model call →=HYPER-17. The schedule runs that command, and so does the owner by hand or by asking in the lobby.
+  - One update command does it without a model call →=HYPER-17. The schedule runs that command, and so does the owner by hand: in a terminal, with the button in the lobby's Settings or by asking in the lobby.
   - The `hyper-tools-update` setting holds the time as `HH:MM` in the server's time zone, or `-` for no schedule. It is `-` by default. ← an unattended change to the server is the owner's to turn on
-    - The owner changes it in the lobby's Settings →=HYPER-44, and the row names the server's time zone.
+    - The owner changes it in the lobby's Settings →=HYPER-44. The time zone is the one of the server's system.
     - A changed time holds from the next run on. A time that passed while the server was stopped is not made up for.
+    - On a day whose clock skips that time the run is left out, and on a day that has it twice it runs once.
   - The command updates each of the two tools that is installed on the server, and installs none that is missing.
     - The copy of the service user and the copy of the project user →~ARCH-18 move to the same version together.
     - agy is not updated by the command. It keeps its own automatic update.
   - The scheduled run installs the newest version that was published at least 24 hours before. ← nobody watches an unattended install, and a version withdrawn within a day never arrives
     - A run by hand installs the newest version.
-  - No tool is replaced while a turn or a run works on the server. ← replacing a tool under a session can break it
+  - No tool is replaced while work goes on: a turn of a conversation of the lobby or of a room, a run of a project, or a sign-in to an agent tool. ← replacing a tool under a session can break it
+    - A preview, a hosted product and the server's own upkeep are not work.
     - The scheduled run waits for the work to end for at most 2 hours and then leaves the update to the next day.
     - A run by hand is refused and names what works.
-    - A turn or a run that would start during the update starts after it.
-  - After replacing a tool the command checks, without a model call, that both copies start and that the tool's accounts are still signed in.
+    - Asked in the lobby, the update starts once that turn has ended.
+    - A turn, a run or a sign-in that would start during the update starts after it.
+    - Work that was started in a terminal, outside the server, is not seen.
+  - After replacing a tool the command checks, without a model call, that both copies start and that every account of the tool that was signed in before is still signed in.
     - On a failed check both copies return to the version recorded before the update, and the check runs again.
+    - When the return fails too, the result says that the tool does not run and names the command that installs the recorded version.
     - The command records for each tool the version before, the version after and the result.
   - A tool's own automatic update is turned off for Claude Code and Codex where the tool has a switch for it. ← the version changes only at the set time or by the owner's hand, and never under a working session
-  - The lobby's Settings shows, beside the schedule, each agent tool's installed version and the last update's time and result, and has a button that runs the update now.
+  - The lobby's Settings has a part for the agent tools. It shows the schedule with the server's time zone, the installed version of Claude Code, Codex and agy, the last update's time and result for each of the two, and a button that runs the update now.
     - A run that updated a tool or found nothing newer posts no notice →=HYPER-4.
     - A failed update and a returned one post a notice with the tool, the two versions and the reason.
   - A GUSTA upgrade →=HYPER-21 changes no agent tool.
