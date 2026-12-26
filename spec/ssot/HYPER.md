@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r51 | One always-on server commands every project and administers itself from the owner's phone.
+> r52 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -30,6 +30,7 @@ gusta-first: [1, 2, 5]
     - a room's turn fails
     - a session changes account →=ARCH-16 or a sign-in expires
     - a preview fails to start, or a published version fails to take over →~HYPER-48
+    - an update of an agent tool fails or is returned →~HYPER-51
   - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~HYPER-10. ← a notice for every answer buries the ones the owner has to act on
   - A notice of such an answer that was posted earlier is not shown.
   - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the conversation, the report and the previews. A notice that comes from no conversation links to the room.
@@ -184,7 +185,7 @@ gusta-first: [1, 2, 5]
   - It never reads a project's files and never works inside a project →=HYPER-2.
   - Before a step that deletes data, costs money or could close the owner's way in (the private network, pairing, the control plane's address) it states the step and waits for the owner's yes in the lobby.
   - It reports in the lobby what it changed on the server.
-  - Connecting a domain →=ARCH-21, connecting the external host name →=ARCH-22, adding an account →=ARCH-16 and upgrading GUSTA →=HYPER-21 are fixed commands that run without a model call.
+  - Connecting a domain →=ARCH-21, connecting the external host name →=ARCH-22, adding an account →=ARCH-16, upgrading GUSTA →=HYPER-21 and updating the agent tools →=HYPER-51 are fixed commands that run without a model call.
 - HYPER-18 [o] A project that needs administrator rights asks the owner, and the administrator acts after approval.
   - A request names the project, a kind from a fixed list (container runtime, system package, network port, other) and a short reason. The room shows it as an approval card and the lobby gets a notice →=HYPER-4.
   - The card offers three answers: allow this once, always allow this kind for this project, refuse.
@@ -635,6 +636,35 @@ gusta-first: [1, 2, 5]
   - New text is followed only while the owner is at the end. Further up, a small button leads to the end, and it is filled while something there waits for the owner's answer.
   - Short options of a question stand in two columns and long ones one above the other. Their words do not change in weight or place when work starts or ends.
   - An empty conversation shows one line and a hint on the lit wall.
+- HYPER-51 [o] The server updates its agent tools Claude Code and Codex at a time of day the owner sets. ← a tool otherwise stays at the version of the day it was installed
+  - One update command does it without a model call →=HYPER-17. The schedule runs that command, and so does the owner by hand: in a terminal, with the button in the lobby's Settings or by asking in the lobby.
+  - The `hyper-tools-update` setting holds the time as `HH:MM` in the server's time zone, or `-` for no schedule. It is `-` by default. ← an unattended change to the server is the owner's to turn on
+    - The owner changes it in the lobby's Settings →=HYPER-44. The time zone is the one of the server's system.
+    - A changed time holds from the next run on. A time that passed while the server was stopped is not made up for.
+    - On a day whose clock skips that time the run is left out, and on a day that has it twice it runs once.
+  - The command updates each of the two tools that is installed on the server, and installs none that is missing.
+    - The copy of the service user and the copy of the project user →~ARCH-18 move to the same version together.
+    - agy is not updated by the command. It keeps its own automatic update.
+  - The scheduled run installs the newest version that was published at least 24 hours before. ← nobody watches an unattended install, and a version withdrawn within a day never arrives
+    - A run by hand installs the newest version.
+  - No tool is replaced while work goes on: a turn of a conversation of the lobby or of a room, a run of a project, or a sign-in to an agent tool. ← replacing a tool under a session can break it
+    - A preview, a hosted product and the server's own upkeep are not work.
+    - The scheduled run waits for the work to end for at most 2 hours and then leaves the update to the next day.
+    - A run by hand is refused and names what works.
+    - Asked in the lobby, the update starts once that turn has ended.
+    - A turn, a run or a sign-in that would start during the update starts after it.
+    - Work that was started in a terminal, outside the server, is not seen.
+  - After replacing a tool the command checks, without a model call, that both copies start and that every account of the tool that was signed in before is still signed in.
+    - On a failed check both copies return to the version recorded before the update, and the check runs again.
+    - When the return fails too, the result says that the tool does not run and names the command that installs the recorded version.
+    - The command records for each tool the version before, the version after and the result.
+  - A tool's own automatic update is turned off for Claude Code and Codex where the tool has a switch for it. ← the version changes only at the set time or by the owner's hand, and never under a working session
+  - The lobby's Settings has a part for the agent tools. It shows the schedule with the server's time zone, the installed version of Claude Code, Codex and agy, the last update's time and result for each of the two, and a button that runs the update now.
+    - A run that updated a tool or found nothing newer posts no notice →=HYPER-4.
+    - A failed update and a returned one post a notice with the tool, the two versions and the reason.
+  - A GUSTA upgrade →=HYPER-21 changes no agent tool.
+  - dev runs no schedule →~HYPER-20. Only a trusted device starts an update or changes the schedule →=HYPER-32.
+  - The Git host's client, the private network client and the container runtime are not updated by the command.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -689,6 +719,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r52 261226 HYPER-4✎ HYPER-17✎ HYPER-51+ No notice about agent tools → one for a failed or returned update. Fixed commands gain the update of the agent tools. The server updates Claude Code and Codex at a time of day the owner sets, off by default.
 - r51 261226 HYPER-2✎ HYPER-6✎ HYPER-21✎ HYPER-41✎ Hand-over to a working conversation not sent → sent to a new conversation. Workspaces kept for good → removed once landed, clean and quiet; the room lists those with work not landed. Land-branch and dead previews stayed open → close. Every version folder kept → the running one and the one before.
 - r50 261226 HYPER-46✎ The update committed on the local land branch whatever the remote one held → it takes the remote land branch first and commits nothing where that already has the same lock and files.
 - r49 261226 HYPER-36✎ The plan showed the coordinator's steps alone → also each delegated task with its phase and count under the current step. A turn waiting for background work said that it answers → says that it waits, with the time waited. One turn's answers in one message → separate answers with their times.
