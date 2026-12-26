@@ -85,7 +85,8 @@ export async function signInTerminal(request, { spawn = nodeSpawn, probe = accou
 }
 
 // Terminal output → plain text, across chunk borders. `line` is the text since the last newline.
-function terminalText(newline) {
+// `redraw` tells that the tool started the line over.
+function terminalText(newline, redraw) {
   let mode = 'text', params = '', restart = false
   const screen = { line: '', feed }
   function control(final) {
@@ -113,7 +114,7 @@ function terminalText(newline) {
       else if (char === '\r') restart = true
       else if (char === '\b') screen.line = screen.line.slice(0, -1)
       else if (char === '\t' || (code >= 0x20 && (code < 0x7f || code > 0x9f))) {
-        if (restart) { screen.line = ''; restart = false }
+        if (restart) { screen.line = ''; restart = false; redraw() }
         screen.line += char === '\t' ? ' ' : char
         if (screen.line.length >= MAX_LINE) newline()
       }
@@ -143,7 +144,7 @@ function echoTail(text, typed) {
 
 // A tool can print the credential it just received. Its value never enters the relay (ARCH-16): the owner needs
 // the link and the prompts only. A link keeps its query, which is how the tool's own sign-in page is reached.
-const LABELLED = /(^|[\s"'(\[])((?:[a-z]+[ _-])?(?:token|key|secret|password|passphrase|credential)s?)(\s*[:=]\s*|\s+is\s+)(?!https?:\/\/)\S+/gi
+const LABELLED = /(^|[\s"'(\[])((?:[a-z]+[ _-])?(?:token|key|secret|password|passphrase|credential)s?)(\s*[:=]\s*|\s+is\s+)(?!https?:\/\/)(?:(?:bearer|basic|digest|token)\s+)?\S+/gi
 const SHAPED = [
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g, /\bgh[pousr]_[A-Za-z0-9]{20,}/g, /\bgithub_pat_[A-Za-z0-9_]{20,}/g, /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   /\bya29\.[A-Za-z0-9._-]{20,}/g, /\bAIza[A-Za-z0-9_-]{30,}/g, /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?/g,
@@ -169,8 +170,10 @@ export function startSignIn(request, { spawn = nodeSpawn, clock = globalThis, pr
   const { file, args, env } = wrap(prepared, find)
 
   const lines = [], typed = []
-  // `hiding`: a credential stood in the line that is still arriving, so the rest of that line is not relayed either.
-  let first = 0, state = 'running', exited = false, hiding = false, idle, quiet, kill, resolveDone
+  // A line can arrive in pieces. `before` is what arrived of it so far and `sent` what was relayed of that, so a
+  // label and its value are read together even when they arrive apart.
+  // `hiding`: a credential stood in that line, so the rest of it is not relayed either.
+  let first = 0, state = 'running', exited = false, hiding = false, before = '', sent = '', idle, quiet, kill, resolveDone
   const done = new Promise(resolve => { resolveDone = resolve })
 
   const add = text => {
@@ -179,13 +182,17 @@ export function startSignIn(request, { spawn = nodeSpawn, clock = globalThis, pr
     lines.push(text)
     if (lines.length > SIGN_IN.maxLines) { lines.shift(); first++ }
   }
-  const screen = terminalText(() => flush(true))
+  const screen = terminalText(() => flush(true), () => { before = sent = '' })
   function flush(complete) {
     const text = withoutTyped(screen.line, typed), tail = echoTail(text, typed)
     screen.line = complete ? '' : text.slice(text.length - tail)
-    const shown = complete && tail < LONG ? text : text.slice(0, text.length - tail), open = withoutCredentials(shown)
-    if (!hiding) add(open)
-    hiding = !complete && (hiding || open !== shown)
+    const whole = (before + (complete && tail < LONG ? text : text.slice(0, text.length - tail))).slice(-MAX_LINE), open = withoutCredentials(whole)
+    // What was relayed can turn out to be the start of a credential: nothing more of that line follows it.
+    if (!open.startsWith(sent)) hiding = true
+    if (!hiding) add(open.slice(sent.length))
+    hiding = !complete && (hiding || open !== whole)
+    before = complete ? '' : whole
+    sent = complete ? '' : open
   }
   const touch = () => { clock.clearTimeout(idle); idle = clock.setTimeout(() => stop('failed'), SIGN_IN.idleMs) }
   const release = () => { if (exited && state !== 'running') { running.delete(key); resolveDone(state) } }

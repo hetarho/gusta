@@ -260,6 +260,23 @@ test('a credential the tool prints never enters the relayed lines', async () => 
   await relay.done
 })
 
+test('a credential that arrives apart from its label never enters the relayed lines', async () => {
+  const { child, clock, relay } = fakeRelay()
+  const seen = []
+  const pieces = ['Token: ', 'private-token-value\n', 'Token: Bearer private-token-value\n', 'Token: Bearer ', 'private-token-value\n',
+    'Your password', ' is private-token-value\n', 'API key', ': private-', 'token-value and more\n', 'Signed in\n']
+  for (const piece of pieces) {
+    child.stdout.write(piece)
+    await settle(); clock.advance(200)
+    seen.push(...relay.read().lines)
+  }
+  assert.doesNotMatch(JSON.stringify(seen), /private|value|Bearer/)
+  assert.deepEqual(relay.read().lines, ['Token:', 'Your password', ' is', 'API key', ':', 'Signed in'])
+  assert.equal(withoutCredentials('Authorization token: Bearer private-token-value sent'), 'Authorization token:  sent')
+  child.emit('close', 0)
+  await relay.done
+})
+
 test('a relay keeps the last lines and their positions', async () => {
   const { child, relay } = fakeRelay()
   child.stdout.write(Array.from({ length: SIGN_IN.maxLines + 5 }, (_, i) => `line ${i}\n`).join(''))

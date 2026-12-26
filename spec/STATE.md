@@ -53,7 +53,6 @@ gusta-registered: true
 | T481 | The pill and the sheet say that the turn waits and for how long | HYPER ARCH | T480 | todo |
 | T482 | Text held back by the update limit is still sent | ARCH | - | todo |
 | T483 | Each answer of a turn is shown and saved by itself with its time | ARCH HYPER | T480 T482 | todo |
-| T486 | Fix review findings of T484 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -67,7 +66,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T486
 - gusta-implement-task T475
 - gusta-implement-task T476
 - gusta-implement-task T408
