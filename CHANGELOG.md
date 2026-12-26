@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.26.3
+
+Released: 2026-12-26.
+
+- The install lock `.gusta-lock.json` carries no install time. Two installs of the same version with the same files write the same lock, so a release and a Hyper update that both wrote it merge without a conflict. An existing lock loses the value at the next install.
+- A Hyper update takes the remote land branch before it commits, and commits nothing when the installed files are already on the branch. It commits nothing past a blocked move and keeps a newer GUSTA that the remote already has.
+- The close mark of the update notice in the Hyper lobby sits in the corner of the card, where it stood in a row of its own under the words.
+- Known limits: when the local and the remote land branch have moved apart or the remote cannot be read, the update commits as before, and locks of two different versions can still conflict. No real Hyper update has run with this change yet.
+- These changes passed the full test suite together and each task was reviewed by a second session, except the close mark, which no second session reviewed. None of them was looked at in a browser or on a phone.
+
 ## 0.26.2
 
 Released: 2026-12-26.
