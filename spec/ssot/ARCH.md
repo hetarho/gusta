@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r39 | Development and verification rules for the GUSTA kit.
+> r43 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -41,6 +41,11 @@ gusta-first: [1, 3, 5]
   - Use the same target and layout for preview and confirmed installation. Keep plain CLI installs scoped to existing installations. A missing Yammy entry names a working installation command.
 - ARCH-8 [o] Show the current turn's plan in Chat from files on the project machine.
   - Derive percentages from completed steps and a known total. Keep task integration and verification separate. Report elapsed time and the age of the last update when a tool is quiet.
+  - Delegated work that a turn waits for (`vibe loop`, `work run`) reports itself to the turn's plan: the command that runs it writes each running task, its phase and the number of finished tasks out of all, at every change of phase. ← the coordinator's session is idle while it waits and hears of a task only after its review
+    - The phases are implementation, review, integration and verification.
+    - No model is called for it, and the coordinator's own plan steps stay as written.
+    - A verification that a delegated session runs names its task in the plan.
+    - Failing to write it never fails the delegated work.
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
@@ -82,6 +87,11 @@ gusta-first: [1, 3, 5]
     - A message sent while the turn starts is passed when the session is ready. A message sent while the turn closes starts the next turn at once.
     - A message that waits does not hold a later one: the later message is passed when it can be, after the waiting ones were passed in the order sent.
   - The mark on the message tells the owner which of the two happened.
+  - A session that has answered and waits for work it started in the background is waiting, not answering. Chat names that state, and the time it shows then is the time waited.
+  - Each answer of a turn is shown and saved as an answer of its own with the time it was written, in the order written, whether a message or the end of background work brought it. ← reports of different moments joined into one read as one answer that contradicts itself
+    - The last answer alone carries the turn's choices.
+    - A turn saved by an earlier version keeps its one answer.
+  - Text is never dropped by the limit on how often the screen is updated: all that the session has written is on the screen within one second of its last output.
   - Stopping the turn keeps the waiting messages. They are delivered after the stop.
   - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
   - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
@@ -109,6 +119,12 @@ gusta-first: [1, 3, 5]
     - A coordinator can name the difficulty of a scout or a comparison: simple (the smallest class with high effort), normal (the start above) or hard (one class above balanced with high effort).
     - Without that exact combination the nearest one by the catalog's capability score runs. A tie goes to the same model class, then to the cheaper one.
     - A tool whose models cannot be read runs at its own setting.
+  - A coordinator can also pin the effort of a scout, as it can pin the tool and the model. The pin holds for every session of that scout command. ← the difficulty names a class and an effort together, and a question can need only one of them changed
+    - With a pinned effort, the model is the pinned one, else the one the tool would run without the pin: the owner's chosen model, the class of the difficulty, or the tool's own.
+    - An effort that the tool or that model does not take is refused with the reason before any session of the command starts. It is never replaced by another effort, model or class. ← a pin that is changed silently is not a pin
+    - When no tool is pinned, a tool that cannot take the effort is passed over for the next one of the interpretation. The command is refused when none can.
+    - At the tool's own setting GUSTA does not know the model. The effort is refused only when no model the tool lists takes it. A tool whose models cannot be read gets the effort as named.
+    - The preview and the result show the effort that the session was given.
   - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
@@ -125,6 +141,11 @@ gusta-first: [1, 3, 5]
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
   - Every agent tool GUSTA runs can hold accounts. A tool that cannot keep a second profile has one account.
   - GUSTA runs the tool's own sign-in inside its terminal screen and relays it to the hyper orchestrator's web client: the owner opens the sign-in link and enters the code on a device of their own. GUSTA never reads, stores or shows a credential.
+  - On a server with the two users, an account of a tool whose sign-in cannot be shared →=ARCH-18 has one sign-in for the lobby and one for project sessions. It stays one account with one label.
+    - The owner starts each sign-in from the accounts view. The view shows the state and the identifier of each.
+    - A lobby session counts the lobby's sign-in. A project session counts the one for project sessions.
+    - Where such a tool is signed in for the lobby alone, a project session reports it as not signed in for project sessions and names the accounts view. It never reports it as not installed. ← the owner sees the account signed in and needs the missing step
+    - Removing the account ends it for both users, and what the second user stored for it is deleted. ← a removed account must leave no sign-in within reach of a project
   - The accounts view shows each account's label and the identifier the tool reports for it.
   - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
@@ -151,7 +172,10 @@ gusta-first: [1, 3, 5]
   - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
   - A project session reaches the server only through its project channel: its rights request →=HYPER-18, its previews →=HYPER-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
   - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
-  - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. A tool whose sign-in cannot be shared runs in the lobby alone. ← the rest of a profile holds settings that would give a project a way to administrator rights
+  - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. ← the rest of a profile holds settings that would give a project a way to administrator rights
+    - A tool whose sign-in cannot be shared apart from its profile keeps two sign-ins for an account: one of the service user for the lobby and one of the second user for project sessions. Nothing of that account is shared between the two users. ← sharing its whole profile would share those settings
+    - The owner signs in to each of the two →=ARCH-16. Each works without the other: an account signed in for project sessions alone serves every room and not the lobby.
+    - The sign-in for project sessions runs as the second user, and what it stores belongs to the second user.
   - A project's folder belongs to the second user. The server reads it to show its state, progress and reports, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
   - The server opens a file of a project's runtime folder, and changes a file of the project, as the second user, so that no file there needs a wider mode for it. ← a session writes private files there: the recent choices hold the owner's answers, and only the second user reads them
     - Exception: the server itself watches the work record (`state.json`), which is written readable for the group. ← it is looked at every few seconds, and a process for each look costs more than it protects
@@ -321,9 +345,31 @@ gusta-first: [1, 3, 5]
   - The coordinator asks for a publishing, with the commands when they are new or changed, and reads the state with `gusta hyper live` over the project's channel. The project is the token's, no step of it returns a value, and no step publishes or changes the kept commands →=HYPER-48.
     - The asking step ends as a rights request's does →~HYPER-18: the session ends its turn, and the end of the publishing is told in its conversation.
   - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
-
+- ARCH-33 [o] What GUSTA creates for a piece of work is removed once that work has landed, and nothing else is.
+  - It covers the worktrees GUSTA made and the branches it made for them: sessions, conversations →=HYPER-41, previews →=HYPER-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote.
+  - Work has landed when the land branch holds every commit of its branch, or holds the same changes after a landing that rewrote them (squash, rebase). A branch that holds nothing beyond the land branch has landed.
+  - An integration candidate has also landed when the integration branch holds its commits →~ARCH-30. ← a failed closing leaves its repairs there, and the candidate adds nothing
+  - Never removed:
+    - a worktree with a changed or untracked file, or one in which a session, a turn or a run works
+    - a branch or a worktree GUSTA did not create ← it can hold someone's work
+    - a candidate or a variant the owner has not decided on →~HYPER-6 ← the owner chooses what is adopted
+    - a remote branch whose tip moved since GUSTA pushed it
+  - One removal covers every kind. It runs when a session, a loop or a comparison ends, whether it ended well or with an error, and for every project of a hyper server at its start and once an hour. ← measured 261226: `vibe prune` skipped loops that ended with an error and knew three of the seven kinds
+  - What was removed is reported in one line: counts by kind and the space freed. What was kept because it holds work not landed is counted in the same line.
+  - SETTINGS `prune-branches: false` keeps every branch and worktree. Removal of run records and temporary folders does not depend on it.
+  - Run records under the project's Git directory (loop folders, check logs, run logs, preview logs) are removed 14 days after their work landed or, without a branch of their own, 14 days after they were written. Records of work not landed stay.
+  - After a removal that freed something, Git's own maintenance runs on the clone: stale worktree entries are pruned and unreachable objects packed. ← nothing ran it before, and one clone held 3,900 loose objects after three days
+- ARCH-34 [o] No process and no temporary folder outlives the work it was started for.
+  - A process GUSTA starts to ask a tool something (version, model list, sign-in state) has a time limit. At the limit it is ended, and killed when it has not ended two seconds later. ← a signal that can be ignored leaves it alive for days
+  - A server GUSTA starts for looking (sketch, comparison variant, preview) has an end: a recorded choice, a landing, a stop, or a time limit of its own →=HYPER-6.
+  - A temporary folder is removed by what made it, on success and on failure. At its start the hyper server removes GUSTA's temporary folders whose process no longer runs. ← a killed process removes nothing
+  - A test removes its fixture folders and ends every process it started, also when it fails. A fixture process ends by itself when the test that started it is gone. ← measured 261226: 95 fixture processes held about 5 G on a server where sessions run the suite, and two test files removed no folder
 
 ## chg
+- r43 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.
+- r42 261226 ARCH-8✎ ARCH-13✎ Delegated work as one step of the coordinator's plan → reported per task with its phase and count by the command that runs it. A session waiting for background work read as answering → named as waiting. One turn's answers joined → each by itself with its time. Throttled text could stay off the screen → shown within one second.
+- r41 261226 ARCH-16✎ ARCH-18✎ A tool whose sign-in cannot be shared ran in the lobby alone → it keeps a second sign-in of the second user for project sessions, which the owner starts from the accounts view.
+- r40 261226 ARCH-15✎ A scout's effort only by its difficulty → also pinned by itself, for every session of the command, and refused where the tool or the model does not take it.
 - r39 261226 ARCH-9✎ ARCH-15✎ Delegated sessions by difficulty unless one model is chosen → at the tool's own setting by default, with by difficulty and one model as the other choices. Model names alone → with their version where the tool reports one.
 - r38 261225 ARCH-1✎ ARCH-32✎ A port checked before the connection → the open connection itself is checked before the request is sent. The tool that tells whose a port is was unstated → `ss` with `--cgroup`, reported by the setup check and installed by the first run.
 - r37 261225 ARCH-32✎ A product's port reached whoever listens on it → only the published version's unit, at a publishing and at each request.
