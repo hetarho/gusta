@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-lobbysrt
-> mode:autopilot | host:srv2304254 | from:2026-12-26T04:28:45.829Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T04:28:45.829Z | to:2026-12-26T05:01:23.369Z | push:-
 
 ## done
 - planning T456 T457: completed · claude[default]/opus@high (afb5b2e67f7a)
@@ -407,6 +407,10 @@ gusta-kind: report
 ## checks
 - review T456 (unit 2): approved by codex/gpt-6.1-terra@high, 1 findings
 - review T457 (unit 3): approved by codex/gpt-6.1-terra@high
+- time: 33m — planning 2m/1, implementation 28m/2 (model 27m, task checks 1m), gate 0m, CI 0m, host 3m; slowest T456 26m; input 6.1M tokens, cache read 95%
+- task checks: 3 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-lobbysrt-6ce641eb at 79679b47c5013f2f9cce601c9e746c4c1ef2a888
