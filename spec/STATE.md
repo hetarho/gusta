@@ -28,7 +28,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 39 | 39 | - | 0 |
+| ARCH | 40 | 40 | - | 0 |
 | HYPER | 47 | 47 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -59,6 +59,7 @@ gusta-registered: true
 | T467 | A project's GUSTA update reaches the land branch | HYPER ARCH | - | todo |
 | T468 | A workspace with work of its own takes GUSTA from the land branch | HYPER ARCH | - | todo |
 | T469 | The kit card says whether the land branch got the update | HYPER | T467 | todo |
+| T470 | A scout takes a pinned effort | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -83,3 +84,4 @@ gusta-registered: true
 - gusta-implement-task T467
 - gusta-implement-task T468
 - gusta-implement-task T469
+- gusta-implement-task T470
