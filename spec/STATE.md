@@ -45,7 +45,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T460 | The header stays while the owner reads and types | HYPER | T459 | todo |
 | T461 | The lobby gets a notice only for what the owner has to know | HYPER | - | todo |
 | T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
 | T463 | The room list carries the last result of each room | HYPER | - | todo |
@@ -63,7 +62,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T460
 - gusta-implement-task T408
 - gusta-implement-task T461
 - gusta-implement-task T462
