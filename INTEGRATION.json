@@ -1161,6 +1161,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "b8be40e00c3b71a17bac515302510c5b73592fb7"
+    },
+    "067470c2644cfcc923cced0a": {
+      "id": "067470c2644cfcc923cced0a",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "cd1c01cb",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-cd1c01cb-58610360",
+      "head": "7ad9fd739346899f55e2ead613bdc20d5c7fe94a",
+      "land": "main",
+      "status": "working",
+      "at": "2026-12-26T22:34:15.722Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
