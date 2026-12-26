@@ -787,6 +787,13 @@ test('setup replies keep only the sheet fields, and only a bounded scope save le
   assert.deepEqual(relay({ error: 'cannot write' }), { type: 'setup', request: 1, result: undefined, saved: false, error: 'cannot write' })
   const chosen = { ...result, tools: [{ ...result.tools[0], models: ['opus'], model: 'opus' }, { ...result.tools[1], models: [], model: null }] }
   assert.deepEqual(relay({ result: chosen }).result, chosen)
+  // The names with a version and the model of the tool's own setting reach the sheet, and nothing beside them.
+  const own = { model: 'claude-opus-5-6', name: 'opus 5.6' }
+  const named = { ...result, tools: [{ ...result.tools[0], models: ['opus'], model: 'difficulty', names: { opus: 'opus 5.6' }, own },
+    { ...result.tools[1], models: [], model: null, names: {}, own: null }] }
+  assert.deepEqual(relay({ result: named }).result, named)
+  assert.deepEqual(relay({ result: { ...named, tools: [{ ...named.tools[0], names: { opus: 'opus 5.6', other: '/private', sonnet: 1 },
+    own: { ...own, path: '/private' } }, named.tools[1]] } }).result, named)
   c.handlers[0]({ type: 'start', text: 'hello', speaker: 'claude' })
   await c.send('setup', { request: 5 })
   await c.send('saveSetup', { request: 6, yammyLevel: 'ux', global: false })

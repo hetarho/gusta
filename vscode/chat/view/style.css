@@ -251,6 +251,7 @@ h3 {font-size:.95em;font-weight:600;margin:12px 0 6px}
 #setupTools li+li {border-top:1px solid var(--line)}
 #setupTools small {margin-left:auto;color:var(--dim);font-size:.88em}
 #setupTools select {flex:1 0 100%;min-width:0;margin-top:3px}
+#setupTools .setupNote {flex:1 0 100%;margin:0;color:var(--dim)}
 .setupRow small {margin-left:6px;color:var(--dim);font-size:.88em;font-weight:400}
 .setupRow {display:flex;flex-wrap:wrap;gap:5px}
 .setupRow button {flex:1 0 auto;border-color:var(--line);border-radius:7px;padding:5px 8px;font-size:.94em}

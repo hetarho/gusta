@@ -6,14 +6,18 @@ import { fill, t, type Language } from '../../i18n/strings';
 /** The settings registry's limit for the policy text, and the longest message a turn takes. */
 export const POLICY_LENGTH = 600;
 export const MESSAGE_LENGTH = 24000;
+/** The choice of a tool that lets GUSTA pick the model by the work. No choice (null) is the tool's own setting. */
+export const BY_DIFFICULTY = 'difficulty';
 
 export type SetupInfo = {
   policy: { text: string; tools: string[]; switchAt: number | null; source: string; warning: string | null };
   yammyLevel: string;
   tools: {
     tool: string; available: boolean; usage: { percent: number; at?: string } | null; usageReason?: UsageReason;
-    /** The models the tool lists and the saved choice; null = automatic. */
+    /** The models the tool lists and the saved choice: a model, BY_DIFFICULTY or null. */
     models?: string[]; model?: string | null;
+    /** What is shown for each model, and the model of the tool's own setting. An older server sends neither. */
+    names?: Record<string, string>; own?: { model: string; name: string } | null;
   }[];
   levels: string[];
 };
@@ -30,7 +34,7 @@ export type Sheet = {
   policy: string;
   level: string;
   global: boolean;
-  /** What the owner picked per tool; null = automatic. */
+  /** What the owner picked per tool, as in `SetupInfo`. */
   models: ModelChoices;
   error?: SheetError;
   /** What `followUp` sends once the save is confirmed. */

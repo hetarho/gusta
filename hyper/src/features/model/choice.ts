@@ -19,6 +19,10 @@ export type SavedModel = {
   /** null is automatic: the tool's own setting. */
   model: string | null;
   models: string[];
+  /** What is shown for a model, with its version. A model without a name stands as it is. */
+  names?: Record<string, string>;
+  /** The model of the last turn since the server started, and what is shown for it. */
+  ran?: { model: string; name: string };
 };
 export type ModelChoice = {
   /** The server's last word. Missing until it was read. */
@@ -37,8 +41,17 @@ function readTools(tools: unknown[]): ToolState[] {
   });
 }
 
+function readNames(names: unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(names ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
+function readRan(ran: unknown): SavedModel['ran'] {
+  const { model, name } = (ran ?? {}) as Record<string, unknown>;
+  return typeof model === 'string' && typeof name === 'string' ? { model, name } : undefined;
+}
+
 function readSaved(data: unknown): SavedModel | undefined {
-  const { tool, model, models, choice, tools } = (data ?? {}) as Record<string, unknown>;
+  const { tool, model, models, choice, tools, names, ran } = (data ?? {}) as Record<string, unknown>;
   if ((tool !== null && typeof tool !== 'string') || (model !== null && typeof model !== 'string') || !Array.isArray(models)) {
     return undefined;
   }
@@ -47,6 +60,8 @@ function readSaved(data: unknown): SavedModel | undefined {
     tool, model, models: models.filter((entry): entry is string => typeof entry === 'string'),
     choice: typeof chosen === 'string' ? chosen : null,
     ...(Array.isArray(tools) ? { tools: readTools(tools) } : {}),
+    names: readNames(names),
+    ran: readRan(ran),
   };
 }
 

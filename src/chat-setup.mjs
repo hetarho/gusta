@@ -1,5 +1,5 @@
 import { parseSettings, readGlobalSettings, readSettings, vibeSettings, YAMMY_LEVELS, AGENT_TOOLS } from './settings.mjs'
-import { modelsFromSettings, parseModels, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, modelsFromSettings, parseModels, policyFromSettings } from './agent-policy.mjs'
 import { agentCatalog, modelName, modelNames, reportedModels } from './agent-catalog.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -22,7 +22,7 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
     yammyLevel: read.values['yammy-level'],
     yammyHours: read.values['yammy-hours'],
     // Signed out only when the tool says so: an unreadable login is never guessed.
-    // model null = automatic, also for a saved choice the tool no longer lists: routing ignores it.
+    // model null = the tool's own setting, also for a saved model the tool no longer lists: routing ignores it.
     // `names`: each model as the sheet shows it. `own`: the model of the tool's own setting, null when not read.
     tools: await Promise.all(providers.map(async ({ provider, compatible }) => {
       const models = selectable(known.get(provider))
@@ -30,8 +30,9 @@ export async function readSetup({ root, env }, { settings = readSettings, inspec
       // One reading for a tool, never one for a model. It is not tried again.
       const setting = known.get(provider)?.installed ? await Promise.resolve().then(() => own(provider)).catch(() => null) : null
       if (setting) reported.add(setting)
+      const model = chosen[provider] === BY_DIFFICULTY || models.includes(chosen[provider]) ? chosen[provider] : null
       return { tool: provider, available: compatible === true && known.get(provider)?.loggedIn !== false,
-        usage: known.get(provider)?.usage ?? null, ...(usageReason && { usageReason }), models, model: models.includes(chosen[provider]) ? chosen[provider] : null,
+        usage: known.get(provider)?.usage ?? null, ...(usageReason && { usageReason }), models, model,
         names: modelNames(provider, models, reported.all()),
         own: setting ? { model: setting, name: modelName(provider, setting, reported.all()) } : null }
     })),
@@ -47,7 +48,7 @@ async function storedModels(root, global) {
 }
 
 // The Yammy scope and the model choices are saved here: a policy change goes to the coordinator, which
-// interprets it. `models` holds only the tools the owner changed, { tool: model | null = automatic };
+// interprets it. `models` holds only the tools the owner changed, { tool: model | BY_DIFFICULTY | null = own setting };
 // without it the choices stay. Everything is validated before the one write. The owner commits the file.
 export async function saveSetup({ root, yammyLevel, models, global = false, ...other }, { write = vibeSettings, catalog } = {}) {
   if (Object.keys(other).length || typeof global !== 'boolean' || typeof yammyLevel !== 'string' ||
@@ -58,13 +59,13 @@ export async function saveSetup({ root, yammyLevel, models, global = false, ...o
   const changes = Object.entries(models ?? {})
   if (changes.length) {
     const before = await storedModels(root, global), after = new Map(Object.entries(before))
-    const named = changes.some(([, model]) => model !== null)
+    const named = changes.some(([, model]) => model !== null && model !== BY_DIFFICULTY)
     const listed = named ? new Map((await (catalog ?? (() => agentCatalog({ targetRoot: root })))()).tools
       .map((entry) => [entry.tool, selectable(entry)])) : new Map()
     for (const [tool, model] of changes) {
       if (!AGENT_TOOLS.includes(tool)) throw new SkillPackageError(`알 수 없는 도구입니다: ${tool}`)
       if (model === null) after.delete(tool)
-      else if (listed.get(tool)?.includes(model)) after.set(tool, model)
+      else if (model === BY_DIFFICULTY || listed.get(tool)?.includes(model)) after.set(tool, model)
       else throw new SkillPackageError(`${tool}에 없는 모델입니다: ${model}. gusta agents로 모델을 확인하세요.`)
     }
     const line = (choices) => [...choices].map(([tool, model]) => `${tool}:${model}`).join(',') || '-'

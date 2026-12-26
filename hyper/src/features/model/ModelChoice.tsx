@@ -6,7 +6,7 @@ import type { Conversation } from '../../chat/reduce';
 import { fill, t, type Language } from '../../i18n/strings';
 import { DownIcon } from '../../chat/icons';
 import { Sheet } from '../accounts/Sheet';
-import type { ModelChoice } from './choice';
+import type { ModelChoice, SavedModel } from './choice';
 
 const TOOL_REASONS = {
   'not-installed': 'toolNotInstalled',
@@ -28,7 +28,13 @@ function choiceLabels(lang: Language, choice?: ModelChoice, conversation?: Conve
   const model = pending && !toolPending ? pending.model : saved.model;
   const { ran } = conversation ?? {};
   const known = saved.tool && ran && (!ran.tool || ran.tool === saved.tool);
-  return [saved.tool, model || (known ? fill(t(lang, 'modelAutoLast'), { model: ran.model }) : t(lang, 'modelAuto'))];
+  if (model) return [saved.tool, modelLabel(saved, model)];
+  return [saved.tool, known ? fill(t(lang, 'modelAutoLast'), { model: modelLabel(saved, ran.model) }) : t(lang, 'modelAuto')];
+}
+
+/** The model as the server names it, with its version. Without a name it stands as it is: the page builds no version. */
+function modelLabel({ names, ran }: SavedModel, model: string) {
+  return ran?.model === model ? ran.name : names?.[model] ?? model;
 }
 
 export function ModelLine({ lang, status, choice, conversation, working, connection, dev, load, choose, dismiss }: {
@@ -72,9 +78,9 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
     close();
   }
 
-  function option(label: string, chosen: boolean, press: () => void, unavailable?: string) {
+  function option(value: string | null, label: string, chosen: boolean, press: () => void, unavailable?: string) {
     return (
-      <button key={label} type="button" aria-pressed={chosen} disabled={unavailable !== undefined}
+      <button key={value ?? ''} type="button" aria-pressed={chosen} disabled={unavailable !== undefined}
         className={chosen ? 'chosen' : undefined} onClick={press}>
         {chosen && <span aria-hidden="true">✓</span>}
         {label}
@@ -87,7 +93,7 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
     return (
       <div className="chat-actions choices">
         {[null, ...models].map((model) =>
-          option(model ?? t(lang, 'modelAuto'), model === present, () => pressModel(model)))}
+          option(model, model === null ? t(lang, 'modelAuto') : modelLabel(saved!, model), model === present, () => pressModel(model)))}
       </div>
     );
   }
@@ -122,8 +128,8 @@ export function ModelLine({ lang, status, choice, conversation, working, connect
                     <legend className="text-muted">{t(lang, 'tool')}</legend>
                     <p>{t(lang, 'toolNewSession')}</p>
                     <div className="chat-actions choices">
-                      {option(t(lang, 'modelAuto'), chosenTool === null, () => pressTool(null))}
-                      {tools.map((entry) => option(entry.tool, entry.tool === chosenTool, () => pressTool(entry.tool),
+                      {option(null, t(lang, 'modelAuto'), chosenTool === null, () => pressTool(null))}
+                      {tools.map((entry) => option(entry.tool, entry.tool, entry.tool === chosenTool, () => pressTool(entry.tool),
                         entry.available ? undefined
                           : t(lang, TOOL_REASONS[entry.reason as keyof typeof TOOL_REASONS] ?? 'toolCannotRun')))}
                     </div>

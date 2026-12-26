@@ -149,15 +149,19 @@ test('Cancel, Escape and a lost connection return the request to the composer on
   assert.equal(twice.input.value, 'plan it')
 })
 
-const listed = () => info({ tools: [{ ...tools[0], models: ['opus', 'sonnet'], model: 'opus' },
+const listed = () => info({ tools: [{ ...tools[0], models: ['opus', 'sonnet'], model: 'opus',
+  names: { opus: 'opus 5.6', sonnet: 'sonnet' }, own: { model: 'claude-opus-5-6', name: 'opus 5.6' } },
   { ...tools[1], models: ['gpt'], model: null }, { ...tools[2], models: [], model: null }] })
 const controls = s => s.$('#setupTools').children.map(row => row.children.find(item => item.tag === 'select'))
 const pick = (select, value) => { select.value = value; select.onchange() }
 
-test('each tool row chooses Automatic or a listed model and Save sends only the changed choices', () => {
+test('each tool row chooses its own setting, by difficulty or a listed model and Save sends only the changed choices', () => {
   const s = sheet({ shown: { ...suggestion, value: 'performance' }, answer: listed() }), { $ } = s
   const [claude, codex, agy] = controls(s)
-  assert.deepEqual(claude.children.map(option => [option.value, option.textContent]), [['', 'Automatic'], ['opus', 'opus'], ['sonnet', 'sonnet']])
+  const offered = select => select.children.map(option => [option.value, option.textContent])
+  assert.deepEqual(offered(claude), [['', "Tool's setting (opus 5.6)"], ['difficulty', 'By difficulty'], ['opus', 'opus 5.6'], ['sonnet', 'sonnet']])
+  // Without names and an own setting in the payload the list stands as it is.
+  assert.deepEqual(offered(codex), [['', "Tool's setting"], ['difficulty', 'By difficulty'], ['gpt', 'gpt']])
   assert.deepEqual([claude.value, codex.value, agy.value], ['opus', '', ''])
   assert.deepEqual([claude.disabled, codex.disabled, agy.disabled], [false, false, true])
   assert.ok($('#setupAccept').disabled)
@@ -177,6 +181,20 @@ test('each tool row chooses Automatic or a listed model and Save sends only the 
   assert.ok(s.open())
   assert.match($('#setupHint').textContent, /./)
   assert.deepEqual(s.requests(), [])
+})
+
+test('by difficulty says under the list that GUSTA picks the model, and is saved as that choice', () => {
+  const s = sheet({ shown: { ...suggestion, value: 'performance' }, answer: listed() })
+  const note = () => s.$('#setupTools').children[0].children.find(item => item.tag === 'p')
+  assert.equal(note().textContent, 'GUSTA picks the model by the work.')
+  assert.equal(note().hidden, true)
+  pick(controls(s)[0], 'difficulty')
+  assert.equal(note().hidden, false)
+  // A redraw, as for another language, keeps the pick and its note.
+  s.render({ ...s.base, language: 'ko' })
+  assert.deepEqual([controls(s)[0].value, note().hidden], ['difficulty', false])
+  s.save()
+  assert.deepEqual(s.saves()[0].models, { claude: 'difficulty' })
 })
 
 test('Cancel discards the model choices', () => {

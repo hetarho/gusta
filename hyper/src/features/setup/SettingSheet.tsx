@@ -3,7 +3,7 @@ import { fill, t, usageLabel, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 import { SignInState } from '../accounts/SignInState';
 import { levelName } from './SettingCard';
-import { canSave, POLICY_LENGTH, type SetupInfo, type Sheet as SheetState } from './sheet';
+import { BY_DIFFICULTY, canSave, POLICY_LENGTH, type SetupInfo, type Sheet as SheetState } from './sheet';
 
 const sources = {
   default: 'sourceDefault', list: 'sourceList', route: 'sourceRoute', stale: 'sourceStale',
@@ -56,7 +56,7 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
             <>
               <Interpretation lang={lang} policy={info.policy} />
               <ul className="setup-tools">
-                {info.tools.map(({ tool, available, usage, usageReason, models = [], model = null }) => {
+                {info.tools.map(({ tool, available, usage, usageReason, models = [], model = null, names, own }) => {
                   const figure = usageLabel(lang, { percent: usage?.percent ?? null, at: usage?.at, reason: usageReason });
                   const unavailable = !available ? 'modelNeedsSignIn' : models.length ? undefined : 'noModels';
                   const chosen = Object.hasOwn(sheet.models, tool) ? sheet.models[tool] : model;
@@ -68,9 +68,11 @@ export function SettingSheet({ lang, sheet, edit, save, close }: {
                       <select aria-label={fill(t(lang, 'modelFor'), { tool: toolName(tool) })}
                         disabled={!!unavailable || busy} value={chosen ?? ''}
                         onChange={({ target }) => edit({ models: { ...sheet.models, [tool]: target.value || null } })}>
-                        <option value="">{t(lang, 'automaticModel')}</option>
-                        {models.map((name) => <option key={name} value={name}>{name}</option>)}
+                        <option value="">{own ? fill(t(lang, 'ownSettingModel'), { model: own.name }) : t(lang, 'ownSetting')}</option>
+                        <option value={BY_DIFFICULTY}>{t(lang, 'byDifficulty')}</option>
+                        {models.map((value) => <option key={value} value={value}>{names?.[value] ?? value}</option>)}
                       </select>
+                      {chosen === BY_DIFFICULTY && <small className="block">{t(lang, 'byDifficultyNote')}</small>}
                       {unavailable && <small>{t(lang, unavailable)}</small>}
                     </li>
                   );

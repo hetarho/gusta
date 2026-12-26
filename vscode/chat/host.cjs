@@ -13,7 +13,7 @@ const tools = ['claude', 'codex', 'agy']
 const activities = ['thinking', 'answering', 'reading', 'searching', 'editing', 'running', 'web', 'agent', 'tool']
 const policySources = ['default', 'list', 'route', 'stale']
 const modelName = value => typeof value === 'string' && value.length > 0 && value.length <= 200
-// The owner's changes in the sheet: { tool: model | null = automatic }.
+// The owner's changes in the sheet: { tool: model | 'difficulty' | null = the tool's own setting }.
 const modelChoices = value => typeof value === 'object' && value !== null && !Array.isArray(value) &&
   Object.entries(value).every(([tool, model]) => tools.includes(tool) && (model === null || modelName(model)))
 
@@ -27,15 +27,21 @@ function setupInfo(value, policyLength) {
       !policySources.includes(policy.source) || !(policy.warning === null || short(policy.warning, 300)) || !short(yammyLevel) ||
       !Array.isArray(found) || !Array.isArray(levels) || levels.length > 10 || !levels.every(level => short(level))) return null
   const { text, switchAt, source, warning } = policy
+  // What the sheet shows for the listed models and for the model of the tool's own setting. An older CLI sends neither.
+  const display = (models, names) => Object.fromEntries(models.filter(model => Object.hasOwn(names ?? {}, model) && modelName(names[model]))
+    .map(model => [model, names[model]]))
+  const setting = own => modelName(own?.model) && modelName(own?.name) ? { model: own.model, name: own.name } : null
   return {
     policy: { text, tools: [...policy.tools], switchAt, source, warning },
     yammyLevel,
-    tools: found.filter(entry => tools.includes(entry?.tool)).map(({ tool, available, usage, models, model }) => ({ tool,
+    tools: found.filter(entry => tools.includes(entry?.tool)).map(({ tool, available, usage, models, model, names, own }) => ({ tool,
       available: available === true,
       usage: percent(usage?.percent) ? { percent: usage.percent, resetAt: short(usage.resetAt) ? usage.resetAt : null,
         at: short(usage.at) ? usage.at : null } : null,
       // An older CLI sends no list: the sheet then shows no model control.
-      ...(Array.isArray(models) ? { models: models.filter(modelName), model: modelName(model) ? model : null } : {}) })),
+      ...(Array.isArray(models) ? { models: models.filter(modelName), model: modelName(model) ? model : null } : {}),
+      ...(Array.isArray(models) && names ? { names: display(models.filter(modelName), names) } : {}),
+      ...(own !== undefined ? { own: setting(own) } : {}) })),
     levels: [...levels],
   }
 }

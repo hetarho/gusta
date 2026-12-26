@@ -170,7 +170,7 @@ import { fileURLToPath } from 'node:url'
  * @property {object | null} usage
  * @property {string} [usageReason]
  * @property {string[]} models the models that can be chosen
- * @property {string | null} model the saved choice, null for none
+ * @property {string | null} model the saved choice: null for the tool's own setting, `difficulty` for by difficulty, else a model
  * @property {Record<string, string>} [names] what a screen shows for each of `models`
  * @property {{model: string, name: string} | null} [own] the model of the tool's own setting, null when it cannot be read
  *

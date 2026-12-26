@@ -359,3 +359,44 @@ it('shows the tools with their reasons and no models when none can run', async (
   expect(groups()).toHaveLength(1);
   expect(dialog()!.textContent).toContain('No tool can run now.');
 });
+
+const versioned = (model: string | null, extra: object = {}) => ({
+  tool: 'claude', model, models: ['opus', 'sonnet'], names: { opus: 'opus 5.6', sonnet: 'sonnet' }, ...extra,
+});
+
+it('shows a model with the version the server names, in the line, its screen reader words and the sheet', async () => {
+  const { app } = await open({ room: versioned('opus') });
+  await app.open(roomView);
+  expect(line()!.textContent).toBe('claude · opus 5.6 · Idle');
+  expect(line()!.getAttribute('aria-label')).toBe('claude · opus 5.6 · Idle');
+  await openSheet();
+  expect(dialog()!.querySelector('p')!.textContent).toBe('claude · opus 5.6 · Idle');
+  expect(options().map((entry) => entry.textContent)).toEqual(['Automatic', '✓opus 5.6', 'sonnet']);
+  // What is sent back is the tool's own name of the model.
+  app.post.mockReturnValueOnce(new Promise(() => {}));
+  await pick('sonnet');
+  expect(app.post).toHaveBeenLastCalledWith(ROOM, { tool: 'claude', model: 'sonnet' });
+  expect(line()!.textContent).toBe('claude · sonnet · Idle');
+});
+
+it('names the last turn’s model with its version where the server gives one', async () => {
+  const { app, answers } = await open({ room: versioned(null) });
+  await app.open(roomView);
+  await answer('claude-opus-5-6');
+  // Without a name the model stands as the tool reported it: the page never builds a version.
+  expect(line()!.textContent).toBe('claude · Automatic (claude-opus-5-6) · Idle');
+  answers[ROOM] = versioned(null, { ran: { model: 'claude-opus-5-6', name: 'opus 5.6' } });
+  await changed();
+  expect(line()!.textContent).toBe('claude · Automatic (opus 5.6) · Idle');
+  expect(line()!.getAttribute('aria-label')).toBe('claude · Automatic (opus 5.6) · Idle');
+  await openSheet();
+  expect(dialog()!.querySelector('p')!.textContent).toBe('claude · Automatic (opus 5.6) · Idle');
+});
+
+it('keeps two models apart that have the same name', async () => {
+  const { app } = await open({ room: { tool: 'claude', model: 'claude-opus-5-6', models: ['opus', 'claude-opus-5-6'],
+    names: { opus: 'opus 5.6', 'claude-opus-5-6': 'opus 5.6' } } });
+  await app.open(roomView);
+  await openSheet();
+  expect(options().map((entry) => entry.textContent)).toEqual(['Automatic', 'opus 5.6', '✓opus 5.6']);
+});

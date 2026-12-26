@@ -147,12 +147,14 @@ it('closes on Escape and returns the request when the owner goes back', async ()
 const listed = {
   ...info,
   tools: [
-    { ...info.tools[0], models: ['opus', 'sonnet'], model: 'opus' },
+    { ...info.tools[0], models: ['opus', 'sonnet'], model: 'opus', names: { opus: 'opus 5.6', sonnet: 'sonnet' },
+      own: { model: 'claude-opus-5-6', name: 'opus 5.6' } },
     { ...info.tools[1], models: ['gpt'], model: null },
     { ...info.tools[2], models: [], model: null },
   ],
 };
 const control = (tool: string) => sheet()!.querySelector<HTMLSelectElement>(`select[aria-label="Model for ${tool}"]`)!;
+const offered = (tool: string) => [...control(tool).options].map((option) => [option.value, option.text]);
 const choose = (tool: string, value: string) => act(async () => {
   control(tool).value = value;
   control(tool).dispatchEvent(new Event('change', { bubbles: true }));
@@ -163,7 +165,7 @@ it('shows the saved model choice and disables a tool that cannot take one, with 
   await app.click('Change and run again');
   await reply(1000, { result: listed });
   expect(control('Claude').value).toBe('opus');
-  expect([...control('Claude').options].map((option) => option.text)).toEqual(['Automatic', 'opus', 'sonnet']);
+  expect(offered('Claude')).toEqual([['', "Tool's setting (opus 5.6)"], ['difficulty', 'By difficulty'], ['opus', 'opus 5.6'], ['sonnet', 'sonnet']]);
   expect(control('Claude').disabled).toBe(false);
   expect(control('Codex').disabled).toBe(true);
   expect(control('Codex').parentElement!.textContent).toContain('Sign in to choose a model.');
@@ -205,4 +207,45 @@ it('discards a model choice on Cancel', async () => {
   await app.click('Change and run again');
   await reply(app.frames().length && (app.frames()[1] as { request: number }).request, { result: listed });
   expect(control('Claude').value).toBe('opus');
+});
+
+it('lists the tool’s own setting first and selected, then by difficulty, then the models', async () => {
+  await suggest(agents);
+  await app.click('Change and run again');
+  await reply(1000, { result: { ...listed, tools: listed.tools.map((entry) => ({ ...entry, model: null })) } });
+  expect(control('Claude').value).toBe('');
+  expect(control('Claude').options[0].text).toBe("Tool's setting (opus 5.6)");
+  // Without a model in the payload the setting and the models stand as they are.
+  expect(offered('Codex')).toEqual([['', "Tool's setting"], ['difficulty', 'By difficulty'], ['gpt', 'gpt']]);
+  expect(sheet()!.textContent).not.toContain('GUSTA picks the model by the work.');
+  await choose('Claude', 'difficulty');
+  expect(control('Claude').parentElement!.textContent).toContain('GUSTA picks the model by the work.');
+});
+
+it.each([
+  ['by difficulty', 'opus', 'difficulty', 'difficulty'],
+  ['one model', null, 'sonnet', 'sonnet'],
+  ['the tool’s own setting', 'difficulty', '', null],
+])('saves %s for a tool', async (_, before, picked, sent) => {
+  await suggest(agents);
+  await app.click('Change and run again');
+  const result = { ...listed, tools: listed.tools.map((entry) => entry.tool === 'claude' ? { ...entry, model: before } : entry) };
+  await reply(1000, { result });
+  expect(control('Claude').value).toBe(before ?? '');
+  await app.type('textarea', 'Use claude, then codex');
+  await choose('Claude', picked);
+  await app.click('Save');
+  expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'performance', global: false, models: { claude: sent } });
+  await reply(1001, { saved: true, result: { ...result, tools: result.tools.map((entry) => entry.tool === 'claude' ? { ...entry, model: sent } : entry) } });
+  expect(sheet()!.textContent).toContain('Setting saved');
+});
+
+it('sends no model choice when the choices did not change', async () => {
+  await suggest(yammy);
+  await app.click('Change and run again');
+  await reply(1000, { result: listed });
+  await choose('Claude', 'difficulty');
+  await choose('Claude', 'opus');
+  await app.click('Save');
+  expect(app.frames()[1]).toEqual({ type: 'saveSetup', request: 1001, yammyLevel: 'product', global: false });
 });

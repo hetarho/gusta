@@ -149,3 +149,15 @@ test('the own setting is read by one command that calls no model, and a tool tha
   assert.equal(started.length, 3, 'nothing is tried again')
   assert.ok(started.every(({ command, args, cwd }) => command === 'claude' && args.join(' ').includes('-p /usage') && cwd === root))
 })
+
+test('setup reads and saves by difficulty as a choice of its own, without asking for the models', async t => {
+  const { root, written } = await project(t, '- agents-models: claude:difficulty,codex:sol\n')
+  const read = await readSetup({ root, env: {} }, { inspect, catalog })
+  assert.deepEqual(read.tools.map(({ tool, model }) => [tool, model]), [['claude', 'difficulty'], ['codex', 'sol'], ['agy', null]])
+  const save = models => saveSetup({ root, yammyLevel: 'ux', models }, { catalog: () => assert.fail('no model to check') })
+  await save({ codex: 'difficulty' })
+  assert.deepEqual(await written(), ['- agents-models: claude:difficulty,codex:difficulty', '- yammy-level: ux'])
+  // Every tool back at its own setting.
+  await save({ claude: null, codex: null })
+  assert.deepEqual(await written(), ['- agents-models: -', '- yammy-level: ux'])
+})

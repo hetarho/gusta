@@ -22,20 +22,24 @@ function setupSheet() {
   const sourceName = source => ({ default: t('default policy', '기본 정책'), list: t('tool list', '도구 목록'),
     route: t('saved interpretation', '저장된 해석'), stale: t('default, the text is not interpreted yet', '기본값, 아직 해석되지 않은 문장') })[source] || source
 
-  // '' is Automatic. job.models holds what the owner picked, so a redraw keeps it.
-  function modelControl(tool, models, current) {
+  // '' is the tool's own setting. job.models holds what the owner picked, so a redraw keeps it.
+  function modelControl({ tool, models, model: current, names: shown, own }) {
     const select = element('select')
     select.setAttribute('aria-label', t(names[tool] + ' model', names[tool] + ' 모델'))
-    for (const model of ['', ...models]) {
-      const option = element('option', model || t('Automatic', '자동'))
-      option.value = model
+    const setting = own ? ' (' + own.name + ')' : ''
+    for (const [value, label] of [['', t("Tool's setting", '도구 기본 설정') + setting], ['difficulty', t('By difficulty', '난이도에 맞춰')],
+      ...models.map(model => [model, shown?.[model] ?? model])]) {
+      const option = element('option', label)
+      option.value = value
       select.append(option)
     }
     select.value = (Object.hasOwn(job.models, tool) ? job.models[tool] : current) ?? ''
     select.disabled = !models.length || job.saving
+    const note = element('p', t('GUSTA picks the model by the work.', '하는 일에 따라 GUSTA가 모델을 고릅니다.'), 'setupNote')
+    note.hidden = select.value !== 'difficulty'
     select.onchange = () => { job.models[tool] = select.value || null; job.error = ''; update() }
-    job.selects.push({ select, models })
-    return select
+    job.selects.push({ select, models, note })
+    return [select, note]
   }
   // Only the tools whose choice differs from the saved one are sent.
   function pickedModels() {
@@ -47,14 +51,15 @@ function setupSheet() {
     tools.replaceChildren()
     levels.replaceChildren()
     const { info } = job
-    for (const { tool, available, usage, models, model } of info?.tools.filter(entry => localTool(entry.tool)) ?? []) {
+    for (const entry of info?.tools.filter(entry => localTool(entry.tool)) ?? []) {
+      const { tool, available, usage, models } = entry
       const row = element('li')
       row.dataset.tool = tool
       const signed = available ? t('signed in', '로그인됨') : t('check sign-in or installation', '로그인·설치 확인')
       const used = usage ? Math.round(usage.percent) + '%' : t('unknown', '알 수 없음')
       row.append(icon(tool), element('span', names[tool]), element('small', signed + ' · ' + t('usage ', '사용량 ') + used))
       // A coordinator that sends no model list gets no control.
-      if (models) row.append(modelControl(tool, models, model))
+      if (models) row.append(...modelControl(entry))
       tools.append(row)
     }
     for (const level of info?.levels ?? []) {
@@ -91,7 +96,10 @@ function setupSheet() {
     $('#setupTitle').textContent = key === 'yammy-level' ? t('How far should Yammy look?', 'Yammy가 어디까지 살펴볼까요?') : t('How should GUSTA use AI tools?', 'AI 도구를 어떻게 쓸까요?')
     interpretation()
     field.disabled = !info || saving
-    for (const { select, models: listed } of job.selects) select.disabled = !listed.length || saving
+    for (const { select, models: listed, note } of job.selects) {
+      select.disabled = !listed.length || saving
+      note.hidden = select.value !== 'difficulty'
+    }
     for (const button of levels.children) {
       button.ariaPressed = String(level === button.value)
       button.disabled = saving
