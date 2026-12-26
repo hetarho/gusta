@@ -550,6 +550,7 @@ gusta-kind: sessions
 - 261226 suggest T474: test/hyper-e2e.test.mjs "previews and an account switch" fails on 4feb6ad5: the accounts list now carries sides: null and the test expects no such key. Found during T476, outside its touches.
 - 261226 decided ARCH-13: T483 touches에 src/conversations.mjs, src/hyper-turns.mjs, src/hyper-external-allow.mjs, src/hyper-contract.mjs(주석)를 더했다. 선택: 같은 태스크에서 함께 고침. 대안: 후속 태스크로 미룸. 이유: 저장소 검증(conversations)이 메시지 없는 파트를 거절해 턴의 파트 전체가 저장되지 않고, 서버 재시작으로 끊긴 턴과 외부 세션이 새 answered 프레임을 모르면 앞선 답을 잃는다(T383과 같은 이유).
 - 261226 decided ARCH-13: T483 답마다의 시각을 어느 턴에 저장하나 → 선택: 백그라운드 작업을 기다리며 열려 있던 턴(result가 새 답을 시작한 턴)의 모든 답에만 at을 저장하고 보인다. 전달한 메시지만으로 나뉜 턴과 답이 하나인 턴은 지금처럼 시각 없이 저장한다. 대안: 파트가 있는 모든 턴에 시각 저장. 이유: 완료기준이 메시지 턴은 지금처럼 저장하고 기존 파트 테스트를 그대로 통과시키라고 했다.
+- 261226 suggest ARCH-13: T483 뒤: 전달한 메시지로만 나뉜 턴과 답이 하나인 턴의 답에도 쓴 시각을 저장하고 방에 보일지 /gusta sketch에서 정하기 (지금은 백그라운드 작업을 기다린 턴의 답에만 시각이 있다)
 
 ## unlanded
 | id | tag | branch | commit | at |
