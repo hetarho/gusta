@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261226-waitview
-> mode:autopilot | host:srv2304254 | from:2026-12-26T09:57:35.334Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-26T09:57:35.334Z | to:2026-12-26T11:00:00.301Z | push:-
 
 ## done
 - task T478: completed · claude/sonnet@high → claude[default] (3b7d38f5e4e0)
@@ -443,6 +443,10 @@ gusta-kind: report
 - review T482 (unit 6): approved by codex
 - review T483 (unit 7): changes_requested by codex, 3 findings → T488
 - review T488 (unit 8): approved by codex
+- time: 1h02m — implementation 56m/8 (model 43m, task checks 13m), gate 0m, CI 0m, host 6m; slowest T483 17m; input 18.0M tokens, cache read 96%
+- task checks: 25 runs, 13m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-waitview-e9798664 at bf27f840dff0a2ba9a6ebbbea08d2b2cb9102e20
