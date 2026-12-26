@@ -71,6 +71,8 @@ export async function markTree(tree) {
   await writeFile(await markOf(tree), '')
 }
 const isMarked = async tree => exists(await markOf(tree)).then(() => true, () => false)
+// Whether a new start may check out into a worktree found at a preview's place: a preview's own, with no file to lose.
+export const reusableTree = tree => (async () => await isMarked(tree) && await worktreeClean({ cwd: tree, git }))().catch(() => false)
 
 // Removes a preview's worktree unless it is kept (ARCH-33): one not shown to be a preview's (`recorded`: a
 // preview record names it), one with a changed or untracked file, and every one under SETTINGS prune-branches
@@ -120,10 +122,12 @@ export async function removeOrphans(root) {
   const records = recordsOf(workspace)
   let removed = 0
   for (const { path: tree } of workspace.git.worktrees.filter(({ path: tree }) => isOurs(workspace, tree))) {
-    const file = path.join(records, `${path.basename(tree).slice(PREFIX.length)}.json`)
+    // A start serves from `preview-<record name>`, or from `.<n>` beside a worktree that was kept there.
+    const file = path.join(records, `${path.basename(tree).slice(PREFIX.length).split('.')[0]}.json`)
     // A start makes the worktree before its record, under this lock.
     await controlTransaction(`${file}.lock`, async () => {
-      if (await readJSON(file)) return
+      const record = await readJSON(file)
+      if (record && (!record.path || record.path === tree)) return
       if (!(await removeWorktree(root, tree, workspace))) removed++
     })
   }
