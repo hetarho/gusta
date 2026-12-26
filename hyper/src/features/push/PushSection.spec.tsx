@@ -19,6 +19,7 @@ let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
   await close?.();
   close = undefined;
+  vi.restoreAllMocks();
 });
 
 function fakeBrowser(permission: PushPermission = 'default', answer: PushPermission = 'granted') {
@@ -71,7 +72,10 @@ async function mount({ push, session = { paired: true, language: 'en' }, on = fa
   document.body.append(host);
   const root = createRoot(host);
   await act(async () => root.render(<App store={store} />));
+  // A test that mounts more than once leaves none of them on the page.
+  const earlier = close;
   close = async () => {
+    await earlier?.();
     await act(async () => root.unmount());
     host.remove();
     window.history.replaceState(initialHistory, '', '/');
@@ -233,6 +237,41 @@ it('opens Settings, where the external access section is, for the place of the a
   const open = await mount({ push: port });
   await act(async () => state.place!('external'));
   expect(open.store.getState().view?.screen).toBe('settings');
+});
+
+it('shows the external access section at every press and keeps it in view while the content above still loads', async () => {
+  const observed = new Set<() => void>();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private changed: () => void) {}
+    observe() { observed.add(this.changed); }
+    disconnect() { observed.delete(this.changed); }
+  });
+  // How far below the top of the screen the section is drawn.
+  let below = 300;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return { top: this.getAttribute('aria-label') === 'External access' ? below : 0 } as DOMRect;
+  });
+  const { port, state } = fakeBrowser('granted');
+  const app = await mount({ push: port });
+  await act(async () => state.place!('external'));
+  const scroll = app.host.querySelector<HTMLElement>('section[aria-label="External access"]')!.closest<HTMLElement>('.chat-scroll')!;
+  expect(scroll.scrollTop).toBe(300);
+
+  // A list above arrives and pushes the section down.
+  below = 120;
+  await act(async () => { for (const changed of observed) changed(); });
+  expect(scroll.scrollTop).toBe(420);
+
+  // The owner scrolls away: the screen is theirs from there.
+  await act(async () => { scroll.dispatchEvent(new Event('wheel')); });
+  expect(observed.size).toBe(0);
+  scroll.scrollTop = 0;
+
+  // Settings is already in front: the next press shows the section again.
+  below = 420;
+  await act(async () => state.place!('external'));
+  expect(scroll.scrollTop).toBe(420);
+  expect(observed.size).toBe(1);
 });
 
 it('opens home when the room of the address is no longer there', async () => {

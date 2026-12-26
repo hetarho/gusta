@@ -7,6 +7,7 @@ import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
 import { conversationRoom, openTabs, shownKey } from './app/places';
+import { holdAtTop } from './app/reveal';
 import { isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
 import { fill, roomStatusLabel, t } from './i18n/strings';
 import { isPushPlace, type PushPlace } from './features/push/push';
@@ -65,8 +66,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   // What a pressed notification asked for, until the rooms are there to open it.
   const asked = useRef<{ room: string; conversation?: string } | null>(null);
   const askedPlace = useRef<PushPlace | null>(null);
-  // Whether the screen that opens next is to show the asked place.
-  const revealPlace = useRef(false);
+  // Counts the presses that asked for the place: each one shows it again, also on the screen that is already open.
+  const [placeAsked, askPlace] = useState(0);
 
   useEffect(() => {
     void store.start();
@@ -105,18 +106,15 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     if (store.getState().phase !== 'home' || askedPlace.current === null) return;
     askedPlace.current = null;
     openView({ stream: 'settings', screen: 'settings' });
-    revealPlace.current = true;
+    askPlace((times) => times + 1);
   }
-  // Only the screen scrolls: `scrollIntoView` would also move the view that slides in around it.
   useEffect(() => {
-    if (!revealPlace.current || view?.screen !== 'settings') return;
-    revealPlace.current = false;
+    if (placeAsked === 0 || view?.screen !== 'settings') return;
     const section = [...document.querySelectorAll<HTMLElement>('section[aria-label]')]
       .find((entry) => entry.getAttribute('aria-label') === t(lang, 'externalAccess'));
-    let scroller = section?.parentElement;
-    while (scroller && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement;
-    if (section && scroller) scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-  });
+    const scroller = section?.closest<HTMLElement>('.chat-scroll');
+    if (section && scroller) return holdAtTop(scroller, section);
+  }, [placeAsked]);
 
   useEffect(() => { openAsked(); openAskedPlace(); }, [state.phase]);
 

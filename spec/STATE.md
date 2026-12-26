@@ -56,7 +56,7 @@ gusta-registered: true
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
 | T536 | The external page offers Reconnect to a device that may reconnect | HYPER | T534 | todo |
 | T537 | The external access section approves a reconnection and lists the devices that may reconnect | HYPER | T534 T536 | todo |
-| T539 | Fix review findings of T535 | ARCH | - | todo |
+| T539 | Fix review findings of T535 | ARCH | - | doing@261226.extrecon |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
