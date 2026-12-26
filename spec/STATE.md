@@ -23,14 +23,13 @@ gusta-registered: true
 | account-reach | open@261224 |
 | hyper-look-menu-and-kit-gate | ready@261224 |
 | past-choices-gallery | open@261225 |
-| chat-plain-ui | open@261225 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 37 | 37 | - | 0 |
-| HYPER | 39 | 39 | - | 0 |
+| ARCH | 39 | 39 | - | 0 |
+| HYPER | 45 | 45 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -46,17 +45,13 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T408 | A comparison's previews close when its choice is recorded | HYPER ARCH | - | todo |
-| T415 | The proxy's configuration carries every product site and rolls back a refused one | HYPER ARCH | T410 | todo |
-| T416 | The owner adds and removes host names of a product | HYPER ARCH | T413 T414 T415 | todo |
-| T417 | Removing a project closes its product | HYPER ARCH | T416 | todo |
-| T418 | `gusta hyper live` lets a coordinator read the product's state | HYPER ARCH | T413 | todo |
-| T419 | A coordinator asks for a publishing and the owner's press on the card publishes | HYPER ARCH | T412 T418 | todo |
-| T420 | The lobby is told of a publishing, and an external session sees its card without buttons | HYPER ARCH | T419 | todo |
-| T421 | A room has a fourth view, Live, with the product's card and the publish button | HYPER ARCH | T413 | todo |
-| T422 | Live opens sheets for host names, environment values, earlier versions and build records | HYPER ARCH | T416 T421 | todo |
-| T423 | A publish card in the conversation publishes at the owner's press | HYPER ARCH | T419 T420 T421 | todo |
-| T424 | The mock app shows Live, its sheets and a publish card | HYPER ARCH | T422 T423 | todo |
-| T431 | Fix review findings of T414 | ARCH | - | doing@261225.live |
+| T452 | Delegated sessions run at the tool's own setting by default | ARCH | - | todo |
+| T453 | The model lists carry a version and the model of the tool's own setting | ARCH HYPER | - | todo |
+| T454 | The sheets show three model choices and model versions | ARCH HYPER | T452 T453 | todo |
+| T456 | The room list carries the time of each room's last chat | HYPER | - | todo |
+| T457 | Home sorts rooms by last chat and shows its time | HYPER | T456 | todo |
+| T461 | The lobby gets a notice only for what the owner has to know | HYPER | - | todo |
+| T462 | The notice panel marks all notices read with one button | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -70,7 +65,8 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T431
-- gusta-implement-task T418
-- gusta-implement-task T415
 - gusta-implement-task T408
+- gusta-implement-task T452
+- gusta-implement-task T456
+- gusta-implement-task T461
+- gusta-implement-task T462

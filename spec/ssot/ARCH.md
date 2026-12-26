@@ -4,13 +4,13 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r37 | Development and verification rules for the GUSTA kit.
+> r39 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
   - product-stage: alpha
   - supported-browsers: latest stable Chrome on Android and on desktop for the hyper orchestrator's web client, its external page included. None dedicated to the CLI or editor extension.
-  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and of the external host name, and GitHub as the Git host of the first run's sign-in.
+  - supported-platforms: Git and Node.js 20+ hosts. Bundle native readers for Linux x64, macOS arm64 and x64, and Windows x64. Keep the JavaScript fallback. The always-on hyper orchestrator runs on a Linux host with systemd, as user services of a dedicated service user →=ARCH-18. Sharing sign-ins between its two users needs Linux 5.12 and util-linux 2.39 or newer. Hosting a product needs an `ss` of iproute2 that knows `--cgroup` →~ARCH-32. Its automatic setup supports Tailscale as the private network, Cloudflare as the DNS provider of the preview domain and of the external host name, and GitHub as the Git host of the first run's sign-in.
   - supported-app-versions: VS Code ^1.106.0 for the extension
   - excluded-support: Node.js below 20 and VS Code outside the extension engine range. Other browsers for the hyper orchestrator's web client and more than one owner per hyper orchestrator. Automatic setup of another private network, DNS provider or Git host: the owner configures those by hand.
   - support-review: Revisit support before beta or when changing the runtime, editor engine or native release matrix.
@@ -44,7 +44,9 @@ gusta-first: [1, 3, 5]
   - Scope progress to a single turn. Keep it out of the checkout, conversation history and approvals. Ignore invalid data and preserve access restrictions. Never expose raw logs, command arguments or private reasoning.
 - ARCH-9 [o] Edit the `agents` policy and the Yammy scope in a Chat sheet opened from a setting suggestion card.
   - The sheet shows the policy text, its saved interpretation and the tools `gusta agents` reports with sign-in state and known usage. It also shows the five cumulative Yammy scopes with the current one selected.
-  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: automatic, or one model that the tool lists. Automatic is the default.
+  - Each tool in the sheet has a model choice for delegated sessions →=ARCH-15: the tool's own setting, by difficulty, or one model that the tool lists. The tool's own setting is the default.
+  - A model is named with its version, such as `opus 5.6`, wherever the tool reports one. Without a version the name stands alone.
+  - The tool's own setting is shown with the model it names, where that can be read without a model call.
   - Save writes `yammy-level` and the model choices to the project SETTINGS, or to global settings when the owner picks all projects. Nothing changes before Save. Cancel returns the request to the composer. ← the policy decides which paid tools run
   - Save sends a changed policy, its scope and the original request to the conversation's coordinator as one chat message. The coordinator saves the text with its interpretation →=ARCH-15 and states the interpretation before acting. ← only a model can interpret free text, and the change stays in the one session
   - The sheet changes only `agents`, `yammy-level` and the model choices. Values must pass the settings registry.
@@ -99,7 +101,7 @@ gusta-first: [1, 3, 5]
   - When the text no longer matches its saved interpretation, the CLI routes by the default policy and warns until a session interprets it again.
   - The 90% switch applies to accounts whose usage is known →=ARCH-16. Other accounts switch when they hit a limit.
   - Task `run:` lines and explicit pins apply within the interpretation. A reviewer still prefers a tool other than the author's.
-  - A delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work, never from the tool's own setting. The owner sets neither. No model call judges the difficulty. ← the tool's own setting can be its most expensive one, also for a simple search
+  - By difficulty, a delegated session without a task `run:` gets its model and effort from the CLI by the difficulty of its work. No model call judges the difficulty. ← for an owner whose tool's own setting is its most expensive one, also for a simple search
     - The interpretation chooses the tool as before. The difficulty chooses the model and the effort among those the tool lists.
     - A scout starts at a balanced model with medium effort.
     - A comparison variant and its scaffold start at a balanced model with high effort.
@@ -109,8 +111,12 @@ gusta-first: [1, 3, 5]
     - A tool whose models cannot be read runs at its own setting.
   - A session that ends with nothing to show is followed by one on another tool at its level or above, or on the same tool above its level. A scout is repeated once this way. An explicit pin is not left.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
-  - The owner can choose one model per tool for delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
-    - A session routed to that tool runs the chosen model in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
+  - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is the tool's own setting, by difficulty, or one model that the tool lists. It is a setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
+    - The tool's own setting is the default. ← the owner sets the model once in the tool, and GUSTA never picks a stronger one by itself
+    - At the tool's own setting, a session routed to that tool is given no model and no effort, neither from its task `run:` nor from its difficulty. A difficulty named for it changes nothing and the command says so. An explicit pin on the command still wins.
+    - At the tool's own setting, a session that follows one with nothing to show runs on another tool, or once more on the same tool at the same setting.
+    - By difficulty, a session takes the model and the effort of its task `run:`, and without one those of its difficulty.
+    - With one model, a session routed to that tool runs it in place of the model its task `run:` names or its difficulty gives. The effort stays that of the `run:` or the difficulty. An explicit pin on the command still wins.
     - A chosen model that the tool no longer lists is ignored with a warning. ← a run must not stop for a stale choice
     - The choice does not change the coordinator's own model, probes or Yammy.
   - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~HYPER-38.
@@ -302,6 +308,8 @@ gusta-first: [1, 3, 5]
     - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
   - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=HYPER-6 is unchanged.
     - A request reaches the recorded port only while every process that listens on it belongs to the published version's unit. Otherwise, and when that cannot be told, the listener says that the product does not answer. ← a product that ended frees its port, and whatever takes it would be open to the public
+    - The listener opens the connection first, checks that this connection is the unit's, and only then sends the request over it. ← a port can change hands between a check and a later connection
+    - The setup check reports a server that cannot tell whose a port is, with what to install, and the first run installs it. The server starts without it, because only hosting needs it.
     - No preview is named `live`. ← its label would be the product's
     - The visitor's address is the one the proxy states. The proxy replaces what the visitor sent in that header.
     - Under the preview base a product's cookie loses its Domain as a preview's does. Under a host name of the owner's it is passed as sent. ← a cookie for the whole base would reach every preview
@@ -316,6 +324,8 @@ gusta-first: [1, 3, 5]
 
 
 ## chg
+- r39 261226 ARCH-9✎ ARCH-15✎ Delegated sessions by difficulty unless one model is chosen → at the tool's own setting by default, with by difficulty and one model as the other choices. Model names alone → with their version where the tool reports one.
+- r38 261225 ARCH-1✎ ARCH-32✎ A port checked before the connection → the open connection itself is checked before the request is sent. The tool that tells whose a port is was unstated → `ss` with `--cgroup`, reported by the setup check and installed by the first run.
 - r37 261225 ARCH-32✎ A product's port reached whoever listens on it → only the published version's unit, at a publishing and at each request.
 - r36 261225 ARCH-32✎ One serve command per project for every version → each kept version has its own. A swap in one write and a count of commits ahead against the remote as asked, unknown when it does not answer, were unstated.
 - r35 261225 ARCH-32✎ A product's address under the preview base, the values a restarted unit reads, DNS cleanup at a disconnect, the visitor's address and the coordinator's step unstated → `live--<project>`, a copy of the values per version, records removed before the token is forgotten, the proxy's header, and a step that only asks.
