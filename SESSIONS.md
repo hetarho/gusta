@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sksettle | srv2304254 | autopilot | 2026-12-27T23:00Z | 2026-12-27T23:07Z | T631 | gusta-session-start-sksettle-d9bf7d99 | 4e65226def9b | 56f725d74ec4dc8322e2c4e1 |
+| sksettle | srv2304254 | autopilot | 2026-12-27T23:00Z | 2026-12-27T23:07Z | - | gusta-session-start-sksettle-d9bf7d99 | 4e65226def9b | 56f725d74ec4dc8322e2c4e1 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -661,7 +661,13 @@ gusta-kind: sessions
 - 261227 decided T615: T615: touches 밖 파일을 고칠까 → 완료기준에 필요한 hyper/src/api/exhibits.ts(single 읽기), hyper/src/api/progress.ts(previews 제거)와 영향받은 spec 셋을 같은 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 설정 행 hyper-preview-port·hyper-preview-base와 Live의 preview base·preview domain 문구는 도메인 설정의 이름과 안내로 보고 그대로 두었다 (alt: 모두 다른 말로 바꾼다). 알림 링크의 기본 이름은 Open, preview-failed 상태 이름은 Did not open으로 바꿨다
 - 261227 suggest T615: T615: hyper/src/i18n/strings.ts에 agents-efforts 설정의 이름과 설명이 없어 npm --prefix hyper run check가 settings.spec.tsx에서 실패한다(T615 변경 전에도 같다). T620 또는 작은 태스크에서 두 언어 문구를 더하기를 추천
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T631 | sksettle | gusta-session-start-sksettle-d9bf7d99 | 4e65226def9b | 2026-12-27T23:07Z |
+
 ## log
+- 261227 T631 done
 - 261227 gusta-update-ssot ARCH HYPER start
 - 261227 gusta-update-ssot ARCH start
 - 261227 sketch learned-defaults start
@@ -681,4 +687,3 @@ gusta-kind: sessions
 - 261227 T622 done
 - 261227 T613 done
 - 261227 T619 done
-- 261227 T621 done
