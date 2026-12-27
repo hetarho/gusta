@@ -344,10 +344,10 @@ test('the run result shows the tool, model and effort of each session, or that t
   for (const name of ['a', 'b']) await writeFile(path.join(promptDir, `${name}.md`), `Make it ${name}.`)
   const fails = async (input) => { if (input.job.workspace.endsWith('b')) throw new Error('boom'); return session('ra')(input) }
   const shown = ({ ok, provider, model, effort, ownSetting }) => ({ ok, provider, model, effort, ownSetting })
-  const own = await abRun({ targetRoot: root, slug: 'given', all: true, promptDir }, { inspect: providers, flags: noFlags, execute: fails })
+  const own = await abRun({ targetRoot: root, slug: 'given', all: true, promptDir }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: fails })
   // A failed session shows what it was given too.
   assert.deepEqual(own.variants.map(shown), [{ ok: true, provider: 'claude', model: null, effort: null, ownSetting: true }, { ok: false, provider: 'claude', model: null, effort: null, ownSetting: true }])
-  const pinned = await abRun({ targetRoot: root, slug: 'given', variant: 'a', followUpFile: path.join(promptDir, 'a.md'), effort: 'high' }, { inspect: providers, flags: noFlags, execute: session('more') })
+  const pinned = await abRun({ targetRoot: root, slug: 'given', variant: 'a', followUpFile: path.join(promptDir, 'a.md'), effort: 'high' }, { inspect: providers, catalog: signedIn, flags: noFlags, execute: session('more') })
   assert.deepEqual(shown(pinned), { ok: true, provider: 'claude', model: null, effort: 'high', ownSetting: undefined })
 })
 
