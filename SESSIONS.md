@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | abeff | srv2304254 | autopilot | 2026-12-27T12:05Z | 2026-12-27T12:15Z | - | gusta-session-start-abeff-5f7f2e56 | e505206c634c | 397d7d35b0f812f71e7deaab |
-| sktabs | srv2304254 | autopilot | 2026-12-27T13:03Z | 2026-12-27T13:12Z | T583 | gusta-session-start-sktabs-2f22eddd | fc428b58f26b | 3f0e3388dc3de7fc8f16bb5c |
+| sktabs | srv2304254 | autopilot | 2026-12-27T13:03Z | 2026-12-27T13:12Z | - | gusta-session-start-sktabs-2f22eddd | fc428b58f26b | 3f0e3388dc3de7fc8f16bb5c |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -630,8 +630,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T577 | sktabs | gusta-session-start-sktabs-2f22eddd | 1cc66327960e | 2026-12-27T13:08Z |
+| T583 | sktabs | gusta-session-start-sktabs-2f22eddd | fc428b58f26b | 2026-12-27T13:12Z |
 
 ## log
+- 261227 T583 done
 - 261227 T577 done
 - 261227 T582 done
 - 261227 sketch room-sketch-showcase-tabs: HYPER r63 ARCH r52, T577-T581 created; showcase auto-start waits for the owner
@@ -651,4 +653,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot HYPER start
 - 261227 gusta-update-ssot ARCH-15 start
 - 261227 sketch kit-for-chosen-tool start
-- 261227 sketch ab-effort start
