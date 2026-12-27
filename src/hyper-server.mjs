@@ -273,7 +273,7 @@ function record(file, server, fs, t) {
  * Starts the control server and returns once it accepts requests and its server file is written.
  * `settings` maps each setting key to its value.
  * Of `deps` the server itself reads: fs, clock, randomBytes, lookup, createServer, loadModule, clientDist, uptime, alive, log,
- * and renewRuntime, which prod awaits before it creates a service.
+ * renewRuntime, which prod awaits before it creates a service, and dailyUsageRead, which starts the accounts' daily read.
  */
 export async function createHyperServer({ env = process.env, root, settings, instance = env[INSTANCE_ENV] ?? 'prod', deps = {} }) {
   const {
@@ -446,9 +446,12 @@ export async function createHyperServer({ env = process.env, root, settings, ins
       pid: process.pid, root, control, protocol: PROTOCOL, ...(instance === 'prod' ? { preview: { port: Number(settings['hyper-preview-port']) }, localToken } : { instance, serverId: identity }),
       startedAt: new Date(clock()).toISOString(),
     }, fs, t)
-    const { rooms, lobby, owner } = context.services
+    const { rooms, lobby, owner, accounts } = context.services
     const told = what => error => log(`${what}: ${error?.name} ${error?.code ?? ''}\n`)
     rooms?.resume?.().catch(told('The rooms with a working run did not open'))
+    // The server starts the daily read of every account's usage (ARCH-16) and never waits for it. `gusta hyper serve`
+    // asks for it: a server that a test creates asks no tool of the machine.
+    if (deps.dailyUsageRead) Promise.resolve().then(() => accounts?.readDaily?.()).catch(told('The daily usage read did not start'))
     // They start turns, which a move that still can go back would cut (HYPER-20).
     Promise.resolve(owner?.moveOver?.()).then(() => closing || Promise.all([rooms?.deliverKept?.(), lobby?.deliverKept?.()]))
       .catch(told('What waited over the restart is not delivered yet'))
@@ -466,7 +469,7 @@ export async function serveCLI(command, args, deps = {}) {
   const { settings, errors } = effectiveSettings(null, null, await (deps.readGlobalSettings ?? readGlobalSettings)())
   if (errors.length) throw new SkillPackageError(t(`${globalSettingsFile()} has invalid values.`, `${globalSettingsFile()} 값이 잘못됐습니다.`), errors)
   const env = deps.env ?? process.env
-  const serverDeps = { ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
+  const serverDeps = { dailyUsageRead: true, ...deps, renewRuntime: deps.renewRuntime ?? (() => renewRuntime({ env })), beforeDevRecord: async ({ port }) => {
     const result = await (deps.serveHttps ?? serveHttps)({ port, httpsPort: port })
     if (result.state !== 'serving') throw new SkillPackageError(`Private HTTPS could not start: ${result.message ?? result.state}`)
   } }

@@ -46,7 +46,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T565 | The hyper server reads every account once a day and on a refresh request | ARCH HYPER | T564 | todo |
 | T566 | The accounts view refreshes every account | HYPER ARCH | T565 | todo |
 | T567 | Measure how Antigravity reports usage, and read what it reports | ARCH | T564 | todo |
 
@@ -62,7 +61,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T565 T567
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
 - gusta-implement-task T558 (the retry test of a rights answer under load)
@@ -75,3 +73,5 @@ gusta-registered: true
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
+- gusta-implement-task T566
+- gusta-implement-task T567

@@ -16,7 +16,8 @@ import { projectId } from '../src/hyper-contract.mjs'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { create, routes } from '../src/hyper-accounts-view.mjs'
+import { create, DAY_CHECK_MS, routes } from '../src/hyper-accounts-view.mjs'
+import { localDay } from '../src/usage-read.mjs'
 
 const posix = { skip: process.platform === 'win32' && 'the stand-in tools and the terminal wrapper need POSIX' }
 
@@ -60,6 +61,7 @@ async function usageView(t, { rows, usage = {}, report = async () => null, ...de
   } })
   world.list = async () => Object.fromEntries((await service.list()).map(({ label, usage, usageAt, usageReason }) => [label, usageReason ?? [usage, usageAt]]))
   world.rows = () => service.list()
+  world.service = service
   world.event = data => { world.now += 1000; return world.journal.append('system', 'accounts', data) }
   return world
 }
@@ -146,6 +148,103 @@ test('a Codex account shows the figure its app-server read gives with the reset,
   world.event({ signIn: { tool: 'codex', account: 'team', project: null } })
   await world.rows()
   assert.deepEqual(world.asked, ['kept', 'never'])
+})
+
+test('a refresh reads every account once, marks a failed read beside its earlier figure, and a second request joins', async t => {
+  const old = { percent: 23, at: new Date(Date.UTC(2026, 0, 1) - 60000).toISOString() }
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const rows = ['default', 'backup', 'out', 'refused'].map(label => ({ label, loggedIn: label !== 'out' }))
+  const world = await usageView(t, { rows, usage: { 'claude/default': old, 'claude/backup': old },
+    agentCatalog: async () => ({ tools: [{ tool: 'claude', installed: true, accounts: rows }] }),
+    report: async label => { await gate; if (label === 'backup') throw new Error('timeout'); return { percent: 40, resetAt: null } } })
+  world.event({ signIn: { tool: 'claude', account: 'refused', project: null } })
+  const route = routes({}, world.service).find(({ path }) => path === '/api/accounts/refresh')
+  assert.deepEqual([route.method, route.path], [CONTRACT.routes.refreshAccounts.method, CONTRACT.routes.refreshAccounts.path])
+  const first = route.handler(), second = route.handler()
+  release()
+  const answer = await first, at = new Date(world.now).toISOString()
+  assert.equal(await second, answer)
+  const row = (label, loggedIn = true) => ({ tool: 'claude', label, loggedIn, identifier: null, sides: null })
+  assert.deepEqual(answer, [
+    { ...row('default'), usage: 40, usageAt: at },
+    { ...row('backup'), usage: 23, usageAt: old.at, usageReadFailed: true },
+    { ...row('out', false), usage: null, usageReason: 'no-report-yet' },
+    { ...row('refused'), usage: null, usageReason: 'no-report-yet' },
+  ])
+  // One read: each signed-in account that no rejection stands for is asked once, and the figure is kept for the lobby.
+  assert.deepEqual(world.asked, ['default', 'backup'])
+  assert.deepEqual(world.recorded, [['lobby', { tool: 'claude', account: 'default', percent: 40, resetAt: null, at }]])
+  // The read that ended is not reused.
+  await world.service.refresh()
+  assert.deepEqual(world.asked, ['default', 'backup', 'default', 'backup'])
+})
+
+test('opening the view starts no session for a tool without the command, and a refresh reads it by one', async t => {
+  const sessions = [], resetAt = new Date(Date.UTC(2026, 0, 2)).toISOString()
+  const rows = [{ label: 'default', loggedIn: true }]
+  const world = await usageView(t, { rows, agentCatalog: async () => ({ tools: [{ tool: 'agy', installed: true, accounts: rows }] }),
+    usageRead: { sessions: { agy: async (tool, label) => { sessions.push([tool, label]); return { percent: 7, resetAt } } } } })
+  await world.rows()
+  assert.deepEqual([sessions, world.asked, world.recorded], [[], ['default'], []])
+  const [row] = await world.service.refresh()
+  assert.deepEqual(sessions, [['agy', 'default']])
+  // The view asked the command and the refresh did not: this tool has none.
+  assert.deepEqual(world.asked, ['default'])
+  assert.deepEqual([row.usage, row.usageResetAt, row.usageReadFailed], [7, resetAt, undefined])
+  assert.deepEqual(world.recorded.map(([directory, { tool, account, percent }]) => [directory, tool, account, percent]), [['lobby', 'agy', 'default', 7]])
+})
+
+test('the server reads once per local day: at start when the stored day is not today, then when the day changes, also after a failed read', async t => {
+  const DAY = 86400000
+  const daily = async (storedToday, report = async () => ({ percent: 40, resetAt: null })) => {
+    const timer = { ticks: [], cleared: 0, unref() {} }, marked = []
+    let stored = null
+    const rows = [{ label: 'default', loggedIn: true }]
+    const world = await usageView(t, { rows, agentCatalog: async () => ({ tools: [{ tool: 'claude', installed: true, accounts: rows }] }), report,
+      usageRead: { timers: { set: (tick, ms) => { timer.ticks.push([tick, ms]); return timer }, clear: () => { timer.cleared++ } },
+        mark: async (directory, day) => { if (stored === day) return false; marked.push([path.basename(directory), day]); stored = day; return true } } })
+    if (storedToday) stored = localDay(world.now)
+    return { world, timer, marked, tick: () => timer.ticks[0][0]() }
+  }
+  const { world, timer, marked, tick } = await daily(false)
+  assert.equal(await world.service.readDaily(), true)
+  assert.deepEqual([world.asked, marked, timer.ticks.map(([, ms]) => ms)], [['default'], [['lobby', localDay(world.now)]], [DAY_CHECK_MS]])
+  // A second start adds no timer, and a look on the same day reads nothing.
+  await world.service.readDaily()
+  world.now += 3600000
+  assert.equal(await tick(), false)
+  assert.deepEqual([world.asked, timer.ticks.length], [['default'], 1])
+  world.now += DAY
+  assert.equal(await tick(), true)
+  assert.deepEqual([world.asked, marked.length], [['default', 'default'], 2])
+  await world.service.dispose()
+  assert.equal(timer.cleared, 1)
+
+  // The stored day is today: nothing is read at start.
+  const kept = await daily(true)
+  assert.equal(await kept.world.service.readDaily(), false)
+  assert.deepEqual(kept.world.asked, [])
+  kept.world.now += DAY
+  assert.equal(await kept.tick(), true)
+  assert.deepEqual(kept.world.asked, ['default'])
+
+  // A read that fails leaves the next day's.
+  let broken = true
+  const catalog = async () => { if (broken) throw new Error('no catalog'); return { tools: [{ tool: 'claude', installed: true, accounts: [{ label: 'default', loggedIn: true }] }] } }
+  const next = await usageView(t, { rows: [], agentCatalog: catalog, report: async () => ({ percent: 40, resetAt: null }),
+    usageRead: { timers: { set: tick => { next.tick = tick; return {} }, clear() {} }, mark: async () => true } })
+  const warnings = []
+  const warned = warning => warnings.push(warning.message)
+  process.on('warning', warned)
+  t.after(() => process.off('warning', warned))
+  assert.equal(await next.service.readDaily(), false)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.match(warnings.join('\n'), /daily usage read did not finish/)
+  broken = false
+  next.now += DAY
+  assert.equal(await next.tick(), true)
+  assert.deepEqual(next.asked, ['default'])
 })
 
 test('an account switch crosses the local route and emits only labels with project identity', async () => {

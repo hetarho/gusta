@@ -8,7 +8,11 @@ import { projectLauncher } from './hyper-launch.mjs'
 import { accountUsage, lobbyDirectory } from './hyper-lobby.mjs'
 import { TOOLS_HOLD } from './hyper-owner-view.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { accountKey, recordUsage, usageStatement } from './provider-limits.mjs'
+import { accountKey, markReadDay, recordUsage, usageStatement } from './provider-limits.mjs'
+import { localDay, readAllUsage } from './usage-read.mjs'
+
+// How often the server looks whether the local day has changed, to start the daily usage read (ARCH-16).
+export const DAY_CHECK_MS = 10 * 60_000
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 // The registry and the relay say why they refuse, and the owner reads it.
@@ -46,6 +50,8 @@ export function create(context) {
   const signIn = deps.accountSignIn ?? accountSignIn
   const usageReport = deps.accountUsageReport ?? accountUsageReport
   const record = deps.recordUsage ?? recordUsage
+  // A figure the list does not need to answer: the lobby routes by it.
+  const keep = seen => record(lobbyDirectory(env), seen).catch(error => process.emitWarning(`A usage figure was not recorded: ${error.message}`))
   const relayOf = deps.startSignIn ?? startSignIn
   // Sign-in relays by id. An ended one keeps its state and position, never a line.
   const sessions = new Map()
@@ -88,6 +94,33 @@ export function create(context) {
     const room = await context.services?.projects?.find(project)
     return room ? { id: room.id, name: room.name } : refuse()
   }
+  // The rows of the accounts view. figure(account) answers { seen?, failed? }: the figure just read for the account.
+  async function rowsOf(tools, limits, figure) {
+    const now = clock(), states = signIns(context.journal)
+    const launcher = tools.some(({ tool }) => twoSides(tool)) ? await launcherOf().catch(() => null) : null
+    return Promise.all(tools.flatMap(({ tool, accounts }) => accounts.map(async ({ label, loggedIn }) => {
+      const key = accountKey(tool, label), { since, rejected } = states.get(key) ?? {}
+      const [identifier, { seen, failed }, rooms] = await Promise.all([identity(tool, label, { env, cwd: root }).catch(() => null),
+        figure({ tool, label, loggedIn, rejected }), twoSides(tool) ? roomsSide(launcher, tool, label) : null])
+      return { tool, label, loggedIn, identifier, sides: rooms && { lobby: { signedIn: loggedIn, identifier }, rooms },
+        ...usageStatement(seen ? { usage: { [key]: seen } } : limits, tool, { account: label, now, since }), ...(failed && { usageReadFailed: true }) }
+    })))
+  }
+  // One read of every account at a time (ARCH-16), recorded for the lobby as the list records. Here alone a tool
+  // without a command that calls no model is read by a session.
+  let reading = null, daily = null
+  const readAll = () => reading ??= (async () => {
+    const [found, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
+    const states = signIns(context.journal), fresh = new Map(), options = { env, cwd: root }
+    // A rejected account is not asked, as in the list.
+    const tools = found.tools.map(entry => ({ ...entry, accounts: entry.accounts.map(row => states.get(accountKey(entry.tool, row.label))?.rejected ? { ...row, loggedIn: false } : row) }))
+    const read = await readAllUsage({ catalog: { tools }, limits, policy: found.policy, deps: {
+      report: (tool, label) => usageReport(tool, label, options), now: clock,
+      record: seen => { fresh.set(accountKey(seen.tool, seen.account), seen); return keep(seen) },
+      ...(deps.usageRead?.asks && { asks: deps.usageRead.asks }), ...(deps.usageRead?.sessions && { sessions: deps.usageRead.sessions }) } })
+    const failed = new Set(read.filter(({ state }) => state === 'failed').map(({ tool, label }) => accountKey(tool, label)))
+    return rowsOf(found.tools, limits, ({ tool, label }) => { const key = accountKey(tool, label); return { seen: fresh.get(key), failed: failed.has(key) } })
+  })().finally(() => { reading = null })
   return {
     async add({ tool, label } = {}) {
       await addAccount(tool, label).catch(refused)
@@ -144,7 +177,7 @@ export function create(context) {
     async cancelSignIn(id) {
       await sessionOf(id).relay?.cancel()
     },
-    async dispose() { await cancel(running()) },
+    async dispose() { daily?.stop(); await cancel(running()) },
     async switched({ tool, from, to, project, pid, conversation } = {}) {
       const room = await checked('account switch', { tool, project }, [from, to])
       context.journal.append('system', 'accounts', { switch: { tool, from, to, project: room } })
@@ -174,24 +207,49 @@ export function create(context) {
       const [loggedIn, { usage }] = await Promise.all([signIn(tool, account, { env, cwd: root }).catch(() => null), accountUsage(context)])
       return { loggedIn, usedAt: Date.parse(usage[accountKey(tool, account)]?.at) }
     },
+    // Opening the view: each account is asked by its tool's command that calls no model. No session runs for it.
     async list() {
       const [{ tools }, limits] = await Promise.all([catalog({ targetRoot: root, env }), accountUsage(context)])
-      const now = clock(), at = new Date(now).toISOString(), states = signIns(context.journal)
-      const read = []
-      const launcher = tools.some(({ tool }) => twoSides(tool)) ? await launcherOf().catch(() => null) : null
-      const rows = await Promise.all(tools.flatMap(({ tool, accounts }) => accounts.map(async ({ label, loggedIn }) => {
-        const key = accountKey(tool, label), { since, rejected } = states.get(key) ?? {}, options = { env, cwd: root }
+      const read = [], at = new Date(clock()).toISOString(), options = { env, cwd: root }
+      const rows = await rowsOf(tools, limits, async ({ tool, label, loggedIn, rejected }) => {
         // Reported usage ends a rejection (signInState), and the tool can answer from its cache: ask no rejected account.
-        const [identifier, reported, rooms] = await Promise.all([identity(tool, label, options).catch(() => null),
-          loggedIn === false || rejected ? null : usageReport(tool, label, options).catch(() => null),
-          twoSides(tool) ? roomsSide(launcher, tool, label) : null])
+        const reported = loggedIn === false || rejected ? null : await usageReport(tool, label, options).catch(() => null)
         const seen = reported && { ...reported, at }
         if (seen) read.push({ tool, account: label, ...seen })
-        return { tool, label, loggedIn, identifier, sides: rooms && { lobby: { signedIn: loggedIn, identifier }, rooms }, ...usageStatement(seen ? { usage: { [key]: seen } } : limits, tool, { account: label, now, since }) }
-      })))
-      // One at a time: each is a read and a write of the same file. The lobby routes by it. The list does not need it.
-      for (const seen of read) await record(lobbyDirectory(env), seen).catch(error => process.emitWarning(`A usage figure was not recorded: ${error.message}`))
+        return { seen }
+      })
+      // One at a time: each is a read and a write of the same file.
+      for (const seen of read) await keep(seen)
       return rows
+    },
+    // The owner's refresh: one read of every account, which a second request joins while it runs. The rows of the
+    // list, where an account whose read failed has `usageReadFailed: true` beside its earlier figure.
+    refresh: () => readAll(),
+    // The server's daily read: at start when the stored day is not today, then when the local day changes.
+    // Returns what the start decided, for a caller that waits for it.
+    readDaily() {
+      if (daily) return daily.started
+      const { timers: given, mark = markReadDay } = deps.usageRead ?? {}
+      const timers = { set: setInterval, clear: clearInterval, ...given }
+      let day = null
+      // The day is marked before the read, so a read that fails is not repeated that day and the next day's still runs.
+      const check = async () => {
+        const today = localDay(clock())
+        if (day === today) return false
+        day = today
+        try {
+          if (!await mark(lobbyDirectory(env), today)) return false
+          await readAll()
+          return true
+        } catch (error) {
+          process.emitWarning(`The daily usage read did not finish: ${error.message}`)
+          return false
+        }
+      }
+      const started = check(), timer = timers.set(check, DAY_CHECK_MS)
+      timer?.unref?.()
+      daily = { started, stop: () => timers.clear(timer) }
+      return started
     },
   }
 }
@@ -207,6 +265,7 @@ const own = (body, project) => body?.signIn ? { signIn: { ...body.signIn, projec
 
 export const routes = (_context, service) => [
   { ...CONTRACT.routes.accounts, handler: () => service.list() },
+  { ...CONTRACT.routes.refreshAccounts, handler: () => service.refresh() },
   { ...CONTRACT.routes.addAccount, handler: ({ body }) => service.add(body ?? {}) },
   { ...CONTRACT.routes.removeAccount, handler: ({ params }) => service.remove(params) },
   { ...CONTRACT.routes.signIn, handler: ({ params, body }) => service.startSignIn({ ...params, side: body?.side }) },
