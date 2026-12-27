@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-kittool
-> mode:autopilot | host:srv2304254 | from:2026-12-27T12:26:12.506Z | to:2026-12-27T12:51:49.949Z | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T12:26:12.506Z | to:- | push:develop
 
 ## done
 - task T574: completed · claude/sonnet@high → claude[default] (75b77d078b89)
