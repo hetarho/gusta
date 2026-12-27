@@ -867,8 +867,8 @@ export async function vibeIntegration(options = {}, injected = {}) {
     return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
   }
   // The text of one waiting release entry, handed before finish (ARCH-37). Without --task: what the candidate holds.
-  if (options.step === 'note') return { schemaVersion: 1, ...await handEntry(context, store, { task: options.task, text: options.text }, injected.store) }
+  if (options.step === 'note') return { schemaVersion: 1, ...await handEntry(context, store, { task: options.task, text: options.text, commit: options.commit }, injected.store) }
   if (options.step === 'merge') return mergeIntegration(options, injected)
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.now ? { closeNow: true } : {}), ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
-  throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, note --task <T###> --text <line>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
+  throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, note --task <T###>|--commit <sha> --text <line>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
 }

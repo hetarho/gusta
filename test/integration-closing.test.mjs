@@ -537,3 +537,29 @@ test('a text handed while a verified candidate waits for its landing is the entr
   assert.match(await releases(a, result.landed), /## waiting\n- T001 handed later\n- T002 /)
   assert.deepEqual([await git(a, 'rev-parse', 'main'), result.releaseEntries], [result.landed, { ok: true, tasks: ['T001', 'T002'] }])
 })
+
+test('a design-mode closing lands one waiting entry without a task: the handed text, or the subject of its commit', async (t) => {
+  const { vibeDesign } = await import('../src/vibe-design.mjs')
+  const { a, land } = await project(t), one = await session(a, 'one')
+  await commit(a, 'spec/ssot/ARCH.md', VERIFIED)
+  await vibeDesign({ targetRoot: a, step: 'start', tag: 'one', scope: 'hero' })
+  await writeFile(path.join(a, 'hero.txt'), 'wider\n')
+  assert.equal((await vibeDesign({ targetRoot: a, step: 'end' })).ended, true)
+  const design = await commit(a, 'hero.txt', 'wider\n')
+  await assert.rejects(handEntry(one.context, one.store, { commit: land, text: 'landed' }), /has landed already/)
+  await assert.rejects(handEntry(one.context, one.store, { commit: design, task: 'T001', text: 'both' }), /not both/)
+  const handed = await handEntry(one.context, one.store, { commit: 'HEAD', text: ' 첫 화면이 \n 넓어졌다 ' })
+  assert.deepEqual(handed.value.code, [{ commit: design, text: '첫 화면이 넓어졌다' }])
+  const injected = { check: async () => ({ ok: true }) }
+  const result = await finalizeIntegration({ targetRoot: a, tag: 'one' }, injected)
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.match(await releases(a, result.landed), /## waiting\n- - 첫 화면이 넓어졌다$/)
+  assert.deepEqual([await git(a, 'diff', '--name-only', result.gate.candidate, result.landed), result.releaseEntries, (await one.store.read()).state.codeNotes], ['spec/RELEASES.md', { ok: true, tasks: ['-'] }, {}])
+
+  // Without a handed text the entry is the commit's subject, beside the one that waits already.
+  const next = await commit(a, 'footer.txt')
+  await handEntry(one.context, one.store, { commit: next })
+  const second = await finalizeIntegration({ targetRoot: a, tag: 'one' }, injected)
+  assert.equal(second.ok, true, JSON.stringify(second))
+  assert.match(await releases(a, second.landed), /## waiting\n- - 첫 화면이 넓어졌다\n- - edit footer\.txt$/)
+})

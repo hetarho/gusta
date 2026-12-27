@@ -233,6 +233,27 @@ test('--now lands a pick at once while another session works', async (t) => {
   assert.deepEqual(await files(root, 'main'), ['other.txt', 'picked.txt'])
 })
 
+test('a selected Yammy candidate lands one waiting release entry without a task: the handed text, or the subject of its commit', async (t) => {
+  const { root, run, review, finish } = await besideAnother(t)
+  const waiting = async (commit) => (await git(root, 'show', commit + ':spec/RELEASES.md')).split('## waiting\n')[1]
+  const select = async (step, file) => {
+    const saved = await run('save', { file: await review(await run(step), file) })
+    return run('pick', { commit: [saved.saved] })
+  }
+  const first = await select('open', 'picked.txt')
+  const noted = await vibeIntegration({ step: 'note', targetRoot: first.targetRoot, commit: first.head, text: '목록이 빨라졌다' })
+  assert.deepEqual(noted.value.code, [{ commit: first.head, text: '목록이 빨라졌다' }])
+  const landed = await finish(first, { closeNow: true })
+  assert.ok(landed.ok && landed.verified, JSON.stringify(landed))
+  assert.match(await waiting(landed.landed), /^- - 목록이 빨라졌다$/m)
+  assert.equal((await waiting(landed.landed)).split('\n').filter((line) => line.startsWith('- - ')).length, 1)
+  const second = await select('next', 'again.txt')
+  await vibeIntegration({ step: 'note', targetRoot: second.targetRoot, commit: second.head })
+  const again = await finish(second, { closeNow: true })
+  assert.ok(again.ok && again.verified, JSON.stringify(again))
+  assert.match(await waiting(again.landed), /^- - 목록이 빨라졌다\n(.*\n)*- - yammy: again\.txt$/m)
+})
+
 test('a Yammy group stays isolated through worker, review and finish and keeps the final checks for selection', async (t) => {
   const { laneFixture, laneAdapter } = await import('./helpers/work-fixture.mjs')
   const { startWork, configureWork } = await import('../src/work-groups.mjs')

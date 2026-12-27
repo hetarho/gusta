@@ -283,8 +283,24 @@ export async function takeLanding(context, landed, { advance, message = `Merge t
 }
 
 // The waiting entries of the release record (ARCH-37). A session hands the text of an entry, the shared
-// record keeps it (releaseNotes: { T###: text }), and the landing writes the file.
+// record keeps it (releaseNotes: { T###: text }), and the landing writes the file. Code that lands
+// without a task (a design-mode closing, a selected Yammy candidate) is named by its commit
+// (codeNotes: { <sha>: text or '' }) and gets one entry without a task.
 const RELEASES_FILE = 'spec/RELEASES.md'
+const oneLine = (text) => String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
+// The entries of the named commits that commit holds and no base does: [{ commit, text }]. Without a
+// handed text the entry is the commit's subject.
+async function codeBeyond(root, git, notes, commit, bases) {
+  const within = async (inner, outer) => await here(root, git, outer) && await git(root, ['merge-base', '--is-ancestor', inner, outer], [1]) !== null
+  const entries = []
+  for (const [sha, text] of Object.entries(notes ?? {})) {
+    if (!await here(root, git, sha) || !await within(sha, commit)) continue
+    let landed = false
+    for (const base of bases) landed ||= await within(sha, base)
+    if (!landed) entries.push({ commit: sha, text: text || oneLine(await git(root, ['show', '-s', '--format=%s', sha])) || sha.slice(0, 12) })
+  }
+  return entries
+}
 const here = async (root, git, commit) => Boolean(commit && (await git(root, ['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], [1, 128]))?.trim())
 // The finished tasks commit holds and no base does, with their titles: [{ id, title }].
 async function tasksBeyond(root, git, commit, bases) {
@@ -300,9 +316,10 @@ async function tasksBeyond(root, git, commit, bases) {
 }
 
 // One entry text of a session for a finished task of the candidate: the work the closing checks, the
-// merged work, or what this checkout merges next. Without a task: the tasks and the texts handed so far.
+// merged work, or what this checkout merges next. With a commit instead of a task: the entry of code
+// that lands without a task. With neither: the tasks and the texts handed so far.
 // store: openIntegration's, of the same context and injected.
-export async function handEntry(context, store, { task, text } = {}, injected = {}) {
+export async function handEntry(context, store, { task, text, commit } = {}, injected = {}) {
   const { root, branches } = context, git = injected.git ?? runGit
   const seen = await store.read()
   if (!seen.ok) return seen
@@ -311,9 +328,20 @@ export async function handEntry(context, store, { task, text } = {}, injected = 
   const tasks = new Map()
   for (const commit of commits) if (await here(root, git, commit)) for (const entry of await tasksBeyond(root, git, commit, [base, upstream])) tasks.set(entry.id, entry)
   const listed = (notes) => [...tasks.values()].map(({ id, title }) => ({ task: id, title, text: notes[id] ?? null }))
-  if (task === undefined && text === undefined) return { ok: true, value: { tasks: listed(seen.state.releaseNotes ?? {}) } }
-  const line = String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
-  if (!TASK_ID.test(task ?? '') || !line) throw new SkillPackageError("vibe integration note --task T### --text '<one line>'")
+  const code = (notes) => Object.entries(notes ?? {}).map(([sha, handed]) => ({ commit: sha, text: handed || null }))
+  if (task === undefined && text === undefined && commit === undefined) return { ok: true, value: { tasks: listed(seen.state.releaseNotes ?? {}), code: code(seen.state.codeNotes) } }
+  const line = oneLine(text)
+  if (commit !== undefined) {
+    if (task !== undefined) throw new SkillPackageError("vibe integration note takes --task T### or --commit <sha>, not both: a commit names code that lands without a task.")
+    const sha = (await git(root, ['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], [1, 128]))?.trim()
+    if (!sha) throw new SkillPackageError(`${commit} is not a commit of this checkout, so it takes no release entry.`)
+    for (const landed of [base, upstream]) if (await here(root, git, landed) && await git(root, ['merge-base', '--is-ancestor', sha, landed], [1]) !== null) throw new SkillPackageError(`${sha.slice(0, 12)} has landed already, so it takes no waiting release entry.`)
+    return store.transaction((state) => {
+      state.codeNotes = { ...state.codeNotes, [sha]: line }
+      return { commit: sha, text: line || null, code: code(state.codeNotes) }
+    })
+  }
+  if (!TASK_ID.test(task ?? '') || !line) throw new SkillPackageError("vibe integration note --task T### --text '<one line>', or for code without a task --commit <sha> [--text '<one line>']")
   if (!tasks.has(task)) throw new SkillPackageError(`${task} is not a finished task of the candidate, so it takes no release entry. The candidate holds: ${[...tasks.keys()].join(' ') || 'no finished task'}.`)
   return store.transaction((state) => {
     state.releaseNotes = { ...state.releaseNotes, [task]: line }
@@ -326,7 +354,8 @@ export async function handEntry(context, store, { task, text } = {}, injected = 
 // rule of a planning commit (ARCH-26) and the candidate stays the checked one. The gate keeps it
 // (landings): a repeated finish lands the same commit, unless a text handed since differs from its
 // entry: the entries are then written again. A task without a handed text stands with its title, and
-// one the record names already is not entered again. With nothing to enter the candidate lands as it
+// one the record names already is not entered again. A named commit of the candidate that no base
+// holds adds one entry without a task. With nothing to enter the candidate lands as it
 // is. A record that cannot be read or a failed write returns { error } and no head: the caller lands
 // nothing and keeps the verified gate and the handed texts, so the finish can be repeated.
 export async function enterWaiting(context, store, gate, injected = {}) {
@@ -336,40 +365,45 @@ export async function enterWaiting(context, store, gate, injected = {}) {
     const seen = await store.read()
     if (!seen.ok) return { error: seen.reason }
     const notes = seen.state?.releaseNotes ?? {}
+    const code = await codeBeyond(root, git, seen.state?.codeNotes, candidate, [gate.base, gate.upstream])
     for (const commit of (gate.landings ?? []).toReversed()) {
       if (!await here(root, git, commit) || await git(root, ['merge-base', '--is-ancestor', candidate, commit], [1]) === null) continue
       const { waiting } = await record(commit)
-      if (waiting.some(({ task, text }) => notes[task] && notes[task] !== text)) break
+      if (waiting.some(({ task, text }) => notes[task] && notes[task] !== text) || code.some(({ text }) => !waiting.some((entry) => !entry.task && entry.text === text))) break
       return { head: commit, tasks: [] }
     }
     const doc = await record(candidate)
     if (doc.errors.length) return { error: `${RELEASES_FILE}: ${doc.errors[0]}` }
     const known = new Set([doc.waiting, ...doc.releases.map(({ entries }) => entries)].flat().map(({ task }) => task))
     const tasks = (await tasksBeyond(root, git, candidate, [gate.base, gate.upstream])).filter(({ id }) => !known.has(id))
-    if (!tasks.length) return { head: candidate, tasks: [] }
-    const text = formatReleases(addWaiting(doc, tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title }))))
+    if (!tasks.length && !code.length) return { head: candidate, tasks: [] }
+    const text = formatReleases(addWaiting(doc, [...tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title })), ...code.map((entry) => ({ text: entry.text }))]))
     const write = async (args, data) => (await input(root, args, data)).toString().trim()
     const entries = async (tree) => (await git(root, ['ls-tree', '-z', tree])).split('\0').filter(Boolean)
     const replaced = async (tree, name, line) => write(['mktree', '-z'], [...(await entries(tree)).filter((entry) => entry.split('\t')[1] !== name), line].map((entry) => `${entry}\0`).join(''))
     const blob = await write(['hash-object', '-w', '--stdin'], text)
     const spec = await replaced(`${candidate}:spec`, 'RELEASES.md', `100644 blob ${blob}\tRELEASES.md`)
-    const head = await commitTree(root, await replaced(`${candidate}^{tree}`, 'spec', `040000 tree ${spec}\tspec`), [candidate], `Enter the waiting release entries of ${tasks.map(({ id }) => id).join(' ')}`)
+    const head = await commitTree(root, await replaced(`${candidate}^{tree}`, 'spec', `040000 tree ${spec}\tspec`), [candidate], `Enter the waiting release entries of ${[...tasks.map(({ id }) => id), ...(code.length ? ['code without a task'] : [])].join(', ')}`)
     const saved = await store.transaction((state) => {
       const owned = state.gate
       if (owned?.token !== gate.token || owned.candidate !== candidate) return wait('integration-owner-changed')
       owned.landings = [...(owned.landings ?? []), head].slice(-20)
       return { head }
     })
-    return saved.ok ? { head, tasks: tasks.map(({ id }) => id) } : { error: saved.reason }
+    return saved.ok ? { head, tasks: [...tasks.map(({ id }) => id), ...code.map(() => '-')] } : { error: saved.reason }
   } catch (error) { return { error: String(error?.stderr || error?.message || error).trim().slice(-400) } }
 }
-// The handed texts of the tasks a landed commit holds are used up.
+// The handed texts of the tasks and the named commits a landed commit holds are used up.
 export async function dropEntered(context, store, landed, injected = {}) {
-  const ids = (await finishedTasks(context.root, injected.git ?? runGit, landed)).map(({ id }) => id)
+  const git = injected.git ?? runGit
+  const ids = (await finishedTasks(context.root, git, landed)).map(({ id }) => id)
   const seen = await store.read({ fetch: false })
-  if (!ids.some((id) => seen.state?.releaseNotes?.[id])) return
+  const commits = []
+  for (const sha of Object.keys(seen.state?.codeNotes ?? {})) if (await here(context.root, git, sha) && await git(context.root, ['merge-base', '--is-ancestor', sha, landed], [1]) !== null) commits.push(sha)
+  if (!ids.some((id) => seen.state?.releaseNotes?.[id]) && !commits.length) return
   await store.transaction((state) => {
     for (const id of ids) delete state.releaseNotes?.[id]
+    for (const sha of commits) delete state.codeNotes?.[sha]
     return {}
   })
 }
