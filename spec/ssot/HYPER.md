@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r62 | One always-on server commands every project and administers itself from the owner's phone.
+> r63 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -46,7 +46,7 @@ gusta-first: [1, 2, 5]
   - Servers GUSTA binds to loopback stay loopback-only. The three listeners are the only entries in front of them.
 - HYPER-6 [o] A preview is a public address, one per project branch or comparison variant.
   - Anyone with the address opens a preview without signing in.
-  - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room's Previews view lists them together and the owner states the choice in the room.
+  - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room exhibits wireframes in its Sketch view and variants in its Showcase view →=HYPER-53, and the owner states the choice in the room.
   - A branch preview starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no branch preview and the room says so.
   - The coordinator is told what the serve command must do before it runs one:
     - It runs in a new worktree that holds tracked files only. The command itself supplies the environment values and the API the screen needs.
@@ -60,7 +60,7 @@ gusta-first: [1, 2, 5]
     - its server no longer runs, or never started
     - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
-  - A closed preview is stopped and leaves the room's Previews view, and its address no longer answers. The room is told in one line which previews closed and why, without a model call →~HYPER-4.
+  - A closed preview is stopped and leaves the room's views, and its address no longer answers. The room is told in one line which previews closed and why, without a model call →~HYPER-4.
   - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
   - The number of open previews has no limit, and no preview is stopped to make room for another. ← the owner compares every variant side by side, and one that is gone cannot be compared
@@ -103,7 +103,7 @@ gusta-first: [1, 2, 5]
   - Within each of these groups the room with the latest last chat stands first. Rooms without a chat stand last in their group.
   - A room's last chat is the newest message among all its conversations, closed ones included, the owner's or the answer. Opening an empty conversation is no chat.
   - Every room row shows the time of its last chat in the form of the past conversations' rows →=HYPER-40, or says in words that there is no conversation yet. The time is always shown whole: the status beside it is shortened first.
-  - A room opens full-screen with four views: Chat, Previews, Progress →=HYPER-42 and Live →=HYPER-48.
+  - A room opens full-screen with four views: Chat, Sketch, Showcase →=HYPER-53 and Live →=HYPER-48 →=HYPER-54.
     - The views are one switch in the room's header: a low groove with a word for each view, the chosen one in gold. It does not look like the conversation tabs →~HYPER-39.
     - Where the header is too narrow for everything, the room's name keeps room for its first letters and the switch scrolls sideways to the chosen view. The buttons keep their size.
     - Where larger text or a very narrow window leaves less beside them than the word of one view, the header gets a second line. The switch stands in it, and after the switch the button for a new conversation where the header has one →~HYPER-27. Back, the name and the menu stay in the first line. ← every view and every button stays in use at a larger text size
@@ -351,7 +351,7 @@ gusta-first: [1, 2, 5]
   - The external page keeps nothing on the device but the session's cookie and the reconnect mark →=ARCH-22: no saved draft, no offline copy and no home-screen install.
 - HYPER-32 [o] An external session reads the lobby and commands only the rooms in its scope.
   - Lobby: the room list with each room's state and the time of its last chat →=HYPER-10, and the room notices →=HYPER-29, for the rooms in scope. The lobby's open conversations are shown only to a session issued with the lobby readable, and its closed ones to none. The lobby takes no message, no hand-over and no button from an external session.
-  - A room in scope: its conversations, open and past →=HYPER-39 →=HYPER-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its progress and reports →=HYPER-42 and its previews' addresses.
+  - A room in scope: its conversations, open and past →=HYPER-39 →=HYPER-40, a message with images into any of them, an answer to a question, the choice on a plan the room asks about, Stop, a new conversation →=HYPER-27, a Yammy run →=HYPER-28, its sketches and showcases →=HYPER-53, its sessions and reports →=HYPER-54 and its previews' addresses.
   - Never from an external session:
     - accounts and sign-ins
     - the preview domain and the external host name
@@ -490,33 +490,7 @@ gusta-first: [1, 2, 5]
   - The server never removes a workspace that holds work not landed. ← only the owner knows whether that work is still wanted
   - The room lists the workspaces that hold work not landed, each with its conversation, its size, its age and what has not landed: commits, changed files or both. The owner removes one there. Before it goes the room names what is lost and waits for the owner's yes.
   - A project without a commit cannot have a second workspace. There a message into a further conversation is refused with that reason and returns to the input box →=HYPER-35.
-- HYPER-42 [o] A room's Progress view is a dashboard: it shows what waits for the owner's choice, what can start, what runs and what is finished, and the owner picks from it.
-  - It is read from the project's files and its coordination record, as the second user →=ARCH-18. Reading it calls no model →~HYPER-4, starts no session and changes nothing.
-  - A summary of four counts stands at the top, in this order: to choose, can start, running, finished. Pressing a count shows its part, and one part is shown at a time. ← with hundreds of rows the screen stays short and the owner sees first whose turn it is
-  - The view opens on the first of the four parts that has a row. An empty part says so in words.
-  - Chips under the summary filter the shown part by kind, each with its count. A part of one kind has none:
-    | Part | First kind | Further kinds |
-    |---|---|---|
-    | To choose | holding work | decided, suggested |
-    | Can start | can start | blocked |
-    | Running | sessions | tasks at work, landing |
-    | Finished | reports | - |
-  - Holding work is what stops something until the owner chooses: open questions, rights requests →=HYPER-18, parked entries, inbox entries waiting for an answer, and proposals without a choice (sketch drafts, comparison variants and Yammy candidates). The summary's count of To choose counts these only. ← decided and suggested entries are many and stop nothing
-  - A task can start when it is left, every task it depends on is landed and no session holds it. A blocked task's row names what blocks it: the tasks not landed or the parked entry.
-  - Running shows every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Tasks at work are the working ones and the ones done but not landed, each with its ID and title. Landing is the final check and the landing of finished work, with what holds it when it does not move.
-  - Finished lists every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
-  - A link to a report →=HYPER-29 opens Progress with that report open.
-  - A pick leads to a conversation, and Progress itself answers, starts, stops and changes nothing. Stop stays in the conversation →=ARCH-13. ← starting work uses provider quota, and a wrong press must cost nothing
-    - A question or a rights request: its conversation →=HYPER-39.
-    - A task that can start: a new conversation →=HYPER-27 with a request that names the task in the input box. One further button prepares one request that names every task that can start.
-    - A proposal without a choice: a new conversation with a request to show it and choose.
-    - A parked entry or one waiting for an answer: the entry's text in the input box, as from the inbox →=HYPER-45.
-    - A decided or suggested entry: the inbox at that kind, where it is settled →=HYPER-45.
-    - Nothing is sent until the owner sends it. The owner may change the prepared text first.
-  - A held room →=HYPER-46 shows the view and offers no pick that starts work.
-  - While the view is open it is read again when the room's state changes and at least once a minute. It shows when it was read. A failed read keeps what was shown and says why →=HYPER-13.
-  - Progress is of one room. No view gathers the progress of every project.
-  - An external session reads the Progress of a room in its scope and nothing of another room →=HYPER-32. Its picks do what that session may do in the room, and none opens the inbox.
+- HYPER-42 [x] A room's Progress view: a dashboard of what waits for the owner's choice, what can start, what runs and what is finished.
 - HYPER-43 [o] A room's header has one menu button at its top right, and the room's actions live in the sheet it opens.
   - The sheet lists a new conversation →=HYPER-27, project settings →=HYPER-44, the inbox →=HYPER-45, a Yammy run →=HYPER-28 and past conversations →=HYPER-40, in this order.
   - The menu button shows a mark while the inbox holds an entry that waits for the owner's answer, and the inbox row shows how many.
@@ -549,7 +523,7 @@ gusta-first: [1, 2, 5]
 - HYPER-46 [o] A room takes no new work while its project's GUSTA is missing or older than the server's, and leads the owner to install or update it first.
   - Missing means the project has no GUSTA installed. Older means its installed GUSTA is of an earlier version than the GUSTA the server runs. A project whose GUSTA is newer than the server's is not held, and the room says that the server is behind →~HYPER-21 in a resting warning →=HYPER-49.
   - The state is read when the room opens, when the server starts and after the server's GUSTA changed →=HYPER-21, without a model call →~HYPER-4.
-  - A held room opens as always: its conversations, Previews and Progress are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
+  - A held room opens as always: its conversations, Sketch, Showcase and Live are read. In place of the input box a card says which of the two it is, both versions when older, and has one button: Install or Update.
   - While held, nothing new starts in any conversation of the room: no message, no first message of a new conversation, no Yammy run. A message that arrives anyway is refused with the reason and returns to the input box →=HYPER-35.
   - A turn or a run that works is never stopped. The button is dimmed with that reason until it has ended.
   - A room that is not held still takes a message only when the folder of its conversation →=HYPER-41 has GUSTA for the conversation's tool and none older than the server's. The server installs nothing there. ← a coordinator without the skills works past the spec
@@ -597,7 +571,7 @@ gusta-first: [1, 2, 5]
   - None of this calls a model →~HYPER-4.
 
 - HYPER-48 [o] A room hosts the project's product on the server itself, under host names of the owner's, in its Live view.
-  - Live is the room's fourth view, after Progress →=HYPER-10. Reading it calls no model →~HYPER-4.
+  - Live is the room's fourth view, after Showcase →=HYPER-10. Reading it calls no model →~HYPER-4.
   - What is hosted is the project's release branch at one commit: the branch of the `deploy` setting, else the land branch.
   - The product is one process without administrator rights →=ARCH-18. The project's coordinator supplies the command that builds it and the command that serves it, when the owner first asks to host, and they are kept for the project. A project without both has no hosted product and the view says how to ask for one.
     - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
@@ -712,6 +686,35 @@ gusta-first: [1, 2, 5]
   - One device has one waiting request at a time. Reconnect requests count against the limit of code entries →=HYPER-31.
   - A device that may not reconnect sees the code entry alone. The page never says why Reconnect is gone.
   - The external access section lists the devices that may reconnect with the label, the scope and the time until which they may. It removes one of them or all.
+- HYPER-53 [o] A room's Sketch and Showcase views each exhibit one comparison that waits for the owner's choice, one option at a time.
+  - Sketch exhibits the wireframes of the project's sketches. Showcase exhibits the working variants of its prototype comparisons →~HYPER-6. ← sketch and showcase are how the owner chooses, and a view that waits for a request to fill it is never opened
+  - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~HYPER-4, starts no session and changes nothing.
+  - A view shows one topic: the newest one without a choice. Where several wait, one line names how many and switches between them.
+  - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~HYPER-37
+  - Under the option stand its name, one line on its approach, its strengths and weaknesses, and a mark on the recommended one, as the session that made it wrote them.
+  - The word of each view in the switch →=HYPER-10 carries the count of its topics without a choice. No count is shown at zero.
+  - A pick leads to a conversation, and the view itself chooses, starts and changes nothing. ← a choice is recorded by the coordinator with its reason →~HYPER-6, and starting work uses provider quota
+    - Choose this one: the conversation that made the comparison, with a message that names the topic and the option in the input box. A conversation that is closed opens as a tab →=HYPER-39.
+    - Say what to change: the same conversation, with the topic and the option named and the text left to the owner.
+    - Open: the option's address in a new window.
+    - In Sketch, on a topic whose wireframe is chosen and that has no showcase: Showcase this, a request to compare working variants of that wireframe.
+    - Nothing is sent until the owner sends it. The owner may change the prepared text first.
+  - A view without a waiting topic says so in words and has one button, Start a sketch or Start a showcase. It opens a new conversation →=HYPER-27 with a request in the input box that the owner completes.
+  - One line at the foot opens the past topics of that view, newest first, each with its day and the option that was chosen. A past topic shows no option that is no longer kept →~HYPER-6.
+  - A held room →=HYPER-46 shows both views and offers no pick that starts work.
+  - While a view is open it is read again when the room's state changes and at least once a minute. A failed read keeps what was shown and says why →=HYPER-13.
+  - An external session reads both views of a room in its scope and nothing of another room →=HYPER-32. Its picks do what that session may do in the room.
+- HYPER-54 [o] Under the hosted product, Live lists what else the project shows and has done: its branch previews, its proposals without a choice, the sessions at work and its reports.
+  - They are read as the Sketch view is →=HYPER-53: without a model call, starting nothing and changing nothing.
+  - Branch previews →=HYPER-6: each with its branch and a link to its address.
+  - Yammy candidates without a choice: each leads to a new conversation →=HYPER-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
+  - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
+  - Reports: every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
+  - A link to a report →=HYPER-29 opens Live with that report open.
+  - Each of the four is one folded line with its count, and a part without a row is not shown. ← Live is first the hosted product
+  - No view of the room lists tasks or counts inbox entries. Questions and rights requests stand in their conversations →=HYPER-39 and the inbox opens from the menu →=HYPER-45. ← a list that only grows hides whose turn it is
+  - Live is of one room. No view gathers the sessions or reports of every project.
+  - An external session reads these of a room in its scope →=HYPER-32, and none of its picks opens the inbox.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -745,7 +748,8 @@ gusta-first: [1, 2, 5]
 - status: turn works → pill(what it does now | steps | Stop) → owner(presses it) → sheet(times | plan | Stop)
 - toast: notice(passing ⇒ leaves | warning that lasts ⇒ rests as a coin → press ⇒ told again → reason gone ⇒ ends)
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
-- progress: owner(room → Progress) → count(to choose | can start | running | finished) → chip(kind) → row(question ⇒ its conversation | task or proposal ⇒ new conversation with the request prepared | inbox entry ⇒ input box or inbox | report ⇒ whole report) → owner(sends)
+- exhibit: request that changes a screen → wireframes(Sketch) → owner(swipes | chooses ⇒ message prepared in its conversation | says what to change) → working variants on the go-ahead(Showcase) → owner(chooses) → spec and tasks
+- record: owner(room → Live) → branch preview | proposal ⇒ new conversation with the request prepared | session at work | report ⇒ whole report
 - room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
@@ -772,6 +776,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r63 261227 HYPER-6✎ HYPER-10✎ HYPER-32✎ HYPER-42- HYPER-46✎ HYPER-48✎ HYPER-53+ HYPER-54+ A room's views Chat, Previews, Progress, Live → Chat, Sketch, Showcase, Live. Previews as one list → one waiting comparison shown an option at a time. The Progress dashboard → removed, with previews, proposals, sessions and reports under Live.
 - r62 261227 HYPER-46✎ HYPER-38✎ A message to a tool the project has no GUSTA for was refused with a step for the land branch → a card with Install for that tool, and the message is sent after the install. The sheet of tools named no such tool → it notes it.
 - r61 261227 HYPER-31✎ Reconnection cited as canonical →=HYPER-52 while HYPER-52 delegated back → cited as related →~HYPER-52. HYPER-31 owns the session rules alone.
 - r60 261227 HYPER-10✎ The accounts view had no way to read usage again → a refresh button reads every account again.

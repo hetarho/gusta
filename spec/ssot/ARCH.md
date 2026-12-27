@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r51 | Development and verification rules for the GUSTA kit.
+> r52 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -399,14 +399,25 @@ gusta-first: [1, 3, 5]
   - Log lines are not covered.
   - The CLI never refuses a line for its language. ← no check without a model tells the language of a line for every cfg.lang; the rule is in the texts a writing session reads
   - Lines saved in another language are translated on the owner's request, never by themselves.
-    - A session translates. The reads of the inbox and of Progress stay without a model call →~HYPER-42 →~HYPER-45.
+    - A session translates. The read of the inbox stays without a model call →~HYPER-45.
     - Only the text changes. The date, the kind, the refs and the `until@<host>` clause stay, and the question, the choice, the alternatives and the reason all remain.
     - A line already in cfg.lang is left alone.
     - The CLI replaces the texts of one request in one coordination event. A line that was settled or changed since it was read is skipped and reported, and the other lines are still replaced.
     - A replaced line has a new id. ← the id is derived from the line
   - A change of cfg.lang translates nothing. The same request translates the saved lines again.
+- ARCH-36 [o] In a conversation with the owner, a request that changes what a screen shows is sketched before it is built.
+  - The coordinator draws two wireframes that differ in one meaningful way, serves them and asks for the choice in the same answer. It does not ask first whether to sketch. ← the owner chooses by looking, and an offer that waits for a yes is skipped
+  - This holds for a request that says to build as well. After the choice the coordinator goes on to the spec, the tasks and the implementation the request asked for, without a second request.
+  - Not sketched:
+    - a request that names the arrangement itself, or says to build without a sketch
+    - a change of words, colour or size, and a repair that brings back a look already decided
+    - a request that changes no screen
+  - Where the chosen wireframe leaves a question a drawing cannot answer (how it moves, feels or performs), the coordinator proposes a showcase: two working variants, with what each tries and that it uses provider quota. It starts on the owner's go-ahead and never by itself. ← one variant is one session
+  - A delegated run has no owner to choose →~ARCH-13: it goes ahead with one recommendation and leaves the alternatives in the inbox. A conversation hands over a screen change only after its sketch is chosen.
+  - The texts a coordinator reads carry this rule: the entry skill's routing, gusta-sketch and the Chat coordinator's prompt. The CLI refuses nothing for it. ← whether a request changes a screen is a judgement, not a check
 
 ## chg
+- r52 261227 ARCH-35✎ ARCH-36+ A sketch offered where arrangements diverged and skipped by a request to build → two wireframes drawn first for every request that changes a screen, a showcase proposed where a drawing cannot answer, started on the go-ahead.
 - r51 261227 ARCH-15✎ A scout's effort could be pinned, a comparison's not → both. A difficulty named at the tool's own setting changed nothing with a notice → refused before any session starts. A comparison run did not report what each session was given → its result shows the tool, the model and the effort.
 - r50 261227 ARCH-16✎ Routing took a tool's first account under the switch rule → the account whose unused quota expires soonest. Usage came from sessions and from an opened accounts view, and no session ran to read it → every account is read once a day and on the owner's refresh, by one smallest session where the tool has no command without a model call.
 - r49 261227 ARCH-16✎ Codex reported no figure GUSTA could read → its usage windows are read through `account/rateLimits/read` of its app-server. Added how a read through a tool command is bounded and isolated, what it keeps, which window is the figure, and that a failed read changes nothing.
