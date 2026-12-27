@@ -647,6 +647,7 @@ gusta-kind: sessions
 | T591 | sktabs | gusta-session-start-sktabs-2f22eddd | 9cc324607145 | 2026-12-27T14:24Z |
 
 ## log
+- 261227 gusta-create-task ARCH r53: T592 T593 T594 (answer buttons that take several options)
 - 261227 ideation choice-multi-select converted
 - 261227 T591 done
 - 261227 sketch release-ledger start
@@ -666,4 +667,3 @@ gusta-kind: sessions
 - 261227 T583 done
 - 261227 T577 done
 - 261227 T582 done
-- 261227 sketch room-sketch-showcase-tabs: HYPER r63 ARCH r52, T577-T581 created; showcase auto-start waits for the owner
