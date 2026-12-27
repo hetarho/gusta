@@ -606,13 +606,6 @@ gusta-kind: sessions
 - 261227 suggest T560: test/hyper-rooms.test.mjs 전체를 24개 프로세스로 동시에 돌리면 "what still waits after the turn is kept with the reason when the chosen tool cannot run"이 72회 중 4회 실패한다(2086행, null의 turns). 부하에서 결정적으로 통과하게 하는 태스크
 - 261227 decided T560: T560 원인은 제품 코드가 아니라 테스트 정리 순서였다. 수정은 테스트에만 했다: runningPlan이 실행 호스트 프로세스의 종료를 알리는 ended()를 돌려주고 rooms setup()이 폴더를 지우기 전에 기다린다. 대안(setup의 rmSync 재시도, 대기 연장)은 쓰는 쪽을 가리므로 쓰지 않았다
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T559 | askfix | gusta-session-start-askfix-c7c7b9ba | a04664623b31 | 2026-12-27T09:54Z |
-| T560 | askfix | gusta-session-start-askfix-c7c7b9ba | 9378926f0479 | 2026-12-27T10:06Z |
-| T561 | cu31af | gusta-session-start-cu31af-ca05a667 | 4c1c12b201eb | 2026-12-27T10:08Z |
-
 ## log
 - 261227 T561 done
 - 261227 T560 done
