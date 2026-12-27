@@ -636,29 +636,6 @@ gusta-kind: sessions
 - 261227 decided T593: 웹 클라이언트가 several을 보여 준다고 말하는 곳 → 서버의 accepts(src/hyper-rooms.mjs, src/hyper-lobby.mjs)에 several을 더하고, 다시 읽은 마지막 답은 hyper/src/api/conversations.ts가 표시를 넘긴다. 태스크의 touches를 이 세 파일로 넓혔다(strings.ts는 send 키가 이미 있어 뺐다). 이유: 선언이 hyper/src/app/store.ts에 없고 서버에 있어, 그대로면 웹 클라이언트가 several 질문을 번호 목록으로만 받는다 (alt: T593을 닫고 서버 선언을 새 태스크로 분리)
 - 261227 decided T594: T594 touches에 vscode/chat/channel.cjs·host.cjs·view/style.css를 더함 → 에디터 Chat이 several을 선언하는 곳은 channel.cjs의 open 프레임이고 host.cjs가 several 표시를 뷰로 넘겨야 뷰가 체크 방식으로 그린다. Send 버튼 간격은 style.css 한 줄 (alt: touches 그대로 두고 뷰만 고쳐 동작하지 않는 채로 닫기)
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T577 | sktabs | gusta-session-start-sktabs-2f22eddd | 1cc66327960e | 2026-12-27T13:08Z |
-| T583 | sktabs | gusta-session-start-sktabs-2f22eddd | fc428b58f26b | 2026-12-27T13:12Z |
-| T584 | sktabs | gusta-session-start-sktabs-2f22eddd | bedda939f4cf | 2026-12-27T13:17Z |
-| T579 | sktabs | gusta-session-start-sktabs-2f22eddd | 771604838555 | 2026-12-27T13:20Z |
-| T585 | sktabs | gusta-session-start-sktabs-2f22eddd | 6b106ac3d451 | 2026-12-27T13:21Z |
-| T580 | sktabs | gusta-session-start-sktabs-2f22eddd | 8f4cf5abf32f | 2026-12-27T13:29Z |
-| T586 | sktabs | gusta-session-start-sktabs-2f22eddd | 8630f8fe2d3e | 2026-12-27T13:31Z |
-| T578 | sktabs | gusta-session-start-sktabs-2f22eddd | c3a7dbcb63e4 | 2026-12-27T13:36Z |
-| T587 | sktabs | gusta-session-start-sktabs-2f22eddd | 903c201cb0bb | 2026-12-27T13:39Z |
-| T581 | sktabs | gusta-session-start-sktabs-2f22eddd | d6c0b32e0fad | 2026-12-27T13:45Z |
-| T588 | sktabs | gusta-session-start-sktabs-2f22eddd | 977b8e13e187 | 2026-12-27T13:48Z |
-| T589 | sktabs | gusta-session-start-sktabs-2f22eddd | f27d93555a56 | 2026-12-27T14:22Z |
-| T591 | sktabs | gusta-session-start-sktabs-2f22eddd | 9cc324607145 | 2026-12-27T14:24Z |
-| T590 | sktabs | gusta-session-start-sktabs-2f22eddd | 282adb2f41e8 | 2026-12-27T14:29Z |
-| T595 | sktabs | gusta-session-start-sktabs-2f22eddd | e98d546095e5 | 2026-12-27T14:31Z |
-| T592 | chmulti | gusta-session-start-chmulti-4eae3ec4 | 64b7bcfa5354 | 2026-12-27T14:34Z |
-| T596 | chmulti | gusta-session-start-chmulti-4eae3ec4 | 08756087740a | 2026-12-27T14:35Z |
-| T593 | chmulti | gusta-session-start-chmulti-4eae3ec4 | e3f026a1 | 2026-12-27T14:41Z |
-| T594 | chmulti | gusta-session-start-chmulti-4eae3ec4 | b0e4dbbf | 2026-12-27T14:46Z |
-
 ## log
 - 261227 T594 done
 - 261227 T593 done
