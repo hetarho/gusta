@@ -27,6 +27,7 @@ gusta-registered: true
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
 | learned-defaults | open@261227 |
+| resume-after-restart | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
