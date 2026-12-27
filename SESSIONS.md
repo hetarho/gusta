@@ -590,6 +590,7 @@ gusta-kind: sessions
 - 261227 decided T529: T529: Settings 화면의 props는 hyper/src/App.tsx가 넘기는데 touches에 없다 → App.tsx에 tools prop 한 줄만 더했다(외부 세션은 undefined). 도구 이름은 계정 화면의 Claude·Antigravity가 아니라 HYPER-51의 Claude Code·Codex·agy로 표시하고, 설정이 off여도 버튼은 누를 수 있으며 서버의 거절 문장을 그대로 보인다 (alt: touches를 고치는 기획 조각 먼저 / 계정 화면의 이름 재사용 / off면 버튼을 흐리게)
 
 ## log
+- 261227 sketch live-env-keys start
 - 261227 sketch external-session-keep: HYPER-31✎ r56 ARCH-22✎ r47 → T550
 - 261227 sketch external-session-keep start
 - 261227 ideation agent-tool-updates converted
@@ -609,4 +610,3 @@ gusta-kind: sessions
 - 261226 T542 done
 - 261226 T541 done
 - 261226 T525 done
-- 261226 T537 done
