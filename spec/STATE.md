@@ -24,15 +24,14 @@ gusta-registered: true
 | hyper-look-menu-and-kit-gate | ready@261224 |
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
-| agent-tool-updates | ready@261226 |
 | inbox-owner-language | ready@261226 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 46 | 46 | - | 0 |
-| HYPER | 53 | 53 | - | 0 |
+| ARCH | 49 | 49 | - | 0 |
+| HYPER | 59 | 59 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,20 +46,14 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T524 | The setting hyper-tools-update holds the time of day of the agent tool update | HYPER | - | blocked@261226 |
-| T525 | The server tells what works and holds new starts during a tool update | HYPER | - | blocked@261226 |
-| T526 | The update of Claude Code and Codex: choose, install, check and return | HYPER ARCH | - | blocked@261226 |
-| T527 | The tools update runs on the owner's schedule and by hand | HYPER | T524 T525 T526 | blocked@261226 |
-| T528 | A failed or returned tool update posts a notice | HYPER | T527 | blocked@261226 |
-| T529 | The lobby's Settings shows the agent tools and updates them at a press | HYPER | T527 T528 | blocked@261226 |
-| T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | blocked@261226 |
-| T531 | A session writes the text of an inbox line in cfg.lang | ARCH | - | todo |
-| T532 | `vibe inbox rewrite` replaces the text of saved inbox lines | ARCH | - | todo |
-| T533 | A request to translate the inbox is carried out by a session through `vibe inbox rewrite` | ARCH | T532 | todo |
-| T534 | The server gives a device whose external session ended by its idle time a right to reconnect | HYPER ARCH | - | todo |
-| T535 | A waiting reconnect request reaches the trusted devices as a system notification | HYPER | T534 | todo |
-| T536 | The external page offers Reconnect to a device that may reconnect | HYPER | T534 | todo |
-| T537 | The external access section approves a reconnection and lists the devices that may reconnect | HYPER | T534 T536 | todo |
+| T559 | Choice buttons stay pressable after a line of the server | ARCH | - | todo |
+| T560 | The approved proposal test of the real engine passes under load | ARCH | - | todo |
+| T562 | Usage is recorded per window with its reset, and an account has a pace | ARCH | - | todo |
+| T563 | Routing takes the account whose unused quota expires soonest | ARCH | T562 | todo |
+| T564 | The CLI reads every account's usage, shows its reset and reads once a day | ARCH | T562 | todo |
+| T565 | The hyper server reads every account once a day and on a refresh request | ARCH HYPER | T564 | todo |
+| T566 | The accounts view shows each reset time and refreshes every account | HYPER ARCH | T565 | todo |
+| T567 | Measure how Codex and Antigravity report usage, and read what they report | ARCH | T564 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -74,10 +67,14 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
-- gusta-sketch agent-tool-updates (four recommendations in HYPER-51 wait for the owner)
+- gusta-implement-task T562 (account reset and pace: T562 first, then T563 and T564, then T565 and T567, T566 last)
+- gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
+- gusta-implement-task T558 (the retry test of a rights answer under load)
+- gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
+- gusta-implement-task T551 (adding a project commits the GUSTA it installs)
+- gusta-implement-task T550 (external session: kept through a closed browser, 24 hours)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T531 (inbox language: T531 T532 first, then T533; after landing the owner asks for the translation of the saved lines)
-- gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
+- gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)

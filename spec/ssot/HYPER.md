@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r53 | One always-on server commands every project and administers itself from the owner's phone.
+> r59 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -30,7 +30,7 @@ gusta-first: [1, 2, 5]
     - a room's turn fails
     - a session changes account →=ARCH-16 or a sign-in expires
     - a preview fails to start, or a published version fails to take over →~HYPER-48
-    - an update of an agent tool fails or is returned →~HYPER-51
+    - an agent tool stays behind its newest version or stops working after an update →~HYPER-51
   - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~HYPER-10. ← a notice for every answer buries the ones the owner has to act on
   - A notice of such an answer that was posted earlier is not shown.
   - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the conversation, the report and the previews. A notice that comes from no conversation links to the room.
@@ -72,6 +72,10 @@ gusta-first: [1, 2, 5]
   - Adding by Git URL, in the lobby or the terminal, clones the repository under the root folder and registers it in the machine's project registry. A Git repository already under the root is added by name.
   - Cloning, fetching and pushing use the Git credentials the owner set up for project work →=ARCH-18. A failed clone reports the reason and registers nothing.
   - A project needs no GUSTA spec to be added. Its coordinator starts it like any new project, with skills installed →=ARCH-7.
+  - Adding installs GUSTA into a folder that lacks it for the coordinator's tool, and commits what it installed at once. ← a workspace of another conversation gets GUSTA from the land branch alone →=HYPER-46
+    - The commit holds exactly the installer's files, the lock and the skill files, alone, on the branch the folder is on. Nothing else of the folder is committed.
+    - It follows the commit of the Install button →=HYPER-46: it is the first commit of a project without one, the land branch gets the same files when the folder is on another branch, and it is published only as that commit is.
+    - When the install or its commit fails, the project is added all the same, with its folder as before the install. The answer of adding names the reason, and a room without GUSTA is held and offers Install →=HYPER-46. No install is left without its commit.
   - Removing a project unregisters it and closes its room, its previews and its hosted product →=HYPER-48. It never deletes the folder or the conversation history.
 - HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
@@ -107,7 +111,10 @@ gusta-first: [1, 2, 5]
   - An accounts view shows each tool's accounts by label with their identifier and usage, and adds or removes an account →=ARCH-16.
     - An account with two sign-ins →=ARCH-16 is one card with a line for the lobby and a line for rooms. Each line has its state, its identifier and its own sign-in button.
     - A line that is signed out says in words where the account cannot be used: the lobby or the rooms.
-  - Usage is a percentage with the time it was reported. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
+  - Usage is a percentage with the time it was reported and the time it resets. An account without a figure shows the reason →=ARCH-16 in words, never a bare "unknown".
+  - A refresh button in the accounts view reads every account again →=ARCH-16.
+    - The button shows that the read runs, and each account shows its new figure when it arrives.
+    - An account whose read failed says so in words and keeps its earlier figure.
   - The owner's added screens are listed on home after the rooms →=HYPER-19.
   - Motion is quick and functional and follows the phone's reduced-motion setting. What is pressed is at least 44 CSS px high and wide, also under a control that is drawn smaller.
 - HYPER-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
@@ -322,7 +329,7 @@ gusta-first: [1, 2, 5]
   - Settings on a trusted device has an external access section. There the owner chooses the scope, the lobby's conversation and the idle time, then issues an external code.
     - Scope: every project, or the projects the owner ticks. Nothing is chosen beforehand.
     - Lobby's conversation: readable or not. Not readable unless the owner chooses it.
-    - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours or 8 hours. 30 minutes unless the owner chooses another.
+    - Idle time: how long the session stays open after its last use. 30 minutes, 1 hour, 4 hours, 8 hours or 24 hours. 30 minutes unless the owner chooses another.
   - An external code is 8 random digits. It works once and expires after 2 minutes. Five wrong entries discard it. The owner can cancel it, and issuing a new one discards the earlier one.
   - Code entries are limited to 10 a minute for the whole server. Past that an entry is refused unchecked. ← a flood of guesses must not reach the code
   - The external page asks for the code and shows nothing else of the server before a session starts. A device that may reconnect is also offered Reconnect →=HYPER-52.
@@ -335,6 +342,7 @@ gusta-first: [1, 2, 5]
     - the external host name being disconnected →=HYPER-30
     - a stop or a restart of the server
   - A session in use has no longest duration and no idle limit but the chosen one. ← a session must not end in the middle of the owner's work
+  - Closing the browser on the external device ends no session. The device opens the same session again, without a code and without an approval, until the session ends →=ARCH-22. ← the idle time the owner chose must not be cut short by the device's browser
   - The event stream, its reconnection and any request the page sends by itself are no action of the owner. Nothing renews a session by itself, and no action brings an ended session back. A reconnection starts a new session →=HYPER-52.
   - The external page and the external access section say how long after the last use a session ends, never a clock time. ← each use moves the end
   - The external access section lists the active sessions with the device's label, the scope, the start and the idle time. It ends one of them or all.
@@ -606,14 +614,27 @@ gusta-first: [1, 2, 5]
     - Removing a name removes its DNS record and its certificate, and the name no longer answers.
     - Disconnecting the preview domain closes the product to the public with the previews →~HYPER-6. Its names are kept and connect again with the domain.
   - The owner enters the environment values the product needs in Live on a trusted device, each a name and a value.
+    - The project's coordinator names the values the product needs, and the owner types no name it named. The list comes with a publish request or by itself, and a newer list replaces the earlier one.
+    - Each named value has a name, one line saying what it is, whether the product needs it or runs without it, the form of a value, and what happens without it.
+    - A list holds at most 50 names, and each of its texts at most 200 characters. A name has the form of an environment variable name. A list that breaks one of these is refused with the reason.
+    - The coordinator never enters, suggests or reads a value. Only the owner enters one. ← a value is the owner's secret, and what a session writes reaches a prompt
+    - A named value shows in Live at once as waiting for its value, without a card. ← a name without a value changes nothing that runs
+    - What the coordinator wrote about a value is shown as plain text. ← it is text from a project →~ARCH-18
+    - The owner also adds a name the list lacks.
+    - A name that left the list keeps its saved value and is shown as no longer asked for. Only the owner removes it. ← a session never deletes a saved value
+    - A publishing with a needed value still empty is not refused. The publish button and a publish card say how many needed values are empty. ← the list can be wrong, and the owner decides
     - A value is kept on the server only. The web client lists the names and never shows a value again. The owner replaces or removes one.
     - A changed value applies from the next publishing, and the view says so while what runs is older than the values.
     - The build and the product's process get the values. No project session, prompt, report, notice or log gets them, and a build record shows a saved value masked.
     - The product runs as the same user as project sessions →~ARCH-18, so a session working in a project on the same server could read the values from the running product. The values sheet says so. ← every project runs as one user without administrator rights
+  - The values sheet lists each value on one line: its name, needed or optional, and empty or saved. The values the project named come first, then the ones the owner added.
+    - A press on a line shows that value alone, with the other lines dimmer: what it is, the form of a value, what happens without it, and the field. ← what a value is must be read before it is typed
+    - One button above the list goes through the empty values in turn, the needed ones first. Saving one shows the next, and the owner skips one.
+    - The sheet says how many needed values are empty.
   - The view shows, from the top:
     - the product's card: the state (running, publishing, failed, stopped or not set up), the first address, the published commit with its subject and when it was published
     - the publish button with the count of commits ahead
-    - rows that open sheets →~HYPER-24: host names, environment values, earlier versions and build records
+    - rows that open sheets →~HYPER-24: host names, environment values with the count of needed values still empty, earlier versions and build records
     - open and stop
   - A press is shown at once as in progress and as done only after the server confirms →=HYPER-37.
   - An external session neither sees the Live view nor changes anything of it, and the server refuses its request →=HYPER-32. It sees a publish card without its buttons and without the commands.
@@ -637,35 +658,33 @@ gusta-first: [1, 2, 5]
   - New text is followed only while the owner is at the end. Further up, a small button leads to the end, and it is filled while something there waits for the owner's answer.
   - Short options of a question stand in two columns and long ones one above the other. Their words do not change in weight or place when work starts or ends.
   - An empty conversation shows one line and a hint on the lit wall.
-- HYPER-51 [o] The server updates its agent tools Claude Code and Codex at a time of day the owner sets. ← a tool otherwise stays at the version of the day it was installed
-  - One update command does it without a model call →=HYPER-17. The schedule runs that command, and so does the owner by hand: in a terminal, with the button in the lobby's Settings or by asking in the lobby.
-  - The `hyper-tools-update` setting holds the time as `HH:MM` in the server's time zone, or `-` for no schedule. It is `-` by default. ← an unattended change to the server is the owner's to turn on
-    - The owner changes it in the lobby's Settings →=HYPER-44. The time zone is the one of the server's system.
-    - A changed time holds from the next run on. A time that passed while the server was stopped is not made up for.
-    - On a day whose clock skips that time the run is left out, and on a day that has it twice it runs once.
-  - The command updates each of the two tools that is installed on the server, and installs none that is missing.
-    - The copy of the service user and the copy of the project user →~ARCH-18 move to the same version together.
-    - agy is not updated by the command. It keeps its own automatic update.
-  - The scheduled run installs the newest version that was published at least 24 hours before. ← nobody watches an unattended install, and a version withdrawn within a day never arrives
-    - A run by hand installs the newest version.
-  - No tool is replaced while work goes on: a turn of a conversation of the lobby or of a room, a run of a project, or a sign-in to an agent tool. ← replacing a tool under a session can break it
+- HYPER-51 [o] The server keeps its agent tools Claude Code, Codex and agy at their newest version, and sets no time for it. ← the newest models need the newest tools, and when an update happens does not matter
+  - A tool's own automatic update stays on. GUSTA never turns it off.
+  - The server updates only a tool that did not update itself: one whose copy has been behind the newest published version for more than 24 hours. ← the tool's own update comes first
+    - Once an hour, and without a model call →=HYPER-17, the server reads each installed tool's version and the newest version its vendor publishes.
+    - It reads the copy of the service user and the copy of the project user →~ARCH-18, and a tool is behind when either is.
+    - A tool whose newest version cannot be read is never behind, and only its installed version is shown.
+    - A tool that is not installed is not installed by this.
+  - The server updates a tool the vendor's own way for how it was installed, both copies together, and reads the versions again.
+    - It never chooses an earlier version and never returns to one.
+    - It then checks, without a model call, that each copy that existed before the update starts, and that every account of the tool that was signed in before is still signed in.
+    - A copy a user never had is not installed, not checked and not reported. ← the project user gets a tool only at its first sign-in for rooms
+  - No tool is updated by the server while work goes on: a turn of a conversation of the lobby or of a room, a run of a project, or a sign-in to an agent tool. ← replacing a tool under a session can break it
     - A preview, a hosted product and the server's own upkeep are not work.
-    - The scheduled run waits for the work to end for at most 2 hours and then leaves the update to the next day.
-    - A run by hand is refused and names what works.
-    - Asked in the lobby, the update starts once that turn has ended.
+    - A tool that is behind while work goes on is updated at a later hourly check.
     - A turn, a run or a sign-in that would start during the update starts after it.
     - Work that was started in a terminal, outside the server, is not seen.
-  - After replacing a tool the command checks, without a model call, that both copies start and that every account of the tool that was signed in before is still signed in.
-    - On a failed check both copies return to the version recorded before the update, and the check runs again.
-    - When the return fails too, the result says that the tool does not run and names the command that installs the recorded version.
-    - The command records for each tool the version before, the version after and the result.
-  - A tool's own automatic update is turned off for Claude Code and Codex where the tool has a switch for it. ← the version changes only at the set time or by the owner's hand, and never under a working session
-  - The lobby's Settings has a part for the agent tools. It shows the schedule with the server's time zone, the installed version of Claude Code, Codex and agy, the last update's time and result for each of the two, and a button that runs the update now.
-    - A run that updated a tool or found nothing newer posts no notice →=HYPER-4.
-    - A failed update and a returned one post a notice with the tool, the two versions and the reason.
+  - The `hyper-tools-update` setting is `on` by default. With `off` the server updates no tool by itself and posts no notice about one, and still shows the versions. The owner changes it in the lobby's Settings →=HYPER-44.
+  - The owner updates by hand with the update command in a terminal, with the button in the lobby's Settings or by asking in the lobby.
+    - A run by hand updates every tool that is behind, without the 24 hours, also with the setting at `off`. ← the setting stops what the server does unasked, and a press is the owner's command
+    - While work goes on it is refused and names what works. Asked in the lobby, it starts once that turn has ended.
+  - The lobby's Settings has a part for the agent tools. For each tool it shows the installed version, the newest one, whether it is behind and since when, and the result of the server's last update. It has the button that updates now.
+  - A notice →=HYPER-4 is posted only for these, once for each version:
+    - a tool is still behind 3 days after the newer version was published, with the reason of the last update that failed
+    - after the server's update a copy does not start or an account is no longer signed in
   - A GUSTA upgrade →=HYPER-21 changes no agent tool.
-  - dev runs no schedule →~HYPER-20. Only a trusted device starts an update or changes the schedule →=HYPER-32.
-  - The Git host's client, the private network client and the container runtime are not updated by the command.
+  - dev updates no tool →~HYPER-20. Only a trusted device starts an update or changes the setting →=HYPER-32.
+  - The Git host's client, the private network client and the container runtime are not updated by this.
 - HYPER-52 [o] A device whose external session ended by its idle time asks for a new session with one press, without an external code.
   - The external page of such a device shows Reconnect beside the code entry. Pressing it asks the trusted devices for an approval.
   - The approval is the one of a code →=HYPER-31: the external page and the trusted devices show the same confirmation number, the device's label, the idle time and the scope. The session starts only when the owner approves it on a trusted device. No answer within 2 minutes ends the request.
@@ -687,6 +706,7 @@ gusta-first: [1, 2, 5]
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
+- add: owner(Git URL | folder under the root) → clone(fails ⇒ reason, nothing registered) → GUSTA lacking for the coordinator's tool ⇒ install and commit(fails ⇒ folder as before, reason in the answer) → registered → room(GUSTA missing ⇒ held)
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) | external device(reconnect request) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | report | accounts | preview | close)
@@ -699,6 +719,7 @@ gusta-first: [1, 2, 5]
 - move: move that restarts prod → a conversation of the lobby or a room answers(⇒ waits, shown in the lobby | owner presses move now ⇒ cut) | none answers → restart → waiting messages delivered → result in the lobby
 - live: owner(room → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
 - live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
+- live values: coordinator names values(name | what it is | needed or optional) → Live(waiting for a value, count of needed ones empty) → owner(values sheet → one value alone → value) → next publishing
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(turns shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
@@ -730,6 +751,7 @@ gusta-first: [1, 2, 5]
 - The hyper orchestrator never edits a project and never reads a project's files.
 - A project session, a preview server and a hosted product never hold administrator rights.
 - A saved environment value never leaves the server and is never shown, logged or put in a prompt.
+- A project session names environment values and never enters, reads or removes one.
 - A screen definition never runs code.
 - No credential, pairing secret, external code, session token or audio is written to the spec, a report, a notice or a log.
 - No model is called while waiting.
@@ -739,6 +761,12 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r59 261227 HYPER-10✎ Usage showed a percentage and the time it was reported → also the time it resets, and a refresh button reads every account again.
+- r58 261227 HYPER-48✎ The owner typed every environment value's name → the project's coordinator names the values the product needs, with what each is, and only the owner enters a value. The values sheet listed names → it lists name and state, shows one value alone with what it is, and goes through the empty ones. Live and a publish card say how many needed values are empty.
+- r57 261227 HYPER-7✎ Adding a project installed GUSTA and committed nothing → it commits the installer's files alone at once, as the Install button does. A failed install after a clone registered nothing → the project is added with its folder as before, and its room offers Install.
+- r56 261227 HYPER-31✎ A closed browser lost the session on the device while it stayed open on the server → the device opens the same session again until it ends. Idle time up to 8 hours → also 24 hours.
+- r55 261227 HYPER-51✎ Both copies checked after an update → each copy that existed before, and a copy a user never had is not reported. A run by hand refused with the setting at off → it updates.
+- r54 261226 HYPER-4✎ HYPER-51✎ Claude Code and Codex updated at a time of day the owner sets, off by default, with a day of waiting and a return → the tools update themselves and the server updates only one that stayed behind for 24 hours, on by default, agy included, without a return. Notice for a failed or returned update → for a tool still behind after 3 days or not working after an update.
 - r53 261226 HYPER-31✎ HYPER-32✎ HYPER-34✎ HYPER-52+ A new external session only after a new code → a device whose session ended by its idle time asks with one press for 24 hours, and the owner's approval starts a new session with the same scope. No notification for an external approval → one for a reconnect request.
 - r52 261226 HYPER-4✎ HYPER-17✎ HYPER-51+ No notice about agent tools → one for a failed or returned update. Fixed commands gain the update of the agent tools. The server updates Claude Code and Codex at a time of day the owner sets, off by default.
 - r51 261226 HYPER-2✎ HYPER-6✎ HYPER-21✎ HYPER-41✎ Hand-over to a working conversation not sent → sent to a new conversation. Workspaces kept for good → removed once landed, clean and quiet; the room lists those with work not landed. Land-branch and dead previews stayed open → close. Every version folder kept → the running one and the one before.

@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r46 | Development and verification rules for the GUSTA kit.
+> r49 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -151,10 +151,21 @@ gusta-first: [1, 3, 5]
     - Where such a tool is signed in for the lobby alone, a project session reports it as not signed in for project sessions and names the accounts view. It never reports it as not installed. ← the owner sees the account signed in and needs the missing step
     - Removing the account ends it for both users, and what the second user stored for it is deleted. ← a removed account must leave no sign-in within reach of a project
   - The accounts view shows each account's label and the identifier the tool reports for it.
-  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then the first account of that tool that is under the switch rule. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+  - The accounts view and `gusta agents` show each account's usage with the time it resets.
+  - Routing picks the tool by the `agents` interpretation →!ARCH-15, then among that tool's accounts under the switch rule the one with the highest pace. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
+    - An account's pace is the unused share of its longest usage window divided by the time left until that window resets. ← quota left unused at a reset is lost
+    - A shorter window does not count for the pace. An account whose shorter window is full is at a limit until that window resets.
+    - An account without a figure or without a reset time stands after the accounts with a pace, in the order of registration.
+    - The pace never orders tools. ← the `agents` policy orders tools
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
   - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
-  - An account without a figure has one of two stated reasons: no session has reported one since its sign-in, or its tool reports none. GUSTA runs no session only to read usage. ← no quota is spent to look
+    - A figure is recorded per usage window, with the time the window resets where the tool reports it.
+  - GUSTA reads the usage and reset times of every signed-in account once a day, and of all of them at once when the owner asks for a refresh. ← the pace needs a current figure, also for an account that ran no session
+    - The read uses the tool's command that calls no model. Where a tool has none, it runs one session on the account with the tool's cheapest model and the shortest prompt. ← the owner accepts this quota for a known reset time
+    - No other session runs only to read usage. An account at a limit, and an account the `agents` text excludes, is never read by a session.
+    - On the hyper orchestrator's server the server starts the daily read. On a machine without it the first routing of a day starts it and does not wait for it.
+    - A read that fails keeps the earlier figure and its time.
+  - An account without a figure has one of two stated reasons: nothing has reported one since its sign-in, or its tool reports none.
   - The `agents` text can exclude an account by its label.
   - A conversation whose account changes continues from the saved history →=ARCH-12.
   - Reports and notices name an account by its label only.
@@ -226,11 +237,13 @@ gusta-first: [1, 3, 5]
   - One module holds the allow-list: each route an external session may call with its check of the room, of the client frame's kind and of the answer's fields, and the streams and kinds of event it may receive. The listener mounts only what that list names. ← a deny-list would open every route, frame and event added later
   - Replayed and live events pass one filter. Each reconnection applies it again with the session's state at that time.
   - The listener mounts no pairing route, no `/local/` route and no `/project/` route, and never reads or sets the device cookie. The control listener never accepts an external session's cookie.
-  - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict, without a lifetime of its own. Its value is random and the server keeps only its hash.
+  - The session cookie carries the `__Host-` prefix and is HttpOnly, Secure and SameSite=Strict. Its value is random and the server keeps only its hash.
+    - It has a lifetime of its own: the session's idle time →=HYPER-31. The server sets it again at each action of the owner. ← a cookie without a lifetime is lost when the browser closes
+    - The server alone decides whether it still works.
   - Every request that is not a read carries an `Origin` header equal to `https://` followed by the external host name. A request without it or with another is refused.
   - External codes, waiting approvals, sessions and reconnect rights live in the server's memory alone. They are never written to a file, the journal, a log or a notice. An event tells the trusted devices only that the list changed.
   - The reconnect mark →~HYPER-52 is a second cookie with the session cookie's prefix and attributes and a random value of its own. The server keeps only its hash.
-    - It has a lifetime of its own that outlasts the reconnect period. The server alone decides whether it still works. ← a cookie without a lifetime is lost when the browser closes
+    - It has a lifetime of its own that outlasts the longest idle time and the reconnect period after it. The server alone decides whether it still works.
     - The server sets it with the session cookie at the approval and clears it at log-out.
     - The allow-list names the reconnect request as a route that needs no session. It is answered for a valid mark alone, and it is no action of the owner.
     - An approved reconnection issues a new session cookie and a new mark. The earlier values work no more.
@@ -250,7 +263,8 @@ gusta-first: [1, 3, 5]
   - An option that starts with `/` never becomes a button. ← model output never supplies a command →=ARCH-11
   - Pressing a button sends the option's text as the owner's message. Nothing is sent without the press. It counts as the owner's typed answer, for consent too →=ARCH-14.
   - Typing an answer stays possible at all times.
-  - The buttons can be pressed only while the question is the last message of the conversation and no turn works. Reopening Chat shows them again under the same rule.
+  - The buttons can be pressed only while no message of the owner and no answer of the coordinator follows the question, and no turn works. Reopening Chat shows them again under the same rule.
+    - A line the server itself wrote into the conversation after the question does not count as following it. ← it is no answer, and the owner has not answered yet
   - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
   - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
   - No choice of several options at once. A question that needs one is asked in text.
@@ -388,6 +402,9 @@ gusta-first: [1, 3, 5]
   - A change of cfg.lang translates nothing. The same request translates the saved lines again.
 
 ## chg
+- r49 261227 ARCH-16✎ Routing took a tool's first account under the switch rule → the account whose unused quota expires soonest. Usage came from sessions alone and no session ran to read it → every account is read once a day and on the owner's refresh, by one smallest session where the tool has no command without a model call.
+- r48 261227 ARCH-23✎ The buttons took an answer only while the question was the last message → while no message of the owner and no answer of the coordinator follows it. A line of the server does not count.
+- r47 261227 ARCH-22✎ The session cookie had no lifetime of its own → the session's idle time, set again at each action of the owner.
 - r46 261226 ARCH-22✎ The external device kept the session cookie alone → also a reconnect mark, a cookie with a lifetime whose hash the server keeps in memory, answered on one route without a session.
 - r45 261226 ARCH-35+ No rule named the language of an inbox line → its text is in cfg.lang, and saved lines in another language are translated on the owner's request by a session, with the CLI replacing only the text.
 - r44 261226 ARCH-33+ ARCH-34+ Each kind of worktree had its own removal, some none → one removal by landing for every kind, with run records and Git maintenance. Probes ended by a signal that can be ignored, and tests left processes and folders → a kill after the limit, and tests that clean up.

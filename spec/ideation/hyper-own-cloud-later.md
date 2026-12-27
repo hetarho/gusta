@@ -12,6 +12,7 @@ The own-cloud server is run from the web client. These directions were left out 
 - [o] Push notifications for questions, approval requests and the end of handed work ← without them a request waits until the owner opens the client
 - [?] Automatic setup for DNS providers other than the first one
 - [?] Isolation between projects on the server: one user per project or separate mounts per session ← the first version keeps every project under one unprivileged user
+- [?] The check reports that a GUSTA version needs a newer agent tool ← GUSTA names no minimum tool version today; deferred from ideation/agent-tool-updates on 261227
 
 ## shape
 - -
