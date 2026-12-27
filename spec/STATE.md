@@ -46,7 +46,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T573 | Pin the effort of a comparison and show what each session was given | ARCH | T572 | doing@261227.abeff |
 | T574 | The server installs GUSTA for the tool of a conversation on the owner's press | HYPER ARCH | - | todo |
 | T575 | A card installs GUSTA for the conversation's tool and sends the waiting message | HYPER | T574 | todo |
 
@@ -62,7 +61,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T573 T574
+- gusta-implement-task T574
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)
 - gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
 - gusta-implement-task T559 (choice buttons after a line of the server; T560 is independent: the temporary folder of a rooms test under load)
