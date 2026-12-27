@@ -51,6 +51,7 @@ gusta-registered: true
 | T614 | The server exhibits a branch's working screen as a showcase of one option and names no preview to the owner | HYPER ARCH | T611 | todo |
 | T615 | The room shows a branch's working screen in Showcase, and the Start button of an empty view is readable | HYPER | T614 | todo |
 | T616 | The sketch skill and the coordinator's prompt name the steps that settle a sketch or showcase | ARCH HYPER | T612 T613 | todo |
+| T628 | A drop never overwrites a choice another device recorded since, also for a wireframe kept again under the same name | ARCH | T613 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
