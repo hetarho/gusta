@@ -668,6 +668,7 @@ gusta-kind: sessions
 | T631 | sksettle | gusta-session-start-sksettle-d9bf7d99 | 4e65226def9b | 2026-12-27T23:07Z |
 
 ## log
+- 261227 gusta-update-ssot HYPER start
 - 261227 sketch resume-after-restart start
 - 261227 sketch learned-defaults: ARCH-39 HYPER-56, T632-T636
 - 261227 ideation learned-defaults converted
@@ -687,4 +688,3 @@ gusta-kind: sessions
 - 261227 T620 done
 - 261227 T625 done
 - 261227 T614 done
-- 261227 T624 done
