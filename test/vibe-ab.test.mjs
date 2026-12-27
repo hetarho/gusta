@@ -336,6 +336,21 @@ test('변형과 탐색 세션의 도구는 CLI가 SETTINGS agents 안에서 배�
   assert.deepEqual(seen, [['codex', 'terra', 'high']])
 })
 
+test('the run result shows the tool, model and effort of each session, or that the tool ran at its own setting', async (t) => {
+  const { root, temporary } = await project(t, 'given')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n'); await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'agents')
+  await abStart({ targetRoot: root, slug: 'given', variants: 2, basePort: 4866 })
+  const promptDir = path.join(temporary, 'given'); await mkdir(promptDir)
+  for (const name of ['a', 'b']) await writeFile(path.join(promptDir, `${name}.md`), `Make it ${name}.`)
+  const fails = async (input) => { if (input.job.workspace.endsWith('b')) throw new Error('boom'); return session('ra')(input) }
+  const shown = ({ ok, provider, model, effort, ownSetting }) => ({ ok, provider, model, effort, ownSetting })
+  const own = await abRun({ targetRoot: root, slug: 'given', all: true, promptDir }, { inspect: providers, flags: noFlags, execute: fails })
+  // A failed session shows what it was given too.
+  assert.deepEqual(own.variants.map(shown), [{ ok: true, provider: 'claude', model: null, effort: null, ownSetting: true }, { ok: false, provider: 'claude', model: null, effort: null, ownSetting: true }])
+  const pinned = await abRun({ targetRoot: root, slug: 'given', variant: 'a', followUpFile: path.join(promptDir, 'a.md'), effort: 'high' }, { inspect: providers, flags: noFlags, execute: session('more') })
+  assert.deepEqual(shown(pinned), { ok: true, provider: 'claude', model: null, effort: 'high', ownSetting: undefined })
+})
+
 test('a server that never listens is reported with its log tail instead of a URL claim', async (t) => {
   const { root } = await project(t, 'crash')
   await abStart({ targetRoot: root, slug: 'crash', variants: 2, basePort: 4791 })

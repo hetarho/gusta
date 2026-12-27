@@ -85,9 +85,7 @@ test('SETTINGS agents-models reaches scouts and variants, a pinned tool included
     assert.deepEqual(await route({ difficulty: 'hard' }, role), ['claude', 'sonnet', 'high'])
     assert.deepEqual(await route({ provider: 'claude' }, role), ['claude', 'sonnet', effort])
     assert.deepEqual(await route({ provider: 'claude', model: 'opus' }, role), ['claude', 'opus', effort])
-    const beyond = route({ provider: 'claude', model: 'opus', effort: 'max' }, role)
-    if (role === 'variant') assert.deepEqual(await beyond, ['claude', 'opus', 'max'])
-    else await assert.rejects(beyond, /--effort max.*claude\/opus의 effort는 low\|high/)
+    await assert.rejects(route({ provider: 'claude', model: 'opus', effort: 'max' }, role), /--effort max.*claude\/opus의 effort는 low\|high/)
   }
   await git(root, 'checkout', '-q', '-b', 'yammy/run01/1')
   assert.deepEqual(await route({}, 'variant'), ['claude', 'sonnet', 'high'])

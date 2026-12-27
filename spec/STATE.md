@@ -46,7 +46,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T573 | Pin the effort of a comparison and show what each session was given | ARCH | T572 | todo |
+| T573 | Pin the effort of a comparison and show what each session was given | ARCH | T572 | doing@261227.abeff |
 | T574 | The server installs GUSTA for the tool of a conversation on the owner's press | HYPER ARCH | - | todo |
 | T575 | A card installs GUSTA for the conversation's tool and sends the waiting message | HYPER | T574 | todo |
 

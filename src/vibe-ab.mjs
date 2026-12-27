@@ -14,6 +14,7 @@ import { inspectProviders, sessionRoute, providerFlags } from './work-providers.
 import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.mjs'
 import { agentCatalog, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
+import { EFFORTS } from './spec-format.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { BLOCKING, readLimits, recordLimit, activeLimits, limitBlocks, limitKey, limitTimes, routingUsage } from './provider-limits.mjs'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
@@ -320,10 +321,13 @@ async function savedRoute(ctx, record, options, deps, catalog) {
 }
 
 const namesTool = (options) => (options.provider ?? 'auto') !== 'auto'
-const isPinned = (options) => namesTool(options) || Boolean(options.model)
+const isPinned = (options) => namesTool(options) || Boolean(options.model || options.effort)
+const knownEffort = (options) => { if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`) }
+// What a session was given, as a result shows it. ownSetting: no model and no effort, so the tool ran at its own setting.
+const givenRoute = ({ provider, model, effort }) => ({ provider, model: model ?? null, effort: effort ?? null, ...(model || effort ? {} : { ownSetting: true }) })
 
 // One comparison, one combination: the first session saves its tool, model and effort in the record, and
-// only --provider or --model on a later run leaves them, for that run alone.
+// only --provider, --model or --effort on a later run leaves them, for that run alone.
 // stored false: start has not written the record yet and saves the combination with it.
 async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
   const route = (asked) => sessionRoute(asked, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, catalog })
@@ -332,6 +336,8 @@ async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
     if (options.difficulty !== undefined) fail(difficultyTaken(record))
     if (!pinned) return savedRoute(ctx, record, options, deps, catalog)
     if (named) return route(options)
+    // An effort named alone changes the effort only: the comparison's tool and model stay.
+    if (!options.model) return route({ ...options, provider: record.route.provider, model: record.route.model ?? undefined })
     // A model named alone stays on the comparison's tool, unless only another tool lists it.
     const { tools } = await catalog(), lists = (entry) => entry.models?.some((item) => item.model === options.model)
     const stays = !tools.some(lists) || tools.some((entry) => entry.tool === record.route.provider && lists(entry))
@@ -354,6 +360,7 @@ async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
 async function sessionOptions(ctx, record, options, deps, { stored = true } = {}) {
   const timeoutMs = Number(options.timeoutMs ?? 3600000)
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) fail('timeout-ms는 양의 정수입니다.')
+  knownEffort(options)
   // The CLI assigns the tool·model·effort (SETTINGS agents; --provider only when the person names one):
   // one combination for the scaffold, every variant, follow-up and bench, so the variants compare.
   let reading
@@ -438,7 +445,7 @@ async function headless(execute, session, { role, tree, prompt, log, subject, pa
   }
   const changed = await commitPending(tree, `${subject}: ${result.summary.split('\n')[0].slice(0, 72)}`)
   const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim()
-  return { at: new Date().toISOString(), provider: session.provider, model: session.model ?? null, outcome: result.outcome, summary: result.summary, view: result.view, path: result.path ?? '',
+  return { at: new Date().toISOString(), ...givenRoute(session), outcome: result.outcome, summary: result.summary, view: result.view, path: result.path ?? '',
     commit, changed, ms: Date.now() - started, usage: compactUsage(result.usage), log, promptPath, ...(measurement ? { measurement } : {}) }
 }
 
@@ -498,6 +505,8 @@ export async function abStart(options = {}, injected = {}) {
   let scaffold = options.scaffold ? (await git(ctx.root, ['rev-parse', '--verify', `${options.scaffold}^{commit}`])).trim() : null
   if (scaffold && (scaffold === origin || (await git(ctx.root, ['merge-base', '--is-ancestor', origin, scaffold], [1])) === null)) fail(`scaffold ${options.scaffold}는 기준(${options.base ?? 'HEAD'}) 위의 커밋이어야 합니다. --base로 그 기준을 주세요.`)
   if (options.difficulty !== undefined) startOf('variant', options.difficulty)
+  knownEffort(options)
+  if (options.effort !== undefined && !options.scaffoldPrompt) fail('--effort는 세션을 시작하는 --scaffold-prompt와 함께 주거나 첫 vibe ab run에 지정합니다.')
   const port = basePort(options.basePort)
   if (await remoteRecord(ctx, slug)) fail(`원격 ${ctx.remote}에 비교 ${slug}가 이미 있습니다. vibe ab resume ${slug}로 받아 이어 가세요(새로 하려면 받은 뒤 stop --remove).`)
   // Read now: the coordinator's temporary files may be gone before the variants run.
@@ -542,7 +551,7 @@ export async function abStart(options = {}, injected = {}) {
   const files = await scaffoldFiles(ctx.root, record), warnings = scaffoldWarnings(files.modified)
   return sent(ctx, slug, { schemaVersion: 1, ok: installed.ok, slug, ...priority(record), base: record.base, ...(scaffold ? { origin, scaffold, scaffoldFiles: { added: files.added, modified: files.modified } } : {}),
     ...(warnings.length ? { scaffoldWarnings: warnings } : {}),
-    ...(run ? { scaffoldRun: { summary: run.summary, view: run.view, path: run.path, ms: run.ms, usage: run.usage, log: run.log, promptPath: run.promptPath, ...(run.measurement ? { measurement: run.measurement } : {}) } } : {}),
+    ...(run ? { scaffoldRun: { ...givenRoute(run), summary: run.summary, view: run.view, path: run.path, ms: run.ms, usage: run.usage, log: run.log, promptPath: run.promptPath, ...(run.measurement ? { measurement: run.measurement } : {}) } } : {}),
     variants: Object.entries(record.variants).map(([name, variant]) => ({ variant: name, branch: variant.branch, path: variant.path, port: variant.port, url: urlOf(variant) })), ...installed.report })
 }
 
@@ -637,7 +646,7 @@ async function runAll(ctx, record, options, deps) {
   }
   function start(name) {
     if (!jobs.has(name)) jobs.set(name, build(name).catch(error =>
-      ({ ok: false, variant: name, error: error.message, ...(error.details?.length ? { details: error.details } : {}) })))
+      ({ ok: false, variant: name, ...givenRoute(session), error: error.message, ...(error.details?.length ? { details: error.details } : {}) })))
     return jobs.get(name)
   }
   const variants = await Promise.all([...prompts.keys()].map(start))

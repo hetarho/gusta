@@ -104,7 +104,7 @@ async function delegatedModels(entries, root) {
   return yammyBranch(branch) ? {} : modelsFromSettings(entries)
 }
 
-// The model a scout's pinned effort is checked against on one tool, and the efforts it takes: the pinned
+// The model a pinned effort (a scout's, a comparison's) is checked against on one tool, and the efforts it takes: the pinned
 // model (or its family), else the agents-models model the tool still lists, else its own setting (any listed
 // model), else the class of the start. A tool without that class takes the one nearest the start. tier: the
 // class. null: the list cannot tell, so the effort goes as named.
@@ -136,7 +136,8 @@ const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 // incompatible CLI, one at a usage limit or over the policy's switch percentage (limits.json under
 // runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent).
 // avoid: routes that ended this work with nothing to show.
-// A scout's options.effort runs exactly, or is refused: a tool that does not take it is passed over.
+// A scout's or a comparison's options.effort runs exactly, or is refused: a tool that does not take it is
+// passed over.
 // A named difficulty (options.difficulty) is refused when the tool runs at its own setting and would drop
 // it: neither a model nor an effort would come from it. A tool whose models cannot be read is left alone.
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
@@ -146,7 +147,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const policy = policyFromSettings(settings), models = await delegatedModels(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
   const inspection = await inspect(options)
-  const effort = role === 'scout' ? options.effort ?? null : null
+  const effort = ['scout', 'variant'].includes(role) ? options.effort ?? null : null
   const given = (route) => effort ? { ...route, effort: RUNS_AS[route.tool]?.(route.effort) ?? route.effort } : route
   // A named tool runs whatever its limit or sign-in record says: routing only fills in its model and effort.
   const asNamed = fixed && !accounts().length && !policy.excludedAccounts?.length && (options.model || !models[fixed] || models[fixed] === BY_DIFFICULTY)
@@ -184,7 +185,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const routed = routeAgent({ role, difficulty: options.difficulty, avoid, policy, usage, catalog: offered, models, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null }, blocked })
   if (!routed.chosen && unfit.length) {
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
-    throw new SkillPackageError(`--effort ${effort}로 탐색할 수 없습니다 — ${takes.join(', ')}.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
+    throw new SkillPackageError(`--effort ${effort}로 ${role === 'scout' ? '탐색' : '실행'}할 수 없습니다 — ${takes.join(', ')}.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   }
   // Its own setting applies no difficulty, and with both a model and an effort pinned no setting would.
   const refuseUnapplied = ({ tool }) => {
