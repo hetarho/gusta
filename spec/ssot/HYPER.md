@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r65 | One always-on server commands every project and administers itself from the owner's phone.
+> r66 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -720,6 +720,16 @@ gusta-first: [1, 2, 5]
   - Live is of one room. No view gathers the sessions or reports of every project.
   - An external session reads these of a room in its scope →=HYPER-32, and none of its picks opens the inbox.
 
+- HYPER-55 [o] Live opens with one line of the product's releases: its current version, its state and how many entries wait.
+  - It is read from the project's release record →!ARCH-37 as the Sketch view is →=HYPER-53: without a model call, starting nothing and changing nothing. The waiting part is the land branch's, the releases are the release branch's.
+  - The line stands at the top of Live, above the hosted product →~HYPER-48. It shows the name and date of the newest release, and `waiting <n>` while entries wait.
+  - Where the room hosts the product, the line also names the release that is published, when it is not the newest. It is read from the record of the published commit.
+  - Pressing the line opens the record: the waiting entries first, then every release, newest first, each with its name, its date and its entries. More releases load as the owner scrolls.
+  - A project without a record has no line.
+  - The line and the opened record start no release and publish nothing. A release stays a request in a conversation, and publishing stays the owner's press →=HYPER-48.
+  - No branch and no commit is shown, and no state of CI or of a package registry. ← reading them needs a service outside the project
+  - An external session reads the line and the record of a room in its scope →=HYPER-32.
+
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
@@ -780,6 +790,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r66 261227 HYPER-55+ Live showed no version and nothing that waits for a release → one line at its top with the newest release and the waiting count, opening the release record.
 - r65 261227 HYPER-53✎ An external session's pages framed nothing → they frame the addresses under the preview base. An option that is not framed offered the picks → it offers its words and Open alone.
 - r64 261227 HYPER-53✎ The control plane framed no other origin → it frames the addresses of the preview channel alone, and the framed page cannot move the room's page.
 - r63 261227 HYPER-6✎ HYPER-10✎ HYPER-32✎ HYPER-42- HYPER-46✎ HYPER-48✎ HYPER-53+ HYPER-54+ A room's views Chat, Previews, Progress, Live → Chat, Sketch, Showcase, Live. Previews as one list → one waiting comparison shown an option at a time. The Progress dashboard → removed, with previews, proposals, sessions and reports under Live.
