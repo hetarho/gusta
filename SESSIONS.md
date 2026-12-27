@@ -594,6 +594,7 @@ gusta-kind: sessions
 - 261227 decided T551: lock은 있지만 조정자 도구의 스킬이 없는 폴더를 추가하면 → 그 도구 layout을 더해 설치하고 같은 커밋에 담는다. lock이 서버보다 오래됐으면 그 커밋이 업데이트도 한다(Update GUSTA to <version>), 더 새것이면 건드리지 않는다. 대안: 이 경우는 커밋하지 않는다. 이유: 추가가 쓴 파일은 모두 커밋한다는 규칙을 예외 없이 지킨다.
 - 261227 parked HYPER-7: 이미 설치만 되고 커밋되지 않은 기존 프로젝트(이번 변경 전에 추가된 것)는 이번 범위 밖이다. 지금은 그 프로젝트의 대화에서 GUSTA 파일을 land 브랜치에 커밋해 달라고 하면 풀린다. 제안: 방이 lock이 커밋되지 않은 상태를 알아채 한 번 눌러 커밋하게 하는 규칙 — 원하면 /gusta sketch.
 - 261227 decided T551: T551: 설치가 실패해도 프로젝트를 등록하려면 GUSTA가 없는 폴더도 등록돼야 한다 → touches 밖인 src/project-registry.mjs의 registerProject에 kitless 옵션을 더해 hyper 서버의 추가만 그렇게 등록한다 (alt: 설치 뒤에만 등록해 실패 시 추가를 거절 — 완료기준과 어긋남). 추가 응답의 이유 필드 이름은 notInstalled.
+- 261227 decided ideation/live-env-keys: T551 spec 검사 복구: ideation/live-env-keys.md의 views에 아직 고르지 않은 초안 [?] 줄이 있어 lint 오류 → views는 `- -`로 두고 두 초안 설명과 파일 경로를 open으로 옮겼다 (alt: 하나를 [o]로 남김 — 소유자가 아직 고르지 않음). 내용은 그대로이고 초안 파일도 그대로다. main의 같은 파일에도 같은 오류가 있어 sketch를 이어 갈 때 병합이 겹칠 수 있다
 
 ## unlanded
 | id | tag | branch | commit | at |
