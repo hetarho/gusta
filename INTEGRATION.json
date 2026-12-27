@@ -1513,11 +1513,11 @@
       "branch": "gusta-session-start-limsync-4d33b81d",
       "head": "da5ff0c91a8b0ba4d8612e1ed751b354199aaeb0",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T19:19:47.403Z",
+      "status": "paused",
+      "at": "2026-12-27T19:19:49.095Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "d323b896a113946f701238cea31661e14ac870bb"
     }
   },
