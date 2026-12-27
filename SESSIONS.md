@@ -637,6 +637,7 @@ gusta-kind: sessions
 - 261227 decided T594: T594 touches에 vscode/chat/channel.cjs·host.cjs·view/style.css를 더함 → 에디터 Chat이 several을 선언하는 곳은 channel.cjs의 open 프레임이고 host.cjs가 several 표시를 뷰로 넘겨야 뷰가 체크 방식으로 그린다. Send 버튼 간격은 style.css 한 줄 (alt: touches 그대로 두고 뷰만 고쳐 동작하지 않는 채로 닫기)
 
 ## log
+- 261227 sketch preview-leak-notices start
 - 261227 fix test vibe-ab: the run result test takes a fixed tool catalog instead of the installed tools
 - 261227 sketch room-sketch-showcase-tabs: T577-T581 T589 T590 landed on develop fee5487a; showcase auto-start still open
 - 261227 sketch release-ledger converted: ARCH-37 HYPER-55, T597-T602
@@ -656,4 +657,3 @@ gusta-kind: sessions
 - 261227 T589 done
 - 261227 sketch choice-multi-select start
 - 261227 owner 261227: fix the two findings left on T577 (T589); frame the preview channel alone (HYPER-53 r64, T590)
-- 261227 T588 done
