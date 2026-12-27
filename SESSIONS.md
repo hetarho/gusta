@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| askfix | srv2304254 | autopilot | 2026-12-27T09:49Z | 2026-12-27T09:54Z | T559 | gusta-session-start-askfix-c7c7b9ba | a04664623b31 | 35857fcdc49c115e548be0b0 |
+| askfix | srv2304254 | autopilot | 2026-12-27T09:49Z | 2026-12-27T09:54Z | - | gusta-session-start-askfix-c7c7b9ba | a04664623b31 | 35857fcdc49c115e548be0b0 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -605,7 +605,13 @@ gusta-kind: sessions
 - 261227 decided T559: T559 touches에 hyper/src/api/conversations.ts(한 줄)를 더했다. 선택: 저장된 페이지의 서버 줄(told)을 같은 serverLine으로 표시. 대안: 서버의 페이지 응답에 새 표시 추가. 이유: 페이지가 이미 told로 서버 줄을 구분해 주므로 서버 계약을 바꿀 필요가 없다.
 - 261227 suggest T559: hyper/src/chat/Chat.tsx의 asks(끝으로 가기 버튼의 '답하기' 표시)는 아직 마지막 메시지만 본다. 질문 뒤에 서버가 알린 줄이 있으면 버튼은 눌리지만 표시는 일반 '최신으로'로 보인다. questionOpen을 쓰도록 고치기
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T559 | askfix | gusta-session-start-askfix-c7c7b9ba | a04664623b31 | 2026-12-27T09:54Z |
+
 ## log
+- 261227 T559 done
 - 261227 gusta-update-ssot ARCH r48 ARCH-23✎; gusta-create-task T559 T560 (request askfix)
 - 261227 gusta-update-ssot ARCH start
 - 261227 T558 done
@@ -625,4 +631,3 @@ gusta-kind: sessions
 - 261227 T550 done
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch live-env-keys start
-- 261227 sketch external-session-keep: HYPER-31✎ r56 ARCH-22✎ r47 → T550
