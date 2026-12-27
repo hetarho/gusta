@@ -629,6 +629,7 @@ gusta-kind: sessions
 | T574 | kittool | gusta-session-start-kittool-17ff1d85 | 64b9016fdd9b | 2026-12-27T12:40Z |
 
 ## log
+- 261227 sketch room-sketch-showcase-tabs start
 - 261227 T574 done
 - 261227 T573 done
 - 261227 T572 done
@@ -648,4 +649,3 @@ gusta-kind: sessions
 - 261227 T571 done
 - 261227 T567 done
 - 261227 T566 done
-- 261227 T570 done
