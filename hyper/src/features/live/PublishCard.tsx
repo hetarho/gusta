@@ -32,7 +32,7 @@ function aheadLabel(lang: Language, ahead: number | null) {
 export function PublishCard({ lang, request, press, online, external, live, answer, className = '' }: {
   lang: Language; request: PublishRequest; press?: PublishPress; online: boolean; external: boolean; live?: LiveState; answer?: AnswerPublish; className?: string;
 }) {
-  const { id, commit, subject, ahead, commands, reason } = request;
+  const { id, commit, subject, ahead, commands, neededEmpty, reason } = request;
   const pending = press?.state === 'sent' || press?.state === 'taken';
   const state = request.state === 'waiting' && press?.answer === 'publish' && pending ? 'publishing' : request.state;
   const step = request.state === 'publishing' && live?.state === 'publishing' ? live.step : null;
@@ -54,7 +54,9 @@ export function PublishCard({ lang, request, press, online, external, live, answ
       {state !== 'waiting' ? <>
         <p role="status">{t(lang, outcomes[state])}{step && ` · ${t(lang, stepNames[step])}`}</p>
         {(state === 'failed' || state === 'overtaken') && reason && <p className="approval-preview">{reason}</p>}
-      </> : !answer ? <p role="status">{t(lang, 'rightsTrustedDevice')}</p> : <>
+      </> : <>
+        {neededEmpty > 0 && <p className="type-secondary text-warning">{fill(t(lang, 'liveValueNeededEmpty'), { n: neededEmpty })}</p>}
+        {!answer ? <p role="status">{t(lang, 'rightsTrustedDevice')}</p> : <>
         {press?.state === 'refused' && <p className="error approval-preview" role="alert">{press.reason || t(lang, 'actionFailed')}</p>}
         {press?.state === 'unsure' && <p role="status">{t(lang, 'publishUnsure')}</p>}
         {press?.state === 'unheard' && <p role="status">{t(lang, 'publishUnheard')}</p>}
@@ -63,6 +65,7 @@ export function PublishCard({ lang, request, press, online, external, live, answ
           <PendingButton lang={lang} pending={pending && press.answer === 'not-now'} type="button" disabled={disabled}
             onClick={() => void answer(id, 'not-now')}>{t(lang, 'publishNotNow')}</PendingButton>
         </div>
+        </>}
       </>}
     </section>
   );

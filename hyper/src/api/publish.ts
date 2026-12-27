@@ -1,5 +1,6 @@
 // What a project session asked to publish (HYPER-48), as `GET /api/rooms/:id/live/requests` answers it. A `publish` event
 // only says that there is something to read again.
+import { count } from './live';
 import { routes } from './transport';
 
 const states = ['waiting', 'publishing', 'published', 'failed', 'not-now', 'overtaken', 'interrupted'] as const;
@@ -16,6 +17,8 @@ export type PublishRequest = {
   ahead: number | null;
   /** Written by the project: shown as text only. null when the request changes none, and in an external session. */
   commands: { build: string; serve: string } | null;
+  /** The needed values of the project that are empty, when the request was read. */
+  neededEmpty: number;
   state: PublishState;
   /** Why it failed or was overtaken. */
   reason: string;
@@ -33,14 +36,14 @@ type Fields = Record<string, unknown>;
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
 function readRequest(data: unknown): PublishRequest | undefined {
-  const { id, conversation, commit, subject, ahead, commands, state, reason } = (data ?? {}) as Fields;
+  const { id, conversation, commit, subject, ahead, commands, neededEmpty, state, reason } = (data ?? {}) as Fields;
   const known = states.find((name) => name === state);
   if (!text(id) || !text(commit) || !known) return undefined;
   const { build, serve } = (commands ?? {}) as Fields;
   return {
     id: text(id), conversation: text(conversation) || null, commit: text(commit), subject: text(subject),
     ahead: Number.isInteger(ahead) ? ahead as number : null,
-    commands: commands ? { build: text(build), serve: text(serve) } : null, state: known, reason: text(reason),
+    commands: commands ? { build: text(build), serve: text(serve) } : null, neededEmpty: count(neededEmpty), state: known, reason: text(reason),
   };
 }
 

@@ -328,10 +328,14 @@ export function liveValues(projectId: string, saved: string[]) {
   return { names: saved, values };
 }
 
+/** The values the project names as needed that are not saved. */
+export const neededEmpty = (projectId: string, saved: string[]) =>
+  liveValues(projectId, saved).values.filter((value) => value.asked && value.needed !== false && !value.saved).length;
+
 export const notSetUp: MockProduct = {
   live: {
     hosting: true, reason: '', state: 'not set up', running: false, commands: false, commit: null, ahead: null,
-    versions: [], valuesNewer: false, keepsEnding: false, step: null, changing: null,
+    versions: [], valuesNewer: false, neededEmpty: 0, keepsEnding: false, step: null, changing: null,
   },
   base: null,
   hosts: [],
@@ -376,6 +380,8 @@ const notesVersions = [
   version('notes-v2', notesLog[1].id, notesLog[1].subject, 1400, true),
 ];
 
+const shopSaved = ['PAYMENT_KEY', 'SHOP_TITLE'];
+
 const products: Record<string, MockProduct> = {
   // Running, with two host names, three earlier versions and a request to publish that waits.
   shop: {
@@ -383,20 +389,20 @@ const products: Record<string, MockProduct> = {
       ...notSetUp.live,
       state: 'running', running: true, commands: true, ahead: 2,
       commit: { id: shopLog[3].id, subject: shopLog[3].subject, publishedAt: iso(300) },
-      versions: shopVersions,
+      versions: shopVersions, neededEmpty: neededEmpty('shop', shopSaved),
     },
     base: baseAddress('shop'),
     hosts: [
       { host: `shop.${hostZone}`, state: 'connected', reason: '' },
       { host: `store.${hostZone}`, state: 'connected', reason: '' },
     ],
-    values: ['PAYMENT_KEY', 'SHOP_TITLE'],
+    values: shopSaved,
     log: shopLog,
     builds: buildsOf(shopVersions),
     failed: null,
     requests: [{
       id: 'publish-1', conversation: null, commit: shopLog[5].id, subject: shopLog[5].subject, ahead: 2,
-      commands: null, state: 'waiting', reason: '',
+      commands: null, neededEmpty: neededEmpty('shop', shopSaved), state: 'waiting', reason: '',
     }],
   },
   // The last publishing failed; the version before it stays up, and an earlier one is kept.

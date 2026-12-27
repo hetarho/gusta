@@ -1,6 +1,6 @@
 import type { LiveHosts } from '../api/live';
 import type { PublishAnswer, PublishRequest } from '../api/publish';
-import { baseAddress, fallbackProjectId, hostZone, initialState, MOCK_START, notSetUp, previewLink, routeWords, runReport, script } from './data';
+import { baseAddress, fallbackProjectId, hostZone, initialState, MOCK_START, neededEmpty, notSetUp, previewLink, routeWords, runReport, script } from './data';
 import type { Message, MockMode, MockProduct, MockState, Notice, ProgressStep, Question, Room, RoomStatus, TimelineEntry } from './types';
 
 const DELAY = {
@@ -461,10 +461,16 @@ export function createEngine(mode: MockMode) {
   /** Only the name is kept: the mock holds no value. */
   function setValue(id: string, name: string, saved: boolean): string | undefined {
     if (!/^[A-Za-z_]\w*$/.test(name)) return 'A name has letters, digits and _ and does not start with a digit.';
-    patchProduct(id, ({ values, live }) => ({
-      values: [...values.filter((item) => item !== name), ...(saved ? [name] : [])].sort(),
-      live: { ...live, valuesNewer: live.commit !== null },
-    }));
+    patchProduct(id, ({ values, live, requests }) => {
+      const names = [...values.filter((item) => item !== name), ...(saved ? [name] : [])].sort();
+      const empty = neededEmpty(id, names);
+      return {
+        values: names,
+        live: { ...live, valuesNewer: live.commit !== null, neededEmpty: empty },
+        // A request tells the count of when it is read.
+        requests: requests.some((item) => item.neededEmpty !== empty) ? requests.map((item) => ({ ...item, neededEmpty: empty })) : requests,
+      };
+    });
   }
 
   if (mode === 'slow') {

@@ -859,3 +859,67 @@ it('has a card without English in Korean', async () => {
   expect(cardButtons()).toEqual(['배포', '나중에']);
   expect(cards()[0]!.textContent).not.toMatch(/[A-Za-z]{2,}/);
 });
+
+// The count of needed values that are empty (HYPER-48). It holds back no press.
+const emptyBadge = () => view().querySelector('.menu-badge');
+const emptyNote = () => view().querySelector('[role="note"]')?.textContent;
+
+it('counts the empty needed values on the row and under the publish button, and keeps the button pressable', async () => {
+  const answers = await openLive({ ...running, neededEmpty: 2 });
+  expect([emptyBadge()!.textContent, emptyBadge()!.getAttribute('aria-label')]).toEqual(['2', 'Needed values that are empty: 2']);
+  expect(emptyBadge()!.closest('button')!.querySelector('.menu-text')!.textContent).toBe('Environment values');
+  expect(emptyNote()).toBe('Needed values that are empty: 2');
+  expect(primary()!.parentElement!.nextElementSibling!.textContent).toBe(emptyNote());
+  expect(primary()!.disabled).toBe(false);
+  app!.post.mockResolvedValueOnce({ ...publishing, neededEmpty: 2 });
+  answers[LIVE] = { ...publishing, neededEmpty: 2 };
+  await press('Publish · 4 commits ahead');
+  expect(app!.post.mock.calls).toEqual([[`${LIVE}/publish`, {}]]);
+});
+
+it.each([[{ ...running, neededEmpty: 0 }], [running], [{ ...running, neededEmpty: 'two' }]])(
+  'shows no count with no needed value empty or an answer without one', async (state) => {
+    await openLive(state);
+    expect([emptyBadge(), emptyNote(), rowNames()]).toEqual([null, undefined, ROWS]);
+  });
+
+it('takes the count away from the row when the last needed value is saved in the sheet', async () => {
+  const one = [{ name: 'DB_URL', saved: false, asked: true, needed: true, about: '', form: '', without: '' }];
+  const answers = await openLive({ ...running, neededEmpty: 1 });
+  answers[VALUES] = { values: one };
+  expect(emptyBadge()!.textContent).toBe('1');
+  await act(async () => emptyBadge()!.closest('button')!.click());
+  await act(async () => [...sheet().querySelectorAll<HTMLButtonElement>('.value-line')][0]!.click());
+  await enter('value', 's3cret-value');
+  const reads = app!.get.mock.calls.length;
+  // The server says that the values changed, and the view reads the product again.
+  answers[VALUES] = { values: [{ ...one[0], saved: true }] };
+  answers[LIVE] = { ...running, neededEmpty: 0, valuesNewer: true };
+  app!.post.mockResolvedValueOnce({ names: ['DB_URL'] });
+  await pressSheet('Save');
+  await told({ change: 'values' });
+  expect(app!.get.mock.calls.length).toBeGreaterThan(reads);
+  expect([emptyBadge(), emptyNote()]).toEqual([null, undefined]);
+  expect(rowNames()).toEqual(ROWS);
+});
+
+it('says on a publish card how many needed values are empty, above its answers, and keeps publish pressable', async () => {
+  const change = await openRequests([{ ...asked, neededEmpty: 3 }]);
+  const said = [...cards()[0]!.querySelectorAll('p')].find(({ textContent }) => textContent === 'Needed values that are empty: 3')!;
+  expect(said.className).toContain('text-warning');
+  expect(said.nextElementSibling).toBe(cards()[0]!.querySelector('.chat-actions'));
+  expect([...cards()[0]!.querySelectorAll('button')].map(({ disabled }) => disabled)).toEqual([false, false]);
+  await pressCard('Publish');
+  expect(app!.post.mock.calls).toEqual([[`${REQUESTS}/p1`, { answer: 'publish' }]]);
+  // With none empty, and from a server that tells no count, the card says nothing.
+  await change({ ...asked, id: 'p2', neededEmpty: 0 });
+  expect(cards()[0]!.textContent).not.toContain('Needed values');
+  await change({ ...asked, id: 'p3' });
+  expect(cards()[0]!.textContent).not.toContain('Needed values');
+});
+
+it('shows an external session the same line on the card', async () => {
+  await openRequests([{ ...asked, neededEmpty: 1 }], { '/api/session': session });
+  expect(cards()[0]!.textContent).toContain('Needed values that are empty: 1');
+  expect(cardButtons()).toEqual([]);
+});

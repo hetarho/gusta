@@ -103,6 +103,17 @@ describe('mock Live', () => {
     expect(readValueNames(await transport.del(liveValuePath('shop', 'API_URL')))).not.toContain('API_URL');
     expect(readValueNames(await transport.get(liveValuesPath('shop')))).toEqual(['PAYMENT_KEY', 'SHOP_TITLE']);
 
+    // The needed values that are empty are counted again with each save and removal, for Live and for a waiting card.
+    const counts = async () => [(await live('shop')).neededEmpty,
+      ...readPublishes(await transport.get(publishesPath('shop')))!.map((request) => request.neededEmpty)];
+    expect(await counts()).toEqual([1, 1]);
+    await transport.post(liveValuesPath('shop'), { name: 'DATABASE_URL', value: 'kept-nowhere' });
+    expect(await counts()).toEqual([0, 0]);
+    await transport.del(liveValuePath('shop', 'PAYMENT_KEY'));
+    await transport.del(liveValuePath('shop', 'DATABASE_URL'));
+    expect(await counts()).toEqual([2, 2]);
+    await transport.post(liveValuesPath('shop'), { name: 'PAYMENT_KEY', value: 'kept-nowhere' });
+
     const added = readHosts(await transport.post(liveHostsPath('shop'), { host: 'new.example.com' }))!;
     expect(added.names.at(-1)).toMatchObject({ host: 'new.example.com', state: 'connecting' });
     await published();

@@ -101,25 +101,35 @@ export function Live({ lang, roomId, online, source }: {
   const sheet = opened?.room === roomId ? opened.name : undefined;
   const progress = shown?.state !== 'publishing' ? undefined
     : [t(lang, stateNames.publishing), shown.step && t(lang, stepNames[shown.step])].filter(Boolean).join(' · ');
+  const publishable = shown?.commands && shown.state !== 'not set up' ? shown : undefined;
+  // It holds back no press: the list can be wrong, and the owner decides.
+  const empty = shown?.neededEmpty ?? 0;
+  const emptyLine = fill(t(lang, 'liveValueNeededEmpty'), { n: empty });
 
   return (
     <div className="chat-scroll">
       {failed && <p className="chat-card error" role="alert">{t(lang, 'liveError')}</p>}
       {!shown && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
       {shown && <Product lang={lang} live={shown} href={href} />}
-      {shown?.commands && shown.state !== 'not set up' && (
+      {publishable && (
         <div className="chat-actions mx-3 mt-3 max-w-(--measure) type-secondary">
           <PendingButton lang={lang} pending={publishing} type="button" className="primary w-full justify-center"
-            disabled={blocked} onClick={() => press('publish')}>{publishLabel(lang, shown.commit, ahead)}</PendingButton>
+            disabled={blocked} onClick={() => press('publish')}>{publishLabel(lang, publishable.commit, ahead)}</PendingButton>
         </div>
       )}
+      {publishable && empty > 0 && <p className="mx-3 mt-1 max-w-(--measure) type-secondary text-warning" role="note">{emptyLine}</p>}
       <Refusal lang={lang} refusal={refusal} of={(change) => change === 'publish'} />
       {shown?.hosting && (
         <ul className="mx-3 mt-3 max-w-(--measure) list-none pl-0">
           {Object.entries(sheetNames).map(([name, title]) => (
             <li key={name}>
               <button type="button" className="menu-row" aria-haspopup="dialog"
-                onClick={() => setOpened({ room: roomId, name: name as SheetName })}>{t(lang, title)}</button>
+                onClick={() => setOpened({ room: roomId, name: name as SheetName })}>
+                {name === 'values' && empty > 0 ? <>
+                  <span className="menu-text">{t(lang, title)}</span>
+                  <span className="menu-badge" aria-label={emptyLine}>{empty}</span>
+                </> : t(lang, title)}
+              </button>
             </li>
           ))}
         </ul>

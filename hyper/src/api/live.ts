@@ -52,6 +52,8 @@ export type LiveState = {
   /** Of the last publishing. */
   lastBuild: LiveResult | null;
   valuesNewer: boolean;
+  /** The values the project names as needed that are empty. It refuses no publishing. */
+  neededEmpty: number;
   keepsEnding: boolean;
   /** The step of the publishing that runs. */
   step: LiveStep | null;
@@ -97,6 +99,8 @@ type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : null;
 const text = (value: unknown) => typeof value === 'string' ? value : '';
+/** 0 for an answer that lacks the count. */
+export const count = (value: unknown) => Number.isInteger(value) && (value as number) > 0 ? value as number : 0;
 const rows = (value: unknown) => Array.isArray(value) ? value.map(fields).filter((row) => row !== null) : [];
 const readResult = (result: Fields): LiveResult => ({
   version: text(result.version), commit: text(result.commit), ok: result.ok === true,
@@ -121,7 +125,7 @@ export function readLive(data: unknown): LiveState | undefined {
       publishedAt: text(version.publishedAt), published: version.published === true,
     })),
     lastBuild: lastBuild && readResult(lastBuild),
-    valuesNewer: answer.valuesNewer === true, keepsEnding: answer.keepsEnding === true,
+    valuesNewer: answer.valuesNewer === true, neededEmpty: count(answer.neededEmpty), keepsEnding: answer.keepsEnding === true,
     step: steps.find((known) => known === publishing?.step) ?? null,
     changing: toggles.find((known) => known === answer.changing) ?? null,
   };
