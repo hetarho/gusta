@@ -46,7 +46,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T554 | The values sheet shows one value alone with what it is | HYPER | T552 | doing@261227.envkeys |
 | T555 | Live and a publish card say how many needed environment values are empty | HYPER | T554 | todo |
 
 ## work
@@ -61,7 +60,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T554
+- gusta-implement-task T555
 - gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
 - gusta-implement-task T551 (adding a project commits the GUSTA it installs)
 - gusta-implement-task T550 (external session: kept through a closed browser, 24 hours)
