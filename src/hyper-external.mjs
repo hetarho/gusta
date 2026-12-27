@@ -188,7 +188,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
       }
       code = null
       changed()
-      return { token, mark, confirm: request.confirm, expiresAt: iso(request.expiresAt) }
+      return { token, mark, minutes, confirm: request.confirm, expiresAt: iso(request.expiresAt) }
     },
 
     // From the external page, without a code. Every refusal is the one of a device that never had a mark.
@@ -212,7 +212,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
         try { services.push?.reconnectAsked() }
         catch (error) { process.emitWarning(`The hyper orchestrator cannot send the reconnect notification: ${error?.code}`) }
       }
-      return { token, mark: next, confirm: right.request.confirm, expiresAt: iso(right.request.expiresAt) }
+      return { token, mark: next, minutes: right.minutes, confirm: right.request.confirm, expiresAt: iso(right.request.expiresAt) }
     },
 
     async answer(id, approve) {
@@ -267,7 +267,7 @@ export function create({ settings, journal, services, clock, deps = {} }) {
     authenticate(token) {
       expire()
       const { session } = byToken(token)
-      return session ? { id: session.id, projects: new Set(session.allowed), lobby: session.lobby } : null
+      return session ? { id: session.id, projects: new Set(session.allowed), lobby: session.lobby, minutes: session.minutes } : null
     },
 
     // The owner acted in the session.
@@ -368,8 +368,10 @@ export function routes(context, service) {
   ]
 }
 
-// A session cookie: the browser forgets it when it closes, and the server's own end comes first.
 const cookie = (value, more = '', name = EXTERNAL_COOKIE) => `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict${more}`
+// The session cookie lives for the session's idle time and is set again at each report of the owner's action (ARCH-22),
+// so a closed browser keeps it. The server's record decides, never this lifetime.
+const sessionCookie = (token, minutes) => cookie(token, `; Max-Age=${minutes * 60}`)
 const CLEARED = cookie('', '; Max-Age=0')
 // The reconnect mark (ARCH-22). It is set again at each report of the owner's action, so it outlasts the longest idle
 // time and the reconnect period after it. The server's record decides, never this lifetime.
@@ -407,15 +409,15 @@ export function externalRoutes({ services, protocol, clientBuild }, service) {
         ...(found.state === 'active' && await clientBuild()) }
     } },
     { ...enter, handler: ({ body }, { headers, setHeader }) => {
-      const { token, mark, ...shown } = service.enter(body?.code, headers)
-      setHeader('set-cookie', [cookie(token), markCookie(mark)])
+      const { token, mark, minutes, ...shown } = service.enter(body?.code, headers)
+      setHeader('set-cookie', [sessionCookie(token, minutes), markCookie(mark)])
       return shown
     } },
     // Needs no session: the mark alone is asked (ARCH-22).
     { ...reconnect, handler: (request, { headers, setHeader }) => {
       if (deadMark(headers)) setHeader('set-cookie', MARK_CLEARED)
-      const { token, mark, ...shown } = service.reconnect(externalMark(headers))
-      setHeader('set-cookie', [cookie(token), markCookie(mark)])
+      const { token, mark, minutes, ...shown } = service.reconnect(externalMark(headers))
+      setHeader('set-cookie', [sessionCookie(token, minutes), markCookie(mark)])
       return shown
     } },
     // Also ends a request that still waits for the owner.
@@ -427,9 +429,10 @@ export function externalRoutes({ services, protocol, clientBuild }, service) {
       own.setHeader('set-cookie', [CLEARED, MARK_CLEARED])
     } },
     { ...touch, handler: (request, own) => {
-      service.touch(requireSession(service, own).id)
+      const { id, minutes } = requireSession(service, own)
+      service.touch(id)
       const mark = externalMark(own.headers)
-      if (service.marks(mark)) own.setHeader('set-cookie', markCookie(mark))
+      own.setHeader('set-cookie', [sessionCookie(externalToken(own.headers), minutes), ...(service.marks(mark) ? [markCookie(mark)] : [])])
     } },
   ]
 }

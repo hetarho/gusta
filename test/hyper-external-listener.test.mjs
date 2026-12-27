@@ -214,10 +214,13 @@ test('a right code waits with the confirmation number and becomes active on appr
   const { entered, headers, approve } = await enter()
   const [cookie, mark, ...more] = entered.headers['set-cookie']
   assert.equal(more.length, 0)
-  assert.match(cookie, new RegExp(`^${EXTERNAL_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict$`))
+  // The session cookie lives for the session's idle time, so a closed browser keeps it (ARCH-22).
+  assert.match(cookie, new RegExp(`^${EXTERNAL_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${30 * 60}$`))
+  assert.ok(EXTERNAL_COOKIE.startsWith('__Host-'))
   // The mark outlasts the longest idle time and the reconnect period after it.
   const [, lifetime] = mark.match(new RegExp(`^${EXTERNAL_MARK_COOKIE}=[\\w-]{43}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=(\\d+)$`))
   assert.ok(lifetime * 1000 > EXTERNAL.reconnectMs + Math.max(...EXTERNAL.lengths) * MINUTE)
+  assert.ok(lifetime * 1000 > EXTERNAL.reconnectMs + 24 * 60 * MINUTE)
   const { confirm } = external.view().request
   assert.deepEqual(entered.json(), { confirm, expiresAt: new Date(time.now + EXTERNAL.approvalMs).toISOString() })
   const shown = { plane: 'external', device: 'Chrome on Android', minutes: 30, lobby: false, reconnect: false, projects: [{ id: 'a', name: 'One' }], language: await readUiLanguage(), protocol: PROTOCOL }
@@ -546,7 +549,11 @@ test('a device whose session ended by its idle time reconnects with its mark alo
   const both = `${old.headers.cookie}; ${old.mark}`
   // The owner's action sets the mark again with a whole lifetime. A reconnect request during the session is refused and keeps it.
   const touched = await call(touch.method, touch.path, { headers: { cookie: both } })
-  assert.deepEqual([touched.status, touched.headers['set-cookie'].map(valueOf)], [204, [old.mark]])
+  assert.deepEqual([touched.status, touched.headers['set-cookie'].map(valueOf)], [204, [old.headers.cookie, old.mark]])
+  // The session cookie comes again with the same value and a whole idle time.
+  assert.equal(touched.headers['set-cookie'][0], `${old.headers.cookie}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${30 * 60}`)
+  const none = await call(touch.method, touch.path, { headers: { cookie: old.mark } })
+  assert.deepEqual([none.status, none.headers['set-cookie']], [401, undefined])
   const early = await ask(both)
   assert.deepEqual([early.status, early.headers['set-cookie']], [403, undefined])
   const refusal = early.json()
@@ -567,6 +574,7 @@ test('a device whose session ended by its idle time reconnects with its mark alo
   const [waiting] = external.view().reconnects
   assert.deepEqual(asked.json(), { confirm: waiting.confirm, expiresAt: waiting.expiresAt })
   const [cookie, mark] = asked.headers['set-cookie'].map(valueOf)
+  assert.ok(asked.headers['set-cookie'][0].endsWith(`; Max-Age=${30 * 60}`))
   assert.ok(cookie.startsWith(`${EXTERNAL_COOKIE}=`) && mark.startsWith(`${EXTERNAL_MARK_COOKIE}=`) && mark !== old.mark)
   const headers = { cookie: `${cookie}; ${mark}` }
   assert.equal((await call('GET', '/api/session', { headers })).json().confirm, waiting.confirm)
@@ -586,4 +594,24 @@ test('a device whose session ended by its idle time reconnects with its mark alo
   assert.deepEqual(external.view().rights, [])
   assert.equal((await call(logout.method, logout.path, { headers: { cookie: mark } })).status, 401)
   assert.deepEqual(calls, [])
+})
+
+test('a session of 24 hours keeps its cookie for 24 hours of idle time and ends on the server then', async t => {
+  const { call, enter, external, time } = await start(t)
+  const { touch } = CONTRACT.externalRoutes
+  const DAY = 24 * 60
+  const { entered, headers, approve } = await enter({ minutes: DAY })
+  await approve()
+  assert.ok(entered.headers['set-cookie'][0].endsWith(`; Max-Age=${DAY * 60}`))
+  time.now += DAY * MINUTE - 1
+  const touched = await call(touch.method, touch.path, { headers })
+  assert.deepEqual([touched.status, touched.headers['set-cookie']], [204, [`${headers.cookie}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${DAY * 60}`]])
+  time.now += DAY * MINUTE - 1
+  assert.equal((await call('GET', '/api/session', { headers })).json().state, 'active')
+  // The cookie's lifetime decides nothing: the server's record ended, so the cookie that still arrives is cleared.
+  time.now += 1
+  const ended = await call('GET', '/api/session', { headers })
+  assert.deepEqual([ended.json().state, ended.headers['set-cookie']], ['none', [`${EXTERNAL_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`]])
+  assert.equal((await call(touch.method, touch.path, { headers })).status, 401)
+  assert.deepEqual(external.view().sessions, [])
 })

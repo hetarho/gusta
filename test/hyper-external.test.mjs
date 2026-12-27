@@ -59,7 +59,7 @@ test('a code is issued for a chosen scope, lobby reading and length only', async
     await assert.rejects(service.issue({ ...DEFAULT, ...bad }), { statusCode: 400 }, JSON.stringify(bad))
   }
   assert.equal(service.view().code, null)
-  assert.deepEqual(EXTERNAL.lengths, [30, 60, 240, 480])
+  assert.deepEqual(EXTERNAL.lengths, [30, 60, 240, 480, 1440])
   const made = await service.issue({ projects: ['a', 'a'], lobby: true, minutes: 60 })
   assert.match(made.code, /^\d{8}$/)
   const expiresAt = new Date(time.now + EXTERNAL.codeTtlMs).toISOString()
