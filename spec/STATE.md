@@ -48,7 +48,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
-| T547 | Fix review findings of T546 | ARCH | - | todo |
+| T547 | Fix review findings of T546 | ARCH | - | doing@261227.atu1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

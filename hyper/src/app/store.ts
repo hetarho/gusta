@@ -3130,7 +3130,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     async save(project, change) {
       const answer = await ask(() => transport.post(saveSettingPath(project), change), readSettingList);
       // The tools' state carries this setting and no event follows a change of it: the part that shows it reads again.
-      if (answer.ok && change.key === TOOLS_UPDATE_SETTING && state.tools) void loadTools();
+      // A first read still on its way may carry the value from before the save: it counts as read, and one more follows.
+      if (answer.ok && change.key === TOOLS_UPDATE_SETTING && (state.tools || toolsAsked)) void loadTools();
       return answer;
     },
   };
@@ -3263,6 +3264,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   const loadTools = followed(routes.tools.path, readTools, (tools) => set({ tools }), () => set({ tools: null }));
+  // Settings has asked for the tools: their state may still be on its way.
+  let toolsAsked = false;
 
   // An event tells the end of a check or an update. A replayed one can be old, so a read follows it.
   function onTools(data: unknown) {
@@ -3274,7 +3277,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   const toolsActions: ToolsActions = {
-    load: () => { void loadTools(); },
+    load: () => {
+      toolsAsked = true;
+      void loadTools();
+    },
     // The answer says that the update runs. A refusal goes to the part that asked, in the server's words.
     async update() {
       const answer = await ask(() => transport.post(routes.startToolsUpdate.path, {}), readTools);

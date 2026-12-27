@@ -132,6 +132,28 @@ it('follows the setting saved in the same Settings, off and on again, without op
   expect(note()).toBeNull();
 });
 
+it('reads once more when the setting is saved before the first answer, which may carry the value from before', async () => {
+  const EVERY = '/api/settings';
+  const setting = (value: boolean) => ({ errors: [], settings: [{ key: 'hyper-tools-update', group: 'server', kind: 'switch', values: null,
+    value, own: !value, inherited: true, confirm: null, lobbyOnly: false, note: '' }] });
+  let first!: (value: unknown) => void;
+  await open(new Promise((resolve) => { first = resolve; }), { answers: { [EVERY]: setting(true) } });
+  expect(section()).toBeNull();
+  const reads = () => app.get.mock.calls.filter(([path]) => path === '/api/tools').length;
+  expect(reads()).toBe(1);
+  app.get.mockImplementation(async (path: string) => {
+    if (path === '/api/tools') return state([tool('claude')], { setting: 'off' });
+    throw new HttpError(404, null);
+  });
+  app.post.mockResolvedValueOnce(setting(false));
+  await act(async () => app.host.querySelector<HTMLButtonElement>('[data-key="hyper-tools-update"] [role="switch"]')!.click());
+  expect(app.post).toHaveBeenLastCalledWith(EVERY, { key: 'hyper-tools-update', value: false });
+  // The server read the setting before the save: the first answer still says on.
+  await act(async () => first(state([tool('claude')])));
+  expect(reads()).toBe(2);
+  expect(section()!.querySelector('[role="note"]')!.textContent).toContain('hyper-tools-update is off');
+});
+
 it('speaks Korean, and every text of the part exists in both languages', async () => {
   await open(mixed(), { language: 'ko' });
   expect(section()).toBeNull();
