@@ -26,14 +26,13 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
-| resume-after-restart | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 59 | 59 | - | 0 |
-| HYPER | 70 | 70 | - | 0 |
+| HYPER | 71 | 71 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -53,6 +52,7 @@ gusta-registered: true
 | T634 | The server attaches the card of an asked candidate to the answer and serves the learned defaults of a room | ARCH HYPER | T632 | todo |
 | T635 | A room's conversation shows the card that asks whether a candidate becomes a default | ARCH HYPER | T634 | todo |
 | T636 | The room menu opens a sheet that lists the learned defaults and the candidates | ARCH HYPER | T635 | todo |
+| T638 | A turn that a stop or a restart of the server ended goes on once by itself after the next start | HYPER ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -91,3 +91,4 @@ gusta-registered: true
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
 - gusta-implement-task T617 (an effort for every session GUSTA starts: T617 first, then T618 T619 T620)
 - gusta-implement-task T632 (learned defaults: T632 first, then T633 and T634, then T635, T636 last)
+- gusta-implement-task T638 (a turn cut by a restart of the server goes on by itself)
