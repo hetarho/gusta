@@ -604,6 +604,7 @@ gusta-kind: sessions
 - 261227 decided T559: ARCH-23 r48 공백 둘을 추천안으로 채움. (1) 저장된 대화를 다시 열었을 때도 같은 규칙을 적용한다(대안: 실시간 대화에만 적용 — 다시 열면 버튼이 또 잠겨 같은 불편이 남는다). (2) "서버가 알린 줄"은 notice 프레임 전부로 본다: 서버의 알림과 거절 알림 모두 조정자의 답이 아니고, 거절은 소유자의 메시지·결정 뒤에만 오므로 따로 구분하지 않는다. 프레임에 구분을 싣지 않고 클라이언트가 스스로 표시하며, 저장된 줄을 답과 구분할 수 없을 때만 페이지 응답에 최소 표시를 더한다(대안: 거절 알림은 버튼을 잠그게 한다 — 프레임에 새 구분이 필요하다). 편집기 Chat은 서버가 알린 줄이 없어 고치지 않는다. 바꾸려면 /gusta sketch.
 
 ## log
+- 261227 gusta-update-ssot ARCH r48 ARCH-23✎; gusta-create-task T559 T560 (request askfix)
 - 261227 gusta-update-ssot ARCH start
 - 261227 T558 done
 - 261227 gusta-create-task T558 (flkfix request: rights retry test under load, no SSOT change)
@@ -623,4 +624,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch live-env-keys start
 - 261227 sketch external-session-keep: HYPER-31✎ r56 ARCH-22✎ r47 → T550
-- 261227 sketch external-session-keep start
