@@ -5,6 +5,7 @@ gusta-kind: report
 > mode:autopilot | host:srv2304254 | from:2026-12-27T10:10:29.674Z | to:- | push:-
 
 ## done
+- task T562: completed · claude/sonnet@high → claude[default] (1ae7ed32eb7c)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -476,6 +477,7 @@ gusta-kind: report
 - shared integration: merged into main-next at b2d0a9b44ae0d040475d6f0d79ebd06bf2515093; no full check here: The work is on main-next. cu31af@srv2304254 still work, and the last one to end checks and lands it. To land it now: vibe integration finish --now.
 - time: 1m — gate 0m, CI 0m, host 1m
 - usage: Usage (complete, CLI adapter only): 0 sessions / 0/0 invocations; processed input unknown, output unknown, cache read unknown, cache creation unknown; cache read / processed input unknown; USD unknown. Models: unknown. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/1c186b1f-81c3-4dd9-a6ee-522ea3e24466/report.md>)
+- review T562 (unit 1): approved by codex
 
 ## next
 - loop stopped: scope-blocked
