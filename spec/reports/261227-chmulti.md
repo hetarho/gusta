@@ -7,6 +7,7 @@ gusta-kind: report
 ## done
 - task T592: completed · claude/sonnet@high → claude[default] (76aefa43a9f5)
 - task T596: completed · claude[default] (31f607f5201d)
+- task T593: completed · claude/sonnet@high → claude[default] (2aab2ee1aa07)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -444,6 +445,7 @@ gusta-kind: report
 - 261227 decided T581 HYPER-54: T581: 진행 화면을 지우려면 touches 밖 파일(hyper/src/App.tsx, app/store.ts, theme.css, 영향받은 spec 다섯 개)도 고쳐야 했다 → 같은 태스크의 touches에 더해 고쳤다 (alt: 후속 태스크로 분리). 외부 세션에도 라이브 뷰를 보이되 기록만 보이고 제품은 읽지도 보이지도 않는다 (alt: 외부에는 라이브를 숨김 — HYPER-54가 기록 읽기를 허용해 택하지 않음). 기록 읽기가 404면 오류 없이 기록을 비운다. 경로가 없는 서버에서 최신 보고서를 보이던 대체 화면은 뷰와 함께 지웠다
 - 261227 decided HYPER-53 T590: T590: 액자에 넣어도 되는 주소 목록을 웹 클라이언트에 어떻게 알리나 → exhibits 응답(GET /api/rooms/:id/exhibits)에 서버가 frames 목록을 붙이고, 클라이언트는 그 아래 주소만 액자에 넣는다 (alt: 선택지 주소에서 클라이언트가 추측). 이유: 새 요청이 없고 CSP 헤더와 같은 값이라 헤더가 막을 액자를 화면이 그리지 않는다. 연결된 도메인은 previews 서비스가 가진 값을 읽어 재시작 없이 따라간다
 - 261227 decided HYPER-53: T595: 외부 세션 화면은 연결된 공개 미리보기 주소(preview base)만 액자에 담고, 도메인이 연결되지 않았으면 아무것도 담지 않는다(HYPER-53 r65). 대안: 사설망 미리보기 주소도 허용 | 외부에서는 액자 금지. 이유: 리뷰가 HYPER-53의 외부 전시 유지를 요구했고, 사설망 주소는 밖에서 닿지 않는다. 외부에서 액자를 금지하려면 /gusta sketch에서 정한다.
+- 261227 decided T593: 웹 클라이언트가 several을 보여 준다고 말하는 곳 → 서버의 accepts(src/hyper-rooms.mjs, src/hyper-lobby.mjs)에 several을 더하고, 다시 읽은 마지막 답은 hyper/src/api/conversations.ts가 표시를 넘긴다. 태스크의 touches를 이 세 파일로 넓혔다(strings.ts는 send 키가 이미 있어 뺐다). 이유: 선언이 hyper/src/app/store.ts에 없고 서버에 있어, 그대로면 웹 클라이언트가 several 질문을 번호 목록으로만 받는다 (alt: T593을 닫고 서버 선언을 새 태스크로 분리)
 
 ## parked
 - 261223 parked ARCH-18: ARCH-18 계정 공유, 실제 서버에서 첫 실행을 한 뒤 다시 본다(소유자 261223): 지금은 공유 로그인을 유지한다. 거기서 id-mapped mount가 실패하거나 프로젝트 방에서 agy를 쓰려 하면 사용자별 별도 로그인(계정당 둘)으로 바꾼다. 그 변경은 로그인 실행기, 계정 목록(CLI, 웹, 터미널), 첫 실행, T074, T073에 닿는다.
@@ -495,6 +497,7 @@ gusta-kind: report
 ## checks
 - review T592 (unit 1): changes_requested by codex, 1 findings → T596
 - review T596 (unit 2): approved by codex
+- review T593 (unit 3): approved by codex, 1 findings
 
 ## next
 - continue remaining work
