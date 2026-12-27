@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-envkeys
-> mode:autopilot | host:srv2304254 | from:2026-12-27T06:45:13.235Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-27T06:45:13.235Z | to:2026-12-27T07:05:24.029Z | push:-
 
 ## done
 - task T552: completed · claude/sonnet@high → claude[default] (0d5ebe1be3a8)
@@ -478,6 +478,10 @@ gusta-kind: report
 - review T554 (unit 4): approved by codex, 1 findings
 - review T555 (unit 5): changes_requested by codex, 1 findings → T557
 - review T557 (unit 6): approved by codex
+- time: 20m — implementation 16m/6 (model 15m, task checks 1m), gate 0m, CI 0m, host 5m; slowest T554 4m; input 5.4M tokens, cache read 93%
+- task checks: 7 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-envkeys-7b0dbb2d at c8fdc946172f12212cf69875c332310af84c281a
