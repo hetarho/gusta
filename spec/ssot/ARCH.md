@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r52 | Development and verification rules for the GUSTA kit.
+> r53 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -262,7 +262,7 @@ gusta-first: [1, 3, 5]
   - By hand: the owner sets `hyper-external-host` and has a proxy of their own forward HTTPS for that name to the external listener. GUSTA then installs no proxy and creates no DNS record for it.
   - The certificate names the external host name, so that name is public in certificate logs. ← a wildcard of the parent domain would certify names the server does not serve
   - A room's external mark →=HYPER-33 is kept in a file beside the room's rights state.
-- ARCH-23 [o] The owner answers a Chat coordinator's yes/no question, or a question with one answer out of a few, with a button.
+- ARCH-23 [o] The owner answers a Chat coordinator's yes/no question, or a question with one or several answers out of a few, with buttons.
   - The coordinator ends its answer with the question and its options as marked text, one option per line. This works for every tool and access mode, in the lobby and in a room. ← a read-only session cannot write a file, and the lobby has no turn folder
   - A question has 2 to 6 options of one line, at most 80 characters each. Options outside these limits are shown as a plain list without buttons.
   - An option that starts with `/` never becomes a button. ← model output never supplies a command →=ARCH-11
@@ -272,7 +272,14 @@ gusta-first: [1, 3, 5]
     - A line the server itself wrote into the conversation after the question does not count as following it. ← it is no answer, and the owner has not answered yet
   - After the answer the options stay in view without being pressable, and the chosen one is marked. A typed answer that equals no option marks none.
   - The hyper orchestrator's web client and the editor's Chat show buttons. The terminal Chat, and a client that does not say it shows buttons, get the options as a numbered list in the answer.
-  - No choice of several options at once. A question that needs one is asked in text.
+  - A question takes one option unless the coordinator marks it as taking several.
+  - A question that takes several:
+    - Pressing an option ticks it or clears it and sends nothing. A Send button under the options sends the ticked ones as one message of the owner, one option per line in the order of the question. ← it reads as a typed answer, and each line is matched to its option afterwards
+    - Send works only with at least one ticked option. ← an empty message is no answer
+    - The message counts as the owner's typed answer, for consent too →=ARCH-14. ← the owner presses Send
+    - After the answer every option that equals a line of the answer is marked.
+    - A reload or a reopened Chat shows the options with none ticked.
+  - No field for an answer outside the options, and no least or greatest number of ticks set by the question. The owner types such an answer.
 - ARCH-24 [o] Notifications to a device use the Web Push standard, sent by prod itself.
   - The server signs (VAPID, RFC 8292) and encrypts (RFC 8291) each message with Node.js built-ins →=ARCH-17. No push library and no account with a push provider.
   - The browser's push service carries the message, so prod needs outbound HTTPS to it. That service sees the device's address there, the time and the size, never the content. The control plane stays closed to the internet →=HYPER-5.
@@ -417,6 +424,7 @@ gusta-first: [1, 3, 5]
   - The texts a coordinator reads carry this rule: the entry skill's routing, gusta-sketch and the Chat coordinator's prompt. The CLI refuses nothing for it. ← whether a request changes a screen is a judgement, not a check
 
 ## chg
+- r53 261227 ARCH-23✎ No choice of several options at once, asked in text → a question the coordinator marks as taking several: options tick, and Send sends the ticked ones as one message.
 - r52 261227 ARCH-35✎ ARCH-36+ A sketch offered where arrangements diverged and skipped by a request to build → two wireframes drawn first for every request that changes a screen, a showcase proposed where a drawing cannot answer, started on the go-ahead.
 - r51 261227 ARCH-15✎ A scout's effort could be pinned, a comparison's not → both. A difficulty named at the tool's own setting changed nothing with a notice → refused before any session starts. A comparison run did not report what each session was given → its result shows the tool, the model and the effort.
 - r50 261227 ARCH-16✎ Routing took a tool's first account under the switch rule → the account whose unused quota expires soonest. Usage came from sessions and from an opened accounts view, and no session ran to read it → every account is read once a day and on the owner's refresh, by one smallest session where the tool has no command without a model call.

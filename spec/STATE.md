@@ -26,13 +26,13 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
-| choice-multi-select | open@261227 |
+| release-ledger | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 52 | 52 | - | 0 |
+| ARCH | 53 | 53 | - | 0 |
 | HYPER | 64 | 64 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
@@ -49,6 +49,9 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T590 | The control plane frames the preview channel alone, and an exhibit frame cannot leave its place | HYPER | T580 | todo |
+| T592 | A coordinator marks a question as taking several options and the server relays the mark | ARCH | - | todo |
+| T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
+| T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -79,3 +82,4 @@ gusta-registered: true
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
 - gusta-implement-task T574 (Install for the tool of a conversation: T574 first, then T575)
+- gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
