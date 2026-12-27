@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { routeAgent } from '../src/agent-route.mjs'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, reportedUsage, recordUsage, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, reportedUsage, recordUsage, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
+// The fullest window alone, as the switch rule reads it.
+const reportedFigure = (...args) => { const seen = reportedUsage(...args); return seen && { percent: seen.percent, resetAt: seen.resetAt } }
 
 // Anonymous fixtures in the shape the tools print; times are local wall clocks built with the Date
 // constructor, so the expectations hold in any machine time zone.
@@ -131,9 +133,9 @@ test('failure 한 줄·힌트·보고서 메모', () => {
 test('Claude의 unifiedWindows utilization(0-1)은 가장 찬 도구 전체 창의 %이고, 다른 도구·필드 없는 이벤트는 관측이 아니다', () => {
   const now = at(10, 13, 10), reset = Math.floor(now / 1000) + 3600, past = Math.floor(now / 1000) - 1
   const event = (unifiedWindows) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', ...(unifiedWindows ? { unifiedWindows } : {}) } })
-  assert.deepEqual(reportedUsage('claude', event({ five_hour: { utilization: 0.12, resetsAt: reset + 60 }, seven_day: { utilization: 0.34, resetsAt: reset } }), now), { percent: 34, resetAt: iso(reset * 1000) })
+  assert.deepEqual(reportedFigure('claude', event({ five_hour: { utilization: 0.12, resetsAt: reset + 60 }, seven_day: { utilization: 0.34, resetsAt: reset } }), now), { percent: 34, resetAt: iso(reset * 1000) })
   // a model family's window is not the tool's; a window past its reset says nothing; over 1 is full.
-  assert.deepEqual(reportedUsage('claude', event({ seven_day_opus: { utilization: 0.99, resetsAt: reset }, seven_day: { utilization: 0.5, resetsAt: past }, five_hour: { utilization: 1.2 } }), now), { percent: 100, resetAt: null })
+  assert.deepEqual(reportedFigure('claude', event({ seven_day_opus: { utilization: 0.99, resetsAt: reset }, seven_day: { utilization: 0.5, resetsAt: past }, five_hour: { utilization: 1.2 } }), now), { percent: 100, resetAt: null })
   for (const windows of [null, {}, { seven_day: { resetsAt: reset } }, { seven_day: { utilization: null } }]) assert.equal(reportedUsage('claude', event(windows), now), null)
   assert.equal(reportedUsage('codex', { type: 'turn.completed', usage: { input_tokens: 1 } }, now), null)
   assert.equal(reportedUsage('agy', { event: 'result', result: { usage: { total_tokens: 1 } } }, now), null)
@@ -141,13 +143,13 @@ test('Claude의 unifiedWindows utilization(0-1)은 가장 찬 도구 전체 창�
 
 test('Claude figures come from both recorded sources, and a window of some models is not the tool\'s', () => {
   const now = Date.parse('2026-12-23T00:00:00Z'), resetAt = '2026-12-28T21:00:00.000Z', resetsAt = Date.parse(resetAt) / 1000
-  assert.deepEqual(reportedUsage('claude', { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'seven_day', resetsAt,
+  assert.deepEqual(reportedFigure('claude', { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'seven_day', resetsAt,
     unifiedWindows: { seven_day: { utilization: 0.16, resetsAt }, seven_day_overage_included: { utilization: 1, resetsAt } } } }, now), { percent: 16, resetAt })
   const report = (...limits) => ({ type: 'assistant', message: { content: [] }, usage_report: { session: {}, rate_limits: { limits } } })
   const row = (kind, percent, scope = null) => ({ kind, percent, resets_at: '2026-12-28T21:00:00+00:00', scope })
   const scoped = row('weekly_scoped', 100, { model: { display_name: 'model' } })
-  assert.deepEqual(reportedUsage('claude', report(row('weekly_all', 18), scoped), now), { percent: 18, resetAt })
-  assert.deepEqual(reportedUsage('claude', report(row('weekly_all', 18), row('session', 40), scoped), now), { percent: 40, resetAt })
+  assert.deepEqual(reportedFigure('claude', report(row('weekly_all', 18), scoped), now), { percent: 18, resetAt })
+  assert.deepEqual(reportedFigure('claude', report(row('weekly_all', 18), row('session', 40), scoped), now), { percent: 40, resetAt })
   for (const event of [report(scoped), report(), { type: 'assistant', message: {} }]) assert.equal(reportedUsage('claude', event, now), null)
 })
 
@@ -201,11 +203,11 @@ test('a Codex figure is the fullest window of an app-server rate-limit reply, an
   const now = at(10, 13, 10), reset = Math.floor(now / 1000) + 3600, soon = reset - 1800
   const window = (usedPercent, resetsAt, windowDurationMins = 10080) => ({ usedPercent, windowDurationMins, resetsAt })
   const answer = (rateLimits, more = {}) => ({ id: 2, result: { rateLimits, accountId: 'acct-test', ...more } })
-  assert.deepEqual(reportedUsage('codex', answer({ primary: null, secondary: window(41, reset) }), now), { percent: 41, resetAt: iso(reset * 1000) })
-  assert.deepEqual(reportedUsage('codex', answer({ primary: window(72, soon, 300), secondary: window(41, reset) }), now), { percent: 72, resetAt: iso(soon * 1000) })
+  assert.deepEqual(reportedFigure('codex', answer({ primary: null, secondary: window(41, reset) }), now), { percent: 41, resetAt: iso(reset * 1000) })
+  assert.deepEqual(reportedFigure('codex', answer({ primary: window(72, soon, 300), secondary: window(41, reset) }), now), { percent: 72, resetAt: iso(soon * 1000) })
   // a window past its reset says nothing; one without a reset has a figure and no time.
-  assert.deepEqual(reportedUsage('codex', answer({ primary: window(99, Math.floor(now / 1000) - 1, 300), secondary: window(12, reset) }), now), { percent: 12, resetAt: iso(reset * 1000) })
-  assert.deepEqual(reportedUsage('codex', answer({ primary: window(30, null, null), secondary: null }), now), { percent: 30, resetAt: null })
+  assert.deepEqual(reportedFigure('codex', answer({ primary: window(99, Math.floor(now / 1000) - 1, 300), secondary: window(12, reset) }), now), { percent: 12, resetAt: iso(reset * 1000) })
+  assert.deepEqual(reportedFigure('codex', answer({ primary: window(30, null, null), secondary: null }), now), { percent: 30, resetAt: null })
   // the windows of one model are not the tool's.
   assert.equal(reportedUsage('codex', answer({ primary: null, secondary: null }, { rateLimitsByLimitId: { 'model-test': { primary: window(100, reset) } } }), now), null)
   for (const event of [{ id: 2, error: { code: -32600, message: 'not signed in' } }, { id: 2, result: {} }, { id: 2, result: { rateLimits: null } },
@@ -231,4 +233,51 @@ test('a recorded Codex figure at the switch share moves the choice to the next a
     return routeAgent({ policy: { tools: ['codex'], switchAt: 90 }, catalog, usage: routingUsage(store, ['codex'], now) }).chosen.account
   }
   assert.deepEqual([chosen(90), chosen(97), chosen(89.9), chosen(null)], ['spare', 'spare', 'team', 'team'])
+})
+
+test('every reported window is stored with its percent and reset beside the fullest one', async () => {
+  const now = Math.floor(Date.now() / 1000) * 1000, hour = 3600000, day = 24 * hour, soon = iso(now + 2 * hour), week = iso(now + 3 * day)
+  const seconds = (text) => Date.parse(text) / 1000
+  const claude = reportedUsage('claude', { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: {
+    five_hour: { utilization: 0.72, resetsAt: seconds(soon) }, seven_day: { utilization: 0.41, resetsAt: seconds(week) }, seven_day_opus: { utilization: 1, resetsAt: seconds(week) } } } }, now)
+  const windows = [{ spanMs: 5 * hour, percent: 72, resetAt: soon }, { spanMs: 7 * day, percent: 41, resetAt: week }]
+  assert.deepEqual(claude, { percent: 72, resetAt: soon, windows })
+  const row = (kind, percent, resets_at) => ({ kind, percent, resets_at })
+  assert.deepEqual(reportedUsage('claude', { type: 'assistant', usage_report: { rate_limits: { limits: [row('session', 72, soon), row('weekly_all', 41, week), row('weekly_scoped', 100, week)] } } }, now).windows, windows)
+  const codex = reportedUsage('codex', { id: 2, result: { rateLimits: { primary: { usedPercent: 72, windowDurationMins: 300, resetsAt: seconds(soon) }, secondary: { usedPercent: 41, resetsAt: seconds(week) } } } }, now)
+  assert.deepEqual(codex.windows, [windows[0], { spanMs: null, percent: 41, resetAt: week }])
+  const files = new Map()
+  const fs = { readFile: async (name) => { if (!files.has(name)) throw new Error('missing'); return files.get(name) }, writeFile: async (name, text) => { files.set(name, text) },
+    rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from) }, mkdir: async () => {}, rm: async (name) => { files.delete(name) } }
+  const directory = path.join('repo', 'runtime'), at = iso(now)
+  assert.deepEqual(await recordUsage(directory, { tool: 'claude', account: 'backup', ...claude, at }, { fs }), { percent: 72, resetAt: soon, at, windows })
+  const store = await readLimits(directory, { fs })
+  assert.deepEqual(store.usage['claude/backup'], { percent: 72, resetAt: soon, at, windows })
+  assert.equal(usageShare(store, 'claude', now, 'backup'), 72)
+  assert.deepEqual(usageStatement(store, 'claude', { account: 'backup', now }), { usage: 72, usageAt: at, usageResetAt: soon })
+})
+
+test('an account\'s pace is what its longest window has left over the time until that window resets', () => {
+  const now = at(10, 13, 10), hour = 3600000, day = 24 * hour, seen = iso(now)
+  const week = (percent, left, more = []) => ({ percent: Math.max(percent, ...more.map((window) => window.percent)), resetAt: iso(now + left), at: seen,
+    windows: [...more, { spanMs: 7 * day, percent, resetAt: left === null ? null : iso(now + left) }] })
+  const short = { spanMs: 5 * hour, percent: 90, resetAt: iso(now + hour) }
+  const store = limitStore(JSON.stringify({ schemaVersion: 1, entries: [], usage: {
+    'claude/near': week(60, 2 * day), 'claude/fresh': week(2, 7 * day), 'claude/busy': { ...week(60, 2 * day, [short]), resetAt: short.resetAt },
+    'claude/open': { percent: 30, resetAt: null, at: seen, windows: [short, { spanMs: 7 * day, percent: 30, resetAt: null }] },
+    'claude/past': { percent: 90, resetAt: short.resetAt, at: seen, windows: [short, { spanMs: 7 * day, percent: 30, resetAt: iso(now - 1) }] },
+    'claude/unknown': { percent: 90, resetAt: short.resetAt, at: seen, windows: [{ ...short, spanMs: null }] },
+    'claude/old': { percent: 30, resetAt: iso(now + day), at: seen }, 'claude/default': week(50, day) } }))
+  assert.equal(PACE_UNIT_MS, day)
+  assert.deepEqual(accountPace(store, 'claude', 'near', now), { pace: 20, unused: 40, resetAt: iso(now + 2 * day) })
+  assert.deepEqual(accountPace(store, 'claude', 'fresh', now), { pace: 14, unused: 98, resetAt: iso(now + 7 * day) })
+  // a shorter window sets the figure and not the pace.
+  assert.equal(usageShare(store, 'claude', now, 'busy'), 90)
+  assert.equal(accountPace(store, 'claude', 'busy', now).pace, 20)
+  for (const account of ['open', 'past', 'unknown', 'old', 'none']) assert.equal(accountPace(store, 'claude', account, now), null, account)
+  assert.equal(accountPace(store, 'codex', 'default', now), null)
+  // a figure whose own reset passed is no figure.
+  assert.equal(accountPace(store, 'claude', 'busy', now + 2 * hour), null)
+  assert.deepEqual(routingPace(store, ['claude', 'codex'], now), { claude: 50, codex: null, 'claude/near': 20, 'claude/fresh': 14, 'claude/busy': 20,
+    'claude/open': null, 'claude/past': null, 'claude/unknown': null, 'claude/old': null, 'claude/default': 50 })
 })

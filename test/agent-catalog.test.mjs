@@ -189,7 +189,7 @@ test('the usage command runs under the account\'s profile, and an answer without
     call: async (command, args, { env, timeout }) => { calls.push([command, args.slice(0, 2), env.CLAUDE_CONFIG_DIR, timeout]); return answer } })
   const lines = (...events) => ok(events.map(event => JSON.stringify(event) + '\n').join(''))
   const result = { type: 'result', num_turns: 0 }
-  assert.deepEqual(await read(lines({ type: 'system' }, report, result)), { percent: 81, resetAt: resets_at })
+  assert.deepEqual(await read(lines({ type: 'system' }, report, result)), { percent: 81, resetAt: resets_at, windows: [{ spanMs: 7 * 86400000, percent: 81, resetAt: resets_at }] })
   assert.deepEqual(calls, [['claude', ['-p', '/usage'], '/profile/backup', 5000]])
   for (const answer of [lines(result), ok('not json'), { ...lines(report), code: 1 }]) assert.equal(await read(answer), null)
   calls.length = 0
@@ -208,7 +208,7 @@ test('Codex usage is read through its app-server under each label\'s profile, an
       if (result.stdout) assert.equal(until(result.stdout), true)
       return result
     } })
-  for (const label of ['team', 'backup']) assert.deepEqual(await read(label, async () => figures), { percent: 64, resetAt: new Date(resetsAt * 1000).toISOString() })
+  for (const label of ['team', 'backup']) assert.deepEqual(await read(label, async () => figures), { percent: 64, resetAt: new Date(resetsAt * 1000).toISOString(), windows: [{ spanMs: 7 * 86400000, percent: 64, resetAt: new Date(resetsAt * 1000).toISOString() }] })
   assert.deepEqual(calls.map(({ line, home, timeout }) => [line, home, timeout]), [['codex app-server', '/profile/team', 5000], ['codex app-server', '/profile/backup', 5000]])
   assert.deepEqual(calls[0].sent.map(({ method, params }) => [method, method === 'initialize' ? null : params]),
     [['initialize', null], ['initialized', undefined], ['account/rateLimits/read', { excludeResetCreditDetails: true }]])
