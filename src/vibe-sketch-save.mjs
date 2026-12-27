@@ -9,6 +9,7 @@ import { parseState, renderState } from './state-doc.mjs'
 import { sections, quoteLine, quoteFields, rowCells } from './spec-format.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { settleChoice } from './choices.mjs'
 
 // What a sketch has settled so far, kept where another device finds it. The ideation document is the
 // record; the wireframes are drawn in the git-ignored .tmp/sketch/<slug>/, so `save` copies them beside the
@@ -73,10 +74,11 @@ export async function restoreWireframes(root, slug) {
 
 // .tmp/sketch/<slug>/ → spec/ideation/<slug>/. While stage 2 is open every draft goes; once it has
 // ended only the kept views (and their css·svg) stay, so a dropped draft leaves the document's folder.
+// A stage that ended keeping no view leaves no file there.
 async function saveWireframes(root, slug, { kept, stage }) {
   const drafts = draftsOf(root, slug), views = viewsOf(root, slug)
   const [ours, theirs, synced] = [await wireframes(drafts), await wireframes(views), await readSynced(drafts)]
-  const wanted = (file) => stage < 2 || !file.endsWith('.html') || kept.has(file)
+  const wanted = (file) => stage < 2 || (kept.size > 0 && (!file.endsWith('.html') || kept.has(file)))
   const missing = [...kept].filter((file) => !ours.has(file) && !theirs.has(file))
   if (missing.length) fail(`## views의 [o] 줄이 가리키는 와이어프레임이 없습니다. .tmp/sketch/${slug}/에 그리거나 줄을 고친 뒤 다시 실행하세요.`, missing.map((file) => `${slug}/${file}`))
   const copied = [], removed = [], next = {}
@@ -94,6 +96,12 @@ async function saveWireframes(root, slug, { kept, stage }) {
   }
   if (ours.size) await writeSynced(drafts, next)
   return { copied: copied.sort(), removed: removed.sort() }
+}
+
+// The sketch stage of a record: the last stage finished (absent means 1) and the wireframe pages it keeps.
+function sketchStage(text, slug) {
+  const stage = quoteFields(quoteLine(text) ?? '').get('stage') ?? ''
+  return { stage: /^[0-3]$/.test(stage) ? Number(stage) : 1, pages: [...keptViews(text, slug)].filter((file) => file.endsWith('.html')).sort() }
 }
 
 // The STATE ideation row of an active document, with the st the document says.
@@ -115,7 +123,11 @@ function withIdeationRow(state, slug, st) {
 // vibe sketch save <slug>: one call per stop. Returns { ok, slug, stage, commit, wireframes, plan, remote }:
 // remote is where another device finds this state ('<remote>/<plan branch>', or the planning backup
 // branch), null when it stays on this device — `reason` then says why.
-export async function sketchSave(options = {}) {
+// A save that ends the sketch stage settles the sketch (ARCH-38): the pages its record keeps are recorded as the
+// choice of sketch:<slug>, none kept as dropped. `settled` is then { selected, recorded, shared }, `recorded` false
+// when no choice was written (no wireframe was ever saved, or the write failed: the record itself still settles it).
+export async function sketchSave(input = {}) {
+  const options = { settle: settleChoice, ...input }
   const slug = options.slug
   if (!SLUG.test(slug ?? '')) fail('스케치 이름(slug)은 소문자·숫자·하이픈 40자 이내입니다: vibe sketch save <slug>')
   const workspace = await inspectWorkspace(options)
@@ -124,12 +136,18 @@ export async function sketchSave(options = {}) {
   if (await designOf(workspace)) fail('이 checkout은 디자인 중입니다(vibe design). 디자인을 마감한 뒤 저장하세요.')
   const text = await readFile(path.join(root, doc), 'utf8').catch(() => null)
   if (text === null) fail(`${doc}가 없습니다. gusta-sketch의 ideation 템플릿을 그 경로로 복사해 지금까지 정한 것을 쓴 뒤 다시 실행하세요.`)
-  const fields = quoteFields(quoteLine(text) ?? ''), st = fields.get('st') ?? '', stage = /^[0-3]$/.test(fields.get('stage') ?? '') ? Number(fields.get('stage')) : 1
+  const st = quoteFields(quoteLine(text) ?? '').get('st') ?? '', { stage, pages } = sketchStage(text, slug)
   const state = await readFile(path.join(root, stateFile), 'utf8').catch(() => null)
   if (state === null) fail('spec/STATE.md가 없습니다.')
   const drawn = [...(await wireframes(draftsOf(root, slug))).keys()].map((file) => readFile(path.join(draftsOf(root, slug), file), 'utf8'))
   // Everything saved here goes straight to the shared planning branch: no secret value rides in it.
   await refuseSecrets(root, [text, state, ...await Promise.all(drawn)].join('\n'), '스케치 저장')
+  // The stage ends with this save when the saved record had it open, or kept other pages.
+  const before = sketchStage(await git(root, ['show', `HEAD:${doc}`], [128]) ?? '', slug)
+  const ends = stage >= 2 && (before.stage < 2 || before.pages.join() !== pages.join())
+  const settle = (selected) => options.settle({ targetRoot: root, kind: 'sketch', slug, selected }).catch(() => null)
+  // A drop is recorded while the drafts are still the listed options: the commit below takes them away.
+  let choice = ends && !pages.length ? await settle([]) : null
   const saved = await saveWireframes(root, slug, { kept: keptViews(text, slug), stage })
   const rowed = /^(open|ready)@\d{6}$/.test(st) ? withIdeationRow(state, slug, st) : state
   if (rowed !== state) await writeFile(path.join(root, stateFile), rowed)
@@ -149,7 +167,10 @@ export async function sketchSave(options = {}) {
       if (!(error instanceof SkillPackageError)) throw error
       return { ok: false, pushed: null, error: error.message, details: error.details }
     })
-  return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, plan, ...await published(session, plan, [doc, folder]) }
+  // A keep is recorded on the record as saved, after it went up, so the choice names what every device reads.
+  if (ends && pages.length) choice = await settle(pages)
+  const settled = ends ? { selected: pages, recorded: Boolean(choice), shared: Boolean(choice?.shared) } : null
+  return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled, plan, ...await published(session, plan, [doc, folder]) }
 }
 
 // Where the saved state is on the remote: the planning branch as last fetched holds the same document and wireframes.

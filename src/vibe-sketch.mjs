@@ -265,11 +265,15 @@ export async function sketchStatus(options = {}, injected = {}) {
   return { schemaVersion: 1, ok: true, sketches }
 }
 
-// A description that is not the form is refused before anything is saved.
+// A description that is not the form is refused before anything is saved. A save that settles the sketch takes its
+// served wireframes down (`stopped`: whether a server was running).
 async function sketchSaveChecked(options = {}, injected = {}) {
   const deps = { ...DEFAULTS, ...injected }
   if (SLUG.test(options.slug ?? '')) await readSketchOptions(sketchDir((await context(options, deps)).root, options.slug))
-  return (deps.save ?? sketchSave)(options)
+  const result = await (deps.save ?? sketchSave)(options)
+  if (!result.settled) return result
+  const { stopped } = await sketchStop({ targetRoot: options.targetRoot, slug: options.slug, env: options.env }, injected)
+  return { ...result, stopped: stopped.length > 0 }
 }
 
 export const SKETCH_STEPS = { serve: sketchServe, save: sketchSaveChecked, stop: sketchStop, status: sketchStatus }
@@ -280,9 +284,10 @@ export function renderSketch(step, result) {
     + (result.preview ? `  미리보기 주소: ${result.preview}\n` : result.previewError ? `  미리보기 주소를 열지 못했습니다: ${result.previewError}\n` : '')
     + (result.restored ? `  spec/ideation/${result.slug}/에 저장된 와이어프레임을 받았습니다: ${[...result.restored, ...result.removed.map((file) => `-${file}`)].join(', ')}\n` : '')
     + (result.conflicts ? `  여기서 고친 초안은 그대로 뒀습니다(저장된 것과 다름): ${result.conflicts.join(', ')}\n` : '')
-  if (step === 'save') return result.remote ? `스케치 ${result.slug} 저장: ${result.remote}${result.backup ? '(기획 사본)' : ''}에 올렸습니다${result.commit ? ` (${result.commit.slice(0, 12)})` : ''}.\n`
+  const settled = result.settled?.recorded ? `스케치 ${result.slug}: ${result.settled.selected.length ? `고른 와이어프레임을 선택으로 기록했습니다(${result.settled.selected.join(', ')})` : '버린 것으로 기록했습니다'}${result.settled.shared ? '' : ' — 이 기기에만'}.\n` : ''
+  if (step === 'save') return settled + (result.remote ? `스케치 ${result.slug} 저장: ${result.remote}${result.backup ? '(기획 사본)' : ''}에 올렸습니다${result.commit ? ` (${result.commit.slice(0, 12)})` : ''}.\n`
     : ['plan-disabled', 'no-remote', 'plan-branch-not-on-remote'].includes(result.reason) ? `스케치 ${result.slug} 저장: 이 기기에만 저장했습니다(${result.reason}).\n`
-      : `스케치 ${result.slug} 저장: 원격에 올리지 못했습니다(${result.plan.error ?? result.reason}) — 다른 기기에서 이어 갈 수 없다고 보고하세요.\n${(result.plan.details ?? []).map((line) => `  ${line}\n`).join('')}${result.plan.nextAction ? `  ${result.plan.nextAction}\n` : ''}`
+      : `스케치 ${result.slug} 저장: 원격에 올리지 못했습니다(${result.plan.error ?? result.reason}) — 다른 기기에서 이어 갈 수 없다고 보고하세요.\n${(result.plan.details ?? []).map((line) => `  ${line}\n`).join('')}${result.plan.nextAction ? `  ${result.plan.nextAction}\n` : ''}`)
   if (step === 'stop') return result.stopped.length ? `정지: ${result.stopped.join(', ')}\n` : '정지할 스케치 서버가 없습니다.\n'
   if (!result.sketches.length) return '기록된 스케치 서버가 없습니다.\n'
   return result.sketches.map((entry) => `${entry.slug}  ${entry.url}  ${entry.alive ? '실행 중' : '멈춤'}  ${entry.dir}`).join('\n') + '\n'

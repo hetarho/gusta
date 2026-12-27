@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, writeFile, rm, access } from 'node:fs/promise
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { machines, git, execute } from './helpers/vibe-fixture.mjs'
-import { sketchServe, sketchStop, renderSketch } from '../src/vibe-sketch.mjs'
+import { sketchServe, sketchStop, renderSketch, SKETCH_STEPS } from '../src/vibe-sketch.mjs'
 import { sketchSave } from '../src/vibe-sketch-save.mjs'
 import { vibePlanSync } from '../src/vibe-plan.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
@@ -51,6 +51,9 @@ const draw = async (root, files) => {
 const drawn = async (root) => (await readdir(path.join(root, '.tmp/sketch', SLUG)).catch(() => [])).filter((name) => name !== '.synced').sort()
 const kept = async (root, ref) => (await git(root, 'ls-tree', '-r', '--name-only', ref, '--', `spec/ideation/${SLUG}/`)).split('\n').filter(Boolean).map((file) => path.basename(file))
 const save = (root) => sketchSave({ targetRoot: root, slug: SLUG })
+const CHOICE = `refs/gusta/choices/sketch/${SLUG}`
+// The choice stored for the sketch at a repository, or null.
+const choice = async (root) => { try { return JSON.parse(await git(root, 'show', `${CHOICE}:selection.json`)) } catch { return null } }
 // The wireframe server itself is not under test here: serve is asked only for what it brings back.
 const serve = async (t, root) => {
   t.after(() => sketchStop({ targetRoot: root, slug: SLUG }, { alive: () => false }).catch(() => {}))
@@ -109,6 +112,14 @@ test('a sketch stopped in the middle of a stage goes on from another device: wha
   await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] cards: card grid → ${SLUG}/cards.html\n- [x] table: dense table ← hides the tag colours`, open: '- -' }))
   const done = await save(a)
   assert.deepEqual([done.ok, done.stage, done.remote, done.wireframes.removed], [true, 2, 'origin/main', ['index.html']])
+  // Ending the stage recorded the kept wireframe as the choice, where every device reads it. No save before did.
+  assert.deepEqual([first.settled, second.settled, third.settled], [null, null, null])
+  assert.deepEqual(done.settled, { selected: ['cards.html'], recorded: true, shared: true })
+  const stored = await choice(remote)
+  assert.deepEqual([stored.id, stored.selected, stored.dismissed, stored.discarded], [`sketch:${SLUG}`, ['cards.html'], true, undefined])
+  assert.match(renderSketch('save', done), /^스케치 tag-filter: 고른 와이어프레임을 선택으로 기록했습니다\(cards\.html\)\.\n스케치 tag-filter 저장: origin\/main에 올렸습니다/)
+  // The same record saved again settles nothing anew.
+  assert.equal((await save(a)).settled, null)
   assert.deepEqual(await kept(remote, 'main'), ['cards.html', 'tag.svg', 'kit.css'])
   assert.deepEqual(await drawn(a), ['cards.html', 'icons', 'index.html', 'kit.css', 'notes.md'])
   const closed = await lintSpec({ targetRoot: a })
@@ -118,6 +129,54 @@ test('a sketch stopped in the middle of a stage goes on from another device: wha
   await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] cards: card grid → ${SLUG}/cards.html\n- [o] board: kanban → ${SLUG}/board.html` }))
   await assert.rejects(save(a), (error) => { assert.match(error.message, /## views의 \[o\] 줄이 가리키는 와이어프레임이 없습니다/); assert.deepEqual(error.details, [`${SLUG}/board.html`]); return true })
   assert.equal(await git(a, 'rev-parse', 'HEAD'), head)
+})
+
+test('a stage that ends keeping no wireframe records the sketch as dropped, removes its wireframes and stops the served sketch', async (t) => {
+  const { a, remote } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  const calls = []
+  const stops = { alive: () => false, kill: (pid, signal) => calls.push([pid, signal]) }
+  const step = () => SKETCH_STEPS.save({ targetRoot: a, slug: SLUG }, stops)
+  // Dropped before any wireframe was saved: nothing to record, the stage still ended.
+  await writeFile(path.join(a, DOC), ideation({ stage: 2 }))
+  assert.deepEqual((await save(a)).settled, { selected: [], recorded: false, shared: false })
+  assert.equal(await choice(remote), null)
+
+  // Drafts published while the stage is open (stage 0 and 1 record nothing), served from this checkout.
+  await writeFile(path.join(a, DOC), ideation({ stage: 1, views: '- [x] wizard: step by step ← too slow for repeat use' }))
+  await draw(a, { 'kit.css': '.c-Card {}\n', 'cards.html': '<main>cards</main>\n', 'table.html': '<main>table</main>\n' })
+  const open = await step()
+  assert.deepEqual([open.settled, open.stopped, await choice(remote)], [null, undefined, null])
+  assert.deepEqual(await kept(remote, 'main'), ['cards.html', 'kit.css', 'table.html'])
+  await serve(t, a)
+  assert.equal((await SKETCH_STEPS.status({ targetRoot: a, slug: SLUG }, stops)).sketches.length, 1)
+
+  // The stage ends with [x] lines only: dropped, every wireframe file gone, the server record gone.
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: '- [x] cards: card grid ← too playful\n- [x] table: dense table ← hides the tag colours' }))
+  const dropped = await step()
+  assert.deepEqual([dropped.ok, dropped.settled, dropped.stopped], [true, { selected: [], recorded: true, shared: true }, true], JSON.stringify(dropped))
+  const stored = await choice(remote)
+  assert.deepEqual([stored.id, stored.selected, stored.dismissed, stored.discarded], [`sketch:${SLUG}`, [], true, true])
+  assert.deepEqual([await kept(remote, 'main'), await exists(path.join(a, 'spec/ideation', SLUG))], [[], false])
+  assert.equal((await SKETCH_STEPS.status({ targetRoot: a, slug: SLUG }, stops)).sketches.length, 0)
+  assert.match(renderSketch('save', dropped), /^스케치 tag-filter: 버린 것으로 기록했습니다\.\n/)
+})
+
+test('a kept wireframe the remote does not take is still recorded where the save runs', async (t) => {
+  const { a, temporary } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }))
+  await draw(a, { 'cards.html': '<main>cards</main>\n', 'table.html': '<main>table</main>\n' })
+  await save(a)
+  await git(a, 'remote', 'set-url', 'origin', path.join(temporary, 'gone.git'))
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] cards: card grid → ${SLUG}/cards.html` }))
+  const done = await save(a)
+  assert.deepEqual([done.ok, done.settled], [false, { selected: ['cards.html'], recorded: true, shared: false }], JSON.stringify(done))
+  assert.deepEqual((await choice(a)).selected, ['cards.html'])
+  // A failed choice write holds nothing: the save stands and says no choice was recorded.
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] table: dense table → ${SLUG}/table.html` }))
+  const again = await sketchSave({ targetRoot: a, slug: SLUG, settle: async () => { throw new Error('no ref') } })
+  assert.deepEqual([Boolean(again.commit), again.settled], [true, { selected: ['table.html'], recorded: false, shared: false }])
 })
 
 test('what cannot reach the remote stays on this device and the result says why; the next save sends it', async (t) => {
