@@ -608,6 +608,7 @@ gusta-kind: sessions
 - 261227 decided HYPER-10: Codex 사용량을 화면에 어떻게 보일까 → 선택: 배정이 쓰는 수치의 창(가장 많이 찬 창) 하나를 사용량·잔여량·초기화 시각으로 보인다. 저장 형식과 "가장 찬 창" 규칙이 그대로라 정책·설정이 바뀌지 않는다. 대안: Codex가 알려 주는 창(짧은 창과 주간)을 줄마다 모두 보이기 — 저장 형식에 창 목록을 더해야 한다. 바꾸려면 /gusta sketch.
 - 261227 decided HYPER-10: Codex 사용량을 언제 읽을까 → 선택: 지금 Claude의 명령 읽기와 같이 계정 화면을 열 때 읽고 로비의 기록에 남겨 기존 90% 전환이 쓴다. 대안: 하루 한 번 읽기·새로 고침 버튼·배정 직전 읽기 — ideation account-reset-pace의 열린 질문이라 이번 범위에 넣지 않았다.
 - 261227 decided T561: 읽은 적 없는 Codex 계정의 문구 → 선택: 조회 실패·미지원이면 지금과 같은 `tool-reports-none` 문장을 유지하고, 전에 읽은 수치가 있던 계정만 `no-report-yet`로 보인다. 대안: Codex를 항상 `no-report-yet`로 — 실패 때 화면 문구가 지금과 달라진다. 또 T561은 테스트 밖 touches가 6개(기준 5)지만 여섯째가 docs/design-notes.md 한 문단이라 요청대로 태스크 하나로 두었다(대안: 서버·웹 두 태스크).
+- 261227 suggest T560: test/hyper-lobby.test.mjs의 "the real engine starts an approved proposal…" 테스트는 중단된 실행의 호스트가 끝나기 전에 폴더를 지우고 maxRetries로 가린다(지운 뒤 폴더가 다시 생길 수 있음). lobby()의 stops에 runningPlan의 ended()를 넣고 maxRetries를 빼는 태스크
 
 ## unlanded
 | id | tag | branch | commit | at |
