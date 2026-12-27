@@ -26,14 +26,13 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
-| unfinished-sketch-topics | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 55 | 55 | - | 0 |
-| HYPER | 67 | 67 | - | 0 |
+| ARCH | 56 | 56 | - | 0 |
+| HYPER | 68 | 68 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +47,12 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T611 | The catalog of choices lists no option without a wireframe, and the planning record settles a topic | ARCH | - | todo |
+| T612 | Keeping a variant records the choice and ending a comparison records the drop | ARCH HYPER | T611 | todo |
+| T613 | Ending the sketch stage records the kept wireframe, and dropped planning records the drop | ARCH | T611 | todo |
+| T614 | The server exhibits a branch's working screen as a showcase of one option and names no preview to the owner | HYPER ARCH | T611 | todo |
+| T615 | The room shows a branch's working screen in Showcase, and the Start button of an empty view is readable | HYPER | T614 | todo |
+| T616 | The sketch skill and the coordinator's prompt name the steps that settle a sketch or showcase | ARCH HYPER | T612 T613 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +66,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)
 - gusta-implement-task T609 (the server's usage figures in a project's routing: T609 first, then T610)
 - gusta-implement-task T597 (release record: T597 first, then T598 T600 T601, then T599 T602)
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)

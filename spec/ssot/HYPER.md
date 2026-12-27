@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r67 | One always-on server commands every project and administers itself from the owner's phone.
+> r68 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -21,7 +21,7 @@ gusta-first: [1, 2, 5]
 - HYPER-3 [o] The web client has a lobby and one room per project.
   - Lobby: the owner's conversations with the hyper orchestrator →=HYPER-39. A conversation is one coordinator session →=ARCH-12, run by the tool the `orchestrator` setting and the `agents` policy choose →=ARCH-15. The owner's own choice for a conversation comes first →=HYPER-38.
   - Room: the project's Chat conversations, each with a coordinator session of its own →=ARCH-12 →=HYPER-39. Questions, choices, approvals and Stop are exchanged in the room and never relayed through the lobby. ← relaying doubles tokens and shortens the project's questions
-  - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, reports and previews.
+  - A room shows messages formatted from text →=ARCH-11, the turn's plan →=ARCH-8, questions with option buttons →=ARCH-23, the run band and its Stop →=ARCH-13, reports, sketches and showcases.
 - HYPER-4 [o] Notices reach the lobby without a model call.
   - A notice is posted only for what the owner has to know:
     - a room asks the owner a question, as a notification counts one →=HYPER-34
@@ -29,11 +29,11 @@ gusta-first: [1, 2, 5]
     - a run ends or stops
     - a room's turn fails
     - a session changes account →=ARCH-16 or a sign-in expires
-    - a preview fails to start, or a published version fails to take over →~HYPER-48
+    - a sketch or a showcase fails to open, or a published version fails to take over →~HYPER-48
     - an agent tool stays behind its newest version or stops working after an update →~HYPER-51
   - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~HYPER-10. ← a notice for every answer buries the ones the owner has to act on
   - A notice of such an answer that was posted earlier is not shown.
-  - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the conversation, the report and the previews. A notice that comes from no conversation links to the room.
+  - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt and report, and links to the conversation, the report and the sketches and showcases. A notice that comes from no conversation links to the room.
   - The hyper orchestrator's model is called only for an owner message in the lobby, a button on one of the owner's screens →~HYPER-19 or an allowed rights request →~HYPER-18. ← no quota is spent while waiting
 - HYPER-5 [o] The server has three planes, control, preview and external, and nothing crosses between them.
   - The control plane carries the web client, the lobby, rooms, reports and project management. It listens only on the address the owner sets and defaults to loopback. GUSTA never opens it to the public internet. A private network the owner runs carries it to the phone and supplies HTTPS in front of it. The control plane accepts only the host names the owner lists.
@@ -48,7 +48,8 @@ gusta-first: [1, 2, 5]
   - Anyone with the address opens a preview without signing in.
   - A comparison's prototype variants and sketch wireframes get their addresses when they are served: three variants open three addresses. The room exhibits wireframes in its Sketch view and variants in its Showcase view →=HYPER-53, and the owner states the choice in the room.
   - A project session opens previews of its own project only. What it serves from a folder that is no checkout of that project gets no address and no entry in the room, and its failure is not told. ← a suite that runs inside a session serves fixture projects
-  - A branch preview starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no branch preview and the room says so.
+  - The owner is shown sketches and showcases only. No view, notice, line or button names a preview as a thing of its own, apart from the name of the domain setting. ← the address is how a picture is served, not something the owner looks after
+  - A branch's working screen is a showcase of one option →=HYPER-53. It starts when the owner or the project's coordinator asks for it in the room. The coordinator supplies the command that serves it. A project that cannot serve one has no such showcase and the room says so.
   - The coordinator is told what the serve command must do before it runs one:
     - It runs in a new worktree that holds tracked files only. The command itself supplies the environment values and the API the screen needs.
     - The address is public HTTPS, so the screen calls an API on its own origin or over HTTPS, never one on localhost. ← a visitor's browser resolves localhost to the visitor's own device
@@ -56,13 +57,13 @@ gusta-first: [1, 2, 5]
     - The server binds to 127.0.0.1 on `$PORT` only.
   - An address stays the same for its project and branch or variant while the preview is open.
   - A preview stays open only while there is something to look at. It closes by itself when:
-    - the owner's choice for its comparison is recorded, or the comparison is dropped: every preview of that comparison closes
+    - its sketch or comparison is settled →=ARCH-38: every preview of it closes
     - its branch has landed or no longer exists. Landed is read as for a workspace →=ARCH-33, whether or not the preview ever saw the branch ahead
     - its server no longer runs, or never started
     - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
     - the owner closes it
   - A closed preview is stopped and leaves the room's views, and its address no longer answers.
-  - A closing is told in one line, which previews closed and why, without a model call →~HYPER-4. The line stands in the conversation whose session opened the preview.
+  - A closing is told in one line, which sketches and showcases closed and why, without a model call →~HYPER-4. The line stands in the conversation whose session opened the preview.
     - A session names its conversation when it opens a preview. That name only places the line, as for a rights request →=HYPER-18.
     - A preview that names no conversation, or one that is not the project's, is told in no conversation. ← a line about a preview that another conversation opened is noise where the owner has just started
   - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
@@ -318,7 +319,7 @@ gusta-first: [1, 2, 5]
   - No part of a notice is cut off or covered. A long one scrolls inside its card, and the list scrolls inside the panel. The panel stays inside the screen and clear of the safe areas at every screen size and text size →~HYPER-15.
   - It closes with its close button, a press outside it, a push upwards or Escape.
   - A card and an opened row name the conversation by its title when the notice has one.
-  - A link to a conversation, a room, a report or the accounts view opens that view and closes the panel. A conversation whose tab is closed opens as a tab →=HYPER-39. A preview link opens the preview and leaves the panel open.
+  - A link to a conversation, a room, a report or the accounts view opens that view and closes the panel. A conversation whose tab is closed opens as a tab →=HYPER-39. A link to a sketch or a showcase opens its address and leaves the panel open.
   - The panel never opens by itself. ← it would cover the conversation and the input box
   - Using it calls no model →~HYPER-4 and changes nothing on the server.
   - The upgrade notice →~HYPER-21 keeps its place in the lobby and is not in the panel.
@@ -691,7 +692,9 @@ gusta-first: [1, 2, 5]
   - A device that may not reconnect sees the code entry alone. The page never says why Reconnect is gone.
   - The external access section lists the devices that may reconnect with the label, the scope and the time until which they may. It removes one of them or all.
 - HYPER-53 [o] A room's Sketch and Showcase views each exhibit one comparison that waits for the owner's choice, one option at a time.
-  - Sketch exhibits the wireframes of the project's sketches. Showcase exhibits the working variants of its prototype comparisons →~HYPER-6. ← sketch and showcase are how the owner chooses, and a view that waits for a request to fill it is never opened
+  - Sketch exhibits the wireframes of the project's sketches. Showcase exhibits the working variants of its prototype comparisons and the working screen of a branch →~HYPER-6.
+  - A topic waits from when its wireframes or working screens exist until it is settled →=ARCH-38. Planning without a wireframe is no topic: it is not exhibited and not counted.
+  - A showcase of one option, a branch's working screen, offers Say what to change and Open, without Choose this one. It leaves the view when its preview closes →=HYPER-6. ← sketch and showcase are how the owner chooses, and a view that waits for a request to fill it is never opened
   - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~HYPER-4, starts no session and changes nothing.
   - A view shows one topic: the newest one without a choice. Where several wait, one line names how many and switches between them.
   - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~HYPER-37
@@ -712,14 +715,13 @@ gusta-first: [1, 2, 5]
   - A held room →=HYPER-46 shows both views and offers no pick that starts work.
   - While a view is open it is read again when the room's state changes and at least once a minute. A failed read keeps what was shown and says why →=HYPER-13.
   - An external session reads both views of a room in its scope and nothing of another room →=HYPER-32. Its picks do what that session may do in the room.
-- HYPER-54 [o] Under the hosted product, Live lists what else the project shows and has done: its branch previews, its proposals without a choice, the sessions at work and its reports.
+- HYPER-54 [o] Under the hosted product, Live lists what else the project has done: its proposals without a choice, the sessions at work and its reports.
   - They are read as the Sketch view is →=HYPER-53: without a model call, starting nothing and changing nothing.
-  - Branch previews →=HYPER-6: each with its branch and a link to its address.
   - Yammy candidates without a choice: each leads to a new conversation →=HYPER-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
   - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. Stop stays in the conversation →=ARCH-13.
   - Reports: every report of the project's folder and of the workspaces of its conversations →=HYPER-41, newest first, each once. A row shows its title, its time and the first lines of its result, and pressing it opens the whole report. More rows load as the owner scrolls. ← a whole report is long, and the owner looks for what happened
   - A link to a report →=HYPER-29 opens Live with that report open.
-  - Each of the four is one folded line with its count, and a part without a row is not shown. ← Live is first the hosted product
+  - Each of the three is one folded line with its count, and a part without a row is not shown. ← Live is first the hosted product
   - No view of the room lists tasks or counts inbox entries. Questions and rights requests stand in their conversations →=HYPER-39 and the inbox opens from the menu →=HYPER-45. ← a list that only grows hides whose turn it is
   - Live is of one room. No view gathers the sessions or reports of every project.
   - An external session reads these of a room in its scope →=HYPER-32, and none of its picks opens the inbox.
@@ -738,11 +740,11 @@ gusta-first: [1, 2, 5]
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - add: owner(Git URL | folder under the root) → clone(fails ⇒ reason, nothing registered) → GUSTA lacking for the coordinator's tool ⇒ install and commit(fails ⇒ folder as before, reason in the answer) → registered → room(GUSTA missing ⇒ held)
-- command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
+- command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a sketch or a showcase)
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) | external device(reconnect request) → device(client in the foreground ⇒ none) → owner presses → room
-- notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | report | accounts | preview | close)
+- notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | report | accounts | sketch or showcase | close)
 - press: owner(presses) → shown at once(done | in progress) → server(taken ⇒ mark leaves | refused ⇒ taken back with the reason | connection lost ⇒ decided after reconnecting)
-- preview: comparison served | branch preview asked → public address → open while there is something to look at(choice recorded | comparison dropped | branch landed or gone | server gone | land branch unopened for 24 hours | owner closes ⇒ closed, worktree removed, room told)
+- preview: sketch or comparison served | branch's working screen asked → public address → hung in Sketch or Showcase → open while there is something to look at(choice recorded | comparison or planning dropped | branch landed or gone | server gone | land branch unopened for 24 hours | owner closes ⇒ closed, worktree removed, room told)
 - domain: owner enters the DNS token → server(DNS record → certificate → preview base) → previews open under the owner's domain
 - rights: project asks(kind | reason) → approval card(once | always | refuse) → administrator acts → room told → project continues
 - screens: owner asks | agent proposes → change on dev → owner(keep ⇒ prod | drop) → prod(fails to start ⇒ returns)
@@ -767,7 +769,7 @@ gusta-first: [1, 2, 5]
 - toast: notice(passing ⇒ leaves | warning that lasts ⇒ rests as a coin → press ⇒ told again → reason gone ⇒ ends)
 - client build: client(learns the server's version) → same ⇒ goes on | differs ⇒ reloads once, the draft kept
 - exhibit: request that changes a screen → wireframes(Sketch) → owner(swipes | chooses ⇒ message prepared in its conversation | says what to change) → working variants on the go-ahead(Showcase) → owner(chooses) → spec and tasks
-- record: owner(room → Live) → branch preview | proposal ⇒ new conversation with the request prepared | session at work | report ⇒ whole report
+- record: owner(room → Live) → proposal ⇒ new conversation with the request prepared | session at work | report ⇒ whole report
 - room menu: owner(menu button) → sheet(new conversation | project settings | inbox | Yammy | past conversations) → its sheet or action
 - settings: owner(room menu → project settings | lobby Settings → GUSTA settings) → row(buttons | switch | field) → saved at the press(widens or publishes ⇒ yes first | refused ⇒ old value with the reason) → next session
 - inbox: owner(room menu → inbox) → kind → row(confirm ⇒ out of the inbox, one log line | answer or change ⇒ text into the input box)
@@ -794,6 +796,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r68 261227 HYPER-3✎ HYPER-4✎ HYPER-6✎ HYPER-29✎ HYPER-53✎ HYPER-54✎ Branch previews listed in Live and named to the owner as previews → a branch's working screen is a showcase of one option, and the owner is shown sketches and showcases only. Planning without a wireframe exhibited and counted as a Sketch topic → no topic. A topic closed by a recorded choice alone → settled as ARCH-38 says.
 - r67 261227 HYPER-6✎ A session's project channel opened a preview for whatever folder it served → for a checkout of its own project only. Closings told in the conversation used last → in the conversation that opened the preview, and in none when it named none.
 - r66 261227 HYPER-55+ Live showed no version and nothing that waits for a release → one line at its top with the newest release and the waiting count, opening the release record.
 - r65 261227 HYPER-53✎ An external session's pages framed nothing → they frame the addresses under the preview base. An option that is not framed offered the picks → it offers its words and Open alone.

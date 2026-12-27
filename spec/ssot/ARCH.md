@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r55 | Development and verification rules for the GUSTA kit.
+> r56 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -449,7 +449,18 @@ gusta-first: [1, 3, 5]
   - The record is not a public changelog. GUSTA writes no other release notes of a project and reads the record of no other project.
   - It names no branch and no commit. ← the owner reads versions and changes, not Git
 
+- ARCH-38 [o] A sketch or a showcase exists only while it helps a decision, and the step that settles it takes it down.
+  - A sketch is a set of wireframes and a showcase is one or more working screens. Planning without a wireframe is no sketch: its ideas and open questions are no options, in the catalog of choices and in every view that reads it.
+  - The choice is recorded by the step the coordinator takes anyway, with no command of its own:
+    - keeping a wireframe when the sketch stage ends records it as chosen
+    - keeping a variant records it as chosen
+    - ending a comparison without a pick, or closing the planning as dropped, records it as dropped
+  - A keep that cannot publish still records the choice where it runs. ← a topic that waits after the owner chose is asked about again
+  - Where no choice is recorded, the planning record settles it: a kept wireframe, a kept variant, a later stage or a converted record means decided. ← a comparison made outside these steps must not wait for good
+  - After the record, the wireframes not kept and the variants not chosen are removed, with their worktrees and branches. The kept wireframe, the chosen variant's branch and the choice record stay.
+  - A settled sketch or showcase is listed as past by its title, its day and the option chosen, in words only.
 ## chg
+- r56 261227 ARCH-38+ A choice recorded by a command of its own, ideas of planning without a wireframe listed as options → recorded by the step that keeps or drops, the planning record settling what no step recorded, and no option without a wireframe.
 - r55 261227 ARCH-16✎ A figure the hyper orchestrator's server read stayed in the server's record → it reaches the record of every project the server hosts, where the later read of two figures stands.
 - r54 261227 ARCH-37+ No record of what waits for a release → `spec/RELEASES.md`: waiting entries written when code lands, moved under the release when the release branch moves.
 - r53 261227 ARCH-23✎ No choice of several options at once, asked in text → a question the coordinator marks as taking several: options tick, and Send sends the ticked ones as one message.

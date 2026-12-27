@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION unfinished-sketch-topics
-> st:open@261227 | stage:2 | A sketch or showcase hangs only while it helps a choice and comes down by itself, and a branch's working screen hangs in Showcase instead of being a preview
+> st:converted@261227 | stage:3 | A sketch or showcase hangs only while it helps a choice and comes down by itself, and a branch's working screen hangs in Showcase instead of being a preview
 
 ## vision
 The owner saw "Sketch 3" in a room with no planning in progress. The three topics were ideation records left open without a wireframe: deferred directions and open questions. The view offered "Choose this one" on a question and said to reopen a picture that never existed.
@@ -19,7 +19,7 @@ Second report: on the empty Showcase view the Start button is a plain yellow box
 - [o] What was a branch preview hangs in the Showcase view as a showcase with one working screen ← the owner's words; a showcase also helps a decision by showing, not only by comparing
 - [o] The Start button of an empty view shows its words in the colour of a primary button ← repair: the empty view's quiet text colour overrides the button's
 - [x] Unfinished planning named in the room with a way into its conversation ← the owner: it need not be shown there
-- [?] How far "preview" is removed: the owner-facing notion and the session command, or every name down to the domain setting and the server's plane
+- [o] The preview is removed as a thing the owner is shown. The domain's name, the address, the server's internal names and the session command stay ← the owner: remove the internal entity from what the user experiences, the domain's name is fine
 
 ## shape
 - flow: a session makes a sketch or a showcase when a decision needs a picture → it hangs in its view and is counted → the owner chooses, or the planning is dropped → that step takes it down
@@ -33,9 +33,8 @@ Second report: on the empty Showcase view the Start button is a plain yellow box
 - -
 
 ## domains
-- [o] HYPER: HYPER-6 states what closes a comparison and HYPER-53 states what counts as a waiting Sketch topic and how unfinished planning is reached
+- [o] ARCH: what a sketch and a showcase are and which step settles them →ARCH
+- [o] HYPER: a branch's working screen as a showcase, what waits in the views, no preview named to the owner →HYPER
 
 ## open
-- How far the word and notion "preview" is removed
-- Whether the line of past sketches and showcases stays as a record in words (assumed: it stays)
-- How a showcase with one working screen is closed and what its picks are (assumed: closed as a branch preview is today, with Say what to change and Open)
+- -
