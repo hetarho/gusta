@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-kittool
-> mode:autopilot | host:srv2304254 | from:2026-12-27T12:26:12.506Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T12:26:12.506Z | to:2026-12-27T12:51:49.949Z | push:develop
 
 ## done
 - task T574: completed · claude/sonnet@high → claude[default] (75b77d078b89)
@@ -492,6 +492,10 @@ gusta-kind: report
 - review T575 (unit 2): changes_requested by codex, 2 findings → T576
 - review T576 (unit 3): approved by codex
 - review T576 (unit 4): approved by codex, 1 findings
+- time: 26m — implementation 22m/5 (model 20m, task checks 2m), gate 0m, CI 0m, host 3m; slowest T574 14m; input 9.1M tokens, cache read 96%
+- task checks: 5 runs, 2m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-kittool-17ff1d85 at a689434be82a7c3042829bac7b3bfbb77e87d286
