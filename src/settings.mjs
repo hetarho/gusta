@@ -263,6 +263,8 @@ function handedSettings() {
   const handed = process.env[GLOBAL_SETTINGS] ? JSON.parse(process.env[GLOBAL_SETTINGS]) : null
   return handed?.file === globalSettingsFile() ? handed : null
 }
+// Whether this is such a session: what holds for every project is then the server's, not a file of this user.
+export const globalsHandedOver = () => Boolean(handedSettings())
 // The variable for a session of the user with this home. The server's own keys stay out.
 export async function handOverSettings(home) {
   const text = await readGlobalSettings(), server = Object.keys(SETTINGS).filter(key => SETTINGS[key].group === 'server')

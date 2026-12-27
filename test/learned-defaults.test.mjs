@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import path from 'node:path'
 import os from 'node:os'
-import { mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { execute, git } from './helpers/vibe-fixture.mjs'
 import { LEARNED_LIMITS, askInstruction, defaultAdd, defaultConfirm, defaultList, defaultRefuse, defaultRemove, learnedFile, listText, note } from '../src/learned-defaults.mjs'
 import { learnedCLI } from '../src/taste-cli.mjs'
+import { handOverSettings } from '../src/settings.mjs'
 
 const DAY = 86400000
 async function store(t) {
@@ -146,6 +147,40 @@ test('a machine file that cannot be written says who writes it', { skip: process
   await assert.rejects(defaultAdd(s.deps, { line: 'Line', global: true }), /owner's press on the card or in the menu/)
   await assert.rejects(defaultConfirm(s.deps, { id, global: true }), /owner's press/)
   assert.equal((await defaultList(s.deps)).candidates.length, 1)
+})
+
+// The environment is the one src/hyper-launch.mjs gives a room's tool: the project user's home and the handed settings.
+test('a project session of a server with the two users writes no default for every project', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-learned-room-'))
+  const names = ['HOME', 'XDG_CONFIG_HOME', 'GUSTA_GLOBAL_SETTINGS'], before = names.map(name => process.env[name])
+  t.after(async () => {
+    names.forEach((name, index) => before[index] === undefined ? delete process.env[name] : process.env[name] = before[index])
+    await rm(dir, { recursive: true, force: true })
+  })
+  const root = path.join(dir, 'project'), home = path.join(dir, 'project-user'), own = path.join(home, '.config', 'gusta', 'LEARNED.json')
+  await mkdir(root)
+  await mkdir(path.dirname(own), { recursive: true })
+  await execute('git', ['init', '-q', root])
+  process.env.XDG_CONFIG_HOME = path.join(dir, 'service-user')
+  const session = { ...await handOverSettings(home), HOME: home, GUSTA_HYPER_PROJECT: 'p' }
+  delete process.env.XDG_CONFIG_HOME
+  Object.assign(process.env, session)
+  const run = async (conversation, ...args) => {
+    const out = []
+    await learnedCLI([...args, '--target', root], { env: { ...session, GUSTA_HYPER_CONVERSATION: `00000000-0000-4000-8000-00000000000${conversation}` }, print: line => out.push(line) })
+    return out.join('\n')
+  }
+  const id = /candidate · (\S+)/.exec(await run(1, 'note', '--line', 'Line'))[1]
+  await assert.rejects(run(1, 'default', 'confirm', id, '--global'), /owner's press on the card or in the menu/)
+  await assert.rejects(run(1, 'default', 'add', '--line', 'Line', '--global'), /owner's press/)
+  await assert.rejects(run(1, 'default', 'add', '--line', 'Other', '--global'), /owner's press/)
+  await assert.rejects(stat(own), { code: 'ENOENT' })
+  assert.match(await run(1, 'default', 'list'), new RegExp(`^candidate · ${id} · Line · 1/3 conversations`))
+  // A file in the project user's home is no store of the server: it is neither shown nor removed.
+  await writeFile(own, JSON.stringify({ schemaVersion: 1, defaults: [{ id: 'own', line: 'Planted', at: '2026-01-01T00:00:00.000Z', conversations: 0 }], candidates: [] }))
+  assert.doesNotMatch(await run(1, 'default', 'list'), /Planted/)
+  await assert.rejects(run(1, 'default', 'remove', 'own', '--global'), /No default or candidate/)
+  assert.match(await run(1, 'default', 'confirm', id), /^default · project · /)
 })
 
 test('the CLI keeps the project file in the common Git directory and refuses a delegated run', async t => {

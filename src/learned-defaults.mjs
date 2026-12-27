@@ -6,12 +6,15 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { controlTransaction } from './loop-control.mjs'
 import { machineFile } from './project-registry.mjs'
+import { globalsHandedOver } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 export const LEARNED_LIMITS = { candidates: 12, defaults: 12, global: 12, line: 160, conversations: 3, expiryDays: 60 }
 export const CONVERSATION_ENV = 'GUSTA_CONVERSATION'
 export const learnedFile = runtime => path.join(runtime, 'learned.json')
-export const globalLearnedFile = () => machineFile('LEARNED.json')
+// null in a project session of a server with the two users (ARCH-18): its home is the project user's, where the same
+// path is no store of the server. Such a session reads and writes no default for every project.
+export const globalLearnedFile = () => globalsHandedOver() ? null : machineFile('LEARNED.json')
 
 const SCHEMA = 1
 const DAY = 86400000
@@ -21,16 +24,16 @@ const last = candidate => candidate.conversations.at(-1)?.at ?? ''
 const oldestFirst = (a, b) => last(a).localeCompare(last(b))
 
 // deps: { runtime, machine, now() -> Date, conversation, newId(), guard(text) throws on a credential }.
-// `machine` is the file of every project. Each default has the one the CLI uses.
+// `machine` is the file of every project, null where the session has none. Each default has the one the CLI uses.
 const context = deps => ({
-  file: learnedFile(deps.runtime), machine: deps.machine ?? globalLearnedFile(),
+  file: learnedFile(deps.runtime), machine: deps.machine === undefined ? globalLearnedFile() : deps.machine,
   now: deps.now ?? (() => new Date()), newId: deps.newId ?? (() => randomUUID().slice(0, 8)),
   conversation: deps.conversation, guard: deps.guard ?? (() => {}),
 })
 
 async function read(file, now, { tolerant = false } = {}) {
   let doc
-  try { doc = JSON.parse(await readFile(file, 'utf8')) } catch (error) {
+  if (file !== null) try { doc = JSON.parse(await readFile(file, 'utf8')) } catch (error) {
     if (error.code !== 'ENOENT' && !(tolerant && DENIED.has(error.code))) throw error
   }
   if (doc && doc.schemaVersion !== SCHEMA) fail('Unknown learned defaults format: ' + file)
@@ -61,11 +64,14 @@ async function update(file, now, change) {
   })
 }
 
-// A project session under the two users cannot write the machine file (ARCH-18): told by the write failing.
+// A project session under the two users writes no default for every project (ARCH-18): it has no machine file, and
+// one it may not write refuses the same way.
 async function updateGlobal(ctx, change) {
+  const refuse = () => fail('This session cannot write a default for every project. The owner\'s press on the card or in the menu writes it.')
+  if (ctx.machine === null) refuse()
   try { return await update(ctx.machine, ctx.now, change) } catch (error) {
     if (!DENIED.has(error.code)) throw error
-    fail('This session cannot write a default for every project. The owner\'s press on the card or in the menu writes it.')
+    refuse()
   }
 }
 
