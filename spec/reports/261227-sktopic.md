@@ -17,6 +17,7 @@ gusta-kind: report
 - task T616: completed · claude/sonnet@medium → claude[default] (6c1a680bda6b)
 - task T628: completed · claude/sonnet@medium → claude[default] (254a8e8b8c82)
 - task T629: completed · claude[default] (648c9142a427)
+- task T630: completed · claude[default] (fab9992742a1)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -543,6 +544,7 @@ gusta-kind: report
 - time: 14m — implementation 6m/2 (model 4m, task checks 2m), gate 0m, CI 0m, host 8m; slowest T628 5m; input 1.2M tokens, cache read 90%
 - task checks: 4 runs, 2m
 - usage: Usage (complete, CLI adapter only): 2 sessions / 2/2 invocations; processed input 1153407, output 15731, cache read 1042936, cache creation 110425; cache read / processed input 90.4%; USD 2.6049952 (2/2 reported). Models: claude/claude-fable-5-2 2. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/0c3121a8-aafa-4a12-94bc-c756c10b28e2/report.md>)
+- review T630 (unit 1): approved by codex
 
 ## next
 - loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
