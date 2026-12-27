@@ -6,7 +6,9 @@ import path from 'node:path'
 import { AGENT_CONFIG } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_TOOLS, COORDINATORS, SHARED_CLIENTS, PROVIDERS, validChatModel } from './providers.mjs'
-import { readSetting } from './settings.mjs'
+import { effectiveSettings, readGlobalSettings, readSetting, readSettings } from './settings.mjs'
+import { effortsFromSettings } from './agent-policy.mjs'
+import { agyEffort } from './agy.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { identityNotice, sessionIdentity } from './git-identity.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -30,10 +32,40 @@ export async function coordinatorSkill(root, provider, entry = 'gusta') {
   return { candidates }
 }
 
+// The effort the owner set for coordinator sessions (SETTINGS agents-efforts `coordinator:`), null for none.
+// `global`: the lobby has no project and reads the global settings. A settings file that cannot be read sets none:
+// a turn never fails for this setting.
+export async function coordinatorEffort({ root, global = false }, deps = {}) {
+  const { project = readSettings, shared = readGlobalSettings } = deps
+  try {
+    const settings = global ? effectiveSettings(null, null, await shared()).settings : (await project({ root })).settings
+    return effortsFromSettings(settings).coordinator ?? null
+  } catch { return null }
+}
+
+// That effort on one tool and model (undefined: the tool's own setting), by the rule of routeAgent: fitted to the
+// model's list, or left out with a `warning` when no model of the tool takes it. `catalog()` is the tools' model
+// lists (agentCatalog). Without them the effort is taken as set.
+export async function fitCoordinatorEffort({ tool, model, effort }, catalog) {
+  if (!effort) return { effort: null }
+  const [{ routeAgent }, lists] = await Promise.all([import('./agent-route.mjs'), Promise.resolve().then(catalog).catch(() => null)])
+  const entry = lists?.tools?.find(item => item.tool === tool)
+  const { chosen, warning } = routeAgent({ role: 'coordinator', policy: { tools: [tool] }, efforts: { coordinator: effort }, explicit: { tool, model },
+    catalog: entry ? { tools: [{ tool, installed: true, status: 'ok', models: entry.models ?? [] }] } : null })
+  return { effort: chosen?.effort ?? null, ...(warning ? { warning } : {}) }
+}
+
+// How an interactive client takes an effort. A client that takes none gets no argument.
+const EFFORT_ARGUMENTS = {
+  claude: async effort => ['--effort', (await import('./agent-adapter.mjs')).claudeEffort(effort)],
+  codex: effort => ['-c', `model_reasoning_effort=${effort}`],
+  agy: effort => ['--effort', agyEffort(effort)],
+}
+
 // Skill entry never calls this launcher. The terminal opens exactly one interactive
 // conversation, independent of task routing, with the user's own CLI permissions.
 export async function terminalSession({ targetRoot, request = '', dryRun = false, bare = false, embedded = false, model, coordinator, account }, deps = {}) {
-  const { env = process.env, launch = spawn, notify = identityNotify } = deps
+  const { env = process.env, launch = spawn, notify = identityNotify, warn = text => process.stderr.write(`${text}\n`) } = deps
   const workspace = await inspectWorkspace({ targetRoot })
   const root = workspace.git?.root ?? workspace.targetRoot
   const configured = await readSetting({ root }, 'orchestrator')
@@ -61,9 +93,14 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
   const prompt = request ? `${entry} ${request}` : entry
   // The command may have started outside this project, where nothing was filled in (ARCH-25).
   const identity = await sessionIdentity(root, { env, notify })
+  const takesEffort = !client && EFFORT_ARGUMENTS[provider]
+  const fitted = takesEffort ? await fitCoordinatorEffort({ tool: provider, model, effort: await coordinatorEffort({ root }) },
+    deps.catalog ?? (async () => (await import('./agent-catalog.mjs')).agentCatalog({ targetRoot: root, env }))) : {}
+  if (fitted.warning) warn(fitted.warning)
+  const effort = fitted.effort ? await takesEffort(fitted.effort) : []
   const exitCode = await new Promise((resolve, reject) => {
     const interactive = PROVIDERS[provider]?.interactive
-    const args = [...accountArguments(provider, account), ...(client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...(interactive ? [interactive] : []), prompt])]
+    const args = [...accountArguments(provider, account), ...(client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...effort, ...(interactive ? [interactive] : []), prompt])]
     const child = launch(provider, args, {
       cwd: root, stdio: 'inherit', shell: false, env: { ...accountEnvironment(provider, account, env), ...identity, GUSTA_ORCHESTRATOR: provider },
     })
