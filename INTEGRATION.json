@@ -1548,11 +1548,11 @@
       "branch": "gusta-session-start-effortal-243aa127",
       "head": "7be44a3b9834d873525971320c0c2699c4d03dca",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T20:38:54.892Z",
+      "status": "paused",
+      "at": "2026-12-27T20:38:56.566Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     }
   },
   "gate": null,
