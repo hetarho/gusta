@@ -1359,7 +1359,43 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b80d4062-9181-4e56-bb47-e7e4dc195b2d",
+    "owner": "askfix",
+    "ownerId": "35857fcdc49c115e548be0b0",
+    "via": "merge",
+    "land": "main",
+    "base": "0b47949cf2db725f3d475b67ab8c75e833ffa224",
+    "closing": {
+      "branch": "main-next",
+      "tip": "b2d0a9b44ae0d040475d6f0d79ebd06bf2515093"
+    },
+    "at": "2026-12-27T10:17:24.079Z",
+    "deadline": "2026-12-27T11:10:23.631Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3003176
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T10:17:24.079Z",
+    "cohort": [
+      {
+        "id": "b359f167c62db5964cbf2963",
+        "tag": "acctpace",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-acctpace-dfa6b58e",
+        "head": "b2d0a9b44ae0d040475d6f0d79ebd06bf2515093",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "cf25c018-7202-4850-8789-6a42d9690780",
