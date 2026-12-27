@@ -647,6 +647,7 @@ gusta-kind: sessions
 - 261227 decided ARCH-16: ARCH-16 r55 로그인이 둘인 계정(로비용·작업방용)은 서버의 한 번 읽기를 양쪽 수치로 쓴다. 대안: 작업방 쪽 로그인으로 한 번 더 읽기 — provider 호출이 늘어 요청 범위 밖이라 적용하지 않음. 두 로그인이 서로 다른 계정이면 작업방 세션이 보고하기 전까지 수치가 어긋날 수 있다.
 
 ## log
+- 261227 sketch unfinished-sketch-topics: ARCH r56 HYPER r68, T611-T616 created, plan pushed
 - 261227 ideation unfinished-sketch-topics converted
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch unfinished-sketch-topics start
@@ -666,4 +667,3 @@ gusta-kind: sessions
 - 261227 T604 done
 - 261227 T598 done
 - 261227 T603 done
-- 261227 sketch preview-leak-notices: HYPER r67 HYPER-6✎, T603 T604; closed-preview list needs no task (gone from the client since 0.27.0)
