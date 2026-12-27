@@ -10,6 +10,7 @@ gusta-kind: report
 - task T621: completed · claude[default] (389b6b7103d7)
 - task T613: completed · claude/sonnet@medium → claude[default] (ca8cfb09db92)
 - task T623: completed · claude[default] (33cbcd49c712)
+- task T624: completed · claude[default] (eee0942a1da8)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -513,6 +514,7 @@ gusta-kind: report
 - 261227 parked HYPER-48: T554 반영 뒤 소유자 확인: 휴대폰에서 환경 값 시트를 열어 줄을 누르면 그 값만 위 상자에 또렷이 보이고 나머지 줄이 흐려지는지, 빈 값 채우기로 차례로 넘어가는지, 긴 설명이 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261227 parked HYPER-53: T590 반영 뒤 소유자 확인: 휴대폰에서 방의 Sketch(와 Showcase)를 열어 선택지가 액자 안에 실제로 보이는지, 옆으로 밀면 다음 선택지로 넘어가는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
 - 261227 parked HYPER-55: T602 반영 뒤 소유자 확인: 휴대폰에서 라이브 맨 위 릴리스 줄이 제품 카드 위에 한 줄로 보이는지, 누르면 기록만 보이고 끝까지 내리면 더 불러오는지, 긴 버전 이름과 대기 수가 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261227 parked T613: T613: review findings remain after 2 fix rounds (P2 T624 · src/choices.mjs:198–200, src/vibe-sketch-save.mjs:150); decide how to proceed
 
 ## checks
 - review T611 (unit 1): approved by codex, 1 findings
@@ -520,6 +522,7 @@ gusta-kind: report
 - review T621 (unit 3): approved by codex
 - review T613 (unit 4): changes_requested by codex, 1 findings → T623
 - review T623 (unit 5): changes_requested by codex, 1 findings → T624
+- review T624 (unit 6): changes_requested by codex, 1 findings → parked
 
 ## next
 - continue remaining work
