@@ -670,6 +670,7 @@ gusta-kind: sessions
 - 261227 decided T638: T638 touches에 src/embedded-chat.mjs도 더했다(엔진의 조정자를 만드는 곳). 선택·이유는 같은 날 T638 HYPER-9 줄과 같다. 대안: 후속 태스크.
 - 261227 decided T634: T634: 답한 카드의 상태를 어디에 둘까 → 물었던 대화에 서버가 한 줄로 남긴다(rooms.tell). 대화 기록에 저장돼 재시작 뒤에도 보이고 다음 세션이 소유자의 답을 읽는다. 기다리는 카드는 GET 목록의 candidates[].asked로 읽는다 (alt: 답 상태를 따로 파일에 저장하고 history 프레임에 구조화해 싣기). 새 서비스에 필요한 src/hyper-dev.mjs의 dev 정책 한 줄과 docs/design-notes.md는 touches 밖이지만 함께 고쳤다
 - 261227 decided T635: T635 카드가 서버를 부르는 길은? → touches 밖인 hyper/src/app/store.ts에 defaultActions 5줄을 더했다(Chat은 store로만 서버에 닿는다). 대안: 카드에 transport를 따로 넘기기(App.tsx까지 바뀜). 이유: 기존 inboxActions·settingActions와 같은 길이고 T636이 같은 것을 쓴다
+- 261227 decided T636: T636: touches에 없는 파일도 고칠까? → 고쳤다: 두 언어 문자열(hyper/src/i18n/strings.ts), 메뉴에 목록을 넘기는 App.tsx, 카드가 store의 목록을 받는 Chat.tsx·DefaultCard.tsx, 메뉴 행 목록 테스트 (대안: 후속 태스크로 분리). 이유: 완료기준이 두 언어 문자열과 카드·시트의 동기화를 요구하는데 touches의 세 파일만으로는 채울 수 없다
 
 ## unlanded
 | id | tag | branch | commit | at |
