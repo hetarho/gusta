@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r54 | One always-on server commands every project and administers itself from the owner's phone.
+> r55 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -646,15 +646,16 @@ gusta-first: [1, 2, 5]
     - A tool that is not installed is not installed by this.
   - The server updates a tool the vendor's own way for how it was installed, both copies together, and reads the versions again.
     - It never chooses an earlier version and never returns to one.
-    - It then checks, without a model call, that both copies start and that every account of the tool that was signed in before is still signed in.
+    - It then checks, without a model call, that each copy that existed before the update starts, and that every account of the tool that was signed in before is still signed in.
+    - A copy a user never had is not installed, not checked and not reported. ← the project user gets a tool only at its first sign-in for rooms
   - No tool is updated by the server while work goes on: a turn of a conversation of the lobby or of a room, a run of a project, or a sign-in to an agent tool. ← replacing a tool under a session can break it
     - A preview, a hosted product and the server's own upkeep are not work.
     - A tool that is behind while work goes on is updated at a later hourly check.
     - A turn, a run or a sign-in that would start during the update starts after it.
     - Work that was started in a terminal, outside the server, is not seen.
-  - The `hyper-tools-update` setting is `on` by default. With `off` the server updates no tool and posts no notice about one, and still shows the versions. The owner changes it in the lobby's Settings →=HYPER-44.
+  - The `hyper-tools-update` setting is `on` by default. With `off` the server updates no tool by itself and posts no notice about one, and still shows the versions. The owner changes it in the lobby's Settings →=HYPER-44.
   - The owner updates by hand with the update command in a terminal, with the button in the lobby's Settings or by asking in the lobby.
-    - A run by hand updates every tool that is behind, without the 24 hours.
+    - A run by hand updates every tool that is behind, without the 24 hours, also with the setting at `off`. ← the setting stops what the server does unasked, and a press is the owner's command
     - While work goes on it is refused and names what works. Asked in the lobby, it starts once that turn has ended.
   - The lobby's Settings has a part for the agent tools. For each tool it shows the installed version, the newest one, whether it is behind and since when, and the result of the server's last update. It has the button that updates now.
   - A notice →=HYPER-4 is posted only for these, once for each version:
@@ -736,6 +737,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r55 261227 HYPER-51✎ Both copies checked after an update → each copy that existed before, and a copy a user never had is not reported. A run by hand refused with the setting at off → it updates.
 - r54 261226 HYPER-4✎ HYPER-51✎ Claude Code and Codex updated at a time of day the owner sets, off by default, with a day of waiting and a return → the tools update themselves and the server updates only one that stayed behind for 24 hours, on by default, agy included, without a return. Notice for a failed or returned update → for a tool still behind after 3 days or not working after an update.
 - r53 261226 HYPER-31✎ HYPER-32✎ HYPER-34✎ HYPER-52+ A new external session only after a new code → a device whose session ended by its idle time asks with one press for 24 hours, and the owner's approval starts a new session with the same scope. No notification for an external approval → one for a reconnect request.
 - r52 261226 HYPER-4✎ HYPER-17✎ HYPER-51+ No notice about agent tools → one for a failed or returned update. Fixed commands gain the update of the agent tools. The server updates Claude Code and Codex at a time of day the owner sets, off by default.

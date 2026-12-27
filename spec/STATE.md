@@ -32,7 +32,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 46 | 46 | - | 0 |
-| HYPER | 54 | 54 | - | 0 |
+| HYPER | 55 | 55 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -53,6 +53,8 @@ gusta-registered: true
 | T528 | A tool that stays behind or stops working after an update posts a notice | HYPER | T527 | todo |
 | T529 | The lobby's Settings shows each agent tool's version and updates at a press | HYPER | T527 T528 | todo |
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
+| T548 | Fix review findings of T525 | ARCH | T525 | todo |
+| T549 | A by-hand tool update runs with the setting off, and a copy a user never had is not reported | HYPER | T526 T527 T529 T530 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
