@@ -49,7 +49,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T578 | The server reads a room's record for Live: branch previews, proposals, sessions and reports | HYPER | - | todo |
 | T581 | Live lists branch previews, proposals, sessions and reports, and the Progress view is removed | HYPER | T578 T580 | todo |
-| T586 | Fix review findings of T580 | ARCH | - | doing@261227.sktabs |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -63,7 +62,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T586
 - gusta-implement-task T578
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
