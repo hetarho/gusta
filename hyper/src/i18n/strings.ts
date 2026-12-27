@@ -236,6 +236,8 @@ const en = {
   signedOutForLobby: 'Not signed in for the lobby: the lobby cannot use this account.',
   checkSignIn: 'Check sign-in or installation',
   usage: 'Usage',
+  usageLeft: '{n}% left',
+  usageResets: 'resets {time}',
   usageNoReport: 'No session has reported usage since sign-in.',
   usageNotReported: 'This tool does not report usage.',
   levelPerformance: 'Performance',
@@ -914,6 +916,8 @@ const ko: Record<Key, string> = {
   signedOutForLobby: '로비용으로 로그인되어 있지 않습니다. 로비에서 이 계정을 쓸 수 없습니다.',
   checkSignIn: '로그인·설치 확인 필요',
   usage: '사용량',
+  usageLeft: '{n}% 남음',
+  usageResets: '{time} 초기화',
   usageNoReport: '로그인한 뒤 사용량을 알려 준 세션이 아직 없습니다.',
   usageNotReported: '이 도구는 사용량을 알려 주지 않습니다.',
   levelPerformance: '성능',
@@ -1481,14 +1485,17 @@ export function ageLabel(lang: Language, at: string | undefined, now: number) {
 /** The name of one of an account's two sign-ins. */
 export const sideLabel = (lang: Language, side: SignInSide) => t(lang, side === 'rooms' ? 'sideRooms' : 'lobby');
 
-export function usageLabel(lang: Language, { percent, at, reason }: {
-  percent: number | null; at?: string; reason?: UsageReason;
+// `left`: also the share that is left and, when the figure has one, the time its window resets.
+export function usageLabel(lang: Language, { percent, at, reason, left = false, resetAt }: {
+  percent: number | null; at?: string; reason?: UsageReason; left?: boolean; resetAt?: string;
 }, now = Date.now()) {
   if (percent === null) {
     return reason ? t(lang, reason === 'no-report-yet' ? 'usageNoReport' : 'usageNotReported') : '';
   }
-  const since = ageLabel(lang, at, now);
-  return `${t(lang, 'usage')} ${Math.round(percent)}%${since && ` (${since})`}`;
+  const since = ageLabel(lang, at, now), used = Math.round(percent);
+  const reset = left && resetAt ? clockLabel(lang, new Date(resetAt), { month: 'numeric', day: 'numeric' }) : '';
+  const parts = [`${t(lang, 'usage')} ${used}%`, left && fill(t(lang, 'usageLeft'), { n: 100 - used }), reset && fill(t(lang, 'usageResets'), { time: reset })];
+  return `${parts.filter(Boolean).join(' · ')}${since && ` (${since})`}`;
 }
 
 export function roomStatusLabel(lang: Language, room: Room) {

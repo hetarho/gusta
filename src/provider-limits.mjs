@@ -113,7 +113,15 @@ const USAGE_WINDOWS = {
     const rows = event?.type === 'assistant' ? event.usage_report?.rate_limits?.limits : null
     return Array.isArray(rows) ? rows.filter((row) => CLAUDE_USAGE_KINDS.includes(row?.kind)).map((row) => [row.percent, row.resets_at]) : []
   },
+  // The reply of `account/rateLimits/read` from `codex app-server`. `rateLimitsByLimitId` holds the windows of
+  // single models, and a session event of `codex exec --json` carries token counts only.
+  codex(event) {
+    const limits = event?.result?.rateLimits
+    return [limits?.primary, limits?.secondary].filter(Boolean).map((window) => [window.usedPercent, window.resetsAt])
+  },
 }
+// Tools whose sessions report no figure: one comes only when the tool is asked (accountUsageReport).
+const ASKED_ONLY = ['codex']
 
 // The share of its usage windows an event reports, as { percent 0-100, resetAt }: the fullest whole-tool window.
 export function reportedUsage(tool, event, now = Date.now()) {
@@ -229,12 +237,14 @@ export function usageShare(state, tool, now = Date.now(), account = DEFAULT_ACCO
   const until = seen.resetAt ? Date.parse(seen.resetAt) : Date.parse(seen.at) + USAGE_TTL_MS
   return until > now ? seen.percent : null
 }
-// What an account's row says: { usage: percent, usageAt } or { usage: null, usageReason }. A figure from before
-// `since`, the account's sign-in, counts as none.
+// What an account's row says: { usage: percent, usageAt, usageResetAt? } or { usage: null, usageReason }. A figure
+// from before `since`, the account's sign-in, counts as none. A tool that is only asked says `no-report-yet` once it
+// has answered for the account.
 export function usageStatement(state, tool, { account = DEFAULT_ACCOUNT, now = Date.now(), since = null } = {}) {
-  const percent = usageShare(state, tool, now, account), at = usageSeen(state, tool, account)?.at
-  if (percent !== null && !(Date.parse(at) < since)) return { usage: percent, usageAt: at }
-  return { usage: null, usageReason: Object.hasOwn(USAGE_WINDOWS, tool) ? 'no-report-yet' : 'tool-reports-none' }
+  const percent = usageShare(state, tool, now, account), seen = usageSeen(state, tool, account)
+  if (percent !== null && !(Date.parse(seen.at) < since)) return { usage: percent, usageAt: seen.at, ...(seen.resetAt ? { usageResetAt: seen.resetAt } : {}) }
+  const reports = Object.hasOwn(USAGE_WINDOWS, tool) && (!ASKED_ONLY.includes(tool) || validUsage(seen))
+  return { usage: null, usageReason: reports ? 'no-report-yet' : 'tool-reports-none' }
 }
 export function routingUsage(store, tools, now) {
   const usage = Object.fromEntries(tools.map(tool => [tool, usageShare(store, tool, now)]))

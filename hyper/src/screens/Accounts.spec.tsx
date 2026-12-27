@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { mountAccounts } from '../features/accounts/fixture';
+import { clockLabel, usageLabel } from '../i18n/strings';
 import { mount } from '../test/harness';
 
 let app: { unmount: () => Promise<void> } & Pick<Awaited<ReturnType<typeof mount>>, 'host'>;
@@ -21,7 +22,7 @@ it('lists each account with its identifier, sign-in state and usage, and follows
   await view.click('Accounts');
   expect(app.host.querySelector('h1')!.textContent).toBe('Accounts');
   expect(rows()).toEqual([
-    ['Claude default', 'owner@example.test', 'Signed in · Usage 42% (5 minutes ago)'],
+    ['Claude default', 'owner@example.test', 'Signed in · Usage 42% · 58% left (5 minutes ago)'],
     ['Claude work', 'Signed out · No session has reported usage since sign-in.'],
     ['Antigravity default', 'Sign-in unknown · This tool does not report usage.'],
   ]);
@@ -30,7 +31,33 @@ it('lists each account with its identifier, sign-in state and usage, and follows
 
   answers['/api/accounts'] = [{ tool: 'codex', label: 'second', identifier: null, loggedIn: true, usage: 5 }];
   await view.emit({ stream: 'system', kind: 'accounts', data: { switch: { tool: 'codex', from: 'default', to: 'second', project: null } } });
-  expect(rows()).toEqual([['Codex second', 'Signed in · Usage 5%']]);
+  expect(rows()).toEqual([['Codex second', 'Signed in · Usage 5% · 95% left']]);
+});
+
+it('shows the used share, the share left and the reset time of a figure, in both languages', async () => {
+  const usageAt = new Date(Date.now() - 5 * 60_000).toISOString(), usageResetAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const accounts = [
+    { tool: 'codex', label: 'default', loggedIn: true, usage: 63.6, usageAt, usageResetAt },
+    { tool: 'codex', label: 'spare', loggedIn: true, usage: 5, usageAt },
+    { tool: 'codex', label: 'never', loggedIn: true, usage: null, usageReason: 'tool-reports-none' as const, usageAt: undefined, usageResetAt: undefined },
+  ];
+  const reset = (lang: 'en' | 'ko') => clockLabel(lang, new Date(usageResetAt), { month: 'numeric', day: 'numeric' });
+  const view = await mountAccounts({ accounts });
+  app = view;
+  expect(rows()).toEqual([
+    ['Codex default', `Signed in · Usage 64% · 36% left · resets ${reset('en')} (5 minutes ago)`],
+    ['Codex spare', 'Signed in · Usage 5% · 95% left (5 minutes ago)'],
+    ['Codex never', 'Signed in · This tool does not report usage.'],
+  ]);
+  // The bar stays the used share.
+  expect([...app.host.querySelectorAll('.chat-scroll [role="progressbar"]')].map((bar) => bar.getAttribute('aria-valuenow'))).toEqual(['63.6', '5']);
+  const now = Date.now();
+  expect(accounts.map(({ usage, usageAt: at, usageResetAt: resetAt, usageReason: reason }) =>
+    usageLabel('ko', { percent: usage, at, reason, left: true, resetAt }, now))).toEqual([
+    `사용량 64% · 36% 남음 · ${reset('ko')} 초기화 (5분 전)`,
+    '사용량 5% · 95% 남음 (5분 전)',
+    '이 도구는 사용량을 알려 주지 않습니다.',
+  ]);
 });
 
 it('marks each sign-in state by its word and state, and emphasizes sign-in on a signed-out account only', async () => {

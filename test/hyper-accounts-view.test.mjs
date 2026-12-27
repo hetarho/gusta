@@ -59,6 +59,7 @@ async function usageView(t, { rows, usage = {}, report = async () => null, ...de
     recordUsage: async (directory, seen) => { world.recorded.push([path.basename(directory), seen]) }, ...deps,
   } })
   world.list = async () => Object.fromEntries((await service.list()).map(({ label, usage, usageAt, usageReason }) => [label, usageReason ?? [usage, usageAt]]))
+  world.rows = () => service.list()
   world.event = data => { world.now += 1000; return world.journal.append('system', 'accounts', data) }
   return world
 }
@@ -122,6 +123,29 @@ test('a figure from before the last sign-in counts as none, and a rejected accou
   world.event({ removed: { tool: 'claude', label: 'team' } })
   world.event({ added: { tool: 'claude', label: 'team' } })
   assert.deepEqual(await world.list(), { team: 'no-report-yet' })
+})
+
+test('a Codex account shows the figure its app-server read gives with the reset, and no read leaves the row of today', async t => {
+  const start = Date.UTC(2026, 0, 1), resetAt = new Date(start + 86400000).toISOString(), old = { percent: 12, at: new Date(start - 60000).toISOString() }
+  const answers = { team: { percent: 64, resetAt }, kept: null, never: null }
+  const rows = ['team', 'kept', 'never', 'out'].map(label => ({ label, loggedIn: label !== 'out', dir: '/private' }))
+  const world = await usageView(t, { rows, usage: { 'codex/kept': old },
+    agentCatalog: async () => ({ tools: [{ tool: 'codex', accounts: rows }] }),
+    report: async label => answers[label] })
+  const at = new Date(world.now).toISOString(), row = (label, loggedIn = true) => ({ tool: 'codex', label, loggedIn, identifier: null, sides: null })
+  assert.deepEqual(await world.rows(), [
+    { ...row('team'), usage: 64, usageAt: at, usageResetAt: resetAt },
+    { ...row('kept'), usage: 12, usageAt: old.at },
+    { ...row('never'), usage: null, usageReason: 'tool-reports-none' },
+    { ...row('out', false), usage: null, usageReason: 'tool-reports-none' },
+  ])
+  assert.deepEqual(world.asked, ['team', 'kept', 'never'])
+  assert.deepEqual(world.recorded, [['lobby', { tool: 'codex', account: 'team', percent: 64, resetAt, at }]])
+  // A rejected account is not asked.
+  world.asked.length = 0
+  world.event({ signIn: { tool: 'codex', account: 'team', project: null } })
+  await world.rows()
+  assert.deepEqual(world.asked, ['kept', 'never'])
 })
 
 test('an account switch crosses the local route and emits only labels with project identity', async () => {

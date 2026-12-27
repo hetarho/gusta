@@ -81,7 +81,7 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
             const { tool, label, identifier, loggedIn, sides, usage } = account;
             const key = keyOf(account);
             const name = `${toolName(tool)} ${label}`;
-            const figure = usageLabel(lang, { percent: usage, at: account.usageAt, reason: account.usageReason });
+            const figure = usageLabel(lang, { percent: usage, at: account.usageAt, reason: account.usageReason, left: true, resetAt: account.usageResetAt });
             const stateOf = (signedIn: boolean | null) => signedIn === null ? 'unknown' : signedIn ? 'in' : 'out';
             const outcome = (target: SignInTarget) => result?.key === signInKey(target) && (
               <p className={result.error ? 'error' : undefined} role={result.error ? 'alert' : 'status'}>{result.text}</p>

@@ -48,7 +48,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T560 | The approved proposal test of the real engine passes under load | ARCH | - | todo |
-| T561 | Codex usage read through its app-server, with what is left and the reset time in the accounts view | ARCH HYPER | - | todo |
+| T561 | Codex usage read through its app-server, with what is left and the reset time in the accounts view | ARCH HYPER | - | doing@261227.cu31af |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
