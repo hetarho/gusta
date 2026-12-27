@@ -8,7 +8,8 @@ gusta-kind: ideation
 The owner has no view of Git branches and does not need one. The owner needs to know which version of the product is out, what state it is in, what waits for the next deploy and what each patch held. Owner's request: mark what waits for a deploy in a document or a database, bring that record up to date when a deploy happens, and let one page read it and show the current product version, its state, what waits for the next patch and the notes of each patch. GUSTA need not show branches: this record is a rule of its own.
 
 ## explored
-- [?] Scope: a GUSTA rule for every project that GUSTA manages ← recommended, not confirmed yet. The other reading is a habit of this repository alone
+- [o] Scope: a GUSTA rule for every project that GUSTA manages ← the owner chose it over a habit of this repository alone
+- [x] A habit of this repository alone ← it could not enter the CLI or a screen and would be kept by hand
 - [?] The record is a document in the project's Git, not a database ← recommended. It travels with the code to every machine, needs no server and is read without a model call
 - [?] One file holds both parts: a waiting section at the top and one section per released version below ← recommended. This repository's CHANGELOG.md already has the released part in that shape, and `gusta update` reads it
 - [?] The CLI writes the waiting part at closing, when finished work reaches the land branch, one line per task in the owner's words ← recommended
@@ -31,7 +32,6 @@ The owner has no view of Git branches and does not need one. The owner needs to 
 - [?] HYPER: the page of a room that shows it
 
 ## open
-- Is this a GUSTA rule for every project, or for this repository alone?
 - What counts as deployed: the release branch moved, its CI passed (the package is on npm), or the hosted product was published in Live?
 - Where the page lives: a part of Live, a view of its own in the room, or also a command in the terminal?
 - Who writes the words of a waiting entry: the task's own title, or a line the closing session writes for the owner?
