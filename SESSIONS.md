@@ -620,13 +620,6 @@ gusta-kind: sessions
 - 261227 suggest T567: ARCH-16 후속: Antigravity의 출처(agy usage, 모델 그룹별 창을 창 길이마다 가장 많이 쓴 그룹으로 합침)를 Codex 줄처럼 ARCH-16에 적는다. 측정 안 된 것: 둘째 agy 계정, 한도에 닿은 계정의 출력. 설계 노트 Usage source exploration 표의 Codex 줄(unmeasured)도 T561 결과로 고친다. /gusta sketch에서.
 - 261227 decided T571: T567 리뷰 P1: agy의 그룹별 창을 도구 전체 사용량으로 쓸지? 선택: 쓰지 않는다 — USAGE_WINDOWS.agy와 agy usage 읽기를 없애 agy 계정은 tool-reports-none으로 둔다(ARCH-16은 도구 전체 창만 저장). 대안: 그룹 최댓값 유지 또는 모델 그룹별 수치 저장 — 둘 다 SSOT 변경이 먼저라 /gusta sketch 몫. 측정 기록은 design-notes에 남김.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T566 | acctpace | gusta-session-start-acctpace-dfa6b58e | a24ac51a6516 | 2026-12-27T10:48Z |
-| T567 | acctpace | gusta-session-start-acctpace-dfa6b58e | 8aa3c8cfb616 | 2026-12-27T10:54Z |
-| T571 | acctpace | gusta-session-start-acctpace-dfa6b58e | 00082b685a7f | 2026-12-27T10:57Z |
-
 ## log
 - 261227 T571 done
 - 261227 T567 done
