@@ -36,10 +36,14 @@ async function decorate(ctx, group) {
     try { stored = JSON.parse(text) } catch { /* Ignore malformed data from a remote. */ }
   }
   const matches = stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind)
-  const selected = matches ? stored.selected : chosen ?? []
+  // Where no choice is stored the planning record settles it (group.settledBy): what it kept is the choice, and a
+  // record that moved on keeping nothing dropped them all. Such a set is past, so it lists under archived only.
+  const settled = !matches && group.settledBy === 'record'
+  const selected = matches ? stored.selected : settled ? group.selected : chosen ?? []
   const revision = digest([id, source, tip, share])
   // chosenAt: when the hub noted the selection, only while that selection is the hub's and not a stored one.
   const data = { id, kind, title, options, selected, revision, shared: share, ...(hub ? { hub } : {}), ...(!matches && chosen?.length && group.chosenAt ? { chosenAt: group.chosenAt } : {}) }
+  if (settled) Object.assign(data, { settledBy: 'record', archived: true }, selected.length ? {} : { discarded: true })
   if (matches && stored.dismissed === true) data.archived = true
   // Discarding rejects every option at this source. A new source asks again.
   if (matches && stored.discarded === true) data.discarded = true

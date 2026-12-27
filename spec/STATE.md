@@ -47,7 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T611 | The catalog of choices lists no option without a wireframe, and the planning record settles a topic | ARCH | - | todo |
 | T612 | Keeping a variant records the choice and ending a comparison records the drop | ARCH HYPER | T611 | todo |
 | T613 | Ending the sketch stage records the kept wireframe, and dropped planning records the drop | ARCH | T611 | todo |
 | T614 | The server exhibits a branch's working screen as a showcase of one option and names no preview to the owner | HYPER ARCH | T611 | todo |
@@ -92,3 +91,4 @@ gusta-registered: true
 - gusta-implement-task T574 (Install for the tool of a conversation: T574 first, then T575)
 - gusta-implement-task T592 (answer buttons that take several options: T592 first, then T593 and T594)
 - gusta-implement-task T603 (previews of a session's own project only: T603 first, then T604)
+- gusta-implement-task T612 T613 T614

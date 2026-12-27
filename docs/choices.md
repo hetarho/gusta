@@ -2,11 +2,13 @@
 
 Open **Choices** from GUSTA’s home screen or the VS Code chat panel. You can compare work before choosing a chat provider. Switch projects to see that project’s choices. Use **Refresh** to pick up work from another computer.
 
-- **Sketch** lists saved draft screens before the visualization stage closes, and unresolved ideas. Select any number to keep for the next planning conversation.
+- **Sketch** lists saved draft screens before the visualization stage closes. Planning without a draft screen is not listed. Select any number to keep for the next planning conversation.
 - **Showcase** lists an active A/B comparison. Choose one approach. The planner checks the selection against the comparison before keeping the prototype as a task reference.
 - **Yammy** lists independently reviewed improvements, including the checks, changed files and commit behind each. Select one or more. **Prepare for review** applies only the selected changes in a separate local worktree. Your checkout stays on its current branch. Inspect the changes and finish verification before landing them.
 
 Saving a selection records intent. It grants no permission to run commands, merge, push code or deploy. In VS Code, a saved set shows **Apply and continue** (Sketch and Showcase) or **Verify and apply** (Yammy). VS Code refreshes the set and sends the coordinator its ID and exact revision. If the selection changed, review it again. Your chat draft stays in place. **Archive** hides the current set and retains the work. A change to the alternatives requires a new decision.
+
+A Sketch or Showcase that the planning has already decided is past and needs no selection. It appears only under `gusta choices list --archived`, with the draft screens or the approach the planning kept. A selection you saved yourself takes precedence.
 
 In VS Code, **Choose this** saves a single option. If none fits, ask in your own words, or discard every option. **Discard all** records that you chose nothing and closes the set, on other machines too when it is shared. VS Code then asks the coordinator for new options or to end the planning. A closed Yammy run needs no follow-up. To reopen a discarded set, run `gusta choices clear` with the revision from `gusta choices list --archived`.
 
