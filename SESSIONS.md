@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T19:55Z | T621 | gusta-session-start-sktopic-bb91650c | 96f1b4ec55a9 | 71032e514f7b88aac2ae724c |
+| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:00Z | - | gusta-session-start-sktopic-bb91650c | 354dd9cb7d49 | 71032e514f7b88aac2ae724c |
 | effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T19:52Z | T619 | gusta-session-start-effortal-243aa127 | bfc619607bf6 | 683ae2998d7500f774e6165d |
 
 ## inbox
@@ -663,8 +663,10 @@ gusta-kind: sessions
 | T617 | effortal | gusta-session-start-effortal-243aa127 | 7a9061ef44eb | 2026-12-27T19:48Z |
 | T618 | effortal | gusta-session-start-effortal-243aa127 | eca6a36ee788 | 2026-12-27T19:51Z |
 | T612 | sktopic | gusta-session-start-sktopic-bb91650c | 29761d800ab0 | 2026-12-27T19:54Z |
+| T621 | sktopic | gusta-session-start-sktopic-bb91650c | 354dd9cb7d49 | 2026-12-27T20:00Z |
 
 ## log
+- 261227 T621 done
 - 261227 T612 done
 - 261227 T618 done
 - 261227 T617 done
@@ -684,4 +686,3 @@ gusta-kind: sessions
 - 261227 T601 done
 - 261227 T608 done
 - 261227 T600 done
-- 261227 T607 done
