@@ -46,7 +46,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T557 | Fix review findings of T555 | ARCH | - | todo |
+| T557 | Fix review findings of T555 | ARCH | - | doing@261227.envkeys |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

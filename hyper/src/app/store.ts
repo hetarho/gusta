@@ -2901,6 +2901,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (change === 'published' || change === 'stopped' || change === 'started') setLive(project, { refusal: undefined });
       void loadLive(project);
     }
+    // A waiting card counts the needed values that are empty, and no `publish` event follows a value.
+    if (change === 'values') onPublish(stream);
   }
 
   async function changeLive(project: string, change: LiveChange) {

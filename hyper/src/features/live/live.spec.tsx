@@ -918,6 +918,27 @@ it('says on a publish card how many needed values are empty, above its answers, 
   expect(cards()[0]!.textContent).not.toContain('Needed values');
 });
 
+it('reads a waiting card again when the values change, so its count follows a save and a delete', async () => {
+  const answers: Record<string, unknown> = { [REQUESTS]: { requests: [{ ...asked, neededEmpty: 1 }] } };
+  app = await mount({ answers });
+  await app.open(roomView);
+  const said = () => cards()[0]!.textContent!.includes('Needed values that are empty: 1');
+  expect(said()).toBe(true);
+  // Only the `live` stream tells a saved value: no `publish` event follows it.
+  answers[REQUESTS] = { requests: [{ ...asked, neededEmpty: 0 }] };
+  await told({ change: 'values' });
+  expect(said()).toBe(false);
+  expect(cardButtons()).toEqual(['Publish', 'Not now']);
+  answers[REQUESTS] = { requests: [{ ...asked, neededEmpty: 1 }] };
+  await told({ change: 'values' });
+  expect(said()).toBe(true);
+  // Another change of the product reads no request.
+  const reads = () => app!.get.mock.calls.filter(([path]) => path === REQUESTS).length;
+  const before = reads();
+  await told({ change: 'started' });
+  expect(reads()).toBe(before);
+});
+
 it('shows an external session the same line on the card', async () => {
   await openRequests([{ ...asked, neededEmpty: 1 }], { '/api/session': session });
   expect(cards()[0]!.textContent).toContain('Needed values that are empty: 1');
