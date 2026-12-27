@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | relrec | srv2304254 | autopilot | 2026-12-27T15:30Z | 2026-12-27T15:33Z | T598 | gusta-session-start-relrec-28c0107e | 9d56b8a48cd4 | 0ba323c05291f2a5e1fd6ec9 |
-| pvleak | srv2304254 | autopilot | 2026-12-27T15:35Z | 2026-12-27T15:41Z | T603 | gusta-session-start-pvleak-43ad6bbb | 2b1f9c4060ea | da1d2dd764911527657cfa19 |
+| pvleak | srv2304254 | autopilot | 2026-12-27T15:35Z | 2026-12-27T15:41Z | - | gusta-session-start-pvleak-43ad6bbb | 2b1f9c4060ea | da1d2dd764911527657cfa19 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -642,8 +642,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T597 | relrec | gusta-session-start-relrec-28c0107e | 68ce1d5e84dc | 2026-12-27T15:32Z |
+| T603 | pvleak | gusta-session-start-pvleak-43ad6bbb | 2b1f9c4060ea | 2026-12-27T15:41Z |
 
 ## log
+- 261227 T603 done
 - 261227 sketch preview-leak-notices: HYPER r67 HYPER-6✎, T603 T604; closed-preview list needs no task (gone from the client since 0.27.0)
 - 261227 gusta-update-ssot HYPER start
 - 261227 T597 done
@@ -663,4 +665,3 @@ gusta-kind: sessions
 - 261227 ideation choice-multi-select converted
 - 261227 T591 done
 - 261227 sketch release-ledger start
-- 261227 gusta-update-ssot ARCH start
