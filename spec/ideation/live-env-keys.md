@@ -22,7 +22,9 @@ Today (HYPER-48): the owner enters each value in Live on a trusted device as a n
 - A description is text from a project: shown as plain text, never as a command.
 
 ## views
-- -
+- [?] A grouped list: one sheet with three groups (waiting for a value, saved, added by the owner), each row with its one-line description and its field → `.tmp/sketch/live-env-keys/a-groups.html`
+- [?] One value at a time (recommended): the sheet lists name and state only; a press shows one value alone with its description, format and what happens without it, and steps to the next empty one → `.tmp/sketch/live-env-keys/b-spotlight.html`
+- Both show the count of needed values still empty on the environment values row and a warning under the publish button.
 
 ## prototype
 - -
@@ -31,4 +33,5 @@ Today (HYPER-48): the owner enters each value in Live on a trusted device as a n
 - [?] HYPER: HYPER-48 environment values, and the session instructions that name the command
 
 ## open
-- Go to the documents with the recommended draft, or compare wireframes of the values sheet first?
+- The owner asked on 261227 to compare 2 wireframes of the values sheet first. Which one stays: the grouped list or one value at a time?
+- If one value at a time stays, the coordinator also gives a format and what happens without the value for each name.
