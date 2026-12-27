@@ -62,10 +62,10 @@ test('progress and report pages expose named fields, and nothing of tasks, landi
     tasks: { count: 1, working: [{ id: 'T001', title: 'Task' }], done: [], left: [] }, landing: { count: 1, running: null, tag: null, holds: [] },
   }
   assert.deepEqual(filterAnswer('roomProgress', progress, GRANT), {
-    at: 'now', previews: [preview], proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
+    at: 'now', proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
   })
-  // An older production server, asked by a development one, answers without the previews and the proposals.
-  assert.deepEqual(filterAnswer('roomProgress', { at: 'now', running: { count: 0, sessions: [] } }, GRANT), { at: 'now', previews: [], proposals: [], running: { count: 0, sessions: [] } })
+  // An older production server, asked by a development one, answers without the proposals.
+  assert.deepEqual(filterAnswer('roomProgress', { at: 'now', running: { count: 0, sessions: [] } }, GRANT), { at: 'now', proposals: [], running: { count: 0, sessions: [] } })
   assert.deepEqual(filterAnswer('roomReports', { count: 4, reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', ...extra }], next: 'cursor', ...extra }, GRANT),
     { count: 4, reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
 })

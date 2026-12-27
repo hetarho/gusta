@@ -156,15 +156,20 @@ test('the project reader gives an open sketch its day and what its description f
   assert.deepEqual([await tree(temporary), await git(root, 'rev-parse', 'HEAD'), await git(root, 'status', '--porcelain')], [before, head, ''])
 })
 
-test('a read leaves the previews as they are, also one that the next check closes', async t => {
+// The real registry of previews over an injected machine. Each project has the conversation c1.
+async function registry(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-exhibits-previews-'))
-  const world = { ports: new Set([5001, 5002]), pids: new Set([71, 72]), choices: new Map(), signals: [], events: [], told: [], removals: [] }
+  const world = { ports: new Set([5001, 5002, 5003]), pids: new Set([71, 72]), choices: new Map(), signals: [], events: [], told: [], removals: [] }
   const projects = { find: async id => [{ id: 'aaa', name: 'Shop', root: '/srv/shop' }, { id: 'bbb', name: 'notes', root: '/srv/notes' }].find(project => project.id === id) }
+  const conversations = { resolve: async (place, id) => {
+    if (id !== 'c1') throw Object.assign(new Error('no such conversation'), { statusCode: 404 })
+    return id
+  } }
   const previews = await createPreviews({
     env: { XDG_STATE_HOME: dir }, root: '/srv', clock: () => 0,
     settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' },
     journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
-    services: { projects, rooms: { tell: async (...told) => { world.told.push(told) } } },
+    services: { projects, conversations, rooms: { tell: async (...told) => { world.told.push(told) } } },
     deps: { projectAccess: async () => null, previews: {
       connects: async port => world.ports.has(port),
       environ: async () => 'PATH=/bin\0',
@@ -178,6 +183,28 @@ test('a read leaves the previews as they are, also one that the next check close
     } },
   })
   t.after(async () => { await previews.dispose(); await rm(dir, { recursive: true, force: true }) })
+  return { dir, world, projects, previews }
+}
+
+test('a topic names the conversation whose session opened its preview, from the registry to the answer', async t => {
+  const { projects, previews } = await registry(t)
+  await previews.open({ project: 'aaa', kind: 'branch', name: 'feat/cart', port: 5001, conversation: 'c1' })
+  await previews.open({ project: 'aaa', kind: 'sketch', name: 'home', port: 5002, conversation: 'c1' })
+  // No conversation of the project has this name: the topic names none.
+  await previews.open({ project: 'aaa', kind: 'branch', name: 'plain', port: 5003, conversation: 'zz' })
+  const service = create({ env: {}, services: { projects, previews }, deps: {
+    projectAccess: async () => null, previewNames: { previewName },
+    readExhibits: async () => [waitingTopic('sketch', 'home', '2026-01-02', [{ id: 'cards.html', name: 'cards' }])],
+  } })
+  const { sketch, showcase } = await service.exhibits('aaa')
+  assert.deepEqual(showcase.waiting.map(({ slug, single, conversation }) => [slug, single, conversation]), [['feat/cart', true, 'c1'], ['plain', true, undefined]])
+  assert.deepEqual(sketch.waiting.map(({ slug, conversation }) => [slug, conversation]), [['home', 'c1']])
+  // The list of previews that the web client reads carries none.
+  assert.ok((await previews.list('aaa')).every(view => !('conversation' in view)))
+})
+
+test('a read leaves the previews as they are, also one that the next check closes', async t => {
+  const { dir, world, projects, previews } = await registry(t)
   await previews.open({ project: 'aaa', kind: 'sketch', name: 'home', port: 5001, stop: { pid: 71 } })
   await previews.open({ project: 'bbb', kind: 'sketch', name: 'other', port: 5002, stop: { pid: 72 } })
   // The room's own preview has a recorded choice and another room's server is gone: a check closes both.

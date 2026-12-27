@@ -60,7 +60,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
         { ...roomProgress, handler: async ({ params }) => (await rooms.progress?.(), { at: 'now', previews: [{ id: 'p', branch: 'feature', url: `https://${params.id}.example`, openedAt: 'now', port: SECRET }], proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A', secret: SECRET }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night', secret: SECRET }] }, waiting: { count: 1, parked: [{ id: 'p', text: SECRET }] }, inbox: { decided: 1 }, secret: SECRET }) },
         { ...roomExhibits, handler: () => ({
           sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', secret: SECRET, options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain', secret: SECRET }] }], past: [] },
-          showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
+          showcase: { waiting: [{ slug: 'feature', title: 'feature', day: null, single: true, port: SECRET, options: [{ name: 'feature', address: 'https://feature.example' }] }], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
         }) },
         { ...roomReleases, handler: ({ query }) => ({
           record: true, newest: { name: '1.1.0', date: '260102', commit: SECRET }, published: { name: '1.0.0', date: '260101', branch: SECRET }, secret: SECRET,
@@ -301,7 +301,7 @@ test('progress and report pages are scoped to the rooms of the session and carry
   const get = target => call('GET', target, { headers })
   const progress = await get('/api/rooms/a/progress')
   assert.equal(progress.status, 200)
-  assert.deepEqual(progress.json(), { at: 'now', previews: [{ id: 'p', branch: 'feature', url: 'https://a.example', openedAt: 'now' }], proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A' }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night' }] } })
+  assert.deepEqual(progress.json(), { at: 'now', proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A' }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night' }] } })
   assert.equal(progress.text.includes(SECRET), false)
   const reports = await get('/api/rooms/a/reports?before=cursor')
   assert.deepEqual(reports.json(), { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
@@ -309,7 +309,8 @@ test('progress and report pages are scoped to the rooms of the session and carry
   const exhibits = await get('/api/rooms/a/exhibits')
   assert.deepEqual([exhibits.status, exhibits.json()], [200, {
     sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain' }] }], past: [] },
-    showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false }] },
+    // A branch's working screen stays a showcase of one option outside too.
+    showcase: { waiting: [{ slug: 'feature', title: 'feature', day: null, single: true, options: [{ name: 'feature', address: 'https://feature.example' }] }], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false }] },
     frames: [],
   }])
   // Without a connected preview base nothing is framed outside, not the private-network previews either.

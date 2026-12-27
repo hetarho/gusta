@@ -110,7 +110,7 @@ const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'op
 // Only the named fields of a topic and of an option.
 function roomExhibits(value) {
   const view = ({ waiting, past }) => ({
-    waiting: waiting.map(topic => ({ ...pick(topic, ['slug', 'title', 'day', 'conversation']),
+    waiting: waiting.map(topic => ({ ...pick(topic, ['slug', 'title', 'day', 'conversation', 'single']),
       options: topic.options.map(option => pick(option, ['name', 'address', 'title', 'approach', 'strengths', 'weaknesses', 'recommended'])) })),
     past: past.map(topic => pick(topic, ['slug', 'title', 'day', 'chosen', 'dropped', 'showcase'])),
   })
@@ -134,7 +134,6 @@ function roomProgress(value) {
     .map(({ account, ...row }) => typeof account === 'string' || account === null ? { ...row, account } : row)
   return {
     ...pick(value, ['at']),
-    previews: rows(value.previews, ['id', 'branch', 'url', 'openedAt']),
     proposals: rows(value.proposals, ['kind', 'id', 'title']).filter(({ kind }) => kind === 'yammy'),
     running: { count: sessions.length, sessions },
   }

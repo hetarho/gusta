@@ -50,7 +50,6 @@ gusta-registered: true
 | T615 | The room shows a branch's working screen in Showcase, and the Start button of an empty view is readable | HYPER | T614 | todo |
 | T616 | The sketch skill and the coordinator's prompt name the steps that settle a sketch or showcase | ARCH HYPER | T612 T613 | todo |
 | T620 | A coordinator session runs at the effort set for coordinators | ARCH HYPER | T617 | todo |
-| T625 | Fix review findings of T614 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -64,7 +63,6 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
-- gusta-implement-task T625
 - gusta-implement-task T615
 - gusta-implement-task T616
 - gusta-implement-task T611 (sketches and showcases that come down by themselves: T611 first, then T612 T613 T614, then T615 T616)

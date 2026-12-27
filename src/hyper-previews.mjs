@@ -251,7 +251,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     return services.conversations.resolve(ROOM + project, asked).then(() => asked, error => { if (error.statusCode !== 404) throw error; return null })
   }
 
-  // Not the conversation: that is no part of what the web client reads.
+  // Not the conversation: that is no part of what the web client reads of a preview.
   const view = ({ id, project, kind, name, port, label, openedAt, lastSeenAt }) =>
     ({ id, project, kind, name, url: previewAddress(settings, label, listenPort), port, openedAt, lastSeenAt })
 
@@ -484,8 +484,10 @@ export async function create({ env, root, settings: initial, journal, services, 
     },
 
     // The registry as it is, for a reader that must change nothing: no check, so nothing closes and no room is told.
+    // With the conversation that opened each, which `open` resolved: the exhibits name it for a change request (HYPER-53).
     standing(project) {
-      return [...entries.values()].filter(entry => !project || entry.project === project).map(view)
+      return [...entries.values()].filter(entry => !project || entry.project === project)
+        .map(entry => ({ ...view(entry), ...(entry.conversation && { conversation: entry.conversation }) }))
     },
 
     // Reads the registry as it is: a stop command that calls back must not wait for this service.
