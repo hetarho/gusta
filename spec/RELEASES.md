@@ -4,6 +4,9 @@ gusta-kind: releases
 # RELEASES
 
 ## waiting
+- -
+
+## 0.28.0 | 261227
 - T611 와이어프레임이 없는 기획은 더 이상 선택 목록에 아이디어를 선택지로 올리지 않고, 기획에서 이미 정해진 Sketch와 Showcase는 다시 묻지 않고 지난 선택으로만 보여 줍니다.
 - T612 비교에서 변형을 남기거나(keep) 비교를 지우면(stop --remove) 그 선택이 바로 기록되어, 고른 뒤에도 쇼케이스가 선택을 기다리는 일이 없고 지난 선택 목록에서 볼 수 있습니다
 - T617 역할별 에포트 설정 agents-efforts가 생겼습니다(예: reviewer:high,coordinator:medium). 값은 저장되며, 세션에 실제로 적용되는 것은 뒤따르는 변경부터입니다.
