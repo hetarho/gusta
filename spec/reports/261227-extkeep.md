@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-extkeep
-> mode:autopilot | host:srv2304254 | from:2026-12-27T06:31:20.794Z | to:- | push:-
+> mode:autopilot | host:srv2304254 | from:2026-12-27T06:31:20.794Z | to:2026-12-27T06:34:31.990Z | push:-
 
 ## done
 - task T550: completed · claude/sonnet@high → claude[default] (71f9f10a22d3)
@@ -457,6 +457,10 @@ gusta-kind: report
 
 ## checks
 - review T550 (unit 1): approved by codex, 2 findings
+- time: 3m — implementation 2m/1 (model 2m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T550 2m; input 0.9M tokens, cache read 93%
+- task checks: 1 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-extkeep-4dd26123 at 827fae17a169394fb0deb05e3fdca879693c2b05
