@@ -1259,10 +1259,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-extkeep-4dd26123",
-      "head": "50c85a8de26f5e70e8275118cb41ba688a7fcd04",
+      "head": "ac3b25e67d6802961b762f9dae6bf4fa498809cc",
       "land": "main",
-      "status": "paused",
-      "at": "2026-12-27T06:34:41.994Z",
+      "status": "working",
+      "at": "2026-12-27T06:36:37.978Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
