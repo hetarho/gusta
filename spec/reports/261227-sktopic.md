@@ -534,10 +534,13 @@ gusta-kind: report
 - review T625 (unit 8): approved by codex
 - review T615 (unit 9): approved by codex, 1 findings
 - review T616 (unit 10): approved by codex
-- time: 43m — implementation 36m/10 (model 33m, task checks 3m), gate 0m, CI 0m, host 7m; slowest T612 10m; input 13.1M tokens, cache read 94%
+- shared integration: held (-); full verification is not repeated automatically.
+- time: 44m — implementation 36m/10 (model 33m, task checks 3m), gate 0m, CI 0m, host 7m; slowest T612 10m; input 13.1M tokens, cache read 94%
 - task checks: 17 runs, 3m
+- usage: Usage (complete, CLI adapter only): 10 sessions / 10/10 invocations; processed input 13059157, output 154577, cache read 12279575, cache creation 779226; cache read / processed input 94.0%; USD 21.109459 (10/10 reported). Models: claude/claude-fable-5-2 10. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/000f5bdc-7e81-4a8d-a8e2-493b6f7cf74b/report.md>)
 
 ## next
 - loop stopped: scope-done
 - verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-sktopic-bb91650c at 20c0706cea98fa1bba2891acf37bd8bece5e8c07
+- landing waits: held — The owner decides on the review findings of T613 (the parked inbox line) first.
+- session branch on origin: gusta-session-start-sktopic-bb91650c at f7765d9e20e80e65844943f49e67dd179cad540b
