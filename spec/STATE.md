@@ -32,7 +32,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 46 | 46 | - | 0 |
-| HYPER | 54 | 54 | - | 0 |
+| HYPER | 55 | 55 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,6 +47,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T548 | Fix review findings of T525 | ARCH | T525 | todo |
+| T549 | A by-hand tool update runs with the setting off, and a copy a user never had is not reported | HYPER | T526 T527 T529 T530 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
