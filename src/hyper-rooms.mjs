@@ -758,7 +758,7 @@ export function create(context) {
     try {
       for (;;) {
         const entry = held.first(key), [id, conversation] = key.split('/'), talk = rooms.get(id)?.talks.get(conversation)
-        if (!entry || disposed || paused() || talk?.turn || talk?.session?.taken) return
+        if (!entry || disposed || paused() || talk && turning(talk)) return
         try {
           if (await take(id, entry.body, { ...entry.options, again: true }) === HELD) return
         } catch (error) {
@@ -1013,8 +1013,10 @@ export function create(context) {
     return done
   }
 
+  // A turn works or a message is on its way to start one: the engine refuses a command until its end. A run refuses none.
+  const turning = talk => talk.turn || Boolean(talk.session?.taken)
   // A turn or a run works, or a message is on its way to start one.
-  const busy = talk => talk.turn || talk.locked || Boolean(talk.session?.taken)
+  const busy = talk => turning(talk) || talk.locked
   // Whether a hand-over reaches the conversation: nothing works in it and it waits for no answer.
   const admits = (room, talk) => ['idle', 'stopped'].includes(stateOf(room, talk)) && !busy(talk)
 
@@ -1221,7 +1223,7 @@ export function create(context) {
     }
     if (frame.type === 'attach' && frame.index === 0) session.photosAt = checked
     // The engine that opened for it can have begun the turn of what waited longer, and would refuse a command into it.
-    if (again && busy(talk)) return HELD
+    if (again && turning(talk)) return HELD
     // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
     if (frame.type === 'send' && !busy(talk)) {
       const { ok, ...now } = await deliver(room, talk, session, frame)

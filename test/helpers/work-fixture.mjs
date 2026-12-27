@@ -24,6 +24,11 @@ export async function fixture(t) {
   const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-work-flow-')))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const root = path.join(temporary, 'repo with spaces')
+  return { root, temporary, initial: await seed(root, temporary), targetRoot: root }
+}
+
+// Makes `root` a repository with the spec of three tasks, and returns its first commit. `temporary`: a folder outside it.
+export async function seed(root, temporary) {
   await mkdir(path.join(root, 'spec/tasks'), { recursive: true })
   await mkdir(path.join(root, 'spec/ssot'), { recursive: true })
   await git(root, 'init', '-b', 'trunk')
@@ -40,7 +45,7 @@ export async function fixture(t) {
   // local-only fixtures have no remote service, but external child checkouts are legitimate.
   await git(root, 'update-ref', 'refs/remotes/origin/trunk', initial)
   await git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
-  return { root, temporary, initial, targetRoot: root }
+  return initial
 }
 
 export async function implement(attempt, file = 'one.txt', extra = {}) {

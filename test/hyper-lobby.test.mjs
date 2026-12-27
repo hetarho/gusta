@@ -21,6 +21,7 @@ import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { create as createLobby, lobbyProvider, routes } from '../src/hyper-lobby.mjs'
 import { claudeLine, fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { modelEvent, modelState as runningState } from './helpers/model-state.mjs'
+import { runningPlan } from './helpers/running-plan.mjs'
 
 const role = skillBody(await readFile(new URL('../skills/gusta-hyper/SKILL.md', import.meta.url), 'utf8')).trimEnd()
 const ready = (...names) => names.map(tool => ({ tool, available: true, usage: null }))
@@ -1617,4 +1618,37 @@ test('an answer to an open proposal that waits for the agent tools holds a move 
   assert.deepEqual(decisions(), ['p1'])
   assert.deepEqual(frames.filter(({ data }) => data.type === 'notice').map(({ conversation: id, data }) => [id, /no longer open|열려 있지 않습니다/.test(data.text)]), [[conversation, true]])
   await assert.rejects(readFile(heldFile(process.env, 'lobby')), { code: 'ENOENT' })
+})
+
+test('the real engine starts an approved proposal that waited for the agent tools once and a move waits for that, and the command sent after it runs by itself', { skip: process.platform === 'win32' }, async t => {
+  const { root, frames, journal, start } = await lobby(t)
+  const { env: found } = await fakeCoordinator(root, 'claude')
+  const { env, running } = await runningPlan(t, root, path.dirname(root))
+  const owner = { on: false, paused: () => owner.on, holding: name => owner.on && name === 'tools' }
+  const { post, service, conversations } = start({ ...env, PATH: found.PATH }, { owner })
+  const of = type => frames.filter(({ data }) => data.type === type).map(({ data }) => data)
+  const until = async met => { for (let n = 0; !met(); n++) { assert.ok(n < 800, JSON.stringify(frames.map(({ data }) => data))); await delay(25) } }
+  await post({ type: 'send', text: '/stop sample' })
+  await until(() => of('answer').length)
+  const { approval } = of('answer')[0], conversation = conversations.last('lobby')
+  assert.equal(approval.action, 'stop')
+  owner.on = true
+  await post({ type: 'decision', id: approval.id, approve: true })
+  await post({ type: 'send', text: '/status sample' })
+  assert.deepEqual([of('start').length, service.answering(), await running()], [1, [conversation], true])
+  // What a move sees as the turn of the approval starts, and that the work it approved has not ended before.
+  const atStart = []
+  journal.subscribe(({ data }) => { if (data.type === 'start') atStart.push([data.text, service.answering(), of('answer').filter(({ completed }) => completed).length]) })
+  owner.on = false
+  await service.deliverKept()
+  await until(() => of('answer').length === 3)
+  assert.deepEqual(atStart[0], ['/approve', [conversation], 0])
+  assert.deepEqual([of('start').map(({ text }) => text), of('notice')], [['/stop sample', '/approve', '/status sample'], []])
+  assert.deepEqual(of('answer').map(({ completed, error }) => [completed ?? null, error]), [[null, false], [{ action: 'stop', work: 'sample' }, false], [null, false]])
+  assert.deepEqual(service.answering(), [])
+  await assert.rejects(readFile(heldFile(env, 'lobby')), { code: 'ENOENT' })
+  // Nothing is given twice.
+  await service.deliverKept()
+  await delay(50)
+  assert.equal(of('start').length, 3)
 })
