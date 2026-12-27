@@ -30,7 +30,7 @@ import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createExhibitReads } from '../api/exhibits';
-import { createProgressReads } from '../features/progress/reads';
+import { createRecordReads } from '../api/progress';
 import {
   answerPublishPath, publishesPath, readPublishes, settlePresses, type PublishAnswer, type PublishPress, type RoomPublishes,
 } from '../api/publish';
@@ -897,7 +897,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return {};
   }
 
-  const progress = createProgressReads(transport, () => {
+  const progress = createRecordReads(transport, () => {
     const current = generation;
     return () => { if (current === generation) unpair(); };
   });

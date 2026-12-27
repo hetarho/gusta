@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { InboxKind } from './api/inbox';
 import { heldKit } from './api/kit';
-import { reportName } from './api/reports';
 import { lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
 import { conversationRoom, openTabs, shownKey } from './app/places';
@@ -27,8 +26,7 @@ import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
 import type { ExhibitPicks } from './features/exhibit/Exhibit';
-import type { ProgressPicks } from './features/progress/Progress';
-import { allTasksRequest, proposalRequest, taskRequest } from './features/progress/picks';
+import { proposalRequest, type RecordPicks } from './features/live/Record';
 import { UnsavedConfirmations } from './features/inbox/UnsavedConfirmations';
 import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
@@ -243,22 +241,14 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     showChat(view);
     store.quoteInDraft(chat.stream, text);
   }
-  // What the rows of a room's Progress lead to (HYPER-42). None sends or starts anything.
-  function progressPicks(view: View, chat: View, id: string): ProgressPicks {
-    const prepare = (text: string) => {
-      showChat(view);
-      void store.prepareRoomConversation(id, text);
-    };
-    return {
-      entry: ({ text }) => quoteInRoom(view, chat, text),
-      // An external session never opens the inbox (HYPER-32).
-      ...(!external && { settled: (kind) => askInbox({ room: id, kind }) }),
-      // As the new-conversation button: not in a held room and not without a connection.
-      ...(!heldReason && !reasonNotToStart && {
-        task: (row) => prepare(taskRequest(lang, row)),
-        allTasks: (rows) => prepare(allTasksRequest(lang, rows)),
-        proposal: (row) => prepare(proposalRequest(lang, row)),
-      }),
+  // What the rows of the record in a room's Live lead to (HYPER-54). None sends or starts anything.
+  function recordPicks(view: View, id: string): RecordPicks {
+    // As the new-conversation button: not in a held room and not without a connection.
+    return heldReason || reasonNotToStart ? {} : {
+      proposal: (row) => {
+        showChat(view);
+        void store.prepareRoomConversation(id, proposalRequest(lang, row));
+      },
     };
   }
   function openInbox(id: string) {
@@ -427,7 +417,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Room key={`${view.stream}#${toChat}`} switchPlace={switchPlace} newConversation={newConversation(view)}
                       tabbed={Boolean(state.places[view.stream])} lang={lang} roomId={view.id} roomState={room?.state}
                       requestedReport={toChat ? undefined : view.report} loadReport={store.loadReport}
-                      progress={store.progress} picks={progressPicks(view, chatView, view.id)} openConversation={(id) => void store.openLinked(view.stream, id)}
+                      progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} online={state.connection === 'online'}
                       chat={<>
                         {tabLine(view)}
@@ -440,9 +430,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                                 open={() => openYammy(view, chatView)} start={(choices) => void store.startYammy(chatView, choices)}
                                 close={() => store.closeYammy(chatView.stream)} />)} />
                         </ConversationPanel>
-                      </>}
-                      summary={shownConversation(state, view.stream)?.report}
-                      latestReport={state.notices.map((notice) => notice.project?.id === view.id ? reportName(notice.links?.report) : undefined).find(Boolean)} />
+                      </>} />
                   ) : (
                     <>
                       {(!external || external.lobby) && tabLine(view)}

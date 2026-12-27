@@ -1,11 +1,13 @@
 // A room's Live view (HYPER-48): the project's product, alone at the top, the press that publishes under it and the rows
-// that open its sheets.
+// that open its sheets. Under them stands the record of the room (HYPER-54).
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { LIVE_VIEW, stepNames, type LiveChange, type LiveRoom, type LiveSource, type LiveState } from '../../api/live';
-import { safeLink } from '../../chat/Report';
+import type { RecordReads } from '../../api/progress';
+import { safeLink, type ReportLoader } from '../../chat/Report';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
+import { RoomRecord, type RecordPicks } from './Record';
 import { LiveSheet, sheetNames, when, type SheetName } from './Sheets';
 
 const stateNames = {
@@ -69,13 +71,16 @@ function Refusal({ lang, refusal, of }: { lang: Language; refusal: LiveRoom['ref
   </p>;
 }
 
-export function Live({ lang, roomId, online, source }: {
-  lang: Language; roomId: string; online: boolean; source: LiveSource;
+export function Live({ lang, roomId, roomState, online, source, product, reads, report, openReport, loadReport, picks }: {
+  lang: Language; roomId: string; roomState?: string; online: boolean; source: LiveSource;
+  /** false where the hosted product is not read: the record stands alone. */
+  product: boolean;
+  reads: RecordReads; report?: string; openReport: (name?: string) => void; loadReport: ReportLoader; picks?: RecordPicks;
 }) {
   const { shown, failed, stale, changing: pressed, refusal } = useSyncExternalStore(source.subscribe,
     useCallback(() => source.room(roomId), [source, roomId])) ?? {};
   useEffect(() => {
-    if (!online) return;
+    if (!online || !product) return;
     const read = () => { if (document.visibilityState !== 'hidden') source.load(roomId); };
     source.load(roomId);
     const timer = setInterval(read, LIVE_VIEW.refreshMs);
@@ -85,7 +90,7 @@ export function Live({ lang, roomId, online, source }: {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', read);
     };
-  }, [source, roomId, online]);
+  }, [source, roomId, online, product]);
   const changing = pressed ?? shown?.changing;
   // A press publishes the branch as it is then, so an old count would promise fewer commits than go out.
   const ahead = online && !failed && !stale ? shown?.ahead ?? null : null;
@@ -107,7 +112,9 @@ export function Live({ lang, roomId, online, source }: {
   const emptyLine = fill(t(lang, 'liveValueNeededEmpty'), { n: empty });
 
   return (
-    <div className="chat-scroll">
+    <RoomRecord lang={lang} roomId={roomId} roomState={roomState} online={online} reads={reads} report={report}
+      openReport={openReport} loadReport={loadReport} picks={picks} note={product}>
+      {product && <>
       {failed && <p className="chat-card error" role="alert">{t(lang, 'liveError')}</p>}
       {!shown && !failed && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
       {shown && <Product lang={lang} live={shown} href={href} />}
@@ -142,10 +149,11 @@ export function Live({ lang, roomId, online, source }: {
         </div>
       )}
       <Refusal lang={lang} refusal={refusal} of={(change) => change !== 'publish'} />
+      </>}
       {/* Outside the view, which slides. */}
-      {shown && sheet && createPortal(<LiveSheet key={sheet} name={sheet} lang={lang} roomId={roomId} online={online}
+      {product && shown && sheet && createPortal(<LiveSheet key={sheet} name={sheet} lang={lang} roomId={roomId} online={online}
         source={source} shown={shown} changing={changing ?? undefined} blocked={blocked} progress={progress} refusal={refusal}
         close={() => setOpened(undefined)} />, document.body)}
-    </div>
+    </RoomRecord>
   );
 }

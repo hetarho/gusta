@@ -281,7 +281,7 @@ it.each([
 ])('%s closes the sheet and puts the text into the input box without sending', async (name, text) => {
   await start();
   await app!.type('.composer textarea', 'About this:');
-  await press([...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((tab) => tab.textContent === 'Progress')!);
+  await press([...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((tab) => tab.textContent === 'Live')!);
   await openInbox();
   await press(button(name, rowOf(text)));
   expect(dialog()).toBeNull();
