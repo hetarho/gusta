@@ -617,6 +617,7 @@ gusta-kind: sessions
 - 261227 decided T565: T565 서버의 하루 한 번 사용량 읽기를 어디서 켤까 → gusta hyper serve만 켠다(deps.dailyUsageRead). 테스트가 만드는 서버는 이 기기의 도구를 부르지 않는다 (alt: 서버를 만들 때마다 항상 시작). 날짜는 읽기 전에 표시해 실패한 읽기는 그날 다시 하지 않고 다음 날 읽는다 (alt: 실패하면 다음 확인 때 재시도). usageReadFailed는 새로 고침 응답에만 넣고 화면을 열 때의 목록에는 넣지 않는다
 - 261227 decided T566: T566 새로 고침 요청을 어디에 연결할까 → touches 밖인 hyper/src/app/store.ts에 refresh 동작 8줄을 더함(전송과 계정 목록이 그곳에만 있음). 버튼은 App.tsx의 공용 머리줄 대신 계정 화면 맨 윗줄에 둠. 대안: App.tsx 머리줄에 버튼 넣기 — 원하면 /gusta sketch
 - 261227 decided T567: agy 사용량 창 선택: agy usage에는 도구 전체 창이 없고 모델 그룹(Gemini, Claude·GPT)마다 주간·5시간 창이 있다 → 선택: 창 길이마다 가장 많이 쓴 그룹의 창을 도구의 창으로 본다(같으면 리셋 시각이 있는 쪽). 이유: 어느 그룹이든 한도에 가까우면 90% 전환이 먼저 일어난다. 대안: Gemini 그룹만 보기 | 그룹별로 따로 기록(모델 계열 한도와 연결, 범위가 큼)
+- 261227 suggest T567: ARCH-16 후속: Antigravity의 출처(agy usage, 모델 그룹별 창을 창 길이마다 가장 많이 쓴 그룹으로 합침)를 Codex 줄처럼 ARCH-16에 적는다. 측정 안 된 것: 둘째 agy 계정, 한도에 닿은 계정의 출력. 설계 노트 Usage source exploration 표의 Codex 줄(unmeasured)도 T561 결과로 고친다. /gusta sketch에서.
 
 ## unlanded
 | id | tag | branch | commit | at |
