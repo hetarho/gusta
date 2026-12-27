@@ -68,6 +68,13 @@ test('a coordinator that may start sessions delegates through the CLI and names 
   for (const { prompt } of [bypass, edits]) assert.match(prompt, /only when the user asks in this chat: .*`agents-models` \(`-` = the own setting of the tool, .*`<tool>:difficulty` = .*`<tool>:<model>` = one model.*Report the old and new values\./)
 })
 
+// ARCH-36: a coordinator that can change files sketches a screen change first. A read-only one changes no screen.
+test('a coordinator that can change files sketches a screen change first, and a read-only one is not told', async t => {
+  const rule = /A request that changes what a screen shows is sketched first through the GUSTA entry skill, even when it says to build: direct edits do not cover it\./
+  for (const access of ['bypass', 'acceptEdits']) assert.match((await conversation(t, { access }))[0].prompt, rule, access)
+  assert.doesNotMatch((await conversation(t, { access: 'plan' }))[0].prompt, rule)
+})
+
 // HYPER-41
 test('a coordinator in a workspace of its own is told so with its first message, and one in the project folder is not', async t => {
   const project = await mkdtemp(path.join(os.tmpdir(), 'gusta-project-'))

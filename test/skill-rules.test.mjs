@@ -72,7 +72,8 @@ test('gusta는 기본 실행·위임·요구사항 기획을 구분하고 목적
   assert.ok(!router.includes(HEADING))
   for (const phrase of ['argument-hint:', '나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다', '인자가 없으면 바로 gusta-start로 넘긴다', '"남은 작업 해줘"도 같다',
     '목적이 갈릴 때만 `gusta vibe status --section route --json`', '대상이 있으면 그 대상이 우선',
-    '새 요구사항은 구현까지 바로 맡긴다고 명시한 때만 gusta-start', '선택지형 질문 도구', '내부 스킬은 추천하지 않는다', 'Skill 도구', '../gusta-<name>/SKILL.md']) assert.ok(router.includes(phrase), phrase)
+    '새 요구사항은 구현까지 바로 맡긴다고 명시한 때만 gusta-start', '화면이 보여 주는 것을 바꾸는 요청은 구현하라는 말이 있어도 gusta-sketch로 넘긴다',
+    '배치 자체를 지정했거나 스케치 없이 만들라는 요청', '글·색·크기 변경과 이미 정한 모습을 되살리는 수리', '화면을 바꾸지 않는 요청', '선택지형 질문 도구', '내부 스킬은 추천하지 않는다', 'Skill 도구', '../gusta-<name>/SKILL.md']) assert.ok(router.includes(phrase), phrase)
   assert.ok(!router.includes('vibe status --json'), '진입 스킬은 전체 status를 읽지 않는다')
   for (const [signal, skill] of [['기존 작업 실행', 'start'], ['새 요구사항', 'sketch'], ['대상 없이 "알아서 해줘"', 'yammy']]) {
     const row = router.split('\n').find((line) => line.startsWith('| ' + signal))
@@ -131,7 +132,8 @@ test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서�
   const read = (file) => readFile(new URL(file, skillsRoot), 'utf8')
   const sketch = await read('gusta-sketch/SKILL.md')
   for (const pattern of [/\| 1 아이디어 \|[^\n]*화면 배치는 아직 정하지 않는다/, /\| 2 시각화 \|/, /\| 3 프로토타입 \|/, /\| 4 문서화 \|/,
-    /진행 줄을 보인다/, /어느 단계든 건너뛸 수 있다/, /선택이 끝나면 다음 단계로 직접 진행/, /지금 정한 것과 비교할 차이.*시각화를 제안.*2안.*3안.*말로 계속/, /코드 비교를 제안.*2~6개/,
+    /진행 줄을 보인다/, /어느 단계든 건너뛸 수 있다/, /선택이 끝나면 다음 단계로 직접 진행/, /화면이 보여 주는 것을 바꾸는 요청이면 시각화할지 묻지 않는다\. [^\n]*와이어프레임 두 장을 그려 띄우고 같은 답에서 선택을 묻는다/, /고르면 요청이 말한 문서·태스크·gusta-start 인계까지 다시 요청받지 않고 이어 간다/,
+    /그림으로 답할 수 없는 질문을 남기면 Showcase를 제안한다: 변형 두 개, 각 변형이 시도하는 것, provider 할당량을 쓴다는 점/, /Showcase는 사용자가 승인하기 전에는 시작하지 않는다/,
     /\*\*저장\*\*: 질문하고 멈출 때와 단계를 마칠 때마다[^\n]*`vibe sketch save <slug>`[^\n]*`stage:`는 단계를 마쳤을 때만 올린다/, /`stage:`\(마친 단계\) 다음 단계부터 이어 간다[^\n]*문서에 이미 적힌 것은 다시 묻지 않는다/,
     /요구사항 묶음[^\n]*해석표를 한 번에/, /\*\*정함\*\*[^\n]*다시 묻지 않는다/, /\*\*민감\*\*[^\n]*`\[\?\]`/, /요구사항을 조용히 버리지 않는다/,
     /\[시각화\]\(references\/visualize\.md\)/, /대상 프로젝트의 UI 컴포넌트/, /\[프로토타입\]\(references\/prototype\.md\)/, /`vibe ab keep`으로 참고 브랜치에만 남기고 이 checkout에 반영하지 않는다/,
@@ -141,9 +143,19 @@ test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서�
   // The interviews stage 4 hands to follow the same save, and nothing tells a session to redo an unsaved stage.
   for (const skill of ['gusta-create-ssot', 'gusta-create-task']) assert.match(await read(`${skill}/SKILL.md`), /답을 기다리며 멈출 때는 정한 답을 gusta-sketch의 저장 규칙대로 남긴다/)
   assert.doesNotMatch(sketch + record, /단계를 마칠 때만|처음부터 한다/)
+  // Stage 2 is no offer: nothing asks whether or how many to draw.
+  assert.doesNotMatch(sketch, /시각화를 제안|말로 계속/)
   assert.match(await read('gusta-sketch/assets/ideation.md'), /^---\ngusta-kind: ideation\n---\n# IDEATION <slug>\n/)
   const visualize = await read('gusta-sketch/references/visualize.md')
-  for (const pattern of [/ARCH의 디자인 토큰·공용 컴포넌트/, /`vibe sketch serve <slug> --json`/, /`stage:2`로 저장한다/]) assert.match(visualize, pattern)
+  for (const pattern of [/ARCH의 디자인 토큰·공용 컴포넌트/, /`vibe sketch serve <slug> --json`/, /`stage:2`로 저장한다/, /묻지 않고 의미 있는 차이 하나로 갈리는 2안으로 시작한다/]) assert.match(visualize, pattern)
+  // The description the session is told to write is the form the reader accepts, with every field it knows.
+  const form = visualize.match(/`options\.json`에 안마다 `(\{[^`]+\})`를 담은 JSON 배열/)?.[1]
+  const fields = form.match(/"(\w+)"/g).map((field) => field.slice(1, -1))
+  assert.deepEqual(fields, ['name', 'title', 'approach', 'strengths', 'weaknesses', 'recommended'])
+  const { sketchOptionErrors, SKETCH_OPTIONS } = await import('../src/vibe-sketch.mjs')
+  assert.ok(visualize.includes('`' + SKETCH_OPTIONS.file + '`'))
+  assert.deepEqual(sketchOptionErrors([{ name: 'a', title: 't', approach: 'p', strengths: ['s'], weaknesses: ['w'], recommended: true }, { name: 'b' }]), [])
+  assert.notDeepEqual(sketchOptionErrors([{ name: 'a', [fields[1] + 'x']: 't' }]), [])
   const prototype = await read('gusta-sketch/references/prototype.md')
   for (const pattern of [/이 checkout에 반영하지 않고/, /`vibe ab keep <slug> --variant <v>/, /`pushed:false`면 이유를 보고/, /\[scaffold\]\(scaffold\.md\)/]) assert.match(prototype, pattern)
   assert.doesNotMatch(prototype + sketch, /ab main|ab pick/)
@@ -249,7 +261,8 @@ test('gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변
   assert.match(start, /인자가 없으면 STATE·태스크대로 실행한다/)
   assert.match(start, /\[요청 실행\]\(references\/request\.md\)/)
   assert.match(start, /남은 작업 실행인데 태스크가 없으면\(route `sketch-first`\)/)
-  for (const pattern of [/3절은 그 요청을 기획하는 첫 loop 단위가 따른다/, /요청문이 직접 정한 것은 사용자 결정이다/, /`vibe plan-sync`/, /`vibe plan-push`/, /gusta-update-ssot/, /gusta-create-task/, /`vibe loop --tag <tag> --request-file <path> --json`/, /기획 스킬·코드는 이 대화에서 읽지 않는다/, /다른 기존 태스크는 하지 않는다/, /`\[\?\]`/]) assert.match(request, pattern)
+  for (const pattern of [/3절은 그 요청을 기획하는 첫 loop 단위가 따른다/, /요청문이 직접 정한 것은 사용자 결정이다/, /`vibe plan-sync`/, /`vibe plan-push`/, /gusta-update-ssot/, /gusta-create-task/, /`vibe loop --tag <tag> --request-file <path> --json`/, /기획 스킬·코드는 이 대화에서 읽지 않는다/, /다른 기존 태스크는 하지 않는다/, /`\[\?\]`/,
+    /사용자와 대화 중이면 화면이 보여 주는 것을 바꾸는 요청은 그 스케치를 고른 뒤에만 맡긴다/, /화면처럼 갈리는 선택도 추천안 하나로 가고 대안을 decided에 남긴다/]) assert.match(request, pattern)
   for (const name of ['gusta-update-ssot', 'gusta-create-ssot']) assert.match(await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8'), /gusta-start 요청 실행이면 요청문이/, name)
 })
 
