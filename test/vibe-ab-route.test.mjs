@@ -122,6 +122,53 @@ test('--difficulty counts for the first session only, also when start runs none'
   assert.equal((await record()).route.model, 'opus')
 })
 
+test('--effort is part of the combination of a first run, and alone on a later run it changes that run only', async (t) => {
+  const { root, temporary, prompt, record, seen, deps } = await compared(t, 'effort')
+  await assert.rejects(abStart({ targetRoot: root, slug: 'effort', variants: 2, basePort: 5131, effort: 'medium' }, deps), /--scaffold-prompt와 함께/)
+  await abStart({ targetRoot: root, slug: 'effort', variants: 2, basePort: 5131 }, deps)
+  const promptDir = path.join(temporary, 'effort'); await mkdir(promptDir)
+  for (const name of ['a', 'b']) await writeFile(path.join(promptDir, `${name}.md`), `Make it ${name}.`)
+  const all = (extra) => abRun({ targetRoot: root, slug: 'effort', all: true, promptDir, ...extra }, deps)
+  // Refused before any session, and nothing runs in its place: an unknown level, one no tool takes, one the pinned model does not take.
+  await assert.rejects(all({ effort: 'extreme' }), /--effort는 low\|medium\|high/)
+  await assert.rejects(all({ effort: 'low' }), /--effort low로 실행할 수 없습니다/)
+  await assert.rejects(all({ provider: 'claude', model: 'opus', effort: 'xhigh' }), /--effort xhigh로 실행할 수 없습니다 — claude\/opus의 effort는 medium\|high/)
+  assert.deepEqual([seen, (await record()).route ?? null], [[], null])
+  const result = await all({ provider: 'claude', model: 'opus', effort: 'medium' })
+  const saved = { provider: 'claude', model: 'opus', effort: 'medium', listed: true }
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['claude', 'opus', 'medium'], ['claude', 'opus', 'medium']])
+  assert.deepEqual((await record()).route, saved)
+  assert.deepEqual(result.variants.map(({ provider, model, effort, ownSetting }) => [provider, model, effort, ownSetting]), [['claude', 'opus', 'medium', undefined], ['claude', 'opus', 'medium', undefined]])
+  // Alone on a later run: the comparison's tool and model at that effort, for that run. The next run is the saved one.
+  seen.length = 0
+  const run = (extra) => abRun({ targetRoot: root, slug: 'effort', variant: 'a', followUpFile: path.join(promptDir, 'a.md'), ...extra }, deps)
+  const pinned = await run({ effort: 'high' })
+  await run()
+  assert.deepEqual(seen.map((entry) => entry.slice(1, 4)), [['claude', 'opus', 'high'], ['claude', 'opus', 'medium']])
+  assert.deepEqual([pinned.provider, pinned.model, pinned.effort], ['claude', 'opus', 'high'])
+  await assert.rejects(run({ effort: 'xhigh' }), /--effort xhigh로 실행할 수 없습니다/)
+  assert.equal(seen.length, 2)
+  assert.deepEqual((await record()).route, saved)
+})
+
+test('--effort on start goes to the scaffold session and the variants follow on the saved combination', async (t) => {
+  const { root, prompt, record, seen, deps } = await compared(t, 'scaffolded')
+  const started = await abStart({ targetRoot: root, slug: 'scaffolded', variants: 2, basePort: 5136, scaffoldPrompt: await prompt('scaffold', 'Make the scaffold.'), effort: 'medium' }, deps)
+  await abRun({ targetRoot: root, slug: 'scaffolded', variant: 'a', promptFile: await prompt('a') }, deps)
+  assert.deepEqual(seen.map((entry) => entry.slice(0, 4)), [['scaffold', 'claude', 'sonnet', 'medium'], ['variant', 'claude', 'sonnet', 'medium']])
+  assert.deepEqual((await record()).route, { provider: 'claude', model: 'sonnet', effort: 'medium', listed: true })
+  assert.deepEqual([started.scaffoldRun.provider, started.scaffoldRun.model, started.scaffoldRun.effort], ['claude', 'sonnet', 'medium'])
+})
+
+test('at the tools own setting a named difficulty stops the first variant before any session', async (t) => {
+  const { root, prompt, record, seen, deps } = await compared(t, 'own')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'own setting')
+  await abStart({ targetRoot: root, slug: 'own', variants: 2, basePort: 5126, difficulty: 'hard' }, deps)
+  await assert.rejects(abRun({ targetRoot: root, slug: 'own', variant: 'a', promptFile: await prompt('a') }, deps), /claude.*난이도 hard.*agents-models에 claude:difficulty/)
+  assert.deepEqual([seen, (await record()).route ?? null], [[], null])
+})
+
 test('two first runs at once take the same combination', async (t) => {
   const { root, settings, prompt, record, seen, deps } = await compared(t, 'race2')
   await abStart({ targetRoot: root, slug: 'race2', variants: 2, basePort: 5131 })
