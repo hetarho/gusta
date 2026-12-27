@@ -650,7 +650,6 @@ gusta-kind: sessions
 - 261227 decided T617: T617: 역할 에포트를 어디서 적용할지 → 선택: 경로를 확정하는 settle 한 곳(한도·빈손 뒤 상향 비교 전)에 적용해, 한도와 상향이 실제로 도는 조합을 본다. 대안: 배정이 끝난 뒤 덧씌우기(도구·모델은 항상 같지만 한도 기록의 에포트와 어긋난다). 도구 자체 설정에서 받는 모델이 없으면 에포트를 빼고 agents-efforts 경고를 남긴다.
 - 261227 decided ARCH-38: T612 닫힌 비교 기록을 얼마나 두나 → 선택이 기록된 뒤 14일(src/prune.mjs CLOSED_COMPARISON_KEEP_MS, 실행 기록 보존과 같은 길이)이고 vibe prune이 이 기기와 원격에서 지운다 (alt: 30일 | 지우지 않음). 함께 정한 것: 끝난 비교에 다시 vibe ab stop <slug> --remove를 하면 닫힌 기록까지 지워 같은 이름을 다시 쓸 수 있다. 원격이 받지 않은 선택은 이 기기의 refs/gusta/choices 아래에 두고 이 기기에서만 결정으로 읽는다. 다른 기기가 고쳐 둔 원격 변형은 전처럼 원격에 남기고 올리는 기록에 열린 채로 둔다
 - 261227 decided T613: T613 스케치 단계가 끝났다고 보는 때 → 저장된 기록이 stage 2 미만이었거나 남긴 와이어프레임이 달라졌고 지금 stage 2 이상인 저장 한 번(같은 기록을 다시 저장하면 다시 기록하지 않음) (alt: stage 2 이상인 저장마다 기록). 함께 정한 것: 선택은 src/choices.mjs의 settleChoice로 쓰고, 하나도 남기지 않은 단계 종료는 spec/ideation/<slug>/의 css·svg까지 지우며, 시안 서버는 그 저장에서만 내린다. 버린 스케치는 저장 뒤 선택지가 없어 지난 목록에 나오지 않는다(src/choice-catalog.mjs, touches 밖)
-- 261227 parked T613: T613: review findings remain after 2 fix rounds (P2 T624 · src/choices.mjs:198–200, src/vibe-sketch-save.mjs:150); decide how to proceed
 - 261227 decided T614: T614: 대화에 남기는 닫힘 줄과 시작 실패 알림을 어떻게 쓰나 → 닫힘 줄은 "Closed: sketch home — 이유; showcases cart-a, cart-b — 이유." 형태로 종류별로 묶고, 실패는 서버가 사유 앞에 "The sketch|showcase did not open:"을 붙인다(종류를 모르면 "The sketch or showcase") (alt: 알림 글을 hyper-notices에서 조립 — touches 밖). 브랜치 화면 주제의 slug와 title은 브랜치 이름이고 single: true로 표시한다. 서버가 쓰는 줄은 영어뿐이라 다른 언어는 없다
 - 261227 suggest HYPER-53: T614: 외부 세션 화면(src/hyper-external-allow.mjs)은 exhibits에서 single 표시를 떨어뜨려 브랜치 화면에도 Choose this one이 보일 수 있고, progress에 빈 previews를 계속 싣는다. 실패를 알리는 쪽(src/hyper-preview-sources.mjs, src/vibe-ab.mjs, src/hyper-preview-cli.mjs)은 kind를 보내지 않아 알림이 "The sketch or showcase did not open"으로 나오고, 그쪽이 쓴 사유에는 preview라는 말이 남을 수 있다 → single 통과, previews 제거, kind 전달과 사유 문구를 고치는 작은 태스크를 추천 (T614 touches 밖)
 - 261227 decided T620 ARCH-15: T620: 조정자 에포트를 모델에 맞추는 방법 → 선택: 에포트가 설정된 대화만 도구의 모델 목록을 대화당 한 번 읽어(agentCatalog) T617 규칙으로 맞추고, 못 읽으면 적은 대로 넘긴다. 읽기와 맞춤은 embeddedChat 한 곳에 두어 로비·방·에디터·터미널 Chat이 함께 쓴다. 대안: 맞추지 않고 그대로 넘긴다(모델이 받지 않는 값이면 턴이 실패할 수 있다), 턴마다 목록을 다시 읽는다(턴마다 몇 초 늦어진다). 실제 도구로 --resume·exec resume에 에포트 인자를 넣어 보지는 않았다.
@@ -669,6 +668,7 @@ gusta-kind: sessions
 | T616 | sktopic | gusta-session-start-sktopic-bb91650c | 86eb65597170 | 2026-12-27T20:23Z |
 
 ## log
+- 261227 T613 review finding: the owner chose one more fix before integration, as T628
 - 261227 T627 done
 - 261227 T626 done
 - 261227 T616 done
@@ -688,4 +688,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot ARCH r57 HYPER r69 (ARCH-15✎ HYPER-38✎), gusta-create-task T617 T618 T619 T620
 - 261227 T611 done
 - 261227 gusta-update-ssot ARCH HYPER start
-- 261227 sketch unfinished-sketch-topics: ARCH r56 HYPER r68, T611-T616 created, plan pushed
