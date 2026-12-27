@@ -26,6 +26,7 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
+| kit-update-always-published | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
