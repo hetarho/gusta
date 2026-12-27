@@ -629,6 +629,7 @@ gusta-kind: sessions
 - 261227 decided T579: T579 채팅 조정자 프롬프트의 스케치 우선 문장을 어느 접근 권한에 싣나 → 선택: 파일을 고칠 수 있는 두 권한(Bypass·Edit)에 싣고 읽기 전용에는 싣지 않음(직접 수정 문단 `direct` 안). 대안: Bypass에만. 이유: Edit 권한도 화면을 직접 고칠 수 있어 같은 규칙이 필요하다. 함께 test/skill-rules.test.mjs·test/tui-coordinator.test.mjs를 고쳤다(완료기준이 요구한 테스트, touches 밖).
 - 261227 decided T580: T580: 진행(Progress) 뷰를 이 태스크에서 전환 줄에서 뺄까? → 빼지 않는다: 전환 줄은 Chat, Sketch, Showcase, Progress, Live이고 Progress는 T581이 없앤다 (alt: 지금 빼고 보고서 링크로만 열기). 이유: Progress 제거와 그 기록의 Live 이동은 T581의 완료기준이고, 지금 빼면 보고서와 진행 기록에 닿을 길이 한 마감 안에서 사라진다. 완료기준 첫 줄에 이 점을 적었다. touches에 hyper/src/App.tsx(뷰 연결), hyper/src/theme.css(액자와 표시), NoticeCard.tsx(밀기 기준값 export)를 더했고, Previews를 누르던 기존 spec은 Sketch로 고쳤다
 - 261227 parked HYPER-53: T580 뒤 보안 정책 결정 필요: 제어 평면의 CSP(src/hyper-server.mjs, default-src self에 frame-src 없음)가 다른 출처의 iframe을 막으므로, 스케치·쇼케이스 뷰의 액자에 미리보기 주소가 실제 브라우저에서 뜨지 않을 것으로 보인다(코드로 확인, 브라우저로 관찰하지 않음). 새 창 열기와 고르기는 동작한다. 추천: frame-src에 미리보기 기준 호스트(와 사설망 미리보기 주소)만 허용한다. 대안: 액자 대신 새 창 링크만 둔다
+- 261227 decided T578: T578: 외부 세션도 새 방 기록을 읽어야 하는데 외부 허용 목록(src/hyper-external-allow.mjs, src/hyper-external-listener.mjs)이 touches에 없었고 그대로 두면 외부 읽기가 오류로 끝난다 → 두 파일과 그 테스트를 touches에 더해 이름을 적은 필드(previews, proposals, running)만 통과시켰다 (alt: 후속 태스크로 분리). 질문·권한 요청 행도 답에서 뺐다: HYPER-54가 그것들은 각 대화에 있다고 정했다 (alt: waiting 부분 유지). 보고서 쪽 답에는 전체 개수 count를 더했다: Live의 접힌 줄이 개수를 보여야 하는데 쪽마다 30행만 온다 (alt: 클라이언트가 받은 행만 세기)
 
 ## unlanded
 | id | tag | branch | commit | at |
