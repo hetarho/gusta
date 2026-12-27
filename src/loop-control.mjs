@@ -135,7 +135,7 @@ const shellWord = (value) => /^[\w@%+=:,./-]+$/.test(String(value)) ? String(val
 // The loop line that repeats a run's own choices — never a control action, --dry-run or --detach.
 // The stop receipt's rerun and the dry-run's launch are this line. overrides replaces a choice
 // (undefined drops it). The words after `vibe` follow the CLI's option names.
-const LOOP_VALUES = ['provider', 'model', 'effort', 'maxUnits', 'maxHours', 'deadline', 'finalReserveHours', 'batchSize', 'permissionMode', 'adapter', 'probe', 'probeTimeoutMs', 'timeoutMs', 'tasks', 'remote', 'notifyCommand', 'requestFile', 'review', 'reviewerProvider', 'reviewerModel']
+const LOOP_VALUES = ['provider', 'model', 'effort', 'maxUnits', 'maxHours', 'deadline', 'finalReserveHours', 'batchSize', 'permissionMode', 'adapter', 'probe', 'probeTimeoutMs', 'timeoutMs', 'tasks', 'remote', 'notifyCommand', 'requestFile', 'review', 'reviewerProvider', 'reviewerModel', 'reviewerEffort']
 export function loopCommand(options = {}, overrides = {}) {
   const chosen = { ...options, ...overrides }, flag = (key) => `--${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
   const words = ['vibe', 'loop', '--tag', chosen.tag, '--json']

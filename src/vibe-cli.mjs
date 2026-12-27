@@ -67,7 +67,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 run이면 command로 새 단위에 맡기고 기다린다. 그 밖에는 next를 보고한다.
                                                 단위마다 도구·모델·에포트를 CLI가 정한다: 태스크 run:을 agents 정책 안에서(못 쓰면 score가
                                                 가장 가까운 조합, 없으면 정책 첫 도구의 기본 설정), 회복·수정 단위는 그보다 낮추지 않음. dry-run의 routing이
-                                                태스크별 배정. --provider/--model/--effort는 사람이 실행 전체를 고정할 때만. 사용량이 정책의 전환 %를 넘은 도구는 뒤로
+                                                태스크별 배정. --provider/--model/--effort는 사람이 실행 전체를 고정할 때만. --effort는 단위와 리뷰어 모두에 적용하고,
+                                                리뷰어만 --reviewer-effort가 이긴다. 둘 다 없으면 SETTINGS agents-efforts의 worker·reviewer. 사용량이 정책의 전환 %를 넘은 도구는 뒤로
                                                 사용량·속도 한도·과부하·로그인 실패는 단위로 세지 않고 정책 안 다음 조합으로 같은 태스크를 다시. 모두 막히면
                                                 첫 리셋이 작업 시간 안이면 모델 호출 없이 대기, 아니면 reason usage-limit(hint에 도구·리셋 시각)
                                                 끝 예약(실측 전체 검증+영향 범위 수정 단위+CI)에는 새 단위 없이 공유 통합 관문·수정
@@ -79,7 +80,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 --timeout-ms: 단위 하나의 상한(explore는 timebox+30분). 넘기거나 단위가 continue로
                                                 끝나면 새 단위가 이어받고, 다시 그러면 쪼개고, 그래도 안 끝나면 주차. loop는 계속
                                                 단위가 남긴 미커밋 변경은 결과와 무관하게 스냅샷(refs/gusta/units)으로 넘긴다
-                                                --review risky|all [--reviewer-provider claude|codex] [--reviewer-model <name>]: 완료된 태스크 커밋을
+                                                --review risky|all [--reviewer-provider claude|codex] [--reviewer-model <name>] [--reviewer-effort <effort>]: 완료된 태스크 커밋을
                                                 다른 도구 우선의 읽기 전용 리뷰어(gusta-review-task)가 다음 단위 전에 검토. P1/P2는 수정 태스크로 다음 단위(태스크당 2회, 그 뒤 주차)
   vibe loop --tag <tag> --stop                  정지 파일 기록; 실행 중인 단위도 종료
   vibe loop --tag <tag> --stop-after-unit       현재 단위·마감 검증 완료 후 정지
@@ -198,6 +199,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe ab bench <slug> --prompt-file <task> [--repeat 3] [--variant <v>] [--command '<acceptance check>'] [--provider auto|claude|codex] [--model <id>] [--timeout-ms 3600000]
                                                 같은 작업을 변형마다 번갈아(라운드마다 순서 회전) 헤드리스로 실행해 토큰·시간·검사 통과를 잰다.
                                                 매 실행 전후 변형 worktree를 마지막 커밋으로 되돌림. 결과는 중앙값·범위·첫 변형 대비 비율
+                                                bench는 비교에 저장된 조합의 에포트로 돌고 자체 --effort를 받지 않는다.
   vibe ab keep <slug> --variant <v> [--approach <English line>] [--branch sketch/<slug>] [--prune-branches]
                                                 고른 변형을 참고 브랜치로 남긴다(이 checkout은 그대로). 변형의 미커밋 편집을 커밋하고 scaffold를 뺀 커밋을 새 브랜치에
                                                 (못 빼면 변형 그대로·scaffoldIncluded, 옮겨 쓴 mock 줄·경로는 scaffoldResidue). 로컬·원격에 이미 있는 브랜치는 거절.
@@ -241,7 +243,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 const allowed = {
   yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text', 'commit'],
-  loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model'],
+  loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
   claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote'], inbox: ['tag', 'kind', 'ref', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
