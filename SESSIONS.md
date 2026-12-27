@@ -635,6 +635,7 @@ gusta-kind: sessions
 - 261227 suggest ARCH-23: T592: 외부 화면 허용 목록(src/hyper-external-allow.mjs의 SHOWN.answer)은 several 필드를 통과시키지 않는다. 방이 several을 선언한 뒤(T593) 외부 화면은 여러 개 고르는 질문을 하나 고르는 버튼으로 받게 되므로, 그 목록에 several을 더하는 일을 T593에 넣거나 따로 태스크로 만든다 (T592 touches 밖)
 - 261227 decided T593: 웹 클라이언트가 several을 보여 준다고 말하는 곳 → 서버의 accepts(src/hyper-rooms.mjs, src/hyper-lobby.mjs)에 several을 더하고, 다시 읽은 마지막 답은 hyper/src/api/conversations.ts가 표시를 넘긴다. 태스크의 touches를 이 세 파일로 넓혔다(strings.ts는 send 키가 이미 있어 뺐다). 이유: 선언이 hyper/src/app/store.ts에 없고 서버에 있어, 그대로면 웹 클라이언트가 several 질문을 번호 목록으로만 받는다 (alt: T593을 닫고 서버 선언을 새 태스크로 분리)
 - 261227 decided T594: T594 touches에 vscode/chat/channel.cjs·host.cjs·view/style.css를 더함 → 에디터 Chat이 several을 선언하는 곳은 channel.cjs의 open 프레임이고 host.cjs가 several 표시를 뷰로 넘겨야 뷰가 체크 방식으로 그린다. Send 버튼 간격은 style.css 한 줄 (alt: touches 그대로 두고 뷰만 고쳐 동작하지 않는 채로 닫기)
+- 261227 decided T597: T597: 릴리스 기록의 대기 항목은 태스크당 하나로 정했다. 같은 T###의 글이 다시 오면 제자리에서 바꾼다(대안: 줄을 더 쌓는다). 이유: 마감을 다시 돌려도 항목이 겹치지 않는다. FORMAT 이관은 새로 만들지 않고 기존 format-template 동기화에 맡겼다.
 
 ## unlanded
 | id | tag | branch | commit | at |
