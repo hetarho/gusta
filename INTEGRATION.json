@@ -1501,6 +1501,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "76368c7ac3b9b75dfa4f1868a403ce0dd2f0fde1"
+    },
+    "76272bc94d63f8b24f94c4b6": {
+      "id": "76272bc94d63f8b24f94c4b6",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "limsync",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-limsync-4d33b81d",
+      "head": "76368c7ac3b9b75dfa4f1868a403ce0dd2f0fde1",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-27T18:55:10.865Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
