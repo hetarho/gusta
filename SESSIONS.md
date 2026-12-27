@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| limsync | srv2304254 | autopilot | 2026-12-27T18:55Z | 2026-12-27T19:00Z | T609 | gusta-session-start-limsync-4d33b81d | a00968e84979 | 76272bc94d63f8b24f94c4b6 |
+| limsync | srv2304254 | autopilot | 2026-12-27T18:55Z | 2026-12-27T19:00Z | - | gusta-session-start-limsync-4d33b81d | a00968e84979 | 76272bc94d63f8b24f94c4b6 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -651,7 +651,13 @@ gusta-kind: sessions
 - 261227 decided ARCH-16: ARCH-16 r55 두 기록의 수치가 다르면 더 나중에 읽은 값이 남는다(어느 쪽이 읽었든). 범위는 서버가 호스팅하는 모든 프로젝트이고, 읽기 직후·서버 시작·프로젝트 추가 때 쓴다. 낡은 수치는 따로 표시하지 않고 수치마다 읽은 시각을 둔다. 대안: 서버 값이 항상 이김 — 프로젝트 세션이 방금 보고한 값을 덮어써서 버림.
 - 261227 decided ARCH-16: ARCH-16 r55 로그인이 둘인 계정(로비용·작업방용)은 서버의 한 번 읽기를 양쪽 수치로 쓴다. 대안: 작업방 쪽 로그인으로 한 번 더 읽기 — provider 호출이 늘어 요청 범위 밖이라 적용하지 않음. 두 로그인이 서로 다른 계정이면 작업방 세션이 보고하기 전까지 수치가 어긋날 수 있다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T609 | limsync | gusta-session-start-limsync-4d33b81d | a00968e84979 | 2026-12-27T19:00Z |
+
 ## log
+- 261227 T609 done
 - 261227 gusta-update-ssot ARCH r55 ARCH-16✎; gusta-create-task ARCH T609 T610
 - 261227 gusta-update-ssot ARCH start
 - 261227 fix hyper accounts: reset time shows how far ahead it is, on its own emphasized line
@@ -671,4 +677,3 @@ gusta-kind: sessions
 - 261227 T597 done
 - 261227 sketch preview-leak-notices start
 - 261227 fix test vibe-ab: the run result test takes a fixed tool catalog instead of the installed tools
-- 261227 sketch room-sketch-showcase-tabs: T577-T581 T589 T590 landed on develop fee5487a; showcase auto-start still open
