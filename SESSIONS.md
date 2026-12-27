@@ -589,6 +589,7 @@ gusta-kind: sessions
 - 261226 suggest HYPER-29: T528: 알림 패널 전체 탭의 접힌 줄(hyper/src/features/notices/NoticeList.tsx)은 서버의 영어 요약을 그대로 보여 도구 알림도 그 줄에서는 영어다. 연 알림과 카드는 소유자 언어다. NoticeBody의 글 함수를 그 줄에도 쓰는 작은 태스크 추천 (T528 touches 밖)
 - 261226 decided T545: T545: 같은 도구·버전에 뒤처짐과 작동 불가가 겹치면 작동 불가 알림 한 건만 게시하고, 그 버전의 뒤처짐 알림은 이후 검사·재시작에서도 게시하지 않는다. 뒤처짐을 먼저 알린 버전이 나중에 작동 불가가 되면 새 정보이므로 작동 불가는 게시한다. 대안: 버전당 종류 무관 한 건(작동 불가를 놓칠 수 있어 택하지 않음)
 - 261227 decided T529: T529: Settings 화면의 props는 hyper/src/App.tsx가 넘기는데 touches에 없다 → App.tsx에 tools prop 한 줄만 더했다(외부 세션은 undefined). 도구 이름은 계정 화면의 Claude·Antigravity가 아니라 HYPER-51의 Claude Code·Codex·agy로 표시하고, 설정이 off여도 버튼은 누를 수 있으며 서버의 거절 문장을 그대로 보인다 (alt: touches를 고치는 기획 조각 먼저 / 계정 화면의 이름 재사용 / off면 버튼을 흐리게)
+- 261227 suggest HYPER-31: spec lint 경고(T550 이전부터, HYPER r56): 정본 위임이 순환한다 HYPER-31 →= HYPER-52 →= HYPER-31. gusta-update-ssot에서 한쪽을 →~로 바꾼다. T550은 SSOT를 고치지 않았다.
 
 ## unlanded
 | id | tag | branch | commit | at |
