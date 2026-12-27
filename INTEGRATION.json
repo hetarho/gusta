@@ -1207,10 +1207,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-atu1-5d93c742",
-      "head": "c450c0e97f27679d0847f2fc8b9cefa8a4ae11e4",
+      "head": "cb8ce37bd0f1b2cf903ad3c136de6e36f6fd2706",
       "land": "main",
       "status": "working",
-      "at": "2026-12-27T00:14:24.706Z",
+      "at": "2026-12-27T00:14:30.410Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
