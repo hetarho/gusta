@@ -359,7 +359,7 @@ test('task-done → unlanded → landed: 끝낸 태스크는 land에 들어갈 �
   assert.equal(await commits(a), idle)
   // b는 land를 아직 받지 않았다: 이제 land에 보관된 태스크라 받을 때까지 막는다(landed).
   status = await vibeStatus({ targetRoot: b, tag: 'bbbb' })
-  assert.deepEqual([status.unlanded, status.git.behind, status.held, status.runnable], [[], 2, [{ id: 'T001', tag: null, reason: 'landed' }], ['T002']])
+  assert.deepEqual([status.unlanded, status.git.behind, status.held, status.runnable], [[], 3, [{ id: 'T001', tag: null, reason: 'landed' }], ['T002']])
   await vibeSync({ targetRoot: b })
   status = await vibeStatus({ targetRoot: b, tag: 'bbbb' })
   assert.deepEqual([status.remaining.map((task) => task.id), status.held, status.runnable], [['T002'], [], ['T002']])

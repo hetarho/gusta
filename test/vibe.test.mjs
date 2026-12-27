@@ -260,7 +260,8 @@ test('verified push rejects code introduced by sync and accepts progress-only co
   const remoteHead = await commitAll(b, 'remote candidate')
   await vibePush({ targetRoot: b })
   await assert.rejects(vibePush({ targetRoot: a, verifiedCommit: verified }), /최종 검증 이후 코드가 변경/)
-  assert.equal((await execute('git', ['--git-dir', remote, 'rev-parse', 'main'])).stdout.trim(), remoteHead)
+  // The push of land added the release record on top of what b committed (ARCH-37).
+  assert.equal((await execute('git', ['--git-dir', remote, 'rev-parse', 'main^'])).stdout.trim(), remoteHead)
   const reverified = (await git(a, 'rev-parse', 'HEAD')).stdout.trim()
   const state = path.join(a, 'spec/STATE.md')
   await writeFile(state, (await readFile(state, 'utf8')).replace('## log', '## log\n- 261013 final verification passed'))
@@ -476,8 +477,9 @@ test('land 전략: push false면 land를 먼저 합쳐 로컬 land를 fast-forwa
   assert.equal(await readFile(path.join(other, 'feature.txt'), 'utf8'), 'two\n')
   // 배포해줘: main only fast-forwards to the landed commit.
   const deployed = await vibeDeploy({ targetRoot: a })
-  assert.deepEqual([deployed.from, deployed.to, deployed.deployed, deployed.remote], ['next', 'main', merged, null])
-  assert.equal((await git(a, 'rev-parse', 'main')).stdout.trim(), merged)
+  // The move records its release: one commit on the landed one, on land and on main alike (ARCH-37).
+  assert.deepEqual([deployed.from, deployed.to, (await git(a, 'rev-parse', `${deployed.deployed}^`)).stdout.trim(), deployed.remote], ['next', 'main', merged, null])
+  assert.deepEqual([(await git(a, 'rev-parse', 'main')).stdout.trim(), (await git(a, 'rev-parse', 'next')).stdout.trim()], [deployed.deployed, deployed.deployed])
   assert.equal((await vibeDeploy({ targetRoot: a })).reason, 'up-to-date')
   const tree = (await git(a, 'rev-parse', 'main^{tree}')).stdout.trim()
   const hotfix = (await git(a, 'commit-tree', tree, '-p', 'main', '-m', 'hotfix')).stdout.trim()
@@ -642,7 +644,7 @@ test('final publication checks a valid committed spec without publishing or reje
   await writeFile(path.join(a, 'app.txt'), 'uncommitted work\n')
   assert.ok((await lintSpec({ targetRoot: a })).errors.length)
   const result = await vibePush({ targetRoot: a })
-  assert.equal(result.pushed, candidate)
+  assert.equal((await git(a, 'rev-parse', `${result.pushed}^`)).stdout.trim(), candidate)
   assert.equal((await execute('git', ['--git-dir', remote, 'show', 'main:spec/tasks/T001.first.md'], { encoding: 'utf8' })).stdout, valid)
   assert.equal((await execute('git', ['--git-dir', remote, 'show', 'main:app.txt'], { encoding: 'utf8' })).stdout, 'completed work\n')
   assert.equal(await readFile(file, 'utf8'), invalid)

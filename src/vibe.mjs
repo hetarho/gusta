@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { readInOrder } from './read-in-order.mjs'
 import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, batchShow } from './workspace.mjs'
-import { sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
+import { yymmdd, sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
 import { inboxEntries } from './coord-doc.mjs'
 import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
@@ -26,7 +26,7 @@ import { e2ePreflight } from './e2e-policy.mjs'
 import { vibeCIWait, githubRepository } from './vibe-ci.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
-import { BOOKKEEPING, bumpGate, versionBump, beyondVersion } from './version-bump.mjs'
+import { BOOKKEEPING, bumpGate, releaseGate, moveCommit, beyondVersion } from './version-bump.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { openIntegration, integrationAttention, finishCommand } from './integration-gate.mjs'
 import { mergedWork } from './integration-closing.mjs'
@@ -126,12 +126,15 @@ async function assertVerified(context, verifiedCommit, commit) {
   }
 }
 
-// The version commit this landing owes (SETTINGS version), built on head: { commit, version }.
-// Nothing points at the commit until the caller lands it, so a failed landing leaves no trace.
-async function bumpFor(context, command, base, head) {
-  const skipped = bumpGate(context.settings.values, context.branches, command)
-  return skipped ? { commit: null, version: { skipped } } : versionBump(context.root, { base, head })
+// The commit this move owes, built on head: { commit, version, release }. The version by SETTINGS
+// version; where the move is a release (ARCH-37), the release record in the same commit, dated by
+// the injected clock (now: milliseconds). Nothing points at the commit until the caller lands it,
+// so a failed landing leaves no trace.
+async function bumpFor(context, command, base, head, now = Date.now) {
+  return moveCommit(context.root, { base, head, skipVersion: bumpGate(context.settings.values, context.branches, command),
+    date: releaseGate(context.branches, command) ? null : yymmdd(new Date(now())) })
 }
+const released = (bump) => bump.release ? { release: bump.release } : {}
 
 // Bring this checkout onto the bump it just landed. One that cannot take it (uncommitted manifest
 // edits) stays behind and receives it with the next sync.
@@ -330,7 +333,7 @@ export async function vibePush(options = {}, injected = {}) {
   }
   if (await designOf(context.workspace)) fail('이 checkout은 디자인 중입니다(vibe design). 사용자에게 디자인이 끝났는지 확인하고 gusta-design-mode 마감(vibe design verify → end → 커밋) 뒤 push하세요.')
   if (branches.via === 'pr' && branches.landTarget) return landByPR(context, options)
-  if (!context.target) return landLocal(context, options)
+  if (!context.target) return landLocal(context, options, injected.now)
   if (!context.remote) fail('push할 원격이 없습니다. spec/SETTINGS.md push를 false로 두거나 원격을 추가하세요.')
   let last
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -340,12 +343,12 @@ export async function vibePush(options = {}, injected = {}) {
     await assertSpecClose(context.root, head)
     const tracking = `refs/remotes/${context.remote}/${context.target}`
     const tip = await exists(context.root, tracking) ? await sha(context.root, tracking) : undefined
-    const bump = await bumpFor(context, 'push', synced.reason === 'remote-branch-missing' ? null : tip, head)
+    const bump = await bumpFor(context, 'push', synced.reason === 'remote-branch-missing' ? null : tip, head, injected.now)
     const pushed = bump.commit ?? head
     try {
       const diffBase = options.diffBase ?? tip
       await git(context.root, ['push', '--quiet', context.remote, `${pushed}:refs/heads/${context.target}`])
-      const result = await settleLanded(context, { schemaVersion: 1, ok: true, pushed, diffBase, target: context.target, remote: context.remote, attempts: attempt, sync: synced.action, version: await adoptBump(context.root, bump) }, pushed)
+      const result = await settleLanded(context, { schemaVersion: 1, ok: true, pushed, diffBase, target: context.target, remote: context.remote, attempts: attempt, sync: synced.action, version: await adoptBump(context.root, bump), ...released(bump) }, pushed)
       if (options.waitCi) {
         try { result.ci = await vibeCIWait({ ...options, diffBase, commit: pushed, branch: context.target }); result.ok = result.ci.ok }
         catch (error) { result.ok = false; result.ci = { ok: false, outcome: 'error', error: error.message } }
@@ -361,7 +364,7 @@ export async function vibePush(options = {}, injected = {}) {
 
 // push: false with land on another branch: take land in first (STATE by section) so land itself
 // only fast-forwards, then move the local land branch to HEAD.
-async function landLocal(context, options) {
+async function landLocal(context, options, now) {
   const { root } = context
   const land = context.branches.landTarget
   const ref = `refs/heads/${land}`
@@ -376,11 +379,11 @@ async function landLocal(context, options) {
   const head = await sha(root, 'HEAD')
   await assertVerified(context, options.verifiedCommit, head)
   await assertSpecClose(root, head)
-  const bump = await bumpFor(context, 'push', await sha(root, ref), head)
+  const bump = await bumpFor(context, 'push', await sha(root, ref), head, now)
   const landed = bump.commit ?? head
   const moved = await advanceBranch(context, land, landed)
   if (['dirty', 'diverged', 'moved'].includes(moved)) fail(`${land}에 반영하지 못했습니다(${moved === 'dirty' ? '그 브랜치 checkout에 커밋하지 않은 변경' : '그 사이 브랜치가 움직임'}). 다시 실행하세요.`, [landed])
-  return settleLanded(context, await copyLanded(context, { schemaVersion: 1, ok: true, pushed: null, landed, target: land, mode: 'local', merged, local: moved, version: await adoptBump(root, bump) }, landed, options.tag), landed)
+  return settleLanded(context, await copyLanded(context, { schemaVersion: 1, ok: true, pushed: null, landed, target: land, mode: 'local', merged, local: moved, version: await adoptBump(root, bump), ...released(bump) }, landed, options.tag), landed)
 }
 
 // land-via pr: publish this branch and open a PR into land (gh when available; otherwise the
@@ -410,9 +413,10 @@ async function landByPR(context, options) {
 
 // vibe deploy: fast-forward the deploy branch to land — the commit the final gate verified when
 // it landed. A deploy branch with commits land lacks is refused: merge it into land and verify first.
-// version auto puts the bump on land first (pushed before deploy moves): a deploy branch holding a
-// commit land lacks would be refused by every other clone.
-export async function vibeDeploy(options = {}) {
+// The move is a release (ARCH-37): the commit the CLI adds holds the version bump (version auto)
+// and the release record. It goes on land first (pushed before deploy moves): a deploy branch
+// holding a commit land lacks would be refused by every other clone. injected.now: the clock.
+export async function vibeDeploy(options = {}, injected = {}) {
   const context = await vibeSession(options)
   if (context.yammy) fail('Yammy 후보 브랜치에서 배포할 수 없습니다.')
   const { root, remote, branches } = context
@@ -436,7 +440,7 @@ export async function vibeDeploy(options = {}) {
       const extra = (await git(root, ['log', '--format=%h %s', `${from}..${previous}`])).trim().split('\n').slice(0, 10)
       fail(`${branches.deploy}에 ${source}에 없는 커밋이 있습니다. ${source}에 ${branches.deploy}를 먼저 합치고 검증한 뒤 다시 배포하세요.`, extra)
     }
-    const bump = await bumpFor(context, 'deploy', previous, from)
+    const bump = await bumpFor(context, 'deploy', previous, from, injected.now)
     const commit = bump.commit ?? from
     if (bump.commit) {
       if (onRemote) {
@@ -456,7 +460,7 @@ export async function vibeDeploy(options = {}) {
     } else if (!previous) await git(root, ['branch', branches.deploy, commit])
     const local = previous || onRemote ? await advanceBranch(context, branches.deploy, commit) : 'created'
     if (!onRemote && ['dirty', 'diverged', 'moved', 'self'].includes(local)) fail(`${branches.deploy}에 반영하지 못했습니다(${local}).`, [commit])
-    const result = await settleLanded(context, { schemaVersion: 1, ok: true, deployed: commit, previous, from: source, to: branches.deploy, remote: onRemote ? remote : null, local, version: bump.version }, commit)
+    const result = await settleLanded(context, { schemaVersion: 1, ok: true, deployed: commit, previous, from: source, to: branches.deploy, remote: onRemote ? remote : null, local, version: bump.version, ...released(bump) }, commit)
     if (onRemote && options.waitCi) {
       try { result.ci = await vibeCIWait({ ...options, diffBase: previous ?? undefined, commit, branch: branches.deploy }); result.ok = result.ci.ok }
       catch (error) { result.ok = false; result.ci = { ok: false, outcome: 'error', error: error.message } }

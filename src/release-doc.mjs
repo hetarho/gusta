@@ -95,3 +95,13 @@ export function release(doc, { name, date } = {}) {
   if (problem) throw new SkillPackageError(`Invalid release: ${problem}`)
   return { ...doc, waiting: [], releases: [{ name, date, entries: doc.waiting }, ...doc.releases] }
 }
+
+// A release name the record does not hold yet: `wanted`, or `wanted.2`, `wanted.3`… for a later
+// release that would repeat it (a second move on one day where the CLI sets no version).
+export function freeName(doc, wanted) {
+  const taken = new Set(doc.releases.map(({ name }) => name))
+  for (let count = 1; ; count += 1) {
+    const name = count === 1 ? wanted : `${wanted}.${count}`
+    if (!taken.has(name)) return name
+  }
+}

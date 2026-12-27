@@ -6,6 +6,8 @@ import { vibePush } from './helpers/unit-policy.mjs'
 import { fileURLToPath } from 'node:url'
 import { vibeDeploy, vibeStatus, vibePreflight } from '../src/vibe.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { bumpLevel } from '../src/version-bump.mjs'
+import { parseReleases, formatReleases, addWaiting } from '../src/release-doc.mjs'
 import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
 import { machines, execute, git } from './helpers/vibe-fixture.mjs'
 
@@ -81,7 +83,7 @@ test('push true, deploy 없음: 원격 land가 전진할 때 검증한 HEAD 위�
   assert.deepEqual(pushed.version, patch('1.0.0', '1.0.1'))
   assert.deepEqual([await tip(remote, 'main'), await git(a, 'rev-parse', 'HEAD'), await git(a, 'rev-parse', `${pushed.pushed}^`)], [pushed.pushed, pushed.pushed, head])
   assert.equal(await git(a, 'log', '-1', '--format=%s', pushed.pushed), 'chore: bump version to 1.0.1')
-  assert.deepEqual((await git(a, 'diff', '--name-only', head, pushed.pushed)).split('\n'), ['package-lock.json', 'package.json'])
+  assert.deepEqual((await git(a, 'diff', '--name-only', head, pushed.pushed)).split('\n'), ['package-lock.json', 'package.json', 'spec/RELEASES.md'])
   // Only the version bytes changed, in the commit and in the checkout that adopted it; no tag.
   assert.equal(await blob(a, `${pushed.pushed}:package.json`), PKG.replace('"version": "1.0.0"', '"version": "1.0.1"'))
   assert.equal(await blob(a, `${pushed.pushed}:package-lock.json`), versioned(LOCK, '1.0.0', '1.0.1'))
@@ -96,7 +98,7 @@ test('push true, deploy 없음: 원격 land가 전진할 때 검증한 HEAD 위�
   await writeFile(state, (await readFile(state, 'utf8')).replace('## log\n', '## log\n- 261101 report recorded\n'))
   const report = await commitAll(a, 'report')
   const closing = await vibePush({ targetRoot: a, verifiedCommit: head })
-  assert.deepEqual([closing.pushed, closing.version, await tip(remote, 'main')], [report, { skipped: 'bookkeeping-only' }, report])
+  assert.deepEqual([closing.pushed, closing.version, closing.release, await tip(remote, 'main')], [report, { skipped: 'bookkeeping-only' }, { skipped: 'bookkeeping-only' }, report])
   assert.deepEqual(await bumps(a, 'HEAD'), ['chore: bump version to 1.0.1'])
   // Code changed after the gate is still refused: the exemption is the version value alone.
   await change(a, 'unverified')
@@ -117,7 +119,8 @@ test('수준: 새로 확정된 결정 ID는 minor(기획 커밋이 먼저 올라
   await writeFile(path.join(a, 'package.json'), (await readFile(path.join(a, 'package.json'), 'utf8')).replace('"version": "1.1.1"', '"version": "2.0.0"'))
   const major = await change(a, 'breaking')
   const kept = await vibePush({ targetRoot: a })
-  assert.deepEqual([kept.pushed, kept.version, await versionAt(remote, 'main')], [major, { skipped: 'manual', from: '1.1.1', to: '2.0.0' }, '2.0.0'])
+  // The release record alone is added on top: the CLI set no version, so the release has its date's name.
+  assert.deepEqual([await git(a, 'rev-parse', `${kept.pushed}^`), kept.version, await versionAt(remote, 'main')], [major, { skipped: 'manual', from: '1.1.1', to: '2.0.0' }, '2.0.0'])
   await change(a, 'after')
   assert.deepEqual((await vibePush({ targetRoot: a })).version, patch('2.0.0', '2.0.1'))
   assert.deepEqual(await bumps(remote, 'main'), ['chore: bump version to 2.0.1', 'chore: bump version to 1.1.1', 'chore: bump version to 1.1.0'])
@@ -251,7 +254,8 @@ test('deploy 브랜치가 아직 없으면 만들기만 하고 올리지 않는�
   const { a } = await project(t, ['land: main', 'push: false', 'deploy: live', 'version: auto'])
   const head = await change(a, 'feature')
   const created = await vibeDeploy({ targetRoot: a })
-  assert.deepEqual([created.deployed, created.local, created.version, await git(a, 'rev-parse', 'live')], [head, 'created', { skipped: 'no-base' }, head])
+  // The first move is a release too: the record alone is added, named by its date.
+  assert.deepEqual([await git(a, 'rev-parse', `${created.deployed}^`), created.local, created.version, await git(a, 'rev-parse', 'live'), created.release.entries], [head, 'created', { skipped: 'no-base' }, created.deployed, 0])
   await change(a, 'next')
   assert.deepEqual((await vibeDeploy({ targetRoot: a })).version, patch('1.0.0', '1.0.1'))
 })
@@ -264,7 +268,9 @@ test('올리지 않는 경우: 미정·off·운영 브랜치 없음·지원하�
     await prepare?.()
     const head = await change(a, name)
     const pushed = await vibePush({ targetRoot: a })
-    assert.deepEqual([pushed.ok, pushed.pushed, await tip(remote, 'main'), await git(a, 'rev-parse', 'HEAD')], [true, head, head, head], name)
+    // Where land is the release branch the release record is added on top, without a version.
+    const top = pushed.release ? await git(a, 'rev-parse', `${pushed.pushed}^`) : pushed.pushed
+    assert.deepEqual([pushed.ok, top, await tip(remote, 'main'), await git(a, 'rev-parse', 'HEAD')], [true, head, pushed.pushed, pushed.pushed], name)
     return pushed.version
   }
   assert.deepEqual(await landing('undecided'), { skipped: 'unset' })
@@ -338,4 +344,89 @@ test('version 값은 status·preflight·settings와 CLI 결과(JSON)에 나온�
   // Undecided or off: nothing about versions is shown.
   await vibeSettings({ root: a, set: ['version=off'] })
   assert.equal(await detail(), 'land main → deploy live')
+})
+
+// ARCH-37: a move of the release branch turns the waiting part of spec/RELEASES.md into a release.
+const RECORD = 'spec/RELEASES.md'
+const record = async (root, ref) => parseReleases(await blob(root, `${ref}:${RECORD}`))
+const waitFor = async (root, entries) => {
+  const text = await readFile(path.join(root, RECORD), 'utf8').catch(() => null)
+  await writeFile(path.join(root, RECORD), formatReleases(addWaiting(parseReleases(text), entries)))
+  return commitAll(root, 'enter waiting entries')
+}
+const at = (iso) => ({ now: () => Date.parse(iso) })
+
+test('릴리스 기록: version auto의 deploy는 버전 커밋 하나에 대기 항목을 그 버전·오늘 날짜의 릴리스로 옮기고, 거절된 deploy는 기록을 그대로 둔다', async (t) => {
+  const env = await project(t, ['land: next', 'push: true', 'deploy: main', 'version: auto'])
+  const { a, remote } = env
+  const race = await racing(env)
+  await git(a, 'checkout', '-q', '-b', 'next')
+  await change(a, 'feature')
+  await waitFor(a, [{ task: 'T001', text: 'first change' }, { text: 'code without a task' }])
+  // A push of land with a deploy branch set records no release.
+  const pushed = await vibePush({ targetRoot: a }, at('2026-11-05T10:00:00Z'))
+  assert.deepEqual([pushed.release, (await record(remote, 'next')).releases, await tip(remote, 'next')], [undefined, [], pushed.pushed])
+  const first = await vibeDeploy({ targetRoot: a }, at('2026-11-05T10:00:00Z'))
+  assert.deepEqual([first.version, first.release], [patch('1.0.0', '1.0.1'), { name: '1.0.1', date: '261105', entries: 2 }])
+  // One commit on the verified land: the version and the record together, the same on both branches.
+  assert.deepEqual([await tip(remote, 'next'), await tip(remote, 'main'), await git(a, 'rev-parse', `${first.deployed}^`)], [first.deployed, first.deployed, pushed.pushed])
+  assert.deepEqual((await git(a, 'diff', '--name-only', pushed.pushed, first.deployed)).split('\n').sort(), ['package-lock.json', 'package.json', RECORD])
+  assert.deepEqual(await record(remote, 'main'), { waiting: [], errors: [], releases: [{ name: '1.0.1', date: '261105', entries: [{ task: 'T001', text: 'first change' }, { task: null, text: 'code without a task' }] }] })
+  // Nothing waiting: the next move is a release without entries, newest first.
+  await change(a, 'second')
+  await vibePush({ targetRoot: a })
+  const second = await vibeDeploy({ targetRoot: a }, at('2026-11-06T10:00:00Z'))
+  assert.deepEqual(second.release, { name: '1.0.2', date: '261106', entries: 0 })
+  assert.deepEqual((await record(remote, 'main')).releases.map(({ name, entries }) => [name, entries.length]), [['1.0.2', 0], ['1.0.1', 2]])
+  // A refused deploy: land and deploy hold the record as it was.
+  await change(a, 'third')
+  await waitFor(a, [{ task: 'T002', text: 'third change' }])
+  const third = (await vibePush({ targetRoot: a })).pushed
+  await race('fail')
+  await assert.rejects(vibeDeploy({ targetRoot: a }, at('2026-11-07T10:00:00Z')), /배포하지 않았습니다/)
+  assert.deepEqual([await tip(remote, 'next'), await tip(remote, 'main')], [third, second.deployed])
+  const kept = await record(remote, 'next')
+  assert.deepEqual([kept.waiting, kept.releases.length, await blob(a, `HEAD:${RECORD}`)], [[{ task: 'T002', text: 'third change' }], 2, await blob(remote, `next:${RECORD}`)])
+})
+
+test('릴리스 기록: version off와 land-via pr의 deploy는 날짜로 이름 짓고 같은 날 두 번째는 다른 이름이며, 기록만 담은 커밋을 land와 deploy에 올린다', async (t) => {
+  const { a } = await project(t, ['land: next', 'push: false', 'deploy: main', 'version: off'])
+  await git(a, 'checkout', '-q', '-b', 'next')
+  await change(a, 'feature')
+  const head = await waitFor(a, [{ task: 'T001', text: 'first change' }])
+  const day = at('2026-11-05T23:00:00Z')
+  const first = await vibeDeploy({ targetRoot: a }, day)
+  assert.deepEqual([first.version, first.release], [{ skipped: 'off' }, { name: '261105', date: '261105', entries: 1 }])
+  assert.deepEqual([await git(a, 'rev-parse', 'next'), await git(a, 'rev-parse', 'main'), await git(a, 'rev-parse', `${first.deployed}^`), await git(a, 'log', '-1', '--format=%s', 'main')], [first.deployed, first.deployed, head, 'chore: record release 261105'])
+  assert.deepEqual([await git(a, 'diff', '--name-only', head, first.deployed), await versionAt(a, 'main'), await git(a, 'status', '--porcelain')], [RECORD, '1.0.0', ''])
+  assert.equal((await vibeDeploy({ targetRoot: a }, day)).reason, 'up-to-date')
+  await change(a, 'second')
+  const second = await vibeDeploy({ targetRoot: a }, day)
+  assert.deepEqual(second.release, { name: '261105.2', date: '261105', entries: 0 })
+  assert.deepEqual((await record(a, 'main')).releases.map(({ name, date, entries }) => [name, date, entries.length]), [['261105.2', '261105', 0], ['261105', '261105', 1]])
+  // land-via pr: the CLI sets no version, so the release is named by its date.
+  const settings = path.join(a, 'spec/SETTINGS.md')
+  await writeFile(settings, (await readFile(settings, 'utf8')).replace('- version: off', '- version: auto\n- land-via: pr'))
+  await commitAll(a, 'land by pull request')
+  const third = await vibeDeploy({ targetRoot: a }, at('2026-11-06T01:00:00Z'))
+  assert.deepEqual([third.version, third.release, await versionAt(a, 'main')], [{ skipped: 'land-via-pr' }, { name: '261106', date: '261106', entries: 0 }, '1.0.0'])
+})
+
+test('릴리스 기록: deploy가 없으면 land의 push가 릴리스를 기록하고, 기록만 바뀐 커밋은 버전도 릴리스도 만들지 않는다', async (t) => {
+  const { a, remote } = await project(t, ['land: main', 'push: true', 'version: auto'])
+  await change(a, 'feature')
+  const head = await waitFor(a, [{ task: 'T001', text: 'first change' }])
+  const pushed = await vibePush({ targetRoot: a, verifiedCommit: head }, at('2026-11-05T10:00:00Z'))
+  assert.deepEqual([pushed.version, pushed.release], [patch('1.0.0', '1.0.1'), { name: '1.0.1', date: '261105', entries: 1 }])
+  assert.deepEqual([await tip(remote, 'main'), await git(a, 'rev-parse', 'HEAD'), await git(a, 'rev-parse', `${pushed.pushed}^`)], [pushed.pushed, pushed.pushed, head])
+  assert.deepEqual([(await record(remote, 'main')).waiting, (await record(remote, 'main')).releases.map(({ name }) => name)], [[], ['1.0.1']])
+  // Nothing moved: no second release.
+  const again = await vibePush({ targetRoot: a, verifiedCommit: head }, at('2026-11-05T11:00:00Z'))
+  assert.deepEqual([again.pushed, again.release, again.version], [pushed.pushed, undefined, { skipped: 'unchanged' }])
+  // A change of the record alone is bookkeeping: no version, and no new decision.
+  assert.deepEqual(bumpLevel({ base: 'a', head: 'b', changed: [RECORD], baseVersion: '1.0.1', headVersion: '1.0.1' }), { skipped: 'bookkeeping-only' })
+  const entered = await waitFor(a, [{ task: 'T002', text: 'entered later' }])
+  const next = await vibePush({ targetRoot: a, verifiedCommit: entered }, at('2026-11-05T12:00:00Z'))
+  assert.deepEqual([next.pushed, next.version, next.release, await versionAt(remote, 'main')], [entered, { skipped: 'bookkeeping-only' }, { skipped: 'bookkeeping-only' }, '1.0.1'])
+  assert.deepEqual((await record(remote, 'main')).waiting, [{ task: 'T002', text: 'entered later' }])
 })

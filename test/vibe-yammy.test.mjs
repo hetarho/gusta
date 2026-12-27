@@ -171,7 +171,8 @@ test('a fresh clone selects exactly one reviewed change and explicit verificatio
   await assert.rejects(vibeDeploy({ ...approved, verifiedCommit: base }), /배포 범위/)
   await assert.rejects(vibeDeploy({ ...approved, diffBase: saved1.saved }), /배포 범위/)
   assert.ok((await vibeDeploy(approved)).ok)
-  assert.equal(await git(other, 'diff', '--name-only', base, 'release'), 'pretty.txt')
+  // The move of the release branch records its release in the same step (ARCH-37).
+  assert.equal(await git(other, 'diff', '--name-only', base, 'release'), 'pretty.txt\nspec/RELEASES.md')
   assert.equal(await git(origin, 'rev-parse', 'main'), base)
 })
 

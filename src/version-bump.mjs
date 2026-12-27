@@ -6,6 +6,8 @@ import { isDeepStrictEqual, promisify } from 'node:util'
 import { commitTree, SignError } from './commit-tree.mjs'
 import { git, gitInput, batchShow } from './workspace.mjs'
 import { parseSsot } from './spec-format.mjs'
+import { SkillPackageError } from './errors.mjs'
+import { parseReleases, formatReleases, release, freeName } from './release-doc.mjs'
 
 // SETTINGS version: auto. When the CLI moves the release branch — deploy when set, else land — it
 // adds one commit that raises the manifest version. The level comes from Git alone, never a model:
@@ -16,7 +18,8 @@ import { parseSsot } from './spec-format.mjs'
 const execute = promisify(execFile)
 
 // Paths a landing may change without being a release — the set the final gate ignores as well.
-export const BOOKKEEPING = /^spec\/(?:STATE\.md$|reports\/|tasks\/|work\/)/
+export const BOOKKEEPING = /^spec\/(?:STATE\.md$|RELEASES\.md$|reports\/|tasks\/|work\/)/
+export const RELEASES_FILE = 'spec/RELEASES.md'
 const SSOT_DOC = /^spec\/ssot\/.+\.md$/
 // IDs of the decisions an SSOT text holds as confirmed (`[o]`).
 export const confirmedDecisions = (text) => [...parseSsot(text ?? '').decisions.values()].filter((block) => block.status === 'decided').map((block) => block.id)
@@ -36,6 +39,15 @@ export function bumpGate(values, plan, command) {
   if (values.version !== 'auto') return values.version === 'off' ? 'off' : 'unset'
   if (plan.via === 'pr') return 'land-via-pr'
   if (command === 'deploy') return null
+  return plan.deploy && plan.deploy !== plan.land ? 'on-deploy' : plan.land ? null : 'no-release-branch'
+}
+
+// Why a branch move by `vibe push` or `vibe deploy` is no release (ARCH-37); null = it is one.
+// A deploy always moves the release branch; a push does where land is that branch and the CLI,
+// not a pull request, moves it.
+export function releaseGate(plan, command) {
+  if (command === 'deploy') return null
+  if (plan.via === 'pr') return 'land-via-pr'
   return plan.deploy && plan.deploy !== plan.land ? 'on-deploy' : plan.land ? null : 'no-release-branch'
 }
 
@@ -204,31 +216,53 @@ async function commitFiles(root, parent, message, files) {
   try {
     await index(['read-tree', parent])
     for (const [file, text] of Object.entries(files)) {
-      const [, mode] = await blobOf(root, parent, file)
+      const [, mode = '100644'] = await blobOf(root, parent, file)
       // --stdin hashes the bytes as given: no line-ending or clean filter rewrites them.
       const blob = (await gitInput(root, ['hash-object', '-w', '--stdin'], text)).toString().trim()
-      await index(['update-index', '--cacheinfo', `${mode},${blob},${file}`])
+      await index(['update-index', '--add', '--cacheinfo', `${mode},${blob},${file}`])
     }
     const tree = (await index(['write-tree'])).stdout.trim()
     return await commitTree(root, tree, [parent], message)
   } finally { await rm(temporary, { recursive: true, force: true }) }
 }
 
-// The bump for landing `head` on a release branch now at `base`: { commit, version }. commit is
-// null when nothing is bumped, and version then says why ({ skipped }; `sign-failed` keeps the
-// level it would have had and the signer's error).
-export async function versionBump(root, { base, head }, injected = {}) {
+// The one commit the CLI adds when it moves a release branch from `base` to `head`:
+// { commit, version, release }. version is the bump ({ level, from, to }) or why there is none
+// ({ skipped }; skipVersion is SETTINGS' reason, `sign-failed` keeps the level it would have had and
+// the signer's error). With `date` (YYMMDD) the move is a release (ARCH-37): the same commit moves
+// what waits in spec/RELEASES.md under a new release named by the version set here, else by the date
+// ({ name, date, entries: how many }, or { skipped }); without a bump the record gets a commit of
+// its own. A project without spec/STATE.md keeps no record, and a move of bookkeeping alone is no
+// release. commit is null when nothing is added.
+// Nothing points at the commit until the caller moves a branch, so a refused move leaves no trace.
+export async function moveCommit(root, { base, head, skipVersion = null, date = null }, injected = {}) {
   const deps = { ...gitDeps(root), commit: commitFiles, ...injected }
-  const plan = await planBump({ base, head }, deps)
-  if (plan.skipped) return { commit: null, version: plan }
-  const { files, ...version } = plan
+  const plan = skipVersion ? { skipped: skipVersion } : await planBump({ base, head }, deps)
+  const { files = {}, ...version } = plan
+  let record = null
+  if (date && base !== head) {
+    if (await deps.read(head, 'spec/STATE.md') === null) record = { skipped: 'no-spec' }
+    else if (base && (await deps.changed(base, head)).every((file) => BOOKKEEPING.test(file))) record = { skipped: 'bookkeeping-only' }
+    else {
+      const doc = parseReleases(await deps.read(head, RELEASES_FILE))
+      if (doc.errors.length) throw new SkillPackageError(`${RELEASES_FILE}: ${doc.errors[0]}`)
+      const name = freeName(doc, plan.skipped ? date : plan.to)
+      files[RELEASES_FILE] = formatReleases(release(doc, { name, date }))
+      record = { name, date, entries: doc.waiting.length }
+    }
+  }
+  const released = record ? { release: record } : {}
+  if (!Object.keys(files).length) return { commit: null, version, ...released }
   try {
-    return { commit: await deps.commit(root, head, `chore: bump version to ${version.to}`, files), version }
+    return { commit: await deps.commit(root, head, plan.skipped ? `chore: record release ${record.name}` : `chore: bump version to ${version.to}`, files), version, ...released }
   } catch (error) {
     if (!(error instanceof SignError)) throw error
-    return { commit: null, version: { skipped: 'sign-failed', ...version, error: error.message } }
+    return { commit: null, version: plan.skipped ? version : { skipped: 'sign-failed', ...version, error: error.message }, ...(record ? { release: record.skipped ? record : { skipped: 'sign-failed', error: error.message } } : {}) }
   }
 }
+
+// The bump alone for landing `head` on a release branch now at `base`: { commit, version }.
+export const versionBump = (root, { base, head }, injected = {}) => moveCommit(root, { base, head }, injected)
 
 // Of `files` that differ between two commits, those that changed more than a version value.
 export async function beyondVersion(root, from, to, files, injected = {}) {
