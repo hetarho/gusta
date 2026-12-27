@@ -611,6 +611,7 @@ gusta-kind: sessions
 - 261227 suggest T560: test/hyper-rooms.test.mjs 전체를 24개 프로세스로 동시에 돌리면 "what still waits after the turn is kept with the reason when the chosen tool cannot run"이 72회 중 4회 실패한다(2086행, null의 turns). 부하에서 결정적으로 통과하게 하는 태스크
 - 261227 decided T560: T560 원인은 제품 코드가 아니라 테스트 정리 순서였다. 수정은 테스트에만 했다: runningPlan이 실행 호스트 프로세스의 종료를 알리는 ended()를 돌려주고 rooms setup()이 폴더를 지우기 전에 기다린다. 대안(setup의 rmSync 재시도, 대기 연장)은 쓰는 쪽을 가리므로 쓰지 않았다
 - 261227 decided T563: T563: pace를 라우팅에 어떻게 넣나 → 선택: routeAgent가 pace 입력(routingPace 꼴)을 받고, 없으면 카탈로그 계정 행의 pace(buildCatalog가 limits에서 계산)를 쓴다. touches가 두 파일뿐이라 routingUsage 호출부 7곳은 고치지 않았고, 지금은 카탈로그를 만든 시점의 pace로 정렬된다. 대안: touches 밖 호출부를 이 태스크에서 고친다.
+- 261227 suggest ARCH-16: ARCH-16 후속: routingUsage를 만드는 호출부(src/vibe-loop.mjs, work-runner.mjs, work-providers.mjs, vibe-ab.mjs, vibe.mjs, hyper-lobby.mjs, embedded-chat.mjs)가 routingPace도 routeAgent의 pace로 넘기게 한다. 지금은 카탈로그를 오래 쥔 실행에서 계정 순서가 카탈로그를 만든 시점의 pace를 따른다(전환 규칙은 그대로 최신). 추천: 태스크 하나로 묶는다.
 
 ## unlanded
 | id | tag | branch | commit | at |
