@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| extkeep | srv2304254 | autopilot | 2026-12-27T06:31Z | 2026-12-27T06:33Z | T550 | gusta-session-start-extkeep-4dd26123 | 17152199ace4 | cd2a986b32749ff13ce73112 |
+| extkeep | srv2304254 | autopilot | 2026-12-27T06:31Z | 2026-12-27T06:33Z | - | gusta-session-start-extkeep-4dd26123 | 17152199ace4 | cd2a986b32749ff13ce73112 |
 | kitcmt | srv2304254 | autopilot | 2026-12-27T06:32Z | 2026-12-27T06:32Z | - | gusta-session-start-kitcmt-c57e1c61 | f97a9a2dc6b1 | 7062f43912b4c3c80995fd38 |
 
 ## inbox
@@ -590,7 +590,13 @@ gusta-kind: sessions
 - 261226 decided T545: T545: 같은 도구·버전에 뒤처짐과 작동 불가가 겹치면 작동 불가 알림 한 건만 게시하고, 그 버전의 뒤처짐 알림은 이후 검사·재시작에서도 게시하지 않는다. 뒤처짐을 먼저 알린 버전이 나중에 작동 불가가 되면 새 정보이므로 작동 불가는 게시한다. 대안: 버전당 종류 무관 한 건(작동 불가를 놓칠 수 있어 택하지 않음)
 - 261227 decided T529: T529: Settings 화면의 props는 hyper/src/App.tsx가 넘기는데 touches에 없다 → App.tsx에 tools prop 한 줄만 더했다(외부 세션은 undefined). 도구 이름은 계정 화면의 Claude·Antigravity가 아니라 HYPER-51의 Claude Code·Codex·agy로 표시하고, 설정이 off여도 버튼은 누를 수 있으며 서버의 거절 문장을 그대로 보인다 (alt: touches를 고치는 기획 조각 먼저 / 계정 화면의 이름 재사용 / off면 버튼을 흐리게)
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T550 | extkeep | gusta-session-start-extkeep-4dd26123 | 17152199ace4 | 2026-12-27T06:33Z |
+
 ## log
+- 261227 T550 done
 - 261227 gusta-update-ssot HYPER start
 - 261227 sketch live-env-keys start
 - 261227 sketch external-session-keep: HYPER-31✎ r56 ARCH-22✎ r47 → T550
@@ -610,4 +616,3 @@ gusta-kind: sessions
 - 261226 T543 done
 - 261226 T526 done
 - 261226 T542 done
-- 261226 T541 done
