@@ -31,8 +31,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 48 | 48 | - | 0 |
-| HYPER | 58 | 58 | - | 0 |
+| ARCH | 49 | 49 | - | 0 |
+| HYPER | 59 | 59 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -49,6 +49,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T559 | Choice buttons stay pressable after a line of the server | ARCH | - | todo |
 | T560 | The approved proposal test of the real engine passes under load | ARCH | - | todo |
+| T561 | Codex usage read through its app-server, with what is left and the reset time in the accounts view | ARCH HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -72,3 +73,4 @@ gusta-registered: true
 - gusta-sketch inbox-owner-language (the screen that separates what needs an answer from a record: waits for the owner's answer)
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
+- gusta-implement-task T561 (Codex usage through `account/rateLimits/read`; independent of T560)
