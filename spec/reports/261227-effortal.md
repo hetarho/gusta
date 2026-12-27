@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-effortal
-> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:2026-12-27T20:26:10.689Z | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:- | push:develop
 
 ## done
 - planning T617 T618 T619 T620: completed · claude[default] (324f12985152)
