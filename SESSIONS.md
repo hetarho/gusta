@@ -661,6 +661,7 @@ gusta-kind: sessions
 - 261227 suggest HYPER-53: T614: 외부 세션 화면(src/hyper-external-allow.mjs)은 exhibits에서 single 표시를 떨어뜨려 브랜치 화면에도 Choose this one이 보일 수 있고, progress에 빈 previews를 계속 싣는다. 실패를 알리는 쪽(src/hyper-preview-sources.mjs, src/vibe-ab.mjs, src/hyper-preview-cli.mjs)은 kind를 보내지 않아 알림이 "The sketch or showcase did not open"으로 나오고, 그쪽이 쓴 사유에는 preview라는 말이 남을 수 있다 → single 통과, previews 제거, kind 전달과 사유 문구를 고치는 작은 태스크를 추천 (T614 touches 밖)
 - 261227 decided T620 ARCH-15: T620: 조정자 에포트를 모델에 맞추는 방법 → 선택: 에포트가 설정된 대화만 도구의 모델 목록을 대화당 한 번 읽어(agentCatalog) T617 규칙으로 맞추고, 못 읽으면 적은 대로 넘긴다. 읽기와 맞춤은 embeddedChat 한 곳에 두어 로비·방·에디터·터미널 Chat이 함께 쓴다. 대안: 맞추지 않고 그대로 넘긴다(모델이 받지 않는 값이면 턴이 실패할 수 있다), 턴마다 목록을 다시 읽는다(턴마다 몇 초 늦어진다). 실제 도구로 --resume·exec resume에 에포트 인자를 넣어 보지는 않았다.
 - 261227 decided T615: T615: touches 밖 파일을 고칠까 → 완료기준에 필요한 hyper/src/api/exhibits.ts(single 읽기), hyper/src/api/progress.ts(previews 제거)와 영향받은 spec 셋을 같은 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 설정 행 hyper-preview-port·hyper-preview-base와 Live의 preview base·preview domain 문구는 도메인 설정의 이름과 안내로 보고 그대로 두었다 (alt: 모두 다른 말로 바꾼다). 알림 링크의 기본 이름은 Open, preview-failed 상태 이름은 Did not open으로 바꿨다
+- 261227 suggest T615: T615: hyper/src/i18n/strings.ts에 agents-efforts 설정의 이름과 설명이 없어 npm --prefix hyper run check가 settings.spec.tsx에서 실패한다(T615 변경 전에도 같다). T620 또는 작은 태스크에서 두 언어 문구를 더하기를 추천
 
 ## unlanded
 | id | tag | branch | commit | at |
