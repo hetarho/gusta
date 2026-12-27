@@ -625,6 +625,7 @@ gusta-kind: sessions
 - 261227 decided T575: T575: 도구용 GUSTA 카드의 세부를 정했다. (1) 도구 목록의 kit 값을 읽으려면 hyper/src/features/model/choice.ts를 고쳐야 해서 touches 밖인 그 파일과 strings.ts를 함께 고쳤다 (대안: 후속 태스크). 이유: 그 값을 읽는 곳이 거기 하나뿐이다. (2) 카드가 서 있는 동안 입력창 아래의 서버 거절 문장은 숨긴다 (대안: 둘 다 표시). 이유: 카드가 같은 이유를 말한다. (3) 도구용 설치가 끝나면 결과 카드 없이 메시지만 보낸다 (대안: 설치 결과 카드 표시). 이유: 완료기준이 성공하면 카드가 사라진다고 정했다.
 - 261227 decided ideation/room-sketch-showcase-tabs: ideation/room-sketch-showcase-tabs의 lint 오류 6건을 어떻게 고칠까 → 뜻은 그대로 두고 표기만 FORMAT에 맞춤: 아직 그리지 않은 화면 후보 b-exhibit·a-wall은 views에서 open 질문 아래로 옮기고(views는 - -), domains 줄의 ID는 HYPER·ARCH로 쓰고 결정 번호는 요약에 둠 (alt: views에 [x]로 남기기 | lint 규칙 완화)
 - 261227 decided T577: T577: 경로 정의·외부 허용 목록·dev 서비스 정책이 touches 밖 파일(src/hyper-contract.json, src/hyper-external-allow.mjs, src/hyper-dev.mjs)에 있었다 → 그 세 파일과 영향받은 테스트를 touches에 더해 이 태스크에서 고쳤다 (alt: 후속 태스크로 분리). 이유: 완료기준이 외부 세션의 범위 안 읽기를 요구하고, 새 서비스는 dev 정책이 없으면 dev 서버가 시작하지 않는다. 외부 세션에는 이름을 적은 필드만 보낸다. 스케치 설명 형식: name만 필수, title·approach는 300자 이내 한 줄, strengths·weaknesses는 8줄 이내 목록, recommended는 하나까지, 모르는 필드는 거절 (alt: 모든 필드 필수). day는 YYYY-MM-DD: 스케치는 문서의 open@날짜, 쇼케이스는 비교 생성일, 지난 것은 선택 기록일
+- 261227 parked T577: T577: review findings remain after 2 fix rounds (P2 T584 src/choice-catalog.mjs:199, P2 T584 src/vibe-ab-hub.mjs:28–31,242–243); decide how to proceed
 
 ## unlanded
 | id | tag | branch | commit | at |
