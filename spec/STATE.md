@@ -25,14 +25,13 @@ gusta-registered: true
 | past-choices-gallery | open@261225 |
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
-| live-env-keys | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 47 | 47 | - | 0 |
-| HYPER | 57 | 57 | - | 0 |
+| HYPER | 58 | 58 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +47,10 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T551 | Adding a project commits the GUSTA files it installs | HYPER | - | todo |
+| T552 | The server keeps the environment values a project's coordinator names | HYPER ARCH | - | todo |
+| T553 | A project's coordinator names the environment values with `gusta hyper live` | HYPER | T552 | todo |
+| T554 | The values sheet shows one value alone with what it is | HYPER | T552 | todo |
+| T555 | Live and a publish card say how many needed environment values are empty | HYPER | T554 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +64,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T552 (Live environment values named by the coordinator: T552 first, then T553 and T554, T555 last)
 - gusta-implement-task T551 (adding a project commits the GUSTA it installs)
 - gusta-implement-task T550 (external session: kept through a closed browser, 24 hours)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
