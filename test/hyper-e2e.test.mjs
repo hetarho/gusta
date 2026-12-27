@@ -369,7 +369,7 @@ test('previews and an account switch cross the local routes to the client, and t
   assert.equal((await get(previewPort, '/', `127.0.0.1:${controlPort}`)).status, 404)
 
   await announceFailure({ root: app, name: 'cart-b', reason: 'The server exited.' })
-  const { data: failure } = await until(notice('preview-failed', 'cart-b: The server exited.'))
+  const { data: failure } = await until(notice('preview-failed', 'cart-b: The sketch or showcase did not open: The server exited.'))
   assert.deepEqual([failure.project, failure.links], [{ id, name: 'app' }, { room: `/rooms/${id}` }])
 
   await announceAccountSwitch({ tool: 'claude' }, { tool: 'claude', account: 'backup' }, { root: app, env: { ...process.env, GUSTA_HYPER: '1' } })

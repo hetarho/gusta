@@ -29,7 +29,7 @@
       "failed": {
         "project": "0123456789ab",
         "name": "cart-b",
-        "reason": "The server exited."
+        "reason": "The sketch or showcase did not open: The server exited."
       }
     },
     {
