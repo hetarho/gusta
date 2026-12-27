@@ -1209,14 +1209,51 @@
       "branch": "gusta-session-start-atu1-5d93c742",
       "head": "7fa1abb2b0885911b3582577c31055f9d7ab44a0",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T00:25:02.893Z",
+      "status": "paused",
+      "at": "2026-12-27T00:25:04.558Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended"
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "71009463-f0f3-482d-a928-e4a414c0a93d",
+    "owner": "atu1",
+    "ownerId": "b918a32a059580b6c53e0d4e",
+    "via": "merge",
+    "land": "main",
+    "base": "d94c089cbbc596b52e62a3856445756a63df269c",
+    "upstream": "31186098be0db76f350fc850b4513f878d1f66c6",
+    "closing": {
+      "branch": "main-next",
+      "tip": "7fa1abb2b0885911b3582577c31055f9d7ab44a0"
+    },
+    "at": "2026-12-27T00:25:04.558Z",
+    "deadline": "2026-12-27T08:14:19.026Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1896235
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T00:25:04.558Z",
+    "cohort": [
+      {
+        "id": "b918a32a059580b6c53e0d4e",
+        "tag": "atu1",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-atu1-5d93c742",
+        "head": "7fa1abb2b0885911b3582577c31055f9d7ab44a0",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "3a0ec195-5c0a-40d3-8928-fcd0b2b81226",
