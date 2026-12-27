@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261227-effortal
-> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-27T19:41:36.317Z | to:2026-12-27T20:28:49.703Z | push:develop
 
 ## done
 - planning T617 T618 T619 T620: completed · claude[default] (324f12985152)
@@ -530,15 +530,12 @@ gusta-kind: report
 - review T626 (unit 7): approved by codex
 - shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-4dcea9be-b23a-49c6-8ce8-cab28795f756.log)
 - shared integration: integration-failed (4258fbc995a4e30603af1ed5d19db2c2d01d107c); full verification is not repeated automatically.
-- time: 45m — planning 4m/1, implementation 36m/6 (model 30m, task checks 6m), gate 0m, CI 0m, host 6m; slowest T620 12m; input 11.5M tokens, cache read 95%
-- task checks: 10 runs, 6m
 - usage: Usage (complete, CLI adapter only): 7 sessions / 7/7 invocations; processed input 11489049, output 120667, cache read 10890485, cache creation 598266; cache read / processed input 94.8%; USD 16.579417000000003 (7/7 reported). Models: claude/claude-fable-5-2 7. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/3ffa7809-848a-47f8-a8aa-b60d537ba1f2/report.md>)
 - review T627 (unit 1): approved by codex
+- time: 2m — implementation 1m/1 (model 1m, task checks 0m), gate 0m, CI 0m, host 1m; slowest T627 1m; input 0.4M tokens, cache read 91%
+- task checks: 2 runs, 0m
 
 ## next
-- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
-- verification: 1 rounds, 1 failed; pending repair: T627; code pushed: false
-- priority task: T627
-- landing waits: integration-failed (gate afde6812-f0f1-49c7-a6a1-c322cce27557) — The host queued T627 for a fresh unit. Follow continuation to resume within the original deadline.
-  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-4dcea9be-b23a-49c6-8ce8-cab28795f756.log)
-- session branch on origin: gusta-session-start-effortal-243aa127 at 4258fbc995a4e30603af1ed5d19db2c2d01d107c
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-effortal-243aa127 at 281a691770d9ad3b8f3a2d516ba2c32be72269ca
