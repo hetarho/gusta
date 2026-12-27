@@ -299,13 +299,19 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
 // The route of a run that names its tool (--provider) under the default policy. That tool runs whatever the
 // catalog says of it (not installed, signed out, no model list): the catalog only fills in the model and the
 // effort. read() is called when the tool is not at its own setting, there is no run: to take as written and
-// the pin leaves one of the two open.
+// the pin leaves one of the two open, and when the owner's effort for the role (agents-efforts) applies: that
+// effort is checked against the tool's list and never changes the tool or the model of the route as written.
 export async function routeNamed(options, read) {
-  const { recommended = null, explicit = {}, models = {} } = options
+  const { role = 'worker', recommended = null, explicit = {}, models = {}, efforts = {} } = options
   const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
-  const catalog = planned || atOwnSetting(models, explicit.tool) || (explicit.model && explicit.effort) ? null : await read()
+  const roleEffort = role !== 'probe' && !explicit.effort && Boolean(efforts[role])
+  const written = planned || atOwnSetting(models, explicit.tool) || (explicit.model && explicit.effort)
+  const catalog = written && !roleEffort ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null
-  return filled?.chosen ? filled : routeAgent({ ...options, catalog: null })
+  if (!written) return filled?.chosen ? filled : routeAgent({ ...options, catalog: null })
+  const asWritten = routeAgent({ ...options, catalog: null })
+  const kept = filled?.chosen && asWritten.chosen && filled.chosen.tool === asWritten.chosen.tool && (filled.chosen.model ?? null) === (asWritten.chosen.model ?? null)
+  return kept ? filled : asWritten
 }
 
 // The route a dispatch record, manifest and job carry: what ran and why.
