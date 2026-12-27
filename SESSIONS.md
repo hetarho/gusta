@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sksettle | srv2304254 | autopilot | 2026-12-27T23:00Z | 2026-12-27T23:11Z | - | gusta-session-start-sksettle-d9bf7d99 | e8768f318909 | 56f725d74ec4dc8322e2c4e1 |
 | t638a | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:12Z | T638 | gusta-session-start-t638a-2989a18a | abb056e9ac4a | 1ff888c6efbd0d9f02aaf350 |
 | lrndef1 | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:20Z | T633 | gusta-session-start-lrndef1-2090dc68 | fa9250ee4f33 | 9186c6c8dcfaae55cbd615dc |
 
