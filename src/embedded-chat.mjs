@@ -19,11 +19,13 @@ import { translator } from './ui-language.mjs'
 // `selectRoute(failed, models)` gets the same models.
 // `effortChoice()` is called once as a turn starts too and resolves to the owner's effort for coordinators (ARCH-15), null for
 // none: the lobby's from the global settings, any other chat's from its project's. `modelCatalog()` reads the tools' model
-// lists that effort is fitted to, once per chat and only when an effort is set.
+// lists that effort is fitted to, once per chat and only when an effort is set. Under a launcher the tools are asked
+// outside the project, as for the sign-in: there they run as the service user and must not read the project's settings (ARCH-18).
 // `project` and `whole`: see createChat in src/chat.mjs. The coordinator runs in `root`.
-export function embeddedChat({ root, project = root, whole, orchestrator: provider, model, modelChoice, effortChoice = () => coordinatorEffort({ root: project, global: lobby }), modelCatalog = () => agentCatalog({ targetRoot: root, env }),
+export function embeddedChat({ root, project = root, whole, orchestrator: provider, model, modelChoice, effortChoice = () => coordinatorEffort({ root: project, global: lobby }), modelCatalog,
   account, selectRoute, lobby = false, limitsDirectory, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, notify, inlinePreview, language, conversation }) {
   const options = { root, project, whole, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
+  modelCatalog ??= () => launcher ? agentCatalog({ targetRoot: launcher.outside, env }, { limits: () => null }) : agentCatalog({ targetRoot: root, env })
   let current = { tool: provider, account }
   let directory, failed, checkSignIn = false
   const chooseAccount = chatAccountCache(async entries => {

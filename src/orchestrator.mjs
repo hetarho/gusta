@@ -98,11 +98,13 @@ export async function terminalSession({ targetRoot, request = '', dryRun = false
     deps.catalog ?? (async () => (await import('./agent-catalog.mjs')).agentCatalog({ targetRoot: root, env }))) : {}
   if (fitted.warning) warn(fitted.warning)
   const effort = fitted.effort ? await takesEffort(fitted.effort) : []
+  // A CLAUDE_CODE_EFFORT_LEVEL of the terminal outranks --effort: the set effort replaces it.
+  const level = provider === 'claude' && fitted.effort ? { CLAUDE_CODE_EFFORT_LEVEL: effort[1] } : {}
   const exitCode = await new Promise((resolve, reject) => {
     const interactive = PROVIDERS[provider]?.interactive
     const args = [...accountArguments(provider, account), ...(client ? [client.flag, prompt] : [...(model ? ['--model', model] : []), ...effort, ...(interactive ? [interactive] : []), prompt])]
     const child = launch(provider, args, {
-      cwd: root, stdio: 'inherit', shell: false, env: { ...accountEnvironment(provider, account, env), ...identity, GUSTA_ORCHESTRATOR: provider },
+      cwd: root, stdio: 'inherit', shell: false, env: { ...accountEnvironment(provider, account, env), ...identity, ...level, GUSTA_ORCHESTRATOR: provider },
     })
     child.once('error', (error) => reject(error.code === 'ENOENT'
       ? new SkillPackageError(`${provider} CLI를 찾을 수 없습니다. 설치와 PATH를 확인하세요.`) : error))

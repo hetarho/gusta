@@ -10,6 +10,8 @@ import { embeddedChat } from '../src/embedded-chat.mjs'
 import { coordinatorEffort, fitCoordinatorEffort } from '../src/orchestrator.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
+import { conversation as terminalChat } from '../src/tui-chat.mjs'
+import { openConversation } from '../src/conversations.mjs'
 
 const DONE = {
   claude: [{ type: 'result', subtype: 'success', session_id: 's1', result: 'ok' }],
@@ -121,6 +123,7 @@ async function chatOn(t, options = {}) {
   await mkdir(bin)
   await writeFile(path.join(bin, 'claude'), `#!${process.execPath}
 const fs = require('node:fs'), args = process.argv.slice(2)
+fs.appendFileSync(${JSON.stringify(log + '-cwd')}, process.cwd() + '\\n')
 if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: true })); process.exit(0) }
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, level: process.env.CLAUDE_CODE_EFFORT_LEVEL ?? null }) + '\\n')
 console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 's1', result: 'ok' }))
@@ -129,7 +132,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 's1
   const env = { ...outer, PATH: bin + path.delimiter + process.env.PATH }
   const notices = []
   const chat = embeddedChat({ root, env, orchestrator: 'claude', limitsDirectory: path.join(base, 'limits'), notify: text => notices.push(text), modelCatalog: async () => lists, ...options })
-  return { root, notices, async turn() {
+  return { base, root, env, notices, chat, places: async () => [...new Set((await readFile(log + '-cwd', 'utf8')).trim().split('\n'))], async turn() {
     await chat.turn('Go', new AbortController().signal)
     const { args, level } = JSON.parse((await readFile(log, 'utf8')).trim().split('\n').at(-1))
     return [args.includes('--effort') ? args[args.indexOf('--effort') + 1] : null, level, args.includes('--resume')]
@@ -176,4 +179,32 @@ test('without a reader handed in, the lobby chat takes the global value and a ro
   assert.deepEqual(await project.turn(), ['medium', 'medium', false])
   await vibeSettings({ targetRoot: project.root, set: ['agents-efforts=reviewer:high'] })
   assert.deepEqual(await project.turn(), [null, null, true])
+})
+
+test('a room under a launcher reads the model lists outside the project, never in its folder (ARCH-18)', async t => {
+  const config = await temporary(t), previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = config
+  t.after(() => previous === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = previous)
+  const outside = await temporary(t)
+  const launcher = { outside, signedIn: async () => true, preferences: async () => null, prepare: async () => { throw new Error('no process in this test') } }
+  const room = await chatOn(t, { launcher, modelCatalog: undefined, effortChoice: async () => 'high' })
+  await assert.rejects(room.chat.turn('Go', new AbortController().signal), /no process/)
+  assert.deepEqual(await room.places(), [outside])
+  // Without a launcher the chat is the owner's own, in the project.
+  const own = await chatOn(t, { modelCatalog: undefined, effortChoice: async () => 'high' })
+  await own.turn()
+  assert.deepEqual(await own.places(), [own.root])
+})
+
+test('the terminal chat shows the owner the warning of an effort that is left out', async t => {
+  const { root, env } = await chatOn(t)
+  await vibeSettings({ targetRoot: root, set: ['agents-efforts=coordinator:ultra'] })
+  const thread = await openConversation(root, 'new')
+  const page = terminalChat({ t: english => english, language: 'en', redraw() {} },
+    { root, orchestrator: 'claude', env, thread, snapshot: await thread.snapshot(), controls: { rows: () => [] }, modelCatalog: async () => lists })
+  await page.submit('Go')
+  assert.match(page.content, /ok/)
+  assert.match(page.message, /coordinator:ultra/)
+  await page.submit('Again')
+  assert.ok(!page.message, 'told once')
 })
