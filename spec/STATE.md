@@ -48,6 +48,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T530 | The documents and the lobby's skill name the agent tool update | HYPER | T527 | todo |
+| T547 | Fix review findings of T546 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +62,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T547
 - gusta-implement-task T530
 - gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
