@@ -7,7 +7,7 @@ import { RemoveAccount } from '../features/accounts/RemoveAccount';
 import { SignInPanel } from '../features/accounts/SignInPanel';
 import { SignInState } from '../features/accounts/SignInState';
 import { PendingButton } from '../ui/PendingButton';
-import { sideLabel, t, usageLabel, type Language } from '../i18n/strings';
+import { resetLabel, sideLabel, t, usageLabel, type Language } from '../i18n/strings';
 
 const keyOf = ({ tool, label }: AccountRef) => `${tool}/${label}`;
 const ends = { 'signed-in': 'signInDone', failed: 'signInFailed', cancelled: 'signInCancelled' } as const;
@@ -102,7 +102,8 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
             const { tool, label, identifier, loggedIn, sides, usage } = account;
             const key = keyOf(account);
             const name = `${toolName(tool)} ${label}`;
-            const figure = usageLabel(lang, { percent: usage, at: account.usageAt, reason: account.usageReason, left: true, resetAt: account.usageResetAt });
+            const figure = usageLabel(lang, { percent: usage, at: account.usageAt, reason: account.usageReason, left: true });
+            const reset = usage === null ? '' : resetLabel(lang, account.usageResetAt);
             const stateOf = (signedIn: boolean | null) => signedIn === null ? 'unknown' : signedIn ? 'in' : 'out';
             const outcome = (target: SignInTarget) => result?.key === signInKey(target) && (
               <p className={result.error ? 'error' : undefined} role={result.error ? 'alert' : 'status'}>{result.text}</p>
@@ -136,8 +137,14 @@ export function Accounts({ lang, accounts, failed, online, load, actions }: {
                       );
                     })}
                     {figure && <p>{figure}</p>}
+                    {reset && <p className="font-semibold text-accent">{reset}</p>}
                   </>
-                ) : <p><SignInState lang={lang} state={stateOf(loggedIn)} />{figure && ` · ${figure}`}</p>}
+                ) : (
+                  <>
+                    <p><SignInState lang={lang} state={stateOf(loggedIn)} />{figure && ` · ${figure}`}</p>
+                    {reset && <p className="font-semibold text-accent">{reset}</p>}
+                  </>
+                )}
                 {account.usageReadFailed && <p className="error">{t(lang, 'usageReadFailed')}</p>}
                 {usage !== null && <ProgressBar label={`${t(lang, 'usage')} ${name}`} value={usage} />}
                 {!sides && outcome({ account })}

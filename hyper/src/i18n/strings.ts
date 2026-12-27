@@ -1455,17 +1455,30 @@ export function ageLabel(lang: Language, at: string | undefined, now: number) {
 /** The name of one of an account's two sign-ins. */
 export const sideLabel = (lang: Language, side: SignInSide) => t(lang, side === 'rooms' ? 'sideRooms' : 'lobby');
 
-// `left`: also the share that is left and, when the figure has one, the time its window resets.
-export function usageLabel(lang: Language, { percent, at, reason, left = false, resetAt }: {
-  percent: number | null; at?: string; reason?: UsageReason; left?: boolean; resetAt?: string;
+// `left`: also the share that is left.
+export function usageLabel(lang: Language, { percent, at, reason, left = false }: {
+  percent: number | null; at?: string; reason?: UsageReason; left?: boolean;
 }, now = Date.now()) {
   if (percent === null) {
     return reason ? t(lang, reason === 'no-report-yet' ? 'usageNoReport' : 'usageNotReported') : '';
   }
   const since = ageLabel(lang, at, now), used = Math.round(percent);
-  const reset = left && resetAt ? clockLabel(lang, new Date(resetAt), { month: 'numeric', day: 'numeric' }) : '';
-  const parts = [`${t(lang, 'usage')} ${used}%`, left && fill(t(lang, 'usageLeft'), { n: 100 - used }), reset && fill(t(lang, 'usageResets'), { time: reset })];
+  const parts = [`${t(lang, 'usage')} ${used}%`, left && fill(t(lang, 'usageLeft'), { n: 100 - used })];
   return `${parts.filter(Boolean).join(' · ')}${since && ` (${since})`}`;
+}
+
+const dayOf = (time: number) => { const date = new Date(time); return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()); };
+/** When a figure's window resets and how far ahead that is: calendar days from a day ahead, else hours or minutes.
+ *  '' without a readable reset; a reset under a minute ahead or behind shows its time alone. */
+export function resetLabel(lang: Language, resetAt: string | undefined, now = Date.now()) {
+  const time = Date.parse(resetAt ?? '');
+  if (Number.isNaN(time)) return '';
+  const left = time - now, ahead = new Intl.RelativeTimeFormat(lang, { numeric: 'always' });
+  const until = left >= 86_400_000 ? ahead.format(Math.round((dayOf(time) - dayOf(now)) / 86_400_000), 'day')
+    : left >= 3_600_000 ? ahead.format(Math.floor(left / 3_600_000), 'hour')
+    : left >= 60_000 ? ahead.format(Math.floor(left / 60_000), 'minute') : '';
+  const reset = fill(t(lang, 'usageResets'), { time: clockLabel(lang, new Date(time), { month: 'numeric', day: 'numeric' }) });
+  return [reset, until].filter(Boolean).join(' · ');
 }
 
 export function roomStatusLabel(lang: Language, room: Room) {

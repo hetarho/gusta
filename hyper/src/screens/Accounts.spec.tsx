@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { mountAccounts } from '../features/accounts/fixture';
-import { clockLabel, tables, usageLabel } from '../i18n/strings';
+import { clockLabel, resetLabel, tables, usageLabel } from '../i18n/strings';
 import { mount } from '../test/harness';
 
 let app: { unmount: () => Promise<void> } & Pick<Awaited<ReturnType<typeof mount>>, 'host'>;
@@ -45,16 +45,20 @@ it('shows the used share, the share left and the reset time of a figure, in both
   const view = await mountAccounts({ accounts });
   app = view;
   expect(rows()).toEqual([
-    ['Codex default', `Signed in · Usage 64% · 36% left · resets ${reset('en')} (5 minutes ago)`],
+    ['Codex default', 'Signed in · Usage 64% · 36% left (5 minutes ago)', `resets ${reset('en')} · in 3 days`],
     ['Codex spare', 'Signed in · Usage 5% · 95% left (5 minutes ago)'],
     ['Codex never', 'Signed in · This tool does not report usage.'],
   ]);
   // The bar stays the used share.
   expect([...app.host.querySelectorAll('.chat-scroll [role="progressbar"]')].map((bar) => bar.getAttribute('aria-valuenow'))).toEqual(['63.6', '5']);
   const now = Date.now();
-  expect(accounts.map(({ usage, usageAt: at, usageResetAt: resetAt, usageReason: reason }) =>
-    usageLabel('ko', { percent: usage, at, reason, left: true, resetAt }, now))).toEqual([
-    `사용량 64% · 36% 남음 · ${reset('ko')} 초기화 (5분 전)`,
+  expect(resetLabel('ko', usageResetAt, now)).toBe(`${reset('ko')} 초기화 · 3일 후`);
+  expect(resetLabel('ko', new Date(now + 5 * 3_600_000 + 1000).toISOString(), now)).toMatch(/초기화 · 5시간 후$/);
+  expect(resetLabel('ko', new Date(now - 1000).toISOString(), now)).toMatch(/초기화$/);
+  expect(resetLabel('ko', undefined, now)).toBe('');
+  expect(accounts.map(({ usage, usageAt: at, usageReason: reason }) =>
+    usageLabel('ko', { percent: usage, at, reason, left: true }, now))).toEqual([
+    '사용량 64% · 36% 남음 (5분 전)',
     '사용량 5% · 95% 남음 (5분 전)',
     '이 도구는 사용량을 알려 주지 않습니다.',
   ]);
