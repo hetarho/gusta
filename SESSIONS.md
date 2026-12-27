@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| abeff | srv2304254 | autopilot | 2026-12-27T12:05Z | 2026-12-27T12:09Z | T573 | gusta-session-start-abeff-5f7f2e56 | 5bc722c96822 | 397d7d35b0f812f71e7deaab |
+| abeff | srv2304254 | autopilot | 2026-12-27T12:05Z | 2026-12-27T12:14Z | - | gusta-session-start-abeff-5f7f2e56 | d2f873c39627 | 397d7d35b0f812f71e7deaab |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -625,8 +625,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T572 | abeff | gusta-session-start-abeff-5f7f2e56 | 141d95cb1adf | 2026-12-27T12:08Z |
+| T573 | abeff | gusta-session-start-abeff-5f7f2e56 | d2f873c39627 | 2026-12-27T12:14Z |
 
 ## log
+- 261227 T573 done
 - 261227 T572 done
 - 261227 sketch kit-for-chosen-tool: HYPER r62 (HYPER-46 HYPER-38), T574 T575
 - 261227 ideation kit-for-chosen-tool converted
@@ -646,4 +648,3 @@ gusta-kind: sessions
 - 261227 T566 done
 - 261227 T570 done
 - 261227 T565 done
-- 261227 gusta-create-task T570 (request askfix: owner view holds test under load; no SSOT change)
