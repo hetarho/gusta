@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| limsync | srv2304254 | autopilot | 2026-12-27T18:55Z | 2026-12-27T19:09Z | T610 | gusta-session-start-limsync-4d33b81d | 4e06bd53b2e5 | 76272bc94d63f8b24f94c4b6 |
+| limsync | srv2304254 | autopilot | 2026-12-27T18:55Z | 2026-12-27T19:09Z | - | gusta-session-start-limsync-4d33b81d | 4e06bd53b2e5 | 76272bc94d63f8b24f94c4b6 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -655,8 +655,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T609 | limsync | gusta-session-start-limsync-4d33b81d | a00968e84979 | 2026-12-27T19:00Z |
+| T610 | limsync | gusta-session-start-limsync-4d33b81d | 4e06bd53b2e5 | 2026-12-27T19:09Z |
 
 ## log
+- 261227 T610 done
 - 261227 T609 done
 - 261227 gusta-update-ssot ARCH r55 ARCH-16✎; gusta-create-task ARCH T609 T610
 - 261227 gusta-update-ssot ARCH start
@@ -676,4 +678,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot HYPER start
 - 261227 T597 done
 - 261227 sketch preview-leak-notices start
-- 261227 fix test vibe-ab: the run result test takes a fixed tool catalog instead of the installed tools
