@@ -492,10 +492,16 @@ gusta-kind: report
 - review T575 (unit 2): changes_requested by codex, 2 findings → T576
 - review T576 (unit 3): approved by codex
 - review T576 (unit 4): approved by codex, 1 findings
-- time: 26m — implementation 22m/5 (model 20m, task checks 2m), gate 0m, CI 0m, host 3m; slowest T574 14m; input 9.1M tokens, cache read 96%
+- shared gate XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check: fail (assertion or error) (/srv/gusta/gusta/.git/gusta/v1/logs/check-368e7009-98d8-44df-a440-6a4f76ab01ef.log)
+- shared integration: integration-failed (eb20c983b0c5b1708c7cae1917ec4b598e828f8d); full verification is not repeated automatically.
+- time: 32m — implementation 22m/5 (model 20m, task checks 2m), gate 0m, CI 0m, host 10m; slowest T574 14m; input 9.1M tokens, cache read 96%
 - task checks: 5 runs, 2m
+- usage: Usage (complete, CLI adapter only): 5 sessions / 5/5 invocations; processed input 9064256, output 86243, cache read 8683700, cache creation 380358; cache read / processed input 95.8%; USD 11.273772000000001 (5/5 reported). Models: claude/claude-fable-5-2 5. Host/native excluded; no savings or quota inference. [Usage report](</srv/gusta/gusta/.git/gusta/v1/usage/3090e19a-1d7d-4bf3-b001-2ef14e75eb28/report.md>)
 
 ## next
-- loop stopped: scope-done
-- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
-- session branch on origin: gusta-session-start-kittool-17ff1d85 at a689434be82a7c3042829bac7b3bfbb77e87d286
+- loop stopped: gate-failed — 최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요
+- verification: 1 rounds, 1 failed; pending repair: T582; code pushed: false
+- priority task: T582
+- landing waits: integration-failed (gate d930d204-8f13-4e22-8b42-c02baf8f10b8) — The host queued T582 for a fresh unit. Follow continuation to resume within the original deadline.
+  - failed: XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state" npm run check (log /srv/gusta/gusta/.git/gusta/v1/logs/check-368e7009-98d8-44df-a440-6a4f76ab01ef.log)
+- session branch on origin: gusta-session-start-kittool-17ff1d85 at eb20c983b0c5b1708c7cae1917ec4b598e828f8d
