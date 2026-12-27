@@ -79,7 +79,6 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // models: { tool: model or BY_DIFFICULTY } the owner chose for delegated sessions (modelsFromSettings), with
 // OWN_SETTING when the other tools run at their own setting: no model and no effort but a pinned one. It
 // decides the model a tool runs, never which tool runs. Only callers that start such a session pass it.
-// notice: a named difficulty that changed nothing, because the tool runs at its own setting.
 // agents: a caller's plain tool list instead of a policy; a pin may leave it.
 // catalog: { tools, options } from agentCatalog or null.
 // explicit: { tool, model, effort } the user pinned; blocked: [{ tool, family?, model?, effort?, reason? }]
@@ -159,8 +158,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const result = (chosen, source, candidates, skipped) => ({ role, chosen: chosen ? withAccount(chosen) : null,
     source: chosen && own(chosen.tool) && ['task', 'default', 'nearest'].includes(source) ? 'own' : chosenModels.has(chosen?.tool) && ['task', 'default'].includes(source) ? 'setting' : source,
     recommended: label, score: chosen ? scoreOf(chosen) : null, candidates: candidates.map(withAccount), skipped,
-    ...(stale.length ? { warning: `agents-models의 ${stale.join(', ')}은 도구가 지금 제공하는 모델이 아니어서 무시합니다. gusta agents로 모델을 확인하고 설정을 고치세요.` } : {}),
-    ...(difficulty && chosen && own(chosen.tool) ? { notice: `${chosen.tool}는 도구 자체 설정으로 돌아서 난이도 ${difficulty}를 적용하지 않았습니다. 난이도로 모델을 고르려면 agents-models에 ${chosen.tool}:${BY_DIFFICULTY}를 저장하세요.` } : {}) })
+    ...(stale.length ? { warning: `agents-models의 ${stale.join(', ')}은 도구가 지금 제공하는 모델이 아니어서 무시합니다. gusta agents로 모델을 확인하고 설정을 고치세요.` } : {}) })
   const blockOf = (option) => choices(option.tool).map(account => blockedOn(option, account)).find(Boolean)
   const isBlocked = (option) => !pick(option)
   const withPin = (tool) => ({ tool, model: pin.model, effort: pin.effort })

@@ -137,6 +137,8 @@ const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 // runtime). The model and the effort nobody pinned come from the role or options.difficulty (routeAgent).
 // avoid: routes that ended this work with nothing to show.
 // A scout's options.effort runs exactly, or is refused: a tool that does not take it is passed over.
+// A named difficulty (options.difficulty) is refused when the tool runs at its own setting and would drop
+// it: neither a model nor an effort would come from it. A tool whose models cannot be read is left alone.
 // deps: inspect (inspectProviders), catalog (agentCatalog), now. No model call.
 export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, now = Date.now, avoid = [] } = {}) {
   startOf(role, options.difficulty)
@@ -184,10 +186,16 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
     const takes = unfit.map(({ tool, model, efforts }) => `${runLabel({ tool, model })}의 effort는 ${efforts.join('|') || '없음'}`)
     throw new SkillPackageError(`--effort ${effort}로 탐색할 수 없습니다 — ${takes.join(', ')}.`, routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   }
-  if (!routed.chosen && asNamed) return given(asNamed)
+  // Its own setting applies no difficulty, and with both a model and an effort pinned no setting would.
+  const refuseUnapplied = ({ tool }) => {
+    if (!options.difficulty || (options.model && options.effort) || !models[OWN_SETTING] || Object.hasOwn(models, tool)) return
+    if (offered.tools.find((entry) => entry.tool === tool)?.status !== 'ok') return
+    throw new SkillPackageError(`${tool}는 도구 자체 설정으로 돌아서 난이도 ${options.difficulty}를 적용할 수 없습니다 — 난이도로 모델을 고르려면 agents-models에 ${tool}:${BY_DIFFICULTY}를 저장하세요.`)
+  }
+  if (!routed.chosen && asNamed) { refuseUnapplied(asNamed); return given(asNamed) }
   if (!routed.chosen) throw new SkillPackageError('SETTINGS agents의 도구 중 실행할 수 있는 것이 없습니다 — gusta agents로 설치·로그인을 확인하세요(사용량 한도는 리셋 뒤).', routed.skipped.map(({ option, reason }) => `${runLabel(option)}: ${reason}`))
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
-  if (routed.notice) process.stderr.write(`알림: ${routed.notice}\n`)
+  refuseUnapplied(routed.chosen)
   return { ...given(routed.chosen), source: routed.source, ...(routed.warning ? { warning: routed.warning } : {}) }
 }
 

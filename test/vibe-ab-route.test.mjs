@@ -122,6 +122,15 @@ test('--difficulty counts for the first session only, also when start runs none'
   assert.equal((await record()).route.model, 'opus')
 })
 
+test('at the tools own setting a named difficulty stops the first variant before any session', async (t) => {
+  const { root, prompt, record, seen, deps } = await compared(t, 'own')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'own setting')
+  await abStart({ targetRoot: root, slug: 'own', variants: 2, basePort: 5126, difficulty: 'hard' }, deps)
+  await assert.rejects(abRun({ targetRoot: root, slug: 'own', variant: 'a', promptFile: await prompt('a') }, deps), /claude.*난이도 hard.*agents-models에 claude:difficulty/)
+  assert.deepEqual([seen, (await record()).route ?? null], [[], null])
+})
+
 test('two first runs at once take the same combination', async (t) => {
   const { root, settings, prompt, record, seen, deps } = await compared(t, 'race2')
   await abStart({ targetRoot: root, slug: 'race2', variants: 2, basePort: 5131 })

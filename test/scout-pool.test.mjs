@@ -5,6 +5,7 @@ import { runWorkCLI } from '../src/work-cli.mjs'
 import path from 'node:path'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { SkillPackageError } from '../src/errors.mjs'
 import { sessionRoute } from '../src/work-providers.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
 import { runningScouts, workScout } from '../src/work-scout.mjs'
@@ -188,7 +189,7 @@ test('a scout with no route above the failed one ends with the reason and never 
   assert.deepEqual(up.calls.map(call => call.route), [['claude', 'sonnet', 'low'], ['claude', 'sonnet', 'high']])
 })
 
-test('at the tools own setting a failed scout runs on another tool, or once more on the same one, and a difficulty changes nothing', async t => {
+test('at the tools own setting a failed scout runs on another tool, or once more on the same one, and a named difficulty is refused', async t => {
   const moved = await repeats(t, [new Error('boom'), 'found'], '-')
   await workScout(moved.options, moved.deps)
   assert.deepEqual(moved.calls.map(call => call.route), [['claude', null, null], ['codex', null, null]])
@@ -196,16 +197,26 @@ test('at the tools own setting a failed scout runs on another tool, or once more
   const result = await workScout(alone.options, { ...alone.deps, catalog: async () => buildCatalog({ claude: TOOL }, ['claude']) })
   assert.deepEqual([alone.calls.map(call => call.route), result.summary], [[['claude', null, null], ['claude', null, null]], 'found'])
 
-  // The command says that the difficulty did not count.
+  // A named difficulty would be dropped: the command stops before any session and names the setting.
   const root = alone.options.targetRoot, written = []
-  const route = input => sessionRoute(input, 'scout', { root, inspect: alone.deps.inspect, catalog: two })
+  const route = (input, role = 'scout', catalog = two) => sessionRoute(input, role, { root, inspect: alone.deps.inspect, catalog })
+  const refusal = error => error instanceof SkillPackageError && /^claude.*난이도 hard.*agents-models에 claude:difficulty/.test(error.message) && !error.message.includes('\n')
   const write = t.mock.method(process.stderr, 'write', text => { written.push(text); return true })
-  const plain = await route({}), hard = await route({ difficulty: 'hard' }), pinned = await route({ provider: 'claude', model: 'opus' })
+  const plain = await route({}), pinned = await route({ provider: 'claude', model: 'opus' }), effort = await route({ effort: 'high' })
+  for (const role of ['scout', 'variant']) for (const extra of [{}, { provider: 'claude' }, { model: 'opus' }]) await assert.rejects(route({ ...extra, difficulty: 'hard' }, role), refusal)
+  await assert.rejects(route({ difficulty: 'simple' }), /난이도 simple/)
+  // With the model and the effort both pinned no setting would apply it, and unread models are outside the rule.
+  const full = await route({ provider: 'claude', model: 'opus', effort: 'high', difficulty: 'hard' })
+  const unread = await route({ difficulty: 'hard' }, 'scout', async () => buildCatalog({ claude: { ...TOOL, models: [], error: 'help-unparsed' } }, ['claude']))
   write.mock.restore()
-  assert.deepEqual([plain, hard], Array(2).fill({ tool: 'claude', model: null, effort: null, source: 'own' }))
-  assert.deepEqual([pinned.model, pinned.effort], ['opus', null])
-  assert.equal(written.length, 1)
-  assert.match(written[0], /^알림: claude.*난이도 hard.*claude:difficulty.*\n$/)
+  assert.deepEqual(plain, { tool: 'claude', model: null, effort: null, source: 'own' })
+  assert.deepEqual([pinned.model, pinned.effort, effort.model, effort.effort, full.model, full.effort, unread.model, unread.effort], ['opus', null, null, 'high', 'opus', 'high', null, null])
+  assert.deepEqual(written, [])
+  for (const extra of [{}, { providers: 'codex,claude' }, { dryRun: true }]) {
+    const refused = await repeats(t, ['never'], '-')
+    await assert.rejects(workScout({ ...refused.options, ...extra, difficulty: 'hard' }, refused.deps), /난이도 hard.*:difficulty/)
+    assert.equal(refused.calls.length, 0)
+  }
   // Yammy's sessions keep the difficulty.
   await git(root, 'checkout', '-q', '-b', 'yammy/run01/1')
   const yammy = await route({ difficulty: 'hard' })

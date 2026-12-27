@@ -375,7 +375,7 @@ test('agents-models: 도구가 제공하지 않는 모델은 무시하고 설정
 
 const chosen = (value) => modelsFromSettings([{ key: 'agents-models', value }])
 const DELEGATED = ['worker', 'reviewer', 'scout', 'variant']
-test('도구 자체 설정(-): 맡김 세션은 run:과 난이도가 있어도 모델·에포트 없이 돌고, 난이도에는 알림을 남긴다', () => {
+test('도구 자체 설정(-): 맡김 세션은 run:과 난이도가 있어도 모델·에포트 없이 돌고, 알림은 남기지 않는다', () => {
   const own = (tool) => ({ tool, model: null, effort: null })
   const unread = catalog(BOTH, { claude: { ...CLAUDE, models: [], error: 'help-unparsed' } })
   for (const read of [catalog(BOTH), unread, null]) for (const role of DELEGATED) {
@@ -384,9 +384,7 @@ test('도구 자체 설정(-): 맡김 세션은 run:과 난이도가 있어도 �
       const got = route({ difficulty, recommended }), tool = recommended && ['worker', 'reviewer'].includes(role) ? 'codex' : 'claude'
       assert.deepEqual([got.chosen, got.source, got.score], [own(tool), 'own', null], `${role} ${difficulty} ${recommended}`)
       assert.deepEqual(got.candidates.map(runLabel).sort(), BOTH)
-      if (difficulty) assert.match(got.notice, new RegExp(`^${tool}.*${difficulty}.*agents-models.*${tool}:difficulty`))
-      else assert.equal(got.notice, undefined)
-      assert.ok(!(got.notice ?? '').includes('\n'))
+      assert.equal(got.notice, undefined)
     }
     // A pin wins, and nothing fills in what it leaves open.
     assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ explicit: { tool: 'claude', model: 'opus' }, difficulty: 'hard' })), label(route({ explicit: { tool: 'claude', effort: 'low' }, recommended: 'claude/opus@high' }))], ['codex', 'claude/opus', 'claude@low'])
