@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:05Z | T623 | gusta-session-start-sktopic-bb91650c | eb4fb02321f5 | 71032e514f7b88aac2ae724c |
-| effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:07Z | T622 | gusta-session-start-effortal-243aa127 | 7f2895073aff | 683ae2998d7500f774e6165d |
+| effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:07Z | - | gusta-session-start-effortal-243aa127 | 7f2895073aff | 683ae2998d7500f774e6165d |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -667,8 +667,10 @@ gusta-kind: sessions
 | T621 | sktopic | gusta-session-start-sktopic-bb91650c | 354dd9cb7d49 | 2026-12-27T20:00Z |
 | T619 | effortal | gusta-session-start-effortal-243aa127 | 3ebefd8b4023 | 2026-12-27T20:01Z |
 | T613 | sktopic | gusta-session-start-sktopic-bb91650c | 7b4182825f5b | 2026-12-27T20:04Z |
+| T622 | effortal | gusta-session-start-effortal-243aa127 | 7f2895073aff | 2026-12-27T20:07Z |
 
 ## log
+- 261227 T622 done
 - 261227 T613 done
 - 261227 T619 done
 - 261227 T621 done
@@ -688,4 +690,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot ARCH start
 - 261227 fix hyper accounts: reset time shows how far ahead it is, on its own emphasized line
 - 261227 T602 done
-- 261227 T601 done
