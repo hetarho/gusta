@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION learned-defaults
-> st:open@261227 | stage:1 | A working instruction the owner repeats across conversations becomes a default after one confirmation
+> st:open@261227 | stage:3 | A working instruction the owner repeats across conversations becomes a default after one confirmation
 
 ## vision
 The owner said several times, in several conversations, which tool, model and effort design work should run on. Nothing recorded it: taste learns from a choice between options only, and the settings held no such value.
@@ -23,8 +23,8 @@ Core value: the owner says a standing instruction a few times, not every time.
 - v1: candidates, the count, the card, the list of learned defaults with removal / not: applying without a press, learning from the agent's own decisions
 
 ## views
-- a-card: the card appears under the answer in the conversation of the third repeat; candidates stay unseen until then; the menu lists confirmed defaults only (recommended)
-- b-shelf: the conversation is not interrupted; candidates are listed from the first mention with their count, the menu gets a mark at three, and one can be confirmed earlier
+- [o] a-card: the card appears under the answer in the conversation of the third repeat; the menu's list shows confirmed defaults and, under them, the candidates with their count, each confirmable or discardable before three → learned-defaults/a-card.html
+- [x] b-shelf: no card in the conversation, a mark on the menu at three ← the owner chose the card and kept only its visible candidates
 
 ## prototype
 - -
@@ -34,5 +34,4 @@ Core value: the owner says a standing instruction a few times, not every time.
 - [?] HYPER: the confirmation card and the list of learned defaults in a room
 
 ## open
-- Which view is kept: a-card or b-shelf
 - Are the recommended answers under explored right (count per conversation, where a default goes, project first)
