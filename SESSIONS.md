@@ -669,8 +669,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T631 | sksettle | gusta-session-start-sksettle-d9bf7d99 | 4e65226def9b | 2026-12-27T23:07Z |
-| T637 | sksettle | gusta-session-start-sksettle-d9bf7d99 | b8392baac9c5 | 2026-12-27T23:10Z |
 | T632 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | d57822274fbf | 2026-12-27T23:16Z |
 
 ## log
