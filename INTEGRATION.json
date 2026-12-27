@@ -1388,11 +1388,11 @@
       "branch": "gusta-session-start-kittool-17ff1d85",
       "head": "2fe0aed889930e786056240b6c56aca518d78a8d",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-27T13:09:43.929Z",
+      "status": "paused",
+      "at": "2026-12-27T13:09:45.607Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     },
     "3f0e3388dc3de7fc8f16bb5c": {
       "id": "3f0e3388dc3de7fc8f16bb5c",
