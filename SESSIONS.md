@@ -633,6 +633,7 @@ gusta-kind: sessions
 - 261227 suggest HYPER-53: T590: 도메인을 연결하지 않은 서버의 미리보기 주소는 http://<label>.<host>:<port>다. 제어 주소가 사설망 HTTPS이면 브라우저가 혼합 콘텐츠로 그 액자를 막을 수 있다(관찰하지 않음). 또 외부 화면은 exhibits 응답에서 frames가 빠지고 헤더도 frame-src 'none'이라 선택지를 액자에 넣지 않고 Open만 보인다(T590 touches 밖: src/hyper-external-allow.mjs, src/hyper-external-listener.mjs). 외부 화면도 액자에 넣을지, 사설망 미리보기를 HTTPS로 낼지 /gusta sketch로 정하기를 추천
 - 261227 decided HYPER-53: T595: 외부 세션 화면은 연결된 공개 미리보기 주소(preview base)만 액자에 담고, 도메인이 연결되지 않았으면 아무것도 담지 않는다(HYPER-53 r65). 대안: 사설망 미리보기 주소도 허용 | 외부에서는 액자 금지. 이유: 리뷰가 HYPER-53의 외부 전시 유지를 요구했고, 사설망 주소는 밖에서 닿지 않는다. 외부에서 액자를 금지하려면 /gusta sketch에서 정한다.
 - 261227 suggest ARCH-23: T592: 외부 화면 허용 목록(src/hyper-external-allow.mjs의 SHOWN.answer)은 several 필드를 통과시키지 않는다. 방이 several을 선언한 뒤(T593) 외부 화면은 여러 개 고르는 질문을 하나 고르는 버튼으로 받게 되므로, 그 목록에 several을 더하는 일을 T593에 넣거나 따로 태스크로 만든다 (T592 touches 밖)
+- 261227 decided T593: 웹 클라이언트가 several을 보여 준다고 말하는 곳 → 서버의 accepts(src/hyper-rooms.mjs, src/hyper-lobby.mjs)에 several을 더하고, 다시 읽은 마지막 답은 hyper/src/api/conversations.ts가 표시를 넘긴다. 태스크의 touches를 이 세 파일로 넓혔다(strings.ts는 send 키가 이미 있어 뺐다). 이유: 선언이 hyper/src/app/store.ts에 없고 서버에 있어, 그대로면 웹 클라이언트가 several 질문을 번호 목록으로만 받는다 (alt: T593을 닫고 서버 선언을 새 태스크로 분리)
 
 ## unlanded
 | id | tag | branch | commit | at |
