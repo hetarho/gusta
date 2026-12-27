@@ -670,6 +670,7 @@ gusta-kind: sessions
 | T637 | sksettle | gusta-session-start-sksettle-d9bf7d99 | b8392baac9c5 | 2026-12-27T23:10Z |
 
 ## log
+- 261227 ideation resume-after-restart converted
 - 261227 gusta-create-task HYPER start
 - 261227 T637 done
 - 261227 gusta-update-ssot HYPER start
@@ -689,4 +690,3 @@ gusta-kind: sessions
 - 261227 T626 done
 - 261227 T616 done
 - 261227 T615 done
-- 261227 T620 done
