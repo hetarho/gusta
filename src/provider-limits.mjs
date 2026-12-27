@@ -108,10 +108,9 @@ const CLAUDE_USAGE_KINDS = ['session', 'weekly_all']
 const CLAUDE_SESSION_MS = 5 * 3600_000, CLAUDE_WEEK_MS = 7 * 86_400_000
 const CLAUDE_SPANS = { five_hour: CLAUDE_SESSION_MS, session: CLAUDE_SESSION_MS, seven_day: CLAUDE_WEEK_MS, weekly_all: CLAUDE_WEEK_MS }
 const claudeSpan = (name) => Object.hasOwn(CLAUDE_SPANS, name) ? CLAUDE_SPANS[name] : null
-// How long agy's windows last, by the `window` of a bucket.
-const AGY_SPANS = { weekly: 7 * 86_400_000, '5h': 5 * 3600_000 }
 // The windows an event reports, as [percent, reset, spanMs], by tool. A span that is unknown is null. A tool that
-// is missing here reports no figure GUSTA can read. The sources: docs/design-notes.md "Usage source exploration".
+// is missing here reports no whole-tool figure GUSTA can read: agy answers `agy usage` with the windows of each group
+// of models only, and a group's share is not the tool's. The sources: docs/design-notes.md "Usage source exploration".
 const USAGE_WINDOWS = {
   claude(event) {
     if (event?.type === 'rate_limit_event') return Object.entries(event.rate_limit_info?.unifiedWindows ?? {})
@@ -125,23 +124,9 @@ const USAGE_WINDOWS = {
     const limits = event?.result?.rateLimits
     return [limits?.primary, limits?.secondary].filter(Boolean).map((window) => [window.usedPercent, window.resetsAt, window.windowDurationMins > 0 ? window.windowDurationMins * 60_000 : null])
   },
-  // The answer of `agy usage --output-format json`. agy has no window of the whole tool: each group of models has
-  // its own weekly and 5-hour one. The tool's window of a length is the fullest group's, and among equally full
-  // ones the one that names a reset. An unused window can come without a reset time.
-  agy(event) {
-    if (event?.command?.name !== 'usage') return []
-    const fullest = new Map()
-    for (const bucket of (event.command.data?.groups ?? []).flatMap((group) => group?.buckets ?? [])) {
-      if (!Number.isFinite(bucket?.remaining_fraction)) continue
-      const row = [(1 - bucket.remaining_fraction) * 100, bucket.reset_time ?? null, Object.hasOwn(AGY_SPANS, bucket.window) ? AGY_SPANS[bucket.window] : null]
-      const held = fullest.get(bucket.window)
-      if (!held || row[0] > held[0] || (row[0] === held[0] && !held[1] && row[1])) fullest.set(bucket.window, row)
-    }
-    return [...fullest.values()]
-  },
 }
 // Tools whose sessions report no figure: one comes only when the tool is asked (accountUsageReport).
-const ASKED_ONLY = ['codex', 'agy']
+const ASKED_ONLY = ['codex']
 
 // The share of its usage windows an event reports, as { percent 0-100, resetAt, windows }: the fullest whole-tool
 // window that still runs, and every window as { spanMs, percent, resetAt } (one past its reset stays the longest).

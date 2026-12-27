@@ -273,7 +273,6 @@ export async function accountIdentity(tool, account, options) {
 // A tool's own command that prints its usage windows and calls no model. No settings, MCP server or saved session.
 const USAGE_COMMANDS = {
   claude: ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--setting-sources', '', '--strict-mcp-config'],
-  agy: ['usage', '--output-format', 'json'],
 }
 const USAGE_TIMEOUT_MS = 5000
 // How an account's usage windows are read without a model call, by tool: the answer rows reportedUsage is given.
@@ -286,11 +285,6 @@ const USAGE_READERS = {
   async codex(call) {
     const { result, row } = await appServerRequest(call, 'account/rateLimits/read', { excludeResetCreditDetails: true }, { timeout: USAGE_TIMEOUT_MS })
     return result.code === 0 && row ? [row] : []
-  },
-  // One JSON object. Signed out it exits 1 with nothing on stdout.
-  async agy(call) {
-    const { code, stdout } = await call('agy', USAGE_COMMANDS.agy, { timeout: USAGE_TIMEOUT_MS })
-    return code === 0 ? [JSON.parse(stdout)] : []
   },
 }
 
