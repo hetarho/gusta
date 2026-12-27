@@ -47,7 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T548 | Fix review findings of T525 | ARCH | T525 | todo |
 | T549 | A by-hand tool update runs with the setting off, and a copy a user never had is not reported | HYPER | T526 T527 T529 T530 | todo |
 
 ## work
@@ -62,6 +61,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T549
 - gusta-implement-task T524 (agent tool updates: T524 T525 T526 first, then T527, T528, T529 T530)
 - gusta-update-ssot ARCH HYPER (ideation account-reach: one sign-in for every machine)
 - gusta-implement-task T531 (inbox language: T531 T532 first, then T533; after landing the owner asks for the translation of the saved lines)
