@@ -1,17 +1,15 @@
-// What waits, what runs, the tasks and the landing of a room's project (HYPER-42). It only reads: no model, no session,
-// no remote and no write.
+// What Live lists of a room's project (HYPER-54): its branch previews, its Yammy candidates without a choice, the sessions
+// at work and its reports. It only reads: no model, no session, no remote and no write. It reads no task and no inbox entry.
 import { createHash } from 'node:crypto'
-import { readdir, readFile, realpath, stat } from 'node:fs/promises'
-import os from 'node:os'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { CONTRACT } from './hyper-contract.mjs'
-import { inboxPage } from './hyper-inbox.mjs'
 import { projectAccess } from './hyper-users.mjs'
 import { openReport, REPORT, reportConversations } from './hyper-rooms.mjs'
 import { findWorkspace } from './hyper-workspaces.mjs'
 
 // `readMs`: how long a read may take. `keepMs`: how long its result is answered again.
-export const PROGRESS = { readMs: 20_000, keepMs: 2_000, summaryChars: 240, blockChars: 600, pageSize: 30 }
+export const PROGRESS = { readMs: 20_000, keepMs: 2_000, summaryChars: 240, pageSize: 30 }
 const REASON_CHARS = 300
 const JOB = '.job.json'
 
@@ -20,7 +18,6 @@ const refuse = (statusCode, message, data) => Object.assign(new Error(message), 
 const list = value => Array.isArray(value) ? value : []
 const text = value => typeof value === 'string' && value && value !== '-' ? value : null
 const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null
-const isMarked = ({ st }) => Boolean(st?.startsWith('blocked@'))
 const latest = (...times) => times.map(iso).filter(Boolean).sort().at(-1) ?? null
 
 // Plain text for a short row, retaining the words of links and images.
@@ -111,15 +108,13 @@ async function readLoops(runtime) {
 }
 
 // Workers and reviewers of the work groups. One without a runner was started by a person's session and shows its life itself.
-// `groups`: those at work, which also integrate and check between two workers. `owner`: the tag a group lands with.
-// `held`: every task of an open attempt, with its group. A submission stays held while it waits for its review and integration.
-async function readGroups(runtime) {
-  const [{ readRuntime }, { runnerHealth }, { activeAttempt, unitTasks, workerBusy }, { STALE_MINUTES }] = await Promise.all([
+async function readWorkers(runtime) {
+  const [{ readRuntime }, { runnerHealth }, { workerBusy }, { STALE_MINUTES }] = await Promise.all([
     import('./work-runtime.mjs'), import('./work-runner.mjs'), import('./work-policy.mjs'), import('./coord-doc.mjs')])
   const { groups, attempts } = await readRuntime(runtime)
   const fresh = at => Date.now() - Date.parse(at) < STALE_MINUTES * 60_000
   const runs = runner => Boolean(runner) && ['running', 'heartbeat-stale'].includes(runnerHealth(runner))
-  const workers = Object.values(attempts).flatMap(({ group, taskId, status, createdAt, heartbeatAt, dispatch, review }) => {
+  return Object.values(attempts).flatMap(({ group, taskId, status, createdAt, heartbeatAt, dispatch, review }) => {
     const entry = { tag: group, task: taskId }
     if (['starting', 'running'].includes(dispatch?.status)) {
       const runner = groups[group]?.runner
@@ -130,56 +125,26 @@ async function readGroups(runtime) {
     if (review?.status === 'reviewing' && fresh(review.heartbeatAt)) return [{ ...entry, kind: 'reviewer', startedAt: review.createdAt, seenAt: review.heartbeatAt }]
     return workerBusy({ status }) && fresh(heartbeatAt) ? [{ ...entry, kind: 'worker', startedAt: createdAt, seenAt: heartbeatAt }] : []
   })
-  const busy = new Set(workers.map(({ tag }) => tag))
-  const held = Object.values(attempts).filter(attempt => groups[attempt.group]?.status !== 'pruned' && activeAttempt(attempt))
-    .flatMap(attempt => unitTasks(attempt).map(id => ({ id, tag: attempt.group })))
-  return { workers, held, groups: Object.values(groups).filter(({ id, runner }) => busy.has(id) || runs(runner)).map(({ id, branch, integrationTag }) => ({ id, branch, owner: integrationTag })) }
 }
 
-// Task id → title, from the task files of the commits that sessions stand on. This checkout can lack those tasks.
-async function readTitles(root, { others, unlanded }) {
-  const { git } = await import('./workspace.mjs')
-  // The last row of a branch is its newest commit, which holds the earlier tasks too.
-  const tips = new Map([...list(unlanded), ...list(others)].filter(({ commit }) => /^[0-9a-f]{7,64}$/.test(commit)).map(({ branch, commit }) => [branch, commit]))
-  const titles = {}
-  await Promise.all([...new Set(tips.values())].map(async commit => {
-    // 1: no such line. 128: this clone lacks the commit.
-    const found = await git(root, ['grep', '-h', '-E', '^# T[0-9]{3,} ', commit, '--', 'spec/tasks'], [1, 128])
-    for (const [, id, title] of (found ?? '').matchAll(/^# (T\d{3,}) (.+)$/gm)) titles[id] ??= title.trim()
-  }))
-  return titles
+// The sessions the coordination record holds, with their last sign of life. Nothing is fetched.
+async function readRegistered(inspection) {
+  const [{ vibeSession }, { coordView, sessionActivity }] = await Promise.all([import('./vibe-session.mjs'), import('./vibe-coord.mjs')])
+  const context = await vibeSession({ targetRoot: inspection.targetRoot, inspection }, { unborn: true })
+  const { doc } = await coordView(context, { fetch: false })
+  return (await sessionActivity(context, { active: doc.active, unlanded: [] }, { fetched: false })).others
 }
 
-// Task id → why it is blocked: the filled lines of the result in its file.
-async function readReasons(root, remaining) {
-  const ids = new Set(remaining.filter(isMarked).map(({ id }) => id))
-  if (!ids.size) return {}
-  const { resultLines } = await import('./spec-format.mjs')
-  const folder = path.join(root, 'spec', 'tasks')
-  const names = (await readdir(folder).catch(() => [])).filter(name => name.endsWith('.md') && ids.has(name.split('.')[0]))
-  return Object.fromEntries(await Promise.all(names.map(async name => {
-    const lines = resultLines(await readFile(path.join(folder, name), 'utf8').catch(() => ''))
-    return [name.split('.')[0], lines.map(line => line.replace(/^- /, '')).join(' ').slice(0, PROGRESS.blockChars)]
-  })))
-}
-
-// The part of the answer that the project's files and records hold. It runs as the project user when there is one.
-export async function readProject(root) {
-  const [{ vibeStatus }, { inspectWorkspace }, { runtimeRoot }, { runningScouts }] = await Promise.all([
-    import('./vibe.mjs'), import('./workspace.mjs'), import('./work-runtime.mjs'), import('./work-scout.mjs')])
-  const options = { targetRoot: root, fetch: false }
-  const status = await vibeStatus(options)
-  // Without spec/ the status has no task list.
-  if (!status.remaining) return projectParts({})
-  const { git } = await inspectWorkspace({ targetRoot: root })
-  const runtime = git && runtimeRoot({ git })
-  const [{ inbox }, loops, { workers, groups, held }, scouts, titles, reasons] = await Promise.all([
-    // The status itself carries only the first entries.
-    vibeStatus({ ...options, section: 'inbox' }),
-    ...git ? [readLoops(runtime), readGroups(runtime), runningScouts(runtime), readTitles(root, status)] : [[], {}, [], {}],
-    readReasons(root, status.remaining),
-  ])
-  return projectParts({ status, inbox, loops, workers, groups, held, scouts, titles, reasons, now: new Date().toISOString() })
+// The sessions at work, from the project's records. It runs as the project user when there is one.
+export async function readSessions(root) {
+  const [{ inspectWorkspace }, { runtimeRoot }, { runningScouts }] = await Promise.all([
+    import('./workspace.mjs'), import('./work-runtime.mjs'), import('./work-scout.mjs')])
+  const inspection = await inspectWorkspace({ targetRoot: root })
+  // Without Git there is no record of a session.
+  if (!inspection.git) return runningSessions({})
+  const runtime = runtimeRoot(inspection)
+  const [others, loops, workers, scouts] = await Promise.all([readRegistered(inspection), readLoops(runtime), readWorkers(runtime), runningScouts(runtime)])
+  return runningSessions({ others, loops, workers, scouts, now: new Date().toISOString() })
 }
 
 // The proposals without a choice, as this clone knows them without its remote. It runs as the project user when there is one.
@@ -197,7 +162,8 @@ const session = ({ kind, tag, task, question, tool, model, account, startedAt, s
   startedAt: iso(startedAt), seenAt: iso(seenAt),
 })
 
-function runningSessions({ others, loops, workers, scouts, now }) {
+// Pure: only the named fields leave the project's records.
+export function runningSessions({ others = [], loops = [], workers = [], scouts = [], now }) {
   const known = new Map(loops.map(loop => [loop.tag, loop])), rows = new Map(others.map(row => [row.tag, row]))
   const own = loops.filter(({ lost }) => !lost).flatMap(({ tag, startedAt, heartbeatAt, job }) => {
     const row = rows.get(tag), unit = job?.role === 'unit' ? job : null
@@ -211,119 +177,26 @@ function runningSessions({ others, loops, workers, scouts, now }) {
   return [...own, ...registered, ...workers.map(session), ...scouts.map(scout => session({ ...scout, kind: 'scout', tag: null, seenAt: now }))]
 }
 
-function taskGroups({ status, sessions, held, titles, reasons, entries }) {
-  const rows = list(status.remaining), landed = new Set(list(status.held).filter(({ reason }) => reason === 'landed').map(({ id }) => id))
-  const named = new Map(rows.map(({ id, title }) => [id, title]))
-  const task = id => ({ id, title: text(named.get(id)) ?? text(titles[id]) })
-  const done = new Set(list(status.unlanded).map(({ id }) => id).filter(text))
-  const working = new Set([...sessions.filter(({ kind }) => kind !== 'reviewer').map(entry => entry.task),
-    ...rows.filter(({ st }) => st?.startsWith('doing@')).map(({ id }) => id)].filter(id => id && !done.has(id) && !landed.has(id)))
-  const left = rows.map(({ id }) => id).filter(id => !done.has(id) && !working.has(id) && !landed.has(id))
-  const known = new Map(rows.map(row => [row.id, row]))
-  // A task that nothing here knows any more was archived, so it is landed.
-  const unlanded = id => done.has(id) || working.has(id) || known.has(id) && !landed.has(id)
-  const claims = new Map([...held, ...list(status.held).filter(({ reason }) => reason === 'claimed')].map(({ id, tag }) => [id, tag]))
-  const blocks = id => ({
-    tasks: (text(known.get(id).dep) ?? '').split(/[\s,]+/).filter(dep => dep && unlanded(dep)),
-    entries: entries.filter(({ refs }) => refs.includes(id)).map(entry => entry.id),
-    session: text(claims.get(id)),
-    marked: isMarked(known.get(id)),
-    reason: isMarked(known.get(id)) ? text(reasons[id]) : null,
-  })
-  const ready = [], blocked = []
-  for (const id of left) {
-    const by = blocks(id)
-    if (by.tasks.length || by.entries.length || by.session || by.marked) blocked.push({ ...task(id), ...by })
-    else ready.push(task(id))
-  }
-  return { count: working.size + done.size + left.length, working: [...working].map(task), done: [...done].map(task), left: left.map(task), ready, blocked }
-}
-
-const CHECKING = ['preparing', 'checking']
-const GATE_HOLDS = { failed: 'checks-failed', conflict: 'conflict', 'waiting-agent': 'acceptance' }
-
-// A verified candidate that nobody lands: the settings say what it waits for.
-const landingWait = ({ landVia, push } = {}) => landVia === 'pr' ? 'waiting-pr' : push === false ? 'waiting-push' : 'not-started'
-
-function landingState({ status, sessions, groups, count }) {
-  const { phase = null, owner = null, reason, participants } = status.integration ?? {}
-  const hold = (reason, tag, detail) => ({ reason, tag: text(tag), detail: text(detail) })
-  // The gate stays verified after its owner stopped, so only an owner that still runs is landing it.
-  const lands = phase === 'verified' && (sessions.some(({ kind, tag }) => kind === 'loop' && tag === owner) || groups.some(group => group.owner === owner))
-  const running = CHECKING.includes(phase) ? 'check' : lands ? 'landing' : null
-  const attention = list(status.attention)
-  // Work held back by a check that nobody observed waits beside whatever else lands.
-  const holds = attention.filter(({ kind }) => kind === 'acceptance-held').map(({ tag, checks }) => hold('acceptance', tag, list(checks).join(', ')))
-  if (GATE_HOLDS[phase]) {
-    const gate = attention.find(({ kind }) => kind === 'gate-failed' || kind === 'gate-waiting-agent')
-    const detail = gate?.error ?? [...list(gate?.failed), ...list(gate?.checks).map(({ scenario, id }) => scenario ?? id)].join(', ')
-    holds.unshift(hold(GATE_HOLDS[phase], owner, detail))
-  } else if (phase === 'verified') {
-    if (!lands) holds.unshift(hold(landingWait(status.settings), owner))
-  } else if (!running && count) {
-    if (reason) holds.unshift(hold('unknown', null, status.integration.error ?? reason))
-    else holds.push(...waitingFor({ participants: list(participants), sessions, groups, unlanded: list(status.unlanded), held: holds.map(({ tag }) => tag), hold }))
-  }
-  return { count, running, tag: text(owner), holds }
-}
-
-// No check runs, so finished work waits for the live sessions and work groups that still work, or else for someone to land it.
-function waitingFor({ participants, sessions, groups, unlanded, held, hold }) {
-  const live = new Set(sessions.filter(({ kind }) => kind === 'loop' || kind === 'session').map(({ tag }) => tag))
-  // A group started outside a session has a participant and no session row. Its name is the one its workers show.
-  const atWork = new Map(groups.map(({ branch, id }) => [branch, id]))
-  const working = [...new Set(participants.filter(({ status }) => status === 'working').map(({ tag, branch }) => live.has(tag) ? tag : atWork.get(branch)).filter(Boolean))]
-  if (working.length) return working.map(tag => hold('session-working', tag))
-  return [...new Map(unlanded.map(({ tag, branch }) => [tag, branch]))].filter(([tag]) => !held.includes(tag)).map(([tag, branch]) => {
-    const ready = participants.some(entry => entry.tag === tag && entry.branch === branch && entry.status === 'ready')
-    return hold(ready || live.has(tag) ? 'not-started' : 'session-ended', tag)
-  })
-}
-
-// Pure: only the named fields leave the project's records, and a missing one is an empty part.
-export function projectParts({ status = {}, inbox, loops = [], workers = [], groups = [], held = [], scouts = [], titles = {}, reasons = {}, now }) {
-  const ofKind = name => list(inbox).filter(({ kind }) => kind === name).map(({ id, date, refs, text }) => ({ id, date, refs: list(refs), text }))
-  const parked = ofKind('parked'), entries = ofKind('waiting')
-  const { decided, suggest } = inboxPage(list(inbox)).counts
-  const sessions = runningSessions({ others: list(status.others), loops, workers, scouts, now })
-  const tasks = taskGroups({ status, sessions, held, titles, reasons, entries: [...parked, ...entries] })
-  return { parked, entries, inbox: { decided, suggest }, running: { count: sessions.length, sessions }, tasks, landing: landingState({ status, sessions, groups, count: tasks.done.length }) }
-}
-
 export function create({ env, journal, services, clock = Date.now, deps = {} }) {
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   // Project id → its read: `reading` until it ends, then `kept` for a while.
   const reads = new Map()
 
+  // Only the named fields of a preview, and none of another kind (HYPER-6).
+  const branchPreviews = id => list(services.previews?.standing(id)).filter(({ kind }) => kind === 'branch')
+    .map(({ id, name, url, openedAt }) => ({ id, branch: name, url, openedAt }))
+
   async function project(root) {
     const users = await access()
-    return Promise.all(Object.entries({ readProject, readProposals }).map(([name, own]) =>
+    return Promise.all(Object.entries({ readSessions, readProposals }).map(([name, own]) =>
       users ? users.invoke('./hyper-progress.mjs', name, root) : (deps[name] ?? own)(root)))
-  }
-
-  async function openQuestions(id, rights) {
-    const { conversations } = await services.conversations.list(placeOf(id), { limit: Infinity })
-    const asking = conversations.filter(({ state }) => state === 'question')
-    const found = await Promise.all(asking.map(async ({ id: conversation, title, status, at }) => {
-      const page = await services.conversations.read(placeOf(id), conversation)
-      const frames = [...page.standing, ...page.frames].map(({ data }) => data)
-      const asked = frames.findLast(frame => frame?.type === 'questions')?.questions ?? null
-      const approval = frames.findLast(frame => frame?.type === 'answer')?.approval
-      // This one waits for the answer to its rights request alone, which is listed by itself.
-      if (!asked && !approval && rights.some(request => request.conversation === conversation)) return null
-      return { conversation, title, status, at, count: asked?.count ?? 1, work: asked?.work ?? null }
-    }))
-    return found.filter(Boolean)
   }
 
   async function read({ id, root }) {
     const at = new Date(clock()).toISOString()
-    const rights = (services.rights?.list(id).requests ?? []).filter(({ state }) => state === 'waiting')
-      .map(({ id, conversation, kind, reason, at }) => ({ id, conversation, kind, reason, at }))
-    const [questions, [{ parked, entries, ...parts }, proposals]] = await Promise.all([services.conversations ? openQuestions(id, rights) : [], project(root)])
-    // An older client shows this count, and it has no rows for what was added later.
-    const count = questions.length + rights.length + parked.length
-    return { at, holding: count + entries.length + proposals.length, waiting: { count, questions, rights, parked, entries }, proposals, ...parts }
+    const [sessions, proposals] = await project(root)
+    // A sketch and a comparison stand in the exhibits read (HYPER-53).
+    return { at, previews: branchPreviews(id), proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
   }
 
   async function limited(entry) {
@@ -337,12 +210,13 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
     } finally { clearTimeout(timer) }
   }
 
-  // What the owner sees changed, so the next request reads again. Requests that already wait keep their read.
+  // A preview opened or closed, so the next request reads again. Requests that already wait keep their read.
   const unsubscribe = journal.subscribe(({ stream, kind }) => {
-    if (!stream.startsWith('room:') || !['conversations', 'rights'].includes(kind)) return
-    const id = stream.slice(5), current = reads.get(id)
-    if (current?.kept) reads.delete(id)
-    else if (current) current.outdated = true
+    if (stream !== 'system' || kind !== 'previews') return
+    for (const [id, current] of reads) {
+      if (current.kept) reads.delete(id)
+      else current.outdated = true
+    }
   })
 
   return {
@@ -376,7 +250,7 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
       const rest = rows.sort((a, b) => reportCursor(a) < reportCursor(b) ? 1 : reportCursor(a) > reportCursor(b) ? -1 : 0)
         .filter(row => before === undefined || reportCursor(row) < before)
       const reports = rest.slice(0, PROGRESS.pageSize)
-      return { reports, next: rest.length > reports.length ? reportCursor(reports.at(-1)) : null }
+      return { count: rows.length, reports, next: rest.length > reports.length ? reportCursor(reports.at(-1)) : null }
     },
     dispose: () => unsubscribe(),
   }

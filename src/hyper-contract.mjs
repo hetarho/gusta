@@ -271,33 +271,17 @@ import { fileURLToPath } from 'node:url'
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
  * @property {() => Promise<void>} dispose
  *
- * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress` (HYPER-42). A time is an ISO time or null.
+ * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists besides the reports (HYPER-54).
+ *   A time is an ISO time or null. It carries no task, no landing state and no inbox entry.
  * @property {string} at when it was read
- * @property {number} holding how many rows hold work: the rows of `waiting` and `proposals`
- * @property {{count: number, questions: ProgressQuestion[], rights: {id: string, conversation: string | null, kind: string, reason: string, at: string}[],
- *   parked: ProgressEntry[], entries: ProgressEntry[]}} waiting `entries`: inbox entries that wait for an answer.
- *   `count` leaves them out, as it did before they were added.
- * @property {{decided: number, suggest: number}} inbox how many entries of these kinds there are. Their text is in the inbox alone.
- * @property {{kind: string, id: string, title: string}[]} proposals those without a choice. A `kind` is one of CONTRACT.proposalKinds.
+ * @property {{id: string, branch: string, url: string, openedAt: string}[]} previews the open previews of kind `branch`
+ * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch or a
+ *   comparison without one is in RoomExhibits.
  * @property {{count: number, sessions: ProgressSession[]}} running
- * @property {{count: number, working: ProgressTask[], done: ProgressTask[], left: ProgressTask[],
- *   ready: ProgressTask[], blocked: BlockedTask[]}} tasks `done`: finished and not landed. `ready`, `blocked`: `left` in two, those
- *   that can start and those that cannot
- * @property {{count: number, running: 'check' | 'landing' | null, tag: string | null, holds: {reason: string, tag: string | null, detail: string | null}[]}} landing
- *   `count`: finished tasks that wait for it. `tag`: the session that runs it. A `reason` is one of CONTRACT.landingHolds.
- *   `waiting-pr`, `waiting-push`: the final check passed, and the pull request or the push is the owner's.
  *
- * @typedef {{conversation: string, title: string, status: string, at: string, count: number, work: string | null}} ProgressQuestion
- *   `count`: how many questions wait there. `work`: the work run that asked, null for the conversation itself
- * @typedef {{id: string, title: string | null}} ProgressTask null when no commit of this clone holds the task's file
- * @typedef {{id: string, date: string, refs: string[], text: string}} ProgressEntry
- * @typedef {{id: string, title: string | null, tasks: string[], entries: string[], session: string | null, marked: boolean, reason: string | null}} BlockedTask
- *   What blocks it. `tasks`: its dependencies that are not landed. `entries`: ids of the rows of `waiting` that name it.
- *   `session`: the one or the work group that holds it. `marked`: its state says blocked. `reason`: why, as its file says,
- *   and null when it does not or the task is not marked.
  * @typedef {{name: string, title: string, at: string, summary: string}} ReportRow
- * @typedef {{reports: ReportRow[], next: string | null}} ReportPage `GET /api/rooms/:id/reports?before=` newest first;
- *   `next` is the `before` cursor of the following page, or null on the last page.
+ * @typedef {{count: number, reports: ReportRow[], next: string | null}} ReportPage `GET /api/rooms/:id/reports?before=` newest first;
+ *   `count`: every report of the room, on each page. `next` is the `before` cursor of the following page, or null on the last page.
  *
  * @typedef {object} ProgressSession
  * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to.

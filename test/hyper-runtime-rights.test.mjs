@@ -13,7 +13,7 @@ import * as conversationsModule from '../src/hyper-conversations.mjs'
 import { create as createInbox } from '../src/hyper-inbox.mjs'
 import { createJournal } from '../src/hyper-journal.mjs'
 import { create as createPreviews } from '../src/hyper-previews.mjs'
-import { create as createProgress, projectParts } from '../src/hyper-progress.mjs'
+import { create as createProgress } from '../src/hyper-progress.mjs'
 import { create as createRooms } from '../src/hyper-rooms.mjs'
 import { create as createSettings } from '../src/hyper-settings.mjs'
 import { vibeSettings } from '../src/settings.mjs'
@@ -69,7 +69,7 @@ function serve(t) {
   const branch = { state: { landed: false } }
   const answers = {
     installedVersion: () => SERVER_VERSION, identityEnvironment: () => ({}), preferencePrompt: () => '',
-    readProject: () => projectParts({}), readProposals: () => [], readReports: () => [],
+    readSessions: () => [], readProposals: () => [], readReports: () => [],
     syncInbox: () => null, readInbox: () => ({ counts: {}, entries: [], next: null }), confirmEntry: () => ({ already: false }),
     branchState: () => branch.state, removeTree: () => null, removeOrphans: () => 0,
     readProjectFiles: async () => ({ text: await readFile(settings, 'utf8'), state: null }),
@@ -142,7 +142,7 @@ test('progress, reports, the inbox and the settings page are read and changed', 
     await page.project(id), await page.saveProject(id, { key: 'yammy-level', value: 'ux' })]
   assert.equal(answers.at(-1).settings.find(({ key }) => key === 'yammy-level').value, 'ux')
   assert.match(readFileSync(settings, 'utf8'), /^- yammy-level: ux/m)
-  for (const name of ['readProject', 'readProposals', 'readReports', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
+  for (const name of ['readSessions', 'readProposals', 'readReports', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
   clean(answers)
 })
 

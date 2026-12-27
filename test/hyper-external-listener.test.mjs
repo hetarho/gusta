@@ -57,7 +57,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
         { ...roomFrame, handler: ({ params, body }) => service.receive(params.id, body) },
         { ...newRoomConversation, handler: note('control newConversation') },
         { ...report, handler: ({ params }) => ({ name: params.name, text: 'report', root: SECRET }) },
-        { ...roomProgress, handler: () => ({ at: 'now', waiting: { count: 2, questions: [{ conversation: uuid(1), title: 'yes', secret: SECRET }, { conversation: uuid(2), title: SECRET }], rights: [], parked: [] }, running: { count: 0, sessions: [] }, tasks: { count: 0, working: [], done: [], left: [] }, landing: { count: 0, running: null, tag: null, holds: [] }, secret: SECRET }) },
+        { ...roomProgress, handler: ({ params }) => ({ at: 'now', previews: [{ id: 'p', branch: 'feature', url: `https://${params.id}.example`, openedAt: 'now', port: SECRET }], proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A', secret: SECRET }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night', secret: SECRET }] }, waiting: { count: 1, parked: [{ id: 'p', text: SECRET }] }, inbox: { decided: 1 }, secret: SECRET }) },
         { ...roomExhibits, handler: () => ({
           sketch: { waiting: [{ slug: 's', title: 'S', day: '2026-01-01', secret: SECRET, options: [{ name: 'a', address: 'https://s.example/a.html', approach: 'plain', secret: SECRET }] }], past: [] },
           showcase: { waiting: [], past: [{ slug: 'v', title: 'V', day: null, chosen: 'a', dropped: false, secret: SECRET }] }, secret: SECRET,
@@ -278,13 +278,13 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.equal((await call('HEAD', '/api/rooms', { headers })).status, 404)
 })
 
-test('progress and report pages are scoped and progress omits unreadable conversations', async t => {
+test('progress and report pages are scoped to the rooms of the session and carry named fields only', async t => {
   const { call, session } = await start(t, { saved: { 'room:a': [uuid(1)], 'room:b': [uuid(2)] } })
   const { headers } = await session()
   const get = target => call('GET', target, { headers })
   const progress = await get('/api/rooms/a/progress')
   assert.equal(progress.status, 200)
-  assert.deepEqual(progress.json().waiting, { count: 1, questions: [{ conversation: uuid(1), title: 'yes' }], rights: [], parked: [] })
+  assert.deepEqual(progress.json(), { at: 'now', previews: [{ id: 'p', branch: 'feature', url: 'https://a.example', openedAt: 'now' }], proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'A' }], running: { count: 1, sessions: [{ kind: 'loop', tag: 'night' }] } })
   assert.equal(progress.text.includes(SECRET), false)
   const reports = await get('/api/rooms/a/reports?before=cursor')
   assert.deepEqual(reports.json(), { reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
