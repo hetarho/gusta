@@ -26,14 +26,13 @@ gusta-registered: true
 | cleanup-on-land | open@261226 |
 | inbox-owner-language | ready@261226 |
 | room-sketch-showcase-tabs | ready@261227 |
-| release-ledger | open@261227 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 53 | 53 | - | 0 |
-| HYPER | 65 | 65 | - | 0 |
+| ARCH | 54 | 54 | - | 0 |
+| HYPER | 66 | 66 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -48,6 +47,12 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T597 | The release record document: its notation, its module and its lint | ARCH | - | todo |
+| T598 | Waiting entries are entered when a closing lands its candidate | ARCH | T597 | todo |
+| T599 | Code that lands without a task gets a waiting entry | ARCH | T598 | todo |
+| T600 | A move of the release branch turns the waiting part into a release | ARCH | T597 | todo |
+| T601 | The server reads a room's release record for Live | HYPER ARCH | T597 | todo |
+| T602 | Live opens with the release line and its record | HYPER | T601 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -61,6 +66,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T597 (release record: T597 first, then T598 T600 T601, then T599 T602)
 - gusta-implement-task T577 (room views Sketch and Showcase: T577 T578 first, then T579 T580, T581 last)
 - gusta-sketch room-sketch-showcase-tabs (whether a showcase starts by itself: waits for the owner's answer)
 - gusta-implement-task T572 (a named difficulty and a comparison's effort: T572 first, then T573)

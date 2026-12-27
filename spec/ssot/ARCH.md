@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r53 | Development and verification rules for the GUSTA kit.
+> r54 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -423,7 +423,26 @@ gusta-first: [1, 3, 5]
   - A delegated run has no owner to choose →~ARCH-13: it goes ahead with one recommendation and leaves the alternatives in the inbox. A conversation hands over a screen change only after its sketch is chosen.
   - The texts a coordinator reads carry this rule: the entry skill's routing, gusta-sketch and the Chat coordinator's prompt. The CLI refuses nothing for it. ← whether a request changes a screen is a judgement, not a check
 
+- ARCH-37 [o] A project keeps one release record: what waits for the next release, and what each release held.
+  - The record is `spec/RELEASES.md` in the project's Git. No database and no file outside the project holds it. ← it travels with the code to every machine and is read without a server
+  - It has a waiting part and one part per release, newest first. FORMAT holds its notation.
+  - An entry is one line for the owner in cfg.lang →~ARCH-35, with the task it came from. It says what changed for someone who uses the product. ← a task title is written for the session that builds it
+  - Waiting entries are added when code lands →=ARCH-30:
+    - The closing session writes one entry per finished task of the candidate, and the CLI enters them. A task without an entry stands with its title. ← a missing line never keeps a candidate from landing
+    - Code that lands without a task gets one entry from the session that lands it.
+    - A planning commit →~ARCH-26 adds no entry.
+    - The entries land together with the code they describe. They change `spec/` alone, so they follow the rule of a planning commit →=ARCH-26.
+  - A release is a move of the release branch: by `vibe deploy`, or by the push of land where land is the release branch. Nothing else counts as released, not a passed CI, a published package or a hosted product →~HYPER-48. ← the move is the one event every project has
+    - The CLI moves every waiting entry under the new release, with its date, in the same step as the move. The waiting part is empty after it.
+    - A release is named by the version the CLI sets at that move, and by its date where it sets none.
+    - A move with nothing waiting is recorded as a release without entries. ← the newest release of the record is the product's current version
+  - Only the CLI writes the record. A session hands it the text of an entry and nothing else.
+  - A project without a record gets one at its next landing or release. Work that landed before is not entered.
+  - The record is not a public changelog. GUSTA writes no other release notes of a project and reads the record of no other project.
+  - It names no branch and no commit. ← the owner reads versions and changes, not Git
+
 ## chg
+- r54 261227 ARCH-37+ No record of what waits for a release → `spec/RELEASES.md`: waiting entries written when code lands, moved under the release when the release branch moves.
 - r53 261227 ARCH-23✎ No choice of several options at once, asked in text → a question the coordinator marks as taking several: options tick, and Send sends the ticked ones as one message.
 - r52 261227 ARCH-35✎ ARCH-36+ A sketch offered where arrangements diverged and skipped by a request to build → two wireframes drawn first for every request that changes a screen, a showcase proposed where a drawing cannot answer, started on the go-ahead.
 - r51 261227 ARCH-15✎ A scout's effort could be pinned, a comparison's not → both. A difficulty named at the tool's own setting changed nothing with a notice → refused before any session starts. A comparison run did not report what each session was given → its result shows the tool, the model and the effort.
