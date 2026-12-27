@@ -600,6 +600,7 @@ gusta-kind: sessions
 | T550 | extkeep | gusta-session-start-extkeep-4dd26123 | 17152199ace4 | 2026-12-27T06:33Z |
 
 ## log
+- 261227 gusta-update-ssot HYPER start
 - 261227 gusta-update-ssot HYPER r57 HYPER-7✎; gusta-create-task T551 (adding a project commits the GUSTA it installs)
 - 261227 T550 done
 - 261227 gusta-update-ssot HYPER start
@@ -619,4 +620,3 @@ gusta-kind: sessions
 - 261226 T544 done
 - 261226 T527 done
 - 261226 T543 done
-- 261226 T526 done
