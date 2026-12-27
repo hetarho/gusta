@@ -22,18 +22,19 @@ Measured on 261227 in this project: 560 finished tasks, 3 sketch choices, 0 show
 - v1: the four views, the removal of Progress, a home for what Progress showed, the rules that make a conversation sketch first / not: a redesign of Live, a view across projects
 
 ## views
-- [?] b-exhibit: one open topic, one wireframe or variant at a time and large. Branch previews, reports and running sessions move to Live. Recommended, after the taste principle design/exhibit-focus.
-- [?] a-wall: every topic with its options side by side. Branch previews under Showcase. Reports and running sessions in the menu.
+- -
 
 ## prototype
 - -
 
 ## domains
-- [?] HYPER-10: the room's four views
-- [?] HYPER-42: removed, with a home for holding questions, reports and running sessions. HYPER-29 links to a report and HYPER-45 picks lead there today.
-- [?] HYPER-6: the Previews view becomes Sketch and Showcase, and branch previews get a place
-- [?] ARCH or skills: when a conversation sketches or showcases without being asked, and what a delegated request does with a choice between screens
+- [?] HYPER: HYPER-10, the room's four views
+- [?] HYPER: HYPER-42 removed, with a home for holding questions, reports and running sessions. HYPER-29 links to a report and HYPER-45 picks lead there today.
+- [?] HYPER: HYPER-6, the Previews view becomes Sketch and Showcase, and branch previews get a place
+- [?] ARCH: ARCH or skills, when a conversation sketches or showcases without being asked, and what a delegated request does with a choice between screens
 
 ## open
-- Which view arrangement: b-exhibit or a-wall?
+- Which view arrangement: b-exhibit or a-wall? Neither is drawn yet.
+  - b-exhibit: one open topic, one wireframe or variant at a time and large. Branch previews, reports and running sessions move to Live. Recommended, after the taste principle design/exhibit-focus.
+  - a-wall: every topic with its options side by side. Branch previews under Showcase. Reports and running sessions in the menu.
 - How far does a conversation go by itself? Wireframes cost one session's turn. A showcase starts one session per variant and uses provider quota, which today needs a go-ahead.
