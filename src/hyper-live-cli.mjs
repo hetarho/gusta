@@ -16,15 +16,16 @@ export const LIVE_CLI = { timeoutMs: 30_000 }
 const LATER = 75
 const FIELDS = 'name, needed, about, form, without'
 const USAGE = `gusta hyper live status [--json] | publish [--build <command> --serve <command>] [--values '<JSON list>'] | values --set '<JSON list>'
-  <JSON list>: the environment values the product needs, each an object with ${FIELDS}. It replaces the earlier list, and [] empties it.`
+  <JSON list>: the environment values the product needs, each an object with ${FIELDS}. Without needed a value is needed. It replaces the earlier list, and [] empties it.`
 
 const listed = values => values.join(', ') || '-'
 
-// The argument is checked for its shape only: every other rule is the server's refusal.
+// The argument is checked for its shape only: every other rule is the server's refusal. A value is needed unless the
+// list says otherwise: the server takes no entry without `needed`, so the default is written here and a stated one is kept.
 function namedList(text, t) {
   let list
   try { list = JSON.parse(text) } catch { /* Refused below. */ }
-  if (Array.isArray(list) && list.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry))) return list
+  if (Array.isArray(list) && list.every(entry => entry && typeof entry === 'object' && !Array.isArray(entry))) return list.map(entry => ({ needed: true, ...entry }))
   throw new SkillPackageError(t(
     `Give the environment values as a JSON list of objects with the fields ${FIELDS}, for example '[{"name":"API_KEY","about":"The key of the payment API"}]'.`,
     `환경 값은 ${FIELDS} 필드를 가진 객체의 JSON 목록으로 주세요. 예: '[{"name":"API_KEY","about":"결제 API의 키"}]'`,

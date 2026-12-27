@@ -125,10 +125,13 @@ test('publish prints an end that comes while it waits, and goes on over a server
 })
 
 const LIST = [{ name: 'API_KEY', about: 'The key of the payment API', form: 'sk_…', without: 'No payment' }, { name: 'SENTRY_DSN', needed: false, about: 'Error reports' }]
+// What the server takes: it refuses an entry whose needed is not true or false.
+const SENT = [{ needed: true, ...LIST[0] }, LIST[1]]
 
-test('values --set sends the list as it is and prints each name with its state and the count of needed ones empty', async () => {
+test('values --set sends needed: true for an entry without it, keeps a stated false and prints each name with its state and the count of needed ones empty', async () => {
   const { calls, text, codes } = await run({ values: VALUES, neededEmpty: 1 }, ['values', '--set', JSON.stringify(LIST)])
-  assert.deepEqual(calls, [[CONTRACT.projectRoutes.liveValues, { values: LIST }, 'PUT']])
+  assert.deepEqual(calls, [[CONTRACT.projectRoutes.liveValues, { values: SENT }, 'PUT']])
+  assert.deepEqual(calls[0][1].values.map(({ needed }) => needed), [true, false])
   assert.equal(text, [...VALUE_LINES, ''].join('\n'))
   assert.deepEqual(codes, [])
   // No text about a value is printed back, and nothing that could be a value.
@@ -147,7 +150,7 @@ test('values --set prints the server\'s reason for a refused list and exits 1', 
 
 test('publish --values sends the list with the request, alone or with the commands', async () => {
   const alone = await ask([{ ...request, state: 'published' }], ['--values', JSON.stringify(LIST)])
-  assert.deepEqual(alone.calls, [[route, { values: LIST }]])
+  assert.deepEqual(alone.calls, [[route, { values: SENT }]])
   const both = await ask([{ ...request, state: 'published' }], ['--build', 'npm run build', '--serve', 'npm start', '--values', '[]'])
   assert.deepEqual(both.calls, [[route, { build: 'npm run build', serve: 'npm start', values: [] }]])
 })
