@@ -1261,10 +1261,11 @@
       "branch": "gusta-session-start-extkeep-4dd26123",
       "head": "50c85a8de26f5e70e8275118cb41ba688a7fcd04",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T06:34:40.346Z",
+      "status": "paused",
+      "at": "2026-12-27T06:34:41.994Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
