@@ -632,6 +632,7 @@ gusta-kind: sessions
 | T576 | kittool | gusta-session-start-kittool-17ff1d85 | 81bc5c4522b3 | 2026-12-27T12:48Z |
 
 ## log
+- 261227 sketch room-sketch-showcase-tabs: HYPER r63 ARCH r52, T577-T581 created; showcase auto-start waits for the owner
 - 261227 T576 done
 - 261227 gusta-create-task HYPER ARCH start
 - 261227 T575 done
@@ -651,4 +652,3 @@ gusta-kind: sessions
 - 261227 sketch ab-effort start
 - 261227 gusta-update-ssot HYPER r61 HYPER-31✎ reference kind only, no task; gusta-doc-review HYPER no edit (rev unchanged by it)
 - 261227 gusta-update-ssot HYPER-31 start
-- 261227 gusta-doc-review HYPER start
