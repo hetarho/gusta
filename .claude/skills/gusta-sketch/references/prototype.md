@@ -25,7 +25,7 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 변형마다 그 변형의 접근을 `<dir>/<v>.md`에 쓴다.
 - tokens에서 두 안 이상이 같은 독립 모듈을 새로 만들 때만 첫 run에 `--share a:c:src/util.ts`처럼 작성 안·받을 안·경로를 지정한다(여럿이면 반복). 실익이 작은 중복, 비교 축, mock은 제외한다.
 - 두 안에 같은 파일 경로와 인터페이스를 적고, 받을 안도 복사 없이 구현할 수 있게 요구사항을 남긴다. 결과의 transfers에 skipped가 있으면 그 안의 동작을 확인한다.
-- 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번(`--provider`는 사용자가 고를 때만). 한 변형만은 `--variant <v> --prompt-file <file>`.
+- 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번(`--provider`·`--effort`는 사용자가 고를 때만). 한 변형만은 `--variant <v> --prompt-file <file>`.
 - 결과에 scaffoldTouched·scaffoldResidue가 있으면 [scaffold](scaffold.md)대로 처리한다.
 - 발췌·파일 전달이 없을 때만 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
 - 네이티브 하위 세션이 끝나면 `vibe ab publish <slug> --json`으로 변형을 커밋해 원격에 올린다.
