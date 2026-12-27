@@ -124,8 +124,9 @@ function withIdeationRow(state, slug, st) {
 // remote is where another device finds this state ('<remote>/<plan branch>', or the planning backup
 // branch), null when it stays on this device — `reason` then says why.
 // A save that ends the sketch stage settles the sketch (ARCH-38): the pages its record keeps are recorded as the
-// choice of sketch:<slug>, none kept as dropped. `settled` is then { selected, recorded, shared }, `recorded` false
-// when no choice was written (no wireframe was ever saved, or the write failed: the record itself still settles it).
+// choice of sketch:<slug>, none kept as dropped — also over the choice an earlier save of this record made. `settled`
+// is then { selected, recorded, shared }: the choice that stands, `recorded` false when no choice was written (no
+// wireframe was ever saved, or the write failed: the record itself still settles it).
 export async function sketchSave(input = {}) {
   const options = { settle: settleChoice, ...input }
   const slug = options.slug
@@ -145,7 +146,8 @@ export async function sketchSave(input = {}) {
   // The stage ends with this save when the saved record had it open, or kept other pages.
   const before = sketchStage(await git(root, ['show', `HEAD:${doc}`], [128]) ?? '', slug)
   const ends = stage >= 2 && (before.stage < 2 || before.pages.join() !== pages.join())
-  const settle = (selected) => options.settle({ targetRoot: root, kind: 'sketch', slug, selected }).catch(() => null)
+  // The record saved before kept pages: keeping none now drops that choice, not one made elsewhere.
+  const settle = (selected) => options.settle({ targetRoot: root, kind: 'sketch', slug, selected, replace: before.pages.length > 0 }).catch(() => null)
   // A drop is recorded while the drafts are still the listed options: the commit below takes them away.
   let choice = ends && !pages.length ? await settle([]) : null
   const saved = await saveWireframes(root, slug, { kept: keptViews(text, slug), stage })
@@ -169,7 +171,7 @@ export async function sketchSave(input = {}) {
     })
   // A keep is recorded on the record as saved, after it went up, so the choice names what every device reads.
   if (ends && pages.length) choice = await settle(pages)
-  const settled = ends ? { selected: pages, recorded: Boolean(choice), shared: Boolean(choice?.shared) } : null
+  const settled = ends ? { selected: choice?.selected ?? pages, recorded: Boolean(choice), shared: Boolean(choice?.shared) } : null
   return { schemaVersion: 1, ok: plan.ok !== false, slug, stage, commit, changed: Boolean(commit), wireframes: saved, settled, plan, ...await published(session, plan, [doc, folder]) }
 }
 

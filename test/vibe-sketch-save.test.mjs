@@ -162,6 +162,25 @@ test('a stage that ends keeping no wireframe records the sketch as dropped, remo
   assert.match(renderSketch('save', dropped), /^스케치 tag-filter: 버린 것으로 기록했습니다\.\n/)
 })
 
+test('a sketch reopened after a wireframe was kept and saved keeping none replaces that choice with the drop', async (t) => {
+  const { a, remote } = await machines(t)
+  await mkdir(path.join(a, 'spec/ideation'), { recursive: true })
+  await writeFile(path.join(a, DOC), ideation({ stage: 1 }))
+  await draw(a, { 'cards.html': '<main>cards</main>\n', 'table.html': '<main>table</main>\n' })
+  await save(a)
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: `- [o] cards: card grid → ${SLUG}/cards.html` }))
+  assert.deepEqual((await save(a)).settled, { selected: ['cards.html'], recorded: true, shared: true })
+  assert.deepEqual((await choice(remote)).selected, ['cards.html'])
+  // Every view is now [x]: the stored choice becomes the drop the save reports, and the kept file goes.
+  await writeFile(path.join(a, DOC), ideation({ stage: 2, views: '- [x] cards: card grid ← too playful' }))
+  const dropped = await save(a)
+  assert.deepEqual(dropped.settled, { selected: [], recorded: true, shared: true }, JSON.stringify(dropped))
+  const stored = await choice(remote)
+  assert.deepEqual([stored.selected, stored.dismissed, stored.discarded], [[], true, true])
+  assert.deepEqual(await kept(remote, 'main'), [])
+  assert.match(renderSketch('save', dropped), /^스케치 tag-filter: 버린 것으로 기록했습니다\.\n/)
+})
+
 test('a kept wireframe the remote does not take is still recorded where the save runs', async (t) => {
   const { a, temporary } = await machines(t)
   await mkdir(path.join(a, 'spec/ideation'), { recursive: true })

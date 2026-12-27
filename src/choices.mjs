@@ -183,9 +183,10 @@ async function processChoices(ctx, options) {
 // The step that settles a comparison records its choice (ARCH-38): `selected` as chosen, none as dropped. Either way
 // the set leaves the open list. A remote that does not answer leaves the record on this machine, where it decides.
 // A drop of a set whose choice already settled it (kept on another device) records nothing: that choice stands.
+// `replace` says the drop is of that very choice (the planning record that kept it now keeps none): it is recorded.
 // → { selected, shared, source }: the choice that stands and the source it names. null when the catalog has no such
 // set or it lacks an option named.
-export async function settleChoice({ targetRoot, kind, slug, selected = [], why }) {
+export async function settleChoice({ targetRoot, kind, slug, selected = [], why, replace = false }) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
@@ -193,7 +194,7 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why 
     const entry = entries.find(e => e.data.id === kind + ':' + slug)
     if (!entry || !valid(entry.data.options, selected, kind)) return null
     const { data, source } = entry
-    if (!selected.length && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source }
+    if (!selected.length && !replace && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source }
     const shared = await save(ctx, entry, selected, true, !selected.length, { hold: true })
     if (selected.length) {
       const { galleryChoice } = await import('./taste.mjs')
