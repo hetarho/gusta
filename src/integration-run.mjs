@@ -21,7 +21,7 @@ import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, runRemote, workCopyRefusal } from './session-publish.mjs'
 import { PUSH_REPORT, recordPush } from './hyper-workspaces.mjs'
 import { mergeSession, openIntegrationBranch, outsideIntegration, unfinishedWork } from './integration-branch.mjs'
-import { openClosing, takeLanding, landedCommits, closingEnd, closingMs } from './integration-closing.mjs'
+import { openClosing, takeLanding, landedCommits, closingEnd, closingMs, handEntry, enterWaiting, dropEntered } from './integration-closing.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
@@ -237,12 +237,13 @@ const settleBefore = async (context, injected) => context?.branches.via === 'pr'
 
 // A verified closing pushes its checked commit to the pull request and ends: the owner merges it. While
 // one is open the same branch moves forward, never by force.
-async function openPull(context, store, gate, injected) {
+// head: the candidate with its waiting release entries, the commit the pull request gets.
+async function openPull(context, store, gate, head, injected) {
   const host = injected.pr ?? githubPulls(context), { integration } = context.branches, { land, candidate } = gate
   const remoteGit = injected.remote ?? ((args) => runRemote(context, args))
   const failed = (error, pr) => pending('waiting-publication', gate, { verified: true, ...(pr ? { pr } : {}), error: String(error?.stderr || error?.message || error).trim().slice(-400),
     nextAction: `The candidate is verified, and its pull request into ${land} could not be ${pr ? 'moved forward' : 'opened'} (error). Fix that, then run vibe integration finish again: it does not repeat the checks. Do not force-push.` })
-  if ((await leakedCommits(context.root, null, candidate, await (injected.secrets ?? heldSecrets)(context.root), { remote: context.remote })).length) return pending('secret-leak', gate, { verified: true, nextAction: 'A commit of the candidate holds a secret value. Nothing was pushed: take the value out of the history first.' })
+  if ((await leakedCommits(context.root, null, head, await (injected.secrets ?? heldSecrets)(context.root), { remote: context.remote })).length) return pending('secret-leak', gate, { verified: true, nextAction: 'A commit of the candidate holds a secret value. Nothing was pushed: take the value out of the history first.' })
   for (let attempt = 1; ; attempt++) {
     // One that was merged or closed during the check takes no newer commit.
     const settled = await settlePull(context, injected)
@@ -250,14 +251,22 @@ async function openPull(context, store, gate, injected) {
     const open = settled.open ?? null, branch = open?.branch ?? gate.branch
     let pr = open?.pr ?? null
     try {
-      const report = await remoteGit(['push', PUSH_REPORT, '--no-follow-tags', context.remote, `${candidate}:refs/heads/${branch}`])
-      await recordPush({ root: context.root, remote: context.remote, branch, commit: candidate, report })
-      if (!open) pr = await host.open({ branch, land, candidate, title: `Merge ${integration} into ${land}`, body: `The checked work of ${integration}. A later closing moves this pull request forward while it is open.` })
+      const report = await remoteGit(['push', PUSH_REPORT, '--no-follow-tags', context.remote, `${head}:refs/heads/${branch}`])
+      await recordPush({ root: context.root, remote: context.remote, branch, commit: head, report })
+      if (!open) pr = await host.open({ branch, land, candidate: head, title: `Merge ${integration} into ${land}`, body: `The checked work of ${integration}. A later closing moves this pull request forward while it is open.` })
     } catch (error) { return failed(error, pr) }
     const handed = await store.handToPull({ token: gate.token, candidate, branch, pr, moves: Boolean(open) })
     if (!handed.ok && handed.reason === 'pull-request-changed' && attempt < 3) continue
     if (!handed.ok) return { schemaVersion: 1, ...handed }
-    return pending('waiting-pr', gate, { verified: true, pr, pullRequest: { pr, branch, candidate, moved: Boolean(open) }, cleanup: await cleanCandidate(context, gate, candidate, null, branch), nextAction: pullNext(handed.value.pull) })
+    // The pull request holds the entries too: its head in the record is the commit that was pushed.
+    if (head !== candidate) {
+      await store.transaction((state) => {
+        if (state.pull?.branch === branch) state.pull.heads = state.pull.heads.map((entry) => entry.candidate === candidate ? { ...entry, candidate: head } : entry)
+        return {}
+      })
+      await dropEntered(context, store, head, injected.store).catch(() => {})
+    }
+    return pending('waiting-pr', gate, { verified: true, pr, pullRequest: { pr, branch, candidate, ...(head === candidate ? {} : { head }), moved: Boolean(open) }, cleanup: await cleanCandidate(context, gate, head, null, branch), nextAction: pullNext(handed.value.pull) })
   }
 }
 const pullNext = ({ pr, branch, gate }) => `The checked work waits in the pull request ${pr ?? branch}, and no session waits for it. The owner merges it into ${gate.land}; the next session or vibe status then records the landing.`
@@ -390,7 +399,7 @@ export async function finalizeIntegration(options = {}, injected = {}) {
 
 // After a landing, or a closing that waits: the gate of the next closing when newer merged work is left, no other session works
 // and the time left fits another full check. Otherwise {}, or what the owner does about the time.
-async function claimAgain(options, { gate, landed = gate.candidate, held, integrationBranch, reason }, roomMs, injected) {
+async function claimAgain(options, { gate, pullRequest, landed = pullRequest?.head ?? gate.candidate, held, integrationBranch, reason }, roomMs, injected) {
   // A landing that --no-push holds back is not on the remote land, so its work would look unlanded.
   if (reason !== 'waiting-agent' && (held || !integrationBranch?.ok || integrationBranch.head === landed)) return {}
   if (roomMs <= closingMs(gate)) return reason === 'waiting-agent' ? {} : { nextAction: `Newer merged work may be left on ${integrationBranch.branch}, and the time left does not fit another full check. vibe integration finish closes it.` }
@@ -402,7 +411,7 @@ async function claimAgain(options, { gate, landed = gate.candidate, held, integr
 // The integration branch and, when the closing session itself finishes from its own checkout, that
 // branch take the landed commit in. Neither can undo the landing: what fails is named in the result.
 // So do they with the checked commit of a pull request: the next one then holds its repairs.
-async function receiveLanding(options, { gate, landed = gate.candidate, reason }, injected) {
+async function receiveLanding(options, { gate, pullRequest, landed = pullRequest?.head ?? gate.candidate, reason }, injected) {
   const what = reason === 'waiting-pr' ? 'checked commit for' : 'landed'
   const context = await vibeSession(options), { root } = context, { advanceBranch } = await import('./vibe.mjs')
   const integrationBranch = await takeLanding(context, landed, { advance: (name, commit) => advanceBranch(context, name, commit), message: `Merge the ${what} ${gate.land} into ${context.branches.integration}` }, injected)
@@ -680,7 +689,10 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   // Another device's candidate must be here before this clone can land it.
   await hasCandidate(context, gate)
   if (gate.via === 'pr' && options.noPush) return pending('waiting-publication', gate, { verified: true, nextAction: 'Verified; --no-push opens no pull request. Run vibe integration finish without --no-push to open it. Do not rerun full verification.' })
-  if (gate.via === 'pr' && gate.closing) return openPull(context, store, gate, injected)
+  // The waiting release entries of the finished tasks land with the code they describe (ARCH-37).
+  const entered = gate.via === 'pr' && !gate.closing ? { head: gate.candidate } : await enterWaiting(context, store, gate, injected.store)
+  const releaseEntries = entered.error ? { releaseEntries: { ok: false, error: entered.error } } : entered.tasks?.length ? { releaseEntries: { ok: true, tasks: entered.tasks } } : {}
+  if (gate.via === 'pr' && gate.closing) return { ...await openPull(context, store, gate, entered.head, injected), ...releaseEntries }
   if (gate.via === 'pr') {
     const merged = await store.settleMergedPR(gate.token)
     if (merged.ok) return { schemaVersion: 1, ok: true, verified: true, gate: merged.value.gate, version: gate.version, landed: gate.candidate, merged: merged.value.merged, pushed: null, target: gate.land, scope: merged.scope, acceptance, ...await settle(context, gate, merged.value.merged) }
@@ -703,6 +715,7 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   const contained = completed.value.contained ?? null, { landed } = completed.value
   const settled = { ...await settle(context, gate, contained ?? landed, landedCopy), ...(landedCopy ? { landedCopy } : {}) }
   const held = Boolean(completed.value.held)
+  await dropEntered(context, store, landed, injected.store).catch(() => {})
   // A gate this session took over landed someone else's cohort: its own work goes through its own gate next.
   const took = gate.adopted?.findLast((entry) => entry.by === options.tag)
   // A closing lists every session it holds, this one perhaps at an older head: only HEAD decides there.
@@ -712,7 +725,7 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   }
   // What only the landed commit's CI can show: never waited for here, handed on as work after landing.
   const postLand = validateAgentAcceptance(gate.cohort.flatMap((entry) => entry.agentChecks ?? []).filter((entry) => entry.stage === 'post-land' && entry.status !== 'pass')).map(({ id, scenario, owner }) => ({ id, scenario, owner }))
-  return { schemaVersion: 1, ok: true, verified: true, gate: completed.value.gate, version: gate.version, landed, pushed: context.remote && context.branches.push && !options.noPush && !contained ? landed : null, ...(contained ? { contained } : {}), target: gate.land, scope: completed.scope, acceptance, ...settled,
+  return { schemaVersion: 1, ok: true, verified: true, gate: completed.value.gate, version: gate.version, landed, pushed: context.remote && context.branches.push && !options.noPush && !contained ? landed : null, ...(contained ? { contained } : {}), target: gate.land, scope: completed.scope, acceptance, ...settled, ...releaseEntries,
     ...(unfinished ? { unfinished: { reason: unfinished.reason, held: unfinished.held, nextAction: unfinished.nextAction } } : {}),
     ...(postLand.length ? { postLand, postLandAction: 'Observe each post-land check on the landed commit (vibe ci wait --commit <landed>) and record it in the report checks.' } : {}),
     ...(adopted ? { adopted } : {}), ...(gate.runner ? { runner: { ok: gate.runner.ok, observed: gate.runner.observed, ...(gate.runner.error ? { error: gate.runner.error } : {}) } } : {}),
@@ -851,7 +864,9 @@ export async function vibeIntegration(options = {}, injected = {}) {
     const saved = await store.accept({ ...receipt, checks })
     return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
   }
+  // The text of one waiting release entry, handed before finish (ARCH-37). Without --task: what the candidate holds.
+  if (options.step === 'note') return { schemaVersion: 1, ...await handEntry(context, store, { task: options.task, text: options.text }, injected.store) }
   if (options.step === 'merge') return mergeIntegration(options, injected)
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.now ? { closeNow: true } : {}), ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
-  throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
+  throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, note --task <T###> --text <line>, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
 }

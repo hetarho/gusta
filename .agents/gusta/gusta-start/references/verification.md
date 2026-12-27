@@ -35,6 +35,8 @@ ARCH 단계별 명령으로 충분하면 그대로 쓴다. 독립 검사 여러 
 
 1. 태스크 경계마다 `vibe integration merge --tag <tag>`로 끝낸 작업을 통합 브랜치에 합친다(`vibe loop`는 스스로 한다). 멈추면 `nextAction`대로 한다.
 2. 일을 마치면 `vibe integration finish --tag <tag> --json`을 실행하고 끝낸다. 응답에 `working`이 있으면 병합까지가 이 세션의 몫이다.
+   - `finish` 전에 `vibe integration note`가 글 없이(`text: null`) 보여 주는 태스크마다 `vibe integration note --task T### --text '<한 줄>'`로 릴리스 기록의 글을 넘긴다.
+   - 글은 cfg.lang 한 줄이다. 제품을 쓰는 사람에게 무엇이 달라졌는지 쓰고, 태스크 제목을 옮기지 않는다.
 3. 마지막 세션이면 같은 호출이 고정 후보를 검수한다. 실패하면 누가 만든 실패든 `nextAction`대로 수리하고 `vibe integration repair`로 낸다. 통과하면 land에 반영한다.
 4. `waiting-agent`면 응답 `attention`의 명령대로 한다. 후보 SHA에서 직접 관찰한 것만 양식(`acceptFile`)에 채운다 — 남의 관찰을 대신 기록하지 않는다.
    - 관문 소유자는 `approve`(반영까지 한 번에), 다른 세션은 `propose`로 낸다.

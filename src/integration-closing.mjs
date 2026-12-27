@@ -3,7 +3,7 @@
 // branch after it: whoever the record says has ended merged before, so the tip read here holds its work.
 import { randomUUID } from 'node:crypto'
 import os from 'node:os'
-import { git as runGit } from './workspace.mjs'
+import { git as runGit, gitInput as runInput } from './workspace.mjs'
 import { openIntegration, newGate, releaseGone, releaseQuiet, gateQuiet, gateSilent, gateExpired, gateObserving, replaceWaiting, executorGone, stillWorks, pulledCommits, wait } from './integration-gate.mjs'
 import { openIntegrationBranch, OUTSIDE_KINDS, MERGE_ATTEMPTS } from './integration-branch.mjs'
 import { mergeTree } from './git-merge.mjs'
@@ -11,6 +11,8 @@ import { commitTree } from './commit-tree.mjs'
 import { TASK_ID } from './spec-format.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { runRemote } from './session-publish.mjs'
+import { parseReleases, formatReleases, addWaiting } from './release-doc.mjs'
+import { SkillPackageError } from './errors.mjs'
 
 // Both lists by id; where both name a check, the later one counts.
 const restated = (known = [], later = []) => [...known.filter(({ id }) => !later.some((check) => check.id === id)), ...later]
@@ -79,6 +81,10 @@ async function goesPast(root, git, gate, tip) {
 // pull request: that merge arrives with land. now: milliseconds.
 const givesWay = async (root, git, gate, tip, now, isAlive) => gate?.phase === 'verified' && gate.via === 'pr' && !gate.closing || gate?.phase === 'waiting-agent' && !gateObserving(gate, now, isAlive) && (!gate.closing || await goesPast(root, git, gate, tip))
 
+// The finished tasks a commit holds: [{ id, file }].
+const finishedTasks = async (root, git, commit) => (await git(root, ['ls-tree', '--name-only', '-z', commit, 'spec/tasks/done/'])).split('\0')
+  .map((file) => ({ id: file.split('/').at(-1).split('.')[0], file })).filter(({ id }) => TASK_ID.test(id))
+
 // The merged work land lacks, for a status, or null: { branch, tasks, commits, since, sessions, closing }.
 // since: the time of its oldest commit. closing: the gate somebody still answers for. It reads the
 // branches as this clone fetched them last.
@@ -93,7 +99,7 @@ export async function mergedWork(context, state, injected = {}) {
   if (!tip) return null
   const { held, times } = await missing(context, state, tip, git)
   if (!times.length) return null
-  const done = async (commit) => (await git(root, ['ls-tree', '--name-only', '-z', commit, 'spec/tasks/done/'])).split('\0').map((file) => file.split('/').at(-1).split('.')[0]).filter((id) => TASK_ID.test(id))
+  const done = async (commit) => (await finishedTasks(root, git, commit)).map(({ id }) => id)
   const landed = new Set((await Promise.all(held.map(done))).flat())
   const now = (injected.now ?? (() => new Date().toISOString()))(), at = Date.parse(now), { gate } = state
   // An open observation is told by its own item, however long its session is quiet.
@@ -274,4 +280,86 @@ export async function takeLanding(context, landed, { advance, message = `Merge t
     }
     return refused('push-failed', { error })
   } catch (caught) { return refused('error', { error: String(caught?.stderr || caught?.message || caught).trim().slice(-400) }) }
+}
+
+// The waiting entries of the release record (ARCH-37). A session hands the text of an entry, the shared
+// record keeps it (releaseNotes: { T###: text }), and the landing writes the file.
+const RELEASES_FILE = 'spec/RELEASES.md'
+const here = async (root, git, commit) => Boolean(commit && (await git(root, ['rev-parse', '--verify', '--quiet', `${commit}^{commit}`], [1, 128]))?.trim())
+// The finished tasks commit holds and no base does, with their titles: [{ id, title }].
+async function tasksBeyond(root, git, commit, bases) {
+  const held = new Set()
+  for (const base of bases) if (await here(root, git, base)) for (const { id } of await finishedTasks(root, git, base)) held.add(id)
+  const tasks = []
+  for (const { id, file } of await finishedTasks(root, git, commit)) {
+    if (held.has(id)) continue
+    const heading = (await git(root, ['show', `${commit}:${file}`])).split('\n').find((line) => line.startsWith('# ')) ?? ''
+    tasks.push({ id, title: heading.slice(2).replace(new RegExp(`^${id}\\s+`), '').trim() || id })
+  }
+  return tasks
+}
+
+// One entry text of a session for a finished task of the candidate: the work the closing checks, the
+// merged work, or what this checkout merges next. Without a task: the tasks and the texts handed so far.
+// store: openIntegration's, of the same context and injected.
+export async function handEntry(context, store, { task, text } = {}, injected = {}) {
+  const { root, branches } = context, git = injected.git ?? runGit
+  const seen = await store.read()
+  if (!seen.ok) return seen
+  const { base, upstream } = await store.landBase(branches.land)
+  const commits = [seen.state.gate?.candidate, (await openIntegrationBranch(context, injected, { create: false }))?.tip, 'HEAD']
+  const tasks = new Map()
+  for (const commit of commits) if (await here(root, git, commit)) for (const entry of await tasksBeyond(root, git, commit, [base, upstream])) tasks.set(entry.id, entry)
+  const listed = (notes) => [...tasks.values()].map(({ id, title }) => ({ task: id, title, text: notes[id] ?? null }))
+  if (task === undefined && text === undefined) return { ok: true, value: { tasks: listed(seen.state.releaseNotes ?? {}) } }
+  const line = String(text ?? '').split(/\s+/).filter(Boolean).join(' ')
+  if (!TASK_ID.test(task ?? '') || !line) throw new SkillPackageError("vibe integration note --task T### --text '<one line>'")
+  if (!tasks.has(task)) throw new SkillPackageError(`${task} is not a finished task of the candidate, so it takes no release entry. The candidate holds: ${[...tasks.keys()].join(' ') || 'no finished task'}.`)
+  return store.transaction((state) => {
+    state.releaseNotes = { ...state.releaseNotes, [task]: line }
+    return { task, text: line, tasks: listed(state.releaseNotes) }
+  })
+}
+
+// What lands for a verified gate: { head, tasks }. head is the candidate with one waiting entry per
+// finished task entered in spec/RELEASES.md, a commit that changes that file alone, so it lands by the
+// rule of a planning commit (ARCH-26) and the candidate stays the checked one. The gate keeps it
+// (landings): a repeated finish lands the same commit. A task without a handed text stands with its
+// title, and one the record names already is not entered again. Nothing to enter, a record that cannot
+// be read or a failed write leave the candidate as it is (error says why): no entry holds a landing.
+export async function enterWaiting(context, store, gate, injected = {}) {
+  const { root } = context, git = injected.git ?? runGit, input = injected.gitInput ?? runInput, { candidate } = gate
+  try {
+    for (const commit of (gate.landings ?? []).toReversed()) if (await here(root, git, commit) && await git(root, ['merge-base', '--is-ancestor', candidate, commit], [1]) !== null) return { head: commit, tasks: [] }
+    const doc = parseReleases(await git(root, ['show', `${candidate}:${RELEASES_FILE}`], [128]))
+    if (doc.errors.length) return { head: candidate, tasks: [], error: `${RELEASES_FILE}: ${doc.errors[0]}` }
+    const known = new Set([doc.waiting, ...doc.releases.map(({ entries }) => entries)].flat().map(({ task }) => task))
+    const tasks = (await tasksBeyond(root, git, candidate, [gate.base, gate.upstream])).filter(({ id }) => !known.has(id))
+    if (!tasks.length) return { head: candidate, tasks: [] }
+    const notes = (await store.read()).state?.releaseNotes ?? {}
+    const text = formatReleases(addWaiting(doc, tasks.map(({ id, title }) => ({ task: id, text: notes[id] ?? title }))))
+    const write = async (args, data) => (await input(root, args, data)).toString().trim()
+    const entries = async (tree) => (await git(root, ['ls-tree', '-z', tree])).split('\0').filter(Boolean)
+    const replaced = async (tree, name, line) => write(['mktree', '-z'], [...(await entries(tree)).filter((entry) => entry.split('\t')[1] !== name), line].map((entry) => `${entry}\0`).join(''))
+    const blob = await write(['hash-object', '-w', '--stdin'], text)
+    const spec = await replaced(`${candidate}:spec`, 'RELEASES.md', `100644 blob ${blob}\tRELEASES.md`)
+    const head = await commitTree(root, await replaced(`${candidate}^{tree}`, 'spec', `040000 tree ${spec}\tspec`), [candidate], `Enter the waiting release entries of ${tasks.map(({ id }) => id).join(' ')}`)
+    const saved = await store.transaction((state) => {
+      const owned = state.gate
+      if (owned?.token !== gate.token || owned.candidate !== candidate) return wait('integration-owner-changed')
+      owned.landings = [...(owned.landings ?? []), head].slice(-20)
+      return { head }
+    })
+    return saved.ok ? { head, tasks: tasks.map(({ id }) => id) } : { head: candidate, tasks: [], error: saved.reason }
+  } catch (error) { return { head: candidate, tasks: [], error: String(error?.stderr || error?.message || error).trim().slice(-400) } }
+}
+// The handed texts of the tasks a landed commit holds are used up.
+export async function dropEntered(context, store, landed, injected = {}) {
+  const ids = (await finishedTasks(context.root, injected.git ?? runGit, landed)).map(({ id }) => id)
+  const seen = await store.read({ fetch: false })
+  if (!ids.some((id) => seen.state?.releaseNotes?.[id])) return
+  await store.transaction((state) => {
+    for (const id of ids) delete state.releaseNotes?.[id]
+    return {}
+  })
 }

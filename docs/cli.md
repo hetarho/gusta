@@ -318,6 +318,7 @@ npx @haeram/gusta vibe checkpoint --tag k3f9    # 작업 트리 스냅샷을 wip
 npx @haeram/gusta vibe checkpoint --tag k3f9 --handoff --next 'continue pending verification' --json
 npx @haeram/gusta vibe integration merge --tag k3f9    # 끝낸 작업을 통합 브랜치(SETTINGS integration)에 병합
 npx @haeram/gusta vibe integration ready --tag k3f9 --file checks.json  # 병합 전에 이 세션의 관찰·검수 명령 기록
+npx @haeram/gusta vibe integration note --task T012 --text '<한 줄>'  # 릴리스 기록 대기 항목의 글을 넘김(반영 때 CLI가 spec/RELEASES.md에 씀, 인자 없이 부르면 목록)
 npx @haeram/gusta vibe integration finish --tag k3f9   # 병합하고 세션을 끝냄. 마지막 세션이면 마감: 전체 검사 뒤 land
                                                 # 원격이 있고 merge·push: false면 finish(--now 포함)·approve·repair에 --no-push를 붙여야 이 기기의 land에 반영
 npx @haeram/gusta vibe integration finish --now        # 다른 세션이 일하는 중에도 지금까지 병합한 작업을 마감

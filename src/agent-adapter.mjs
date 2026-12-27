@@ -253,7 +253,7 @@ async function unitSkills(job, root) {
   const id = unitTask(job)
   const other = `Other skills it routes to (gusta-update-ssot, gusta-create-task...) are not loaded and there is no Skill tool: Read ${root}/<name>/SKILL.md before acting on one.`
   if (!id) return { note: ` ${other}`, text: '' }
-  const close = ` This unit's task is ${id}: gusta-implement-task is included below too and already loaded (its relative links are under ${root}/gusta-implement-task/). Close ${id} only through its §5 lifecycle (acceptance checks, the four result lines, then cliCommand vibe task done ${id} --tag ${job.tag}); never close it by hand (st done, archive move, STATE row edit). The host rejects a completed report unless ${id} is archived in tasks/done with done@date, its STATE row is gone and spec lint has no new errors.`
+  const close = ` This unit's task is ${id}: gusta-implement-task is included below too and already loaded (its relative links are under ${root}/gusta-implement-task/). Close ${id} only through its §5 lifecycle (acceptance checks, the four result lines, then cliCommand vibe task done ${id} --tag ${job.tag}); never close it by hand (st done, archive move, STATE row edit). The host rejects a completed report unless ${id} is archived in tasks/done with done@date, its STATE row is gone and spec lint has no new errors. After the done commit hand its release entry with cliCommand vibe integration note --task ${id} --text '<line>': one line in cfg.lang that says what changed for someone who uses the product, not the task title. A refusal there holds nothing.`
   const body = await bundledSkill('gusta-implement-task')
   return { note: `${close} ${other}`, text: `\n\ngusta-implement-task skill (already loaded):\n${body}` }
 }

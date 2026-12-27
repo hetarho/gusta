@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { machines, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
-import { openClosing, mergedWork, stalledRepairs, closingEnd } from '../src/integration-closing.mjs'
+import { openClosing, mergedWork, stalledRepairs, closingEnd, handEntry } from '../src/integration-closing.mjs'
 import { openIntegrationBranch } from '../src/integration-branch.mjs'
 import { recordLanded, recordTaskDone, coordView } from '../src/vibe-coord.mjs'
 import { runRemote } from '../src/session-publish.mjs'
@@ -467,4 +467,30 @@ test('with push false, a closing taken over is told the finish that lands here',
   await merge(b, 'two.txt')
   assert.notEqual((await two.closing.endMerged({ tag: 'two' })).value.gate.token, gate.token)
   assert.match((await one.store.candidate(gate.token)).nextAction, /another one took it over.*vibe integration finish --no-push closes/)
+})
+
+const releases = (root, commit) => git(root, 'show', `${commit}:spec/RELEASES.md`)
+test('a closing lands one waiting entry per finished task with the code, in a commit that changes the release record alone', async (t) => {
+  const { a } = await project(t), one = await session(a, 'one')
+  await commit(a, 'spec/ssot/ARCH.md', VERIFIED)
+  await assert.rejects(handEntry(one.context, one.store, { task: 'T001', text: 'early' }), /T001 is not a finished task of the candidate.*no finished task/)
+  await archiveTask(a, 'T001'); await archiveTask(a, 'T002'); await commit(a, 'one.txt')
+  const title = (await git(a, 'show', 'HEAD:spec/tasks/done/' + (await git(a, 'ls-tree', '--name-only', 'HEAD', 'spec/tasks/done/')).split('\n').find((file) => file.includes('T002.')).split('/').at(-1))).split('\n')[0].replace('# T002 ', '')
+  const handed = await handEntry(one.context, one.store, { task: 'T001', text: ' 목록을 \n 이름으로 찾는다 ' })
+  assert.deepEqual(handed.value.tasks.map(({ task, text }) => [task, text]), [['T001', '목록을 이름으로 찾는다'], ['T002', null]])
+  await assert.rejects(handEntry(one.context, one.store, { task: 'T003', text: 'open' }), /T003 is not a finished task of the candidate.*T001 T002/)
+  let checks = 0, specChecks = 0
+  const { assertSpecClose } = await import('../src/vibe.mjs')
+  const result = await finalizeIntegration({ targetRoot: a, tag: 'one' }, { store: { checkSpec: async (sha) => { specChecks++; return assertSpecClose(a, sha) } }, check: async () => { checks++; return { ok: true } } })
+  assert.equal(result.ok, true, JSON.stringify(result))
+  const { landed, gate: { candidate } } = result
+  assert.equal(await releases(a, landed), `---\ngusta-kind: releases\n---\n# RELEASES\n\n## waiting\n- T001 목록을 이름으로 찾는다\n- T002 ${title}`)
+  assert.deepEqual([await git(a, 'diff', '--name-only', candidate, landed), await git(a, 'rev-parse', `${landed}^`), await git(a, 'rev-parse', 'origin/main')], ['spec/RELEASES.md', candidate, landed])
+  assert.deepEqual([checks, specChecks, result.releaseEntries, (await one.store.read()).state.releaseNotes], [1, 1, { ok: true, tasks: ['T001', 'T002'] }, {}])
+
+  // Planning alone enters nothing, and the next finished task joins the entries that wait.
+  await commit(a, 'spec/SETTINGS.md', '# SETTINGS\n- land: main\n- push: true  # as before\n')
+  const planning = await finalizeIntegration({ targetRoot: a, tag: 'one' }, { check: async () => ({ ok: true }) })
+  assert.equal(planning.ok, true, JSON.stringify(planning))
+  assert.deepEqual([planning.ok, planning.landed, planning.releaseEntries, await releases(a, planning.landed)], [true, planning.gate.candidate, undefined, await releases(a, landed)])
 })

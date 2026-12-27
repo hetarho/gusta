@@ -31,6 +31,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 저장소 기준 상대 경로나 설치된 명령으로. 대상 스크립트·패키지가 없으면 환경 실패
   vibe integration merge --tag <tag>           끝낸 작업을 통합 브랜치(SETTINGS integration)에 합친다. 통합 브랜치와 land를 먼저 받고 spec lint만 돌린 뒤
                                                 강제 없이 push. 결과의 merged는 합친 커밋, took은 받은 것. 충돌하면 파일을 알리고 아무것도 합치지 않는다
+  vibe integration note [--task <T###> --text '<한 줄>']
+                                                릴리스 기록(spec/RELEASES.md)의 대기 항목 글을 넘긴다. 파일은 반영 때 CLI가 쓴다. 후보에 없는 끝난 태스크는 거절,
+                                                글을 받지 못한 태스크는 제목으로 들어간다. 인자 없이 부르면 후보의 끝난 태스크와 넘겨받은 글을 보여 준다
   vibe integration close --tag <tag> [--reason <text>]
                                                 이 checkout 세션의 참여 닫기(vibe beat --end가 함께 한다): 변경 없으면 withdrawn, 있으면 paused
   vibe integration withdraw --participant <id> [--reason <text>]
@@ -233,7 +236,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 
 const allowed = {
   yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason'],
-  session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write'],
+  session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text'],
   loop: ['tag', 'provider', 'model', 'effort', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
