@@ -50,21 +50,40 @@ test('the route answers the waiting and the past topics of both views, each opti
       past: [],
     },
     showcase: {
-      waiting: [{ slug: 'cart', title: 'title cart', day: '2026-01-03', options: [{ name: 'a', approach: 'Server rendered', address: 'https://cart-a.example' }, { name: 'b' }] }],
+      waiting: [
+        { slug: 'cart-b', title: 'cart-b', day: '2026-01-05', options: [{ name: 'cart-b', address: 'https://cart-b.example' }], single: true },
+        { slug: 'cart', title: 'title cart', day: '2026-01-03', options: [{ name: 'a', approach: 'Server rendered', address: 'https://cart-a.example' }, { name: 'b' }] },
+      ],
       past: [],
     },
   })
   assert.deepEqual(calls.sort(), [['previews', 'a'], ['readExhibits', '/srv/a']])
 })
 
-test('an option that is not served has no address, and an idea without a wireframe never has one', () => {
-  const topics = [waitingTopic('sketch', 'home', null, [{ id: 'cards.html', name: 'cards' }]), waitingTopic('sketch', 'ideas', null, [{ id: 'idea-1', name: 'idea-1' }])]
-  const { sketch } = exhibitParts(topics, [preview('sketch', 'ideas')], previewName)
-  assert.deepEqual(sketch.waiting, [
-    // The day its preview opened stands in for a day nobody recorded.
-    { slug: 'ideas', title: 'title ideas', day: '2026-01-05', options: [{ name: 'idea-1' }] },
-    { slug: 'home', title: 'title home', day: null, options: [{ name: 'cards' }] },
+test('an option that is not served has no address, and planning without a wireframe is no topic', () => {
+  const topics = [waitingTopic('sketch', 'home', null, [{ id: 'cards.html', name: 'cards' }, { id: 'idea-2', name: 'idea-2' }]),
+    waitingTopic('sketch', 'ideas', null, [{ id: 'idea-1', name: 'idea-1' }])]
+  const { sketch, showcase } = exhibitParts(topics, [preview('sketch', 'ideas')], previewName)
+  assert.deepEqual(sketch, { waiting: [{ slug: 'home', title: 'title home', day: null, options: [{ name: 'cards' }] }], past: [] })
+  assert.deepEqual(showcase, { waiting: [], past: [] })
+  // The day its preview opened stands in for a day nobody recorded.
+  assert.equal(exhibitParts(topics, [preview('sketch', 'home')], previewName).sketch.waiting[0].day, '2026-01-05')
+})
+
+test('an open branch preview is a waiting showcase of one option, counted with the comparisons, and never past', () => {
+  const topics = [waitingTopic('showcase', 'cart', '2026-01-03', [{ id: 'a', name: 'a' }]), pastTopic('showcase', 'old', '2026-01-01', 'b'), pastTopic('sketch', 'settled', '2026-01-02', 'cards')]
+  const open = [preview('branch', 'feat/cart', { conversation: 'c1' }), preview('branch', 'plain', { openedAt: '2026-01-02T10:00:00.000Z' }), preview('variant', 'cart-a'), preview('sketch', 'settled')]
+  const { sketch, showcase } = exhibitParts(topics, open, previewName)
+  assert.deepEqual(showcase.waiting, [
+    { slug: 'feat/cart', title: 'feat/cart', day: '2026-01-05', options: [{ name: 'feat/cart', address: 'https://feat/cart.example' }], single: true, conversation: 'c1' },
+    { slug: 'cart', title: 'title cart', day: '2026-01-03', options: [{ name: 'a', address: 'https://cart-a.example' }] },
+    { slug: 'plain', title: 'plain', day: '2026-01-02', options: [{ name: 'plain', address: 'https://plain.example' }], single: true },
   ])
+  // A settled sketch group waits in neither view, whatever preview of it is still open.
+  assert.deepEqual([sketch.waiting.length, showcase.waiting.length], [0, 3])
+  // Its preview closed: it leaves the waiting list and is not listed as past.
+  const closed = exhibitParts(topics, open.filter(({ name }) => name !== 'feat/cart'), previewName).showcase
+  assert.deepEqual([closed.waiting.map(({ slug }) => slug), closed.past.map(({ slug }) => slug)], [['cart', 'plain'], ['old']])
 })
 
 test('waiting topics are newest first, and one with a choice or dropped stands in past with its day, the chosen option and no address', () => {

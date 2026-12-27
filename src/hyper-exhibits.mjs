@@ -24,7 +24,7 @@ function dayOf(value) {
 // route answers it with its reason.
 const lacking = fallback => error => { if (error instanceof SkillPackageError) return fallback; throw error }
 const slugOf = id => id.slice(id.indexOf(':') + 1)
-// A wireframe is named by its file without `.html`. An idea without a wireframe keeps its id.
+// A wireframe is named by its file without `.html`.
 const optionName = (kind, id) => kind === 'sketch' ? id.replace(/\.html$/, '') : id
 
 // The day a sketch was opened, as its document in the project folder says. null when it does not.
@@ -79,20 +79,25 @@ export async function readExhibits(root) {
 // Newest first. One without a day stands last, and the same day is told apart by name.
 const newestFirst = (a, b) => (b.day ?? '').localeCompare(a.day ?? '') || a.slug.localeCompare(b.slug)
 
+// A branch's working screen is a showcase of one option (HYPER-6): it waits while its preview is open and is never past.
+const branchTopic = ({ name, url, openedAt, conversation }) =>
+  ({ slug: name, title: name, day: dayOf(openedAt), options: [{ name, address: url }], single: true, ...(conversation && { conversation }) })
+
 // Pure: the answer from what the project has and the room's open previews. A sketch has one preview that serves every
-// wireframe, a showcase one for each variant.
+// wireframe, a showcase one for each variant. Planning without a wireframe is no topic (ARCH-38).
 export function exhibitParts(topics, previews, previewName) {
   const open = new Map(previews.map(preview => [`${preview.kind}:${preview.name}`, preview]))
   const showcases = new Set(topics.filter(({ kind }) => kind === 'showcase').map(({ slug }) => slug))
   const view = kind => {
     const own = topics.filter(topic => topic.kind === kind)
-    const waiting = own.filter(topic => topic.waiting).map(({ slug, title, day, options }) => {
+      .map(topic => kind === 'sketch' && topic.waiting ? { ...topic, options: topic.options.filter(({ id }) => id.endsWith('.html')) } : topic)
+    const waiting = own.filter(topic => topic.waiting && topic.options.length).map(({ slug, title, day, options }) => {
       const previewOf = id => open.get(`${PREVIEW_KIND[kind]}:${kind === 'sketch' ? slug : previewName(slug, id)}`)
       const first = options.map(({ id }) => previewOf(id)).find(Boolean)
       // The day it was made, or else the day its preview opened.
       const topic = { slug, title, day: day ?? dayOf(first?.openedAt), options: options.map(({ id, ...said }) => {
         const url = previewOf(id)?.url
-        const address = !url ? null : kind === 'showcase' ? url : id.endsWith('.html') ? `${url}/${id}` : null
+        const address = !url ? null : kind === 'showcase' ? url : `${url}/${id}`
         return { ...said, ...(address && { address }) }
       }) }
       const conversation = options.map(({ id }) => previewOf(id)?.conversation).find(Boolean)
@@ -100,6 +105,7 @@ export function exhibitParts(topics, previews, previewName) {
     })
     const past = own.filter(topic => !topic.waiting).map(({ slug, title, day, chosen, dropped }) =>
       ({ slug, title, day, chosen, dropped, ...(kind === 'sketch' && chosen && { showcase: showcases.has(slug) }) }))
+    if (kind === 'showcase') waiting.push(...previews.filter(preview => preview.kind === 'branch').map(branchTopic))
     return { waiting: waiting.sort(newestFirst), past: past.sort(newestFirst) }
   }
   return { sketch: view('sketch'), showcase: view('showcase') }

@@ -36,17 +36,16 @@ function setup({ readSessions, proposals = [], previews = [], projectAccess = as
   return { service, calls, time, listeners, get: id => route.handler({ params: { id } }), emit: event => { for (const fn of listeners) fn(event) }, route }
 }
 
-test('the route answers the branch previews, the Yammy candidates and the sessions, and nothing of tasks or the inbox', async () => {
+test('the route answers the Yammy candidates and the sessions, and nothing of branch previews, tasks or the inbox', async () => {
   const preview = (kind, name, project = 'a') => ({ id: `${project}-${name}`, project, kind, name, url: `https://${name}.example`, port: 4000, openedAt: AT, lastSeenAt: AT })
   const proposals = CONTRACT.proposalKinds.map(kind => ({ kind, id: `${kind}:a`, title: `title ${kind}` }))
   const sessions = [{ kind: 'loop', tag: 'night', task: 'T001', ...none, startedAt: AT, seenAt: AT }]
   const { get, route } = setup({ readSessions: () => sessions, proposals,
     previews: [preview('branch', 'feature'), preview('sketch', 'idea'), preview('variant', 'b'), preview('branch', 'other', 'b')] })
   assert.deepEqual([route.method, route.path], [CONTRACT.routes.roomProgress.method, CONTRACT.routes.roomProgress.path])
-  // A sketch or a comparison without a choice is in the exhibits read, and a preview of another room in none of this one.
+  // A sketch or a comparison without a choice and a branch's working screen are in the exhibits read (HYPER-53).
   assert.deepEqual(await get('a'), {
     at: AT,
-    previews: [{ id: 'a-feature', branch: 'feature', url: 'https://feature.example', openedAt: AT }],
     proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'title yammy' }],
     running: { count: 1, sessions },
   })

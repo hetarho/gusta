@@ -193,7 +193,11 @@ test('a paired device cannot set a stop descriptor; the local route opens, close
   assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
   const failed = { project: 'aaa', name: 'three', reason: 'no answer' }
   await call('POST', '/local/preview', { body: { failed } })
-  assert.deepEqual(world.events.at(-1), { stream: 'system', kind: 'previews', data: { failed } })
+  assert.deepEqual(world.events.at(-1), { stream: 'system', kind: 'previews', data: { failed: { ...failed, reason: 'The sketch or showcase did not open: no answer' } } })
+  await call('POST', '/local/preview', { body: { failed: { ...failed, kind: 'sketch', reason: '' } } })
+  assert.equal(world.events.at(-1).data.failed.reason, 'The sketch did not open.')
+  await call('POST', '/local/preview', { body: { failed: { ...failed, kind: 'branch' } } })
+  assert.equal(world.events.at(-1).data.failed.reason, 'The showcase did not open: no answer')
   await assert.rejects(call('POST', '/local/preview', { body: { failed: { ...failed, project: 'other' } } }), { statusCode: 404 })
   assert.throws(() => call('POST', '/local/preview', {}), { statusCode: 400 })
   assert.deepEqual(table.map(({ local }) => Boolean(local)), [false, false, false, true, true, false, false])
@@ -303,7 +307,7 @@ test('a preview the owner closes and one whose server is gone lose their worktre
   assert.deepEqual(world.trees, ['mine', 'ended'])
   assert.deepEqual(closed(world), [['aaa', 'mine', 'closed'], ['aaa', 'ended', 'gone']])
   await settled(() => world.told.length === 2)
-  assert.deepEqual(world.told, [['aaa', 'Previews closed: mine — closed on request.'], ['aaa', 'Previews closed: ended — server gone.']])
+  assert.deepEqual(world.told, [['aaa', 'Closed: showcase mine — closed on request.'], ['aaa', 'Closed: showcase ended — server gone.']])
   assert.equal(left(staying).length, 3)
   // A variant has no worktree of this registry's.
   const variant = await service.open({ project: 'aaa', kind: 'variant', name: 'staying', port: 5004 })
@@ -327,10 +331,10 @@ test('a preview asked to close is told to its room, several of a project in one 
   await Promise.all([service.closeMatching({ project: 'aaa' }), service.closeMatching({ project: 'bbb' })])
   await settled(() => world.told.length === 4)
   assert.deepEqual(world.told, [
-    ['aaa', 'Previews closed: one — closed on request.'],
-    ['aaa', 'Previews closed: last — closed on request.'],
-    ['aaa', 'Previews closed: two, three — closed on request.'],
-    ['bbb', 'Previews closed: far — closed on request.'],
+    ['aaa', 'Closed: showcase one — closed on request.'],
+    ['aaa', 'Closed: showcase last — closed on request.'],
+    ['aaa', 'Closed: showcases two, three — closed on request.'],
+    ['bbb', 'Closed: showcase far — closed on request.'],
   ])
   // Nothing matches any more, and nothing is told.
   assert.deepEqual(await service.closeMatching({ project: 'aaa' }), { closed: [] })
@@ -427,7 +431,7 @@ test('a branch landed by a squash closes, also when its preview opened after the
   squash('squashed')
   assert.deepEqual(await names(service), ['working'])
   await settled(() => world.told.length === 2 && !left(squashed).length && !left(before).length)
-  assert.deepEqual(world.told.map(([, text]) => text), ['Previews closed: before — its branch landed.', 'Previews closed: squashed — its branch landed.'])
+  assert.deepEqual(world.told.map(([, text]) => text), ['Closed: showcase before — its branch landed.', 'Closed: showcase squashed — its branch landed.'])
   assert.deepEqual(closed(world), [['aaa', 'before', 'closed'], ['aaa', 'squashed', 'closed']])
 })
 
@@ -458,8 +462,8 @@ test('a preview of the land branch or of an empty branch stays while it is opene
   assert.deepEqual(await names(service), [])
   await settled(() => world.told.length === 2)
   assert.deepEqual(world.told, [
-    ['aaa', 'Previews closed: fresh — not opened for 24 hours.'],
-    ['aaa', 'Previews closed: trunk — not opened for 24 hours; grew — its branch landed.'],
+    ['aaa', 'Closed: showcase fresh — not opened for 24 hours.'],
+    ['aaa', 'Closed: showcase trunk — not opened for 24 hours; showcase grew — its branch landed.'],
   ])
   assert.deepEqual(closed(world).map(([, , reason]) => reason), ['closed', 'closed', 'closed'])
 })
@@ -686,7 +690,7 @@ test('the previews of a comparison close together when its choice is recorded, a
   assert.deepEqual(closed(world), [['aaa', 'cart-flow-a', 'chosen'], ['aaa', 'cart-flow-b', 'chosen']])
   assert.deepEqual(world.signals, [[-71, 'SIGTERM'], [-72, 'SIGTERM']])
   assert.deepEqual(world.removals, [['/srv/shop', { kind: 'variant', slug: 'cart-flow', chosen: ['a'] }]])
-  assert.deepEqual(world.told, [['aaa', 'Previews closed: cart-flow-a, cart-flow-b — the choice for cart-flow was recorded.']])
+  assert.deepEqual(world.told, [['aaa', 'Closed: showcases cart-flow-a, cart-flow-b — the choice for cart-flow was recorded.']])
   assert.deepEqual(await names(service), ['menu-a', 'home'])
 
   // A dropped comparison keeps no variant. A sketch has none.
@@ -694,7 +698,7 @@ test('the previews of a comparison close together when its choice is recorded, a
   t.mock.timers.tick(PREVIEW.branchCheckMs)
   await settled(() => world.told.length === 2)
   assert.deepEqual(world.removals[1], ['/srv/shop', { kind: 'sketch', slug: 'home', chosen: [] }])
-  assert.match(world.told[1][1], /^Previews closed: home — the comparison home was dropped\.$/)
+  assert.match(world.told[1][1], /^Closed: sketch home — the comparison home was dropped\.$/)
   assert.deepEqual(await names(service), ['menu-a'])
 })
 
@@ -796,7 +800,7 @@ test('previews opened by two conversations and closed together are told to each 
   await service.open(branch('three', 5003))
   await service.closeMatching({ project: 'aaa' })
   await settled(() => world.told.length === 2)
-  assert.deepEqual(lines(world), [['c1', 'Previews closed: one, three — closed on request.'], ['c2', 'Previews closed: two — closed on request.']])
+  assert.deepEqual(lines(world), [['c1', 'Closed: showcases one, three — closed on request.'], ['c2', 'Closed: showcase two — closed on request.']])
   assert.ok(world.told.every(([project]) => project === 'aaa'))
 })
 
@@ -831,9 +835,9 @@ test('every way a preview closes tells the conversation that opened it, and one 
   await service.closeMatching({ project: 'aaa' })
   await settled(() => world.told.length === 3)
   assert.deepEqual(lines(world), [
-    ['c1', 'Previews closed: cart-a — the choice for cart was recorded; landed — its branch landed; ended — server gone.'],
-    ['c2', 'Previews closed: asked — closed on request.'],
-    ['c2', 'Previews closed: cart-b — the choice for cart was recorded; home — the comparison home was dropped; gone — its branch is gone; idle — not opened for 24 hours.'],
+    ['c1', 'Closed: showcase cart-a — the choice for cart was recorded; showcase landed — its branch landed; showcase ended — server gone.'],
+    ['c2', 'Closed: showcase asked — closed on request.'],
+    ['c2', 'Closed: showcase cart-b — the choice for cart was recorded; sketch home — the comparison home was dropped; showcase gone — its branch is gone; showcase idle — not opened for 24 hours.'],
   ])
   // Those told nowhere closed with their journal entry all the same.
   assert.deepEqual(closed(world).filter(([, name]) => ['unnamed', 'foreign', 'odd'].includes(name)),
@@ -857,6 +861,6 @@ test('a preview kept across a restart is told in its conversation, a reopened on
   await service.open(branch('again', 5002))
   await service.closeMatching({ project: 'aaa' })
   await settled(() => world.told.length === 2)
-  assert.deepEqual(lines(world), [['c1', 'Previews closed: again — closed on request.'], ['c2', 'Previews closed: kept — closed on request.']])
+  assert.deepEqual(lines(world), [['c1', 'Closed: showcase again — closed on request.'], ['c2', 'Closed: showcase kept — closed on request.']])
   assert.equal(closed(world).length, 3)
 })

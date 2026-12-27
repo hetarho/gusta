@@ -3,7 +3,7 @@
 //   {open: {project, kind, name, port, stop?, conversation?}}  stop = {pid} (a process group leader) or {command}
 //     conversation = the one whose session opens it: the line of its closing stands there (HYPER-6)
 //   {close: {id} | {project, kind?, name?}}
-//   {failed: {project, name, reason}}
+//   {failed: {project, name, reason, kind?}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
 // {closed: {id, project, kind, name, reason}} with reason `closed`, `gone` or `chosen`. A branch preview whose
@@ -33,6 +33,13 @@ const WHY = { branchGone: 'its branch is gone', landed: 'its branch landed', ser
 // Why the room reads that a preview closed when it was asked to: by the owner, or by the session that served it.
 const ASKED = 'closed on request'
 const ROOM = 'room:'
+// What the owner reads of a preview: a sketch, or a showcase for a variant and for a branch's working screen (HYPER-6).
+const shownWord = kind => kind === 'sketch' ? 'sketch' : 'showcase'
+// 'sketch home, showcases cart-a, cart-b': the names of the closed entries under what each is to the owner.
+const shownAs = entries => [...new Set(entries.map(({ kind }) => shownWord(kind)))].map(word => {
+  const names = entries.filter(({ kind }) => shownWord(kind) === word).map(({ name }) => name)
+  return `${word}${names.length > 1 ? word === 'sketch' ? 'es' : 's' : ''} ${names.join(', ')}`
+}).join(', ')
 
 const refusal = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const isText = value => typeof value === 'string' && value.trim() !== '' && value.length <= 300
@@ -185,7 +192,7 @@ export function labelFor(name, project, taken) {
 function checkInput({ project, kind, name, port, stop } = {}) {
   if (!isText(project) || !isText(name)) throw refusal(400, 'A preview needs a project and a name.')
   if (!CONTRACT.previewKinds.includes(kind)) throw refusal(400, `A preview kind is one of: ${CONTRACT.previewKinds.join(', ')}.`)
-  if (`${slug(name)}--` === PRODUCT_LABEL) throw refusal(400, `A preview cannot be named ${name}: that address belongs to the project's hosted product.`)
+  if (`${slug(name)}--` === PRODUCT_LABEL) throw refusal(400, `A sketch or a showcase cannot be named ${name}: that address belongs to the project's hosted product.`)
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw refusal(400, 'A preview port is an integer from 1024 to 65535.')
   if (stop === undefined || stop === null) return { project, kind, name, port }
   if (Number.isSafeInteger(stop.pid) && stop.pid > 1 && stop.pid !== process.pid) return { project, kind, name, port, stop: { pid: stop.pid } }
@@ -390,18 +397,18 @@ export async function create({ env, root, settings: initial, journal, services, 
     if (changed || closed.size) await save()
   }
 
-  // Tells each conversation that opened some of them once, in one line, which of its previews closed and why, when
+  // Tells each conversation that opened some of them once, in one line, which of its sketches and showcases closed and why, when
   // all of that is done. A preview that names no conversation is told in none (HYPER-6): `rooms.tell` without one
   // would use the conversation used last. `closed`: project → [{ entries, why, done }].
   function tellClosed(closed) {
     for (const [project, parts] of closed) {
       const conversations = new Set(parts.flatMap(({ entries }) => entries.map(entry => entry.conversation)).filter(Boolean))
       for (const conversation of conversations) {
-        const own = parts.map(({ entries, why, done }) => ({ names: entries.filter(entry => entry.conversation === conversation).map(entry => entry.name), why, done }))
-          .filter(({ names }) => names.length)
+        const own = parts.map(({ entries, why, done }) => ({ shown: entries.filter(entry => entry.conversation === conversation), why, done }))
+          .filter(({ shown }) => shown.length)
         const reasons = [...new Set(own.map(({ why }) => why))]
-        const line = `Previews closed: ${reasons.map(why => `${own.filter(part => part.why === why).flatMap(({ names }) => names).join(', ')} — ${why}`).join('; ')}.`
-        later(Promise.all(own.map(({ done }) => done)).then(() => services.rooms?.tell(project, line, conversation)), `The conversation was not told that previews closed: ${line}`)
+        const line = `Closed: ${reasons.map(why => `${shownAs(own.filter(part => part.why === why).flatMap(({ shown }) => shown))} — ${why}`).join('; ')}.`
+        later(Promise.all(own.map(({ done }) => done)).then(() => services.rooms?.tell(project, line, conversation)), `The conversation was not told what closed: ${line}`)
       }
     }
   }
@@ -427,7 +434,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       const preview = checkInput(input ?? undefined)
       if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the hyper orchestrator.`)
       if (isProductPort(preview.port)) throw refusal(409, `Port ${preview.port} serves a hosted product.`)
-      if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'Previews need a host name. Set hyper-preview-base or hyper-hosts: gusta config --global')
+      if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'A sketch or a showcase needs a host name. Set hyper-preview-base or hyper-hosts: gusta config --global')
       const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }
       if (!project) throw refusal(404, `This server has no project ${preview.project}.`)
       if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)
@@ -442,7 +449,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       const same = others.findIndex(isSame)
       const [known] = same < 0 ? [] : others.splice(same, 1)
       // Over the channel a port cannot take over, and so close, another project's preview.
-      if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves another preview.`)
+      if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves a sketch or a showcase of another project.`)
       // The port answers for this preview now, so the server registered there before is gone.
       for (const entry of others.filter(entry => entry.port === preview.port)) end(others.splice(others.indexOf(entry), 1)[0], 'gone', { stop: false })
       const entry = {
@@ -490,11 +497,13 @@ export async function create({ env, root, settings: initial, journal, services, 
       return { closed: found.map(entry => entry.id) }
     },
 
-    async failed({ project, name, reason } = {}) {
+    // `kind` says which the owner reads that it was. A sender that names none failed to open one or the other.
+    async failed({ project, name, kind, reason } = {}) {
       if (![project, name].every(isText) || typeof reason !== 'string') throw refusal(400, 'A failed preview needs a project, a name and a reason.')
       // No room would show it.
       if (services.projects && !(await services.projects.find(project))) throw refusal(404, `This server has no project ${project}.`)
-      journal.append('system', 'previews', { failed: { project, name, reason } })
+      const what = CONTRACT.previewKinds.includes(kind) ? `The ${shownWord(kind)}` : 'The sketch or showcase'
+      journal.append('system', 'previews', { failed: { project, name, reason: `${what} did not open${reason.trim() ? `: ${reason}` : '.'}` } })
     },
 
     // For the listener: the preview behind a host label.

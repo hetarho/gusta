@@ -274,9 +274,8 @@ import { fileURLToPath } from 'node:url'
  * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists besides the reports (HYPER-54).
  *   A time is an ISO time or null. It carries no task, no landing state and no inbox entry.
  * @property {string} at when it was read
- * @property {{id: string, branch: string, url: string, openedAt: string}[]} previews the open previews of kind `branch`
- * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch or a
- *   comparison without one is in RoomExhibits.
+ * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch, a
+ *   comparison without one or a branch's working screen is in RoomExhibits.
  * @property {{count: number, sessions: ProgressSession[]}} running
  *
  * @typedef {{name: string, title: string, at: string, summary: string}} ReportRow
@@ -306,6 +305,8 @@ import { fileURLToPath } from 'node:url'
  * @property {string | null} day YYYY-MM-DD: when it was made, or else when its preview opened
  * @property {string} [conversation] the conversation that made it. Absent where none is recorded.
  * @property {ExhibitOption[]} options
+ * @property {true} [single] a showcase of one option, a branch's working screen (HYPER-53): `title` is the branch, and it
+ *   leaves `waiting` when its preview closes without standing in `past`
  * @typedef {object} ExhibitOption Everything but `name` and `address` is what the session that made it wrote, and absent
  *   where it wrote nothing.
  * @property {string} name a wireframe's file name without `.html`, or a variant's letter

@@ -1,4 +1,4 @@
-// What Live lists of a room's project (HYPER-54): its branch previews, its Yammy candidates without a choice, the sessions
+// What Live lists of a room's project (HYPER-54): its Yammy candidates without a choice, the sessions
 // at work and its reports. It only reads: no model, no session, no remote and no write. It reads no task and no inbox entry.
 import { createHash } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
@@ -182,10 +182,6 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
   // Project id → its read: `reading` until it ends, then `kept` for a while.
   const reads = new Map()
 
-  // Only the named fields of a preview, and none of another kind (HYPER-6).
-  const branchPreviews = id => list(services.previews?.standing(id)).filter(({ kind }) => kind === 'branch')
-    .map(({ id, name, url, openedAt }) => ({ id, branch: name, url, openedAt }))
-
   async function project(root) {
     const users = await access()
     return Promise.all(Object.entries({ readSessions, readProposals }).map(([name, own]) =>
@@ -195,8 +191,8 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
   async function read({ id, root }) {
     const at = new Date(clock()).toISOString()
     const [sessions, proposals] = await project(root)
-    // A sketch and a comparison stand in the exhibits read (HYPER-53).
-    return { at, previews: branchPreviews(id), proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
+    // A sketch, a comparison and a branch's working screen stand in the exhibits read (HYPER-53).
+    return { at, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
   }
 
   async function limited(entry) {
