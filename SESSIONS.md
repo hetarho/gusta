@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | abeff | srv2304254 | autopilot | 2026-12-27T12:05Z | 2026-12-27T12:15Z | - | gusta-session-start-abeff-5f7f2e56 | e505206c634c | 397d7d35b0f812f71e7deaab |
-| sktabs | srv2304254 | autopilot | 2026-12-27T13:03Z | 2026-12-27T13:21Z | T580 | gusta-session-start-sktabs-2f22eddd | 8f4cf5abf32f | 3f0e3388dc3de7fc8f16bb5c |
+| sktabs | srv2304254 | autopilot | 2026-12-27T13:03Z | 2026-12-27T13:29Z | - | gusta-session-start-sktabs-2f22eddd | 8f4cf5abf32f | 3f0e3388dc3de7fc8f16bb5c |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -638,8 +638,10 @@ gusta-kind: sessions
 | T584 | sktabs | gusta-session-start-sktabs-2f22eddd | bedda939f4cf | 2026-12-27T13:17Z |
 | T579 | sktabs | gusta-session-start-sktabs-2f22eddd | 771604838555 | 2026-12-27T13:20Z |
 | T585 | sktabs | gusta-session-start-sktabs-2f22eddd | 6b106ac3d451 | 2026-12-27T13:21Z |
+| T580 | sktabs | gusta-session-start-sktabs-2f22eddd | 8f4cf5abf32f | 2026-12-27T13:29Z |
 
 ## log
+- 261227 T580 done
 - 261227 T585 done
 - 261227 T579 done
 - 261227 T584 done
@@ -659,4 +661,3 @@ gusta-kind: sessions
 - 261227 ideation kit-for-chosen-tool converted
 - 261227 sketch ab-effort: ARCH r51 ARCH-15, T572 T573 todo
 - 261227 ideation ab-effort converted
-- 261227 gusta-create-task ARCH start
