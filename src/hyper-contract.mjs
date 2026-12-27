@@ -197,13 +197,20 @@ import { fileURLToPath } from 'node:url'
  * @property {{model: string, name: string}} [ran] the model of the last turn of `tool` since the server started, as its
  *   `answer` frame named it, and what a screen shows for it
  *
- * @typedef {object} Account one row of `GET /api/accounts` (HYPER-10). Beside these fields it has its usage.
+ * @typedef {object} Account one row of `GET /api/accounts` and of `POST /api/accounts/refresh` (HYPER-10). The first
+ *   asks each account by its tool's command that calls no model. The second reads every account once (ARCH-16), and a
+ *   request while that read runs gets the same answer.
  * @property {string} tool
  * @property {string} label
  * @property {boolean | null} loggedIn the lobby's sign-in. null: the tool does not say.
  * @property {string | null} identifier what the tool reports for the lobby's sign-in
  * @property {{lobby: AccountSide, rooms: AccountSide} | null} sides the two sign-ins of an account whose tool cannot
  *   share its sign-in on a server with the two users (ARCH-18), else null: one sign-in serves the lobby and the rooms.
+ * @property {number | null} usage the used share of the account's figure in percent, null without a figure
+ * @property {string} [usageAt] when the figure was reported, with `usage`
+ * @property {string} [usageResetAt] when the figure's window resets. Absent for a figure without a reset time.
+ * @property {string} [usageReason] `no-report-yet` or `tool-reports-none`, with `usage: null`
+ * @property {true} [usageReadFailed] in the answer of a refresh: this account's read failed and the figure is the earlier one
  * @typedef {{signedIn: boolean | null, identifier: string | null}} AccountSide `identifier` is read for the answer and never stored.
  *
  * `POST /api/accounts/:tool/:label/sign-in` takes an optional `{side}`, one of SIGN_IN_SIDES. `rooms` starts the project
