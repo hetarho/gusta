@@ -1482,7 +1482,43 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "e3b26beb-9dfb-4efa-8476-8df951477c1d",
+    "owner": "pvleak",
+    "ownerId": "da1d2dd764911527657cfa19",
+    "via": "merge",
+    "land": "develop",
+    "base": "1e3b90a8ed2a0e65d6a5f805eae761caee80bb18",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "d2a6c6d0aac9c0f711e64100a6c6508fcfc86ca0"
+    },
+    "at": "2026-12-27T15:47:19.383Z",
+    "deadline": "2026-12-27T16:47:10.642Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1195925
+    },
+    "phase": "preparing",
+    "signal": "2026-12-27T15:47:19.383Z",
+    "cohort": [
+      {
+        "id": "da1d2dd764911527657cfa19",
+        "tag": "pvleak",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-pvleak-43ad6bbb",
+        "head": "d2a6c6d0aac9c0f711e64100a6c6508fcfc86ca0",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "b0bfa79c-6475-482c-8db6-3c2c9990f1a4",
