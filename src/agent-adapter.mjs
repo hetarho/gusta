@@ -271,8 +271,11 @@ async function promptSkillRoot(workspace, provider) {
 // The full prompt a session gets; A/B runs save it next to their log for debugging.
 export async function agentPrompt(job, provider = 'claude') {
   const prompt = await rolePrompt(job, provider)
-  if (!['unit', 'worker', 'variant', 'scaffold'].includes(job.role) || job.resume) return prompt
+  const reader = ['reviewer', 'scout'].includes(job.role)
+  if (!reader && !['unit', 'worker', 'variant', 'scaffold'].includes(job.role) || job.resume) return prompt
   const { preferencePrompt } = await import('./taste.mjs')
+  // ARCH-39: every session carries the learned defaults. One that reads and judges gets nothing else of the owner's taste.
+  if (reader) return await preferencePrompt(job.workspace, { defaultsOnly: true }) + prompt
   const preferences = await preferencePrompt(job.workspace, { commit: job.brief?.source?.commit,
     planning: ['variant', 'scaffold'].includes(job.role) || job.role === 'unit' && !job.brief?.tasks?.length,
     vision: !job.brief?.decisions?.some(item => item.domain === 'VISION') })

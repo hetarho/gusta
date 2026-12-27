@@ -1158,6 +1158,17 @@ test('a conversation with the owner learns how to record a standing instruction,
   assert.ok(first.prompt.includes(learnedNote))
   assert.match(first.prompt, /Leave provider, model, effort and reviewer selection to project SETTINGS agents and task run: routing, except where a learned default names one: pass it as the option of the command that starts the session\./)
   assert.ok(!second.prompt.includes(learnedNote))
+  // The terminal's Chat passes no access and runs at plan: every access gets the rule, and without Bypass which access records.
+  const denied = /^.*Do what the command prints\. (Run gusta as node ".*gusta\.mjs"\. )?If this access denies the command, record nothing, tell the owner once that Bypass access records a standing instruction, and go on with the request\.$/m
+  assert.doesNotMatch(first.prompt, denied)
+  for (const access of [undefined, 'plan', 'acceptEdits']) {
+    const [opening, next] = await conversation(t, { access })
+    assert.ok(opening.prompt.includes(learnedNote), access)
+    assert.match(opening.prompt, denied, access)
+    assert.ok(!next.prompt.includes(learnedNote), access)
+    // Each prompt names the CLI once: with acceptEdits the settings rule has it already.
+    assert.equal(opening.prompt.split('Run gusta as node ').length, 2, access)
+  }
   const [lobby] = await conversation(t, { instructions: 'You are the lobby.' })
   assert.ok(!lobby.prompt.includes(learnedNote))
   assert.doesNotMatch(lobby.prompt, /GUSTA context/)
@@ -1186,4 +1197,16 @@ test('a conversation outside hyper gets one conversation id for all its turns, a
   coordinator.clear()
   await coordinator.ask('two', undefined, new AbortController().signal)
   assert.notEqual(environments[0].GUSTA_CONVERSATION, environments[1].GUSTA_CONVERSATION)
+  // A saved conversation is counted by its own id: opened again, by the coordinator of another account (src/embedded-chat.mjs opens one with the same options), after a failed turn and after /clear.
+  const saved = { id: '22222222-3333-4444-5555-666666666666' }
+  const failing = (command, args, options) => { environments.push(options.env); return spawn(process.execPath, ['-e', 'process.exit(3)'], options) }
+  environments.length = 0
+  for (const options of [{}, {}, { spawn: failing }]) {
+    const again = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env, spawn: launch, conversation: saved, ...options })
+    await again.ask('one', undefined, new AbortController().signal).catch(() => {})
+    again.clear()
+    await again.ask('two', undefined, new AbortController().signal).catch(() => {})
+  }
+  assert.deepEqual(environments.map(env => env.GUSTA_CONVERSATION), Array(6).fill(saved.id))
+  assert.deepEqual(await turns({ GUSTA_HYPER_CONVERSATION: '11111111-2222-3333-4444-555555555555' }), [undefined, undefined])
 })

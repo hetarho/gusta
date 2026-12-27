@@ -11,6 +11,7 @@ import { loadModule } from './hyper-contract.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { handOverSettings } from './settings.mjs'
+import { handOverDefaults } from './learned-defaults.mjs'
 import { setOwnerCommand } from './workspace.mjs'
 
 // The two users of a hyper server (ARCH-18) and the root folder that holds the project clones.
@@ -303,7 +304,7 @@ export async function projectAccess({ env = process.env, call = run, uid = proce
     // `module` is relative to this folder and loaded from the copy: the project user may be unable to read the running
     // package. The answer comes from the project user: treat it as project data.
     async invoke(module, name, ...args) {
-      const variables = JSON.stringify(await handOverSettings(project.home))
+      const variables = JSON.stringify({ ...await handOverSettings(project.home), ...await handOverDefaults() })
       const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name, JSON.stringify(args), variables], { timeout: SLOW.timeout })
       let answer
       try { answer = JSON.parse(result.stdout) } catch { throw new Error(said(result)) }
