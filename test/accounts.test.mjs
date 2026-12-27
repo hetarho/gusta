@@ -9,6 +9,7 @@ import { signInTerminal } from '../src/account-sign-in.mjs'
 import { accounts, accountArguments, accountEnvironment, addAccount, handOverAccounts, projectSignInPlace, removeAccount, sharedSignIn, signInPlace } from '../src/accounts.mjs'
 import { accountsCLI } from '../src/accounts-cli.mjs'
 import { accountIdentity, accountSignIn } from '../src/agent-catalog.mjs'
+import { resetLabel } from '../src/provider-limits.mjs'
 import { machineFile } from '../src/project-registry.mjs'
 
 async function isolate(t) {
@@ -30,6 +31,10 @@ test('accounts CLI registers an empty private profile, lists status and keeps th
     confirm: async question => { offers.push(question); return false },
     identity: async () => "person@example.test",
     probe: async (tool, label) => { calls.push([tool, label]); return label === 'team' ? true : null },
+    usage: async () => ({ schemaVersion: 1, entries: [], usage: { 'codex/team': { percent: 42, resetAt: '2099-01-02T03:04:00.000Z', at: new Date().toISOString() } } }),
+    refresh: async () => [{ tool: 'codex', label: 'team', state: 'read', usage: 42, usageResetAt: '2099-01-02T03:04:00.000Z' },
+      { tool: 'codex', label: 'default', state: 'failed', usage: 7, usageResetAt: null }, { tool: 'claude', label: 'default', state: 'failed', usage: null, usageReason: 'no-report-yet' },
+      { tool: 'agy', label: 'default', state: 'none', usage: null, usageReason: 'tool-reports-none' }, { tool: 'agy', label: 'team', state: 'signed-out', usage: null, usageReason: 'tool-reports-none' }],
   })
   await cli('add', 'codex', 'team')
   const [entry] = accounts('codex')
@@ -50,8 +55,16 @@ test('accounts CLI registers an empty private profile, lists status and keeps th
   assert.deepEqual(accountArguments('agy', 'team'), [`--gemini_dir=${accounts('agy')[0].dir}`])
   assert.equal(accountEnvironment('agy', 'team', {}).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
   await cli('list')
-  assert.match(output.at(-1), /^codex\tteam\tsigned in\tperson@example.test$/m)
-  assert.match(output.at(-1), /^agy\tdefault\tunknown\tperson@example.test$/m)
+  const reset = `resets ${resetLabel('2099-01-02T03:04:00.000Z')}`
+  assert.ok(output.at(-1).split('\n').includes(`codex\tteam\tsigned in\tperson@example.test\t42%\t${reset}`))
+  assert.match(output.at(-1), /^agy\tdefault\tunknown\tperson@example.test\t-\tthe tool reports no usage$/m)
+  // refresh prints one line per account: tool, label, usage, reset time or the reason in words. --json gives the rows.
+  await cli('refresh')
+  assert.deepEqual(output.at(-1).trimEnd().split('\n'), [`codex\tteam\t42%\t${reset}`, 'codex\tdefault\t7%\treset unknown, read failed, earlier figure kept',
+    'claude\tdefault\t-\tread failed', 'agy\tdefault\t-\tthe tool reports no usage', 'agy\tteam\t-\tsigned out'])
+  await cli('refresh', '--json')
+  assert.deepEqual(JSON.parse(output.at(-1)).map(row => [row.tool, row.label, row.state]), [['codex', 'team', 'read'], ['codex', 'default', 'failed'], ['claude', 'default', 'failed'], ['agy', 'default', 'none'], ['agy', 'team', 'signed-out']])
+  await assert.rejects(cli('refresh', 'now'), /refresh \[--json\]/)
   for (const { dir } of accounts()) assert.ok(!output.join('').includes(dir))
   await writeFile(path.join(entry.dir, 'fixture'), 'retained')
   await cli('remove', 'codex', 'team')
@@ -216,17 +229,17 @@ test('an account without a shared folder signs in through its profile, and agy l
   assert.deepEqual(['claude', 'codex', 'agy'].map(sharedSignIn), [true, true, false])
   const asked = []
   const rooms = async (tool, label) => { asked.push(`${tool}/${label}`); return { signedIn: false, identifier: null } }
-  const list = async (from, args = ['list']) => { let output = ''; await accountsCLI(args, { write: text => { output += text }, probe: async () => true, identity: async () => 'owner@example.com', place: from, rooms }); return output }
+  const list = async (from, args = ['list']) => { let output = ''; await accountsCLI(args, { write: text => { output += text }, probe: async () => true, identity: async () => 'owner@example.com', place: from, rooms, usage: async () => null }); return output }
   const service = await list(place(990))
-  assert.match(service, /^agy\tdefault\tsigned in\towner@example\.com\tlobby\nagy\tdefault\tsigned out\t\tproject sessions$/m)
-  assert.match(service, /^claude\tdefault\tsigned in\towner@example\.com$/m)
+  assert.match(service, /^agy\tdefault\tsigned in\towner@example\.com\t-\tthe tool reports no usage\tlobby\nagy\tdefault\tsigned out\t\t-\tthe tool reports no usage\tproject sessions$/m)
+  assert.match(service, /^claude\tdefault\tsigned in\towner@example\.com\t-\tno figure reported since sign-in$/m)
   assert.doesNotMatch(service, /lobby only/)
   assert.deepEqual(asked, ['agy/default'])
   // `gusta accounts` hands over no argument and lists the same.
   assert.equal(await list(place(990), []), service)
   asked.length = 1
   // The project user, and a machine without the two users, list the one sign-in they have.
-  for (const from of [place(991), null]) assert.match(await list(from), /^agy\tdefault\tsigned in\towner@example\.com$/m)
+  for (const from of [place(991), null]) assert.match(await list(from), /^agy\tdefault\tsigned in\towner@example\.com\t-\tthe tool reports no usage$/m)
   assert.deepEqual(asked, ['agy/default'])
 })
 

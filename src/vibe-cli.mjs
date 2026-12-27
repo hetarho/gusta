@@ -263,7 +263,8 @@ const actions = {
     return (await import('./choice-finish.mjs')).afterChoiceLanding(options, result)
       .catch(() => ({ ...result, choices: { cleaned: false } }))
   },
-  loop: async (options) => (await import('./vibe-loop.mjs')).vibeLoop(options),
+  // The first routing of a local day starts the daily usage read (ARCH-16). A dry run starts nothing.
+  loop: async (options) => (await import('./vibe-loop.mjs')).vibeLoop(options, options.dryRun ? {} : { dailyRead: (await import('./usage-read.mjs')).startDailyRead }),
   ci: async (options) => (await import('./vibe-ci.mjs')).vibeCIWait(options),
   brief: async (options) => (await import('./vibe-brief.mjs')).vibeBrief({ ...options, json: Boolean(options.json) }),
   format: async (options) => (await import('./vibe-format.mjs')).vibeFormat(options),

@@ -17,7 +17,7 @@ const ALLOWED = {
 }
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
-  'accounts', 'addAccount', 'removeAccount', 'signIn', 'signInState', 'signInInput', 'signInCancel', 'answerRights', 'withdrawRights',
+  'accounts', 'refreshAccounts', 'addAccount', 'removeAccount', 'signIn', 'signInState', 'signInInput', 'signInCancel', 'answerRights', 'withdrawRights',
   'external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions', 'removeExternalRight', 'removeExternalRights',
   'externalHost', 'connectExternalHost', 'disconnectExternalHost',
   'push', 'subscribePush', 'unsubscribePush',

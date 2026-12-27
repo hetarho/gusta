@@ -46,13 +46,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T562 | Usage is recorded per window, and an account has a pace | ARCH | T561 | todo |
-| T563 | Routing takes the account whose unused quota expires soonest | ARCH | T562 | todo |
-| T564 | The CLI reads every account's usage, shows its reset and reads once a day | ARCH | T562 | todo |
-| T565 | The hyper server reads every account once a day and on a refresh request | ARCH HYPER | T564 | todo |
 | T566 | The accounts view refreshes every account | HYPER ARCH | T565 | todo |
 | T567 | Measure how Antigravity reports usage, and read what it reports | ARCH | T564 | todo |
-| T570 | The test of the two holds of the owner view passes under load | HYPER | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -78,4 +73,5 @@ gusta-registered: true
 - gusta-sketch cleanup-on-land (the lobby's rights: waits for the owner's answer)
 - gusta-implement-task T534 (external reconnect: T534 first, then T535 T536, then T537)
 - gusta-implement-task T562 (account reset and pace: after T561; T562 first, then T563 and T564, then T565 and T567, T566 last)
-- gusta-implement-task T570 (the test of the two holds of the owner view under load; repair of a failed gate, first)
+- gusta-implement-task T566
+- gusta-implement-task T567

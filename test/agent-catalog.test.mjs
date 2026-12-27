@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { accountIdentity, accountUsageReport, agentCatalog, buildCatalog, projectSignInLine, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint, modelName, modelNames, modelMemory } from '../src/agent-catalog.mjs'
+import { accountIdentity, accountLines, accountUsageReport, agentCatalog, buildCatalog, projectSignInLine, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint, modelName, modelNames, modelMemory } from '../src/agent-catalog.mjs'
 import { formatRoute } from '../src/agent-policy.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
 import { translator } from '../src/ui-language.mjs'
-import { USAGE_TTL_MS } from '../src/provider-limits.mjs'
+import { resetLabel, USAGE_TTL_MS } from '../src/provider-limits.mjs'
 
 const CLAUDE_HELP = `Usage: claude [options] [command] [prompt]
 
@@ -78,7 +78,7 @@ test('카탈로그: 설치·버전·로그인·모델, 대체된 모델과 숨�
   assert.deepEqual([result.schemaVersion, result.modelRequests, result.agents, result.policy], [1, 0, ['codex', 'claude'], { text: 'codex,claude', tools: ['codex', 'claude'], switchAt: null, source: 'list' }])
   const [claude, codex] = result.tools
   assert.deepEqual({ ...claude, models: claude.models.map((entry) => [entry.model, entry.tier, entry.known, entry.inHelp]) }, {
-    tool: 'claude', installed: true, version: '9.9.9 (Claude Code)', loggedIn: true, auth: 'claude.ai', allowed: true, status: 'ok', usage: null, usageReason: 'no-report-yet', accounts: [{ label: 'default', loggedIn: true, usage: null, usageReason: 'no-report-yet' }],
+    tool: 'claude', installed: true, version: '9.9.9 (Claude Code)', loggedIn: true, auth: 'claude.ai', allowed: true, status: 'ok', usage: null, usageReason: 'no-report-yet', accounts: [{ label: 'default', loggedIn: true, usageResetAt: null, usage: null, usageReason: 'no-report-yet' }],
     models: [['haiku', 1, true, false], ['sonnet', 2, true, true], ['opus', 3, true, true], ['fable', 4, true, true]] })
   assert.ok(claude.models.every((entry) => entry.context === null && entry.efforts.length === 5))
   assert.deepEqual([codex.loggedIn, codex.version, codex.allowed, codex.models.length], [false, 'codex-cli 1.0.0', true, 6])
@@ -178,7 +178,16 @@ test('each account carries its own figure with its time, or the reason it has no
     accounts: () => [{ tool: 'claude', label: 'backup', dir: '/profile/backup' }],
     limits: async () => ({ schemaVersion: 1, entries: [], usage: { 'claude/backup': { percent: 81, resetAt: null, at } } }) })
   assert.deepEqual([claude.usage, claude.usageReason], [null, 'no-report-yet'])
-  assert.deepEqual(claude.accounts, [{ label: 'default', loggedIn: true, usage: null, usageReason: 'no-report-yet' }, { label: 'backup', loggedIn: true, usage: 81, usageAt: at }])
+  assert.deepEqual(claude.accounts, [{ label: 'default', loggedIn: true, usageResetAt: null, usage: null, usageReason: 'no-report-yet' }, { label: 'backup', loggedIn: true, usageResetAt: null, usage: 81, usageAt: at }])
+  // `gusta agents` prints one line per account, and --json carries usageResetAt on every account.
+  const resetAt = new Date(now + 3600_000).toISOString()
+  const { tools: [timed] } = await agentCatalog({}, { call: fakeCall(BOTH), agents: '?', now: () => now,
+    accounts: () => [{ tool: 'claude', label: 'backup', dir: '/profile/backup' }],
+    limits: async () => ({ schemaVersion: 1, entries: [], usage: { 'claude/backup': { percent: 81, resetAt, at } } }) })
+  assert.deepEqual(timed.accounts.map(account => account.usageResetAt), [null, resetAt])
+  assert.deepEqual(accountLines(timed, now), [
+    '  claude/default\t로그인 됨\t사용량 모름 (로그인 뒤 보고 없음)',
+    `  claude/backup\t로그인 됨\t사용량 81%\t리셋 ${resetLabel(resetAt, now)}`])
   assert.deepEqual([codex.usageReason, codex.accounts[0].usageReason], ['tool-reports-none', 'tool-reports-none'])
 })
 
@@ -189,7 +198,7 @@ test('the usage command runs under the account\'s profile, and an answer without
     call: async (command, args, { env, timeout }) => { calls.push([command, args.slice(0, 2), env.CLAUDE_CONFIG_DIR, timeout]); return answer } })
   const lines = (...events) => ok(events.map(event => JSON.stringify(event) + '\n').join(''))
   const result = { type: 'result', num_turns: 0 }
-  assert.deepEqual(await read(lines({ type: 'system' }, report, result)), { percent: 81, resetAt: resets_at })
+  assert.deepEqual(await read(lines({ type: 'system' }, report, result)), { percent: 81, resetAt: resets_at, windows: [{ spanMs: 7 * 86400000, percent: 81, resetAt: resets_at }] })
   assert.deepEqual(calls, [['claude', ['-p', '/usage'], '/profile/backup', 5000]])
   for (const answer of [lines(result), ok('not json'), { ...lines(report), code: 1 }]) assert.equal(await read(answer), null)
   calls.length = 0
@@ -208,7 +217,7 @@ test('Codex usage is read through its app-server under each label\'s profile, an
       if (result.stdout) assert.equal(until(result.stdout), true)
       return result
     } })
-  for (const label of ['team', 'backup']) assert.deepEqual(await read(label, async () => figures), { percent: 64, resetAt: new Date(resetsAt * 1000).toISOString() })
+  for (const label of ['team', 'backup']) assert.deepEqual(await read(label, async () => figures), { percent: 64, resetAt: new Date(resetsAt * 1000).toISOString(), windows: [{ spanMs: 7 * 86400000, percent: 64, resetAt: new Date(resetsAt * 1000).toISOString() }] })
   assert.deepEqual(calls.map(({ line, home, timeout }) => [line, home, timeout]), [['codex app-server', '/profile/team', 5000], ['codex app-server', '/profile/backup', 5000]])
   assert.deepEqual(calls[0].sent.map(({ method, params }) => [method, method === 'initialize' ? null : params]),
     [['initialize', null], ['initialized', undefined], ['account/rateLimits/read', { excludeResetCreditDetails: true }]])
@@ -259,7 +268,7 @@ test('catalog probes sign-in under each profile and reports labels without profi
   assert.deepEqual(statuses, [['/inherited/codex', '/inherited/claude'], ['/profile/team', null], ['/profile/backup', null]])
   assert.deepEqual(catalog.tools.find(entry => entry.tool === 'codex').accounts, [
     { label: 'default', loggedIn: false }, { label: 'team', loggedIn: true }, { label: 'backup', loggedIn: false },
-  ].map(row => ({ ...row, usage: null, usageReason: 'tool-reports-none' })))
+  ].map(row => ({ ...row, usageResetAt: null, usage: null, usageReason: 'tool-reports-none' })))
   assert.doesNotMatch(JSON.stringify(catalog), /\/profile\/|someone@example\.com/)
 })
 

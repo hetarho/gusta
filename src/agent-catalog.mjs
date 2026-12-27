@@ -4,7 +4,7 @@ import { agyEnvironment, parseAgyModels } from './agy.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readSettings, vibeSettings, agentList, AGENT_TOOLS } from './settings.mjs'
 import { formatRoute, parseRoute, policyFromSettings, resolvePolicy } from './agent-policy.mjs'
-import { accountKey, limitsRuntime, readLimits, reportedUsage, usageShare, usageStatement } from './provider-limits.mjs'
+import { accountKey, accountPace, limitsRuntime, readLimits, reportedUsage, resetLabel, usageShare, usageStatement } from './provider-limits.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { runProbe } from './probe-run.mjs'
 
@@ -288,10 +288,13 @@ const USAGE_READERS = {
   },
 }
 
+// Whether the tool has such a command.
+export const asksUsage = (tool) => Object.hasOwn(USAGE_READERS, tool)
+
 // The figure the tool reports for one account, as reportedUsage gives it. null = no such reading or no figure.
 // The tool can answer from its own cache, so a figure does not show that the sign-in still works.
 export async function accountUsageReport(tool, account, options) {
-  if (!Object.hasOwn(USAGE_READERS, tool)) return null
+  if (!asksUsage(tool)) return null
   try {
     const call = accountRunner(tool, account, options)
     if (call.refused) return null
@@ -339,6 +342,16 @@ export const projectSignInLine = (tool, t) => `${tool}\t${t(
   'not signed in for project sessions: the owner signs in to it for rooms from the accounts view',
   '프로젝트 세션용 로그인이 없습니다. 소유자가 계정 화면에서 방용 로그인을 하면 쓸 수 있습니다')}`
 
+// What `gusta agents` prints under a tool for each of its accounts: sign-in, usage and the time it resets, or why
+// there is no figure.
+const NO_FIGURE = { 'no-report-yet': '로그인 뒤 보고 없음', 'tool-reports-none': '도구가 수치를 주지 않음' }
+export const accountLines = (tool, now = Date.now()) => (tool.accounts ?? []).map((account) => {
+  const login = account.loggedIn === null ? '확인 불가' : account.loggedIn ? '됨' : '안 됨'
+  const usage = account.usage === null || account.usage === undefined ? `사용량 모름 (${NO_FIGURE[account.usageReason] ?? '-'})`
+    : `사용량 ${account.usage}%\t리셋 ${account.usageResetAt ? resetLabel(account.usageResetAt, now) : '모름'}`
+  return `  ${tool.tool}/${account.label}\t로그인 ${login}\t${usage}`
+})
+
 // The catalog from probe results. Options are offered models × known efforts, one per tool·tier·effort
 // (a known model first, then the tool's own picker priority), cheapest first.
 export function buildCatalog(probes, agents = null, { limits = null, now = Date.now() } = {}) {
@@ -351,7 +364,11 @@ export function buildCatalog(probes, agents = null, { limits = null, now = Date.
   const reason = (tool) => { const { usageReason } = usageStatement(limits, tool, { now }); return usageReason ? { usageReason } : {} }
   // An account's `usage` is a plain percentage for readers. Routing takes its shares from the limits record, since a
   // caller can hold this catalog past a reset.
-  const accountRows = (tool, rows) => rows.map((row) => ({ ...row, ...usageStatement(limits, tool, { account: row.label, now }) }))
+  // `pace` (absent = none) is what routing orders a tool's accounts by when its caller hands in no fresher one.
+  const accountRows = (tool, rows) => rows.map((row) => {
+    const pace = accountPace(limits, tool, row.label, now)?.pace
+    return { ...row, usageResetAt: null, ...usageStatement(limits, tool, { account: row.label, now }), ...(Number.isFinite(pace) ? { pace } : {}) }
+  })
   const tools = AGENT_TOOLS.map((tool) => {
     const probe = probes[tool] ?? { installed: false }
     const models = (probe.models ?? []).map((entry) => ({ ...entry, ...familyTier(tool, entry.model) }))
