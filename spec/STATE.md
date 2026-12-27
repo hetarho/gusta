@@ -47,7 +47,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T550 | An external session survives a closed browser, and the idle time also offers 24 hours | HYPER ARCH | - | todo |
 | T551 | Adding a project commits the GUSTA files it installs | HYPER | - | todo |
 
 ## work

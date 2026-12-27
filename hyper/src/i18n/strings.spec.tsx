@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { HttpError } from '../api/transport';
 import { EXTERNAL_PAGE } from '../app/store';
 import { mount, roomView } from '../test/harness';
-import { clockLabel, durationLabel, tables } from './strings';
+import { clockLabel, durationLabel, fill, lengthLabel, t, tables } from './strings';
 
 it('has the same keys and placeholders in both tables', () => {
   expect(Object.keys(tables.ko).sort()).toEqual(Object.keys(tables.en).sort());
@@ -20,6 +20,11 @@ it('names the half of the day in the language whatever the runtime calls it', ()
   expect(clockLabel('ko', evening, { month: 'numeric', day: 'numeric' })).toMatch(/오후 2:30$/);
   expect(clockLabel('en', evening)).toMatch(/^2:30\sPM$/);
   expect(clockLabel('ko', new Date(NaN))).toBe('');
+});
+
+it('names the longest idle time of external access as 24 hours in the session line', () => {
+  expect(fill(t('en', 'externalIdleLine'), { time: lengthLabel('en', 1440) })).toBe('Ends 24 hours after the last use.');
+  expect(fill(t('ko', 'externalIdleLine'), { time: lengthLabel('ko', 1440) })).toBe('마지막 사용 후 24시간이 지나면 끝납니다.');
 });
 
 it('writes a length of time from the first unit that counts', () => {

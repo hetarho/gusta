@@ -100,7 +100,7 @@ it('issues a code only once a scope is chosen, with the narrowest choices to sta
   expect(view.box('30 minutes').checked).toBe(true);
   expect(view.box('30 minutes').closest('fieldset')!.querySelector('legend')!.textContent).toBe('Ends after no use for');
   expect([...view.section().querySelectorAll('input[type="radio"]')].map((input) => input.parentElement!.textContent))
-    .toEqual(['30 minutes', '1 hour', '4 hours', '8 hours']);
+    .toEqual(['30 minutes', '1 hour', '4 hours', '8 hours', '24 hours']);
 
   await view.press('Sample project');
   expect(issue().disabled).toBe(false);
