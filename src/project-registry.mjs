@@ -47,7 +47,8 @@ export async function projectPaths(targetRoot, exact = false) {
   return { checkout, root: linked ? await realpath(git.worktrees[0].path) : checkout }
 }
 
-export async function registerProject({ targetRoot, optional: skip = false, mark = true, exact = false } = {}) {
+// `kitless`: a folder without GUSTA is registered too. The hyper server adds a project before it installs (HYPER-7).
+export async function registerProject({ targetRoot, optional: skip = false, mark = true, exact = false, kitless = false } = {}) {
   const { root, checkout } = await projectPaths(targetRoot, exact)
   const state = await regular(checkout, 'spec/STATE.md')
   const lock = await regular(checkout, LOCK_FILE)
@@ -55,7 +56,7 @@ export async function registerProject({ targetRoot, optional: skip = false, mark
   if (!lock) for (const [agent, config] of Object.entries(AGENT_CONFIG)) {
     if (await regular(checkout, config.root + '/gusta/SKILL.md')) skills.push(agent)
   }
-  if (!state && !lock && !skills.length) {
+  if (!state && !lock && !skills.length && !kitless) {
     if (skip) return null
     throw new SkillPackageError('No GUSTA project here. Run gusta install or gusta new.')
   }

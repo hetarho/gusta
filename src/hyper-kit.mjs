@@ -6,7 +6,7 @@ import path from 'node:path'
 import { LOCK_FILE, skillRoots } from './constants.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { projectAccess } from './hyper-users.mjs'
-import { installSkills, readLock } from './installer.mjs'
+import { installSkills, installedAgents, readLock } from './installer.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { gitAt } from './project-git.mjs'
 import { PROVIDERS, SHARED_CLIENTS } from './providers.mjs'
@@ -331,14 +331,15 @@ export async function takeFiles(folder, land) {
 
 // Installs GUSTA in a project's folder and commits the files of the installer alone, on the branch the folder is on. From
 // another branch than the land branch, the land branch gets the same files too. Runs as the project user when there is
-// one. `layout` is for a project without GUSTA. A project that has it keeps the agents its lock names. It answers
+// one. `layout` is for a project without GUSTA. A project that has it keeps the agents its lock names, and gets `layout`
+// beside them with `addLayout` alone (adding a project, HYPER-7). It answers
 // {commit, publish, land, ...} with `land` null or as reachLand says, or {refused, files?, detail?}. On the land branch
 // the folder first moves on to what the remote one carries: when that has the same lock and files, nothing is committed
 // and `commit` is that tip. A folder whose GUSTA is newer than `version`, as after such a move, keeps it: nothing is
 // installed or committed, and `installed` names its version. After a refusal, and after an error it throws, the folder
 // is as before, but for that move. A change in the way of the move is refused as `uncommitted` with nothing moved.
 // `broken` alone says that the folder is not as before.
-export async function changeKit(root, { version, layout }) {
+export async function changeKit(root, { version, layout, addLayout = false }) {
   // The package on disk can be another version after an update of the server that waits for its restart.
   if ((await getPackageInfo()).version !== version) return { refused: 'version' }
   const git = gitAt(root), session = await vibeSession({ targetRoot: root }, { unborn: true }), { branch, remote } = session
@@ -354,7 +355,8 @@ export async function changeKit(root, { version, layout }) {
     const alone = publishes && await remoteTip(session, ref).then(tip => tip === head, () => false)
     return { commit: head, publish: alone ? 'published' : publishes ? 'apart' : 'off', land: null, installed: packageVersion }
   }
-  const options = { targetRoot: root, agents: first && layout ? [layout] : undefined }
+  const agents = !layout ? undefined : first ? [layout] : addLayout ? [...new Set([...await installedAgents(root), layout])] : undefined
+  const options = { targetRoot: root, agents }
 
   // A conflict names its file before the first colon.
   const plan = await installSkills({ ...options, dryRun: true }).catch(error => {
@@ -449,6 +451,12 @@ function refusalText(t, { refused, files = [], detail }) {
     // Its process can have ended before it said what it did.
     unknown: () => t(`It did not finish: ${detail}`, `끝내지 못했습니다: ${detail}`),
   }[refused]()
+}
+
+// Why adding a project left it without GUSTA (HYPER-7), as one line in the owner's UI language.
+export async function installRefusal(result) {
+  const t = translator(await readUiLanguage())
+  return `${t('GUSTA was not installed in this project.', '이 프로젝트에 GUSTA를 설치하지 못했습니다.')} ${refusalText(t, result)}`
 }
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })

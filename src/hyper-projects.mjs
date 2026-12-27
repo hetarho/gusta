@@ -9,7 +9,8 @@ import { SHARED_CLIENTS, PROVIDERS } from './providers.mjs'
 import { callLocal } from './hyper-cli.mjs'
 import { projectId } from './hyper-contract.mjs'
 import { HYPER_USERS, projectAccess } from './hyper-users.mjs'
-import { installSkills } from './installer.mjs'
+import { changeKit, installRefusal, oneLine } from './hyper-kit.mjs'
+import { getPackageInfo } from './package-info.mjs'
 import { registerProject, registeredProjects, removeProject } from './project-registry.mjs'
 
 const exec = promisify(execFile)
@@ -53,13 +54,23 @@ export function create(context) {
       throw error
     }
   }
-  async function prepare(users, target) {
+  function coordinator() {
     const provider = context.settings?.orchestrator
     if (!provider || provider === 'off') throw refuse('Select a coordinator before adding a project')
-    if (!(await coordinatorSkill(target, provider)).skill) {
+    return provider
+  }
+  // Installs GUSTA for the coordinator's tool where it is missing, in a commit of its own as the Install button makes it
+  // (HYPER-7). It answers why nothing was installed, with the folder as before, and never throws: the project stays added.
+  async function install(users, target, provider) {
+    try {
+      if ((await coordinatorSkill(target, provider)).skill) return
       const layout = SHARED_CLIENTS[provider] || PROVIDERS[provider]?.layout === 'shared' ? 'shared' : provider
-      const options = { targetRoot: target, agents: [layout] }
-      await (users ? users.invoke('./installer.mjs', 'installSkills', options) : installSkills(options))
+      const options = { version: (await (context.deps?.getPackageInfo ?? getPackageInfo)()).version, layout, addLayout: true }
+      const change = context.deps?.changeKit ?? changeKit
+      const result = await (users ? users.invoke('./hyper-kit.mjs', 'changeKit', target, options) : change(target, options))
+      if (result?.refused) return await installRefusal(result)
+    } catch (error) {
+      return installRefusal({ refused: 'unknown', detail: oneLine(error) })
     }
   }
   async function discard(users, folder) {
@@ -91,7 +102,7 @@ export function create(context) {
   }
   async function find(id) { return (await list()).find(p => p.id === id || p.name === id) }
   async function add(source) {
-    const root = await rootPath(), users = await access()
+    const root = await rootPath(), users = await access(), provider = coordinator()
     let name, target
     if (typeof source?.url === 'string') {
       const url = source.url.replace(/\/+$/, '')
@@ -103,9 +114,8 @@ export function create(context) {
       const temporary = path.join(root, `.${name}-${randomUUID()}`)
       try {
         await clone(users, url, temporary, root)
-        await prepare(users, temporary)
         await io.rename(temporary, target)
-        try { await registerProject({ targetRoot: target, exact: true, mark: false }) }
+        try { await registerProject({ targetRoot: target, exact: true, mark: false, kitless: true }) }
         catch (error) { await discard(users, target); throw error }
       } catch (error) {
         // Only the newly-created temporary clone may be discarded.
@@ -124,14 +134,13 @@ export function create(context) {
       const common = await runGit(users, ['rev-parse', '--git-common-dir'], target)
       if (await io.realpath(gitDir.stdout.trim()) !== await io.realpath(path.resolve(target, common.stdout.trim()))) throw refuse('Linked worktrees cannot be added')
       await makeWorktrees(users, root)
-      try {
-        await prepare(users, target)
-        await registerProject({ targetRoot: target, exact: true, mark: false })
-      } catch (error) { throw refuse(error.message) }
+      try { await registerProject({ targetRoot: target, exact: true, mark: false, kitless: true }) }
+      catch (error) { throw refuse(error.message) }
     }
-    const project = { id: projectId(target), name, root: target }
+    // After the registration: Git then names the project's own folder, and a failure here discards nothing.
+    const notInstalled = await install(users, target, provider)
     context.journal.append('lobby', 'rooms')
-    return project
+    return { id: projectId(target), name, root: target, ...notInstalled && { notInstalled } }
   }
   // Answers nothing, or with what the hosted product left on the server (`left`).
   async function remove(id) {
@@ -168,5 +177,5 @@ export async function projectsCLI(command, args, deps = {}) {
     result = await call('/local/projects', { action: 'add', source: url ? { url: value } : { name: value } }, deps)
   } else if (command === 'remove' && args.length === 1) result = await call('/local/projects', { action: 'remove', id: args[0] }, deps)
   else throw refuse('Invalid project command')
-  if (result !== undefined && result !== null) process.stdout.write(args.includes('--json') ? JSON.stringify(result) + '\n' : Array.isArray(result) ? result.map(p => `${p.id} ${p.name}`).join('\n') + (result.length ? '\n' : '') : `${result.id} ${result.name}\n${result.left ? `${result.left}\n` : ''}`)
+  if (result !== undefined && result !== null) process.stdout.write(args.includes('--json') ? JSON.stringify(result) + '\n' : Array.isArray(result) ? result.map(p => `${p.id} ${p.name}`).join('\n') + (result.length ? '\n' : '') : `${result.id} ${result.name}\n${[result.left, result.notInstalled].filter(Boolean).map(line => `${line}\n`).join('')}`)
 }

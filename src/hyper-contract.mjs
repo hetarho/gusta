@@ -20,7 +20,8 @@ import { fileURLToPath } from 'node:url'
  * @typedef {object} Projects
  * @property {() => Promise<Project[]>} list
  * @property {(idOrName: string) => Promise<Project | undefined>} find
- * @property {(source: {url: string} | {name: string}) => Promise<Project>} add
+ * @property {(source: {url: string} | {name: string}) => Promise<Project & {notInstalled?: string}>} add `notInstalled`: why the
+ *   project was added without GUSTA, as one line for the owner (HYPER-7). Its room is then held and offers Install.
  * @property {(id: string) => Promise<void>} remove
  *
  * @typedef {'idle' | 'working' | 'question' | 'locked' | 'stopped'} RoomState
