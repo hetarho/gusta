@@ -642,6 +642,7 @@ gusta-kind: sessions
 - 261227 decided T600 ARCH-37: T600: 릴리스 이름과 기록 범위를 어떻게 정하는가. 선택: CLI가 버전을 올리면 그 버전, 아니면 날짜(YYMMDD)이고 같은 날 두 번째부터는 <날짜>.2, <날짜>.3. 사람이 직접 올린 버전과 land-via: pr도 날짜로 이름 짓는다. STATE·reports·tasks·RELEASES만 바뀐 이동, spec/STATE.md가 없는 프로젝트, 서명에 실패한 커밋은 릴리스를 기록하지 않고 결과의 release.skipped에 이유를 싣는다 (대안: 모든 이동을 기록. 마감 보고서만 올린 push도 빈 릴리스가 된다). deploy 브랜치를 처음 만드는 이동도 릴리스로 기록한다. 추가된 커밋 때문에 touches 밖의 테스트(vibe, vibe-coord, vibe-yammy)를 고쳤다.
 - 261227 suggest ARCH-37: T600 뒤에도 릴리스가 기록되지 않는 이동이 남았다: land가 운영 브랜치(deploy 없음)일 때 통합 브랜치 마감(vibe integration finish, land가 정해진 프로젝트의 vibe push)이 land를 올리는 경로. 이 경로는 src/integration-run.mjs에 있고, 검증 뒤 대기 항목을 넣은 다음 같은 커밋에서 릴리스로 옮겨야 한다(version-bump의 moveCommit 재사용). vibe deploy와 직접 push 경로는 T600에서 기록한다. 제안: /gusta sketch에서 태스크로 정한다.
 - 261227 suggest ARCH-5: move task check `node --test test/integration-closing.test.mjs test/release-doc.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` to the final gate (ARCH batch): it averaged 68s over 2 runs
+- 261227 decided T608: T608 runs on codex instead of claude[default]: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)
 
 ## unlanded
 | id | tag | branch | commit | at |
