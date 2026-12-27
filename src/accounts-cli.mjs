@@ -3,9 +3,9 @@ import { signInTerminal } from './account-sign-in.mjs'
 import { accounts, addAccount, DEFAULT_ACCOUNT, ownSignIn, removeAccount, signInPlace } from './accounts.mjs'
 import { accountIdentity, accountSignIn } from './agent-catalog.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { limitsRuntime, readLimits, resetLabel, usageStatement } from './provider-limits.mjs'
+import { limitsRuntime, readLimits, resetLabel, usageFigure, usageStatement } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
-import { refreshUsage } from './usage-read.mjs'
+import { refreshUsage, shareUsage } from './usage-read.mjs'
 
 const USAGE = 'Usage: gusta accounts [list] | add <tool> <label> | sign-in <tool> [label] | remove <tool> <label> | refresh [--json]'
 
@@ -49,6 +49,29 @@ async function recordedUsage() {
   return runtime ? readLimits(runtime) : null
 }
 
+// `gusta accounts record`: the entry the hyper server runs as the second user. Standard input is
+// { "figures": [{ tool, account, percent, resetAt, at, windows }] }, at most RECORD_INPUT_MAX characters.
+export const RECORD_INPUT_MAX = 1_000_000
+async function standardInput() {
+  let text = ''
+  process.stdin.setEncoding('utf8')
+  for await (const chunk of process.stdin) {
+    text += chunk
+    if (text.length > RECORD_INPUT_MAX) break
+  }
+  return text
+}
+async function recordFigures({ input, share }) {
+  const text = String(await input())
+  if (text.length > RECORD_INPUT_MAX) throw new SkillPackageError('gusta accounts record: the input is too large.')
+  let figures
+  try { figures = JSON.parse(text)?.figures } catch { figures = null }
+  if (!Array.isArray(figures) || !figures.every((figure) => usageFigure(figure))) throw new SkillPackageError('gusta accounts record: standard input must be JSON { "figures": [{ tool, account, percent, resetAt, at, windows }] }.')
+  const { runtime, written } = await share({ cwd: process.cwd() }, figures)
+  if (!runtime) throw new SkillPackageError('gusta accounts record: the working directory is not inside a Git folder, nothing written.')
+  return { ok: true, written: written.length }
+}
+
 // An account's usage and the time it resets, or why there is none, in words.
 const NO_FIGURE = { 'no-report-yet': 'no figure reported since sign-in', 'tool-reports-none': 'the tool reports no usage' }
 const NOT_READ = { failed: 'read failed', 'signed-out': 'signed out', 'at-limit': 'not read at a limit', excluded: 'not read, excluded by agents' }
@@ -59,7 +82,7 @@ export function usageColumns({ usage, usageResetAt, usageReason, state }, now = 
   return [known ? `${usage}%` : '-', note ? known ? `${figure}, ${note}` : note : figure]
 }
 
-async function run(args, { write, probe, identity, signIn, confirm, place, rooms, usage, refresh }) {
+async function run(args, { write, probe, identity, signIn, confirm, place, rooms, usage, refresh, input, share }) {
   const [action = 'list', tool, label] = args
   async function enter(name) {
     if (!await signIn({ tool, label: name }, { probe })) throw new SkillPackageError(`${tool}/${name} is not signed in.`)
@@ -80,6 +103,10 @@ async function run(args, { write, probe, identity, signIn, confirm, place, rooms
     write(args.length === 2 ? `${JSON.stringify(rows, null, 2)}\n` : rows.map(row => [row.tool, row.label, ...usageColumns(row)].join('\t') + '\n').join(''))
     return
   }
+  if (action === 'record' && args.length === 1) {
+    write(`${JSON.stringify(await recordFigures({ input, share }))}\n`)
+    return
+  }
   if (args.length === 3 && action === 'add') {
     await addAccount(tool, label)
     write(`Added ${tool}/${label}.\n`)
@@ -97,7 +124,7 @@ async function run(args, { write, probe, identity, signIn, confirm, place, rooms
 }
 
 export async function accountsCLI(args, { write = text => process.stdout.write(text), probe = accountSignIn,
-  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal, place = signInPlace(), rooms = projectSignIn, usage = recordedUsage, refresh = refreshUsage } = {}) {
-  try { await run(args, { write, probe, identity, signIn, confirm, place, rooms, usage, refresh }) }
+  identity = accountIdentity, signIn = signInTerminal, confirm = askTerminal, place = signInPlace(), rooms = projectSignIn, usage = recordedUsage, refresh = refreshUsage, input = standardInput, share = shareUsage } = {}) {
+  try { await run(args, { write, probe, identity, signIn, confirm, place, rooms, usage, refresh, input, share }) }
   catch (error) { throw new SkillPackageError(accountFailure(error), error.details) }
 }

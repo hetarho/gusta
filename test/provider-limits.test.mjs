@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { routeAgent } from '../src/agent-route.mjs'
 import { classifyFailure, parseResetText, parseFailure, failureLine, noteLimit, activeLimits, limitBlocks, earliestReset, readLimits, recordLimit, limitHint, fallbackNote,
-  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
+  GUESS_MS, MAX_GUESS_MS, USAGE_TTL_MS, PACE_UNIT_MS, accountPace, routingPace, routingLimits, reportedUsage, recordUsage, recordUsages, routingUsage, usageShare, usageStatement, limitStore } from '../src/provider-limits.mjs'
 // The fullest window alone, as the switch rule reads it.
 const reportedFigure = (...args) => { const seen = reportedUsage(...args); return seen && { percent: seen.percent, resetAt: seen.resetAt } }
 
@@ -309,4 +309,46 @@ test('an account\'s pace is what its longest window has left over the time until
   assert.equal(accountPace(store, 'claude', 'busy', now + 2 * hour), null)
   assert.deepEqual(routingPace(store, ['claude', 'codex'], now), { claude: 50, codex: null, 'claude/near': 20, 'claude/fresh': 14, 'claude/busy': 20,
     'claude/open': null, 'claude/past': null, 'claude/unknown': null, 'claude/old': null, 'claude/default': 50 })
+})
+
+test('recordUsages: figures read elsewhere give an account a pace, the later read stands and the rest of the record is kept', async () => {
+  const now = at(10, 13, 10), day = 86_400_000, week = iso(now + 5 * day), files = new Map()
+  const fs = { readFile: async (file) => { if (!files.has(file)) throw new Error('ENOENT'); return files.get(file) }, writeFile: async (file, text) => { files.set(file, text) },
+    rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from) }, mkdir: async () => {}, rm: async (file) => { files.delete(file) } }
+  const runtime = path.join('repo', 'runtime'), file = path.join(runtime, 'limits.json')
+  const windows = (percent) => [{ spanMs: 7 * day, percent, resetAt: week }]
+  const block = { tool: 'codex', account: 'default', reason: 'usage-limit', resetAt: iso(now + 3600000), since: iso(now), at: iso(now), source: 'reported', hits: 1 }
+  files.set(file, JSON.stringify({ schemaVersion: 1, entries: [block], readDay: '2026-11-13',
+    usage: { 'claude/default': { percent: 50, resetAt: week, at: iso(now), windows: windows(50) } } }))
+  const catalog = { tools: [{ tool: 'claude', installed: true, status: 'ok', accounts: ['spare', 'default'].map(label => ({ label, loggedIn: true })) }], options: [] }
+  const chosen = async () => {
+    const store = await readLimits(runtime, { fs })
+    return routeAgent({ policy: { tools: ['claude'], switchAt: 90 }, catalog, ...routingLimits(store, ['claude'], now) }).chosen.account
+  }
+  // Known to the reader alone: no figure here, so it stands after the account with a pace although registered first.
+  assert.equal(routingPace(await readLimits(runtime, { fs }), ['claude'], now)['claude/spare'], undefined)
+  assert.equal(await chosen(), 'default')
+  const figure = { tool: 'claude', account: 'spare', percent: 10, resetAt: week, at: iso(now + 1000), windows: windows(10) }
+  const written = await recordUsages(runtime, [{ ...figure, plan: 'max', accountId: 'acct-1', source: 'server' },
+    { tool: 'claude', account: 'spare', percent: 99, resetAt: week, at: iso(now - 5000), windows: windows(99) },
+    { tool: 'claude', percent: 1, at: iso(now - 1) }, { tool: 'claude', account: 'bad', percent: 140, at: iso(now) }, { account: 'nameless', percent: 1, at: iso(now) }], { fs })
+  assert.deepEqual(written, [figure])
+  const store = await readLimits(runtime, { fs })
+  assert.deepEqual(routingPace(store, ['claude'], now), { claude: 10, 'claude/default': 10, 'claude/spare': 18 })
+  assert.equal(await chosen(), 'spare')
+  // Nothing beyond the four kept parts is stored; blocks and the day mark are as they were.
+  const kept = JSON.parse(files.get(file))
+  assert.deepEqual(kept.usage['claude/spare'], { percent: 10, resetAt: week, at: iso(now + 1000), windows: windows(10) })
+  assert.deepEqual(kept.usage['claude/default'], { percent: 50, resetAt: week, at: iso(now), windows: windows(50) })
+  assert.deepEqual([kept.entries, kept.readDay, Object.keys(kept.usage).sort()], [[block], '2026-11-13', ['claude', 'claude/default', 'claude/spare']])
+  // The later read stands whichever was written first; an earlier one changes nothing, the file included.
+  const before = files.get(file)
+  assert.deepEqual(await recordUsages(runtime, [{ ...figure, percent: 70, at: iso(now) }], { fs }), [])
+  assert.equal(await recordUsage(runtime, { ...figure, percent: 70, at: iso(now) }, { fs }), null)
+  assert.equal(files.get(file), before)
+  const later = { ...figure, percent: 30, at: iso(now + 9000), windows: windows(30) }
+  assert.deepEqual(await recordUsages(runtime, [later, { ...figure, percent: 20, at: iso(now + 4000) }], { fs }), [later])
+  assert.deepEqual(await recordUsages(runtime, [{ ...figure, tool: 'codex', percent: 20, at: iso(now + 4000) }, { ...later, tool: 'codex' }], { fs }), [{ ...later, tool: 'codex' }])
+  const end = await readLimits(runtime, { fs })
+  assert.deepEqual([end.usage['claude/spare'].percent, end.usage['codex/spare'].percent, end.entries.length, end.readDay], [30, 30, 1, '2026-11-13'])
 })

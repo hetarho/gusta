@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { execFile, spawn } from 'node:child_process'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { accountsCLI, RECORD_INPUT_MAX } from '../src/accounts-cli.mjs'
 import { limitsFile, readLimits, recordLimit, recordUsage } from '../src/provider-limits.mjs'
-import { localDay, readAllUsage, SESSION_READS, startDailyRead } from '../src/usage-read.mjs'
+import { localDay, readAllUsage, SESSION_READS, shareUsage, startDailyRead } from '../src/usage-read.mjs'
 
 const NOW = Date.parse('2026-03-04T10:00:00.000Z'), AT = new Date(NOW).toISOString()
 const RESET = new Date(NOW + 3 * 3600_000).toISOString()
@@ -82,4 +85,64 @@ test('the first routing of a local day starts one detached read without waiting,
   // A failing spawner or store never reaches the routing that asked.
   assert.equal(await route(NOW + 2 * 86_400_000, { spawner() { throw new Error('no process') } }), false)
   assert.equal(await startDailyRead({ runtime: null, now: NOW }, { spawner }), false)
+})
+
+const figure = (extra = {}) => ({ tool: 'claude', account: 'spare', percent: 22, resetAt: RESET, at: AT, windows: [{ spanMs: 7 * 86_400_000, percent: 22, resetAt: RESET }], ...extra })
+
+test('shareUsage writes figures into the record of the checkout it is given, and nothing outside Git', async (t) => {
+  const runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-share-'))
+  t.after(() => rm(runtime, { recursive: true, force: true }))
+  const asked = []
+  const shared = await shareUsage({ cwd: '/project' }, [figure({ plan: 'max' })], { runtime: async (cwd) => { asked.push(cwd); return runtime } })
+  assert.deepEqual([asked, shared], [['/project'], { runtime, written: [figure()] }])
+  assert.deepEqual((await readLimits(runtime)).usage['claude/spare'], (({ tool, account, ...seen }) => seen)(figure()))
+  const writes = []
+  const fs = { readFile: async () => { throw new Error('ENOENT') }, writeFile: async (file) => { writes.push(file) }, rename: async () => {}, mkdir: async () => {}, rm: async () => {} }
+  assert.equal((await shareUsage({ cwd: '/project' }, [figure()], { runtime: async () => runtime, fs })).written.length, 1)
+  assert.equal(writes.length, 1)
+  assert.deepEqual(await shareUsage({ cwd: '/elsewhere' }, [figure()], { runtime: async () => null, fs }), { runtime: null, written: [] })
+  assert.equal(writes.length, 1)
+})
+
+test('gusta accounts record: invalid input and a folder outside Git fail with one line and write nothing', async () => {
+  const shared = [], output = []
+  const cli = (text, runtime = '/runtime') => accountsCLI(['record'], { write: (line) => output.push(line), input: async () => text,
+    share: async (at, figures) => { if (!runtime) return { runtime: null, written: [] }; shared.push(figures); return { runtime, written: figures } } })
+  for (const text of ['', 'not json', '[]', '{}', '{"figures":{}}', JSON.stringify({ figures: [figure(), { tool: 'claude', percent: 'many', at: AT }] }),
+    JSON.stringify({ figures: [figure({ account: 'a/b' })] }), JSON.stringify({ figures: [null] }), ' '.repeat(RECORD_INPUT_MAX + 1)]) {
+    await assert.rejects(cli(text), (error) => error.name === 'SkillPackageError' && /^gusta accounts record: /.test(error.message) && !error.message.includes('\n'))
+  }
+  await assert.rejects(cli(JSON.stringify({ figures: [figure()] }), null), /not inside a Git folder, nothing written/)
+  await assert.rejects(accountsCLI(['record', 'extra'], { input: async () => '{"figures":[]}' }), /^SkillPackageError: Usage: (?!.*record)/)
+  assert.deepEqual([shared, output], [[], []])
+  await cli(JSON.stringify({ figures: [figure(), figure({ account: 'team' })] }))
+  assert.deepEqual([shared.length, output], [1, ['{"ok":true,"written":2}\n']])
+})
+
+test('gusta accounts record as a process: standard input reaches the record of the clone of its working directory', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-record-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), repo = path.join(root, 'repo')
+  await new Promise((resolve, reject) => execFile('git', ['init', '-q', repo], (error) => error ? reject(error) : resolve()))
+  const run = (cwd, text) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [cli, 'accounts', 'record'], { cwd, stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, XDG_CONFIG_HOME: path.join(root, 'config'), XDG_STATE_HOME: path.join(root, 'state'), GIT_CEILING_DIRECTORIES: root } })
+    let out = '', err = ''
+    child.stdout.on('data', (chunk) => { out += chunk })
+    child.stderr.on('data', (chunk) => { err += chunk })
+    child.on('close', (code) => resolve({ code, out, err }))
+    child.stdin.end(text)
+  })
+  const file = limitsFile(path.join(repo, '.git', 'gusta', 'v1'))
+  const bad = await run(repo, '{"figures":[{"tool":"claude"}]}')
+  assert.notEqual(bad.code, 0)
+  assert.deepEqual([bad.out, bad.err.trim().split('\n').length], ['', 1])
+  await assert.rejects(stat(file))
+  const outside = await run(root, JSON.stringify({ figures: [figure()] }))
+  assert.notEqual(outside.code, 0)
+  assert.deepEqual([outside.out, outside.err.trim().split('\n').length], ['', 1])
+  assert.match(outside.err, /not inside a Git folder/)
+  const good = await run(repo, JSON.stringify({ figures: [figure({ plan: 'max' })] }))
+  assert.deepEqual([good.code, good.out, good.err], [0, '{"ok":true,"written":1}\n', ''])
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).usage['claude/spare'], (({ tool, account, ...seen }) => seen)(figure()))
 })

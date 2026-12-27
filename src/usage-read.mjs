@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { accountUsageReport, agentCatalog, asksUsage } from './agent-catalog.mjs'
-import { accountKey, activeLimits, limitsRuntime, markReadDay, readLimits, recordUsage, usageStatement } from './provider-limits.mjs'
+import { accountKey, activeLimits, limitsRuntime, markReadDay, readLimits, recordUsage, recordUsages, usageStatement } from './provider-limits.mjs'
 
 // The read of every account's usage and reset time (ARCH-16): once a day and when the owner asks for a refresh.
 
@@ -51,6 +51,15 @@ export async function refreshUsage({ cwd = process.cwd(), env = process.env } = 
   return readAllUsage({ catalog, limits, policy: catalog.policy, deps: {
     report: (tool, label) => accountUsageReport(tool, label, { env, cwd }),
     record: (seen) => runtime ? recordUsage(runtime, seen) : null, ...deps.read } })
+}
+
+// Figures read elsewhere, written into the limits record this checkout's clone routes by (ARCH-16): the hyper server
+// passes what it read. { runtime, written }: outside Git runtime is null and nothing is written.
+// deps: runtime(cwd) and fs replace the defaults.
+export async function shareUsage({ cwd = process.cwd() } = {}, figures = [], deps = {}) {
+  const runtime = await (deps.runtime ?? limitsRuntime)(cwd)
+  if (!runtime) return { runtime: null, written: [] }
+  return { runtime, written: await recordUsages(runtime, figures, deps.fs ? { fs: deps.fs } : {}) }
 }
 
 const pad = (value) => String(value).padStart(2, '0')

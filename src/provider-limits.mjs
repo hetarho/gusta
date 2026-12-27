@@ -328,16 +328,33 @@ async function writeStore(runtime, store, fs) {
   await fs.writeFile(temporary, `${JSON.stringify(storeOf(store.entries, usage, store.readDay), null, 2)}\n`)
   try { await fs.rename(temporary, limitsFile(runtime)) } catch (error) { await fs.rm(temporary, { force: true }).catch(() => {}); throw error }
 }
-// One read-modify-write keeping the latest observation of the tool; returns what it wrote, else null.
-export async function recordUsage(runtime, { tool, account = DEFAULT_ACCOUNT, percent, resetAt = null, at = new Date().toISOString(), windows = null }, { fs = io } = {}) {
+// A figure as the record keeps it, { key, tool, account, seen }: the used share, the reset time, the read time and the
+// whole-tool windows. Whatever else it carries is dropped. null: not a figure.
+export function usageFigure(figure, now = Date.now()) {
+  const { tool, account = DEFAULT_ACCOUNT, percent, resetAt = null, at = new Date(now).toISOString(), windows = null } = figure ?? {}
   const kept = usageWindows(windows)
-  const seen = { percent, resetAt, at, ...(kept.length ? { windows: kept } : {}) }
-  if (!tool || !validUsage(seen)) return null
+  const seen = { percent, resetAt: Number.isFinite(Date.parse(resetAt)) ? resetAt : null, at, ...(kept.length ? { windows: kept } : {}) }
+  const named = [tool, account].every((name) => typeof name === 'string' && name && !name.includes('/'))
+  return named && validUsage(seen) ? { key: accountKey(tool, account), tool, account, seen } : null
+}
+// One read-modify-write for a list of figures { tool, account, percent, resetAt, at, windows }, read here or elsewhere:
+// of two figures of one account the one with the later `at` stands, in the list as in the record. Returns the
+// figures it wrote as [{ tool, account, ...seen }]. Nothing to write leaves the file untouched.
+export async function recordUsages(runtime, figures, { fs = io } = {}) {
   const store = await readLimits(runtime, { fs })
-  const key = accountKey(tool, account)
-  if (Date.parse(store.usage?.[key]?.at) > Date.parse(at)) return null
-  await writeStore(runtime, storeOf(store.entries, { ...store.usage, [key]: seen }, store.readDay), fs)
-  return seen
+  const usage = { ...store.usage }, written = new Map()
+  for (const figure of (Array.isArray(figures) ? figures : []).map((item) => usageFigure(item)).filter(Boolean)) {
+    if (Date.parse(usage[figure.key]?.at) > Date.parse(figure.seen.at)) continue
+    usage[figure.key] = figure.seen
+    written.set(figure.key, figure)
+  }
+  if (written.size) await writeStore(runtime, storeOf(store.entries, usage, store.readDay), fs)
+  return [...written.values()].map(({ tool, account, seen }) => ({ tool, account, ...seen }))
+}
+// One read-modify-write keeping the latest observation of the tool; returns what it wrote, else null.
+export async function recordUsage(runtime, figure, { fs = io } = {}) {
+  const figured = figure?.tool ? usageFigure(figure) : null
+  return figured && (await recordUsages(runtime, [{ ...figure, at: figured.seen.at }], { fs })).length ? figured.seen : null
 }
 // One read-modify-write of the day mark of the daily usage read. false: the store already carries this day.
 export async function markReadDay(runtime, day, { fs = io } = {}) {
