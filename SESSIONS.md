@@ -615,6 +615,7 @@ gusta-kind: sessions
 - 261227 suggest ARCH-16: ARCH-16 후속: routingUsage를 만드는 호출부(src/vibe-loop.mjs, work-runner.mjs, work-providers.mjs, vibe-ab.mjs, vibe.mjs, hyper-lobby.mjs, embedded-chat.mjs)가 routingPace도 routeAgent의 pace로 넘기게 한다. 지금은 카탈로그를 오래 쥔 실행에서 계정 순서가 카탈로그를 만든 시점의 pace를 따른다(전환 규칙은 그대로 최신). 추천: 태스크 하나로 묶는다.
 - 261227 decided T564: T564 touches가 실제 위치와 달랐다 → 선택: touches를 넓혀 구현(src/provider-limits.mjs: readDay 저장, bin/gusta.mjs: gusta agents 출력·도움말, src/vibe-cli.mjs·src/vibe-loop.mjs·src/work-runner.mjs: loop·work run의 CLI 진입에서 날짜 검사 주입). src/vibe.mjs는 고치지 않았다. 대안: touches 안에서만 구현(agents 출력과 하루 한 번 읽기를 연결할 수 없음). hyper 서버 판단은 GUSTA_HYPER 또는 이 기기의 server.json 존재로 했다(대안: 프로젝트 등록 여부까지 확인).
 - 261227 decided T570: 요청의 공백: 원인이 제품 코드의 실제 경합이고 수정이 결정 변경을 요구할 때 → 적용하지 않고 parked로 제안한다(추천안). 대안: 이 태스크에서 SSOT를 함께 개정. 이유: 실패한 관문의 수리라 작게 끝내고, 결정 변경은 사람이 고른다.
+- 261227 decided T565: T565 서버의 하루 한 번 사용량 읽기를 어디서 켤까 → gusta hyper serve만 켠다(deps.dailyUsageRead). 테스트가 만드는 서버는 이 기기의 도구를 부르지 않는다 (alt: 서버를 만들 때마다 항상 시작). 날짜는 읽기 전에 표시해 실패한 읽기는 그날 다시 하지 않고 다음 날 읽는다 (alt: 실패하면 다음 확인 때 재시도). usageReadFailed는 새로 고침 응답에만 넣고 화면을 열 때의 목록에는 넣지 않는다
 
 ## unlanded
 | id | tag | branch | commit | at |
