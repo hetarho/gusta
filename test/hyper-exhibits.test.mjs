@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { choices } from '../src/choices.mjs'
 import { CONTRACT } from '../src/hyper-contract.mjs'
 import { create, exhibitParts, readExhibits, routes } from '../src/hyper-exhibits.mjs'
+import { create as createPreviews } from '../src/hyper-previews.mjs'
+import { runtimeRoot } from '../src/work-runtime.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
 import { git } from './helpers/vibe-fixture.mjs'
 
 const previewName = (slug, id) => `${slug}-${id}`
@@ -22,7 +26,7 @@ function setup({ topics = [], previews = [], readExhibits: reader, projectAccess
     journal: closed('journal', {}),
     services: closed('services', {
       projects: closed('projects', { find: async id => id === 'a' ? { id, name: 'app', root: '/srv/a' } : undefined }),
-      previews: closed('previews', { list: async project => { calls.push(['previews', project]); return previews } }),
+      previews: closed('previews', { standing: async project => { calls.push(['previews', project]); return previews } }),
     }),
     deps: { projectAccess, readExhibits: reader ?? (async root => { calls.push(['readExhibits', root]); return topics }), previewNames: { previewName }, readMs },
   }
@@ -130,4 +134,103 @@ test('the project reader gives an open sketch its day and what its description f
   await writeFile(path.join(drafts, 'options.json'), '[{"name":"cards.html"}]')
   assert.deepEqual(await readExhibits(root), [{ ...expected, options: [{ id: 'cards.html', name: 'cards' }, { id: 'list.html', name: 'list' }] }])
   assert.deepEqual([await tree(temporary), await git(root, 'rev-parse', 'HEAD'), await git(root, 'status', '--porcelain')], [before, head, ''])
+})
+
+test('a read leaves the previews as they are, also one that the next check closes', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-exhibits-previews-'))
+  const world = { ports: new Set([5001, 5002]), pids: new Set([71, 72]), choices: new Map(), signals: [], events: [], told: [], removals: [] }
+  const projects = { find: async id => [{ id: 'aaa', name: 'Shop', root: '/srv/shop' }, { id: 'bbb', name: 'notes', root: '/srv/notes' }].find(project => project.id === id) }
+  const previews = await createPreviews({
+    env: { XDG_STATE_HOME: dir }, root: '/srv', clock: () => 0,
+    settings: { 'hyper-bind': '127.0.0.1', 'hyper-hosts': '-', 'hyper-port': '4600', 'hyper-preview-port': '0', 'hyper-preview-base': 'preview.example.com' },
+    journal: { append: (stream, kind, data) => world.events.push({ stream, kind, data }) },
+    services: { projects, rooms: { tell: async (...told) => { world.told.push(told) } } },
+    deps: { projectAccess: async () => null, previews: {
+      connects: async port => world.ports.has(port),
+      environ: async () => 'PATH=/bin\0',
+      kill(pid, signal) {
+        if (!world.pids.has(-pid)) throw Object.assign(new Error('no such process'), { code: 'ESRCH' })
+        if (signal) { world.signals.push([pid, signal]); world.pids.delete(-pid) }
+      },
+      run: async () => {}, removeTree: async () => {},
+      choiceStates: async (root, asked) => asked.map(({ kind, name }) => world.choices.get(`${kind}:${name}`) ?? null),
+      removeUnchosen: async (...asked) => { world.removals.push(asked) },
+    } },
+  })
+  t.after(async () => { await previews.dispose(); await rm(dir, { recursive: true, force: true }) })
+  await previews.open({ project: 'aaa', kind: 'sketch', name: 'home', port: 5001, stop: { pid: 71 } })
+  await previews.open({ project: 'bbb', kind: 'sketch', name: 'other', port: 5002, stop: { pid: 72 } })
+  // The room's own preview has a recorded choice and another room's server is gone: a check closes both.
+  world.choices.set('sketch:home', { slug: 'home', chosen: ['cards.html'], dropped: false, at: 1000 })
+  world.ports.delete(5002)
+  const files = async () => Promise.all((await readdir(dir, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
+    .map(async entry => [entry.name, await readFile(path.join(entry.parentPath, entry.name), 'utf8')]))
+  const before = [structuredClone(world.events), await files()]
+
+  const service = create({ env: {}, services: { projects, previews }, deps: {
+    projectAccess: async () => null, previewNames: { previewName },
+    readExhibits: async () => [waitingTopic('sketch', 'home', '2026-01-02', [{ id: 'cards.html', name: 'cards' }])],
+  } })
+  const { sketch } = await service.exhibits('aaa')
+  assert.match(sketch.waiting[0].options[0].address, /^https:\/\/home--shop\.preview\.example\.com\/cards\.html$/)
+  assert.deepEqual([world.events, await files(), world.signals, world.told, world.removals], [...before, [], [], []])
+  assert.deepEqual((await previews.standing()).map(({ name }) => name), ['home', 'other'])
+
+  // The same registry under the check that the list of previews runs.
+  assert.deepEqual(await previews.list(), [])
+  assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+})
+
+// Records the choice as the gallery saves it, at `date`.
+async function choose(root, id, date, change) {
+  const { revision } = (await choices({ targetRoot: root, localOnly: true })).groups.find(group => group.id === id)
+  process.env.GIT_COMMITTER_DATE = date
+  try { await choices({ targetRoot: root, id, revision, ...change }) } finally { delete process.env.GIT_COMMITTER_DATE }
+}
+
+test('a chosen and a dropped comparison carry the day of the choice, the hub\'s day when only the hub has it, and stand newest first', async t => {
+  const { root } = await project(t)
+  for (const slug of ['menu', 'nav']) {
+    await mkdir(path.join(root, 'spec', 'ideation', slug), { recursive: true })
+    await writeFile(path.join(root, 'spec', 'ideation', `${slug}.md`), `# ${slug}\n> st:open@260102 | stage:1 | The ${slug}\n\n## views\n- [ ] Cards → ${slug}/cards.html\n`)
+    await writeFile(path.join(root, 'spec', 'ideation', slug, 'cards.html'), '<p>cards</p>')
+  }
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'more sketches')
+  // A showcase on this machine whose hub noted a choice that the gallery never recorded.
+  const runtime = runtimeRoot(await inspectWorkspace({ targetRoot: root }))
+  await mkdir(path.join(runtime, 'ab', 'cart'), { recursive: true })
+  const variants = {}
+  for (const name of ['a', 'b']) {
+    await git(root, 'branch', `ab/cart/${name}`)
+    variants[name] = { branch: `ab/cart/${name}`, path: path.join(root, '..', `cart-${name}`), runs: [] }
+  }
+  await writeFile(path.join(runtime, 'ab', 'cart.json'), JSON.stringify({ slug: 'cart', createdAt: '2026-01-01T00:00:00.000Z', variants }))
+  await writeFile(path.join(runtime, 'ab', 'cart', 'feedback.json'), JSON.stringify({ notes: {}, chosen: { variant: 'b', at: '2026-02-03T04:05:06.000Z' } }))
+
+  await choose(root, 'sketch:home', '2026-03-05T12:00:00Z', { action: 'select', selected: ['cards.html'] })
+  await choose(root, 'sketch:menu', '2026-03-09T12:00:00Z', { action: 'select', selected: ['cards.html'] })
+  await choose(root, 'sketch:nav', '2026-03-07T12:00:00Z', { action: 'discard' })
+  const topics = await readExhibits(root)
+  assert.deepEqual(topics.map(({ kind, slug, day, waiting, chosen, dropped }) => [kind, slug, day, waiting, chosen, dropped]).sort(), [
+    ['showcase', 'cart', '2026-02-03', false, 'b', false],
+    ['sketch', 'home', '2026-03-05', false, 'cards', false],
+    ['sketch', 'menu', '2026-03-09', false, 'cards', false],
+    ['sketch', 'nav', '2026-03-07', false, null, true],
+  ])
+  const { sketch, showcase } = exhibitParts(topics, [], previewName)
+  assert.deepEqual([sketch.past.map(({ slug }) => slug), showcase.past.map(({ day }) => day)], [['menu', 'nav', 'home'], ['2026-02-03']])
+})
+
+test('a file that is there and cannot be read fails the read with its reason, and a missing one does not', async t => {
+  const { root } = await project(t)
+  const reads = () => create({ env: {}, services: { projects: { find: async () => ({ id: 'a', root }) } }, deps: { projectAccess: async () => null } }).exhibits('a')
+  // No description file and no previews: the sketch is listed without what was written.
+  assert.deepEqual((await reads()).sketch.waiting, [{ slug: 'home', title: 'The home screen', day: '2026-01-02', options: [{ name: 'cards' }, { name: 'list' }] }])
+  // A folder where the description file stands is no missing file: reading it fails.
+  await mkdir(path.join(root, '.tmp', 'sketch', 'home', 'options.json'), { recursive: true })
+  await assert.rejects(reads(), error => {
+    assert.deepEqual([error.statusCode, error.data], [424, { reason: 'failed' }])
+    assert.match(error.message, /could not be read: EISDIR/)
+    return true
+  })
 })

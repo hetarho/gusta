@@ -459,6 +459,11 @@ export async function create({ env, root, settings: initial, journal, services, 
       return [...entries.values()].filter(entry => !project || entry.project === project).map(view)
     },
 
+    // The registry as it is, for a reader that must change nothing: no check, so nothing closes and no room is told.
+    standing(project) {
+      return [...entries.values()].filter(entry => !project || entry.project === project).map(view)
+    },
+
     // Reads the registry as it is: a stop command that calls back must not wait for this service.
     async closeMatching({ id, project, kind, name } = {}) {
       if (!isText(id) && !isText(project)) throw refusal(400, 'Name the preview to close by id or by project.')

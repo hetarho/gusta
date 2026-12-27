@@ -2,6 +2,7 @@
 // which were chosen (HYPER-53). It only reads: no model, no session and no write.
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { SkillPackageError } from './errors.mjs'
 import { CONTRACT } from './hyper-contract.mjs'
 import { openProposals } from './hyper-progress.mjs'
 import { projectAccess } from './hyper-users.mjs'
@@ -14,14 +15,21 @@ const REASON_CHARS = 300
 const PREVIEW_KIND = { sketch: 'sketch', showcase: 'variant' }
 
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
-const dayOf = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString().slice(0, 10) : null
+// The day of a time in ms or of a date string. null when it is neither.
+function dayOf(value) {
+  const time = typeof value === 'number' ? value : Date.parse(value)
+  return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : null
+}
+// What a command says about something the project lacks is an answer. Any other failure of a read is thrown, so the
+// route answers it with its reason.
+const lacking = fallback => error => { if (error instanceof SkillPackageError) return fallback; throw error }
 const slugOf = id => id.slice(id.indexOf(':') + 1)
 // A wireframe is named by its file without `.html`. An idea without a wireframe keeps its id.
 const optionName = (kind, id) => kind === 'sketch' ? id.replace(/\.html$/, '') : id
 
 // The day a sketch was opened, as its document in the project folder says. null when it does not.
 async function sketchDay(root, slug) {
-  const text = await readFile(path.join(root, 'spec', 'ideation', `${slug}.md`), 'utf8').catch(() => '')
+  const text = await readFile(path.join(root, 'spec', 'ideation', `${slug}.md`), 'utf8').catch(error => { if (error.code === 'ENOENT') return ''; throw error })
   const [, yy, mm, dd] = quoteFields(quoteLine(text) ?? '').get('st')?.match(/^open@(\d\d)(\d\d)(\d\d)$/) ?? []
   return yy ? dayOf(`20${yy}-${mm}-${dd}`) : null
 }
@@ -30,9 +38,9 @@ async function sketchDay(root, slug) {
 // has no description: `vibe sketch serve` and `save` are where a wrong file is refused.
 async function sketchDescriptions(root, slug) {
   const { readSketchOptions, sketchDir, sketchStatus } = await import('./vibe-sketch.mjs')
-  const { sketches } = await sketchStatus({ targetRoot: root, slug }).catch(() => ({ sketches: [] }))
+  const { sketches } = await sketchStatus({ targetRoot: root, slug }).catch(lacking({ sketches: [] }))
   for (const dir of new Set([...sketches.map(({ dir }) => dir), sketchDir(root, slug)])) {
-    const options = await readSketchOptions(dir).catch(() => null)
+    const options = await readSketchOptions(dir).catch(lacking(null))
     if (options) return new Map(options.map(({ name, ...said }) => [name, said]))
   }
   return new Map()
@@ -45,21 +53,24 @@ function showcaseDescriptions(options) {
 
 // Runs in the project, as its user on a server with the two users (ARCH-18). Every comparison of the two kinds as the
 // project's files and its coordination record have it: {kind, slug, title, day, waiting, options, chosen, dropped}.
-// `options`: {id, name, ...what was written}. `day`: when it was made, and for one with a recorded choice when that was.
+// `options`: {id, name, ...what was written}. `day`: when it was made, and for one with a choice when that was: the
+// recorded choice, or else what the hub of a showcase on this machine noted.
 export async function readExhibits(root) {
   const [{ choices, recordedChoice }, { abStatus }] = await Promise.all([import('./choices.mjs'), import('./vibe-ab.mjs')])
   const { groups } = await choices({ targetRoot: root, action: 'list', localOnly: true, archived: true })
   const shown = groups.filter(({ kind }) => EXHIBITS.kinds.includes(kind))
   const waiting = new Set(openProposals(shown).map(({ id }) => id))
+  const comparison = slug => abStatus({ targetRoot: root, slug }).catch(lacking(null))
   return Promise.all(shown.map(async ({ kind, id, title, options, selected, discarded }) => {
     const slug = slugOf(id)
     if (!waiting.has(id)) {
       const choice = await recordedChoice(root, kind, slug)
-      return { kind, slug, title, day: choice ? dayOf(choice.at) : null, waiting: false, options: [], chosen: selected[0] ? optionName(kind, selected[0]) : null, dropped: Boolean(discarded) }
+      const at = choice ? choice.at : kind === 'showcase' ? (await comparison(slug))?.feedback.chosen?.at : null
+      return { kind, slug, title, day: dayOf(at), waiting: false, options: [], chosen: selected[0] ? optionName(kind, selected[0]) : null, dropped: Boolean(discarded) }
     }
     const [day, said] = kind === 'sketch'
       ? await Promise.all([sketchDay(root, slug), sketchDescriptions(root, slug)])
-      : [dayOf((await abStatus({ targetRoot: root, slug }).catch(() => null))?.createdAt), showcaseDescriptions(options)]
+      : [dayOf((await comparison(slug))?.createdAt), showcaseDescriptions(options)]
     const named = options.map(({ id }) => ({ id, name: optionName(kind, id), ...said.get(optionName(kind, id)) }))
     return { kind, slug, title, day, waiting: true, options: named, chosen: null, dropped: false }
   }))
@@ -99,7 +110,7 @@ export function create({ env, services, deps = {} }) {
     const users = await (deps.projectAccess ?? projectAccess)({ env })
     const [topics, previews, { previewName }] = await Promise.all([
       users ? users.invoke('./hyper-exhibits.mjs', 'readExhibits', root) : (deps.readExhibits ?? readExhibits)(root),
-      services.previews?.list(id) ?? [], deps.previewNames ?? import('./vibe-ab.mjs')])
+      services.previews?.standing(id) ?? [], deps.previewNames ?? import('./vibe-ab.mjs')])
     return exhibitParts(topics, previews, previewName)
   }
 
