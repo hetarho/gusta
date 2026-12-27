@@ -29,6 +29,7 @@ import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS
 import { modelsFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
+import { startDailyRead } from './usage-read.mjs'
 import { parseFailure, LIMIT_EXIT, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, readLimits, recordLimit, limitBlocks, earliestReset, limitTarget, routingLimits } from './provider-limits.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
 import { NO_E2E } from './e2e-policy.mjs'
@@ -395,6 +396,8 @@ async function runGroup(options, deps, taken) {
     // worker's capability or more on another tool first. A command adapter gets the route in its job.
     const pin = config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort: options.effort ?? null } : { effort: options.effort ?? null }
     const store = await readLimits(context.root), at = limitNow()
+    // The CLI entry hands in the day check of the daily usage read. It starts at most one detached read and is not waited for.
+    await deps.dailyRead?.({ runtime: context.root, store, now: at, cwd: context.cwd, env: options.env ?? process.env })
     const { held, usage, pace } = routingLimits(store, policy.tools, at)
     const routed = await routeDispatch({ role, recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0, policy, usage, pace, models, explicit: pin,
       blocked: [...incompatible, ...limitBlocks(held), ...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
@@ -998,7 +1001,7 @@ export async function workRunHost(file, deps = {}) {
   process.on('SIGTERM', request); process.on('SIGINT', request)
   try {
     let result
-    try { result = await (deps.runWork ?? runWork)({ ...options, stopSignal: stopping.signal }) }
+    try { result = await (deps.runWork ?? ((given) => runWork(given, { dailyRead: startDailyRead })))({ ...options, stopSignal: stopping.signal }) }
     catch (error) { result = { schemaVersion: 1, ok: false, error: error.message, details: error.details ?? [] } }
     await atomicJSON(resultFile, { ...result, runId: options.runId, work: options.work, endedAt: now() })
     process.stderr.write(`[work run] ${result.outcome ?? 'error'}: ${resultFile}\n`)
@@ -1012,5 +1015,5 @@ export async function workRun(options) {
   if (options.status) return workRunStatus(options)
   if (options.stop) return stopWorkRun(options)
   if (options.detach) return detachWork(options)
-  return runWork(options)
+  return runWork(options, options.dryRun ? {} : { dailyRead: startDailyRead })
 }

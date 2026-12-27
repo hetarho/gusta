@@ -209,7 +209,7 @@ export function parseFailure(output) {
 // --- the shared block record -------------------------------------------------------------------
 // <git common dir>/gusta/v1/limits.json: { schemaVersion, entries: [{ tool, account, family?, reason, resetAt,
 // since, at, source: reported|estimated, guessMs?, hits, message? }], usage?: { <tool>/<account>: { percent, resetAt,
-// at, windows?: [{ spanMs, percent, resetAt }] } } }. Advisory like timings.json: a lost concurrent write costs one entry or observation, and an
+// at, windows?: [{ spanMs, percent, resetAt }] } }, readDay?: the local date of the last daily usage read }. Advisory like timings.json: a lost concurrent write costs one entry or observation, and an
 // entry whose reset has passed no longer blocks anything.
 export const limitsFile = (runtime) => path.join(runtime, 'limits.json')
 export const accountKey = (tool, account = DEFAULT_ACCOUNT) => `${tool}/${account}`
@@ -217,7 +217,7 @@ export const limitKey = (entry) => `${accountKey(entry.tool, entry.account)}/${e
 export const limitTarget = (entry) => [entry.tool, entry.account !== DEFAULT_ACCOUNT && entry.account, entry.family].filter(Boolean).join('/')
 const valid = (entry) => entry && typeof entry.tool === 'string' && BLOCKING.includes(entry.reason) && Number.isFinite(Date.parse(entry.resetAt))
 const validUsage = (seen) => Number.isFinite(seen?.percent) && seen.percent >= 0 && seen.percent <= 100 && Number.isFinite(Date.parse(seen.at))
-const storeOf = (entries, usage) => ({ schemaVersion: 1, entries, ...(Object.keys(usage ?? {}).length ? { usage } : {}) })
+const storeOf = (entries, usage, readDay) => ({ schemaVersion: 1, entries, ...(Object.keys(usage ?? {}).length ? { usage } : {}), ...(typeof readDay === 'string' && readDay ? { readDay } : {}) })
 export function limitStore(text) {
   try {
     const store = JSON.parse(text)
@@ -233,7 +233,7 @@ export function limitStore(text) {
       const [tool, account] = key.split('/')
       if (account === DEFAULT_ACCOUNT) Object.defineProperty(usage, tool, { value: usage[key] })
     }
-    return storeOf(store.entries.filter(valid).map(entry => ({ ...entry, account: entry.account ?? DEFAULT_ACCOUNT })), usage)
+    return storeOf(store.entries.filter(valid).map(entry => ({ ...entry, account: entry.account ?? DEFAULT_ACCOUNT })), usage, store.readDay)
   } catch { return storeOf([]) }
 }
 const usageSeen = (state, tool, account) => state?.usage?.[accountKey(tool, account)] ?? (account === DEFAULT_ACCOUNT ? state?.usage?.[tool] : null)
@@ -301,7 +301,7 @@ export function noteLimit(store, failure, now) {
   const next = { ...entry, reason: failure.kind, at: new Date(now).toISOString(), resetAt: new Date(said ?? now + guessMs).toISOString(),
     since: previous && Date.parse(previous.resetAt) > now ? previous.since : new Date(now).toISOString(), source: said ? 'reported' : 'estimated',
     ...(guessMs ? { guessMs } : {}), hits: (previous?.hits ?? 0) + 1, ...(failure.message ? { message: String(failure.message).slice(0, 200) } : {}) }
-  return storeOf([...store.entries.filter((item) => limitKey(item) !== limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage)
+  return storeOf([...store.entries.filter((item) => limitKey(item) !== limitKey(entry) && Date.parse(item.resetAt) + REMEMBER_MS > now), next], store.usage, store.readDay)
 }
 // What routeAgent must skip while these entries hold.
 export const limitBlocks = (entries) => entries.map((entry) => ({ tool: entry.tool, account: entry.account ?? DEFAULT_ACCOUNT, ...(entry.family ? { family: entry.family } : {}), reason: entry.reason }))
@@ -324,7 +324,7 @@ async function writeStore(runtime, store, fs) {
     const [tool, account] = key.split('/')
     if (account === DEFAULT_ACCOUNT) usage[tool] = seen
   }
-  await fs.writeFile(temporary, `${JSON.stringify(storeOf(store.entries, usage), null, 2)}\n`)
+  await fs.writeFile(temporary, `${JSON.stringify(storeOf(store.entries, usage, store.readDay), null, 2)}\n`)
   try { await fs.rename(temporary, limitsFile(runtime)) } catch (error) { await fs.rm(temporary, { force: true }).catch(() => {}); throw error }
 }
 // One read-modify-write keeping the latest observation of the tool; returns what it wrote, else null.
@@ -335,8 +335,15 @@ export async function recordUsage(runtime, { tool, account = DEFAULT_ACCOUNT, pe
   const store = await readLimits(runtime, { fs })
   const key = accountKey(tool, account)
   if (Date.parse(store.usage?.[key]?.at) > Date.parse(at)) return null
-  await writeStore(runtime, storeOf(store.entries, { ...store.usage, [key]: seen }), fs)
+  await writeStore(runtime, storeOf(store.entries, { ...store.usage, [key]: seen }, store.readDay), fs)
   return seen
+}
+// One read-modify-write of the day mark of the daily usage read. false: the store already carries this day.
+export async function markReadDay(runtime, day, { fs = io } = {}) {
+  const store = await readLimits(runtime, { fs })
+  if (store.readDay === day) return false
+  await writeStore(runtime, storeOf(store.entries, store.usage, day), fs)
+  return true
 }
 // One read-modify-write; returns the entry it recorded.
 export async function recordLimit(runtime, failure, { fs = io, now = Date.now() } = {}) {
