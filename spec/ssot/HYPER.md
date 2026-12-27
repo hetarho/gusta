@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # HYPER Hyper orchestrator
-> r56 | One always-on server commands every project and administers itself from the owner's phone.
+> r57 | One always-on server commands every project and administers itself from the owner's phone.
 
 ## decisions
 - HYPER-1 [o] The hyper orchestrator is the CLI mode `gusta hyper`: one always-on server that serves one owner.
@@ -72,6 +72,10 @@ gusta-first: [1, 2, 5]
   - Adding by Git URL, in the lobby or the terminal, clones the repository under the root folder and registers it in the machine's project registry. A Git repository already under the root is added by name.
   - Cloning, fetching and pushing use the Git credentials the owner set up for project work →=ARCH-18. A failed clone reports the reason and registers nothing.
   - A project needs no GUSTA spec to be added. Its coordinator starts it like any new project, with skills installed →=ARCH-7.
+  - Adding installs GUSTA into a folder that lacks it for the coordinator's tool, and commits what it installed at once. ← a workspace of another conversation gets GUSTA from the land branch alone →=HYPER-46
+    - The commit holds exactly the installer's files, the lock and the skill files, alone, on the branch the folder is on. Nothing else of the folder is committed.
+    - It follows the commit of the Install button →=HYPER-46: it is the first commit of a project without one, the land branch gets the same files when the folder is on another branch, and it is published only as that commit is.
+    - When the install or its commit fails, the project is added all the same, with its folder as before the install. The answer of adding names the reason, and a room without GUSTA is held and offers Install →=HYPER-46. No install is left without its commit.
   - Removing a project unregisters it and closes its room, its previews and its hosted product →=HYPER-48. It never deletes the folder or the conversation history.
 - HYPER-8 [o] `gusta hyper` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
@@ -686,6 +690,7 @@ gusta-first: [1, 2, 5]
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta hyper`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
+- add: owner(Git URL | folder under the root) → clone(fails ⇒ reason, nothing registered) → GUSTA lacking for the coordinator's tool ⇒ install and commit(fails ⇒ folder as before, reason in the answer) → registered → room(GUSTA missing ⇒ held)
 - command: owner(lobby) → hyper orchestrator picks the project(unclear ⇒ asks) → room(request | last conversation works ⇒ new conversation) → project coordinator(plans | delegates) → notice(done | question | stopped) → owner(reads | answers in the room | opens a preview)
 - notifications: owner(Settings, turns on → browser permission) → room(question | rights request | run ended | turn failed) | external device(reconnect request) → device(client in the foreground ⇒ none) → owner presses → room
 - notices: lobby(notice line) → panel from the top(unread stack | all by day) → owner(moves away ⇒ read | marks all read | room | report | accounts | preview | close)
@@ -738,6 +743,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r57 261227 HYPER-7✎ Adding a project installed GUSTA and committed nothing → it commits the installer's files alone at once, as the Install button does. A failed install after a clone registered nothing → the project is added with its folder as before, and its room offers Install.
 - r56 261227 HYPER-31✎ A closed browser lost the session on the device while it stayed open on the server → the device opens the same session again until it ends. Idle time up to 8 hours → also 24 hours.
 - r55 261227 HYPER-51✎ Both copies checked after an update → each copy that existed before, and a copy a user never had is not reported. A run by hand refused with the setting at off → it updates.
 - r54 261226 HYPER-4✎ HYPER-51✎ Claude Code and Codex updated at a time of day the owner sets, off by default, with a day of waiting and a return → the tools update themselves and the server updates only one that stayed behind for 24 hours, on by default, agy included, without a return. Notice for a failed or returned update → for a tool still behind after 3 days or not working after an update.
