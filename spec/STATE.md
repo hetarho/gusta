@@ -52,6 +52,7 @@ gusta-registered: true
 | T616 | The sketch skill and the coordinator's prompt name the steps that settle a sketch or showcase | ARCH HYPER | T612 T613 | todo |
 | T619 | `work run` takes `--reviewer-effort`, and work sessions, scouts and variants read the role efforts | ARCH | T617 | todo |
 | T620 | A coordinator session runs at the effort set for coordinators | ARCH HYPER | T617 | todo |
+| T623 | Fix review findings of T613 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -65,6 +66,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 
 ## next
+- gusta-implement-task T623
 - gusta-implement-task T616
 - gusta-implement-task T619
 - gusta-implement-task T614
