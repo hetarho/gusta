@@ -1352,11 +1352,11 @@
       "branch": "gusta-session-start-acctpace-dfa6b58e",
       "head": "1904b3401bd34649a26ff1df8ae851eabd219ecb",
       "land": "main",
-      "status": "working",
-      "at": "2026-12-27T11:04:53.526Z",
+      "status": "paused",
+      "at": "2026-12-27T11:04:55.230Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged",
+      "reason": "session-ended",
       "landed": "2368aac48581ee0d4b248d73bbc9cc08fc8f05ca"
     }
   },
