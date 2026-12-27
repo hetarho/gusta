@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| relrec | srv2304254 | autopilot | 2026-12-27T15:30Z | 2026-12-27T15:30Z | T597 | gusta-session-start-relrec-28c0107e | b81632b1197e | 0ba323c05291f2a5e1fd6ec9 |
+| relrec | srv2304254 | autopilot | 2026-12-27T15:30Z | 2026-12-27T15:32Z | - | gusta-session-start-relrec-28c0107e | 68ce1d5e84dc | 0ba323c05291f2a5e1fd6ec9 |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -636,7 +636,13 @@ gusta-kind: sessions
 - 261227 decided T593: 웹 클라이언트가 several을 보여 준다고 말하는 곳 → 서버의 accepts(src/hyper-rooms.mjs, src/hyper-lobby.mjs)에 several을 더하고, 다시 읽은 마지막 답은 hyper/src/api/conversations.ts가 표시를 넘긴다. 태스크의 touches를 이 세 파일로 넓혔다(strings.ts는 send 키가 이미 있어 뺐다). 이유: 선언이 hyper/src/app/store.ts에 없고 서버에 있어, 그대로면 웹 클라이언트가 several 질문을 번호 목록으로만 받는다 (alt: T593을 닫고 서버 선언을 새 태스크로 분리)
 - 261227 decided T594: T594 touches에 vscode/chat/channel.cjs·host.cjs·view/style.css를 더함 → 에디터 Chat이 several을 선언하는 곳은 channel.cjs의 open 프레임이고 host.cjs가 several 표시를 뷰로 넘겨야 뷰가 체크 방식으로 그린다. Send 버튼 간격은 style.css 한 줄 (alt: touches 그대로 두고 뷰만 고쳐 동작하지 않는 채로 닫기)
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T597 | relrec | gusta-session-start-relrec-28c0107e | 68ce1d5e84dc | 2026-12-27T15:32Z |
+
 ## log
+- 261227 T597 done
 - 261227 sketch preview-leak-notices start
 - 261227 fix test vibe-ab: the run result test takes a fixed tool catalog instead of the installed tools
 - 261227 sketch room-sketch-showcase-tabs: T577-T581 T589 T590 landed on develop fee5487a; showcase auto-start still open
@@ -656,4 +662,3 @@ gusta-kind: sessions
 - 261227 gusta-update-ssot ARCH start
 - 261227 T589 done
 - 261227 sketch choice-multi-select start
-- 261227 owner 261227: fix the two findings left on T577 (T589); frame the preview channel alone (HYPER-53 r64, T590)
