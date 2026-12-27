@@ -81,7 +81,7 @@ const SHOWN = {
   progress: ['text', 'activity'],
   answered: ['text', 'at'],
   plan: ['snapshot'],
-  answer: ['text', 'choices', 'error', 'stopped', 'approval', WRITTEN, 'parts'],
+  answer: ['text', 'choices', 'several', 'error', 'stopped', 'approval', WRITTEN, 'parts'],
   questions: ['questions'],
   run: ['state', 'status', 'unreadable', 'stopFailed', 'stopReason', 'summary'],
   notice: ['text'],

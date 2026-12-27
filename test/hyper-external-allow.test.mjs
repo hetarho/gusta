@@ -270,6 +270,8 @@ test('the options of a question and a passed message are shown with their named 
     const cut = data => filterEvent(event(stream, 'frame', data, 1, 'c'), READER, OPEN).data
     assert.deepEqual(cut({ type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null, canShare: true }),
       { type: 'answer', text: 't', choices: ['yes', 'no'], error: false, approval: null })
+    const several = { type: 'answer', text: 't', choices: ['one', 'two'], several: true, error: false, approval: null }
+    assert.deepEqual(cut({ ...several, canShare: true }), several)
     for (const passed of [{ id: 'p1', text: 'more' }, { id: 'p1', read: true }, { id: 'p1', read: true, written: 'Half' }, { id: 'p1', returned: true }]) {
       assert.deepEqual(cut({ type: 'passed', ...passed, account: 'secret' }), { type: 'passed', ...passed })
     }

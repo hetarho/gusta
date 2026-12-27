@@ -50,7 +50,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T593 | The web client ticks several options and sends them with one Send | ARCH HYPER | T592 | todo |
 | T594 | The editor's Chat ticks several options and sends them with one Send | ARCH | T592 | todo |
-| T596 | Fix review findings of T592 | ARCH | - | todo |
+| T596 | Fix review findings of T592 | ARCH | - | doing@261227.chmulti |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
