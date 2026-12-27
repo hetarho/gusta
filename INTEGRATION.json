@@ -1403,10 +1403,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-sktabs-2f22eddd",
-      "head": "ca378c7090ada77f439b3ee53cb78854adc1be3c",
+      "head": "6f7b569165183e80e0cdc23ca5e14b7cdfd1c489",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-27T13:48:50.711Z",
+      "status": "working",
+      "at": "2026-12-27T13:48:57.733Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "unfinished"
