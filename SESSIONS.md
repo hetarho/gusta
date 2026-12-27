@@ -599,6 +599,7 @@ gusta-kind: sessions
 - 261227 decided T553: T553에서 정한 것 둘. (1) PUT을 보내려고 touches 밖의 src/hyper-project-channel.mjs callProject에 method 옵션을 더했다 (alt: 서버가 POST도 받게 한다). 이유: T552가 정한 경로를 그대로 쓴다. (2) docs/hyper-setup.md에 Live 절이 없어 영어와 한국어로 짧은 절을 새로 넣었다 (alt: 값 설명만 다른 절에 덧붙인다)
 - 261227 decided T554: T554 환경 값 시트에서 정한 것 넷. (1) 서버는 소유자가 추가한 이름과 목록에서 빠진 이름을 둘 다 asked: false로 답해 구분할 수 없다. 둘 다 "직접 추가한 값" 아래에 "지금은 요청하지 않음"으로 보인다 (alt: 서버가 둘을 구분해 답하게 한다). (2) 저장된 값의 바꾸기와 삭제는 줄을 눌러 연 한 값 상자 안에 둔다 (alt: 줄마다 버튼). (3) 시트의 두 안내 문장은 목록 아래로 옮겼다. 한 값 상자가 시트 맨 위에 오게 하기 위해서다. (4) readValues 타입이 바뀌어 touches 밖의 hyper/src/app/store.ts와 hyper/src/mock/transport.ts를 두 줄씩 고쳤다 (alt: 별도 태스크)
 - 261227 parked HYPER-48: T554 반영 뒤 소유자 확인: 휴대폰에서 환경 값 시트를 열어 줄을 누르면 그 값만 위 상자에 또렷이 보이고 나머지 줄이 흐려지는지, 빈 값 채우기로 차례로 넘어가는지, 긴 설명이 잘리지 않는지 본다. 세션에서는 브라우저를 띄우지 않아 관찰하지 못했다.
+- 261227 decided T555: T555에서 정한 것 둘. (1) 배포 요청 타입이 hyper/src/api/live.ts가 아니라 api/publish.ts에 있어 touches 밖인 그 파일과 mock/data.ts·data.spec.ts를 고쳤다 (alt: 요청 타입을 live.ts로 옮긴다). (2) 새 문구를 더하지 않고 시트의 liveValueNeededEmpty를 Live 줄과 배포 카드에 그대로 쓴다 (alt: 곳마다 다른 문구). 이유: 같은 사실을 같은 말로 한다
 
 ## unlanded
 | id | tag | branch | commit | at |
