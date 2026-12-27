@@ -1439,10 +1439,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-relrec-28c0107e",
-      "head": "fa31bb8bb0c3a431fd0c7a267d41428249d278ee",
+      "head": "f6ab5f813abea745391386db3a6d759bdd8b1713",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-27T16:56:00.028Z",
+      "at": "2026-12-27T16:56:46.083Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
