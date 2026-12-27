@@ -32,7 +32,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 52 | 52 | - | 0 |
-| HYPER | 63 | 63 | - | 0 |
+| HYPER | 64 | 64 | - | 0 |
 | SITE | 5 | 5 | - | 0 |
 
 ## review
@@ -47,6 +47,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T589 | A comparison record that cannot be read fails the exhibits read and is never overwritten | HYPER | T577 | todo |
+| T590 | The control plane frames the preview channel alone, and an exhibit frame cannot leave its place | HYPER | T580 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
