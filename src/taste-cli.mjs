@@ -3,17 +3,62 @@ import { parseArgs } from 'node:util'
 import { printJSON } from './cli-json.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { taste } from './taste.mjs'
+import { inspectWorkspace } from './workspace.mjs'
+import { runtimeRoot } from './work-runtime.mjs'
+import { agentGuard } from './secret-guard.mjs'
+import { conversationOfEnv, PROJECT_ENV } from './hyper-contract.mjs'
 
 const help = `gusta taste [show [--defaults|--global]|init [--init-git]|guide] [--target <path>] [--json]
 gusta taste record tech|product|design --choice <summary> [--why <reason>]
 gusta taste learn <area/key> --from <choice-id> --principle <general rule> (--reason <summary> | --guess <hypothesis>)
 gusta taste ask <area/key> --from <later-choice-id>
 gusta taste confirm <area/key> --from <later-choice-id> --yes
-gusta taste forget <area/key> [--global]`
+gusta taste forget <area/key> [--global]
+gusta taste note (--line <standing instruction> | --repeat <candidate-id>)
+gusta taste default confirm <id> [--global] | refuse <id> | add --line <text> [--global] | remove <id> [--global] | list [--json]`
+
+// Learned defaults (ARCH-39). `env` and `print` are injected for tests.
+export async function learnedCLI(args, { env = process.env, print = console.log } = {}) {
+  // A unit, worker or reviewer session is no conversation with the owner.
+  if (env.GUSTA_VIBE_UNIT === '1' || env.GUSTA_ROLE) throw new SkillPackageError('A delegated run neither records nor asks: learned defaults are written only in a conversation with the owner.')
+  const string = { type: 'string' }, flag = { type: 'boolean' }
+  let parsed
+  try { parsed = parseArgs({ args, allowPositionals: true, options: { target: string, json: flag, global: flag, line: string, repeat: string } }) }
+  catch { throw new SkillPackageError(help) }
+  const { values, positionals } = parsed
+  const [group, action, id] = positionals
+  const name = group === 'note' ? 'note' : action
+  const shape = { note: [0, ['line', 'repeat']], confirm: [1, ['global']], refuse: [1, []], add: [0, ['line', 'global']], remove: [1, ['global']], list: [0, []] }[name]
+  if (!shape || positionals.length !== (group === 'note' ? 1 : 2 + shape[0]) ||
+      Object.keys(values).some(option => !['target', 'json', ...shape[1]].includes(option))) throw new SkillPackageError(help)
+  const workspace = await inspectWorkspace({ targetRoot: values.target })
+  if (!workspace.git) throw new SkillPackageError('Open a Git project first.')
+  const learned = await import('./learned-defaults.mjs')
+  const room = Boolean(env[PROJECT_ENV.project])
+  const deps = {
+    runtime: runtimeRoot(workspace), conversation: conversationOfEnv(env) ?? (/^[\w.:-]{1,80}$/.test(env[learned.CONVERSATION_ENV] ?? '') ? env[learned.CONVERSATION_ENV] : undefined),
+    guard: async text => (await agentGuard(workspace.git.root, env))(text),
+  }
+  const call = { note: learned.note, confirm: learned.defaultConfirm, refuse: learned.defaultRefuse, add: learned.defaultAdd, remove: learned.defaultRemove, list: learned.defaultList }[name]
+  const result = await call(deps, { id, line: values.line, repeat: values.repeat, global: values.global })
+  const instruction = result.ask ? learned.askInstruction(result.candidate, { room }) : undefined
+  if (values.json) return printJSON(instruction ? { ...result, instruction } : result)
+  if (name === 'list') return print(learned.listText(result))
+  if (name === 'note') {
+    const { candidate, counted } = result
+    print(candidate.refused ? `refused · ${candidate.id} · not counted` : `candidate · ${candidate.id} · ${candidate.conversations.length}/${learned.LEARNED_LIMITS.conversations} conversations${counted ? '' : ' · already counted in this conversation'}`)
+    if (instruction) print(instruction)
+    return
+  }
+  if (name === 'remove') return print(`removed · ${result.kind} · ${result.removed.id}`)
+  if (name === 'refuse') return print(`refused · ${result.candidate.id}`)
+  print(`default · ${result.scope === 'global' ? 'every project' : 'project'} · ${result.default.id} · ${result.default.line}`)
+}
 
 export async function tasteCLI(args) {
   if (args.includes('--help') || args.includes('-h')) return console.log(help)
   if (args.length === 1 && args[0] === 'guide') return process.stdout.write(await readFile(new URL('../skills/gusta/references/taste.md', import.meta.url), 'utf8'))
+  if (args[0] === 'note' || args[0] === 'default') return learnedCLI(args)
   const string = { type: 'string' }, flag = { type: 'boolean' }
   let parsed
   try {
