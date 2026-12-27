@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.26.5
+
+Released: 2026-12-27.
+
+- A device whose external session on a Hyper server ended by its idle time reconnects without a new code. For 24 hours the external page shows Reconnect beside the code entry. A press asks the trusted devices, and the owner's approval starts a new session with the scope, the lobby reading and the idle time of the ended one. Both screens show the same confirmation number and the device's label.
+- The right to reconnect ends with a log-out, an end or a removal from a trusted device, a refused request, 3 requests in a row without an answer, a disconnected external host name and a restart of the server. The external access section lists the devices that may reconnect and removes one or all.
+- A trusted device with notifications on shows a system notification for a waiting reconnect request. Pressing it opens the external access section of Settings.
+- A Hyper server keeps Claude Code, Codex and agy at their newest version. Each tool's own update stays on, and once an hour the server updates a tool whose copy stayed behind the newest published version for more than 24 hours, only while no work goes on. The `hyper-tools-update` setting is `on` by default, and `off` stops what the server does by itself.
+- The lobby's Settings shows each agent tool's installed and newest version and updates at a press. The owner also updates by hand in a terminal or by asking in the lobby, with the setting at `off` too. A notice is posted for a tool still behind after 3 days and for a tool that does not start or lost a sign-in after an update.
+- During an update of the agent tools a message, an approval and a command sent to the lobby or a room wait and go on by themselves after it.
+- A session writes the text of an inbox line in the owner's language, cfg.lang. `vibe inbox rewrite` replaces the text of saved lines in one write, and a request to translate the inbox is carried out through it.
+- The Live view of a Hyper room lists the owner's connected host names before the address under the preview base.
+- Known limits: none of this has run on a real Hyper server yet. The reconnection was not tried from a real external device, and no agent tool was updated by a real server with this version. "End all" in the external access section ends the active sessions and leaves the list of devices that may reconnect, which has its own button.
+- These changes passed the full test suite together and each task was reviewed by a second session. None of them was looked at in a browser or on a phone.
+
 ## 0.26.4
 
 Released: 2026-12-26.
