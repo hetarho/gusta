@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | sksettle | srv2304254 | autopilot | 2026-12-27T23:00Z | 2026-12-27T23:11Z | - | gusta-session-start-sksettle-d9bf7d99 | e8768f318909 | 56f725d74ec4dc8322e2c4e1 |
 | t638a | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:12Z | T638 | gusta-session-start-t638a-2989a18a | abb056e9ac4a | 1ff888c6efbd0d9f02aaf350 |
-| lrndef1 | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:16Z | T632 | gusta-session-start-lrndef1-2090dc68 | d57822274fbf | 9186c6c8dcfaae55cbd615dc |
+| lrndef1 | srv2304254 | autopilot | 2026-12-27T23:12Z | 2026-12-27T23:16Z | - | gusta-session-start-lrndef1-2090dc68 | d57822274fbf | 9186c6c8dcfaae55cbd615dc |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -671,8 +671,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T631 | sksettle | gusta-session-start-sksettle-d9bf7d99 | 4e65226def9b | 2026-12-27T23:07Z |
 | T637 | sksettle | gusta-session-start-sksettle-d9bf7d99 | b8392baac9c5 | 2026-12-27T23:10Z |
+| T632 | lrndef1 | gusta-session-start-lrndef1-2090dc68 | d57822274fbf | 2026-12-27T23:16Z |
 
 ## log
+- 261227 T632 done
 - 261227 sketch resume-after-restart: HYPER-9 HYPER-20 r71, T638 created, plan pushed
 - 261227 ideation resume-after-restart converted
 - 261227 gusta-create-task HYPER start
@@ -692,4 +694,3 @@ gusta-kind: sessions
 - 261227 T613 review finding: the owner chose one more fix before integration, as T628
 - 261227 T627 done
 - 261227 T626 done
-- 261227 T616 done
