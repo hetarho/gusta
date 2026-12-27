@@ -580,11 +580,24 @@ test('a branch that lands by a pull request no closing opens gets its waiting en
   assert.deepEqual(entered.value.entered.map(({ task }) => task), ['T001', 'T002', null])
   const state = (await one.store.read()).state
   assert.deepEqual([state.releaseNotes, state.codeNotes], [{}, {}])
-  // A repeated call enters nothing; a text handed since replaces its entry in place.
-  assert.deepEqual([(await enterHere(one.context, one.store)).value.entered, await git(a, 'rev-parse', 'HEAD')], [[], entered.value.head])
+  // A repeated call enters nothing, and a resubmission that hands the same text again enters nothing
+  // either: waiting, not entered, is what names every entry the head holds.
+  const held = (value) => value.waiting.map(({ task, text }) => [task, text])
+  const repeated = (await enterHere(one.context, one.store)).value
+  assert.deepEqual([repeated.entered, await git(a, 'rev-parse', 'HEAD'), held(repeated)], [[], entered.value.head, held(entered.value)])
+  await handEntry(one.context, one.store, { task: 'T001', text: '목록이 빨라졌다' })
+  const same = (await enterHere(one.context, one.store)).value
+  assert.deepEqual([same.entered, same.head, held(same)[0]], [[], entered.value.head, ['T001', '목록이 빨라졌다']])
+  // A text handed since replaces its entry in place.
   await handEntry(one.context, one.store, { task: 'T002', text: '고쳐 쓴 글' })
   const again = await enterHere(one.context, one.store)
   assert.match(await releases(a, again.value.head), /## waiting\n- T001 목록이 빨라졌다\n- T002 고쳐 쓴 글\n- - 검사가 줄었다$/)
+  // A task finished after the first submission is entered beside the ones that wait: entered names it
+  // alone, waiting names them all with their texts.
+  await commit(a, 'spec/tasks/done/T003.third.md', '# T003 third\n> st:done@261112 | ssot:- | base:ARCH@1 | dep:-\n')
+  await handEntry(one.context, one.store, { task: 'T003', text: '새 항목' })
+  const mixed = (await enterHere(one.context, one.store)).value
+  assert.deepEqual([mixed.entered.map(({ task }) => task), mixed.head, held(mixed)], [['T003'], await git(a, 'rev-parse', 'HEAD'), [['T001', '목록이 빨라졌다'], ['T002', '고쳐 쓴 글'], [null, '검사가 줄었다'], ['T003', '새 항목']]])
   // Land takes its entries from the closing, never from this command.
   await git(a, 'switch', '-q', 'main')
   await assert.rejects(async () => enterHere(await vibeSession({ targetRoot: a }), one.store), /not on main/)

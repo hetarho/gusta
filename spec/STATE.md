@@ -50,7 +50,7 @@ gusta-registered: true
 | T600 | A move of the release branch turns the waiting part into a release | ARCH | T597 | todo |
 | T601 | The server reads a room's release record for Live | HYPER ARCH | T597 | todo |
 | T602 | Live opens with the release line and its record | HYPER | T601 | todo |
-| T607 | Fix review findings of T606 | ARCH | - | todo |
+| T607 | Fix review findings of T606 | ARCH | - | doing@261227.relrec |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

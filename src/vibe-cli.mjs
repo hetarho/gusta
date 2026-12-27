@@ -37,7 +37,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 --commit: 태스크 없이 반영되는 코드(디자인 마감, 고른 Yammy 후보)의 커밋. 그 커밋이 반영될 때 태스크 없는
                                                 항목 하나가 들어가고, 글이 없으면 커밋 제목이 들어간다
                                                 --enter: 마감을 거치지 않고 PR로 반영되는 브랜치에서, land에 없는 끝난 태스크와 --commit으로 넘긴 커밋의
-                                                대기 항목을 이 브랜치의 커밋 하나로 넣는다. 결과의 head가 PR head여야 하고 entered가 들어간 항목이다
+                                                대기 항목을 이 브랜치의 커밋 하나로 넣는다. 결과의 head가 PR head여야 한다. waiting이 그 head의 대기 항목 전부이고 entered는 이번 호출이 쓴 것만이다
   vibe integration close --tag <tag> [--reason <text>]
                                                 이 checkout 세션의 참여 닫기(vibe beat --end가 함께 한다): 변경 없으면 withdrawn, 있으면 paused
   vibe integration withdraw --participant <id> [--reason <text>]
