@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| atu1 | srv2304254 | autopilot | 2026-12-27T00:14Z | 2026-12-27T00:24Z | T549 | gusta-session-start-atu1-5d93c742 | eb7de1b97bf2 | b918a32a059580b6c53e0d4e |
+| atu1 | srv2304254 | autopilot | 2026-12-27T00:14Z | 2026-12-27T00:24Z | - | gusta-session-start-atu1-5d93c742 | eb7de1b97bf2 | b918a32a059580b6c53e0d4e |
 
 ## inbox
 - 261222 suggest T014: 전역 저장 뒤 설정 결과를 저장한 값과 비교한다: 프로젝트 줄(agents: ?라도)이 여전히 이기므로, 시트는 다시 보내서 또 보류되는 대신 그 사실을 알려야 한다.
@@ -606,8 +606,10 @@ gusta-kind: sessions
 | T547 | atu1 | gusta-session-start-atu1-5d93c742 | 7af0e0d5ef91 | 2026-12-27T00:06Z |
 | T530 | atu1 | gusta-session-start-atu1-5d93c742 | abcf8e6295e0 | 2026-12-27T00:07Z |
 | T548 | atu1 | gusta-session-start-atu1-5d93c742 | 1a75c6c88ade | 2026-12-27T00:21Z |
+| T549 | atu1 | gusta-session-start-atu1-5d93c742 | eb7de1b97bf2 | 2026-12-27T00:24Z |
 
 ## log
+- 261227 T549 done
 - 261227 T548 done
 - 261227 T525 review findings: the owner chose one more repair (T548)
 - 261227 T530 done
@@ -627,4 +629,3 @@ gusta-kind: sessions
 - 261226 T540 done
 - 261226 T536 done
 - 261226 T539 done
-- 261226 T524 done
