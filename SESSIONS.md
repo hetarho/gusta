@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:22Z | T616 | gusta-session-start-sktopic-bb91650c | 86eb65597170 | 71032e514f7b88aac2ae724c |
+| sktopic | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:23Z | - | gusta-session-start-sktopic-bb91650c | 86eb65597170 | 71032e514f7b88aac2ae724c |
 | effortal | srv2304254 | autopilot | 2026-12-27T19:41Z | 2026-12-27T20:20Z | T626 | gusta-session-start-effortal-243aa127 | d9d4c96347ff | 683ae2998d7500f774e6165d |
 
 ## inbox
@@ -680,8 +680,10 @@ gusta-kind: sessions
 | T625 | sktopic | gusta-session-start-sktopic-bb91650c | 65c3e0e44697 | 2026-12-27T20:17Z |
 | T620 | effortal | gusta-session-start-effortal-243aa127 | 054918d6a77e | 2026-12-27T20:19Z |
 | T615 | sktopic | gusta-session-start-sktopic-bb91650c | 54fde77a9afe | 2026-12-27T20:21Z |
+| T616 | sktopic | gusta-session-start-sktopic-bb91650c | 86eb65597170 | 2026-12-27T20:23Z |
 
 ## log
+- 261227 T616 done
 - 261227 T615 done
 - 261227 T620 done
 - 261227 T625 done
@@ -701,4 +703,3 @@ gusta-kind: sessions
 - 261227 sketch unfinished-sketch-topics: ARCH r56 HYPER r68, T611-T616 created, plan pushed
 - 261227 ideation unfinished-sketch-topics converted
 - 261227 gusta-update-ssot HYPER start
-- 261227 sketch unfinished-sketch-topics start
