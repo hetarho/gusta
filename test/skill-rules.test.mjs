@@ -262,7 +262,7 @@ test('gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변
   assert.match(start, /\[요청 실행\]\(references\/request\.md\)/)
   assert.match(start, /남은 작업 실행인데 태스크가 없으면\(route `sketch-first`\)/)
   for (const pattern of [/3절은 그 요청을 기획하는 첫 loop 단위가 따른다/, /요청문이 직접 정한 것은 사용자 결정이다/, /`vibe plan-sync`/, /`vibe plan-push`/, /gusta-update-ssot/, /gusta-create-task/, /`vibe loop --tag <tag> --request-file <path> --json`/, /기획 스킬·코드는 이 대화에서 읽지 않는다/, /다른 기존 태스크는 하지 않는다/, /`\[\?\]`/,
-    /사용자와 대화 중이면 화면이 보여 주는 것을 바꾸는 요청은 그 스케치를 고른 뒤에만 맡긴다/, /화면처럼 갈리는 선택도 추천안 하나로 가고 대안을 decided에 남긴다/]) assert.match(request, pattern)
+    /사용자와 대화 중이면 gusta 1절이 gusta-sketch로 넘기는 화면 변경 요청만 그 스케치를 고른 뒤에 맡긴다/, /gusta 1절의 스케치 예외에 드는 요청은 스케치 없이 그대로 맡긴다/, /화면처럼 갈리는 선택도 추천안 하나로 가고 대안을 decided에 남긴다/]) assert.match(request, pattern)
   for (const name of ['gusta-update-ssot', 'gusta-create-ssot']) assert.match(await readFile(new URL(`${name}/SKILL.md`, skillsRoot), 'utf8'), /gusta-start 요청 실행이면 요청문이/, name)
 })
 
